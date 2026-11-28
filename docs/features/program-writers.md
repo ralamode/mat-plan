@@ -205,6 +205,9 @@ flowchart TD
     predicate) stops the name being made again. The PR that first hides a movement revisits that
     constraint's list and adds `newItem`'s step 2 and `movementOptions`' catalog and shadow
     `deleted_at` filters to it.
+    Since CAT-3 PR 2 (Q6) every success also answers the item's `owner` (`'catalog' | 'household'`,
+    never an id), `unitDefault` and `isBodyweight`: from the matched option, or from the selected
+    row (`owner` is `'catalog'` when its `household_id` is null). Mutations 634 and 635.
 
 18. 🔴 **A copy is independent of its source, and never a second workout of one name** (6a-iii-b;
     contract change C15). It writes a new workout, new prescription rows (new client ids) and new

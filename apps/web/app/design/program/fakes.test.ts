@@ -1428,6 +1428,10 @@ describe('the fake ProgramActions: items and athletes', () => {
       name: 'Bear crawl',
       trackingType: TRACKING_TYPE.distance,
       existed: false,
+      // CAT-3 PR 2 (Q6): a new item is the household's own, with no unit and not bodyweight.
+      owner: 'household',
+      unitDefault: null,
+      isBodyweight: false,
     });
     expect(state().items.at(-1)).toMatchObject({ name: 'Bear crawl', owner: 'household' });
 
@@ -1442,6 +1446,10 @@ describe('the fake ProgramActions: items and athletes', () => {
       name: 'Push-ups',
       trackingType: pushUps.trackingType,
       existed: true,
+      // CAT-3 PR 2 (Q6): the selected item's own owner, unit and bodyweight flag.
+      owner: pushUps.owner,
+      unitDefault: pushUps.unitDefault,
+      isBodyweight: pushUps.isBodyweight,
     });
     expect(state().items).toHaveLength(pickerOptions.length + 1);
   });
@@ -1465,6 +1473,9 @@ describe('the fake ProgramActions: items and athletes', () => {
         name: 'Romanian Deadlift',
         trackingType: TRACKING_TYPE.weight_reps,
         existed: true,
+        owner: rdl.owner,
+        unitDefault: rdl.unitDefault,
+        isBodyweight: rdl.isBodyweight,
       });
     }
     expect(state().items).toHaveLength(pickerOptions.length + 1);

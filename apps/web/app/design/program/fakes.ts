@@ -600,7 +600,17 @@ export function createFakeProgramActions(
         );
         if (existing) {
           const { publicId: itemPublicId, name: itsName, trackingType: itsType } = existing;
-          return { ok: true, itemPublicId, name: itsName, trackingType: itsType, existed: true };
+          const { owner, unitDefault, isBodyweight } = existing;
+          return {
+            ok: true,
+            itemPublicId,
+            name: itsName,
+            trackingType: itsType,
+            existed: true,
+            owner,
+            unitDefault,
+            isBodyweight,
+          };
         }
 
         // The household's own items only, by the contract's one count (invariant 30).
@@ -616,7 +626,16 @@ export function createFakeProgramActions(
           isBodyweight: false,
         });
         changed();
-        return { ok: true, itemPublicId, name, trackingType, existed: false };
+        return {
+          ok: true,
+          itemPublicId,
+          name,
+          trackingType,
+          existed: false,
+          owner: 'household',
+          unitDefault: null,
+          isBodyweight: false,
+        };
       },
 
       async putOn(draft) {

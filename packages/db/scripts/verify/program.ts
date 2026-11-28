@@ -2377,6 +2377,12 @@ async function verifyMovementOptionsAndNewItem({ A_SCOPE, B_SCOPE }: VerifyConte
         },
         `FAM-1 6a-iii-a: newItem with ${what} selects the item and returns its stored name and own type`,
       );
+      const option = options.find((o) => o.publicId === publicId)!;
+      assert.deepEqual(
+        { owner: answer.owner, unitDefault: answer.unitDefault, isBodyweight: answer.isBodyweight },
+        { owner: option.owner, unitDefault: option.unitDefault, isBodyweight: option.isBodyweight },
+        `CAT-3 PR 2 (Q6): newItem with ${what} answers the item's owner, unit and bodyweight flag`,
+      );
       assert.equal(await rows(), before, `FAM-1 6a-iii-a: newItem with ${what} adds no row`);
     }
     const typed = await newItem(
@@ -2425,6 +2431,15 @@ async function verifyMovementOptionsAndNewItem({ A_SCOPE, B_SCOPE }: VerifyConte
       { id: unlisted, existed: true, name: 'Unlisted Drill', trackingType: DEFAULT_TRACKING_TYPE },
       'FAM-1 6a-iii-a: a catalog row the picker does not list answers its own name, and is not duplicated',
     );
+    assert.deepEqual(
+      viaSlug.ok && {
+        owner: viaSlug.owner,
+        unitDefault: viaSlug.unitDefault,
+        isBodyweight: viaSlug.isBodyweight,
+      },
+      { owner: 'catalog', unitDefault: null, isBodyweight: false },
+      "CAT-3 PR 2 (Q6): the slug step answers the catalog row's owner, unit and bodyweight flag",
+    );
     assert.equal(await rows(), before, 'FAM-1 6a-iii-a: …and adds no row');
 
     // ── a new name makes one household item, typed as asked; asking again selects it ──
@@ -2438,6 +2453,15 @@ async function verifyMovementOptionsAndNewItem({ A_SCOPE, B_SCOPE }: VerifyConte
       CATALOG_MOVEMENTS,
     );
     assert.ok(fresh.ok && !fresh.existed, 'FAM-1 6a-iii-a: a new name makes a new item');
+    assert.deepEqual(
+      fresh.ok && {
+        owner: fresh.owner,
+        unitDefault: fresh.unitDefault,
+        isBodyweight: fresh.isBodyweight,
+      },
+      { owner: 'household', unitDefault: null, isBodyweight: false },
+      "CAT-3 PR 2 (Q6): a new item answers the household's own, with no unit and not bodyweight",
+    );
     assert.equal(fresh.trackingType, TRACKING_TYPE.distance, 'FAM-1 6a-iii-a: …typed as asked');
     // Ownership through the scope's own predicate: only `ownership.ts` unwraps a scope (scope.test.ts).
     const [made] = await tx

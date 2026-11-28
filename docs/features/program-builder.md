@@ -450,6 +450,10 @@ flowchart LR
 
 ## Traps
 
+- **`newItemAction` answers `owner`, `unitDefault` and `isBodyweight` too** (CAT-3 PR 2, Q6), copied
+  field by field from the writer; `actions.test.ts` gives the existed case different values from
+  the new one, so an action that wrote any of the three itself fails.
+
 - **The DAL tests set the movement library explicitly** (`CAT-3` K29). Under vitest `DATABASE_URL` is
   local, so the real `lib/env.ts` would pick the test library: `picker.test.ts` and
   `program-dal.test.ts` mock `catalog-library` and have one case for each library.

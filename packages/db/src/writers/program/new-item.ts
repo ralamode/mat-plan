@@ -7,9 +7,11 @@ import {
   newItemSchema,
   PROGRAM_REFUSAL,
   trackingTypeSchema,
+  unitSchema,
   type ProgramResult,
   type CatalogMovement,
   type TrackingType,
+  type Unit,
 } from '@mat-plan/shared';
 
 import { schema } from '../../client';
@@ -27,6 +29,9 @@ type NewItemResult = ProgramResult<{
   name: string;
   trackingType: TrackingType;
   existed: boolean;
+  owner: 'catalog' | 'household';
+  unitDefault: Unit | null;
+  isBodyweight: boolean;
 }>;
 
 /**
@@ -108,6 +113,9 @@ async function addOrSelect(
       name: hit.name,
       trackingType: hit.trackingType,
       existed: true,
+      owner: hit.owner,
+      unitDefault: hit.unitDefault,
+      isBodyweight: hit.isBodyweight,
     };
   }
 
@@ -115,7 +123,20 @@ async function addOrSelect(
     publicId: schema.movements.publicId,
     name: schema.movements.name,
     trackingType: schema.movements.trackingType,
+    householdId: schema.movements.householdId,
+    unitDefault: schema.movements.unitDefault,
+    isBodyweight: schema.movements.isBodyweight,
   };
+  /** The three fields every answer carries (CAT-3 PR 2, Q6), from a selected row. */
+  const shown = (row: {
+    householdId: number | null;
+    unitDefault: string | null;
+    isBodyweight: boolean;
+  }) => ({
+    owner: row.householdId === null ? ('catalog' as const) : ('household' as const),
+    unitDefault: row.unitDefault === null ? null : unitSchema.parse(row.unitDefault),
+    isBodyweight: row.isBodyweight,
+  });
   const [sameSlug] = await exec
     .select(columns)
     .from(schema.movements)
@@ -130,6 +151,7 @@ async function addOrSelect(
       name: sameSlug.name,
       trackingType: trackingTypeSchema.parse(sameSlug.trackingType),
       existed: true,
+      ...shown(sameSlug),
     };
   }
 
@@ -149,5 +171,6 @@ async function addOrSelect(
     name: row.name,
     trackingType: made.trackingType,
     existed: false,
+    ...shown(row),
   };
 }

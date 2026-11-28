@@ -93,6 +93,10 @@ const ITEM = {
   name: 'Bear crawl',
   trackingType: TRACKING_TYPE.time_sets,
   existed: false,
+  // CAT-3 PR 2 (Q6): the answer carries the item's owner, unit and bodyweight flag.
+  owner: 'household' as const,
+  unitDefault: null,
+  isBodyweight: false,
 };
 
 const createInput = () => ({ clientId: CLIENT_ID, name: 'Strength' });
@@ -372,11 +376,19 @@ describe('the program actions (FAM-1 7a-i, 7a-ii)', () => {
       answer: { ok: true, ...ITEM },
     },
     {
-      // `existed: true` too, so an action that wrote `existed: false` itself would fail here.
+      // `existed: true` too, so an action that wrote `existed: false` itself would fail here; and a
+      // catalog item with a unit and bodyweight, so an action that wrote any of the three itself would.
       name: 'new item that existed',
       call: () => newItemAction(newItemInput()),
       dal: newHouseholdItem,
-      answer: { ok: true, ...ITEM, existed: true },
+      answer: {
+        ok: true,
+        ...ITEM,
+        existed: true,
+        owner: 'catalog' as const,
+        unitDefault: 'lb' as const,
+        isBodyweight: true,
+      },
     },
   ] as const;
 

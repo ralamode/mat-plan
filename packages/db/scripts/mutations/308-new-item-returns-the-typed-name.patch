@@ -1,8 +1,8 @@
 diff --git a/packages/db/src/writers/program/new-item.ts b/packages/db/src/writers/program/new-item.ts
-index ab9a69bc..9c1d4e75 100644
+index 73502c68..69a36bbc 100644
 --- a/packages/db/src/writers/program/new-item.ts
 +++ b/packages/db/src/writers/program/new-item.ts
-@@ -69,7 +69,7 @@ export async function newItem(
+@@ -110,7 +110,7 @@ async function addOrSelect(
      return {
        ok: true,
        itemPublicId: hit.publicId,
@@ -10,4 +10,4 @@ index ab9a69bc..9c1d4e75 100644
 +      name,
        trackingType: hit.trackingType,
        existed: true,
-     };
+       owner: hit.owner,

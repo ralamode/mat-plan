@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/program/new-item.ts b/packages/db/src/writers/program/new-item.ts
+index 73502c68..48671a4a 100644
+--- a/packages/db/src/writers/program/new-item.ts
++++ b/packages/db/src/writers/program/new-item.ts
+@@ -113,7 +113,7 @@ async function addOrSelect(
+       name: hit.name,
+       trackingType: hit.trackingType,
+       existed: true,
+-      owner: hit.owner,
++      owner: 'household',
+       unitDefault: hit.unitDefault,
+       isBodyweight: hit.isBodyweight,
+     };
