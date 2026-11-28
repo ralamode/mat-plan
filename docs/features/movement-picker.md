@@ -341,9 +341,9 @@ path and **creating** the deliberate one.
       "equipment and muscles not known yet" (`tagNoLibraryData`, never starting "No equipment",
       which is a library row's equipment line) and the status says "whose equipment and muscles
       aren't known yet". The Filters button shows only when some row `hasLibraryData`. **The line
-      after the results splits them out** (`COPY.outsideLine`, from the search's `outsideFilters`
-      and `outsideWithoutData`, #590): "2 more are not in your filters. Your filters also hide 1
-      more: its equipment and muscles aren't known yet." One function decides the whole line.
+      after the results** (`COPY.outsideLine`, from the search's `outsideFilters`) says how many
+      more are not in your filters. Since the fresh start every library row has data, so its old
+      second sentence for rows with none (`outsideWithoutData`, #590) is gone (CAT-3 PR 2).
     - **The status counts each custom row as what it was found as**: a match when the unfiltered
       search matched anything, otherwise a near miss or a some-words row (P5, P9).
     - **The folded custom items open themselves for a ticked row**: the item form focuses the row
