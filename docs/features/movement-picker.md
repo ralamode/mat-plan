@@ -152,7 +152,9 @@ path and **creating** the deliberate one.
     - **Under a filter it is the same tree, from the same `browse` element** (B3-ii): the view is
       `browseView(options, filters)`, so the heading reads "Movements that fit your filters", the
       counts are the filtered ones, an empty kind or family is not there, and an unread row stays
-      listed, first and uncounted, as custom items do (a filter cannot judge it; CAT-3 PR 2 review). **It opens itself on the FILTERED tree's rows**, so a
+      listed, drawn OUTSIDE the counted group (above it, or above "No movements fit your filters"
+      when nothing does), as custom items are: a filter cannot judge it, and the group's count is
+      what fits (CAT-3 PR 2 review). **It opens itself on the FILTERED tree's rows**, so a
       filter that leaves `BROWSE_OPEN_AT_MOST` or fewer opens every kind and family. "Your custom
       items (not filtered)" comes first, **folded however few there are** (P9, K25), under a key of its
       own (`customFiltered`), so opening the custom items with no filter does not carry two dozen

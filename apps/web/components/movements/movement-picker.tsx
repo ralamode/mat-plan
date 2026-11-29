@@ -817,12 +817,17 @@ export function MovementPicker({
       </Group>
     ) : null;
 
-  // Browsing with a filter on (P9, P10, P12): the household's items folded first, then "Movements
-  // that fit your filters", the same tree; or, when nothing fits, the line with Clear filters.
-  // Recent and Today's program are not shown. Also the list beneath a query that matched nothing.
+  // Browsing with a filter on (P9, P10, P12): the household's items folded first, then any unread
+  // library row (a filter cannot judge it, and the item just made must stay reachable: it is drawn
+  // outside the counted group, and above "none fit" when nothing does), then "Movements that fit
+  // your filters", the same tree; or, when nothing fits, the line with Clear filters. Recent and
+  // Today's program are not shown. Also the list beneath a query that matched nothing.
   const filteredBrowse = (
     <>
       {customGroup}
+      {view.filtered && view.unread.length > 0 ? (
+        <OptionList rows={rowsFrom(view.unread)} mode={mode} scope={`${headingId}-unread`} />
+      ) : null}
       {view.total > 0 ? browse : <ListLine text={COPY.noneFit} />}
     </>
   );
@@ -1678,10 +1683,11 @@ function Group({
 /**
  * "All movements" (CAT-3 P12): the kinds in `BROWSE_KINDS`' order, each with its families (biggest
  * first) or, for a kind in `BROWSE_FLAT_KINDS`, its rows by name. Any `unread` library row comes
- * first, unheaded, before the kinds. Under a filter it is "Movements that fit your filters", the same tree over the rows
- * that fit (P12): `browseTree` drops an empty kind or family, and `unread` is empty, since no row
- * without library data passes a filter. It draws `browseView`'s tree and decides nothing about
- * it. Module scope, as `Section` is.
+ * first, unheaded, before the kinds, and is counted. Under a filter it is "Movements that fit your
+ * filters", the same tree over the rows that fit (P12): `browseTree` drops an empty kind or family,
+ * and an `unread` row is drawn OUTSIDE this group (`filteredBrowse`), since a filter cannot judge it
+ * and the group's count is what fits. It draws `browseView`'s tree and decides nothing about it.
+ * Module scope, as `Section` is.
  *
  * Headings: All movements `h3`, a kind `h4`, a family `h5`, so no level is
  * skipped and a screen reader can jump between kinds and between families.
@@ -1715,7 +1721,7 @@ function Browse({
       {/* Library rows this screen has not read whole (`UnreadLibraryRow`) have no kind: they sit
           first in All movements, before any kind's heading, so they never read as part of one and
           every listed row is reachable by browsing (invariant 11) until the next read files them. */}
-      {view.unread.length > 0 ? (
+      {view.unread.length > 0 && !view.filtered ? (
         <OptionList
           rows={rowsFrom(view.unread)}
           mode={mode}

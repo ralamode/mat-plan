@@ -299,6 +299,27 @@ describe('the panel (P7; panel rows 11 to 13, 17)', () => {
     expect(fitRegion()).toBeNull();
   });
 
+  it('nothing fits, and an unread library row is still listed above the line (CAT-3 PR 2 review)', () => {
+    // A filter cannot judge a row with no taxonomy; the item just made must not vanish with the tree.
+    const bare = unreadRow(FRONT);
+    render(<Harness options={OPTIONS.map((o) => (o === FRONT ? bare : o))} />);
+    open();
+    openPanel();
+    tick(muscle(MUSCLE_LABELS.lats));
+    tick(muscle(MUSCLE_LABELS.chest));
+    tick(radio(COPY.emptyEquipment));
+    tick(muscle(MUSCLE_LABELS.chest));
+    back();
+    expect(screen.getByText(COPY.noneFit)).toBeTruthy();
+    const row = screen.getByRole('button', { name: /^Front Squat,/ });
+    // Outside the counted group, and above the line.
+    expect(fitRegion()).toBeNull();
+    expect(
+      row.compareDocumentPosition(screen.getByText(COPY.noneFit)) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('the radio hints are described, not crammed into the name', () => {
     render(<Harness />);
     open();
