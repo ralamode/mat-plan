@@ -11,6 +11,7 @@ import {
   EQUIPMENT_CODE,
   MODALITY,
   MUSCLE,
+  MUSCLE_LABELS,
 } from '@mat-plan/shared';
 import { heavyADraft, newWorkoutEmpty } from '@mat-plan/shared/program/fixtures';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -347,17 +348,14 @@ describe('the item picker (FAM-1 9)', () => {
       expect(row('Unlisted library lift').getAttribute('aria-checked')).toBe('true'),
     );
     // Focus is on its row, not the create button: the row is in the browse list (invariant 11).
-    const target = document.activeElement as HTMLElement;
-    expect(
-      target.closest(`[data-option-id="${NEW_ID}"]`) ?? target.getAttribute('data-option-id'),
-    ).toBeTruthy();
+    expect((document.activeElement as HTMLElement).getAttribute('data-option-id')).toBe(NEW_ID);
     // "All movements · N" counts it once, beside every library row the list already had.
     const libraryCount = pickerOptions.filter((o) => o.owner === 'catalog').length;
     expect(
       within(sheet()).getByRole('button', {
-        name: (n) => n.startsWith(`${MOVEMENT_PICKER_COPY.allMovements},`),
-      }).textContent,
-    ).toContain(String(libraryCount + 1));
+        name: MOVEMENT_PICKER_COPY.choiceName(MOVEMENT_PICKER_COPY.allMovements, libraryCount + 1),
+      }),
+    ).toBeTruthy();
   });
 
   it('🔴 once the read lists that row whole, it stays ticked, in view and focused (CAT-3 PR 2, UX review)', async () => {
@@ -401,10 +399,48 @@ describe('the item picker (FAM-1 9)', () => {
       />,
     );
     expect(row(lib.name).getAttribute('aria-checked')).toBe('true');
-    const a = document.activeElement as HTMLElement;
-    expect(
-      a.closest(`[data-option-id="${lib.publicId}"]`) ?? a.getAttribute('data-option-id'),
-    ).toBeTruthy();
+    expect((document.activeElement as HTMLElement).getAttribute('data-option-id')).toBe(
+      lib.publicId,
+    );
+  });
+
+  it('under a filter, that library row is still listed, ticked and focused (CAT-3 PR 2 review)', async () => {
+    // A filter cannot judge a row with no taxonomy, so it must not hide the item just made.
+    editor({
+      newItem: vi.fn().mockResolvedValue({
+        ok: true,
+        itemPublicId: NEW_ID,
+        name: 'Unlisted library lift',
+        trackingType: TRACKING_TYPE.weight_reps,
+        existed: true,
+        owner: 'catalog',
+        unitDefault: 'kg',
+        isBodyweight: false,
+      }),
+    });
+    openPicker();
+    fireEvent.click(within(sheet()).getByRole('button', { name: /^Filters, / }));
+    const muscles = within(sheet()).getByRole('group', {
+      name: MOVEMENT_PICKER_COPY.musclesLegend,
+    });
+    fireEvent.click(
+      within(muscles).getByRole('checkbox', {
+        name: new RegExp(`^${MUSCLE_LABELS.lats}${MOVEMENT_PICKER_COPY.choiceJoin}`),
+      }),
+    );
+    fireEvent.keyDown(sheet(), { key: 'Escape' });
+    fireEvent.click(within(sheet()).getByRole('button', { name: ITEM_PICKER_COPY.newItem }));
+    fireEvent.change(within(sheet()).getByLabelText(ITEM_PICKER_COPY.name), {
+      target: { value: 'Unlisted library lift' },
+    });
+    fireEvent.change(within(sheet()).getByLabelText(ITEM_PICKER_COPY.tracks), {
+      target: { value: TRACKING_TYPE.weight_reps },
+    });
+    fireEvent.click(within(sheet()).getByRole('button', { name: ITEM_PICKER_COPY.create }));
+    await waitFor(() =>
+      expect(row('Unlisted library lift').getAttribute('aria-checked')).toBe('true'),
+    );
+    expect((document.activeElement as HTMLElement).getAttribute('data-option-id')).toBe(NEW_ID);
   });
 
   it('a retry answered with ANOTHER device’s item (other type) is not "created": it says what exists', async () => {

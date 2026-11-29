@@ -67,10 +67,15 @@ export type BrowseView = {
    * for a row its list lacked builds one, until the next read lists it). They have no kind, so they
    * sit first in "All movements", before any kind, with no heading of their own (movement-picker.md invariant
    * 11: every listed row is reachable by browsing), by `byFoldedName`, the comparator the tree
-   * uses. Empty under a filter: no filter passes such a row.
+   * uses. **Listed under a filter too, and not counted there** (CAT-3 PR 2 review): a filter cannot
+   * judge such a row, and the item just made must stay reachable and focusable, as a household's
+   * own items do under one (P9).
    */
   readonly unread: readonly MovementOptionDTO[];
-  /** "All movements · N": the tree's rows plus `unread`, which is `movementFilterCounts(…).total`. */
+  /**
+   * "All movements · N": the tree's rows, plus `unread` with no filter on. Either way it is
+   * `movementFilterCounts(…).total`, which the panel's "Show N movements" reads.
+   */
   readonly total: number;
   /**
    * Every kind and family opens itself (spec K26): the tree holds `BROWSE_OPEN_AT_MOST` rows or
@@ -106,18 +111,18 @@ export function browseView(
 ): BrowseView {
   const { fitting, custom } = filterMovementOptions(matchable(options), filters);
   const library: LibraryOption[] = [];
-  const unread: MovementOptionDTO[] = [];
-  for (const { option } of fitting) {
-    if (hasLibraryData(option)) library.push(option);
-    else unread.push(option);
-  }
+  for (const { option } of fitting) if (hasLibraryData(option)) library.push(option);
+  // Taken from every option, not from `fitting`: no filter passes an unread row (it has no
+  // taxonomy), and it must stay listed (see `unread`).
+  const unread = options.filter((option) => option.owner === 'catalog' && !hasLibraryData(option));
+  const filtered = movementFiltersOn(filters) > 0;
   return {
     custom: custom.map(({ option }) => option),
     tree: browseTree(library),
     unread: unread.sort(byFoldedName),
-    total: library.length + unread.length,
+    total: library.length + (filtered ? 0 : unread.length),
     auto: library.length <= BROWSE_OPEN_AT_MOST,
-    filtered: movementFiltersOn(filters) > 0,
+    filtered,
   };
 }
 

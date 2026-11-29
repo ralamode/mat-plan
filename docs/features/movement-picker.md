@@ -151,8 +151,8 @@ path and **creating** the deliberate one.
       no custom section.
     - **Under a filter it is the same tree, from the same `browse` element** (B3-ii): the view is
       `browseView(options, filters)`, so the heading reads "Movements that fit your filters", the
-      counts are the filtered ones, an empty kind or family is not there, and no unread row is
-      listed (no filter passes one). **It opens itself on the FILTERED tree's rows**, so a
+      counts are the filtered ones, an empty kind or family is not there, and an unread row stays
+      listed, first and uncounted, as custom items do (a filter cannot judge it; CAT-3 PR 2 review). **It opens itself on the FILTERED tree's rows**, so a
       filter that leaves `BROWSE_OPEN_AT_MOST` or fewer opens every kind and family. "Your custom
       items (not filtered)" comes first, **folded however few there are** (P9, K25), under a key of its
       own (`customFiltered`), so opening the custom items with no filter does not carry two dozen
@@ -376,7 +376,7 @@ path and **creating** the deliberate one.
   sheet opens — and fails with an error that reads as "the harness did not render".
 - ⚠️ **Library fixtures come from `CATALOG_FIXTURE`** (`libraryOption`, `LIBRARY_OPTIONS`,
   `libraryNamed` in `test/movement-picker-fixtures.ts`), and **the old seed rows
-  (`catalogOption`, from `MOVEMENT_SEED_ROWS`) only until F1**; `withoutLibraryData` makes a K24 row.
+  (`catalogOption`, from `MOVEMENT_SEED_ROWS`) only until F1**; `unreadRow` makes an unread library row (`UnreadLibraryRow`).
   A suite over invented options passes while the catalog does something else. The test library
   holds more than `BROWSE_OPEN_AT_MOST` rows, so its tree starts closed: open the groups a test needs
   (`expandBrowse`, in the fixtures file; the item picker's suite uses it too).

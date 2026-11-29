@@ -46,9 +46,9 @@ import { listedAs, MovementPicker, type TodaysProgramForPicker } from './movemen
 afterEach(cleanup);
 
 // ── Fixtures, built from the REAL seeded catalog ──────────────────────────────────────────────────
-// Not hand-written options: the grouping, the aliases and the names are what PR 4's DAL will read out
-// of `MOVEMENT_PICKER_ENTRIES`, so a test over invented rows would pass while the real catalog did
-// something else.
+// Not hand-written options: the names are the seeded rows' and the library rows are the test
+// library's (`test/movement-picker-fixtures.ts`), so a test over invented rows cannot pass while the
+// real catalog does something else.
 //
 // `trackingType` is `weight_reps` on every option here: it is the default FAM-1 step 3 gives the
 // column, and no seeded row carries its own type until that step types each built-in by slug. From

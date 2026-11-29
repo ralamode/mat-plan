@@ -461,7 +461,7 @@ describe('the list with a filter on (P8 to P10; panel rows 9, 10, 15, 16)', () =
     hasLibraryData(o) && o.primaryMuscle === MUSCLE.quadriceps;
 
   it("is the tree of what fits: browseTree's kinds and families over those rows, with their counts", () => {
-    // With an unread library row, which is listed before the filter and fits none.
+    // With an unread library row: a filter cannot judge it, so it stays listed under one.
     render(<Harness options={[unreadRow(FRONT), ...LIBRARY_OPTIONS]} />);
     open();
     const unread = () => screen.queryByRole('button', { name: /^Front Squat,/ });
@@ -485,8 +485,8 @@ describe('the list with a filter on (P8 to P10; panel rows 9, 10, 15, 16)', () =
     // Non-vacuity: the filter dropped kinds the whole library has, and left more than one family.
     expect(tree.length).toBeLessThan(browseTree(LIBRARY_OPTIONS.filter(hasLibraryData)).length);
     expect(screen.queryAllByRole('heading', { level: 5 }).length).toBeGreaterThan(1);
-    // The unread row is gone: no row without library data passes a filter.
-    expect(unread()).toBeNull();
+    // Still listed, as custom items are (P9), and not in the filtered count above.
+    expect(unread()).toBeTruthy();
   });
 
   it(`opens itself on the FILTERED tree's rows: at most ${BROWSE_OPEN_AT_MOST} that fit (K26)`, () => {

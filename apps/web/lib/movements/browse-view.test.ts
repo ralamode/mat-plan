@@ -46,7 +46,7 @@ const treeRows = (view: ReturnType<typeof browseView>) =>
   view.tree.flatMap(({ families }) => families.flatMap(({ options }) => options));
 
 describe('browseView: the partition (CAT-3 P12)', () => {
-  it('lists every option exactly once: in the tree, unread at the end, or in Your custom items', () => {
+  it('lists every option exactly once: in the tree, unread first, or in Your custom items', () => {
     const view = browseView(ALL, NO_MOVEMENT_FILTERS);
     const listed = [...treeRows(view), ...view.unread, ...view.custom];
     expect(listed).toHaveLength(ALL.length);
@@ -75,7 +75,8 @@ describe('browseView: the partition (CAT-3 P12)', () => {
     // Non-vacuity: the two states differ, and the unread rows count only with no filter.
     expect(browseView(ALL, NO_MOVEMENT_FILTERS).total).toBe(LIBRARY_OPTIONS.length + BARE.length);
     const filtered = browseView(ALL, LATS);
-    expect(filtered.unread).toEqual([]);
+    // Listed under a filter (a filter cannot judge them), and not counted there.
+    expect(filtered.unread).toEqual(expect.arrayContaining(BARE));
     expect(filtered.total).toBeGreaterThan(0);
     expect(filtered.total).toBeLessThan(LIBRARY_OPTIONS.length);
   });
@@ -111,7 +112,7 @@ describe('browseView: the tree opens itself when short (K26)', () => {
 });
 
 describe('browseView under a filter (CAT-3 P12: "Movements that fit your filters")', () => {
-  it('is the same tree over the rows that fit: no empty kind or family, no unread row', () => {
+  it('is the same tree over the rows that fit: no empty kind or family; unread rows still listed', () => {
     const view = browseView(ALL, LATS);
     expect(view.filtered).toBe(true);
     expect(browseView(ALL, NO_MOVEMENT_FILTERS).filtered).toBe(false);
@@ -122,7 +123,8 @@ describe('browseView under a filter (CAT-3 P12: "Movements that fit your filters
       expect(count).toBeGreaterThan(0);
       for (const { options } of families) expect(options.length).toBeGreaterThan(0);
     }
-    expect(view.unread).toEqual([]);
+    // Unread rows bypass the filter, as custom items do (P9): the item just made stays reachable.
+    expect(view.unread).toHaveLength(BARE.length);
     // Custom items are never filtered (P9): all of them, as with no filter.
     expect(view.custom).toEqual(MINE);
     // Non-vacuity: the filter dropped a kind the unfiltered tree has.
@@ -324,7 +326,10 @@ describe('browseAncestors and seedBrowse: a selection opens every group above it
     );
     const mine = many.custom[0]!;
     expect(isBrowseOpen(BROWSE_KEY.custom, seedBrowse(CLOSED_BROWSE, [mine]), many)).toBe(true);
-    expect(isBrowseOpen(BROWSE_KEY.all, seedBrowse(CLOSED_BROWSE, [BARE[0]!]), view)).toBe(true);
+    // From All movements closed by a tap, so the assertion cannot pass on its open default.
+    const closed = toggleBrowse(CLOSED_BROWSE, BROWSE_KEY.all, true);
+    expect(isBrowseOpen(BROWSE_KEY.all, closed, view)).toBe(false);
+    expect(isBrowseOpen(BROWSE_KEY.all, seedBrowse(closed, [BARE[0]!]), view)).toBe(true);
   });
 
   it('seeding nothing changes nothing', () => {
