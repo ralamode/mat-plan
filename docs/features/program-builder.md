@@ -435,7 +435,8 @@ flowchart LR
       picker's data), or `null`; served by `app/programs/how-to/[optionId]/route.ts`.
     - **The item picker's data** (`lib/dal/program/picker.ts`, CAT-3 P11-i): the household's own
       items and every library row (since CAT-3 PR 2 the catalog arm is `movementIsCatalog()` alone;
-      the old built-ins went with the fresh start). Lane P's read builds each one
+      production holds no old built-in since the
+      fresh start, and the persistent preview none once it is reset). Lane P's read builds each one
       (`catalogArmOption`): the taxonomy from `movement_equipment` and `movement_muscles`, on the
       DATABASE ROW's name, tracking type, unit and bodyweight flag, since the row is what a save and
       a log use (board, 2026-11-17), and the library entry's aliases, so `newItem` matches over
