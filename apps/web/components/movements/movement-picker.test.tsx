@@ -253,7 +253,7 @@ describe('the browse list, with no query (CAT-3 B3: P12, K24 to K27)', () => {
     }
   });
 
-  it('an unread library row sits at the end of All movements, unheaded, and is counted once (CAT-3 PR 2)', () => {
+  it('an unread library row sits first in All movements, unheaded, and is counted once (CAT-3 PR 2)', () => {
     const unread = unreadRow(catalogOption('Pull-Up'));
     expect(LIBRARY_OPTIONS.length).toBeGreaterThan(BROWSE_OPEN_AT_MOST);
     render(<Harness data={{ options: [...LIBRARY_OPTIONS, unread] }} />);
@@ -262,12 +262,10 @@ describe('the browse list, with no query (CAT-3 B3: P12, K24 to K27)', () => {
     expect(groupButton(COPY.allMovements, LIBRARY_OPTIONS.length + 1)).toBeTruthy();
     // On screen with the kinds folded: it needs no group of its own opened.
     const row = screen.getByRole('button', { name: /^Pull-Up,/ });
-    // After the last kind, and under no kind's heading.
+    // Before the first kind, and under no kind's heading, so it never reads as part of one.
     const kinds = screen.getAllByRole('heading', { level: 4 });
     expect(kinds.every((h) => !h.parentElement!.contains(row))).toBe(true);
-    expect(
-      kinds.at(-1)!.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(kinds[0]!.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 
   it('a library-only option (no legacy group) is reachable by browsing', () => {

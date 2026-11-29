@@ -360,6 +360,53 @@ describe('the item picker (FAM-1 9)', () => {
     ).toContain(String(libraryCount + 1));
   });
 
+  it('🔴 once the read lists that row whole, it stays ticked, in view and focused (CAT-3 PR 2, UX review)', async () => {
+    // The action's refresh replaces the stand-in with the full row under the same id. Its kind and
+    // family are then its groups, and the tree starts folded, so they must open for it, and focus
+    // must follow it out of the stand-in's unmounted element.
+    const lib = pickerOptions.find((o) => o.owner === 'catalog')!;
+    const newItem = vi.fn().mockResolvedValue({
+      ok: true,
+      itemPublicId: lib.publicId,
+      name: lib.name,
+      trackingType: lib.trackingType,
+      existed: true,
+      owner: 'catalog',
+      unitDefault: lib.unitDefault,
+      isBodyweight: lib.isBodyweight,
+    });
+    const all = actions({ newItem });
+    const { rerender } = render(
+      <WorkoutEditorScreen
+        draft={newWorkoutEmpty}
+        picker={{ options: pickerOptions.filter((o) => o.publicId !== lib.publicId) }}
+        actions={all}
+      />,
+    );
+    openSheet();
+    fireEvent.click(within(sheet()).getByRole('button', { name: ITEM_PICKER_COPY.newItem }));
+    fireEvent.change(within(sheet()).getByLabelText(ITEM_PICKER_COPY.name), {
+      target: { value: lib.name },
+    });
+    fireEvent.change(within(sheet()).getByLabelText(ITEM_PICKER_COPY.tracks), {
+      target: { value: lib.trackingType },
+    });
+    fireEvent.click(within(sheet()).getByRole('button', { name: ITEM_PICKER_COPY.create }));
+    await waitFor(() => expect(row(lib.name).getAttribute('aria-checked')).toBe('true'));
+    rerender(
+      <WorkoutEditorScreen
+        draft={newWorkoutEmpty}
+        picker={{ options: pickerOptions }}
+        actions={all}
+      />,
+    );
+    expect(row(lib.name).getAttribute('aria-checked')).toBe('true');
+    const a = document.activeElement as HTMLElement;
+    expect(
+      a.closest(`[data-option-id="${lib.publicId}"]`) ?? a.getAttribute('data-option-id'),
+    ).toBeTruthy();
+  });
+
   it('a retry answered with ANOTHER device’s item (other type) is not "created": it says what exists', async () => {
     const newItem = vi
       .fn()

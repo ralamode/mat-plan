@@ -8,5 +8,5 @@
 
   `newItem`'s answer now carries the item's owner, unit and bodyweight flag. So when someone types
   the name of a library movement the list didn't have, it is added as that movement with its unit,
-  not as a "Custom item" with none. Until the next read, that row sits at the end of All movements.
+  not as a "Custom item" with none. Until the next read, that row sits first in All movements.
   Nothing else a person sees changes on a database that holds the library.

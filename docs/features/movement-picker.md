@@ -139,8 +139,8 @@ path and **creating** the deliberate one.
       (`movement-option.ts`, the mapping the search and the filter counts read), then `hasLibraryData` (the one test
       for "has a kind") splits the tree's rows from the unread ones. **N for "All movements" is the
       tree plus the unread rows**, which is `movementFilterCounts(…).total`, pinned by a test.
-    - **An unread library row** (`UnreadLibraryRow`, below) has no kind: it sits at the end of All
-      movements with no heading of its own, by `byFoldedName`, so it is reachable by browsing until
+    - **An unread library row** (`UnreadLibraryRow`, below) has no kind: it sits first in All movements,
+      before any kind, with no heading of its own, by `byFoldedName`, so it is reachable by browsing until
       the next read files it in the tree. K24's "Not sorted yet" section, which held the old
       built-ins, went with them (CAT-3 PR 2).
     - **The order**: "Your custom items" (open at `CUSTOM_OPEN_AT_MOST` or fewer, K25), Recent,
@@ -151,8 +151,8 @@ path and **creating** the deliberate one.
       no custom section.
     - **Under a filter it is the same tree, from the same `browse` element** (B3-ii): the view is
       `browseView(options, filters)`, so the heading reads "Movements that fit your filters", the
-      counts are the filtered ones, an empty kind or family is not there, and "Not sorted yet" is
-      empty (no bare row passes a filter). **It opens itself on the FILTERED tree's rows**, so a
+      counts are the filtered ones, an empty kind or family is not there, and no unread row is
+      listed (no filter passes one). **It opens itself on the FILTERED tree's rows**, so a
       filter that leaves `BROWSE_OPEN_AT_MOST` or fewer opens every kind and family. "Your custom
       items (not filtered)" comes first, **folded however few there are** (P9, K25), under a key of its
       own (`customFiltered`), so opening the custom items with no filter does not carry two dozen
@@ -162,10 +162,12 @@ path and **creating** the deliberate one.
     - **Every group is a button inside its heading** (the APG disclosure, `Group`, the picker's only
       one since B3-ii: Today's program and the custom items too), never `<details>`:
       `aria-expanded`, `aria-controls` while open, and a closed group renders nothing. Headings: the
-      top sections `h3`, a kind and "Not sorted yet" `h4`, a family `h5`, and "How to" one below its
+      top sections `h3`, a kind `h4`, a family `h5`, and "How to" one below its
       row's section. Only the top sections are landmarks.
     - 🔴 **The open state is ONE model, in the picker** (`browse-view.ts`): a tap's choice beats
-      everything; a `seeded` latch holds the groups above every row ticked or current. It survives
+      everything; a `seeded` latch holds the groups above every row ticked or current, keyed by id and by
+      whether the row was read whole, so an unread row the next read lists whole opens its kind and
+      family, and focus follows it (CAT-3 PR 2, UX review). It survives
       the filter panel, the takeover, a no-match query and clearing the search, and resets only when
       the sheet opens. **Today's program is a group in the same model**: open while any of it is not
       on a card or while it holds a ticked row (read live, so ids that arrive after the tick still
@@ -269,8 +271,7 @@ path and **creating** the deliberate one.
       that two fit with a phone's keyboard up. A household item carries no tag: its second line
       already says what it is.
     - **A library option IS the contract's `CatalogOption`** (the DTO's catalog arm), taxonomy
-      required, plus the legacy `group` where an old built-in has one, which nothing reads since B3
-      (it goes in the post-R2 cleanup). A library entry is found by search and by browsing its kind
+      required (the legacy `group` went in CAT-3 PR 2). A library entry is found by search and by browsing its kind
       and family (invariant 11). ⚠️ A read that has not got the equipment set must not build a
       library option: `equipment: []` MEANS "No equipment" and passes that filter.
     - **An `UnreadLibraryRow` is a library row this screen has not read whole**: only the item
@@ -338,7 +339,10 @@ path and **creating** the deliberate one.
       matched). Browsing with a filter is invariant 11's tree, with no Recent and no Today's program.
     - **An unread row is never "not in your filters"** (board call, 2026-11-17, after a UX lens;
       kept for `UnreadLibraryRow` in CAT-3 PR 2): no filter can judge it, so an exact hit on one gets
-      no tag and the plain "Already in the list as …" status. The Filters button shows only when
+      no tag and the plain "Already in the list as …" status. ⚠️ That is the exact hit only: a
+      non-exact unread match under a filter is still counted in "N more are not in your filters", and
+      an untagged exact hit there reads as one that fits. Accepted: such a row lives one round trip
+      (`newItemAction`'s refresh lists it whole), so it gets no filter story of its own. The Filters button shows only when
       some row `hasLibraryData`. **The line
       after the results** (`COPY.outsideLine`, from the search's `outsideFilters`) says how many
       more are not in your filters. Since the fresh start every library row has data, so its old

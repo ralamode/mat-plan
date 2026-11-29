@@ -56,7 +56,7 @@ export type MovementOptionDTO = { readonly publicId: string; readonly name: stri
  * hold (a stale list), and the answer carries the row's owner, unit and bodyweight flag but not its
  * taxonomy (CAT-3 Q6). It lives until the next read lists the row whole (the action refreshes the
  * page). Every `CatalogOptionTaxonomy` field is absent, never a placeholder: its row shows only how
- * it is logged, no filter passes it, and the browse list keeps it unheaded at the end of All
+ * it is logged, no filter passes it, and the browse list keeps it unheaded, first in All
  * movements (`browseView`'s `unread`).
  *
  * ⚠️ **No supervision label and no "How to" while it shows** (`supervisionOf`, `hasHowTo` read the

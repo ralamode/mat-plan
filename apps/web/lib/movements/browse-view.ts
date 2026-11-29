@@ -65,7 +65,7 @@ export type BrowseView = {
   /**
    * Library rows this screen has not read whole (`UnreadLibraryRow`: only the item picker's answer
    * for a row its list lacked builds one, until the next read lists it). They have no kind, so they
-   * sit at the end of "All movements" with no heading of their own (movement-picker.md invariant
+   * sit first in "All movements", before any kind, with no heading of their own (movement-picker.md invariant
    * 11: every listed row is reachable by browsing), by `byFoldedName`, the comparator the tree
    * uses. Empty under a filter: no filter passes such a row.
    */

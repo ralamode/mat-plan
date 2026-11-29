@@ -316,9 +316,17 @@ export function MovementPicker({
   // ── Which browse groups are open (CAT-3 B3; `browse-view.ts` holds the rules) ───────────────────
   // ONE model, here, so it survives the filter panel, the item form's takeover, a no-match query
   // and clearing the search. Reset when the sheet opens, below. `seededFor` is the selection whose
-  // groups have been opened, so a NEW tick or current row is noticed during render.
+  // groups have been opened, so a NEW tick or current row is noticed during render. Each entry is
+  // the row's id AND whether it was read whole (`seedKeyOf`): an unread row the next read lists
+  // whole has new ancestors (its kind and family), so it is seeded again (CAT-3 PR 2, UX review).
   const [browseOpen, setBrowseOpen] = useState<BrowseOpenState>(CLOSED_BROWSE);
   const [seededFor, setSeededFor] = useState<ReadonlySet<string>>(() => new Set());
+  /**
+   * A row that moved in the tree under focus (unread → read): focus follows it after the commit.
+   * Numbered, so the effect below handles each request once without setting state itself.
+   */
+  const [refocus, setRefocus] = useState<{ readonly id: string; readonly n: number } | null>(null);
+  const refocusHandled = useRef(0);
   /** Whether Today's program held a ticked row at the last render: its rise is seeded, below. */
   const [programHeldTicked, setProgramHeldTicked] = useState(false);
   /** The `reveal` revision whose groups have been opened. Not reset on open: a reveal is one-off. */
@@ -340,6 +348,16 @@ export function MovementPicker({
     if (target === 'heading') panelHeadingRef.current?.focus();
     if (target === 'filters') filtersButtonRef.current?.focus();
   });
+  // The row that moved under focus: its old element unmounted, so focus fell to the page or the
+  // sheet. Put it back on the row, and only then: a person who moved focus elsewhere keeps it.
+  useEffect(() => {
+    if (refocus === null || refocus.n === refocusHandled.current) return;
+    refocusHandled.current = refocus.n;
+    const active = document.activeElement;
+    const lost = !active || active === document.body || active.getAttribute('role') === 'dialog';
+    if (!lost) return;
+    document.querySelector<HTMLElement>(`[${OPTION_ID_ATTR}="${refocus.id}"]`)?.focus();
+  }, [refocus]);
   /** The panel's own state, as a close and a reopen both leave it. */
   const resetPanel = () => {
     setPanelOpen(false);
@@ -733,9 +751,13 @@ export function MovementPicker({
     ...new Set([...selectedSet, ...(currentId === undefined ? [] : [currentId])]),
   ].filter((id) => byId.has(id));
   if (!reopening) {
-    const fresh = wanted.filter((id) => !seededFor.has(id));
+    const seedKeyOf = (id: string) => `${id}|${hasLibraryData(byId.get(id)!) ? 'read' : 'unread'}`;
+    const fresh = wanted.filter((id) => !seededFor.has(seedKeyOf(id)));
     if (fresh.length > 0 || seededFor.size !== wanted.length) {
-      setSeededFor(new Set(wanted));
+      setSeededFor(new Set(wanted.map(seedKeyOf)));
+      // An unread row now listed whole: its element moves into its kind, so focus follows it.
+      const moved = fresh.find((id) => seededFor.has(`${id}|unread`));
+      if (moved !== undefined) setRefocus((last) => ({ id: moved, n: (last?.n ?? 0) + 1 }));
       if (fresh.length > 0)
         setBrowseOpen((state) =>
           seedBrowse(
@@ -1655,8 +1677,8 @@ function Group({
 
 /**
  * "All movements" (CAT-3 P12): the kinds in `BROWSE_KINDS`' order, each with its families (biggest
- * first) or, for a kind in `BROWSE_FLAT_KINDS`, its rows by name; then, unheaded, any `unread`
- * library row. Under a filter it is "Movements that fit your filters", the same tree over the rows
+ * first) or, for a kind in `BROWSE_FLAT_KINDS`, its rows by name. Any `unread` library row comes
+ * first, unheaded, before the kinds. Under a filter it is "Movements that fit your filters", the same tree over the rows
  * that fit (P12): `browseTree` drops an empty kind or family, and `unread` is empty, since no row
  * without library data passes a filter. It draws `browseView`'s tree and decides nothing about
  * it. Module scope, as `Section` is.
@@ -1690,6 +1712,18 @@ function Browse({
       open={isOpen(BROWSE_KEY.all)}
       onToggle={() => onToggle(BROWSE_KEY.all)}
     >
+      {/* Library rows this screen has not read whole (`UnreadLibraryRow`) have no kind: they sit
+          first in All movements, before any kind's heading, so they never read as part of one and
+          every listed row is reachable by browsing (invariant 11) until the next read files them. */}
+      {view.unread.length > 0 ? (
+        <OptionList
+          rows={rowsFrom(view.unread)}
+          mode={mode}
+          scope={`${headingId}-${BROWSE_KEY.all}`}
+          howToLevel={4}
+          className="min-[400px]:ml-3"
+        />
+      ) : null}
       {view.tree.map(({ kind, count, families }) => {
         const key = kindKey(kind);
         const id = `${headingId}-${kind}`;
@@ -1744,18 +1778,6 @@ function Browse({
           </Group>
         );
       })}
-      {/* Library rows this screen has not read whole (`UnreadLibraryRow`) have no kind: they sit
-          at the end of All movements with no heading, so every listed row is reachable by browsing
-          (invariant 11) until the next read files them in the tree. */}
-      {view.unread.length > 0 ? (
-        <OptionList
-          rows={rowsFrom(view.unread)}
-          mode={mode}
-          scope={`${headingId}-${BROWSE_KEY.all}`}
-          howToLevel={4}
-          className="min-[400px]:ml-3"
-        />
-      ) : null}
     </Group>
   );
 }
