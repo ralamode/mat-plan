@@ -132,9 +132,12 @@ export function SingleValueAmend({
   useSectionBusy(editing || pending || cleared);
   // After a clear commits "Cleared", this form's field is unmounted, so the claim waits for the form
   // that replaces the row (`single-value-live.tsx`, a claim made with nothing mounted).
+  // On `claimFocus` (a stable callback), never `live`, a new object each render: a re-render in the
+  // gap would re-arm a claim the person's own tap already ended.
+  const { claimFocus } = live;
   useLayoutEffect(() => {
-    if (cleared) live.claimFocus(['field']);
-  }, [cleared, live]);
+    if (cleared) claimFocus(['field']);
+  }, [cleared, claimFocus]);
   const [value, setValue] = useState(String(logged.value));
   // The outcome as of the last open: an error from a PREVIOUS open (submit 845, Cancel, reopen)
   // must not reappear under a correct value, and `useActionState` never resets on its own.

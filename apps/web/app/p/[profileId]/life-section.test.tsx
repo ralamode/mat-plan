@@ -231,6 +231,18 @@ describe('LifeSection — the log, Change and clear (plan A3, A4)', () => {
     expect(returning.getAttribute('aria-describedby')).toBe(status.id);
   });
 
+  it('a tap in the gap after a clear ends the focus claim, even if the section re-renders', async () => {
+    const { rerender } = render(section({ logged: [practice(90)] }));
+    open(90);
+    fireEvent.change(field(), { target: { value: '' } });
+    await submit(PRACTICE_COPY.clearLabel);
+    // The person taps elsewhere while the new form is on its way: their tap ends the claim.
+    fireEvent.pointerDown(document.body);
+    rerender(section({ logged: [practice(90)] })); // anything that re-renders the island
+    rerender(section({ logged: [] }));
+    expect(document.activeElement).not.toBe(field());
+  });
+
   it('an archived athlete: the ✓ keeps its save name, and a blank is refused before any request', async () => {
     render(section({ writable: false, amendable: true, logged: [practice(90)] }));
     open(90);
