@@ -321,6 +321,45 @@ describe('the item picker (FAM-1 9)', () => {
     ).toBe('kg');
   });
 
+  it('with no search, that library row is reachable by browsing, focused, and counted once (CAT-3 PR 2)', async () => {
+    editor({
+      newItem: vi.fn().mockResolvedValue({
+        ok: true,
+        itemPublicId: NEW_ID,
+        name: 'Unlisted library lift',
+        trackingType: TRACKING_TYPE.weight_reps,
+        existed: true,
+        owner: 'catalog',
+        unitDefault: 'kg',
+        isBodyweight: false,
+      }),
+    });
+    openPicker();
+    fireEvent.click(within(sheet()).getByRole('button', { name: ITEM_PICKER_COPY.newItem }));
+    fireEvent.change(within(sheet()).getByLabelText(ITEM_PICKER_COPY.name), {
+      target: { value: 'Unlisted library lift' },
+    });
+    fireEvent.change(within(sheet()).getByLabelText(ITEM_PICKER_COPY.tracks), {
+      target: { value: TRACKING_TYPE.weight_reps },
+    });
+    fireEvent.click(within(sheet()).getByRole('button', { name: ITEM_PICKER_COPY.create }));
+    await waitFor(() =>
+      expect(row('Unlisted library lift').getAttribute('aria-checked')).toBe('true'),
+    );
+    // Focus is on its row, not the create button: the row is in the browse list (invariant 11).
+    const target = document.activeElement as HTMLElement;
+    expect(
+      target.closest(`[data-option-id="${NEW_ID}"]`) ?? target.getAttribute('data-option-id'),
+    ).toBeTruthy();
+    // "All movements · N" counts it once, beside every library row the list already had.
+    const libraryCount = pickerOptions.filter((o) => o.owner === 'catalog').length;
+    expect(
+      within(sheet()).getByRole('button', {
+        name: (n) => n.startsWith(`${MOVEMENT_PICKER_COPY.allMovements},`),
+      }).textContent,
+    ).toContain(String(libraryCount + 1));
+  });
+
   it('a retry answered with ANOTHER device’s item (other type) is not "created": it says what exists', async () => {
     const newItem = vi
       .fn()
@@ -718,7 +757,6 @@ describe('the item picker (FAM-1 9)', () => {
         publicId: '00000000-0000-7000-8000-000000009100',
         name: 'Romanian Deadlift',
         owner: 'catalog',
-        group: 'legs',
         aliases: ['RDL'],
         unitDefault: null,
         isBodyweight: false,

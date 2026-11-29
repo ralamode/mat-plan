@@ -15,6 +15,22 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### When the read replaces the item picker's stand-in row, its kind and family may stay closed (added 2026-11-28, from CAT-3 PR 2's doubt-check)
+
+- **What & why it's debt:** when `newItem` answers with a library row the picker's list lacked, the
+  item picker lists an `UnreadLibraryRow` stand-in, and the browse open-state seeds that row's
+  ancestors by id (`seededFor`, `movement-picker.tsx` around :732–749): All movements only. When the
+  action's refresh brings the full row under the same id, it is not "fresh", so its real kind and
+  family are never seeded. On production's tree (kinds folded) the ticked row may then sit in a
+  closed kind, and focus drops when the stand-in's element unmounts. **Not verified**: it depends on
+  whether the refreshed tree commits after `closeForm`'s `flushSync`, which needs a browser. Older
+  than CAT-3 PR 2 (the stand-in and the latch date from FAM-1 7a-ii; it was a household row before).
+- **Impact:** low. A stale list is the only way in (a library row seeded after the page loaded).
+- **Proposed fix:** probe it (render `WorkoutEditorScreen` past `BROWSE_OPEN_AT_MOST`, create through
+  "+ New item" with a catalog answer, then rerender with the full row and assert it is visible and
+  ticked); if it fails, re-seed an id whose option goes from `!hasLibraryData` to `hasLibraryData`.
+- **Severity:** low.
+
 ### The page's `<title>` briefly disappears after a Server Action's re-render (added 2026-11-26, from #830's e2e retry)
 
 - **What & why it's debt:** in #830's retry trace (run 45895755653), the `<title>`, a `<meta>` and a

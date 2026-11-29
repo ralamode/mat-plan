@@ -694,7 +694,7 @@ under its own CAT-3 heading).
     found that way has the quality its expanded words would have had, and among such rows one
     whose name the words spell comes before one whose alias they spell, so `db row` and
     `dumbbell row` mean the same movement. The two old picker aliases that are short forms (`KB`,
-    `DB bench`, in `movement-picker-catalog.ts`) were retired by B1, which moved the pickers
+    `DB bench`, in `movement-picker-catalog.ts`, a file CAT-3 PR 2 deleted) were retired by B1, which moved the pickers
     onto `searchMovementOptions`.
 13. **Part of another name finds a movement, and never outranks an own name** (spec P17). From
     three letters, a query whose every word is in an alias finds the movement; the alias's best

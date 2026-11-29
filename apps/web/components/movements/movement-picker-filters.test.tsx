@@ -31,7 +31,7 @@ import {
   pickerTrigger,
   stubSheetHistory,
   TEST_TAXONOMY,
-  withoutLibraryData,
+  unreadRow,
 } from '@/test/movement-picker-fixtures';
 
 import { MovementPicker } from './movement-picker';
@@ -170,9 +170,8 @@ describe('the Filters control (P15)', () => {
     expect(screen.queryByRole('button', { name: /^Filters, / })).toBeNull();
   });
 
-  it('⏳ is not shown over built-ins with no library data either: a filter can judge none of them', () => {
-    // Until CAT-3 chunk R every old built-in is listed, most with no taxonomy (7a-ii).
-    const bare = withoutLibraryData(FRONT);
+  it('is not shown over unread library rows either: a filter can judge none of them', () => {
+    const bare = unreadRow(FRONT);
     render(<Harness options={[bare, CIRCUIT]} />);
     open();
     expect(screen.queryByRole('button', { name: /^Filters, / })).toBeNull();
@@ -462,12 +461,11 @@ describe('the list with a filter on (P8 to P10; panel rows 9, 10, 15, 16)', () =
     hasLibraryData(o) && o.primaryMuscle === MUSCLE.quadriceps;
 
   it("is the tree of what fits: browseTree's kinds and families over those rows, with their counts", () => {
-    // ⏳ With a row that has no library data, so "Not sorted yet" is there before the filter.
-    render(<Harness options={[withoutLibraryData(FRONT), ...LIBRARY_OPTIONS]} />);
+    // With an unread library row, which is listed before the filter and fits none.
+    render(<Harness options={[unreadRow(FRONT), ...LIBRARY_OPTIONS]} />);
     open();
-    const notSorted = () =>
-      screen.queryByRole('heading', { level: 4, name: (n) => n.startsWith(COPY.notSorted) });
-    expect(notSorted()).toBeTruthy();
+    const unread = () => screen.queryByRole('button', { name: /^Front Squat,/ });
+    expect(unread()).toBeTruthy();
     withMuscles(MUSCLE_LABELS.quadriceps);
     const fitting = LIBRARY_OPTIONS.filter(QUADS);
     const tree = browseTree(fitting);
@@ -487,8 +485,8 @@ describe('the list with a filter on (P8 to P10; panel rows 9, 10, 15, 16)', () =
     // Non-vacuity: the filter dropped kinds the whole library has, and left more than one family.
     expect(tree.length).toBeLessThan(browseTree(LIBRARY_OPTIONS.filter(hasLibraryData)).length);
     expect(screen.queryAllByRole('heading', { level: 5 }).length).toBeGreaterThan(1);
-    // No "Not sorted yet": no row without library data passes a filter.
-    expect(notSorted()).toBeNull();
+    // The unread row is gone: no row without library data passes a filter.
+    expect(unread()).toBeNull();
   });
 
   it(`opens itself on the FILTERED tree's rows: at most ${BROWSE_OPEN_AT_MOST} that fit (K26)`, () => {
@@ -597,16 +595,16 @@ describe('the list with a filter on (P8 to P10; panel rows 9, 10, 15, 16)', () =
     expect(hit.textContent).not.toContain(COPY.tagNotInFilters);
   });
 
-  it('⏳ an exact hit with no library data says its equipment is not known, never "not in your filters"', () => {
-    const bare = withoutLibraryData(FRONT);
+  it('an unread exact hit is never said to be "not in your filters": no tag, the plain status (CAT-3 PR 2)', () => {
+    // Its taxonomy is not known here, so a filter's verdict on it could be false.
+    const bare = unreadRow(FRONT);
     render(<Harness options={OPTIONS.map((o) => (o === FRONT ? bare : o))} />);
     open();
     withLats();
     type('front squat');
     const hit = screen.getByRole('button', { name: /^Front Squat/ });
-    expect(hit.textContent).toContain(COPY.tagNoLibraryData);
     expect(hit.textContent).not.toContain(COPY.tagNotInFilters);
-    expect(status()).toContain(COPY.statusAlreadyListedNoData(FRONT.name));
+    expect(status()).toContain(COPY.statusAlreadyListed(FRONT.name));
     expect(status()).not.toContain(COPY.statusAlreadyListedOutside(FRONT.name));
   });
 

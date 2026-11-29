@@ -23,7 +23,6 @@ export * from './movements';
 // browse groups + aliases keyed by slug (Decision 3). Both are PURE and have no DB or React edge.
 export * from './movement-filters';
 export * from './movement-search';
-export * from './movement-picker-catalog';
 export * from './catalog-seed';
 export * from './catalog-activity-types';
 export * from './catalog-metrics';

@@ -2,7 +2,6 @@ import {
   catalogOptionOf,
   EQUIPMENT_CODE,
   MODALITY,
-  MOVEMENT_PICKER_ENTRIES,
   MOVEMENT_SEED_ROWS,
   TRACKING_TYPE,
   type CatalogMovement,
@@ -39,21 +38,30 @@ export const TEST_TAXONOMY: CatalogOptionTaxonomy = {
   hasInstructions: false,
 };
 
-/** A seeded movement as the picker's option read gives it, with its legacy group and aliases. */
+/**
+ * The short names these suites search by, on the seeded rows that carry them. The legacy picker
+ * list that used to supply them went in CAT-3 PR 2; the tests are about how an alias matches, so
+ * they declare the four they need here, on their own.
+ */
+const TEST_ALIASES: Readonly<Record<string, readonly string[]>> = {
+  overhead_shoulder_press: ['OHP'],
+  romanian_deadlift: ['RDL'],
+  bulgarian_split_squat: ['BSS'],
+  barbell_hip_thrust: ['hip thrust'],
+};
+
+/** A seeded movement as a catalog option, with `TEST_TAXONOMY` and its test aliases. */
 export const catalogOption = (
   name: string,
   taxonomy: Partial<CatalogOptionTaxonomy> = {},
 ): MovementOptionDTO => {
   const row = MOVEMENT_SEED_ROWS.find((r) => r.name === name);
   if (!row) throw new Error(`fixture: no seeded movement named ${name}`);
-  const entry = MOVEMENT_PICKER_ENTRIES[row.slug];
-  if (!entry) throw new Error(`fixture: ${row.slug} has no picker entry`);
   return {
     publicId: row.publicId,
     name: row.name,
     owner: 'catalog',
-    group: entry.group,
-    aliases: entry.aliases ?? [],
+    aliases: [...(TEST_ALIASES[row.slug] ?? [])],
     unitDefault: row.unitDefault,
     isBodyweight: row.isBodyweight,
     trackingType: TRACKING_TYPE.weight_reps,
@@ -64,7 +72,7 @@ export const catalogOption = (
 
 /**
  * A library movement as the option read gives it (CAT-3 C0b-2): `catalogOptionOf` over a
- * `CATALOG_FIXTURE` entry, with its fixture id, and no legacy `group`. What the browse tree is
+ * `CATALOG_FIXTURE` entry, with its fixture id. What the browse tree is
  * tested over: the test library covers every kind and lift pattern.
  */
 export const libraryOption = (entry: CatalogMovement): MovementOptionDTO => {
@@ -84,10 +92,10 @@ export const libraryNamed = (name: string): MovementOptionDTO => {
 };
 
 /**
- * ⏳ The same row as an old built-in with no library entry (`BuiltInWithoutLibrary`, until CAT-3
- * chunk R): every taxonomy field removed, never a placeholder.
+ * The same row as an `UnreadLibraryRow`: the item picker's stand-in for a library row its list did
+ * not hold. Every taxonomy field removed, never a placeholder.
  */
-export const withoutLibraryData = (option: MovementOptionDTO): MovementOptionDTO =>
+export const unreadRow = (option: MovementOptionDTO): MovementOptionDTO =>
   Object.fromEntries(
     Object.entries(option).filter(([key]) => !(key in TEST_TAXONOMY)),
   ) as MovementOptionDTO;

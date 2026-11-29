@@ -11,7 +11,6 @@ import {
   BROWSE_FLAT_KINDS,
   BROWSE_OPEN_AT_MOST,
   browseTree,
-  byFoldedName,
   MODALITY,
   MODALITY_LABELS,
   MUSCLE,
@@ -39,7 +38,7 @@ import {
   expandBrowse,
   pickerTrigger,
   stubSheetHistory,
-  withoutLibraryData,
+  unreadRow,
 } from '@/test/movement-picker-fixtures';
 
 import { listedAs, MovementPicker, type TodaysProgramForPicker } from './movement-picker';
@@ -254,53 +253,21 @@ describe('the browse list, with no query (CAT-3 B3: P12, K24 to K27)', () => {
     }
   });
 
-  const BARE_THREE = [
-    catalogOption('Pull-Up'),
-    catalogOption('Back Squat'),
-    catalogOption('Dips'),
-  ].map(withoutLibraryData);
-
-  it('⏳ the old built-ins with no library entry are "Not sorted yet", after the kinds, by name, folded on a long tree (K24)', () => {
+  it('an unread library row sits at the end of All movements, unheaded, and is counted once (CAT-3 PR 2)', () => {
+    const unread = unreadRow(catalogOption('Pull-Up'));
     expect(LIBRARY_OPTIONS.length).toBeGreaterThan(BROWSE_OPEN_AT_MOST);
-    render(<Harness data={{ options: [...LIBRARY_OPTIONS, ...BARE_THREE] }} />);
+    render(<Harness data={{ options: [...LIBRARY_OPTIONS, unread] }} />);
     open();
-    const section = groupButton(COPY.notSorted, BARE_THREE.length);
-    expect(section.getAttribute('aria-expanded')).toBe('false');
-    // An h4 sibling of the kinds, and the last of them.
-    expect(screen.getAllByRole('heading', { level: 4 }).at(-1)).toBe(section.parentElement);
-    // All movements counts them: N is the tree's rows plus these.
-    expect(groupButton(COPY.allMovements, LIBRARY_OPTIONS.length + BARE_THREE.length)).toBeTruthy();
-    act(() => void fireEvent.click(section));
-    const rows = [...section.closest('div')!.querySelectorAll('li > div > button:first-child')];
-    expect(rows.map((b) => b.textContent?.split(',')[0])).toEqual(
-      [...BARE_THREE].sort(byFoldedName).map((o) => o.name),
-    );
-  });
-
-  it('⏳ "Not sorted yet" opens by itself while the tree is short (maintainer, 2026-11-19)', () => {
-    render(<Harness data={{ options: [...LIBRARY_OPTIONS.slice(0, 3), ...BARE_THREE] }} />);
-    open();
-    const section = groupButton(COPY.notSorted, BARE_THREE.length);
-    expect(section.getAttribute('aria-expanded')).toBe('true');
-    // A tap still wins.
-    act(() => void fireEvent.click(section));
-    expect(section.getAttribute('aria-expanded')).toBe('false');
-  });
-
-  it('⏳ K23: a movement that is both an old built-in and a library row is listed in both places', () => {
-    const old = withoutLibraryData(catalogOption('Push-Ups'));
-    const library: MovementOptionDTO = {
-      ...libraryNamed('Incline push-up'),
-      publicId: 'lib-push',
-      name: 'Push-up',
-    };
-    render(<Harness data={{ options: [old, library, ...LIBRARY_OPTIONS] }} />);
-    open();
-    expandBrowse();
-    const notSorted = groupButton(COPY.notSorted, 1).closest('div')!;
-    expect(within(notSorted).getByRole('button', { name: /^Push-Ups,/ })).toBeTruthy();
-    const inTree = screen.getByRole('button', { name: /^Push-up,/ });
-    expect(notSorted.contains(inTree)).toBe(false);
+    // All movements counts it: N is the tree's rows plus the unread one (invariant 11).
+    expect(groupButton(COPY.allMovements, LIBRARY_OPTIONS.length + 1)).toBeTruthy();
+    // On screen with the kinds folded: it needs no group of its own opened.
+    const row = screen.getByRole('button', { name: /^Pull-Up,/ });
+    // After the last kind, and under no kind's heading.
+    const kinds = screen.getAllByRole('heading', { level: 4 });
+    expect(kinds.every((h) => !h.parentElement!.contains(row))).toBe(true);
+    expect(
+      kinds.at(-1)!.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('a library-only option (no legacy group) is reachable by browsing', () => {
@@ -377,11 +344,14 @@ describe('which groups are open (CAT-3 B3): one model, kept in the picker', () =
     expect(row.getAttribute('aria-current')).toBe('true');
   });
 
-  it('⏳ the current row in "Not sorted yet" opens it', () => {
-    const bare = withoutLibraryData(catalogOption('Pull-Up'));
-    render(<Harness data={{ options: [bare, ...LIBRARY_OPTIONS] }} currentId={bare.publicId} />);
+  it('the current row, unread, is on screen without opening a group', () => {
+    const unread = unreadRow(catalogOption('Pull-Up'));
+    render(
+      <Harness data={{ options: [unread, ...LIBRARY_OPTIONS] }} currentId={unread.publicId} />,
+    );
     open();
-    expect(groupButton(COPY.notSorted, 1).getAttribute('aria-expanded')).toBe('true');
+    const row = screen.getByRole('button', { name: /^Pull-Up,/ });
+    expect(row.getAttribute('aria-current')).toBe('true');
   });
 
   it('survives a no-match search and clearing it; resets when the sheet opens again', () => {
@@ -783,9 +753,6 @@ describe('one tag per row, by precedence', () => {
   });
 
   it("no row carries a group tag, browsing or searching: the second line is P14's alone (P12)", () => {
-    // On Romanian Deadlift, which carries a legacy `group`, so the test cannot pass for want of one.
-    const rdl = catalogOption('Romanian Deadlift');
-    expect(rdl.owner === 'catalog' && rdl.group).toBeTruthy();
     render(<Harness data={{ options: ALL_CATALOG }} />);
     open();
     expandBrowse();
@@ -1623,13 +1590,10 @@ describe('the row: its second line, supervision label and "How to" (CAT-3 B2-i: 
   });
   const howToButton = (name: string) => screen.queryByRole('button', { name: COPY.howToFor(name) });
 
-  /**
-   * ⏳ An old built-in the library has no entry for (7a-ii, until CAT-3 chunk R): the seeded row with
-   * its browse group, and none of the taxonomy's keys.
-   */
-  const BARE = withoutLibraryData(catalogOption('Back Squat'));
+  /** An unread library row (`UnreadLibraryRow`): the seeded row with none of the taxonomy's keys. */
+  const BARE = unreadRow(catalogOption('Back Squat'));
 
-  it('⏳ a built-in without library data says only how it is logged: no equipment, no label, no "How to" (7a-ii)', () => {
+  it('an unread library row says only how it is logged: no equipment, no label, no "How to" (7a-ii)', () => {
     for (const multi of [false, true]) {
       render(<RowHarness multi={multi} options={[BARE, ROPE]} howTo={vi.fn(async () => STEPS)} />);
       open();
@@ -1645,7 +1609,7 @@ describe('the row: its second line, supervision label and "How to" (CAT-3 B2-i: 
     }
   });
 
-  it('hasLibraryData: a library row, even one needing no equipment; never a bare built-in or a custom item', () => {
+  it('hasLibraryData: a library row, even one needing no equipment; never an unread row or a custom item', () => {
     expect(hasLibraryData(PUSH_UPS)).toBe(true);
     expect(hasLibraryData(SQUAT)).toBe(true);
     expect(hasLibraryData(BARE)).toBe(false);
@@ -1906,13 +1870,12 @@ describe('the row: its second line, supervision label and "How to" (CAT-3 B2-i: 
     expect(row('Back Squat').parentElement!.children).toHaveLength(1);
   });
 
-  it('a library option with no legacy group is found by search and by browsing, with no tag (C0b-2, P12)', () => {
-    const { group: _dropped, ...rest } = catalogOption('Pallof Press') as Extract<
-      MovementOptionDTO,
-      { owner: 'catalog' }
-    >;
-    void _dropped;
-    const ungrouped: MovementOptionDTO = { ...rest, publicId: 'lib-1', name: 'Leg Swing' };
+  it('a library option is found by search and by browsing, with no tag (C0b-2, P12)', () => {
+    const ungrouped: MovementOptionDTO = {
+      ...catalogOption('Pallof Press'),
+      publicId: 'lib-1',
+      name: 'Leg Swing',
+    };
     render(<Harness data={{ options: [...ALL_CATALOG, ungrouped] }} />);
     open();
     expandBrowse();

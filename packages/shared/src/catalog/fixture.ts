@@ -30,9 +30,9 @@ import { catalogOptionOf, type CatalogOption } from './option';
  *
  * Its slugs, name keys and aliases are disjoint from the legacy lists: `MOVEMENT_SEED_ROWS`, which a
  * fixtures database held beside it until CAT-3 F1-i, and **the legacy picker's aliases**
- * (`MOVEMENT_PICKER_ALIASES`), which remain until PR 3 (spec V3): a query must never alias-hit one
+ * (`MOVEMENT_PICKER_ALIASES`, deleted in CAT-3 PR 2; spec V3): a query must never alias-hit one
  * movement in each list. That is why the short alias here is `SLRDL` and not the `RDL` the spec's C0a names: the
- * legacy list still answers to `RDL`. The search's vectors are ported with this alias.
+ * legacy list answered to `RDL`. The search's vectors are ported with this alias.
  */
 const lift: Pick<
   CatalogMovement,

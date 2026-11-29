@@ -32,10 +32,11 @@ import {
   householdOption,
   LIBRARY_OPTIONS,
   libraryNamed,
-  withoutLibraryData,
+  unreadRow,
 } from '@/test/movement-picker-fixtures';
 
-const BARE = [catalogOption('Pull-Up'), catalogOption('Back Squat')].map(withoutLibraryData);
+/** Unread library rows (`UnreadLibraryRow`): the item picker's stand-ins for rows its list lacked. */
+const BARE = [catalogOption('Pull-Up'), catalogOption('Back Squat')].map(unreadRow);
 const MINE = [householdOption('Garage Circuit', 'h-1'), householdOption('Hill Sprints', 'h-2')];
 const ALL = [...LIBRARY_OPTIONS, ...BARE, ...MINE];
 const LATS: MovementFilters = { ...NO_MOVEMENT_FILTERS, muscles: [MUSCLE.lats] };
@@ -44,21 +45,21 @@ const LATS: MovementFilters = { ...NO_MOVEMENT_FILTERS, muscles: [MUSCLE.lats] }
 const treeRows = (view: ReturnType<typeof browseView>) =>
   view.tree.flatMap(({ families }) => families.flatMap(({ options }) => options));
 
-describe('browseView: the partition (CAT-3 P12, K24)', () => {
-  it('lists every option exactly once: in the tree, in "Not sorted yet" or in Your custom items', () => {
+describe('browseView: the partition (CAT-3 P12)', () => {
+  it('lists every option exactly once: in the tree, unread at the end, or in Your custom items', () => {
     const view = browseView(ALL, NO_MOVEMENT_FILTERS);
-    const listed = [...treeRows(view), ...view.bare, ...view.custom];
+    const listed = [...treeRows(view), ...view.unread, ...view.custom];
     expect(listed).toHaveLength(ALL.length);
     expect(new Set(listed)).toEqual(new Set(ALL));
     // Each in its own place, by `hasLibraryData` alone.
     expect(treeRows(view).every(hasLibraryData)).toBe(true);
-    expect(view.bare).toEqual(expect.arrayContaining(BARE));
-    expect(view.bare).toHaveLength(BARE.length);
+    expect(view.unread).toEqual(expect.arrayContaining(BARE));
+    expect(view.unread).toHaveLength(BARE.length);
     expect(view.custom).toEqual(MINE);
   });
 
-  it('sorts "Not sorted yet" by name, as the tree does', () => {
-    expect(browseView(ALL, NO_MOVEMENT_FILTERS).bare.map((o) => o.name)).toEqual([
+  it('sorts the unread rows by name, as the tree does', () => {
+    expect(browseView(ALL, NO_MOVEMENT_FILTERS).unread.map((o) => o.name)).toEqual([
       'Back Squat',
       'Pull-Up',
     ]);
@@ -71,10 +72,10 @@ describe('browseView: the partition (CAT-3 P12, K24)', () => {
       const view = browseView(ALL, filters);
       expect(view.total).toBe(movementFilterCounts(rows, { query: '', filters }).total);
     }
-    // Non-vacuity: the two states differ, and the old built-ins count only with no filter.
+    // Non-vacuity: the two states differ, and the unread rows count only with no filter.
     expect(browseView(ALL, NO_MOVEMENT_FILTERS).total).toBe(LIBRARY_OPTIONS.length + BARE.length);
     const filtered = browseView(ALL, LATS);
-    expect(filtered.bare).toEqual([]);
+    expect(filtered.unread).toEqual([]);
     expect(filtered.total).toBeGreaterThan(0);
     expect(filtered.total).toBeLessThan(LIBRARY_OPTIONS.length);
   });
@@ -83,7 +84,7 @@ describe('browseView: the partition (CAT-3 P12, K24)', () => {
 describe('browseView: the tree opens itself when short (K26)', () => {
   const library = (n: number) => LIBRARY_OPTIONS.slice(0, n);
 
-  it(`at ${BROWSE_OPEN_AT_MOST} tree rows, not at one more; custom items and K24's rows do not count`, () => {
+  it(`at ${BROWSE_OPEN_AT_MOST} tree rows, not at one more; custom items and unread rows do not count`, () => {
     expect(LIBRARY_OPTIONS.length).toBeGreaterThan(BROWSE_OPEN_AT_MOST);
     const at = browseView([...library(BROWSE_OPEN_AT_MOST), ...MINE, ...BARE], NO_MOVEMENT_FILTERS);
     expect(at.auto).toBe(true);
@@ -91,7 +92,7 @@ describe('browseView: the tree opens itself when short (K26)', () => {
     expect(browseView(library(BROWSE_OPEN_AT_MOST + 1), NO_MOVEMENT_FILTERS).auto).toBe(false);
   });
 
-  it('opens kinds, families and "Not sorted yet", never Your custom items above five', () => {
+  it('opens kinds and families, never Your custom items above five', () => {
     const view = browseView(
       [
         ...library(2),
@@ -105,14 +106,12 @@ describe('browseView: the tree opens itself when short (K26)', () => {
     expect(view.auto).toBe(true);
     const kind = view.tree[0]!.kind;
     expect(isBrowseOpen(kindKey(kind), CLOSED_BROWSE, view)).toBe(true);
-    // ⏳ The maintainer, 2026-11-19: "Open it while the tree is small" (K24 stays folded otherwise).
-    expect(isBrowseOpen(BROWSE_KEY.notSorted, CLOSED_BROWSE, view)).toBe(true);
     expect(isBrowseOpen(BROWSE_KEY.custom, CLOSED_BROWSE, view)).toBe(false);
   });
 });
 
 describe('browseView under a filter (CAT-3 P12: "Movements that fit your filters")', () => {
-  it('is the same tree over the rows that fit: no empty kind or family, no "Not sorted yet"', () => {
+  it('is the same tree over the rows that fit: no empty kind or family, no unread row', () => {
     const view = browseView(ALL, LATS);
     expect(view.filtered).toBe(true);
     expect(browseView(ALL, NO_MOVEMENT_FILTERS).filtered).toBe(false);
@@ -123,7 +122,7 @@ describe('browseView under a filter (CAT-3 P12: "Movements that fit your filters
       expect(count).toBeGreaterThan(0);
       for (const { options } of families) expect(options.length).toBeGreaterThan(0);
     }
-    expect(view.bare).toEqual([]);
+    expect(view.unread).toEqual([]);
     // Custom items are never filtered (P9): all of them, as with no filter.
     expect(view.custom).toEqual(MINE);
     // Non-vacuity: the filter dropped a kind the unfiltered tree has.
@@ -242,7 +241,6 @@ describe('isBrowseOpen: the defaults', () => {
     expect(isBrowseOpen(BROWSE_KEY.all, CLOSED_BROWSE, view)).toBe(true);
     expect(isBrowseOpen(kindKey(MODALITY.strength), CLOSED_BROWSE, view)).toBe(false);
     expect(isBrowseOpen(SQUAT, CLOSED_BROWSE, view)).toBe(false);
-    expect(isBrowseOpen(BROWSE_KEY.notSorted, CLOSED_BROWSE, view)).toBe(false);
     const mine = (n: number) =>
       browseView(
         Array.from({ length: n }, (_, i) => householdOption(`Mine ${i}`, `m-${i}`)),
@@ -277,14 +275,14 @@ describe('browseAncestors and seedBrowse: a selection opens every group above it
   const GOBLET = libraryNamed('Goblet squat');
   const RUN = libraryNamed('Easy run');
 
-  it('names the kind and the family; a flat kind has no family; K24 and custom items their own', () => {
+  it('names the kind and the family; a flat kind has no family; an unread row All movements alone', () => {
     expect(browseAncestors(GOBLET)).toEqual([
       BROWSE_KEY.all,
       kindKey(MODALITY.strength),
       familyKey(MODALITY.strength, 'squat'),
     ]);
     expect(browseAncestors(RUN)).toEqual([BROWSE_KEY.all, kindKey(MODALITY.conditioning)]);
-    expect(browseAncestors(BARE[0]!)).toEqual([BROWSE_KEY.all, BROWSE_KEY.notSorted]);
+    expect(browseAncestors(BARE[0]!)).toEqual([BROWSE_KEY.all]);
     expect(browseAncestors(MINE[0]!)).toEqual([BROWSE_KEY.custom]);
     expect(browseAncestors(MINE[0]!, undefined, true)).toEqual([BROWSE_KEY.customFiltered]);
   });
@@ -317,7 +315,7 @@ describe('browseAncestors and seedBrowse: a selection opens every group above it
     expect(isBrowseOpen(kind, toggleBrowse(seeded, kind, true), view)).toBe(false);
   });
 
-  it('opens "Not sorted yet" for a bare row, and Your custom items above five for a custom one', () => {
+  it('opens All movements for an unread row, and Your custom items above five for a custom one', () => {
     const many = browseView(
       Array.from({ length: CUSTOM_OPEN_AT_MOST + 1 }, (_, i) =>
         householdOption(`Mine ${i}`, `m-${i}`),
@@ -326,9 +324,7 @@ describe('browseAncestors and seedBrowse: a selection opens every group above it
     );
     const mine = many.custom[0]!;
     expect(isBrowseOpen(BROWSE_KEY.custom, seedBrowse(CLOSED_BROWSE, [mine]), many)).toBe(true);
-    expect(isBrowseOpen(BROWSE_KEY.notSorted, seedBrowse(CLOSED_BROWSE, [BARE[0]!]), view)).toBe(
-      true,
-    );
+    expect(isBrowseOpen(BROWSE_KEY.all, seedBrowse(CLOSED_BROWSE, [BARE[0]!]), view)).toBe(true);
   });
 
   it('seeding nothing changes nothing', () => {

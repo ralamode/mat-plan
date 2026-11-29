@@ -105,7 +105,6 @@ describe('the row tags', () => {
 describe('the browse tree (CAT-3 B3)', () => {
   it('names its sections, and a heading carries its count with the one separator', () => {
     expect(COPY.allMovements).toBe('All movements');
-    expect(COPY.notSorted).toBe('Not sorted yet');
     expect(COPY.separator).toBe(' · ');
     expect(COPY.choiceName(COPY.allMovements, 1)).toBe('All movements, 1 movement');
     expect(COPY.choiceName(COPY.allMovements, 12)).toBe('All movements, 12 movements');

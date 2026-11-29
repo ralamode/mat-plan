@@ -5,7 +5,7 @@ import { cache } from 'react';
 import { movementOptions, type MovementOption } from '@mat-plan/db';
 import { catalogHowToOf, uuidSchema, type CatalogHowTo } from '@mat-plan/shared';
 
-import type { MovementOptionDTO, MovementPickerData } from '@/lib/movements/movement-option';
+import type { ListedOption, ListedPickerData } from '@/lib/movements/movement-option';
 
 import { CATALOG_LIBRARY } from '../catalog-library';
 import { db } from '../db';
@@ -37,7 +37,7 @@ import { quietDbErrors } from '../quiet-db-errors';
  * `packages/db`, which owns the mapping since CAT-3 P11-ii-a), so a field the read gains later does not
  * reach the client by accident, and the slug never does.
  */
-export function pickerOptionOf(row: MovementOption): MovementOptionDTO {
+export function pickerOptionOf(row: MovementOption): ListedOption {
   const identity = {
     publicId: row.publicId,
     name: row.name,
@@ -76,7 +76,7 @@ const householdMovementRows = cache(async function householdMovementRows() {
 
 /** The picker's data for the caller's household, or `null` with no household. */
 export const getItemPickerData = cache(
-  async function getItemPickerData(): Promise<MovementPickerData | null> {
+  async function getItemPickerData(): Promise<ListedPickerData | null> {
     const rows = await householdMovementRows();
     return rows && { options: rows.map((row) => pickerOptionOf(row)) };
   },

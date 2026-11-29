@@ -3,7 +3,6 @@ feature: The movement picker (choose, or create by typing)
 owns:
   - apps/web/components/movements/
   - apps/web/lib/movements/
-  - packages/shared/src/movement-picker-catalog.ts
   # PR 4 adds `packages/db/src/queries/movement-options.ts` (Decision 5's two reads). It is NOT
   # listed yet: `guides:check` fails a guide that claims a path which does not exist, so the entry
   # arrives with the file.
@@ -42,18 +41,17 @@ path and **creating** the deliberate one.
 
 ## The map
 
-| File                                                      | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/shared/src/movement-search.ts`                  | `foldMovementQuery`, **`movementNameKey`** (THE "same movement" key), `matchMovementOptions`, and CAT-3's `searchMovementOptions`. Pure, no React, no DB. **Owned by [program-contract.md](./program-contract.md) since CAT-3 C0a**: the library's search is added beside it, so a change to this file goes through the contract owner.                                                                                                                              |
-| `packages/shared/src/movement-picker-catalog.ts`          | `MOVEMENT_PICKER_GROUPS`, `MOVEMENT_PICKER_ENTRIES` (group + aliases per slug; its entry type `MovementPickerEntry`, and `pickerEntryOf(slug)`, the one guarded lookup for a slug that may not be a key, since CAT-3 P11-ii-a), `MOVEMENT_PICKER_ALIASES`, `RECENT_MOVEMENTS_LIMIT`. Since B3 browse reads none of the groups: `movement-picker-catalog.test.ts`'s key-set test guards the DB read's allow-list, not browse. The post-R2 cleanup deletes the groups. |
-| `apps/web/lib/movements/browse-view.ts`                   | The browse list as data (CAT-3 B3): `browseView` partitions the options once into the tree (`browseTree`), K24's rows and the custom items, with N; and the open-state model (`isBrowseOpen`, `seedBrowse`, `forgetClosed`, `CUSTOM_OPEN_AT_MOST`), Today's program included. Pure, no DOM.                                                                                                                                                                          |
-| `apps/web/lib/movements/movement-option.ts`               | `MovementOptionDTO` (a union on `owner`; each option declares its `trackingType`), `MovementPickerData`. Types only — **not** `server-only`, so a client component may import them.                                                                                                                                                                                                                                                                                  |
-| `apps/web/lib/movements/movement-picker-copy.ts`          | Every string the picker, the card hint and the Save line show.                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `apps/web/components/movements/movement-picker.tsx`       | The component. `'use client'`, on U0's `Sheet`.                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `apps/web/components/movements/movement-filter-panel.tsx` | The filter panel's body and footer (CAT-3 B2-ii, invariant 15). Draws what the picker holds and reports each change.                                                                                                                                                                                                                                                                                                                                                 |
-| `apps/web/test/movement-picker-fixtures.ts`               | The picker suites' fixtures, from the seeded catalog. Outside the folder because the P6 scan reads every non-test module in it.                                                                                                                                                                                                                                                                                                                                      |
-| `apps/web/lib/i18n/plural.ts`                             | Not owned here, but every counted string above goes through it. See `I18N-1`.                                                                                                                                                                                                                                                                                                                                                                                        |
-| `apps/web/lib/i18n/locale.ts`                             | Not owned here. `APP_LOCALE` — the one locale `plural()`, `Intl.ListFormat` and `<html lang>` all read.                                                                                                                                                                                                                                                                                                                                                              |
+| File                                                      | What                                                                                                                                                                                                                                                                                                                                    |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/shared/src/movement-search.ts`                  | `foldMovementQuery`, **`movementNameKey`** (THE "same movement" key), `matchMovementOptions`, and CAT-3's `searchMovementOptions`. Pure, no React, no DB. **Owned by [program-contract.md](./program-contract.md) since CAT-3 C0a**: the library's search is added beside it, so a change to this file goes through the contract owner. |
+| `apps/web/lib/movements/browse-view.ts`                   | The browse list as data (CAT-3 B3): `browseView` partitions the options once into the tree (`browseTree`), the unread library rows and the custom items, with N; and the open-state model (`isBrowseOpen`, `seedBrowse`, `forgetClosed`, `CUSTOM_OPEN_AT_MOST`), Today's program included. Pure, no DOM.                                |
+| `apps/web/lib/movements/movement-option.ts`               | `MovementOptionDTO` (a union on `owner`; each option declares its `trackingType`), `UnreadLibraryRow` (the item picker's client-side stand-in), `ListedOption` / `ListedPickerData` (what the server may send: never an unread row), `MovementPickerData`. Types only — **not** `server-only`, so a client component may import them.   |
+| `apps/web/lib/movements/movement-picker-copy.ts`          | Every string the picker, the card hint and the Save line show.                                                                                                                                                                                                                                                                          |
+| `apps/web/components/movements/movement-picker.tsx`       | The component. `'use client'`, on U0's `Sheet`.                                                                                                                                                                                                                                                                                         |
+| `apps/web/components/movements/movement-filter-panel.tsx` | The filter panel's body and footer (CAT-3 B2-ii, invariant 15). Draws what the picker holds and reports each change.                                                                                                                                                                                                                    |
+| `apps/web/test/movement-picker-fixtures.ts`               | The picker suites' fixtures, from the seeded catalog. Outside the folder because the P6 scan reads every non-test module in it.                                                                                                                                                                                                         |
+| `apps/web/lib/i18n/plural.ts`                             | Not owned here, but every counted string above goes through it. See `I18N-1`.                                                                                                                                                                                                                                                           |
+| `apps/web/lib/i18n/locale.ts`                             | Not owned here. `APP_LOCALE` — the one locale `plural()`, `Intl.ListFormat` and `<html lang>` all read.                                                                                                                                                                                                                                 |
 
 ## Invariants
 
@@ -139,12 +137,12 @@ path and **creating** the deliberate one.
       `MOVEMENT_FAMILY_LABELS`, never here.
     - **`browseView` partitions once**: `filterMovementOptions` over the picker's own `matchable`
       (`movement-option.ts`, the mapping the search and the filter counts read), then `hasLibraryData` (the one test
-      for "has a kind") splits the tree's rows from K24's. **N for "All movements" is the tree plus
-      K24's rows**, which is `movementFilterCounts(…).total`, pinned by a test.
-    - ⏳ **K24: the old built-ins with no library entry are "Not sorted yet"**, an `h4` after the
-      kinds, sorted by `byFoldedName`: folded on a long tree, and open by itself while the tree
-      opens itself _(maintainer, 2026-11-19: "Open it while the tree is small")_. One sibling block tagged `TODO(CAT-3 chunk R)`, so the
-      post-R2 cleanup deletes it whole. K23's pairs are listed in both places.
+      for "has a kind") splits the tree's rows from the unread ones. **N for "All movements" is the
+      tree plus the unread rows**, which is `movementFilterCounts(…).total`, pinned by a test.
+    - **An unread library row** (`UnreadLibraryRow`, below) has no kind: it sits at the end of All
+      movements with no heading of its own, by `byFoldedName`, so it is reachable by browsing until
+      the next read files it in the tree. K24's "Not sorted yet" section, which held the old
+      built-ins, went with them (CAT-3 PR 2).
     - **The order**: "Your custom items" (open at `CUSTOM_OPEN_AT_MOST` or fewer, K25), Recent,
       Today's program, then All movements (open). A kind or a family starts closed, except that
       **every kind and family opens itself while the tree holds `BROWSE_OPEN_AT_MOST` rows or
@@ -275,11 +273,13 @@ path and **creating** the deliberate one.
       (it goes in the post-R2 cleanup). A library entry is found by search and by browsing its kind
       and family (invariant 11). ⚠️ A read that has not got the equipment set must not build a
       library option: `equipment: []` MEANS "No equipment" and passes that filter.
-    - ⏳ **Until the catalog's fresh start (CAT-3 chunk R), an old built-in with no library entry is
-      `BuiltInWithoutLibrary`** (FAM-1 7a-ii; maintainer, 2026-11-17: "Show all 35 until reset"): a
-      catalog row with NO taxonomy field at all, never a placeholder. `hasLibraryData` tells the two
-      catalog shapes apart: such a row's second line is its tracking label alone (no equipment is
-      claimed), no filter passes it, and it has no "How to". The arm goes at chunk R.
+    - **An `UnreadLibraryRow` is a library row this screen has not read whole**: only the item
+      picker builds one, for an existing library row `newItem` answered with that the list lacked
+      (CAT-3 PR 2; it was the old built-ins' `BuiltInWithoutLibrary` before the fresh start). It has
+      NO taxonomy field at all, never a placeholder, and the server never sends one (`ListedOption`).
+      `hasLibraryData` tells the two catalog shapes apart: such a row's second line is its tracking
+      label alone (no equipment is claimed), no filter passes it, and it has no supervision label and
+      no "How to" until the next read lists it whole.
     - **The supervision label** ("Learn with a coach present") is its own line between the name
       and the second line, at full contrast in every row state, and never replaced by a tag.
     - **The row's accessible name reads its parts apart** ("Pull-Up, Learn with a coach present,
@@ -336,11 +336,10 @@ path and **creating** the deliberate one.
       the whole list; with matches the filters hide, nothing else is listed (a kid reads a browse
       there as results for the query, and the accepted prototype shows it only when nothing
       matched). Browsing with a filter is invariant 11's tree, with no Recent and no Today's program.
-    - ⏳ **A built-in with no library data is never "not in your filters"** (until CAT-3 chunk R;
-      board call, 2026-11-17, after a UX lens): no filter can judge it, so its exact-hit tag is
-      "equipment and muscles not known yet" (`tagNoLibraryData`, never starting "No equipment",
-      which is a library row's equipment line) and the status says "whose equipment and muscles
-      aren't known yet". The Filters button shows only when some row `hasLibraryData`. **The line
+    - **An unread row is never "not in your filters"** (board call, 2026-11-17, after a UX lens;
+      kept for `UnreadLibraryRow` in CAT-3 PR 2): no filter can judge it, so an exact hit on one gets
+      no tag and the plain "Already in the list as …" status. The Filters button shows only when
+      some row `hasLibraryData`. **The line
       after the results** (`COPY.outsideLine`, from the search's `outsideFilters`) says how many
       more are not in your filters. Since the fresh start every library row has data, so its old
       second sentence for rows with none (`outsideWithoutData`, #590) is gone (CAT-3 PR 2).

@@ -20,7 +20,7 @@ import {
 } from '@/lib/movements/movement-option';
 
 /**
- * The picker's browse list as data (CAT-3 B3, spec P12 and K24): what "Your custom items" and "All
+ * The picker's browse list as data (CAT-3 B3, spec P12): what "Your custom items" and "All
  * movements" hold, and which of their groups are open. Pure and DOM-free, so every rule here is
  * unit-tested without rendering (`browse-view.test.ts`); the picker only draws it.
  */
@@ -50,8 +50,6 @@ export const BROWSE_KEY = {
   all: 'all',
   /** "Today's program", which a caller passes; never under a filter. */
   program: 'program',
-  /** ⏳ K24's section. TODO(CAT-3 chunk R): goes with `BuiltInWithoutLibrary`. */
-  notSorted: 'not-sorted',
 } as const;
 
 export const kindKey = (kind: Modality): BrowseKey => kind;
@@ -65,17 +63,19 @@ export type BrowseView = {
   /** The library rows that fit, as `browseTree` arranges them. */
   readonly tree: readonly BrowseKind<LibraryOption>[];
   /**
-   * ⏳ The old built-ins with no library data (K24), by `byFoldedName`, the comparator the tree
-   * uses. Empty under a filter: no filter passes such a row. TODO(CAT-3 chunk R): goes with
-   * `BuiltInWithoutLibrary`.
+   * Library rows this screen has not read whole (`UnreadLibraryRow`: only the item picker's answer
+   * for a row its list lacked builds one, until the next read lists it). They have no kind, so they
+   * sit at the end of "All movements" with no heading of their own (movement-picker.md invariant
+   * 11: every listed row is reachable by browsing), by `byFoldedName`, the comparator the tree
+   * uses. Empty under a filter: no filter passes such a row.
    */
-  readonly bare: readonly MovementOptionDTO[];
-  /** "All movements · N": the tree's rows plus `bare`, which is `movementFilterCounts(…).total`. */
+  readonly unread: readonly MovementOptionDTO[];
+  /** "All movements · N": the tree's rows plus `unread`, which is `movementFilterCounts(…).total`. */
   readonly total: number;
   /**
-   * Every kind and family, and K24's section, opens itself (spec K26; for K24 the maintainer,
-   * 2026-11-19): the tree holds `BROWSE_OPEN_AT_MOST` rows or fewer, filter or not. Counted on the
-   * tree alone, so the custom items and K24's rows never keep a short tree shut.
+   * Every kind and family opens itself (spec K26): the tree holds `BROWSE_OPEN_AT_MOST` rows or
+   * fewer, filter or not. Counted on the tree alone, so the custom items and `unread` never keep a
+   * short tree shut.
    */
   readonly auto: boolean;
   /**
@@ -98,7 +98,7 @@ export type BrowseDefaults = Pick<BrowseView, 'auto' | 'custom' | 'filtered'> & 
 
 /**
  * Partitions the options ONCE: the filter's `fitting` and `custom`, then `hasLibraryData` (the one
- * test for "has a kind") splits `fitting` into the tree's rows and K24's.
+ * test for "has a kind") splits `fitting` into the tree's rows and `unread`.
  */
 export function browseView(
   options: readonly MovementOptionDTO[],
@@ -106,16 +106,16 @@ export function browseView(
 ): BrowseView {
   const { fitting, custom } = filterMovementOptions(matchable(options), filters);
   const library: LibraryOption[] = [];
-  const bare: MovementOptionDTO[] = [];
+  const unread: MovementOptionDTO[] = [];
   for (const { option } of fitting) {
     if (hasLibraryData(option)) library.push(option);
-    else bare.push(option);
+    else unread.push(option);
   }
   return {
     custom: custom.map(({ option }) => option),
     tree: browseTree(library),
-    bare: bare.sort(byFoldedName),
-    total: library.length + bare.length,
+    unread: unread.sort(byFoldedName),
+    total: library.length + unread.length,
     auto: library.length <= BROWSE_OPEN_AT_MOST,
     filtered: movementFiltersOn(filters) > 0,
   };
@@ -124,7 +124,7 @@ export function browseView(
 /**
  * The groups that hold an option, outermost first: what must be open for its row to be on screen.
  * A household item sits in "Your custom items"; a library row in All movements, its kind and (when
- * its kind has families) its family; a built-in with no library data in K24's section. A household
+ * its kind has families) its family; an unread library row in All movements alone. A household
  * item names the custom key of the list being drawn (`filtered`) and only that one: seeding both
  * would carry a tick made with no filter into the filtered list, open (P9, K25). A row in
  * `programIds` (a multi-mode tick in Today's program; never the current row or a reveal) is in
@@ -138,7 +138,8 @@ export function browseAncestors(
   const program = programIds.has(option.publicId) ? [BROWSE_KEY.program] : [];
   if (option.owner === 'household')
     return [filtered ? BROWSE_KEY.customFiltered : BROWSE_KEY.custom, ...program];
-  if (!hasLibraryData(option)) return [BROWSE_KEY.all, BROWSE_KEY.notSorted, ...program];
+  // An unread library row has no kind: it sits straight under "All movements".
+  if (!hasLibraryData(option)) return [BROWSE_KEY.all, ...program];
   const kind = option.modality;
   if (BROWSE_FLAT_KINDS.includes(kind)) return [BROWSE_KEY.all, kindKey(kind), ...program];
   return [BROWSE_KEY.all, kindKey(kind), familyKey(kind, movementFamilyOf(option)), ...program];
@@ -163,8 +164,7 @@ export const CLOSED_BROWSE: BrowseOpenState = { userChoice: new Map(), seeded: n
  * Whether a group is open: the person's tap, else seeded, else its default. All movements (or what
  * fits the filters) starts open; "Your custom items" while it holds `CUSTOM_OPEN_AT_MOST` or fewer,
  * and never under a filter (P9; its own key); Today's program while any of it is not yet on a card
- * or it holds a ticked row; a kind, a family
- * and K24's "Not sorted yet" when the tree opens itself (`auto`). Never the custom items by `auto`:
+ * or it holds a ticked row; a kind and a family when the tree opens itself (`auto`). Never the custom items by `auto`:
  * twenty-four of them would bury a short tree.
  */
 export function isBrowseOpen(
@@ -185,9 +185,7 @@ export function isBrowseOpen(
     case BROWSE_KEY.program:
       return !view.programAllOnForm || !!view.programHoldsTicked;
     default:
-      // A kind, a family, and ⏳ K24's "Not sorted yet": folded on a long tree (K24), open with a
-      // short one _(maintainer, 2026-11-19: "Open it while the tree is small")_, since before the
-      // library is seeded most rows live there.
+      // A kind and a family: folded on a long tree, open with a short one (K26).
       return view.auto;
   }
 }
