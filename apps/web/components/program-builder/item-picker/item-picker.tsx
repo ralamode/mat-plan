@@ -280,19 +280,23 @@ export function ItemPicker({
     setNoticeNow('');
     const result = await newItem({ name: cleaned, trackingType });
     const known = result.ok ? byId.get(result.itemPublicId) : undefined;
-    // TODO(CAT-3 chunk R): an unlisted `existed` answer that is a BUILT-IN is built here as a custom
-    // item with no unit, so it reads "Custom item" and its card drops the declared unit. Unreachable
-    // while every built-in is listed (picker.ts); live once a row outside the list exists. The fix
-    // needs the answer's owner and unit, or a re-read (7a-ii review; board, 2026-11-17).
-    const made = (answer: Extract<typeof result, { ok: true }>): MovementOptionDTO => ({
-      publicId: answer.itemPublicId,
-      // The stored name: the existing item's own when `existed`, the cleaned typed one otherwise.
-      name: answer.name,
-      trackingType: answer.trackingType,
-      owner: 'household',
-      unitDefault: null,
-      isBodyweight: false,
-    });
+    // The answer carries the item's owner, unit and bodyweight flag (CAT-3 Q6), so an unlisted
+    // `existed` answer that is a LIBRARY row is built as one, with its declared unit, and never
+    // reads "Custom item". Its taxonomy is not in the answer, so it is the taxonomy-less catalog
+    // arm until the next read lists it whole.
+    const made = (answer: Extract<typeof result, { ok: true }>): MovementOptionDTO => {
+      const declared = {
+        publicId: answer.itemPublicId,
+        // The stored name: the existing item's own when `existed`, the cleaned typed one otherwise.
+        name: answer.name,
+        trackingType: answer.trackingType,
+        unitDefault: answer.unitDefault,
+        isBodyweight: answer.isBodyweight,
+      };
+      return answer.owner === 'catalog'
+        ? { ...declared, owner: 'catalog', aliases: [] }
+        : { ...declared, owner: 'household' };
+    };
     if (!isCurrent(mine)) {
       // Cancelled, closed or replaced by a newer form: leave the screen alone. The write may have
       // landed all the same (invariant 11), so a new item is still listed.

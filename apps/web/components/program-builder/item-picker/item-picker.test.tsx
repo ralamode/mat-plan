@@ -72,6 +72,9 @@ function actions(extra: Partial<ProgramActions> = {}): ProgramActions {
       name: 'Bear crawl',
       trackingType: TRACKING_TYPE.reps,
       existed: false,
+      owner: 'household',
+      unitDefault: null,
+      isBodyweight: false,
     }),
     ...extra,
   };
@@ -216,6 +219,9 @@ describe('the item picker (FAM-1 9)', () => {
         name: 'Bear Crawl',
         trackingType: TRACKING_TYPE.reps,
         existed: true,
+        owner: 'household',
+        unitDefault: null,
+        isBodyweight: false,
       }),
     });
     openPicker();
@@ -248,6 +254,9 @@ describe('the item picker (FAM-1 9)', () => {
         name: 'Bear crawl',
         trackingType: TRACKING_TYPE.reps,
         existed: true,
+        owner: 'household',
+        unitDefault: null,
+        isBodyweight: false,
       });
     editor({ newItem });
     openPicker();
@@ -273,6 +282,45 @@ describe('the item picker (FAM-1 9)', () => {
     ).toEqual([]);
   });
 
+  it('an existing LIBRARY row the list did not have is added as that row, with its unit (CAT-3 PR 2)', async () => {
+    editor({
+      newItem: vi.fn().mockResolvedValue({
+        ok: true,
+        itemPublicId: NEW_ID,
+        name: 'Unlisted library lift',
+        trackingType: TRACKING_TYPE.weight_reps,
+        existed: true,
+        owner: 'catalog',
+        unitDefault: 'kg',
+        isBodyweight: false,
+      }),
+    });
+    openPicker();
+    search('unlisted library lift');
+    fireEvent.click(
+      within(sheet()).getByRole('button', { name: newItemLabel('unlisted library lift') }),
+    );
+    fireEvent.change(within(sheet()).getByLabelText(ITEM_PICKER_COPY.tracks), {
+      target: { value: TRACKING_TYPE.weight_reps },
+    });
+    fireEvent.click(within(sheet()).getByRole('button', { name: ITEM_PICKER_COPY.create }));
+    await waitFor(() =>
+      expect(row('Unlisted library lift').getAttribute('aria-checked')).toBe('true'),
+    );
+    // A library row, not a household's own: its line never says "Custom item".
+    expect(row('Unlisted library lift').textContent).not.toContain(MOVEMENT_PICKER_COPY.customItem);
+    // A second after Create: a new tap, not the same one.
+    tapClock().tap(within(sheet()).getByRole('button', { name: addItemsText(1) }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const card = [...document.querySelectorAll('ol > li')].find((li) =>
+      li.querySelector('h3')?.textContent?.includes('Unlisted library lift'),
+    )!;
+    // The declared unit survives: before CAT-3 PR 2 the card came out with no unit.
+    expect(
+      (within(card as HTMLElement).getByLabelText(EDITOR_COPY.unit) as HTMLSelectElement).value,
+    ).toBe('kg');
+  });
+
   it('a retry answered with ANOTHER device’s item (other type) is not "created": it says what exists', async () => {
     const newItem = vi
       .fn()
@@ -283,6 +331,9 @@ describe('the item picker (FAM-1 9)', () => {
         name: 'Bear Crawl',
         trackingType: TRACKING_TYPE.time_sets,
         existed: true,
+        owner: 'household',
+        unitDefault: null,
+        isBodyweight: false,
       });
     editor({ newItem });
     openPicker();
@@ -424,6 +475,9 @@ describe('the item picker (FAM-1 9)', () => {
           name: pullUp.name,
           trackingType: TRACKING_TYPE.reps,
           existed: true,
+          owner: 'household',
+          unitDefault: null,
+          isBodyweight: false,
         }),
       });
       openForm('Chin over bar');
@@ -713,6 +767,9 @@ describe('the item picker (FAM-1 9)', () => {
         name: 'Bear crawl',
         trackingType: TRACKING_TYPE.reps,
         existed: false,
+        owner: 'household',
+        unitDefault: null,
+        isBodyweight: false,
       });
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(
@@ -763,6 +820,9 @@ describe('the item picker (FAM-1 9)', () => {
           name: 'Bear crawl',
           trackingType: TRACKING_TYPE.duration,
           existed: true,
+          owner: 'household',
+          unitDefault: null,
+          isBodyweight: false,
         }),
       });
       openPicker();
@@ -789,6 +849,9 @@ describe('the item picker (FAM-1 9)', () => {
           name: 'Bear Crawl',
           trackingType: TRACKING_TYPE.reps,
           existed: true,
+          owner: 'household',
+          unitDefault: null,
+          isBodyweight: false,
         }),
       });
       openPicker();
@@ -927,6 +990,9 @@ describe('the item picker (FAM-1 9)', () => {
         name: 'Bear crawl',
         trackingType: TRACKING_TYPE.reps,
         existed: false,
+        owner: 'household',
+        unitDefault: null,
+        isBodyweight: false,
       });
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(within(sheet()).queryAllByText(createdText('Bear crawl'))).toEqual([]);
@@ -955,6 +1021,9 @@ describe('the item picker (FAM-1 9)', () => {
         name: 'Bear crawl',
         trackingType: TRACKING_TYPE.reps,
         existed: false,
+        owner: 'household',
+        unitDefault: null,
+        isBodyweight: false,
       });
       await new Promise((resolve) => setTimeout(resolve, 30));
       answers[1]!({
@@ -963,6 +1032,9 @@ describe('the item picker (FAM-1 9)', () => {
         name: 'Bear crawl',
         trackingType: TRACKING_TYPE.reps,
         existed: true,
+        owner: 'household',
+        unitDefault: null,
+        isBodyweight: false,
       });
       await new Promise((resolve) => setTimeout(resolve, 80));
       expect(within(sheet()).getAllByRole('checkbox', { name: /^Bear crawl/ })).toHaveLength(1);
@@ -1001,6 +1073,9 @@ describe('the item picker (FAM-1 9)', () => {
         name: 'Bear crawl',
         trackingType: TRACKING_TYPE.reps,
         existed: false,
+        owner: 'household',
+        unitDefault: null,
+        isBodyweight: false,
       });
       await new Promise((resolve) => setTimeout(resolve, 50));
       openPicker();
