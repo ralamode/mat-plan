@@ -86,14 +86,23 @@ export function SingleValueAmend({
   const live = useSingleValueLive();
   const shown = formatValueUnit(logged.value, logged.unit);
   const [editing, setEditing] = useState(false);
+  /**
+   * A clear that succeeded (tech debt "After Clear on the Life row…"): the row is gone on the server,
+   * but the revalidated tree can take seconds on a slow phone. Until it lands the editor shows a
+   * non-interactive "Cleared" in its place, so nothing can be typed into a row that no longer exists.
+   */
+  const [cleared, setCleared] = useState(false);
   const [state, formAction, pending] = useActionState(
     async (_prev: AmendOutcome, formData: FormData): Promise<AmendOutcome> => {
       const result = await submit(formData);
       const submitted = formData.get('value');
       if (result.ok) {
         if (isBlankEntry(submitted)) {
-          // The row unmounts; what replaces it takes focus, and the line stays on screen.
-          live.report({ message: copy.announcedCleared(shown), tone: 'status', focus: ['field'] });
+          // Said at once, and shown: the line is the only way back after a mistaken clear. Focus is
+          // claimed only once "Cleared" has replaced this form (the layout effect below), so the claim
+          // waits for the NEW form's field instead of landing on this one.
+          setCleared(true);
+          live.report({ message: copy.announcedCleared(shown), tone: 'status', focus: [] });
         } else {
           setEditing(false);
           live.report({
@@ -118,8 +127,14 @@ export function SingleValueAmend({
     },
     NOT_SUBMITTED,
   );
-  // An open editor or a save in flight holds the section's "Collapse" (FAM-1 12c-iii §5).
-  useSectionBusy(editing || pending);
+  // An open editor, a save in flight, or a clear whose new form has not arrived yet holds the
+  // section's "Collapse" (FAM-1 12c-iii §5): folding in the gap would summarise a row that is gone.
+  useSectionBusy(editing || pending || cleared);
+  // After a clear commits "Cleared", this form's field is unmounted, so the claim waits for the form
+  // that replaces the row (`single-value-live.tsx`, a claim made with nothing mounted).
+  useLayoutEffect(() => {
+    if (cleared) live.claimFocus(['field']);
+  }, [cleared, live]);
   const [value, setValue] = useState(String(logged.value));
   // The outcome as of the last open: an error from a PREVIOUS open (submit 845, Cancel, reopen)
   // must not reappear under a correct value, and `useActionState` never resets on its own.
@@ -171,6 +186,14 @@ export function SingleValueAmend({
     [canClear ? ids.hint : null, valueErr ? ids.error : null, live.alertId]
       .filter(Boolean)
       .join(' ') || undefined;
+
+  if (cleared) {
+    return (
+      <span data-cleared className="text-muted-foreground flex min-h-11 items-center text-sm">
+        {AMEND_COPY.cleared}
+      </span>
+    );
+  }
 
   if (!editing) {
     return (

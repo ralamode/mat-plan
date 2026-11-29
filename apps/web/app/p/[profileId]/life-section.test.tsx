@@ -15,6 +15,7 @@ vi.mock('./actions', () => ({
 }));
 
 import {
+  AMEND_COPY,
   AMEND_ERROR_COPY,
   changeLabel,
   LIFE_COPY,
@@ -200,9 +201,25 @@ describe('LifeSection — the log, Change and clear (plan A3, A4)', () => {
   it('the ✓ is named Clear while the field is empty; a clear is shown and focus goes to the returning field', async () => {
     const { rerender } = render(section({ logged: [practice(90)] }));
     open(90);
-    fireEvent.change(field(), { target: { value: '' } });
+    const old = field();
+    const focused: EventTarget[] = [];
+    const record = (e: FocusEvent) => focused.push(e.target!);
+    document.addEventListener('focusin', record);
+    fireEvent.change(old, { target: { value: '' } });
     await submit(PRACTICE_COPY.clearLabel);
+    document.removeEventListener('focusin', record);
     expect(editPracticeAction).toHaveBeenCalledWith(expect.objectContaining({ value: '' }));
+    // The gap (tech debt "After Clear on the Life row…"): cleared on the server, the new form not
+    // here yet. Nothing can be typed into the row that is gone, and focus never visits its field.
+    expect(screen.queryByLabelText(PRACTICE_COPY.fieldLabel)).toBeNull();
+    expect(screen.queryByRole('button', { name: PRACTICE_CANCEL })).toBeNull();
+    expect(screen.queryByRole('button', { name: PRACTICE_COPY.clearLabel })).toBeNull();
+    expect(screen.getByText(AMEND_COPY.cleared)).not.toBeNull();
+    expect(screen.getByRole('status').textContent).toBe(
+      PRACTICE_COPY.announcedCleared(minutes(90)),
+    );
+    expect(focused).not.toContain(old);
+    expect(document.activeElement).toBe(document.body);
     rerender(section({ logged: [] }));
     const status = screen.getByRole('status');
     expect(status.textContent).toBe(PRACTICE_COPY.announcedCleared(minutes(90)));
@@ -419,6 +436,18 @@ describe('LifeSection — every item logged folds it to one line (FAM-1 12c-iii)
     fireEvent.click(screen.getByRole('button', { name: PRACTICE_CANCEL }));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(collapse()).not.toBeNull();
+  });
+
+  it('a clear holds Collapse until the form that replaces the row arrives', async () => {
+    const { rerender } = render(section({ logged: [practice(90)] }));
+    open(90);
+    fireEvent.change(field(), { target: { value: '' } });
+    await submit(PRACTICE_COPY.clearLabel);
+    // Folding now would summarise "Wrestling practice 90 min", a row that is gone.
+    expect(screen.getByText(AMEND_COPY.cleared)).not.toBeNull();
+    expect(collapse()).toBeNull();
+    rerender(section({ logged: [] }));
+    expect(screen.queryByText(AMEND_COPY.cleared)).toBeNull();
   });
 
   it('an alert alone holds Collapse (a log refused because the day was taken)', async () => {
