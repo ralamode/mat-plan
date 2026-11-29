@@ -1,5 +1,5 @@
 diff --git a/packages/db/src/writers/program/new-item.ts b/packages/db/src/writers/program/new-item.ts
-index f1bd7685..fe6b0e7c 100644
+index ca3daa2d..d9660dc0 100644
 --- a/packages/db/src/writers/program/new-item.ts
 +++ b/packages/db/src/writers/program/new-item.ts
 @@ -1,8 +1,9 @@
@@ -13,16 +13,15 @@ index f1bd7685..fe6b0e7c 100644
    movementSlug,
    newItemSchema,
    PROGRAM_REFUSAL,
-@@ -16,7 +17,7 @@ import { movementOptions } from '../../queries/program/movement-options';
- import type { HouseholdScope } from '../../scope';
- import { setLocalLockTimeout, type Executor } from '../executor';
+@@ -22,6 +23,7 @@ import { setLocalLockTimeout, type Executor } from '../executor';
  import { findOrCreateTypedMovement } from '../movement-catalog';
--import { householdRowIs, movementIsAvailableTo, movementIsGlobal } from '../ownership';
-+import { householdRowIs, movementInHousehold, movementIsAvailableTo, movementIsGlobal } from '../ownership';
- import { ADVISORY_LOCK } from '../locks';
- import { refuse } from './refuse';
- 
-@@ -139,7 +140,8 @@ async function addOrSelect(
+ import {
+   householdRowIs,
++  movementInHousehold,
+   movementIsAvailableTo,
+   movementIsCatalog,
+   movementIsGlobal,
+@@ -169,7 +171,8 @@ async function addOrSelect(
  
    // The household's own items, as the picker lists them (live, not shadowed by a catalog item):
    // the fake's count, from the list already read under the lock.

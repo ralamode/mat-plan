@@ -17,8 +17,9 @@ import { quietDbErrors } from '../quiet-db-errors';
  * caller's household, from lane P's `movementOptions` (6a-iii-a).
  *
  * - **The household's own items, every one** (made, used or not), as they are.
- * - **Every library row** (CAT-3 PR 2: the old built-ins went with the fresh start, so every catalog
- *   option carries a taxonomy and the read never builds one without).
+ * - **Every library row** (CAT-3 PR 2: an old built-in is not a library row, so it is not listed and
+ *   every catalog option carries a taxonomy; production holds none since the fresh start, the
+ *   persistent preview none once it is reset).
  * - **A listed row is the DATABASE ROW's identity with the library's metadata**, built by the read
  *   (`catalogArmOption`, `packages/db`, CAT-3 P11-ii-a/b): its name, tracking type, unit and bodyweight
  *   flag are the row's, because the row is what a save, a log and `newItem` use (board, 2026-11-17:

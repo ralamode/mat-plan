@@ -207,7 +207,9 @@ flowchart TD
     `deleted_at` filters to it.
     Since CAT-3 PR 2 (Q6) every success also answers the item's `owner` (`'catalog' | 'household'`,
     never an id), `unitDefault` and `isBodyweight`: from the matched option, or from the selected
-    row (`owner` is `'catalog'` when its `household_id` is null). Mutations 634 and 635.
+    row (`owner` is `'catalog'` by the read's own predicate, `movementIsCatalog()`, selected in the
+    query: so an old built-in the slug step selects is not answered as a catalog item). Mutations
+    634, 635, 637 (the selected row's unit), 638 (the matched option's flag) and 639 (the owner rule).
 
 18. 🔴 **A copy is independent of its source, and never a second workout of one name** (6a-iii-b;
     contract change C15). It writes a new workout, new prescription rows (new client ids) and new

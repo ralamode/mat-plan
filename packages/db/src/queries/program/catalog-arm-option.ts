@@ -17,7 +17,8 @@ import {
  * The taxonomy on a catalog-arm option (CAT-3 P11). **It comes from the tables** (P11-ii-b: `modality`
  * and `pattern` from `movements`, the rest from `movement_equipment` and `movement_muscles`, assembled
  * by `catalogTaxonomyOf`), so every catalog row has one (CAT-3 PR 2: the old built-ins, which had none,
- * are on no database). An empty `equipment` MEANS "No equipment" (`apps/web/lib/movements/
+ * are not catalog rows and never reach here; production holds none since the fresh start, the
+ * persistent preview none once it is reset). An empty `equipment` MEANS "No equipment" (`apps/web/lib/movements/
  * movement-option.ts`'s 🔴), which is what a row with no equipment join row holds.
  */
 export type CatalogArmTaxonomy = Pick<

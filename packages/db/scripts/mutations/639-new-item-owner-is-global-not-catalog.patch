@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/program/new-item.ts b/packages/db/src/writers/program/new-item.ts
+index ca3daa2d..442bbbb3 100644
+--- a/packages/db/src/writers/program/new-item.ts
++++ b/packages/db/src/writers/program/new-item.ts
+@@ -135,7 +135,7 @@ async function addOrSelect(
+     // built-in holds would still reach that row, answered `existed: false`. So the slug step still
+     // selects such a row (truthfully `existed: true`) and answers it by the read's rule: not catalog.
+     // The persistent preview holds old built-ins until its reset; no other database the app reads does.
+-    isCatalog: sql<boolean>`${movementIsCatalog()}`,
++    isCatalog: sql<boolean>`${movementIsGlobal()}`,
+     unitDefault: schema.movements.unitDefault,
+     isBodyweight: schema.movements.isBodyweight,
+   };

@@ -38,7 +38,8 @@ export type MovementOption =
  * whatever its collation.
  *
  * - **The catalog arm is every library row** (`movementIsCatalog()`, inside the global and live
- *   conjuncts; CAT-3 PR 2: the old built-ins are on no database since the fresh start). A row with no
+ *   conjuncts; CAT-3 PR 2: an old built-in, a global row with no modality, is not listed; production
+ *   holds none since the fresh start, the persistent preview none once it is reset). A row with no
  *   entry in the library given is listed bare, never dropped (K22). Each row becomes its option through
  *   `catalogArmOption` (one mapping, its two cases tested there): the row's identity, and the library's
  *   aliases, supervision label and `hasInstructions` by slug.
