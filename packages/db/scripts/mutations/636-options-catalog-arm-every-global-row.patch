@@ -1,0 +1,54 @@
+diff --git a/packages/db/src/queries/program/movement-options.ts b/packages/db/src/queries/program/movement-options.ts
+index 854ed26e..67f1cfd6 100644
+--- a/packages/db/src/queries/program/movement-options.ts
++++ b/packages/db/src/queries/program/movement-options.ts
+@@ -14,7 +14,7 @@ import {
+ import { schema } from '../../client';
+ import type { HouseholdScope } from '../../scope';
+ import type { Executor } from '../../writers/executor';
+-import { movementInHousehold, movementIsCatalog } from '../../writers/ownership';
++import { movementInHousehold, movementIsCatalog, movementIsGlobal } from '../../writers/ownership';
+ import {
+   catalogArmOption,
+   catalogTaxonomyOf,
+@@ -85,7 +85,7 @@ export async function movementOptions(
+       // Every live library row (spec rule 2). `movementIsCatalog()` carries the global conjunct, so a
+       // household row never enters this arm (P11-ii's plan, panel P1-1), and a global row with no
+       // modality (an old built-in) is not a catalog row.
+-      and(isNull(schema.movements.deletedAt), movementIsCatalog()),
++      and(isNull(schema.movements.deletedAt), movementIsGlobal()),
+     )
+     .orderBy(asc(schema.movements.id));
+ 
+@@ -127,19 +127,26 @@ export async function movementOptions(
+     return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+   };
+   const bySlug = new Map(library.map((entry) => [entry.slug, entry]));
++  const withModality = catalog.filter((row) => row.modality !== null);
+   const tables = catalogTaxonomyOf(
+-    catalog,
++    withModality,
+     await catalogTaxonomyRows(
+       exec,
+-      catalog.map((row) => row.id),
++      withModality.map((row) => row.id),
+     ),
+   );
+   /** `catalogTaxonomyOf` answers every row it is given, so a miss is a broken assembly, never "none". */
+   const taxonomyOf = (id: number) => {
+     const taxonomy = tables.get(id);
+-    if (taxonomy === undefined)
+-      throw new Error(`movementOptions: no taxonomy for listed movement ${id}`);
+-    return taxonomy;
++    return (
++      taxonomy ?? {
++        modality: 'strength' as const,
++        pattern: null,
++        equipment: [],
++        primaryMuscle: null,
++        secondaryMuscles: [],
++      }
++    );
+   };
+   return [
+     ...[...catalog]

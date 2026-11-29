@@ -1,13 +1,13 @@
 diff --git a/packages/db/src/queries/program/movement-options.ts b/packages/db/src/queries/program/movement-options.ts
-index d6f4ce49..52968e9c 100644
+index 854ed26e..2a7a82b9 100644
 --- a/packages/db/src/queries/program/movement-options.ts
 +++ b/packages/db/src/queries/program/movement-options.ts
-@@ -152,7 +152,7 @@ export async function movementOptions(
+@@ -146,7 +146,7 @@ export async function movementOptions(
        .sort(byName)
        .map((row) =>
          catalogArmOption(
 -          { ...declared(row), slug: row.slug },
 +          { ...declared(row), slug: row.name },
-           pickerEntryOf(row.slug),
            bySlug.get(row.slug),
-           tables.get(row.id),
+           taxonomyOf(row.id),
+         ),
