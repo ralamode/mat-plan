@@ -78,7 +78,13 @@ iPhone recording of production (2026-11-26) shows the same.
   `WorkoutCard` as numbers, as `notSaved` is. **Rules:** it compares each report with the row's
   current prop at render (never a stored delta); only items with `prescriptionPublicId !== null`
   count; a reported-✓ row the page does not list adds to `done` and `total` together; an extra set
-  moves `total` with its ✓ and un-✓ through `DayRow.extra` (decided 3).
+  moves `total` with its ✓ and un-✓ through `DayRow.extra` (decided 3). _As built (2026-11-30,
+  1b):_ the signature is `shownProgress(workout, workoutKey, shown)`, the map keyed by `rowKeyOf`;
+  it is fed by the same report as 1a's tint (one report in `use-row.ts`, two readers, both kept by
+  `useReports`, 1a's `usePerSet` lifted to `use-reports.ts`); and an extra set is
+  `prescribedSets !== null && row.set > prescribedSets`, the contract's `DayItem.prescribedSets`
+  (decided 3, as built). Replaced: _"an extra set moves `total` with its ✓ and un-✓ through
+  `DayRow.extra` (decided 3)"_.
 - **"Done ✓" and Collapse wait for the last save.** While a row of the workout has a ✓ or un-✓ in
   flight, the heading reads the plain count ("10 of 10"); "Done ✓" and Collapse arrive when it
   settles (an in-flight prop separate from `busy`).
@@ -163,7 +169,12 @@ This is not option B's store. A new reader needs this plan amended.
    prescription), so `shownProgress()` moves `total` with an extra set's ✓ and un-✓ and never
    understates. `day-shapes.ts` is a contract file (`program-contract.md`), so the field, its row in
    that guide and the resolver's value are the contract owner's commit (the Roadmap Thread) on
-   1b's branch; 1b is therefore not client-only.
+   1b's branch; 1b is therefore not client-only. _As built (2026-11-30, 1b):_ the contract owner
+   chose `DayItem.prescribedSets: number | null` instead (the resolver's own count, `null` for a
+   one-row type and a removed prescription); a row whose set is above it is an extra. It also
+   covers an added set that is not logged yet, which a per-row flag could not, since the page lists
+   no such row. Replaced: _"`DayRow` gains `extra` (a set beyond the
+   prescription)"_.
 4. **Still open, after 1a–2b are measured:** delay the dashed look ≈ 150 ms on a fast save (amends
    12c).
 

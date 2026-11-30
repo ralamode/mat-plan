@@ -1203,6 +1203,35 @@ async function verifyRules(): Promise<void> {
     });
     console.log('✓ FAM-1 12a hidden: an un-tick lowers done; an un-ticked extra set is gone');
 
+    // ── PERF-3 1b: `prescribedSets` is the prescribed count, past which a set is an extra ────────
+    await inSavepoint(tx, async (sp) => {
+      expectOk(
+        await tickIn(sp, H, {
+          athlete: 'a1',
+          day: FIXTURE_TODAY,
+          wid: 'w1',
+          iid: 'pushups',
+          set: 5,
+          values: { reps: 10, quantities: [] },
+        }),
+        'PERF-3 1b: an extra Push-ups set 5 ticks',
+      );
+      const morning = workoutOf(await resolve(sp, H, 'a1', FIXTURE_TODAY), H, 'w1')!;
+      const pushups = itemOf(morning, H, 'pushups')!;
+      assert.deepEqual(
+        [
+          pushups.rows.map((r) => r.set),
+          pushups.prescribedSets,
+          itemOf(morning, H, 'grip')!.prescribedSets,
+        ],
+        [[1, 2, 3, 5], 3, null],
+        'PERF-3 1b: 3 prescribed sets and a logged set 5 is prescribedSets 3; a one-row type is null',
+      );
+    });
+    console.log(
+      '✓ PERF-3 1b: prescribedSets is the prescribed count; an extra set leaves it alone',
+    );
+
     // ── Hidden: a workout that left the week, all its rows un-ticked, is absent ─────────────────
     await inSavepoint(tx, async (sp) => {
       // Heavy A was logged yesterday (a Friday). Take it off Fridays.
@@ -2208,8 +2237,10 @@ async function verifyReplayRules(): Promise<void> {
           live[0]?.rows.every((r) => r.logged === null),
           removed.length,
           removed[0]?.rows.every((r) => r.logged !== null),
+          // PERF-3 1b: a removed prescription has no prescribed sets.
+          removed[0]?.prescribedSets,
         ],
-        [1, true, 1, true],
+        [1, true, 1, true, null],
         'FAM-1 12a-ii R4: a removed prescription’s rows stay their own item when its movement is back',
       );
 

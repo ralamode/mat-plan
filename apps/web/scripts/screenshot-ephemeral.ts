@@ -336,8 +336,9 @@ const STATES = {
   // FAM-1 12d — Change on a set row, typed over and not yet saved ("Not saved. Was …" and the ✕),
   // in today's superset. Interaction-only: the state exists only between typing and leaving the row.
   'day-change-typed-over': null,
-  // PERF-3 1a — a set card whose last set's ✓ is still saving: the row dashed and busy, and the card
-  // already done (edge and tint). Interaction-only: the save is held in the browser until the shot.
+  // PERF-3 1a/1b — a set card whose last set's ✓ is still saving: the row dashed and busy, the card
+  // already done (edge and tint), and the workout's count already moved, without "Done ✓".
+  // Interaction-only: the save is held in the browser until the shot.
   'day-set-saving': null,
   // Round 3 on #180 — a save the plausibility bound REJECTS: the alert under the field, the typed value
   // and the chosen unit still there (React 19's form reset used to wipe both). Interaction-only.
@@ -711,8 +712,9 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
         el?.getAttribute('aria-pressed') === 'true' && el.getAttribute('aria-busy') === 'true',
       await last.elementHandle(),
     );
-    // A viewport shot (the page runs to ~11,000px on a phone), with the card in the middle of it.
-    await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    // A viewport shot (the page runs to ~11,000px on a phone): the workout's heading at the top, so
+    // its count (PERF-3 1b) is in the shot with the card, which sits a screen below it at most.
+    await card.evaluate((el) => el.closest('section')?.scrollIntoView({ block: 'start' }));
   },
   'program-order-open': async (page) => {
     await page.getByRole('button', { name: PROGRAM_COPY.order, exact: true }).click();

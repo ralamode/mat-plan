@@ -4,6 +4,7 @@ import type { DayActions } from '@mat-plan/shared';
 import { createContext, useContext } from 'react';
 
 import type { AnnouncementKind } from './announcements';
+import type { RowWriteKind } from './row-values';
 
 /**
  * What every row of one day shares (FAM-1 step 13): who and when, the actions, whether the day can
@@ -24,8 +25,17 @@ export type DayContextValue = {
   announce(message: string, kind?: AnnouncementKind): void;
   /** A row reports a failed save, or that it has none any more, so its workout can count them. */
   setRowFailed(rowKey: string, failed: boolean): void;
-  /** A row reports a write in flight, or none any more, so the page can warn before it is left. */
-  setRowPending(rowKey: string, pending: boolean): void;
+  /**
+   * A row reports the write it has in flight, or none any more (`null`), so the page can warn before
+   * it is left, and its workout holds "Done ✓" while a ✓ or un-tick is saving (PERF-3 1b).
+   */
+  setRowPending(rowKey: string, write: RowWriteKind | null): void;
+  /**
+   * A row reports what it shows (`true`: logged), or `undefined` when it leaves, so its workout's
+   * count follows it at the tap (PERF-3 1b; `shownProgress`). The same report as its set table's
+   * (`onShown`, 1a); read only by `shownProgress` (day-page.md invariant 26).
+   */
+  setRowShown(rowKey: string, shown: boolean | undefined): void;
   /**
    * A row reports work not yet saved that is not a write in flight (a Change typed over, an added
    * set not ticked), or none any more, so its workout does not offer "Collapse" over it (12c-iii).

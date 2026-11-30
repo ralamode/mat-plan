@@ -134,7 +134,7 @@ export function itemKeyOf(item: DayItem): string {
 }
 
 /** A row's identity on the screen: workout, prescription (or item), set. */
-export function rowKeyOf(workoutKey: string, item: DayItem, row: DayRow): string {
+export function rowKeyOf(workoutKey: string, item: DayItem, row: Pick<DayRow, 'set'>): string {
   return `${workoutKey}/${itemKeyOf(item)}/${row.set}`;
 }
 
@@ -250,49 +250,59 @@ export function useRow(
     pending?.write === 'tick' || pending?.write === 'untick' ? null : settled;
 
   /**
-   * PERF-3 1a: what this row shows, told to its set table (`onShown`), so the card's tint changes in
-   * the same paint as the row. **The layout effect below is what makes it correct**: after every
-   * commit it reports what the row shows if that differs from the last report, before the paint.
-   * `start` (a ✓ or un-tick begins) and `fail` (a refused ✓) also report in the batch that changes
-   * the row; that only saves the second render pass (pinned by the Profiler tests in
+   * PERF-3: what this row shows (logged or not), told to its set table (`onShown`, 1a: the card's
+   * tint) and to the day (`setRowShown`, 1b: the workout's count), so both change in the same paint
+   * as the row. One report, two readers. **The layout effect below is what makes it correct**:
+   * after every commit it reports what the row shows if that differs from the last report, before
+   * the paint. `start` (a ✓ or un-tick begins) and `fail` (a refused ✓) also report in the batch
+   * that changes the row; that only saves the second render pass (pinned by the Profiler tests in
    * `set-rows.test.tsx`). `live` is false once the row has left: a write that settles after that
    * reports nothing.
    */
+  const { setRowShown, setRowPending } = day;
   const showsLogged = logged !== null;
   const report = useRef<{ live: boolean; shown: boolean | undefined }>({
     live: false,
     shown: undefined,
   });
   function reportShown(next: boolean) {
-    if (!onShown || !report.current.live) return;
+    if (!report.current.live) return;
     report.current.shown = next;
-    onShown(row.set, next);
+    onShown?.(row.set, next);
+    setRowShown(rowKey, next);
   }
   const { set } = row;
   useLayoutEffect(() => {
-    if (!onShown) return;
     const was = report.current;
     was.live = true;
-    // A row that leaves stops counting: a later row with its set number reads its own prop.
+    // A row that leaves stops counting: a later row with its key reads its own prop.
     return () => {
       was.live = false;
       was.shown = undefined;
-      onShown(set, undefined);
+      onShown?.(set, undefined);
+      setRowShown(rowKey, undefined);
     };
-  }, [onShown, set]);
+  }, [onShown, set, rowKey, setRowShown]);
   const propLogged = row.logged !== null;
   useLayoutEffect(() => {
     const was = report.current;
-    if (!onShown || !was.live) return;
-    // Not reported yet, the card reads the row's prop.
+    if (!was.live) return;
+    // Not reported yet, the card and the count read the row's prop.
     if ((was.shown ?? propLogged) === showsLogged) return;
     was.shown = showsLogged;
-    onShown(set, showsLogged);
+    onShown?.(set, showsLogged);
+    setRowShown(rowKey, showsLogged);
   });
 
-  /** A ✓ or an un-tick begins: the row and its set card change in this one batch. */
+  /**
+   * A ✓ or an un-tick begins: the row, its set card and its workout's count change in this one
+   * batch, and so does the in-flight write, so the workout's heading never reads "Done ✓" for a
+   * commit while the save that made it done is still going (PERF-3 1b, decided 1). The effect below
+   * clears it when the write settles.
+   */
   function start(next: Pending & { write: 'tick' | 'untick' }) {
     setPending(next);
+    setRowPending(rowKey, next.write);
     reportShown(next.write === 'tick');
   }
 
@@ -323,12 +333,13 @@ export function useRow(
 
   // A write in flight warns before the page is left (FAM-1 12c, maintainer 2026-11-17): Server
   // Actions are sent one at a time, so ✓s tapped in a burst wait their turn and would be lost.
-  const { setRowPending } = day;
-  const inFlight = pending !== null;
+  // A ✓ or un-tick also holds its workout's "Done ✓" (PERF-3 1b); `start` reports it in the tap's
+  // batch, and this effect is what clears it.
+  const inFlight = pending?.write ?? null;
   useEffect(() => {
     if (!inFlight) return;
-    setRowPending(rowKey, true);
-    return () => setRowPending(rowKey, false);
+    setRowPending(rowKey, inFlight);
+    return () => setRowPending(rowKey, null);
   }, [inFlight, rowKey, setRowPending]);
 
   /** Typing over a refused number clears the refusal: the field is being fixed. */

@@ -242,7 +242,9 @@ flowchart LR
 trackingType)` gives the prescribed sets for a set-row type and `null` for a one-row type, and
     `setsOf` builds rows 1..N from the same function, so the rows a writable day shows and the
     number a screen compares a row's `set` to cannot disagree. An item whose prescription was
-    removed carries `null`.
+    removed carries `null`. `db:verify` proves it ("PERF-3 1b: prescribedSets is the prescribed
+    count", with an extra set 5 logged past 3; and R4's removed item), beside the fixture
+    round-trips, which compare the whole item.
 
 ## Fake parity
 

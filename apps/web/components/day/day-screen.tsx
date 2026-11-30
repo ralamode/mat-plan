@@ -14,7 +14,10 @@ import { type Announcement, nextAnnouncements } from './announcements';
 import { DayContext, type DayContextValue } from './day-context';
 import { DAY_COPY } from './day-copy';
 import { nothingLoggedNotice, restNotice } from './day-notices';
+import type { RowWriteKind } from './row-values';
+import { shownProgress } from './shown-progress';
 import { rowIsIn, workoutKeyOf } from './use-row';
+import { useReports } from './use-reports';
 import { WorkoutCard } from './workout-card';
 
 /**
@@ -93,11 +96,16 @@ function DayBody({ plan, actions }: DayScreenProps) {
     (rowKey: string, isFailed: boolean) => setFailed((was) => toggled(was, rowKey, isFailed)),
     [],
   );
-  const [inFlight, setInFlight] = useState<ReadonlySet<string>>(() => new Set());
+  // Each row's write in flight, by kind: a ✓ or un-tick also holds its workout's "Done ✓".
+  const [inFlight, setRowWrite] = useReports<string, RowWriteKind>();
   const setRowPending = useCallback(
-    (rowKey: string, isPending: boolean) => setInFlight((was) => toggled(was, rowKey, isPending)),
-    [],
+    (rowKey: string, write: RowWriteKind | null) => setRowWrite(rowKey, write ?? undefined),
+    [setRowWrite],
   );
+  // PERF-3 1b: what each row shows (logged or not), so a workout's count follows its rows at the
+  // tap (`shownProgress`). Only the stable setter goes in the context: a report re-renders this
+  // section and the one workout whose numbers changed, never every row.
+  const [shown, setRowShown] = useReports<string, boolean>();
   // 12c-iii: work typed or added but not saved, which "Collapse" must never hide.
   const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
   const setRowBusy = useCallback(
@@ -146,6 +154,7 @@ function DayBody({ plan, actions }: DayScreenProps) {
       },
       setRowFailed,
       setRowPending,
+      setRowShown,
       setRowBusy,
       // The notice takes focus, which reads it; the live region would say it a second time.
       closeDay: () => setClosed(true),
@@ -164,6 +173,7 @@ function DayBody({ plan, actions }: DayScreenProps) {
       readOnly,
       setRowFailed,
       setRowPending,
+      setRowShown,
       setRowBusy,
       router,
     ],
@@ -178,7 +188,10 @@ function DayBody({ plan, actions }: DayScreenProps) {
     [...failed].filter((key) => rowIsIn(workoutKey, key)).length;
   // A write in flight, a Change typed and not saved, or an added set not ticked (12c-iii §4).
   const busyIn = (workoutKey: string) =>
-    [...inFlight, ...busy].some((key) => rowIsIn(workoutKey, key));
+    [...inFlight.keys(), ...busy].some((key) => rowIsIn(workoutKey, key));
+  // A ✓ or un-tick in flight: the heading reads the count, and "Done ✓" waits for it (PERF-3 1b).
+  const savingIn = (workoutKey: string) =>
+    [...inFlight].some(([key, write]) => write !== 'amend' && rowIsIn(workoutKey, key));
 
   return (
     <DayContext value={day}>
@@ -203,6 +216,8 @@ function DayBody({ plan, actions }: DayScreenProps) {
         {nothingLogged ? <p className={NOTICE_CLASS}>{nothingLogged}</p> : null}
         {plan.workouts.map((workout, index) => {
           const key = workoutKeyOf(workout, index);
+          // Numbers, not an object, so the memoised card re-renders only when they change.
+          const { done, total } = shownProgress(workout, key, shown);
           return (
             <WorkoutCard
               key={key}
@@ -211,7 +226,10 @@ function DayBody({ plan, actions }: DayScreenProps) {
               future={plan.future}
               headingId={`${headingId}-w${index}`}
               programName={programName(workout.programPublicId)}
+              done={done}
+              total={total}
               notSaved={notSavedIn(key)}
+              saving={savingIn(key)}
               busy={busyIn(key)}
             />
           );
