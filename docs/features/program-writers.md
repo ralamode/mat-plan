@@ -338,6 +338,9 @@ flowchart TD
 Since CAT-3 F1-i a fixtures database, and `db:verify`'s shared one, holds the test library and no old
 built-in: `seedProgramFixtures` resolves the world items whose names the test library holds (Goblet
 squat, Side plank, Jump rope, Easy run) to its rows, and makes the rest the household's own. A proof that needs an old built-in plants one in its own rolled-back transaction; since CAT-3 PR 2 the option read lists none (`options-catalog-arm-every-global-row`).
+Nothing else leaves a global row with no modality behind any more: `verify.ts`'s V1-1b backfill
+simulation deletes the one it mints once its proofs have run (#844), so the option read's count
+catches a widened arm only through the planted old built-in.
 
 Start from the step's row in the plan (§5) and the decisions it cites (D19 for matching a saved
 workout to its rows). Re-run `pnpm db:verify` and `pnpm db:mutations`.
