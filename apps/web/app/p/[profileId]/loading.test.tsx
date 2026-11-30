@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -104,6 +104,17 @@ describe('the day skeleton draws the switcher row from memory', () => {
     };
     render(<AthleteSwitcher plan={plan} hrefFor={athletePath} className="lg:hidden" />);
     expect(switcher()!.outerHTML).toBe(fromMemory);
+  });
+
+  it('a tap on the marked pill does nothing while the page loads; the others still navigate', () => {
+    remember([A, B]);
+    opening(B);
+    render(<Loading />);
+    const [other, opened] = within(switcher()!).getAllByRole('link');
+    expect(opened!.getAttribute('aria-current')).toBe('page');
+    // `fireEvent` returns false when a handler called `preventDefault()`.
+    expect(fireEvent.click(opened!), 'the marked pill: default prevented').toBe(false);
+    expect(fireEvent.click(other!), 'another athlete: left to the link').toBe(true);
   });
 
   it('one remembered athlete: no row and no bar, as the landed page of a household of one', () => {

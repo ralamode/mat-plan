@@ -1,5 +1,6 @@
 import type { DayPlan } from '@mat-plan/shared';
 import Link from 'next/link';
+import type { MouseEvent } from 'react';
 
 import { ATHLETE_SWITCHER_LABEL, NAME_WRAP_CLASS, TICK_FOCUS_CLASS } from '@/lib/constants';
 import { cn } from '@/lib/utils';
@@ -58,6 +59,11 @@ export function AthleteSwitcher({
   );
 }
 
+/** The lit pill's click while its page loads: the link is followed already, so it does nothing. */
+function stayPut(event: MouseEvent<HTMLAnchorElement>) {
+  event.preventDefault();
+}
+
 /**
  * The switcher's row itself, from a list of athletes and the one being viewed. `AthleteSwitcher` is
  * its adapter for a `DayPlan`; the loading skeleton's `RememberedSwitcher` its adapter for the
@@ -71,12 +77,20 @@ export function AthleteSwitcherLinks({
   currentId,
   hrefFor,
   className,
+  inertCurrent = false,
 }: {
   athletes: readonly SwitcherAthlete[];
   /** The athlete being viewed: marked `aria-current`. */
   currentId: string;
   hrefFor: (profilePublicId: string) => string;
   className?: string;
+  /**
+   * The loading skeleton's: a tap on the marked pill does nothing, because its page is the one
+   * loading, and a second navigation to it would start the request again. Only the client reader
+   * passes it (a server component cannot hand `Link` a click handler), and it adds no attribute, so
+   * the skeleton's row stays the landed page's byte for byte.
+   */
+  inertCurrent?: boolean;
 }) {
   // Hidden only with nowhere to go. Not a count: `athletes` leaves an archived athlete out, so on
   // their day the list holds only the others, and one live athlete is the way back.
@@ -95,6 +109,7 @@ export function AthleteSwitcherLinks({
               <Link
                 href={hrefFor(athlete.profilePublicId)}
                 aria-current={current ? 'page' : undefined}
+                onClick={inertCurrent && current ? stayPut : undefined}
                 className={cn(
                   // The ✓'s foreground outline (≥3:1, WCAG 1.4.11), so the switcher focuses like the
                   // day's other controls; `FOCUS_TARGET_CLASS` is for an element focused by script.

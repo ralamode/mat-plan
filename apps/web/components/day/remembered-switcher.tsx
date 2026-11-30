@@ -17,7 +17,8 @@ import { AthleteSwitcherLinks } from './athlete-switcher';
  * The memory already holds the household's athletes for the rail, so the row is drawn from the same
  * rows, through the same trust rule (`useRememberedAthletes()`), with the same component the page
  * renders (`AthleteSwitcherLinks`): the pills, their wrapping and `aria-current` on the athlete being
- * opened match the page that lands.
+ * opened match the page that lands. A tap on that marked pill does nothing while the page loads
+ * (`inertCurrent`): it would only start the same request again.
  *
  * 🔴 **Only on the day page itself.** That `loading.tsx` is also the fallback for `/edit` and
  * `/routine`, which have no switcher row, so the row is drawn only when the pathname is the
@@ -40,6 +41,7 @@ export function RememberedSwitcher({ placeholder }: { placeholder: ReactNode }) 
       currentId={memory.profileId}
       hrefFor={athletePath}
       className="lg:hidden"
+      inertCurrent
     />
   );
 }
