@@ -2,6 +2,7 @@
 
 import { useClerk } from '@clerk/nextjs';
 
+import { forgetRail } from '@/components/layout/nav-rail-memory';
 import { Button } from '@/components/ui/button';
 import { SIGN_OUT_COPY } from '@/lib/constants';
 
@@ -32,6 +33,11 @@ import { SIGN_OUT_COPY } from '@/lib/constants';
  * the provider — one source for one value (AGENTS.md → Constants) — and the first time a redirect
  * target comes from a prop or a query parameter it has to go through `safeInternalPath` (SEC-4).
  *
+ * 🔴 **`forgetRail()` first.** The nav rail remembers this household's athletes in tab memory
+ * (`nav-rail-memory.tsx`), and Clerk redirects through Next's router, so that memory survives a
+ * sign-out. Forgetting here, before the session goes, is what keeps the next household on a shared
+ * laptop from seeing these athletes during a switch. (The sign-in page forgets too, for expiry.)
+ *
  * **Disabled until `loaded`**, deliberately: a dead-but-enabled button is the worst variant on the
  * one screen whose copy prescribes pressing it. `useClerk()` is reactive here because the provider
  * memoises on `clerkStatus`.
@@ -47,7 +53,10 @@ export function SignOutButton() {
       // either — red means "this touches data" in this app, and signing out touches none.
       disabled={!loaded}
       aria-describedby={SIGN_OUT_CONSEQUENCE_ID}
-      onClick={() => void signOut()}
+      onClick={() => {
+        forgetRail();
+        void signOut();
+      }}
     >
       {loaded ? SIGN_OUT_COPY.action : SIGN_OUT_COPY.loading}
     </Button>

@@ -1024,6 +1024,10 @@ in the [V1-9b plan](../plans/v1-9b-delete-and-restore.md); `delete-and-restore.m
   `<Link prefetch>` (full prefetch) to a page with counts, or turning on PPR or `cacheComponents`
   would serve that data for up to 5 minutes after a ✓; such a change returns these actions to
   `revalidatePath`. `e2e/day-page.spec.ts` pins the response header (`x-action-revalidated: 2`).
+  Turning on PPR or `cacheComponents` has a second re-check, outside the write path: the nav rail's
+  memory (`components/layout/nav-rail-memory.tsx`, [plan](../plans/td-nav-rail-memory.md)) reads
+  `useParams()` inside `[profileId]/loading.tsx`, where a dynamic param would suspend and the
+  fallback escalate to `app/p/loading.tsx`, which has no rail.
 
 - **Server Actions are not HTTP routes and cannot be tested as such.** Test them as plain async
   functions with Clerk's `auth()` and Drizzle mocked. Async Server Components need Playwright, not

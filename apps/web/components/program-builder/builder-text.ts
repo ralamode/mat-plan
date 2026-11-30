@@ -22,7 +22,7 @@ import {
   type Weekday,
 } from '@mat-plan/shared';
 
-import { AMEND_COPY, HOME_LINK, itemCountText } from '@/lib/constants';
+import { AMEND_COPY, HOME_LINK, itemCountText, PROGRAMS_LABEL } from '@/lib/constants';
 import { formatDayShort, onDayText } from '@/lib/date';
 import { formatValueUnit } from '@/lib/entries/format-value-unit';
 import { APP_LOCALE } from '@/lib/i18n/locale';
@@ -33,12 +33,11 @@ import { formatList, plural, quote } from '@/lib/i18n/plural';
  * each sentence is tested without rendering a screen. The wording is the accepted prototype's
  * (`docs/prototypes/beta-0/index.html`: `vPrograms`, `vProgram`, `usedBy`, `usedOn`, `provText`).
  */
-const PROGRAMS = 'Programs';
-
 export const BUILDER_COPY = {
-  programs: PROGRAMS,
+  /** The rail's word too, so it lives in `lib/constants.ts` (see `PROGRAMS_LABEL`). */
+  programs: PROGRAMS_LABEL,
   /** Home's way in (7b-i): the chevron says navigation, as Settings' row does (`SETTINGS_COPY.navLink`). */
-  programsNavLink: `${PROGRAMS} ›`,
+  programsNavLink: `${PROGRAMS_LABEL} ›`,
   /** The program page's document title: never the program's name (PROF-1 D8). */
   programTitle: 'Program',
   home: HOME_LINK,

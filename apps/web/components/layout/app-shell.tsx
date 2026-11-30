@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 
 import { SiteFooter } from '@/components/layout/site-footer';
-import { NavRail, type NavRailCurrent } from '@/components/layout/nav-rail';
+import { NavRail, toNavRailAthletes, type NavRailCurrent } from '@/components/layout/nav-rail';
+import { RememberedRail, RememberRail } from '@/components/layout/nav-rail-memory';
 import type { ProfileDTO } from '@/lib/dal/profiles';
 import {
   MAIN_CONTENT_ID,
@@ -24,6 +25,11 @@ import { cn } from '@/lib/utils';
  * make the rail `'use client'` on every authenticated page. It does not need to: **every page already
  * knows what it is** — the day page knows its `profileId`, settings knows it is settings — so
  * `current` arrives as a prop and the whole shell stays RSC.
+ *
+ * > _Amended (maintainer, 2026-11-30):_ the shell has two client leaves and no other client
+ * > boundary: the footer (`AUTH-1` 1d) and the rail's memory (`nav-rail-memory.tsx`), so the rail
+ * > keeps its athletes through a switch between athletes.
+ * > [td-nav-rail-memory](../../../../docs/plans/td-nav-rail-memory.md).
  *
  * 🔴 **2. The region is wide; the CONTENT keeps its measure.** `PAGE_CONTENT_CLASS` caps the page at
  * `max-w-2xl` inside a wide cell. Measured at 1280 with the rail, an uncapped region gives the log
@@ -50,7 +56,11 @@ export function AppShell({
   children: ReactNode;
   /** The household's live athletes, for the rail. Omitted where there is no household yet. */
   athletes?: readonly ProfileDTO[];
-  /** What this page is, so the rail can mark it without reading the pathname. */
+  /**
+   * What this page is, so the rail can mark it without reading the pathname. A busy fallback passes
+   * it to the remembered rail (`app/programs/loading.tsx`: `"programs"`); without it the remembered
+   * rail marks the `profileId` param's athlete, if any.
+   */
   current?: NavRailCurrent;
   /**
    * `false` on **`/p`, in all three of its states** — the only authenticated page with no rail.
@@ -61,8 +71,9 @@ export function AppShell({
   nav?: boolean;
   /**
    * A Suspense fallback: keeps its `aria-busy`, and **reserves the rail's column** so the content
-   * does not jump when the page resolves. The `loading.tsx` files under `app/p/` and `app/programs/`
-   * are its only callers, one per route whose frame differs.
+   * does not jump when the page resolves; with `nav`, the column draws the rail from this tab's
+   * memory (`nav-rail-memory.tsx`). Its callers are the `loading.tsx` files under `app/p/` and
+   * `app/programs/`, one per route whose frame differs.
    */
   busy?: boolean;
 }) {
@@ -72,7 +83,7 @@ export function AppShell({
   // navigation into a day page render a centred 672px column, then snap to a 1024px cell beside a
   // rail that had just unmounted. That is a layout shift on the one interaction this feature adds,
   // and three review lenses found it independently. The frame is reserved while busy and filled
-  // with an inert placeholder; only the rail's CONTENT waits for data.
+  // with the remembered rail (below), or the placeholder when the tab remembers nothing usable.
   const showFrame = showRail || (nav && busy);
 
   return (
@@ -112,13 +123,26 @@ export function AppShell({
         {NAV_RAIL_COPY.skipToContent}
       </a>
 
+      {/* The rail's memory, written whenever this shell has a rail's list, **an empty one
+          included**, so archiving the last athlete overwrites it. Renders nothing, so the grid's
+          children are unchanged (`nav-rail-memory.test.tsx` counts them). Projected here, before
+          the server serializes the prop: `listProfiles()`'s objects are wider than a rail row. */}
+      {nav && athletes !== undefined ? (
+        <RememberRail athletes={toNavRailAthletes(athletes)} />
+      ) : null}
+
       {showRail ? (
         <NavRail athletes={athletes ?? []} current={current} />
       ) : showFrame ? (
-        // The reserved column while the page streams. `aria-hidden` and empty: it is a width, not a
-        // landmark, so the `navigation` count a screen reader (and `a11y.spec.ts`) sees is
-        // unchanged — the frame is reserved without announcing a navigation that is not there yet.
-        <div aria-hidden className="hidden lg:block" />
+        // The column while the page streams: the rail as this tab last drew it, with the opened
+        // athlete marked, or — with nothing trustworthy remembered (a fresh tab, another
+        // household, an athlete added elsewhere) — the placeholder. The placeholder is
+        // `aria-hidden` and empty: a width, not a landmark, so the `navigation` count a screen
+        // reader (and `a11y.spec.ts`) sees is unchanged until there is a real rail to announce.
+        <RememberedRail
+          current={current}
+          placeholder={<div aria-hidden className="hidden lg:block" />}
+        />
       ) : null}
 
       <main

@@ -313,22 +313,34 @@ guard is a source scan in `app/pages-need-a-session.test.ts`.
 ```mermaid
 flowchart TD
   PAGE["app/**/page.tsx<br/>(RSC — writes content only)"]
-  SHELL["AppShell<br/>(server component, no client boundary)"]
+  SHELL["AppShell<br/>(server component; two client leaves:<br/>the footer and the rail's memory)"]
   RAIL["NavRail — hidden lg:flex<br/>athletes + Settings"]
   MAIN["main#main tabIndex=-1<br/>content capped at max-w-2xl"]
   FOOT["SiteFooter — sibling of main<br/>('use client', aria-current)"]
   SKIP["skip link → #main"]
   PR4["PICK-1 PR 4<br/>context rail (third track)"]
+  MEM["nav-rail-memory ('use client')<br/>tab memory: id, name, kind"]
+  BUSY["app/**/loading.tsx<br/>(AppShell busy)"]
 
   PAGE -->|"children"| SHELL
-  PAGE -->|"athletes, current — the page knows what it is,<br/>so no usePathname and no client boundary"| SHELL
+  PAGE -->|"athletes, current — the page knows what it is,<br/>so no usePathname"| SHELL
   SHELL --> SKIP
   SHELL -->|"only when athletes exist AND nav !== false"| RAIL
   SHELL --> MAIN
   SHELL --> FOOT
   SHELL -.->|"not yet — a page-level prop cannot host<br/>a picker that lives in a client form"| PR4
   RAIL -->|"aria-current='page' on the open athlete"| MAIN
+  SHELL -->|"RememberRail: writes the list in an effect<br/>(nav and athletes given, [] included)"| MEM
+  BUSY -->|"busy, current?"| SHELL
+  MEM -->|"RememberedRail: the busy column draws NavRail<br/>from memory, marked by current or useParams"| RAIL
 ```
+
+> _Amended (maintainer, 2026-11-30):_ the shell has two client leaves and no other client boundary:
+> the footer (`AUTH-1` 1d) and the rail's memory (`nav-rail-memory.tsx`), so the rail keeps its
+> athletes through a switch between athletes.
+> [td-nav-rail-memory](./plans/td-nav-rail-memory.md). The memory is written only in an effect,
+> holds a rail row's three values, is never persisted or sent, and is forgotten at sign-out and on
+> the sign-in page; the picker (`/p`, no rail) writes it too.
 
 ⚠️ **`/p` passes `nav={false}`** in all three of its states: it _is_ the athlete switcher, so a rail
 there would render a second link to every athlete beside the tile it duplicates. The no-household

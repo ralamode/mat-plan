@@ -93,8 +93,9 @@ focus on `<body>` (`layout-router.js`: "resetting focus on navigation is deferre
 - **`nav-rail.tsx`:** exports `NavRailAthlete` and takes it as the prop type. It stops importing
   `builder-text.ts`: that is a 37 KB object that cannot be tree-shaken by key, and it would otherwise
   enter the first-load bundle of every shell route. The one word it needs becomes
-  `PROGRAMS_LABEL` in `program-builder/routes.ts`, which imports nothing, and `BUILDER_COPY` reuses
-  it (one source).
+  `PROGRAMS_LABEL` in `lib/constants.ts`, which `NavRail` already imports, and `BUILDER_COPY`
+  reuses it (one source). _(As built: not `program-builder/routes.ts`, whose `routes.test.ts` pins
+  its exports to the five paths.)_
 - **`components/profiles/sign-out.tsx`** and **`app/sign-in/[[...rest]]/page.tsx`** call `forgetRail`.
 - **`docs/architecture.md`:** the SHELL node and the "no client boundary" lines (:316, :324) are
   amended, and the memory's edges are added.
@@ -194,7 +195,7 @@ verified against the code before it was accepted.
 | 4   | UX (P1)                                 | Keyboard focus still drops to `<body>`, now twice per switch                                                                                                           | **accepted**             | the focus restore, gated on focus having been in the rail; asserted in the e2e                                                    |
 | 5   | UX, correctness (P1)                    | No committed test could fail on the real `useParams` wiring; the planned module tests fail on `main` only because the module is missing                                | **accepted**             | Acceptance 1 (shell + real loading file, unmount first) and 2 (the held-request e2e)                                              |
 | 6   | correctness                             | The probe could pass without the fallback ever rendering, and rAF misses sub-frame gaps                                                                                | **accepted**             | Acceptance 4: MutationObserver + a required `main[aria-busy]` sighting                                                            |
-| 7   | architecture                            | `NavRail` would pull all of `BUILDER_COPY` into every shell route's client bundle                                                                                      | **accepted**             | `PROGRAMS_LABEL` in `routes.ts`; Acceptance 5 states the deltas                                                                   |
+| 7   | architecture                            | `NavRail` would pull all of `BUILDER_COPY` into every shell route's client bundle                                                                                      | **accepted**             | `PROGRAMS_LABEL` in `lib/constants.ts`; Acceptance 5 states the deltas                                                            |
 | 8   | architecture                            | The amendment's wording is already false (the footer is a client leaf since AUTH-1 1d), and `architecture.md` states the rule too                                      | **accepted**             | the "two client leaves" wording; `architecture.md` amended                                                                        |
 | 9   | UX, correctness, architecture           | `app/p/new/loading.tsx` is a third busy caller; three docblocks become false; `app-shell.test.tsx`'s mock lacks `useParams`                                            | **accepted**             | § Edits; the mock; the `LOADING` list                                                                                             |
 | 10  | correctness                             | The effect's lifecycle was left open (a "tidy" cleanup breaks re-renders; `[]` deps miss renames)                                                                      | **accepted**             | no cleanup, deps `[athletes]`, a listener set                                                                                     |

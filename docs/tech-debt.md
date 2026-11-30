@@ -15,6 +15,28 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### A click on Settings in the nav rail shows nothing until the page renders (added 2026-11-30, td-nav-rail-memory)
+
+- **What & why it's debt:** `/settings` has no `loading.tsx`, so its nearest Suspense boundary is the
+  root's and a click on the rail's Settings row leaves the page it came from on screen, unmarked,
+  until `/settings` renders. Athletes and Programs now move the rail's outline at the click (their
+  fallbacks draw the remembered rail), so Settings is the one rail row with no feedback.
+- **Impact:** on a slow connection a parent may click again. No data risk.
+- **Proposed fix:** an `app/settings/loading.tsx` rendering `<AppShell busy current="settings">` with a
+  skeleton of the page's header, and a row in `app/pages-need-a-session.test.ts`'s `LOADING` list.
+- **Severity:** low. Pre-existing; found by the plan's UX lens.
+
+### The nav rail's athlete list scrolls back to the top when the rail mounts (added 2026-11-30, td-nav-rail-memory)
+
+- **What & why it's debt:** the athlete `<ul>` scrolls on its own once a household has about nine or
+  more athletes (`nav-rail.tsx`). Every page renders its own rail, so landing on a page resets that
+  scroll, and since the rail's memory the fallback's rail resets it too. A parent who scrolled to
+  athlete 12 and clicked sees the list jump back to the top, with the clicked row out of view.
+- **Impact:** large households only (today's has three). The marked row is still in the list.
+- **Proposed fix:** scroll the `aria-current` row into view (`block: 'nearest'`) when a rail mounts,
+  from the memory module's existing mount effects, or carry the list's `scrollTop` in the memory.
+- **Severity:** low. Pre-existing on landing; found by the plan's UX lens.
+
 ### Ten Server Actions resolve the household two to four times per call (added 2026-11-30, PERF-3 2a)
 
 - **What & why it's debt:** React's `cache()` does not share inside a Server Action
@@ -410,7 +432,17 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
   12a's several worlds; the earlier "fold it in at 6c" fix is struck.
 - **Severity:** low. Test-only, one file.
 
-### The nav rail unmounts during a switch between athletes (added 2026-11-13)
+### The nav rail unmounts during a switch between athletes (added 2026-11-13) — ✅ CLOSED 2026-11-30
+
+- **Closed** ([plan](./plans/td-nav-rail-memory.md)): the rail remembers its athletes in tab memory
+  (`components/layout/nav-rail-memory.tsx`), written by the real rail's shell and the picker, and
+  `AppShell`'s busy column draws the same `NavRail` from it, with the opened athlete (the
+  `profileId` param) or Programs marked. A keyboard switch keeps focus in the rail. The memory is
+  forgotten at sign-out and on the sign-in page, and is not drawn when it does not hold the clicked
+  athlete. `app-shell.test.tsx` mounts and unmounts the shell, then renders the real `loading.tsx`
+  (fails on the parent: no navigation); `e2e/a11y.spec.ts` holds the navigation's request and
+  asserts the rail, its marking and focus inside it. The shell's "no client boundary" rule is
+  amended to two client leaves (maintainer, 2026-11-30).
 
 - **What & why it's debt:** clicking an athlete in `UI-5`'s rail changes the `[profileId]` segment,
   so Next renders `app/p/[profileId]/loading.tsx` for it — `<AppShell busy>` with no athletes. The
