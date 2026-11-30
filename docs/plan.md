@@ -1956,6 +1956,14 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
 
 Rows the beta milestone needs that had no home. Order and exit criteria live in the milestone file.
 
+<a id="beta1-g1"></a>
+
+- **BETA1-G1 — the first invited family.** _(maintainer, 2026-11-30.)_ The engineering spec is
+  [docs/specs/beta-1-g1-first-invited-family.md](./specs/beta-1-g1-first-invited-family.md): the
+  data contract, acceptance criteria and chunk order for gate 1, split into G1a (the invite) and G1b
+  (the weight work, right after). It covers parts of `ASSIGN-1`, `ONB-2`, `OPS-3`, `MOV-1`, `V1-32`
+  and `CAT-3` A3, and sets the move reasons `MOT-1` will excuse with.
+
 <a id="invite-1"></a>
 
 - **INVITE-1 — a way for a stranger to ask in, instead of a door that only refuses.**
