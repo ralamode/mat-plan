@@ -298,10 +298,13 @@ export const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g
  * is lost. Lifted from `athletes.spec.ts` at FAM-1 15, when the builder's spec became the second.
  *
  * ⚠️ **The athlete budget is shared.** Archiving does not free a slot, and a fresh e2e run spends
- * about 22 of `MAX_HOUSEHOLD_ATHLETES` (25) across every spec that adds one (counted 2026-11-20:
- * 4 seeded, about 10 in `athletes.spec.ts`, one each in eight more, the day page's Bodyweight and
- * Life journey included since FAM-1 12c-iii PR 2), leaving about 3 for retries. A new
- * spec that adds athletes counts itself here first.
+ * about 22 slots across every spec that adds one (counted 2026-11-20: 4 seeded, about 10 in
+ * `athletes.spec.ts`, one each in eight more, the day page's Bodyweight and Life journey included
+ * since FAM-1 12c-iii PR 2). **The e2e household's cap is `E2E_HOUSEHOLD_ATHLETES` (100), not
+ * production's 25**: the harness arms the test session bypass, which raises it
+ * (`docs/plans/td-e2e-athlete-slots.md`), so retries have room. This is the one place the e2e budget
+ * is counted; the older "25" notes in single specs predate it. A new spec that adds athletes counts
+ * itself here first.
  */
 export async function addAthlete(
   page: Page,

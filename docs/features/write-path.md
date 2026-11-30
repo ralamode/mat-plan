@@ -662,7 +662,9 @@ The shapes those lanes agree on, the fakes and the preview route are
 12. 🔴 **A create is REPLAY-FIRST, its conflict target is NAMED, and its two scoped reads are the
     whole cross-household boundary** (PROF-1 a-1w). `createProfile` looks the `client_id` up **inside
     the scope** before inserting, checks the quota **after** that lookup and before the insert (so a
-    replay at the cap still succeeds), inserts `ON CONFLICT (client_id) DO NOTHING`, then re-reads
+    replay at the cap still succeeds; the quota is the `athleteCap` it is passed, defaulting to
+    `MAX_HOUSEHOLD_ATHLETES`, validated, and raised only while the test session bypass is armed:
+    `docs/plans/td-e2e-athlete-slots.md`), inserts `ON CONFLICT (client_id) DO NOTHING`, then re-reads
     through **the same scoped lookup**.
     🔒 **All of it runs under one per-household advisory lock** (`ADVISORY_LOCK.householdAthletes`,
     taken first, through the household row), so concurrent adds are serialized and the quota holds

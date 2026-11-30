@@ -168,6 +168,14 @@ goes false the day a scope lands. Do not read the named exceptions below as perm
   ⚠️ **What the pin does not see:** what the Playwright step around that one line does. A workflow
   change to that step is reviewed as a security change.
 
+  4. **Its one other effect: the household athlete cap.** While armed, `householdAthleteCap()`
+     (`lib/dal/session.ts`) raises the cap `createAthlete` passes to the writer from
+     `MAX_HOUSEHOLD_ATHLETES` (25) to `E2E_HOUSEHOLD_ATHLETES` (100), so the e2e household has room
+     for retries (`docs/plans/td-e2e-athlete-slots.md`). It rides the containment above, adding no
+     switch of its own. The same test pins that the cap is chosen only there, passed only by
+     `createAthlete`, never as a literal, and that the e2e value is named in three files. The writer
+     refuses a cap that is not a whole number of at least 1, so a bad value cannot remove the quota.
+
 ## Sensitive data
 
 - **Bodyweight** is privileged, for every profile: never returned to anyone outside the household,

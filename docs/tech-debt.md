@@ -266,7 +266,15 @@ client is already executing a query is deprecated and will be removed in pg@9.0`
   wrapper shape appears.
 - **Severity:** low.
 
-### The e2e suite spends about 22 of its household's 25 athlete slots per run, leaving about 3 for retries (added 2026-11-20, from lane C)
+### The e2e suite spends about 22 of its household's 25 athlete slots per run, leaving about 3 for retries (added 2026-11-20, from lane C) — ✅ CLOSED 2026-11-30
+
+> **Closed (the maintainer's option B, 2026-11-26; plan
+> [td-e2e-athlete-slots.md](./plans/td-e2e-athlete-slots.md)).** While the test session bypass is
+> armed, the household athlete cap is `E2E_HOUSEHOLD_ATHLETES` (100), chosen in
+> `lib/dal/session.ts` and passed to `createProfile` by `createAthlete`. Production's cap is
+> unchanged. ⚠️ Three zod bounds in `packages/shared/src/program/` still assume 25 un-archived
+> athletes on one program, and `HOUSEHOLD_FULL` says 25 under the bypass; both are recorded in the
+> plan's Risks. The text below is the original record.
 
 - **What & why it's debt:** the e2e database is fresh per run and seeds one household, capped at
   `MAX_HOUSEHOLD_ATHLETES` (25). Specs that add an athlete (`athletes.spec.ts`,

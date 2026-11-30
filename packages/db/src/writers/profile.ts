@@ -372,6 +372,8 @@ async function addProfile(
     /** The FOLDED name the caller was warned about, if they are re-confirming. */
     acknowledgedDuplicate?: string;
   },
+  /** The household's athlete cap, from `createProfile` (validated there). */
+  athleteCap: number,
 ): Promise<CreateProfileResult> {
   const existing = await profileByClientId(exec, scope, input.clientId);
   if (existing) return { ok: true, publicId: existing.publicId };
@@ -394,12 +396,12 @@ async function addProfile(
       excludeClientId: input.clientId,
     });
     if (match) {
-      const atCap = (await countProfilesIn(exec, scope)) >= MAX_HOUSEHOLD_ATHLETES;
+      const atCap = (await countProfilesIn(exec, scope)) >= athleteCap;
       return { ok: false, reason: 'duplicate', match, atCap };
     }
   }
 
-  if ((await countProfilesIn(exec, scope)) >= MAX_HOUSEHOLD_ATHLETES) {
+  if ((await countProfilesIn(exec, scope)) >= athleteCap) {
     return { ok: false, reason: 'full' };
   }
 
@@ -423,19 +425,37 @@ async function addProfile(
  * ⚠️ **No `isolationLevel` option.** The default READ COMMITTED gives each read after the lock a fresh
  * snapshot that includes the waited-on add. Under REPEATABLE READ the snapshot would predate the wait
  * and the cap would be walked past again.
+ *
+ * ## The cap is an argument, defaulting to production's
+ *
+ * `athleteCap` is `MAX_HOUSEHOLD_ATHLETES` unless the caller passes one. The app's one caller
+ * (`createAthlete`) passes `householdAthleteCap()`, which raises it only while the test session
+ * bypass is armed, so the e2e household has room for retries (tech debt: "The e2e suite spends
+ * about 22 of its household's 25 athlete slots"; plan `docs/plans/td-e2e-athlete-slots.md`).
+ *
+ * - 🔴 **It is a separate argument, never a field of `input`**: `profile-actions.ts` builds `input`
+ *   from the request, so a cap there would be one a caller could send.
+ * - 🔴 **It fails closed.** Absent or `undefined` means production's cap; anything else that is not
+ *   a safe integer of at least 1 (`null`, `NaN`, `Infinity`, `2.5`) throws, because `count >= NaN`
+ *   is false and the quota would silently never bind (the state mutation patch `22` exists for).
  */
 export async function createProfile(
   exec: Executor,
   scope: HouseholdScope,
   input: Parameters<typeof addProfile>[2],
+  { athleteCap = MAX_HOUSEHOLD_ATHLETES }: { athleteCap?: number } = {},
 ): Promise<CreateProfileResult> {
-  return exec.transaction(async (tx) => lockedCreate(tx, scope, input));
+  if (!Number.isSafeInteger(athleteCap) || athleteCap < 1) {
+    throw new Error(`createProfile: athleteCap must be a whole number of at least 1`);
+  }
+  return exec.transaction(async (tx) => lockedCreate(tx, scope, input, athleteCap));
 }
 
 async function lockedCreate(
   exec: Executor,
   scope: HouseholdScope,
   input: Parameters<typeof addProfile>[2],
+  athleteCap: number,
 ): Promise<CreateProfileResult> {
   // The wait below is bounded: a stuck holder cannot keep this request queued (`setLocalLockTimeout`).
   await setLocalLockTimeout(exec);
@@ -461,5 +481,5 @@ async function lockedCreate(
     .where(householdRowIs(scope))
     .for('key share');
   if (locked.length !== 1) return { ok: false, reason: 'refused' };
-  return addProfile(exec, scope, input);
+  return addProfile(exec, scope, input, athleteCap);
 }

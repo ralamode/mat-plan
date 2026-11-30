@@ -216,7 +216,9 @@ function sessionBypassAllowed(): boolean {
  * the same evaluation by construction.
  *
  * `lib/dal/session.ts` is the only reader of the accessor, and the only file besides this one
- * allowed to name it — pinned by `apps/web/test/bypass-is-contained.test.ts`.
+ * allowed to name it — pinned by `apps/web/test/bypass-is-contained.test.ts`. It turns the accessor
+ * into two things there: the principal, and `householdAthleteCap()` (the e2e household's raised
+ * athlete cap; `docs/plans/td-e2e-athlete-slots.md`), both pinned by that test.
  */
 const BYPASS_PRINCIPAL: string | null = (() => {
   const raw = process.env.E2E_SESSION_BYPASS_USER_ID;

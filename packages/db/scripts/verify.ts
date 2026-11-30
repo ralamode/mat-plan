@@ -7657,7 +7657,74 @@ console.log(
     'PROF-1 a-1w: a REPLAY at the cap still returns its row — the quota gates creation, not retries',
   );
 
-  await asPg.delete(schema.profiles).where(inArray(schema.profiles.clientId, [A_KEY, ...capKeys]));
+  // (6) TD e2e athlete slots: a cap PASSED to the writer binds in place of the default, on both of
+  //     its comparisons (plan: docs/plans/td-e2e-athlete-slots.md). B is at 25 here. Keys `452xx`:
+  //     fresh, inside this block's range, outside the fill's `45100-45124` and the overflow's `45999`,
+  //     so the replay step never answers them. Mutation patches `431` (`full`) and `432` (`atCap`)
+  //     make the writer ignore the argument, and these go RED.
+  const raised = { athleteCap: MAX_HOUSEHOLD_ATHLETES + 1 };
+  const raiseKeys = [1, 2, 3].map(
+    (n) => `019826b4-0000-7000-8000-0000000452${String(n).padStart(2, '0')}`,
+  );
+  // A LIVE filler's stored name, read from the row the fill returned (the loop numbers its names
+  // from B's starting count, so no name is assumed). `capKeys[1]` is the archived one; `[2]` is live.
+  const [live] = await asPg
+    .select({ name: schema.profiles.name })
+    .from(schema.profiles)
+    .where(eq(schema.profiles.publicId, capIds.get(capKeys[2]!)!));
+  assert.ok(live, 'TD e2e slots: the live filler to collide with exists');
+  const dup = await createProfile(
+    asPg,
+    B_SCOPE,
+    { name: live.name, kind: PROFILE_KIND.kid, clientId: raiseKeys[0]! },
+    raised,
+  );
+  assert.ok(
+    !dup.ok && dup.reason === 'duplicate' && dup.atCap === false,
+    `TD e2e slots: at ${MAX_HOUSEHOLD_ATHLETES} with a cap of ${raised.athleteCap}, the duplicate ` +
+      `warning says the household is NOT full (atCap false), so the screen still offers Add`,
+  );
+  const above = await createProfile(
+    asPg,
+    B_SCOPE,
+    { name: 'Raised One', kind: PROFILE_KIND.kid, clientId: raiseKeys[1]! },
+    raised,
+  );
+  assert.ok(
+    above.ok,
+    `TD e2e slots: a cap of ${raised.athleteCap} accepts the ${MAX_HOUSEHOLD_ATHLETES + 1}th athlete`,
+  );
+  assert.deepEqual(
+    await createProfile(
+      asPg,
+      B_SCOPE,
+      { name: 'Raised Two', kind: PROFILE_KIND.kid, clientId: raiseKeys[2]! },
+      raised,
+    ),
+    { ok: false, reason: 'full' },
+    `TD e2e slots: …and refuses the next one, at the raised cap`,
+  );
+  for (const bad of [Number.NaN, null, 0, 2.5, Number.POSITIVE_INFINITY]) {
+    await assert.rejects(
+      createProfile(
+        asPg,
+        B_SCOPE,
+        { name: 'Never Written', kind: PROFILE_KIND.kid, clientId: newId() },
+        { athleteCap: bad as number },
+      ),
+      /athleteCap must be a whole number/,
+      `TD e2e slots: a cap of ${String(bad)} throws rather than removing the quota`,
+    );
+  }
+  assert.equal(
+    await countIn(verifyHh.id),
+    MAX_HOUSEHOLD_ATHLETES + 1,
+    'TD e2e slots: …and only the one raised add wrote a row',
+  );
+
+  await asPg
+    .delete(schema.profiles)
+    .where(inArray(schema.profiles.clientId, [A_KEY, ...capKeys, ...raiseKeys]));
 
   console.log(
     '✓ PROF-1 a-1w: createProfile is replay-first and scoped on BOTH reads — a replay returns the ' +

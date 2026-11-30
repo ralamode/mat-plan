@@ -20,6 +20,14 @@ vi.mock('@mat-plan/db', async (orig) => ({
 }));
 vi.mock('./db', () => ({ db: {} }));
 
+// A SENTINEL, not 25 or 100: the test below proves `createAthlete` hands the writer whatever the
+// session module chose, so a DAL that hard-coded either real value would fail it.
+const ATHLETE_CAP_SENTINEL = 7;
+vi.mock('./session', async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  householdAthleteCap: () => ATHLETE_CAP_SENTINEL,
+}));
+
 const getHouseholdScope = vi.fn();
 vi.mock('./household', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
@@ -44,6 +52,18 @@ beforeEach(() => {
   createProfile.mockReset();
   getHouseholdScope.mockReset();
   getHouseholdScope.mockResolvedValue({ householdId: 1, role: 'owner' });
+});
+
+describe('createAthlete — the cap it hands the writer (td e2e athlete slots)', () => {
+  it('passes the session module’s cap, never one of its own', async () => {
+    // 🔴 The tech-debt fix is invisible without this: the writer's proofs pass any cap they are
+    // given, and the e2e suite asserts nothing about the cap, so a DAL that kept passing 25 would
+    // leave every other tier green while the e2e household stayed full.
+    createProfile.mockResolvedValue({ ok: true, publicId: 'p-new' });
+    await createAthlete(INPUT);
+    expect(createProfile).toHaveBeenCalledTimes(1);
+    expect(createProfile.mock.calls[0]![3]).toEqual({ athleteCap: ATHLETE_CAP_SENTINEL });
+  });
 });
 
 describe('createAthlete — the duplicate passthrough (PROF-1 a-1d)', () => {
