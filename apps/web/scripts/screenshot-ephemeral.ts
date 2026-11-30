@@ -330,6 +330,7 @@ const STATES = {
   // A switch between athletes from the nav rail, held mid-load: the rail drawn from tab memory
   // (td-nav-rail-memory). Below `lg` there is no rail, so the page is captured as it is.
   'rail-switch-held': null,
+  'practice-save-gap': null,
   // V1-24 3b-page — a logged practice: the Life row with its minutes, after a real tap. Interaction-only.
   'practice-logged': null,
   'bodyweight-closed-empty': seedClosedDays,
@@ -857,6 +858,31 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     });
     await life.getByRole('button', { name: PRACTICE_COPY.clearLabel }).click();
     await life.getByText(AMEND_COPY.cleared, { exact: true }).waitFor({ timeout: 30_000 });
+  },
+  // Tech debt rows 85/86: a slow phone between a Save's tap and the refreshed page. The editor keeps
+  // its saving look (field read-only, ✓ busy) until the saved value arrives. Throttled like the clear gap;
+  // retry-safe: it saves a value different from whatever an earlier width left.
+  'practice-save-gap': async (page) => {
+    const life = practiceSection(page);
+    const change = life.getByRole('button', { name: PRACTICE_CHANGE });
+    if ((await change.count()) === 0) await logPracticeOnce(page);
+    await change.click();
+    const field = life.getByLabel(PRACTICE_COPY.fieldLabel, { exact: true });
+    await field.fill((await field.inputValue()) === '45' ? '60' : '45');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: 0,
+      downloadThroughput: 1000,
+      uploadThroughput: -1,
+    });
+    await life.getByRole('button', { name: PRACTICE_COPY.saveLabel }).click();
+    // The SAVING LOOK (field read-only, ✓ busy), which is the same in flight and held after the
+    // answer. Next delivers the action's result with the refreshed page, so on a throttled download
+    // the in-flight part is most of what a slow phone shows; waiting for the success announcement
+    // timed out at desktop width, where the page payload is largest.
+    await life.locator('input[name="value"][readonly]').waitFor({ timeout: 30_000 });
   },
   // V1-24 3b-life-b: the typed row, ready (a value waits: the ✓ fills), and an hours-shaped value
   // refused in the browser.
