@@ -311,9 +311,15 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
 
   it('a kept tap holds "Done ✓" until the row is quiet, and the leave warning with it', async () => {
     const EVENING = 'Evening stretch';
-    const { hold } = mountHeld(yesterdayHalfDone);
-    openFolded();
+    // Whether the heading row reads "Done ✓", at every commit (before the paint) from the first tap
+    // to the last answer: a state no `act()` boundary shows, such as the one between a save landing
+    // and its kept tap being sent.
+    const out = { watch: false, done: [] as boolean[] };
     const heading = () => workout(EVENING).querySelector('h3')!.parentElement!;
+    const { hold } = mountHeld(yesterdayHalfDone, () => {
+      if (out.watch) out.done.push((heading().textContent ?? '').includes(DAY_COPY.doneMark));
+    });
+    openFolded();
     expect(heading().textContent).toContain(DAY_COPY.doneMark);
     const stretch = () =>
       tick(
@@ -324,21 +330,16 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
       window.dispatchEvent(event);
       return event.defaultPrevented;
     };
-    // Whether the heading row reads "Done ✓", at every DOM write from the first tap to the last answer.
-    const done: boolean[] = [];
-    const observer = new MutationObserver(() =>
-      done.push((heading().textContent ?? '').includes(DAY_COPY.doneMark)),
-    );
-    observer.observe(heading(), { childList: true, subtree: true, characterData: true });
     const gate = (hold.gate = held());
+    out.watch = true;
     await press(stretch());
     later();
     await press(stretch());
     expect(leave()).toBe(true);
     await gate.resolve();
-    observer.disconnect();
+    out.watch = false;
     // It goes at the un-tick and comes back once, when the kept ✓ has landed: never in between.
-    expect(done.filter((d, i) => i === 0 || d !== done[i - 1])).toEqual([false, true]);
+    expect(out.done.filter((d, i) => i === 0 || d !== out.done[i - 1])).toEqual([false, true]);
     expect(heading().textContent).toContain(DAY_COPY.doneMark);
     expect(leave()).toBe(false);
   });
