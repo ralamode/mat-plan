@@ -180,8 +180,9 @@ This is not option B's store. A new reader needs this plan amended. _As built (2
 after #845's review):_ the kept tap is also read by its row's `busy` (which `amend` and `press`
 check), by `press` (which clears it or keeps one), and by `send(kept)`, whose comparison of `want`
 with what is stored decides whether a write is sent; `fail` drops it. A ref mirror (`keptNow`) is
-what `fail` and the sending effect read, so a cancel landing after the save's commit is never
-overridden. It decides no write's numbers and never reloads the page.
+what `press`, `fail` and the sending effect read (with what the row shows now, in `press`), so a
+tap landing after a write starts or lands and before the next render is never overridden or
+dropped; `fail`'s own `keep(null)` is defensive and cannot be observed. It decides no write's numbers and never reloads the page.
 
 ### Acceptance (each can fail)
 

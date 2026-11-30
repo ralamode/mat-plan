@@ -100,6 +100,108 @@ function sentences() {
   };
 }
 
+/**
+ * A click dispatched where an `act()` boundary cannot reach (inside a commit, inside an action's
+ * call), stamped a second after the last tap (`taps`), so it is never a double tap.
+ */
+function clickAt(el: HTMLElement) {
+  const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+  Object.defineProperty(click, 'timeStamp', { value: taps.next() });
+  el.dispatchEvent(click);
+}
+
+/**
+ * Where a tap after the first write can land (#845 review): `held` while the first write is in
+ * flight; `landing` at the commit where it has landed, before that commit's effects run (RACE,
+ * RACE2); `inside` the next write's own call, after the effect sent a kept tap and before the
+ * re-render (P-e); `after` once the row is quiet again.
+ */
+type Point = 'held' | 'landing' | 'inside' | 'after';
+
+/**
+ * Splits stretch on a server of one entry kept in the test (no page-data change, so the first
+ * commit after the first write's answer is the one where it has landed). `first` is the first
+ * write ('untick' logs the row first); each point in `points` is one tap. Returns the row's ✓ and
+ * whether the entry is stored and visible, for the caller to compare with the last tap's intent.
+ */
+async function interleave(first: 'tick' | 'untick', points: readonly Point[]) {
+  const store = { id: null as string | null, hidden: false };
+  const queue = [...points];
+  const calls: string[] = [];
+  const out = { firstCall: 0, answered: false, landingSeen: false };
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const fire = () => {
+    queue.shift();
+    clickAt(tick(SPLITS()));
+  };
+  async function serve(name: string, answer: () => RowResult): Promise<RowResult> {
+    calls.push(name);
+    const call = calls.length;
+    if (call === out.firstCall) {
+      await gate;
+      const result = answer();
+      out.answered = true;
+      return result;
+    }
+    if (call > out.firstCall && out.firstCall > 0 && queue[0] === 'inside') fire();
+    return answer();
+  }
+  const NOT_FOUND: RowResult = { ok: false, reason: ROW_REFUSAL.not_found };
+  mount(todayTwoPrograms, {
+    wrap: () => ({
+      logRow: (input) =>
+        serve('logRow', () => {
+          store.id = newId();
+          store.hidden = false;
+          return { ok: true, entryPublicId: store.id, values: input.values };
+        }),
+      untickRow: (input) =>
+        serve('untickRow', () => {
+          if (store.id !== input.entryPublicId || store.hidden) return NOT_FOUND;
+          store.hidden = true;
+          return {
+            ok: true,
+            entryPublicId: store.id,
+            values: { quantities: [] },
+            hiddenAt: '2026-11-30T12:00:00.000Z',
+          };
+        }),
+      retickRow: (input) =>
+        serve('retickRow', () => {
+          if (store.id !== input.entryPublicId || !store.hidden) return NOT_FOUND;
+          store.hidden = false;
+          return { ok: true, entryPublicId: store.id, values: { quantities: [] } };
+        }),
+    }),
+    onCommit: () => {
+      if (!out.answered || out.landingSeen) return;
+      out.landingSeen = true;
+      if (queue[0] === 'landing') fire();
+    },
+  });
+  if (first === 'untick') await press(tick(SPLITS())); // logged first, answered at once
+  out.firstCall = calls.length + 1;
+  await press(tick(SPLITS())); // the first write, held
+  while (queue[0] === 'held') {
+    queue.shift();
+    await press(tick(SPLITS()));
+  }
+  await act(async () => release());
+  await act(async () => {});
+  while (queue[0] === 'after') {
+    queue.shift();
+    await press(tick(SPLITS()));
+  }
+  return {
+    unfired: queue,
+    calls,
+    pressed: tick(SPLITS()).getAttribute('aria-pressed') === 'true',
+    busy: tick(SPLITS()).getAttribute('aria-busy'),
+    stored: store.id !== null && !store.hidden,
+  };
+}
+
 describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PERF-3 PR 3)', () => {
   it('un-✓ then ✓: exactly one retickRow, and no logRow', async () => {
     // What the ✓ and set 1 show at every commit, from the first tap to the last answer: the ✓
@@ -406,12 +508,6 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
     // task; a click in that gap must cancel what the effect is about to send. Each test answers the
     // write itself (no page-data change), so the first commit after the answer is the one where
     // nothing is in flight any more, and the click is dispatched there, before the effects run.
-    function clickAt(el: HTMLElement) {
-      const click = new MouseEvent('click', { bubbles: true, cancelable: true });
-      Object.defineProperty(click, 'timeStamp', { value: taps.next() });
-      el.dispatchEvent(click);
-    }
-
     it('RACE2: un-✓, ✓ kept, cancelled in the gap: no re-tick of the old load, the row ends un-ticked', async () => {
       const logged = benchSet1(yesterdayHalfDone);
       let land!: () => void;
@@ -494,7 +590,9 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
   });
 
   it('after a dropped tap’s refusal, the row’s next plain failure counts as "not saved"', async () => {
-    // Pins `fail`'s `keep(null)`: the dropped tap does not stay kept for the next refusal.
+    // Checks the outcome a person sees: a dropped tap's refusal does not count, the next ordinary
+    // failure does. It cannot fail on `fail`'s own `keep(null)`, which is defensive: every write
+    // starts in `send`, whose `keep(null)` resets the mirror first (#845 review, M2).
     const gate = held();
     let calls = 0;
     mount(todayTwoPrograms, {
@@ -616,5 +714,48 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
     expect(out.done.filter((d, i) => i === 0 || d !== out.done[i - 1])).toEqual([false, true]);
     expect(heading().textContent).toContain(DAY_COPY.doneMark);
     expect(leave()).toBe(false);
+  });
+});
+
+describe('🔴 the last tap wins, wherever it lands (#845 review: an interleaving matrix)', () => {
+  // Each cell: a first write, then taps at the points listed. The row and the store must end as the
+  // LAST tap asked: the first write's intent, flipped once per tap after it. Two taps at one point
+  // in one task are not a cell: a person's taps are separate events, and React renders a tap's
+  // own write before the next event.
+  const SEQUENCES: readonly (readonly Point[])[] = [
+    ['held'],
+    ['landing'],
+    ['after'],
+    ['held', 'held'],
+    ['held', 'landing'],
+    ['held', 'inside'],
+    ['held', 'after'],
+    ['landing', 'after'],
+  ];
+  const CELLS = (['tick', 'untick'] as const).flatMap((first) =>
+    SEQUENCES.map((points) => [first, points] as const),
+  );
+
+  it.each(CELLS)('first %s, then taps at %j', async (first, points) => {
+    const end = await interleave(first, points);
+    expect(end.unfired).toEqual([]);
+    const wantLogged = (first === 'tick') !== (points.length % 2 === 1);
+    expect(end.pressed).toBe(wantLogged);
+    expect(end.stored).toBe(wantLogged);
+    expect(end.busy).toBeNull();
+  });
+
+  it('🔴 P-e: un-✓, ✓ kept, and an un-✓ tapped inside the kept re-tick’s call is kept behind it', async () => {
+    const end = await interleave('untick', ['held', 'inside']);
+    expect(end.calls).toEqual(['logRow', 'untickRow', 'retickRow', 'untickRow']);
+    expect(end.pressed).toBe(false);
+    expect(end.stored).toBe(false);
+  });
+
+  it('🔴 P-e’s twin: ✓, un-✓ kept, and a ✓ tapped inside the kept un-tick’s call is kept behind it', async () => {
+    const end = await interleave('tick', ['held', 'inside']);
+    expect(end.calls).toEqual(['logRow', 'untickRow', 'retickRow']);
+    expect(end.pressed).toBe(true);
+    expect(end.stored).toBe(true);
   });
 });

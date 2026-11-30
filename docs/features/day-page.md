@@ -370,10 +370,14 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     `allDone` and `shownProgress`. The kept tap is written by its row's `press`, `send` and `fail`
     (which drops it), and read by what the row shows, its `busy` (which `amend` and `press` check),
     `press` (a tap clears it or keeps one), the effect that hands it to `send`, and `send(kept)`,
-    whose comparison of `want` with what is stored decides **whether** a write is sent. `keptNow`
-    mirrors it for the two readers outside a render: `fail`'s settling closure, and the effect,
-    which reads the tap as it is now so a cancel landing between the save's commit and the effect
-    is never overridden (🔴 a re-tick of the old load, #845 review). It never reloads the page.
+    whose comparison of `want` with what is stored decides **whether** a write is sent. 🔴 **Every
+    decision about the last tap reads current values, never a render's closure:** `keptNow` (its
+    mirror) in `press`, the effect and `fail`, and what the row shows now (`report`) in `press`,
+    because a tap can land after a write starts or lands and before the next render (#845 review:
+    RACE2 re-ticked an old load; P-e dropped a tap). `kept-tap.test.tsx`'s interleaving matrix
+    holds it: each first write, with taps while it is held, at its landing commit, inside the kept
+    write's call and after, ends as the last tap asked. `fail`'s `keep(null)` is defensive: every
+    write starts in `send`, whose own `keep(null)` resets the mirror first. It never reloads the page.
     Neither decides a write's numbers or is read by Clear or a notice, and `refresh()` stays
     in every row action. It is not option B's store: a new reader needs the plan amended first.
 

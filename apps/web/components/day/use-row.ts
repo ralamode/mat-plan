@@ -197,12 +197,14 @@ export function useRow(
   const [attempt, setAttempt] = useState<{ clientId: string; values: RowValues } | null>(null);
   /**
    * The tap kept during a ✓ or un-tick (PERF-3 PR 3). This row's only, never Clear's or a notice's.
-   * Read by what the row shows, `busy` (which `amend` and `press` check), `press` (a tap clears it
-   * or keeps one), the effect that hands it to `send`, and `send(kept)`, whose comparison of `want`
-   * with what is stored decides WHETHER a write is sent (never its numbers, which `send` reads from
-   * the row); `fail` drops it. `keptNow` mirrors it, written only by `keep`, for the two readers that
-   * run outside a render: `fail`, in the settling closure, which must see a tap kept after its write
-   * was sent, and the effect, which must not send a tap cancelled after its render committed.
+   * The state is read by what the row shows and by `busy` (which `amend` and `press` check). Every
+   * decision about the LAST tap reads `keptNow`, its mirror, written only by `keep`, because a tap
+   * can land after a write starts or lands and before the next render: `press` (a tap clears it or
+   * keeps one, from what the row shows now, `report`), the effect that hands it to `send`, and
+   * `fail`, in the settling closure. `send(kept)` compares `want` with what is stored, which
+   * decides WHETHER a write is sent, never its numbers (`send` reads those from the row). `fail`
+   * drops it with `keep(null)`, a defensive write no test can observe: every write starts in
+   * `send`, whose own `keep(null)` resets the mirror first.
    */
   const [keptTap, setKeptTap] = useState<KeptTap | null>(null);
   const keptNow = useRef<KeptTap | null>(null);
@@ -641,9 +643,15 @@ export function useRow(
     if (since >= 0 && since < TICK_DOUBLE_TAP_MS) return;
     lastTap.current = at;
     if (busy) {
-      keep(keptTap ? null : { want: logged === null ? 'logged' : 'unlogged' });
+      // 🔴 The last tap wins, so it toggles what is CURRENT, never this render's closure: the kept
+      // tap as it is now (`keptNow`), and what the row shows now (`report`, which `start`, `fail`
+      // and this branch update at once, and the layout effect after every commit). After the effect
+      // has sent a kept tap and before the next render, the closure still shows that tap kept; a tap
+      // then must keep a new one behind the write in flight, not clear one that is gone (#845, P-e).
+      const shownNow = report.current.shown ?? logged !== null;
+      keep(keptNow.current ? null : { want: shownNow ? 'unlogged' : 'logged' });
       // Every tap flips the ✓ at once: the card and the count in the same batch (day-page.md 26).
-      reportShown(logged === null);
+      reportShown(!shownNow);
       return;
     }
     return send();
