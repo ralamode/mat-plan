@@ -12,9 +12,10 @@ import { Skeleton } from '@/components/ui/skeleton';
  * first fix shipped.
  *
  * ⚠️ **`busy` with no `athletes`**, like the day page's: a fallback cannot await the household, so
- * the shell reserves the rail's column with an inert placeholder and fills it when the page lands.
- * The frame matches the common state — a household that already has an athlete. The no-household
- * branch renders no rail, and is the rare one.
+ * the shell reserves the rail's column and draws it from this tab's memory (`nav-rail-memory.tsx`),
+ * or the empty placeholder when the tab remembers nothing. No `current` and no `profileId` param, so
+ * nothing is marked, matching `/p/new`. The frame matches the common state — a household that
+ * already has an athlete. The no-household branch renders no rail, and is the rare one.
  */
 export default function Loading() {
   return (

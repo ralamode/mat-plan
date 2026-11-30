@@ -755,6 +755,85 @@ test.describe('UI-5 · the app shell at 1280px', () => {
     await expect(marked).toHaveAttribute('href', new RegExp(SEED_PROFILE_PUBLIC_ID));
   });
 
+  /**
+   * 🔴 **A switch between athletes keeps the rail** (`td-nav-rail-memory`, Acceptance 2). Before the
+   * rail's memory, the switch streamed `[profileId]/loading.tsx` with an empty column where the
+   * rail had been (226 ms unthrottled, ~2 s on a slow link), and Enter on a rail link dropped focus
+   * to `<body>`. A timing race cannot prove either, so the navigation's RSC request is HELD: the
+   * fallback is on screen for as long as the test wants, and everything below is asserted inside
+   * it. A prefetch (`next-router-prefetch`) passes; only the navigation itself is held.
+   */
+  test('a switch between athletes keeps the rail, marked and focused, while the page loads', async ({
+    page,
+  }) => {
+    await page.goto(SEED_PROFILE_ROUTE, { waitUntil: 'networkidle' });
+
+    const athletes = rail(page)
+      .getByRole('list', { name: NAV_RAIL_COPY.athletes })
+      .getByRole('link');
+    const hrefs = await athletes.evaluateAll((links) => links.map((a) => a.getAttribute('href')));
+    expect(hrefs.length, 'a switch needs a second athlete in the seed').toBeGreaterThan(1);
+    const target = athletes.and(page.locator(':not([aria-current])')).first();
+    const href = await target.getAttribute('href');
+    expect(href).not.toBeNull();
+
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let markHeld = () => {};
+    const held = new Promise<void>((resolve) => (markHeld = resolve));
+    let holding = false;
+    await page.route(
+      (url) => url.pathname === href,
+      async (route) => {
+        const headers = route.request().headers();
+        if (!holding && 'rsc' in headers && !('next-router-prefetch' in headers)) {
+          holding = true;
+          markHeld();
+          await released;
+        }
+        await route.continue();
+      },
+    );
+
+    try {
+      // By keyboard: Tab to the link, then Enter. Bounded, so a missing link fails here, not later.
+      for (let i = 0; i <= hrefs.length + 2; i++) {
+        if (await target.evaluate((el) => el === document.activeElement)) break;
+        await page.keyboard.press('Tab');
+      }
+      await expect(target).toBeFocused();
+      await page.keyboard.press('Enter');
+      await held;
+
+      const clicked = rail(page).locator(`a[href="${href}"]`);
+      await expect(page.locator('main[aria-busy="true"]'), 'the fallback is on screen').toHaveCount(
+        1,
+      );
+      await expect(rail(page), 'one rail, drawn from memory').toHaveCount(1);
+      await expect(athletes).toHaveCount(hrefs.length);
+      expect(
+        await athletes.evaluateAll((links) => links.map((a) => a.getAttribute('href'))),
+        'every athlete, as the page drew them',
+      ).toEqual(hrefs);
+      await expect(clicked, 'the athlete being opened is marked').toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      await expect(clicked, 'focus stayed in the rail, not on <body>').toBeFocused();
+    } finally {
+      release();
+    }
+
+    await expect(page.locator('main[aria-busy="true"]')).toHaveCount(0);
+    await expect(rail(page).locator(`a[href="${href}"]`)).toHaveAttribute('aria-current', 'page');
+    // The landed rail is a new `<nav>`: its own mount takes focus back from `<body>`.
+    await expect(
+      rail(page).locator(`a[href="${href}"]`),
+      'focus followed into the landed rail',
+    ).toBeFocused();
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+
   test('household settings marks the settings row, not an athlete', async ({ page }) => {
     await page.goto(SETTINGS_PATH, { waitUntil: 'networkidle' });
 

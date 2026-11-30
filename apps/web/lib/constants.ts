@@ -1426,6 +1426,14 @@ export const UNDO_BUTTON_ATTR = 'data-undo-button';
 export const ANNOUNCE_AFTER_FOCUS_MS = 60;
 
 /**
+ * The program builder's name for itself: the Programs page's `<h1>` (`BUILDER_COPY.programs` reuses
+ * it) and the nav rail's row. Here, not only in `builder-text.ts`, because the rail is also drawn in
+ * the browser during a switch between athletes (`nav-rail-memory.tsx`), and importing `BUILDER_COPY`
+ * there would ship all of it (37 KB that cannot be tree-shaken by key) to every shell route.
+ */
+export const PROGRAMS_LABEL = 'Programs';
+
+/**
  * The app shell's nav rail (`UI-5`).
  *
  * 🔴 **`settings` is "Settings", deliberately NOT `SETTINGS_COPY.heading` ("Household settings").**

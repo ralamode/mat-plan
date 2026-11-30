@@ -538,7 +538,7 @@ describe('UI-5 · one <main>, declared in the shell', () => {
   });
 
   /**
-   * The two `loading.tsx` files by NAME, because the glob above is `**​/page.tsx` and would never see
+   * The `loading.tsx` files by NAME, because the glob above is `**​/page.tsx` and would never see
    * them — and they are the files that matter most here. Each renders a `<main aria-busy>` that sits
    * in the DOM BESIDE the streamed page's for as long as the stream takes: the one moment this app
    * really does have two `<main>` elements. That was the geometry guard's first red, before
@@ -547,6 +547,8 @@ describe('UI-5 · one <main>, declared in the shell', () => {
    * ⚠️ **Two of them, and the pairing is the point** (`UI-5`): `/p` renders no rail and a day page
    * renders one, so a single shared fallback had to reserve the wrong frame for one of them and
    * shift the column 32px when the page resolved. `nav` is what each asserts.
+   *
+   * `programs/loading.tsx` was missing from this list until `td-nav-rail-memory` (2026-11-30).
    */
   const LOADING = [
     { path: 'p/loading.tsx', nav: false, why: '/p has no rail — the page IS the athlete switcher' },
@@ -555,6 +557,11 @@ describe('UI-5 · one <main>, declared in the shell', () => {
       path: 'p/new/loading.tsx',
       nav: true,
       why: '/p/new renders a rail, so its fallback reserves one',
+    },
+    {
+      path: 'programs/loading.tsx',
+      nav: true,
+      why: 'every program page renders a rail, so its fallback reserves one (and marks Programs)',
     },
   ] as const;
 

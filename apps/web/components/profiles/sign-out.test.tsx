@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { SIGN_OUT_COPY } from '@/lib/constants';
+import { PROFILE_KIND } from '@mat-plan/shared';
+
+import { forgetRail, RememberedRail, RememberRail } from '@/components/layout/nav-rail-memory';
+import { NAV_RAIL_COPY, SIGN_OUT_COPY } from '@/lib/constants';
 import { code, WEB_DIR } from '@/test/source-scan';
 
 import { SIGN_OUT_CONSEQUENCE_ID, SignOutButton, SignOutPlaceholder } from './sign-out';
@@ -11,9 +14,12 @@ import { SIGN_OUT_CONSEQUENCE_ID, SignOutButton, SignOutPlaceholder } from './si
 const signOut = vi.hoisted(() => vi.fn());
 const loaded = vi.hoisted(() => ({ value: true }));
 vi.mock('@clerk/nextjs', () => ({ useClerk: () => ({ signOut, loaded: loaded.value }) }));
+// The remembered rail reads the route's params; none here, so nothing is marked.
+vi.mock('next/navigation', () => ({ useParams: () => ({}) }));
 
 afterEach(() => {
   cleanup();
+  forgetRail();
   signOut.mockClear();
   loaded.value = true;
 });
@@ -47,6 +53,32 @@ describe('SignOutButton (AUTH-1 1c-3b)', () => {
     // redirect target comes from a prop or a query parameter it must go through `safeInternalPath`
     // (SEC-4). A per-call argument here would be a second source for one value.
     expect(signOut).toHaveBeenCalledWith();
+  });
+
+  it("🔴 forgets the nav rail's memory on the click (sign-out.tsx calls it before signOut)", () => {
+    // Clerk redirects through Next's router, so the tab's memory of this household's athletes
+    // survives a sign-out; on a shared laptop the next household would see them during a switch.
+    render(
+      <>
+        <RememberRail
+          athletes={[
+            {
+              id: 'aaaaaaaa-0000-7000-8000-000000000001',
+              name: 'Athlete One',
+              kind: PROFILE_KIND.kid,
+            },
+          ]}
+        />
+        <RememberedRail placeholder={null} />
+        <SignOutButton />
+      </>,
+    );
+    const rail = () => screen.queryByRole('navigation', { name: NAV_RAIL_COPY.label });
+    expect(rail(), 'the control: the memory was written').not.toBeNull();
+
+    act(() => screen.getByRole('button', { name: SIGN_OUT_COPY.action }).click());
+    expect(rail(), 'forgotten').toBeNull();
+    expect(signOut).toHaveBeenCalledTimes(1);
   });
 
   it('is DISABLED until clerk-js has loaded', () => {
