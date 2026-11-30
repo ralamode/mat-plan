@@ -11,3 +11,5 @@ re-render had both landed, ~0.1–0.3 s after the row itself. It now follows wha
   workout's "N of M", "Done ✓" and Collapse are unchanged (PR 1b), and the server's answer still
   corrects everything when it lands.
 - [Day page guide](../features/day-page.md) invariant 26: what the shown state is, and what it is not.
+- `screenshot:ephemeral --state day-set-saving` captures that moment: the last set's save is held in
+  the browser, so the shot shows the row still saving and the card already done.

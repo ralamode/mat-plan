@@ -37,6 +37,7 @@ import {
   ATHLETE_FORM_COPY,
   BODYWEIGHT_COPY,
   CLEAR_DAY_COPY,
+  DAY_NAV_LABEL,
   RESTORE_ALL_ID,
   DEFAULT_TIME_ZONE,
   LIFE_COPY,
@@ -335,6 +336,9 @@ const STATES = {
   // FAM-1 12d — Change on a set row, typed over and not yet saved ("Not saved. Was …" and the ✕),
   // in today's superset. Interaction-only: the state exists only between typing and leaving the row.
   'day-change-typed-over': null,
+  // PERF-3 1a — a set card whose last set's ✓ is still saving: the row dashed and busy, and the card
+  // already done (edge and tint). Interaction-only: the save is held in the browser until the shot.
+  'day-set-saving': null,
   // Round 3 on #180 — a save the plausibility bound REJECTS: the alert under the field, the typed value
   // and the chosen unit still there (React 19's form reset used to wipe both). Interaction-only.
   'bodyweight-rejected': null,
@@ -661,6 +665,54 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     const load = superset.getByRole('textbox', { name: /set 1, in (?!reps$)/ }).first();
     await load.fill(String(Number(await load.inputValue()) + 5));
     await superset.getByText(/^Not saved\. Was /).waitFor();
+  },
+  // The first set card with a ✓ on the page (the previous day when today has none: Sunday). Every
+  // set but the last is ticked and saved; the last one's Server Action POST is then held, never sent,
+  // so the shot is the moment between the tap and the answer. Retry-safe: the held ✓ never reaches
+  // the database, so the next width finds the same last set unticked.
+  'day-set-saving': async (page) => {
+    const setCard = () =>
+      page
+        .locator('li:has(table)')
+        .filter({ has: page.getByRole('button', { name: /^Log .* set \d+$/ }) })
+        .first();
+    if ((await setCard().count()) === 0) {
+      await page
+        .getByRole('navigation', { name: DAY_NAV_LABEL })
+        .getByRole('link', { name: /^Previous day/ })
+        .click();
+      await dayLineText(page, /^Yesterday ·/).waitFor();
+    }
+    if ((await setCard().count()) === 0) {
+      throw new Error('day-set-saving: no set card today or yesterday; pass a ?d= that has one');
+    }
+    const card = setCard();
+    const ticks = card.getByRole('button', { name: /^Log .* set \d+$/ });
+    const count = await ticks.count();
+    for (let i = 0; i < count - 1; i++) {
+      const tick = ticks.nth(i);
+      if ((await tick.getAttribute('aria-pressed')) === 'true') continue;
+      await tick.click();
+      await page.waitForFunction(
+        (el) => el?.getAttribute('aria-pressed') === 'true' && !el.getAttribute('aria-busy'),
+        await tick.elementHandle(),
+      );
+    }
+    // Held, never answered: the context closes after the shot.
+    await page.route('**/*', (route) =>
+      route.request().method() === 'POST' && route.request().headers()['next-action']
+        ? undefined
+        : route.continue(),
+    );
+    const last = ticks.nth(count - 1);
+    await last.click();
+    await page.waitForFunction(
+      (el) =>
+        el?.getAttribute('aria-pressed') === 'true' && el.getAttribute('aria-busy') === 'true',
+      await last.elementHandle(),
+    );
+    // A viewport shot (the page runs to ~11,000px on a phone), with the card in the middle of it.
+    await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   },
   'program-order-open': async (page) => {
     await page.getByRole('button', { name: PROGRAM_COPY.order, exact: true }).click();
@@ -1084,7 +1136,10 @@ async function runEphemeral(
       allowConsole,
       // A modal is a fixed overlay: a full-page shot buries it in a 24,000px sliver. The picker's
       // filter states are in its sheet too.
-      viewportOnly: state.startsWith('sheet-') || state.startsWith(PICKER_STATE_PREFIX),
+      viewportOnly:
+        state.startsWith('sheet-') ||
+        state.startsWith(PICKER_STATE_PREFIX) ||
+        state === 'day-set-saving',
       waitUntil: state.startsWith(PICKER_STATE_PREFIX) ? 'load' : undefined,
     });
   } finally {
