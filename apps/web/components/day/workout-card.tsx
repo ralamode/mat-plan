@@ -19,9 +19,12 @@ import { itemKeyOf } from './use-row';
  * The slot line names the label and, when the athlete is on more than one program that day, the
  * program (plain text: the program page is lane B's and not wired yet). The progress reads
  * "2 of 10", "Done ✓" when every row is logged, and **nothing when the workout has no rows to
- * count** (plan §4 "As built": `total` 0 never reads as done). "1 not saved" stays beside it while a
- * row's save has failed, so a failure that scrolled out of sight is still seen. On a look-ahead day,
- * where nothing can be logged, the line says the workout's size instead ("6 items", as v12).
+ * count** (plan §4 "As built": `total` 0 never reads as done). The count is the rows' as they
+ * show it, so it moves at the tap (`shownProgress`, PERF-3 1b); "Done ✓" and "Collapse" wait while
+ * a save that can change whether it is done is in flight (`saving`), and arrive when it settles. "1 not saved"
+ * stays beside it while a row's save has failed, so a failure that scrolled out of sight is still
+ * seen. On a look-ahead day, where nothing can be logged, the line says the workout's size instead
+ * ("6 items", as v12).
  *
  * **Supersets** (13b): neighbouring items of one group sit together under "Superset A", with each
  * item's ordinal label (A1, A2: `supersetLabels`, the contract's rule) and the group's rest after
@@ -39,22 +42,33 @@ export const WorkoutCard = memo(function WorkoutCard({
   workoutKey,
   headingId,
   programName,
+  done,
+  total,
   notSaved,
   future,
+  saving = false,
   busy = false,
 }: {
   workout: DayWorkout;
   workoutKey: string;
   headingId: string;
   programName: string | null;
+  /** The count as its rows show it (`shownProgress`, PERF-3 1b): it moves at the tap. */
+  done: number;
+  total: number;
   notSaved: number;
   future: boolean;
+  /**
+   * A ✓ or un-tick in flight that can change whether it is done (a prescribed set): the heading
+   * reads the count ("10 of 10"), and "Done ✓" and "Collapse" wait for it (PERF-3 1b, decided 1;
+   * maintainer, 2026-11-30: an extra set's save never holds it). Computed by `shownProgress`.
+   */
+  saving?: boolean;
   /** A row of it has work not saved yet: "Collapse" is not offered (12c-iii §4). */
   busy?: boolean;
 }) {
   const { readOnly } = useDay();
-  const { done, total } = workout.progress;
-  const finished = !readOnly && total > 0 && done >= total && notSaved === 0;
+  const finished = !readOnly && total > 0 && done >= total && notSaved === 0 && !saving;
   // "Collapse" keeps its slot on any workout that can be logged and has rows, held (in place but
   // unusable) until finished and while busy: so it never comes or goes under a thumb (12c-iii review).
   const slot = !readOnly && !future && total > 0;
@@ -67,7 +81,7 @@ export const WorkoutCard = memo(function WorkoutCard({
     ? itemCountText(workout.items.length)
     : total === 0
       ? null
-      : done >= total
+      : done >= total && !saving
         ? DAY_COPY.doneMark
         : DAY_COPY.progress(done, total);
   const items = useItemsShownThisVisit(workout);
@@ -104,7 +118,10 @@ export const WorkoutCard = memo(function WorkoutCard({
           {/* 44px tall on any day that can be logged, so "Collapse" coming never moves the rows. */}
           <div className={cn('flex items-center gap-x-1', slot && 'min-h-11')}>
             {progress || notSaved > 0 ? (
-              <p className="text-muted-foreground text-sm">
+              // A reserved width: the count ("10 of 10") is wider than "Done ✓" and shows between
+              // the tap and the settle, so a heading that wrapped only for it would move the rows
+              // under a thumb, and back (PERF-3 1b; invariant 24).
+              <p className="text-muted-foreground min-w-[4.5rem] text-right text-sm tabular-nums">
                 {progress}
                 {notSaved > 0 ? (
                   <>

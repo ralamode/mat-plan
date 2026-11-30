@@ -1,4 +1,10 @@
-import { QUANTITY_SLOT, type DayActions, type DayPlan } from '@mat-plan/shared';
+import {
+  QUANTITY_SLOT,
+  type DayActions,
+  type DayPlan,
+  type RowRefusal,
+  type RowResult,
+} from '@mat-plan/shared';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { Profiler, useState, type ProfilerOnRenderCallback } from 'react';
 import { vi, type Mock } from 'vitest';
@@ -35,7 +41,37 @@ export type Spies = { [K in keyof Actions]: Mock<Actions[K]> };
  * in flight). Every action is a spy, so a test can read what the screen sent.
  */
 export function makeMount(createFake: FakeFactory) {
-  return { mount, show };
+  return { mount, mountHeld, show };
+
+  /**
+   * The screen over the fake, with each row write (✓, un-tick, re-tick, Change) held in flight while
+   * `hold.gate` is set, and answered `hold.refuse` instead of by the fake while that is set (read
+   * when the write is answered). PERF-3's tests: what the screen shows between a tap and its answer.
+   */
+  function mountHeld(plan: DayPlan, onCommit?: () => void, options: { change?: boolean } = {}) {
+    const hold: { gate: ReturnType<typeof held> | null; refuse: RowRefusal | null } = {
+      gate: null,
+      refuse: null,
+    };
+    const through =
+      <I,>(write: (input: I) => Promise<RowResult>) =>
+      (input: I) => {
+        const answer = (): Promise<RowResult> =>
+          hold.refuse ? Promise.resolve({ ok: false, reason: hold.refuse }) : write(input);
+        return hold.gate ? hold.gate.after(answer) : answer();
+      };
+    const control = mount(plan, {
+      wrap: (a) => ({
+        logRow: through(a.logRow),
+        untickRow: through(a.untickRow),
+        retickRow: through(a.retickRow),
+        amendRow: through(a.amendRow),
+      }),
+      onCommit,
+      change: options.change,
+    });
+    return { control, hold };
+  }
 
   function mount(
     fixture: DayPlan,

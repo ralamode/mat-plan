@@ -520,6 +520,8 @@ describe('yesterday-edited-after-logging: the program changed after the day was 
       trackingType: 'reps',
       prescribedText: '4 × 5',
       target: { reps: null, quantities: [] },
+      // No live prescription: none of its rows is prescribed.
+      prescribedSets: null,
       // Its instructions ("Full hang at the bottom.") never reappear.
       notes: null,
       unit: null,

@@ -111,6 +111,15 @@ const dayItemSchema = z.object({
    * An item whose prescription was removed has none: `{ reps: null, quantities: [] }`.
    */
   target: z.object({ reps: repsSchema.nullable(), quantities: prescribedQuantitiesSchema }),
+  /**
+   * How many sets the prescription calls for: the rows 1..N a writable day always shows. A row
+   * whose `set` is above it is an added set (an extra), so a screen can move the workout's
+   * `progress.total` when one is ticked or un-ticked without a read (PERF-3 1b; maintainer,
+   * 2026-11-29). **`null` for a one-row type** (it has exactly one row, never an extra) **and for an
+   * item whose prescription was removed** (its rows are all logged and none is prescribed). The
+   * resolver's own count (`setsOf` in `day-plan.ts`), never re-derived from `prescribedText`.
+   */
+  prescribedSets: z.number().int().min(1).max(MAX_SETS_PER_MOVEMENT).nullable(),
   notes: nullableNoteSchema,
   /** The unit the item logs in; `null` for a Check and for Reps. */
   unit: unitSchema.nullable(),

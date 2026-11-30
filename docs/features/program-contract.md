@@ -261,9 +261,14 @@ another slot, or a second one in the same slot, is the writer's to refuse.
 13. **An added set is a row only while it is logged**, in the fake as in the contract
     (`dayItemSchema.rows`, `rowWriteSchema`). ✓ on any set number with no logged row adds
     its row, and only that row (a type without set rows has no set past 1: `bad_value`); un-ticking an
-    added set takes the row away, so the numbers may have a gap, and ticking it back returns it. ⚠️ A set that was
-    already past the prescription in a fixture stays a row when un-ticked: a `DayItem` does not carry
-    the prescribed set count, so the fake cannot tell it from a prescribed one.
+    added set takes the row away, so the numbers may have a gap, and ticking it back returns it.
+    **A `DayItem` carries `prescribedSets`** (PERF-3 1b; maintainer, 2026-11-29): the prescribed
+    count the resolver's `setsOf` shows, or `null` for a one-row type and for a removed
+    prescription. A row whose `set` is above it is an extra, so a screen moves the workout's
+    `progress.total` on its ✓ or un-✓ without a read; it is the resolver's own count
+    (`prescribedSetsOf`), never parsed from `prescribedText`, and the fixture builder fills it by the
+    same rule. The fake reads it too (`isExtra`, `fakes.ts`): a set past the prescription is a row
+    only while logged, whether "+ Add set" made it or the fixture held it.
 14. **A transport refuses in two of the contract's own words, and they are named once**
     (`TRANSPORT_REFUSALS`, `program/actions.ts`): no session answers `not_found`, the same as an id
     from another household; over the rate limit answers `retry`. Both are members of

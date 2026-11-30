@@ -141,13 +141,13 @@ export function createFakeDayActions(
   >();
 
   /**
-   * The rows "+ Add set" made in this fake: sets past the prescribed ones. The contract lists such a
-   * row only while it is logged (`dayItemSchema.rows`), so un-ticking one takes the row away and
-   * ticking it back returns it. A set that was already past the prescription in the fixture cannot
-   * be told from a prescribed one (a `DayItem` does not carry the prescribed set count), so the fake
-   * keeps that row when it is un-ticked; the real read drops it.
+   * A set past the prescribed ones (`DayItem.prescribedSets`, PERF-3 1b): one "+ Add set" made, or
+   * one the fixture already holds. The contract lists such a row only while it is logged
+   * (`dayItemSchema.rows`), so un-ticking one takes the row away and ticking it back returns it, as
+   * the real read does. A one-row type (`prescribedSets: null`) has no extra set.
    */
-  const added = new WeakSet<DayRow>();
+  const isExtra = (item: DayItem, row: DayRow) =>
+    item.prescribedSets !== null && row.set > item.prescribedSets;
 
   const refuse = (reason: RowRefusal): RowResult => ({ ok: false, reason });
   const done = (logged: Logged, hiddenAt?: string): RowResult => ({
@@ -217,7 +217,6 @@ export function createFakeDayActions(
           // made for a set nobody logged (`dayItemSchema.rows`), so the numbers may have gaps.
           if (!hasSetRows(item.trackingType)) return refuse(ROW_REFUSAL.bad_value);
           row = { set: write.set, previous: null, logged: null };
-          added.add(row);
           insertBySet(item.rows, row);
           workout.progress.total += 1;
         }
@@ -264,7 +263,7 @@ export function createFakeDayActions(
         hidden.set(entryPublicId, { hiddenAt, ...found });
         found.row.logged = null;
         count(found.workout, found.item, -1);
-        if (added.has(found.row)) {
+        if (isExtra(found.item, found.row)) {
           // An added set that is no longer logged is no longer a row.
           found.item.rows.splice(found.item.rows.indexOf(found.row), 1);
           found.workout.progress.total -= 1;

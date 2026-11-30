@@ -1984,6 +1984,38 @@ describe('the fakes: rules found in review', () => {
     expect(fifth.entryPublicId).not.toBe(fourth.entryPublicId);
   });
 
+  it('a set the FIXTURE already holds past the prescription is a row only while logged too (PERF-3 1b)', async () => {
+    // A plan whose extra set came with it, not from this fake's "+ Add set": the fake tells it from a
+    // prescribed set by `prescribedSets`, as the real read does, so un-ticking it drops the row.
+    const first = day(heavyASupersets);
+    const before = itemOf(heavyASupersets, 'DB bench press');
+    const prescribed = before.item.prescribedSets!;
+    const extra = succeeded(
+      await first.actions.logRow({
+        ...tick(heavyASupersets, 'DB bench press'),
+        clientId: newId(),
+        set: prescribed + 1,
+      }),
+    );
+    const held = first.plan();
+    const { actions, plan } = day(held);
+    const total = itemOf(held, 'DB bench press').workout.progress.total;
+
+    succeeded(
+      await actions.untickRow({
+        profilePublicId: held.profilePublicId,
+        day: held.day,
+        entryPublicId: extra.entryPublicId,
+      }),
+    );
+    const after = itemOf(plan(), 'DB bench press');
+    expect(after.item.rows.map((r) => r.set)).toEqual(
+      Array.from({ length: prescribed }, (_, i) => i + 1),
+    );
+    expect(after.workout.progress.total).toBe(total - 1);
+    expect(dayPlanSchema.safeParse(plan()).success).toBe(true);
+  });
+
   it('a gap an un-ticked added set left can be logged again, and it is the same entry', async () => {
     const { actions, plan } = day(heavyASupersets);
     const sets = itemOf(heavyASupersets, 'DB bench press').item.rows.length;

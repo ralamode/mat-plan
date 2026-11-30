@@ -1,8 +1,8 @@
 diff --git a/packages/db/src/queries/day/day-plan.ts b/packages/db/src/queries/day/day-plan.ts
-index 6fbbfe4b..489594bd 100644
+index c91d5888..34486c8b 100644
 --- a/packages/db/src/queries/day/day-plan.ts
 +++ b/packages/db/src/queries/day/day-plan.ts
-@@ -707,8 +707,6 @@ function dayWorkout(
+@@ -719,8 +719,6 @@ function dayWorkout(
        itemPublicId: movement.publicId,
        name: first.movementName ?? movement.name,
        trackingType: movement.trackingType,
@@ -10,4 +10,4 @@ index 6fbbfe4b..489594bd 100644
 -      ...supervisionOf(movement),
        prescribedText: snapshotOf(first),
        target: { reps: null, quantities: [] },
-       notes: null,
+       // No live prescription: every row is logged and none is prescribed.

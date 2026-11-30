@@ -6,7 +6,7 @@ import {
   type DayRow,
   type DayWorkout,
 } from '@mat-plan/shared';
-import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -16,6 +16,7 @@ import { ChangeInput, hasRowStatus, RowStatus } from './change-parts';
 import { DAY_COPY } from './day-copy';
 import { fieldsOf, fieldText, valueParts, type RowField } from './row-values';
 import { changeRowProps, useChange } from './use-change';
+import { useReports } from './use-reports';
 import { itemKeyOf, rowAccess, rowName, useRow, type ShownReport } from './use-row';
 import {
   CARD_CLASS,
@@ -76,8 +77,8 @@ export function SetItem({
   const { canWrite: writable, canLog } = rowAccess(day.readOnly, workout, item);
 
   // What each row reports: whether it shows a message, and what it shows (logged or not, PERF-3 1a).
-  const [withMessage, reportMessage] = usePerSet<true>();
-  const [shown, reportShown] = usePerSet<boolean>();
+  const [withMessage, reportMessage] = useReports<number, true>();
+  const [shown, reportShown] = useReports<number, boolean>();
   // The sets this visit keeps beyond the page's data: every set the page has shown logged (so an
   // un-ticked one keeps its row when the data drops it), and every set added here. A set the page
   // listed but never logged is not kept: if the program cuts it, it goes.
@@ -194,26 +195,6 @@ export function SetItem({
       ) : null}
     </li>
   );
-}
-
-/**
- * A value per set that the rows report to their table, `undefined` to drop it. The setter is stable,
- * since each row's effect depends on it, and a report that changes nothing re-renders nothing.
- */
-function usePerSet<T>() {
-  const [bySet, setBySet] = useState<ReadonlyMap<number, T>>(() => new Map());
-  const report = useCallback(
-    (set: number, value: T | undefined) =>
-      setBySet((was) => {
-        if (was.get(set) === value) return was;
-        const next = new Map(was);
-        if (value === undefined) next.delete(set);
-        else next.set(set, value);
-        return next;
-      }),
-    [],
-  );
-  return [bySet, report] as const;
 }
 
 /**

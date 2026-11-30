@@ -7,8 +7,6 @@ import {
   supersetLabels,
   SUPERVISION_LABELS,
   type DayPlan,
-  type RowRefusal,
-  type RowResult,
 } from '@mat-plan/shared';
 import {
   closedDayLoggedOnly,
@@ -41,7 +39,7 @@ import {
 import { LOGGED_CARD_CLASS, TINT_CLASS } from './row-parts';
 import { formatRowValues, spokenValues, unitSpoken, unitSuffix, valueParts } from './row-values';
 
-const { mount, show } = makeMount(createFakeDayActions);
+const { mount, mountHeld, show } = makeMount(createFakeDayActions);
 
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
@@ -378,32 +376,6 @@ describe('set rows, PREVIOUS and Add set, per set', () => {
 });
 
 describe('a set card follows its rows at the tap, not the page (PERF-3 1a)', () => {
-  /**
-   * The screen over the fake, with each row write held in flight while `gate` is set, and answered
-   * `refuse` instead of by the fake while that is set (read when the write is answered).
-   */
-  function mountHeld(plan: DayPlan, onCommit?: () => void) {
-    const hold: { gate: ReturnType<typeof held> | null; refuse: RowRefusal | null } = {
-      gate: null,
-      refuse: null,
-    };
-    const through =
-      <I,>(write: (input: I) => Promise<RowResult>) =>
-      (input: I) => {
-        const answer = (): Promise<RowResult> =>
-          hold.refuse ? Promise.resolve({ ok: false, reason: hold.refuse }) : write(input);
-        return hold.gate ? hold.gate.after(answer) : answer();
-      };
-    const control = mount(plan, {
-      wrap: (a) => ({
-        logRow: through(a.logRow),
-        untickRow: through(a.untickRow),
-        retickRow: through(a.retickRow),
-      }),
-      onCommit,
-    });
-    return { control, hold };
-  }
   /** Whether a class list carries every class of the tint. */
   const hasTint = (classes: string) =>
     TINT_CLASS.split(' ').every((c) => classes.split(/\s+/).includes(c));
