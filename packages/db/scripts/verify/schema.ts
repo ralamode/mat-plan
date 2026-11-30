@@ -256,9 +256,9 @@ async function verifyStep3({ A_SCOPE }: VerifyContext): Promise<void> {
   const notAtDefault = [...SEEDED_TYPE_BY_SLUG].filter(([, t]) => t !== DEFAULT_TRACKING_TYPE);
   assert.ok(notAtDefault.length > 0, 'FAM-1 3: the typing retypes at least one built-in');
   const [ownSlug] = notAtDefault[0];
-  // Only the seeded slugs: verify.ts leaves other global rows behind that the hand-re-added
-  // global-row CHECK would refuse on any update (harness → "two constraints are not as the
-  // migrations left them"). The typing touches only these slugs, so nothing outside them can move.
+  // Only the seeded slugs: any other global row (verify.ts's simulations have left some behind) would
+  // be refused by the hand-re-added global-row CHECK on any update (harness → "two constraints are
+  // not as the migrations left them"). The typing touches only these slugs, so nothing else can move.
   const seededSlug = inArray(schema.movements.slug, [...SEEDED_TYPE_BY_SLUG.keys()]);
   await rolledBack(async (tx) => {
     // CAT-3 F1-i: the built-ins, planted as production held them; no seed writes them any more.
