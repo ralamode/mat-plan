@@ -327,6 +327,7 @@ const STATES = {
   'practice-cleared': null,
   // The gap after a clear, before the refreshed page arrives: "Cleared" in the editor's place (#835).
   'practice-clear-gap': null,
+  'practice-save-gap': null,
   // V1-24 3b-page — a logged practice: the Life row with its minutes, after a real tap. Interaction-only.
   'practice-logged': null,
   'bodyweight-closed-empty': seedClosedDays,
@@ -837,6 +838,27 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     });
     await life.getByRole('button', { name: PRACTICE_COPY.clearLabel }).click();
     await life.getByText(AMEND_COPY.cleared, { exact: true }).waitFor({ timeout: 30_000 });
+  },
+  // Tech debt rows 85/86: a slow phone between a Save's answer and the refreshed page. The editor
+  // holds (field read-only, ✓ busy) until the saved value arrives. Throttled like the clear gap;
+  // retry-safe: it saves a value different from whatever an earlier width left.
+  'practice-save-gap': async (page) => {
+    const life = practiceSection(page);
+    const change = life.getByRole('button', { name: PRACTICE_CHANGE });
+    if ((await change.count()) === 0) await logPracticeOnce(page);
+    await change.click();
+    const field = life.getByLabel(PRACTICE_COPY.fieldLabel);
+    await field.fill((await field.inputValue()) === '45' ? '60' : '45');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: 0,
+      downloadThroughput: 1000,
+      uploadThroughput: -1,
+    });
+    await life.getByRole('button', { name: PRACTICE_COPY.saveLabel }).click();
+    await life.locator('input[name="value"][readonly]').waitFor({ timeout: 30_000 });
   },
   // V1-24 3b-life-b: the typed row, ready (a value waits: the ✓ fills), and an hours-shaped value
   // refused in the browser.

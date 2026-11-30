@@ -62,24 +62,21 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   `bodyweight-section.test.tsx` assert the gap itself (no field, no control, focus never on the old
   field); both fail on the parent.
 
-### After a Save on a single value, Change names the old value until the new tree arrives (added 2026-11-29, from the row-82 UX panel)
+### After a Save on a single value, Change names the old value until the new tree arrives (added 2026-11-29, from the row-82 UX panel) — ✅ CLOSED 2026-11-30
 
-- **What & why it's debt:** a successful Save closes the editor at once (`single-value-amend.tsx`,
-  `setEditing(false)`), and Change is named for `logged.value`, which is still the old value until
-  the revalidated tree lands. A screen reader hears "…changed to 45 min", then "Change wrestling
-  practice — 90 min"; a sighted person sees 90 for the gap; reopening seeds 90, and a Save of 45
-  again is refused as stale. Present since #479.
-- **Impact:** low; seconds on a slow phone, nothing overwritten.
-- **Proposed fix, to weigh:** hold the pending look until `logged.value` changes (the editor already
-  tracks the prop as `seenProp`). Owner: lane S.
-- **Severity:** low.
+- **Closed:** a successful Save now HOLDS `SingleValueAmend` (practice and bodyweight) open in its
+  saving look (field read-only, ✓ busy, Escape and ✕ inert) until `logged.value` changes, then
+  closes onto a Change that names the saved value, where the claim made at success lands. A Save of
+  the value already stored closes at once (the prop would never change), and any prop change ends
+  the hold, another device's included. No timer, like "Cleared". The editor's docblock ("A Save holds
+  the editor until the saved value shows") states it; `life-section.test.tsx` and
+  `bodyweight-section.test.tsx` assert the gap, and four of the tests fail on the parent.
 
-### A single value's field stays editable while its save is in flight (added 2026-11-29, from the row-82 UX panel)
+### A single value's field stays editable while its save is in flight (added 2026-11-29, from the row-82 UX panel) — ✅ CLOSED 2026-11-30
 
-- **What & why it's debt:** `single-value-amend.tsx`'s field has no `readOnly={pending}`, so text
-  typed during a slow request is dropped when the result lands.
-- **Impact:** low. **Proposed fix:** `readOnly` while pending, with the ✓'s pending look already
-  shown. Owner: lane S. **Severity:** low.
+- **Closed with the entry above:** the field is `readOnly` (never `disabled`, which would drop focus
+  and grey the number) while the save is in flight and while it is held, so nothing typed in the
+  gap is silently dropped.
 
 ### The seed's session timeouts are fired, not awaited, so its first query races them (added 2026-11-21, from CAT-3 A2-ii's rehearsal)
 
