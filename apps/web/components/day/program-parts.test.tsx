@@ -34,7 +34,7 @@ import {
   VALUE_JOINER,
 } from '@/lib/constants';
 
-import { AthleteSwitcher, switcherLabels } from './athlete-switcher';
+import { AthleteSwitcher, AthleteSwitcherLinks, switcherLabels } from './athlete-switcher';
 import { athleteNameOf, PROGRAM_COPY } from './day-copy';
 import { restNotice } from './day-notices';
 import { NotOnAProgram } from './not-on-a-program';
@@ -76,6 +76,37 @@ describe('AthleteSwitcher', () => {
       (l, i) => [l, yesterdayHalfDone.athletes[i]!] as const,
     )) {
       expect(link.getAttribute('href')).toBe(hrefFor(athlete.profilePublicId));
+    }
+  });
+
+  it('is a plan adapter over AthleteSwitcherLinks: the same row for the same athletes', () => {
+    // The loading skeleton draws `AthleteSwitcherLinks` from the rail's memory; a drift between the
+    // two would move the day nav on landing. Every branch: listed, archived (not listed), alone,
+    // and an athlete who is not the first listed (every fixture views the first).
+    const alone = {
+      ...todayTwoPrograms,
+      athletes: todayTwoPrograms.athletes.filter(
+        (a) => a.profilePublicId === todayTwoPrograms.profilePublicId,
+      ),
+    };
+    const second = {
+      ...yesterdayHalfDone,
+      profilePublicId: yesterdayHalfDone.athletes[1]!.profilePublicId,
+    };
+    for (const plan of [yesterdayHalfDone, archivedAthleteNothingLogged, alone, second]) {
+      const { container: viaPlan } = render(
+        <AthleteSwitcher plan={plan} hrefFor={hrefFor} className="lg:hidden" />,
+      );
+      const { container: viaLinks } = render(
+        <AthleteSwitcherLinks
+          athletes={plan.athletes}
+          currentId={plan.profilePublicId}
+          hrefFor={hrefFor}
+          className="lg:hidden"
+        />,
+      );
+      expect(viaLinks.innerHTML).toBe(viaPlan.innerHTML);
+      cleanup();
     }
   });
 
