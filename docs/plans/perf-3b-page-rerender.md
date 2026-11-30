@@ -169,7 +169,9 @@ iPhone recording of production (2026-11-26) shows the same.
   saved" (P2-1); (9) the kept tap holds what the person asked for (`want`), not a toggle (P1-2):
   when the save lands on a row that already shows it, because another phone wrote the same set,
   nothing is sent. Replaced: _"on `retry` with a tap queued, the page reloads to show what is
-  stored"_.
+  stored"_; (10) a tap landing after a refusal's answer and before its render gets the same
+  dropped-tap copy (one rule, `refusalShown`, recast in `send`), and after `closed_day` nothing is
+  said (#845's final review round).
 
 ### What PR 1 and PR 3 are not (a day-page invariant)
 

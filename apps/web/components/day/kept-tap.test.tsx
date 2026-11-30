@@ -15,6 +15,7 @@ import { DAY_COPY, refusalCopy } from './day-copy';
 import {
   card,
   held,
+  isTick,
   lb,
   makeMount,
   openFolded,
@@ -120,7 +121,8 @@ function clickAt(el: HTMLElement) {
 type Point = 'held' | 'answered' | 'landing' | 'inside' | 'after';
 
 /** How the first write is answered: stored, or refused (`retry`: the answer was lost). */
-type Answer = 'ok' | typeof ROW_REFUSAL.retry | typeof ROW_REFUSAL.bad_value;
+type Answer =
+  'ok' | typeof ROW_REFUSAL.retry | typeof ROW_REFUSAL.bad_value | typeof ROW_REFUSAL.closed_day;
 
 /**
  * Splits stretch on a server of one entry kept in the test (no page-data change, so the first
@@ -142,7 +144,10 @@ async function interleave(
   const onScreen: boolean[] = [];
   let release!: () => void;
   const gate = new Promise<void>((resolve) => (release = resolve));
-  const shows = () => tick(SPLITS()).getAttribute('aria-pressed') === 'true';
+  /** What the ✓ shows; a row on a locked day has no ✓ and reads its card instead. */
+  const shows = () =>
+    within(SPLITS()).queryByRole('button', { name: isTick })?.getAttribute('aria-pressed') ===
+    'true';
   const fire = () => {
     queue.shift();
     onScreen.push(shows());
@@ -221,7 +226,12 @@ async function interleave(
     /** What the last tap asked for: the opposite of what was on screen when it landed. */
     asked: onScreen.length > 0 ? !onScreen[onScreen.length - 1]! : firstAsked,
     pressed: shows(),
-    busy: tick(SPLITS()).getAttribute('aria-busy'),
+    busy:
+      within(SPLITS()).queryByRole('button', { name: isTick })?.getAttribute('aria-busy') ?? null,
+    /** The workout's heading counts this row as "not saved". */
+    notSaved: headingText(MORNING).includes(DAY_COPY.notSaved(1)),
+    notConfirmed: (SPLITS().textContent ?? '').includes(DAY_COPY.notConfirmed),
+    reloads: within(SPLITS()).queryAllByRole('button', { name: DAY_COPY.reload }).length,
     stored: store.id !== null && !store.hidden,
     said,
     /** Writes sent after the first was answered: each may bring one sentence when it lands. */
@@ -782,7 +792,51 @@ describe('🔴 the last tap wins, wherever it lands (#845 review: an interleavin
     expect(end.stored).toBe(end.asked);
     expect(end.busy).toBeNull();
     expect(end.said.length).toBeLessThanOrEqual(1 + end.writesAfter);
+    // What the row says (invariant 22): a refusal no tap followed is a plain failure; one a tap
+    // was kept behind (`held`) or landed on before its render (`answered`) is a dropped tap's,
+    // never "not saved", with Reload, and "Couldn't confirm" when the answer was lost; a later
+    // write that landed (`landing`, `after`) leaves no message.
+    const lastTap = points.length === 0 ? null : points[points.length - 1]!;
+    const dropped = answer !== 'ok' && (lastTap === 'held' || lastTap === 'answered');
+    const plain = answer !== 'ok' && lastTap === null;
+    // Only a ✓ that did not save counts as "not saved"; a refused un-tick still shows logged.
+    expect(end.notSaved).toBe(plain && first === 'tick');
+    expect(end.notConfirmed).toBe(dropped && answer === ROW_REFUSAL.retry);
+    expect(end.reloads).toBe(dropped || (plain && answer === ROW_REFUSAL.bad_value) ? 1 : 0);
   });
+
+  it('closed_day, and a tap before its render: nothing more is written or said', async () => {
+    // P2-1: the page has locked; `closed_day` says what happened by its own notice.
+    const end = await interleave('tick', ['answered'], ROW_REFUSAL.closed_day);
+    expect(end.unfired).toEqual([]);
+    expect(end.calls).toEqual(['logRow']);
+    expect(end.said).toEqual([]);
+    expect(screen.getByText(DAY_COPY.closed)).toBeTruthy();
+  });
+
+  for (const reason of [ROW_REFUSAL.retry, ROW_REFUSAL.bad_value] as const) {
+    it(`refused ✓ (${reason}), a tap before its render: the dropped tap's copy, not "not saved"`, async () => {
+      // #845 review P1-1: the reviewer's probe. `fail` could not see this tap, so `send` recasts.
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      mount(todayTwoPrograms, {
+        wrap: () => ({ logRow: async () => (await gate, { ok: false, reason } as RowResult) }),
+      });
+      await press(tick(SPLITS()));
+      await act(async () => {
+        release();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        clickAt(tick(SPLITS()));
+      });
+      await act(async () => {});
+      await act(async () => {});
+      expect(tick(SPLITS()).getAttribute('aria-pressed')).toBe('false');
+      expect(headingText(MORNING)).not.toContain(DAY_COPY.notSaved(1));
+      if (reason === ROW_REFUSAL.retry)
+        expect(SPLITS().textContent).toContain(DAY_COPY.notConfirmed);
+      expect(within(SPLITS()).queryAllByRole('button', { name: DAY_COPY.reload })).toHaveLength(1);
+    });
+  }
 
   it('🔴 P-e: un-✓, ✓ kept, and an un-✓ tapped inside the kept re-tick’s call is kept behind it', async () => {
     const end = await interleave('untick', ['held', 'inside']);
@@ -851,5 +905,9 @@ describe('🔴 the last tap wins, wherever it lands (#845 review: an interleavin
     expect(shownAtTap).toBe('true');
     expect(control.actions.logRow).toHaveBeenCalledTimes(1);
     expect(tick(SPLITS()).getAttribute('aria-pressed')).toBe('false');
+    // The dropped tap's copy (P1-1): not "not saved", the refusal's own words, Reload once.
+    expect(headingText(MORNING)).not.toContain(DAY_COPY.notSaved(1));
+    expect(SPLITS().textContent).toContain(refusalCopy(ROW_REFUSAL.bad_value, 'tick').message);
+    expect(within(SPLITS()).queryAllByRole('button', { name: DAY_COPY.reload })).toHaveLength(1);
   });
 });

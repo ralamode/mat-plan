@@ -480,16 +480,31 @@ export function useRow(
     const dropped = keptNow.current !== null;
     keep(null);
     if (reason === ROW_REFUSAL.closed_day) return closeDay();
+    const shown = refusalShown(reason, write, dropped);
+    refused.current = { reason, write, shown };
+    showError(shown);
+  }
+
+  /**
+   * A refusal as the row shows it. `dropped`: a tap was kept behind the refused write, so the row
+   * already shows what the person last asked for; it does not count as "not saved", never says
+   * "try again", says "Couldn't confirm this saved." when the answer was lost, and offers Reload
+   * (day-page.md invariant 22). One rule for `fail` and for a tap that lands after the refusal's
+   * answer but before its render (`send`).
+   */
+  function refusalShown(reason: RowRefusal, write: RowWriteKind, dropped: boolean): RowError {
     const copy = refusalCopy(reason, write);
     const unconfirmed =
       dropped && (reason === ROW_REFUSAL.retry || reason === ROW_REFUSAL.own_hidden);
-    showError({
+    return {
       message: unconfirmed ? DAY_COPY.notConfirmed : copy.message,
       reload: dropped || copy.reload,
       counts: !dropped && write === 'tick',
       invalid: false,
-    });
+    };
   }
+  /** The last refusal `fail` showed, so a tap landing just after it can recast it (`send`). */
+  const refused = useRef<{ reason: RowRefusal; write: RowWriteKind; shown: RowError } | null>(null);
 
   /** Said by the effect below once the row is quiet: a write a kept tap follows says nothing. */
   function succeed(next: Override, message: string) {
@@ -692,9 +707,17 @@ export function useRow(
   async function send(kept?: KeptTap) {
     keep(null);
     if (kept && (saved !== null) === (kept.want === 'logged')) {
-      // What the row shows now, said once; never over a refusal the row is showing (its own
-      // sentence was the one said for it).
-      if (!error) {
+      // A tap that landed after a refusal's answer and before its render (#845, P1-1): `fail` could
+      // not see it, so the row shows a plain failure for a state the person has just asked for.
+      // It is recast as a dropped tap's refusal, with no new sentence (the refusal's was said).
+      const last = refused.current;
+      if (error !== null && last !== null && error === last.shown) {
+        setError(refusalShown(last.reason, last.write, true));
+        return;
+      }
+      // Otherwise what the row shows now, said once: never over another message the row shows,
+      // and never on a day that has locked (`closed_day` already said what happened, P2-1).
+      if (!error && canWrite) {
         setToSay({
           text: (saved ? DAY_COPY.announce.logged : DAY_COPY.announce.unticked)(rowName(item, row)),
         });

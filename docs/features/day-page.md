@@ -279,7 +279,10 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     phone's entry. **A refused save drops the kept tap** (`fail`). The row then shows what the tap
     asked for, so it does not count as "not saved" and never says "try again" (which would log
     what was just undone): a `retry` or `own_hidden` says "Couldn't confirm this saved."
-    (`DAY_COPY.notConfirmed`), and every such refusal offers Reload. 🔴 **The page is never
+    (`DAY_COPY.notConfirmed`), and every such refusal offers Reload. A tap that lands after a
+    refusal's answer but before its render is the same case: `send` recasts the plain failure
+    `fail` showed as a dropped tap's (one rule, `refusalShown`), with no new sentence; after a
+    `closed_day` nothing more is said at all (#845 review, P1-1 and P2-1). 🔴 **The page is never
     reloaded for it by itself:** offline, Next turns a failed refresh into a browser navigation,
     the browser's offline page replaces the screen and every row's typing is lost (review P1-1). A
     `closed_day` reloads as it always has. The recorded gap above is narrower for it: a tap no
