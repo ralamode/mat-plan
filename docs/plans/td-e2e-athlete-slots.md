@@ -52,8 +52,9 @@ only while the e2e sign-in bypass is armed. Built by lane S (board, 2026-11-30).
    - `E2E_HOUSEHOLD_ATHLETES` is named only in `lib/constants.ts`, `session.ts` and
      `scripts/screenshot-ephemeral.ts`. It lives in `apps/web`, which packages cannot import, so the
      scan's `apps/web` root covers it.
-4. **The writer fails closed.** `createProfile` throws unless `athleteCap` is a safe integer of at
-   least 1, so `NaN` or `undefined` from a cast or an automock cannot remove the quota.
+4. **The writer fails closed.** An absent or `undefined` cap means production's cap (a destructure
+   default, `{ athleteCap = MAX_HOUSEHOLD_ATHLETES } = {}`). Any other value that is not a safe
+   integer of at least 1 throws, `null` and `NaN` included, so a cast cannot remove the quota.
 5. **The capture state still renders at its cap.** `screenshot:ephemeral` arms the bypass. Its
    at-cap fixture fills to `E2E_HOUSEHOLD_ATHLETES`, and the state's interaction waits for the
    at-cap callout, so a fixture that misses the live cap throws instead of capturing the ordinary
@@ -86,12 +87,14 @@ only while the e2e sign-in bypass is armed. Built by lane S (board, 2026-11-30).
     today and is safe only by call order, and 100 rows raises the cost of a mis-wire.
   - The `duplicate-at-cap` interaction waits for `HOUSEHOLD_FULL`.
 - **`packages/db/scripts/verify.ts`:** the 28 existing calls are unchanged (the default). A raise
-  case goes after the existing 26th-refused assertion (`:7630-7640`), so patches `22` to `25` still
-  fail on their own lines first. With household B at 25:
+  case goes after the replay-at-cap case (`:7658`) and before the cleanup (`:7660`), so the
+  "still at 25" checks before it stay true and patches `22` to `25` still fail on their own lines
+  first. Its keys use fresh `clientId`s outside `45100-45124` and `45999` (`:7603`), or the replay
+  step would answer them. With household B at 25, in this order:
+  - a duplicate name with cap 26 answers `atCap: false`;
   - `{ athleteCap: MAX_HOUSEHOLD_ATHLETES + 1 }` creates the 26th (`deepEqual` an ok result);
   - one more answers exactly `{ ok: false, reason: 'full' }`;
-  - a duplicate name at 25 with cap 26 answers `atCap: false`;
-  - a `NaN` cap throws;
+  - a `NaN` cap and a `null` cap throw;
   - the new rows are added to the section's cleanup (`:7658`).
 - **Mutation patches:**
   - **regenerated:** `22`, `24`, `30` and `31` (the comparisons), and `446`, `447` and `591` (the
@@ -218,3 +221,13 @@ About 300 lines, plus the regenerated patches.
 | 4   | Nothing pins an athlete to a household                          | Nearest, not broken. The count by household is unchanged; no key or index. |
 | 5   | No age-based permission logic                                   | No. `kind` is not read.                                                    |
 | 6   | Roles stay a shared const plus a CHECK                          | No.                                                                        |
+
+### Correctness re-review (round 2), 2026-11-30
+
+Both round-1 blockers are confirmed closed, and 431 and 432 are free in the tree and in the open
+PRs. Two SHOULDs, both **accepted**:
+
+- **The raise case's position.** Placed right after `:7640`, it broke the "still at 25" check that
+  follows. It now runs after the replay-at-cap case, duplicate first, with fresh keys.
+- **Acceptance 4 contradicted the default.** It is reworded: absent or `undefined` means 25 through
+  a destructure default; `null`, `NaN` and any other non-integer throw.
