@@ -1,9 +1,9 @@
 diff --git a/packages/db/src/writers/profile.ts b/packages/db/src/writers/profile.ts
-index 2ff6c433..40185dac 100644
+index 2eae5c26..79f95848 100644
 --- a/packages/db/src/writers/profile.ts
 +++ b/packages/db/src/writers/profile.ts
-@@ -395,7 +395,7 @@ async function lockedCreate(
-   input: Parameters<typeof addProfile>[2],
+@@ -458,7 +458,7 @@ async function lockedCreate(
+   athleteCap: number,
  ): Promise<CreateProfileResult> {
    // The wait below is bounded: a stuck holder cannot keep this request queued (`setLocalLockTimeout`).
 -  await setLocalLockTimeout(exec);
