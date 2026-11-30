@@ -273,10 +273,12 @@ function SetRow({
   const hasMessage = r.error !== null;
   const status = hasRowStatus(r, change);
   const { set } = row;
-  // A layout effect, so the card drops its tint before the paint: the row's "logged again" after a
-  // refused un-tick reaches the card from a layout effect too (`use-row.ts`), and both land in one
-  // render, so the card never shows its tint with a message on screen. (jsdom does not paint, so
-  // the tests read the card's class at every commit instead.)
+  // A layout effect, so the card drops its tint before the paint. The case it protects is a REFUSED
+  // CHANGE (Reload included): that refusal does not change what the row shows, so `use-row.ts`'s
+  // layout effect schedules nothing, and a passive message effect would let the card paint its tint
+  // under "not saved". (A refused un-tick is safe either way: React flushes pending passive effects
+  // before the sync re-render its own layout effect schedules.) No jsdom test pins the Change case,
+  // since jsdom does not paint; accepted.
   useLayoutEffect(() => {
     if (!hasMessage) return;
     onMessage(set, true);
