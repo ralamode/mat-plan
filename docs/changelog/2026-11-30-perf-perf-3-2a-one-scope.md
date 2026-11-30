@@ -14,7 +14,7 @@ PERF-3 2a ([plan](../plans/perf-3b-page-rerender.md) → PR 2). Nothing on the s
   a lessons entry and a tech-debt row for the ten actions that still resolve two to four times.
 - The tenancy guards now know every household resolver, not only `getHouseholdScope`:
   `packages/db/src/scope.test.ts` → `SCOPE_RESOLVERS` (`getHouseholdScope`, `rowScope`) is what no
-  file outside `lib/dal` may name, and `lib/dal/scoped.test.ts` reads `await rowScope(…)` as a
-  resolved scope. The household matrix also fails a refusal that calls `refresh()`.
+  source file outside `lib/dal` may name (`.js` files included) and no `lib/dal` file may re-export
+  under another name, and `lib/dal/scoped.test.ts` reads `await rowScope(…)` as a resolved scope. The household matrix also fails a refusal that calls `refresh()`.
 - [Day page guide](../features/day-page.md) invariant 8; [write path](../features/write-path.md)
   invariants 1, 2 and 13; [architecture](../architecture.md) §2b and §2i.

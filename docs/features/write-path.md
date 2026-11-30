@@ -413,11 +413,14 @@ The shapes those lanes agree on, the fakes and the preview route are
      `tech-debt.md` row.
    - 🔴 **A `lib/dal` function that RETURNS a scope is a household resolver, and joins
      `packages/db/src/scope.test.ts` → `SCOPE_RESOLVERS` in the PR that adds it** (`getHouseholdScope`,
-     `rowScope` today). That list is what the guards actually check: guard 5 fails any file outside
-     `lib/dal` that names a listed resolver (an import or a call), with planted fixtures proving it
-     sees each one; `lib/dal/scoped.test.ts` reads `await <resolver>(` as a resolved scope from a
-     copy it checks against the list. An unlisted resolver is seen by neither, which is how
-     `rowScope` first shipped (its review, PERF-3 2a).
+     `rowScope` today). That list is what the guards actually check: guard 5 fails any source file
+     outside `lib/dal` (`.ts`, `.tsx` and, under `allowJs`, `.js`/`.jsx`/`.mjs`) that names a listed
+     resolver (an import or a call), and any `lib/dal` file that re-publishes one under another name
+     (`{ rowScope as x }`, `= rowScope`), each with planted fixtures proving it fires;
+     `lib/dal/scoped.test.ts` reads `await <resolver>(` as a resolved scope from a copy it checks
+     against the list. An unlisted resolver is seen by neither, which is how `rowScope` first
+     shipped (its review, PERF-3 2a). ⚠️ A text scan, so deliberate evasion (a computed key on a
+     namespace import, `Object.values(await import(…))`) is out of its scope and a reviewer's.
    - **`ScopeMissEvent.actor` is `'clerk_session'` from 1c-3b** — a constant, never the id. The
      requester's Clerk id in a third-party store is the same cross-tenant linkage the owning
      household id is forbidden for, and a new personal-data flow besides.

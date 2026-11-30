@@ -18,9 +18,10 @@ import { getHouseholdScope, reportScopeMiss, SCOPE_MISS_ACTION } from '../househ
  *
  * - 🔴 **It is a household RESOLVER, so it never leaves `lib/dal`** (`write-path.md` invariant 2).
  *   It hands back a `HouseholdScope`, exactly as `getHouseholdScope()` does, so it is listed in
- *   `packages/db/src/scope.test.ts` → `SCOPE_RESOLVERS`: guard 5 fails a file outside `lib/dal` that
- *   names it (an import or a call), and `lib/dal/scoped.test.ts` counts `await rowScope(…)` as a
- *   resolved scope. The action hands the parsed input down; nothing above `lib/dal` holds a scope.
+ *   `packages/db/src/scope.test.ts` → `SCOPE_RESOLVERS`: guard 5 fails a source file outside
+ *   `lib/dal` that names it (an import or a call) and a `lib/dal` file that re-exports or assigns it
+ *   under another name, and `lib/dal/scoped.test.ts` counts `await rowScope(…)` as a resolved scope.
+ *   Keep its name: a renamed copy is exactly what the guard refuses. The action hands the parsed input down; nothing above `lib/dal` holds a scope.
  * - **An athlete not in the scope means no writer call.** One read, `isLiveProfile(id, scope)`, the
  *   predicate `getProfileByPublicId` and the writer's `openProfile` both use: unknown, deleted and
  *   another household's athlete all answer `null`, and the caller answers `not_found`, the bytes it
