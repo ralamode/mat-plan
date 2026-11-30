@@ -106,8 +106,13 @@ export function SingleValueAmend({
    * non-interactive "Cleared" in its place, so nothing can be typed into a row that no longer exists.
    */
   const [cleared, setCleared] = useState(false);
-  /** A Save that landed, waiting for the saved value to arrive (the docblock's "holds"). */
-  const [holding, setHolding] = useState(false);
+  /**
+   * A Save that landed, waiting for the saved value to arrive (the docblock's "holds"): the value the
+   * row held WHEN the save was sent, or `null`. Compared on every render, never only on a prop
+   * change: a Server Action's response can render the refreshed tree before its result resolves,
+   * and a hold that waited for a change it had already seen would never end.
+   */
+  const [holdingFrom, setHoldingFrom] = useState<number | null>(null);
   const [state, formAction, pending] = useActionState(
     async (_prev: AmendOutcome, formData: FormData): Promise<AmendOutcome> => {
       const result = await submit(formData);
@@ -122,8 +127,9 @@ export function SingleValueAmend({
         } else {
           // Hold until the saved value arrives, unless it is already the stored one (the docblock).
           const saved = parse(String(submitted));
+          // `logged.value` here is the row's value when the save was sent (this closure's render).
           if (saved === null || saved === logged.value) setEditing(false);
-          else setHolding(true);
+          else setHoldingFrom(logged.value);
           live.report({
             message: copy.announcedChanged(
               formatValueUnit(parse(String(submitted)) ?? logged.value, logged.unit),
@@ -175,13 +181,15 @@ export function SingleValueAmend({
   if (logged.value !== seenProp) {
     setSeenProp(logged.value);
     setValue(String(logged.value));
-    // The saved value (or another device's) has arrived: the held editor closes onto a Change that
-    // names it, and the claim made at success lands there.
-    if (holding) {
-      setHolding(false);
-      setEditing(false);
-    }
   }
+  // The row no longer holds what it held when the save was sent: the saved value (or another
+  // device's) has arrived, before or after the result. Close onto a Change that names it; the claim
+  // made at success lands there.
+  if (holdingFrom !== null && logged.value !== holdingFrom) {
+    setHoldingFrom(null);
+    setEditing(false);
+  }
+  const holding = holdingFrom !== null;
   /** In flight, or landed and waiting for the saved value: the field takes no typing, ✓ ✕ Escape no taps. */
   const busy = pending || holding;
 

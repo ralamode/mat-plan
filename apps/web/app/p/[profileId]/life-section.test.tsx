@@ -557,6 +557,25 @@ describe('LifeSection — a save holds the editor until the saved value shows', 
     expect(document.activeElement).toBe(changeOf(90));
   });
 
+  it('the saved value arriving BEFORE the request resolves still closes the editor', async () => {
+    // A Server Action's response can carry the refreshed tree with its result, so the new value can
+    // render while the save is still pending. The hold must not wait for a change it already saw.
+    let finish: (v: { ok: true }) => void = () => {};
+    vi.mocked(editPracticeAction).mockImplementationOnce(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    const { rerender } = render(section({ logged: [practice(90)] }));
+    open(90);
+    fireEvent.change(field(), { target: { value: '45' } });
+    await act(async () => {
+      fireEvent.click(saveButton());
+    });
+    rerender(section({ logged: [practice(45, ID)] }));
+    await act(async () => finish({ ok: true }));
+    expect(fieldOrNull()).toBeNull();
+    expect(changeOf(45)).not.toBeNull();
+  });
+
   it("another device's value arriving during the hold closes it, onto that value", async () => {
     const { rerender } = render(section({ logged: [practice(90)] }));
     open(90);
