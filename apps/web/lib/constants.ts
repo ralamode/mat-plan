@@ -715,11 +715,13 @@ export const LAST_TIME_PREFIX = 'Last time';
  * A logged single value's row (V1-24 3b-bw): the done edge and tint, from `docs/design.md`'s done
  * tokens. ⚠️ `has-[form]:` drops the tint while the Change editor is open: its field, its error, its
  * hint, Clear and their focus rings are all designed for a plain surface, and on the tint the error
- * text is 4.30:1 (`app/done-tokens.test.ts` pins that pair as one the tint must never carry). Lane C's
+ * text is 4.30:1 (`app/done-tokens.test.ts` pins that pair as one the tint must never carry). And
+ * `has-[[data-cleared]]:` drops it in the gap after a clear (`single-value-amend.tsx`): a row that
+ * says "Cleared" must not look logged. Lane C's
  * `components/day/item-card.tsx` carries the same classes and the same "no tint under a message" rule.
  */
 export const LOGGED_ROW_CLASS =
-  'border-done bg-done-surface text-card-foreground has-[form]:bg-background';
+  'border-done bg-done-surface text-card-foreground has-[form]:bg-background has-[[data-cleared]]:bg-background';
 
 /**
  * The Life section's copy (V1-24 3b-page). The logged row names the value, on every day (typed since
@@ -965,6 +967,8 @@ export const AMEND_COPY = {
   change: 'Change',
   save: 'Save',
   cancel: 'Cancel',
+  /** Shown, not a control, between a clear's success and the form that replaces the row arriving. */
+  cleared: 'Cleared',
   /**
    * The inline ✕'s name for a row with no `SingleValueCopy`: lane C's day-page rows (set rows and
    * single-value cards).

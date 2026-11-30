@@ -333,10 +333,26 @@ describe('BodyweightSection — Change, Save and Clear (plan W5, W6)', () => {
   it('a clear shows "cleared, it was …" and puts focus on the field that replaces the row', async () => {
     const { rerender } = render(section({ logged: [W] }));
     open();
-    fireEvent.change(amendInput()!, { target: { value: '' } });
+    const old = amendInput()!;
+    const focused: EventTarget[] = [];
+    const record = (e: FocusEvent) => focused.push(e.target!);
+    document.addEventListener('focusin', record);
+    fireEvent.change(old, { target: { value: '' } });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: BODYWEIGHT_COPY.clearLabel }));
     });
+    document.removeEventListener('focusin', record);
+    // The gap before the new tree: no field to type into, no Change, and focus never visits the
+    // field that is going away (tech debt "After Clear on the Life row…", the same editor).
+    expect(amendInput()).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: changeLabel(BODYWEIGHT_COPY.changeSubject, shown(W)) }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: BODYWEIGHT_COPY.clearLabel })).toBeNull();
+    expect(screen.getByText(AMEND_COPY.cleared)).not.toBeNull();
+    expect(statusText()).toBe(BODYWEIGHT_COPY.announcedCleared(shown(W)));
+    expect(focused).not.toContain(old);
+    expect(document.activeElement).toBe(document.body);
     rerender(section({ logged: [] }));
     const status = screen.getByRole('status');
     expect(status.textContent).toBe(BODYWEIGHT_COPY.announcedCleared(shown(W)));

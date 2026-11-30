@@ -236,8 +236,8 @@ export async function changePractice(page: Page, from: string, minutes: string):
  * shown and focus lands on the empty minutes field that comes back (V1-24 3b-life A3, A4).
  *
  * ⚠️ Waits for the form's own ✓ first. The island reports the clear from the action's RESULT, which
- * can land before the revalidated tree does (`single-value-live.tsx`), and the open editor's field has
- * the same name as the form's, so "the field is focused" alone can be the editor's, still on screen.
+ * can land before the revalidated tree does (`single-value-live.tsx`); in that gap the row shows a
+ * non-interactive "Cleared" (`single-value-amend.tsx`), and focus waits for the form's field.
  */
 export async function clearPractice(page: Page, from: string): Promise<void> {
   const life = lifeSection(page);
