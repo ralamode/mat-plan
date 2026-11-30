@@ -72,8 +72,9 @@ export const ItemCard = memo(function ItemCard({
  * The single row of a Check, Duration or Count: what was done last time, the field, the ✓.
  *
  * **Focus never drops to the page.** The ✓ is the same element in every state, so it keeps focus
- * after a ✓ or an un-tick; while a write is in flight it is `aria-disabled`, never `disabled`, which
- * would drop focus. Reload hands focus to the ✓ before its own button goes.
+ * after a ✓ or an un-tick; while a Change saves it is `aria-disabled`, never `disabled`, which would
+ * drop focus (during a ✓ or un-tick it stays usable: a tap then is kept, PERF-3 PR 3). Reload hands
+ * focus to the ✓ before its own button goes.
  */
 function SingleItem({
   workout,

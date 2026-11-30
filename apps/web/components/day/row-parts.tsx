@@ -166,15 +166,22 @@ export function Tick({
         type="button"
         // Safari does not focus a tapped button, so its press is noted before the field's blur.
         onPointerDown={change.notePress}
-        onKeyDown={change.noteKey}
+        onKeyDown={(event) => {
+          // A held Enter repeats the click: one press is one tap (PERF-3 PR 3, decided 2). Space
+          // clicks on release, so it never repeats.
+          if (event.repeat && event.key === 'Enter') return event.preventDefault();
+          change.noteKey();
+        }}
         // Focus the ✓ here, or a field the ✓ replaces would take focus with it to the page.
-        onClick={() => {
+        onClick={(event) => {
           tickRef.current?.focus();
-          void change.pressTick();
+          void change.pressTick(event.timeStamp);
         }}
         aria-pressed={r.logged !== null}
         aria-label={DAY_COPY.logLabel(label)}
-        aria-disabled={r.pending || undefined}
+        // Dimmed only while a Change saves, when a tap is dropped; a tap during a ✓ or un-tick is
+        // kept, so the ✓ stays usable then (PERF-3 PR 3, U4).
+        aria-disabled={r.amending || undefined}
         aria-busy={r.pending || undefined}
         // "Saving…" is the ✓'s DESCRIPTION while it is sent: its name stays "Log …", which
         // `aria-label` sets and content cannot change (12c review).
@@ -190,6 +197,8 @@ export function Tick({
         className={cn(
           TICK_FOCUS_CLASS,
           TICK_CLASS,
+          // No double-tap zoom on a phone, so two quick taps are two taps (decided 2).
+          'touch-manipulation',
           // Ticked: the `done` fill carries the state (at least 3:1 against an un-ticked ✓), and
           // under forced colours, where fills vanish, a heavier border does. Un-ticked: a muted
           // glyph, as v12's is.
@@ -337,7 +346,7 @@ export function RowInput({
           return;
         }
         tickRef.current?.focus();
-        void r.press();
+        void r.press(e.timeStamp);
       }}
       // The prescription's number: an empty ✓ logs it (plan D13). Not on a load that must be typed
       // again (H9), where an empty ✓ is refused: a placeholder there would look already filled in.

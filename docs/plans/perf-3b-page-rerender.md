@@ -142,13 +142,51 @@ iPhone recording of production (2026-11-26) shows the same.
   warning) and busy (Collapse).
 - **When the first save is refused.** The queue is dropped and the row shows that refusal as today;
   on `retry` with a tap queued, the page reloads to show what is stored. `closed_day` drops it.
+- _As built (2026-11-30, PR 3):_ the slot is `keptTap` in `use-row.ts`; `press` keeps or clears it
+  and `send` (the old `press` body) makes the write, from an effect on "not pending and kept".
+  `send` clears the slot in the batch that starts its write: `react-hooks/set-state-in-effect`
+  refuses a clear written in the effect itself, and no rule is disabled. Recorded differences:
+  (1) the double-tap guard was first built for a busy row only, so that a second tap after a fast
+  save had landed was sent as before; reversed: the guard applies on every tap ("Always, as
+  decided", maintainer, 2026-11-30), so a fast double tap never un-logs a set and a deliberate
+  un-tick inside 300 ms is ignored, the accepted cost. It compares the taps' `event.timeStamp`s,
+  as the program builder's `isSameTap` does, so tests state each tap's time (`taps` in
+  `day-test-utils.tsx`); (2) the
+  "un-tick's settle does not overwrite typing" rule holds by construction, since the cells are text
+  until the row is quiet and no field exists to type in, so there is no separate guard; the test
+  watches every commit for the field coming back empty; (3) an un-tick in flight keeps the numbers
+  it removes (`Pending`), since the page's data can drop the entry before the action answers and
+  the cells would otherwise empty for a commit; (4) only a repeating Enter is cancelled at the key,
+  since Space clicks on release; (5) "one sentence when quiet" moves every row write's sentence
+  from the settle to an effect; (6) the e2e named "✓ in flight" does not hold its POST, so a
+  sibling test in `day-page.spec.ts` holds the un-tick's POST, taps again and checks the reload;
+  (7) #839's P2: the count's reserved width is `min-w-[10ch]`, which holds "600 of 600" (30 items
+  × 20 sets), not a two-digit bound; (8) **"on `retry` the page reloads" is replaced** (#845's
+  review, P1-1): offline, Next 16 turns a failed `router.refresh()` into a browser navigation, so
+  the automatic reload put the browser's offline page over the screen and lost every row's typing.
+  A refused save that drops a kept tap now shows "Couldn't confirm this saved." (`retry`,
+  `own_hidden`) or its own refusal, with Reload for the person to press, and does not count as "not
+  saved" (P2-1); (9) the kept tap holds what the person asked for (`want`), not a toggle (P1-2):
+  when the save lands on a row that already shows it, because another phone wrote the same set,
+  nothing is sent. Replaced: _"on `retry` with a tap queued, the page reloads to show what is
+  stored"_; (10) a tap landing after a refusal's answer and before its render gets the same
+  dropped-tap copy (one rule, `refusalShown`, recast in `send`), and after `closed_day` nothing is
+  said (#845's final review round).
 
 ### What PR 1 and PR 3 are not (a day-page invariant)
 
 The shown map and the queue are booleans and one slot per row, in React state inside `DayBody` or
 the row, never module-level; written only by a row's report and read only by `SetItem.allDone` and
 `shownProgress`; never read by a write, Clear or a notice; `refresh()` stays in every row action.
-This is not option B's store. A new reader needs this plan amended.
+This is not option B's store. A new reader needs this plan amended. _As built (2026-11-30, PR 3,
+after #845's review):_ the kept tap is also read by its row's `busy` (which `amend` and `press`
+check), by `press` (which clears it or keeps one), and by `send(kept)`, whose comparison of `want`
+with what is stored decides whether a write is sent; `fail` drops it. A ref mirror (`keptNow`) is
+what `press`, `fail` and the sending effect read, so a tap landing after a write starts or lands
+and before the next render is never overridden or dropped; what a tap toggles is the committed
+render (what is on screen), never a value `fail` has already moved (F1). `fail`'s `keep(null)`
+drops the slot with the refusal, so the row is not busy under its message and the tap never
+reaches the effect (F2). It decides no write's numbers and never reloads the page.
 
 ### Acceptance (each can fail)
 

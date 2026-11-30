@@ -39,6 +39,7 @@ import {
   BODYWEIGHT_COPY,
   CLEAR_DAY_COPY,
   DAY_NAV_LABEL,
+  TICK_DOUBLE_TAP_MS,
   RESTORE_ALL_ID,
   DEFAULT_TIME_ZONE,
   LIFE_COPY,
@@ -344,6 +345,10 @@ const STATES = {
   // already done (edge and tint), and the workout's count already moved, without "Done ✓".
   // Interaction-only: the save is held in the browser until the shot.
   'day-set-saving': null,
+  // PERF-3 PR 3 — the same held ✓, then a second tap kept behind it: the last set reads un-ticked
+  // (the ✓ and its numbers follow the tap at once), still dashed and busy until the save lands.
+  // Interaction-only, as `day-set-saving`.
+  'day-tap-kept': null,
   // Round 3 on #180 — a save the plausibility bound REJECTS: the alert under the field, the typed value
   // and the chosen unit still there (React 19's form reset used to wipe both). Interaction-only.
   'bodyweight-rejected': null,
@@ -480,6 +485,59 @@ async function settleAnimations(page: Page): Promise<void> {
         (a) => a.playState !== 'running' || a.effect?.getComputedTiming().endTime === Infinity,
       ),
   );
+}
+
+/**
+ * The first set card with a ✓ on the page (the previous day when today has none: Sunday). Every
+ * set but the last is ticked and saved; the last one's Server Action POST is then held, never sent,
+ * so the shot is the moment between the tap and the answer. Retry-safe: the held ✓ never reaches
+ * the database, so the next width finds the same last set unticked. Returns that last set's ✓.
+ * Shared by `day-set-saving` and `day-tap-kept` (PERF-3 PR 3).
+ */
+async function holdLastSetTick(page: Page, state = 'day-set-saving') {
+  const setCard = () =>
+    page
+      .locator('li:has(table)')
+      .filter({ has: page.getByRole('button', { name: /^Log .* set \d+$/ }) })
+      .first();
+  if ((await setCard().count()) === 0) {
+    await page
+      .getByRole('navigation', { name: DAY_NAV_LABEL })
+      .getByRole('link', { name: /^Previous day/ })
+      .click();
+    await dayLineText(page, /^Yesterday ·/).waitFor();
+  }
+  if ((await setCard().count()) === 0) {
+    throw new Error(`${state}: no set card today or yesterday; pass a ?d= that has one`);
+  }
+  const card = setCard();
+  const ticks = card.getByRole('button', { name: /^Log .* set \d+$/ });
+  const count = await ticks.count();
+  for (let i = 0; i < count - 1; i++) {
+    const tick = ticks.nth(i);
+    if ((await tick.getAttribute('aria-pressed')) === 'true') continue;
+    await tick.click();
+    await page.waitForFunction(
+      (el) => el?.getAttribute('aria-pressed') === 'true' && !el.getAttribute('aria-busy'),
+      await tick.elementHandle(),
+    );
+  }
+  // Held, never answered: the context closes after the shot.
+  await page.route('**/*', (route) =>
+    route.request().method() === 'POST' && route.request().headers()['next-action']
+      ? undefined
+      : route.continue(),
+  );
+  const last = ticks.nth(count - 1);
+  await last.click();
+  await page.waitForFunction(
+    (el) => el?.getAttribute('aria-pressed') === 'true' && el.getAttribute('aria-busy') === 'true',
+    await last.elementHandle(),
+  );
+  // A viewport shot (the page runs to ~11,000px on a phone): the workout's heading at the top, so
+  // its count (PERF-3 1b) is in the shot with the card, which sits a screen below it at most.
+  await card.evaluate((el) => el.closest('section')?.scrollIntoView({ block: 'start' }));
+  return last;
 }
 
 const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = {
@@ -671,55 +729,22 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await load.fill(String(Number(await load.inputValue()) + 5));
     await superset.getByText(/^Not saved\. Was /).waitFor();
   },
-  // The first set card with a ✓ on the page (the previous day when today has none: Sunday). Every
-  // set but the last is ticked and saved; the last one's Server Action POST is then held, never sent,
-  // so the shot is the moment between the tap and the answer. Retry-safe: the held ✓ never reaches
-  // the database, so the next width finds the same last set unticked.
+  // The last set's ✓ held in flight (`holdLastSetTick`).
   'day-set-saving': async (page) => {
-    const setCard = () =>
-      page
-        .locator('li:has(table)')
-        .filter({ has: page.getByRole('button', { name: /^Log .* set \d+$/ }) })
-        .first();
-    if ((await setCard().count()) === 0) {
-      await page
-        .getByRole('navigation', { name: DAY_NAV_LABEL })
-        .getByRole('link', { name: /^Previous day/ })
-        .click();
-      await dayLineText(page, /^Yesterday ·/).waitFor();
-    }
-    if ((await setCard().count()) === 0) {
-      throw new Error('day-set-saving: no set card today or yesterday; pass a ?d= that has one');
-    }
-    const card = setCard();
-    const ticks = card.getByRole('button', { name: /^Log .* set \d+$/ });
-    const count = await ticks.count();
-    for (let i = 0; i < count - 1; i++) {
-      const tick = ticks.nth(i);
-      if ((await tick.getAttribute('aria-pressed')) === 'true') continue;
-      await tick.click();
-      await page.waitForFunction(
-        (el) => el?.getAttribute('aria-pressed') === 'true' && !el.getAttribute('aria-busy'),
-        await tick.elementHandle(),
-      );
-    }
-    // Held, never answered: the context closes after the shot.
-    await page.route('**/*', (route) =>
-      route.request().method() === 'POST' && route.request().headers()['next-action']
-        ? undefined
-        : route.continue(),
-    );
-    const last = ticks.nth(count - 1);
+    await holdLastSetTick(page);
+  },
+  'day-tap-kept': async (page) => {
+    const last = await holdLastSetTick(page, 'day-tap-kept');
+    // Past the double-tap guard, so this tap is kept, not ignored.
+    await page.waitForTimeout(TICK_DOUBLE_TAP_MS + 100);
     await last.click();
     await page.waitForFunction(
       (el) =>
-        el?.getAttribute('aria-pressed') === 'true' && el.getAttribute('aria-busy') === 'true',
+        el?.getAttribute('aria-pressed') === 'false' && el.getAttribute('aria-busy') === 'true',
       await last.elementHandle(),
     );
-    // A viewport shot (the page runs to ~11,000px on a phone): the workout's heading at the top, so
-    // its count (PERF-3 1b) is in the shot with the card, which sits a screen below it at most.
-    await card.evaluate((el) => el.closest('section')?.scrollIntoView({ block: 'start' }));
   },
+
   'program-order-open': async (page) => {
     await page.getByRole('button', { name: PROGRAM_COPY.order, exact: true }).click();
     await page.getByRole('dialog').waitFor();
@@ -1190,7 +1215,8 @@ async function runEphemeral(
       viewportOnly:
         state.startsWith('sheet-') ||
         state.startsWith(PICKER_STATE_PREFIX) ||
-        state === 'day-set-saving',
+        state === 'day-set-saving' ||
+        state === 'day-tap-kept',
       waitUntil: state.startsWith(PICKER_STATE_PREFIX) ? 'load' : undefined,
     });
   } finally {
