@@ -7730,7 +7730,8 @@ console.log(
     '✓ PROF-1 a-1w: createProfile is replay-first and scoped on BOTH reads — a replay returns the ' +
       'first row (even once archived) and mints nothing, household B replaying A’s key is REFUSED ' +
       'and is never handed A’s public_id, and the per-household cap refuses the ' +
-      `${MAX_HOUSEHOLD_ATHLETES + 1}th while still honouring a replay at the cap`,
+      `${MAX_HOUSEHOLD_ATHLETES + 1}th while still honouring a replay at the cap; a PASSED cap ` +
+      '(the e2e raise) binds on both comparisons, and a cap that is not a whole number throws',
   );
 }
 

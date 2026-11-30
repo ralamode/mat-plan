@@ -10,8 +10,8 @@ is unchanged. Plan: [td-e2e-athlete-slots.md](../plans/td-e2e-athlete-slots.md),
 option B.
 
 - **The writer.** `createProfile` takes the cap as an option, defaulting to `MAX_HOUSEHOLD_ATHLETES`.
-  It throws on anything that is not a whole number of at least 1, so a bad value cannot silently
-  remove the quota. Both of its comparisons, `full` and the duplicate warning's `atCap`, read it.
+  It throws on anything that is not a whole number of at least 1, so `NaN`, `0` or `Infinity`
+  cannot silently remove the quota (patch `433` proves the check). Both of its comparisons, `full` and the duplicate warning's `atCap`, read it.
 - **The choice.** `householdAthleteCap()` in `lib/dal/session.ts`, the bypass predicate's one
   reader, chooses the cap, and `createAthlete` passes it.
 - **The pins.** `bypass-is-contained.test.ts` pins three things:

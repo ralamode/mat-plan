@@ -140,8 +140,9 @@ About 300 lines, plus the regenerated patches.
   - an aliased import of `householdAthleteCap` in another DAL file;
   - a literal `{ athleteCap: 100 }` in `profiles.ts`;
   - `E2E_HOUSEHOLD_ATHLETES` named in a component.
-- **`db:verify`'s raise, `atCap` and `NaN` cases.** Patches `431` and `432` turn them RED in CI's
-  `mutations` job, and the regenerated patches stay RED on their original lines.
+- **`db:verify`'s raise, `atCap` and `NaN` cases.** Patches `431` and `432` turn the raise and
+  `atCap` cases RED, and `433` (added in review: the validation deleted) turns the `NaN` case RED;
+  the regenerated patches stay RED on their original lines.
 - **The e2e suite**, unchanged; it simply has room.
 
 ## Alternatives considered

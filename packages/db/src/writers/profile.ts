@@ -357,8 +357,9 @@ export type CreateProfileResult =
  * really can both be Ada. Nothing here should be described as preventing duplicates; it warns about
  * them.
  *
- * This body runs only under `createProfile`'s lock. It is kept as its own function, byte-for-byte as
- * it was, so the mutation patches that target it still apply. ⚠️ So its inner comment on the
+ * This body runs only under `createProfile`'s lock. It is kept as its own function with its statement
+ * order preserved, and the mutation patches that target it are re-cut whenever its text changes (the
+ * e2e athlete-slots fix added `athleteCap`). ⚠️ So its inner comment on the
  * `excludeClientId` race ("real against a pooled Neon") is now history: the lock serializes a
  * same-key twin, which returns at step 1. The exclusion stays as defence in depth.
  */

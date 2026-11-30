@@ -174,7 +174,9 @@ goes false the day a scope lands. Do not read the named exceptions below as perm
      for retries (`docs/plans/td-e2e-athlete-slots.md`). It rides the containment above, adding no
      switch of its own. The same test pins that the cap is chosen only there, passed only by
      `createAthlete`, never as a literal, and that the e2e value is named in three files. The writer
-     refuses a cap that is not a whole number of at least 1, so a bad value cannot remove the quota.
+     refuses a cap that is not a whole number of at least 1, so `NaN`, `0` or `Infinity` cannot remove
+     the quota. ⚠️ It does not bound a LARGE whole number: the cap's one source is the session
+     module's choice, pinned above, which is where a too-large value would be caught.
 
 ## Sensitive data
 
