@@ -21,7 +21,7 @@ import { itemKeyOf } from './use-row';
  * "2 of 10", "Done ✓" when every row is logged, and **nothing when the workout has no rows to
  * count** (plan §4 "As built": `total` 0 never reads as done). The count is the rows' as they
  * show it, so it moves at the tap (`shownProgress`, PERF-3 1b); "Done ✓" and "Collapse" wait while
- * a ✓ or un-tick of the workout is saving (`saving`), and arrive when it settles. "1 not saved"
+ * a save that can change whether it is done is in flight (`saving`), and arrive when it settles. "1 not saved"
  * stays beside it while a row's save has failed, so a failure that scrolled out of sight is still
  * seen. On a look-ahead day, where nothing can be logged, the line says the workout's size instead
  * ("6 items", as v12).
@@ -59,8 +59,9 @@ export const WorkoutCard = memo(function WorkoutCard({
   notSaved: number;
   future: boolean;
   /**
-   * A row of it has a ✓ or un-tick in flight: the heading reads the count ("10 of 10"), and
-   * "Done ✓" and "Collapse" wait for the last save (PERF-3 1b, decided 1).
+   * A ✓ or un-tick in flight that can change whether it is done (a prescribed set): the heading
+   * reads the count ("10 of 10"), and "Done ✓" and "Collapse" wait for it (PERF-3 1b, decided 1;
+   * maintainer, 2026-11-30: an extra set's save never holds it). Computed by `shownProgress`.
    */
   saving?: boolean;
   /** A row of it has work not saved yet: "Collapse" is not offered (12c-iii §4). */

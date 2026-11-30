@@ -87,7 +87,11 @@ iPhone recording of production (2026-11-26) shows the same.
   `DayRow.extra` (decided 3)"_.
 - **"Done ✓" and Collapse wait for the last save.** While a row of the workout has a ✓ or un-✓ in
   flight, the heading reads the plain count ("10 of 10"); "Done ✓" and Collapse arrive when it
-  settles (an in-flight prop separate from `busy`).
+  settles (an in-flight prop separate from `busy`). _(maintainer, 2026-11-30): only a save that
+  can change done-ness holds it._ A ✓ or un-✓ of a prescribed set within its prescription; a bonus
+  or listed extra set and a removed item's row never hold it, and Collapse stays held for any write
+  through `busy`. Replaced: _"While a row of the workout has a ✓ or un-✓ in flight"_, which held it
+  for any of them.
 - **No new live region and no new sentence**: a ✓ still says one sentence at settle.
 
 ### PR 2 (2a, 2b): the write, inside the DAL rules
@@ -163,6 +167,8 @@ This is not option B's store. A new reader needs this plan amended.
 ### Decided (maintainer, 2026-11-29)
 
 1. **"Done ✓" and Collapse wait for the last save**; the numbers and the tint move at the tap.
+   _(maintainer, 2026-11-30): only a save that can change done-ness holds it_ (a prescribed set's
+   ✓ or un-✓; a bonus or extra set's save never does).
 2. **A second tap within ≈ 300 ms of the accepted one is ignored** (a named constant), and a tap
    after that is kept; `touch-action: manipulation` on the ✓, and `event.repeat` ignored.
 3. **The extra-set case is fixed now, not accepted:** `DayRow` gains `extra` (a set beyond the

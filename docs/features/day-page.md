@@ -248,7 +248,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     What is finished during a visit stays open, so nothing moves under a thumb; it opens by itself
     when it stops being finished, or turns busy (a backstop: **nothing is ever busy behind a
     line**, so a tap on the line always finds Collapse offered). **It is page state, stored nowhere.** Finished is every row logged
-    as the rows show it (`shownProgress`, invariant 26) and **no ✓ or un-tick of the workout saving**
+    as the rows show it (`shownProgress`, invariant 26) and **no save in flight that can change
+    whether it is done** (a prescribed set's ✓ or un-tick; maintainer, 2026-11-30: only a save that
+    can change done-ness holds it, so a bonus set, a listed extra or a removed item never does)
     (PERF-3 1b, decided 1: "Done ✓" and Collapse arrive when the last save settles; the count's
     width is reserved, `min-w-[4.5rem]`, so "10 of 10" between the tap and the settle never wraps
     the heading that "Done ✓" did not), none failed, on a day that can be logged, so a closed day, a future day and an archived athlete
@@ -304,7 +306,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     `total` with its un-tick, as the page drops it. **"Done ✓" and Collapse wait for the last save**
     (decided 1): `start` reports the ✓ or un-tick in flight in the tap's batch (`setRowPending` with
     its kind), so the heading never reads "Done ✓" for a commit while the save that made it done is
-    going; `saving` (a ✓ or un-tick, never a Change) is separate from `busy`. No new live region and
+    going; `saving` (computed in `shownProgress`'s loop: a ✓ or un-tick of a prescribed item's row
+    within its prescription, never a Change, an extra or added set, or a removed item's row;
+    maintainer, 2026-11-30) is separate from `busy`, which still holds Collapse for any write. No new live region and
     no new sentence. The server's answer still corrects everything when it lands.
     **The preview's fake** reads `prescribedSets` too (program-contract.md invariant 13): an
     un-ticked set past the prescription drops its row there as the real read does, so the preview's

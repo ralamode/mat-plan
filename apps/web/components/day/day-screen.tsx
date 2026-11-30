@@ -189,9 +189,6 @@ function DayBody({ plan, actions }: DayScreenProps) {
   // A write in flight, a Change typed and not saved, or an added set not ticked (12c-iii §4).
   const busyIn = (workoutKey: string) =>
     [...inFlight.keys(), ...busy].some((key) => rowIsIn(workoutKey, key));
-  // A ✓ or un-tick in flight: the heading reads the count, and "Done ✓" waits for it (PERF-3 1b).
-  const savingIn = (workoutKey: string) =>
-    [...inFlight].some(([key, write]) => write !== 'amend' && rowIsIn(workoutKey, key));
 
   return (
     <DayContext value={day}>
@@ -217,7 +214,8 @@ function DayBody({ plan, actions }: DayScreenProps) {
         {plan.workouts.map((workout, index) => {
           const key = workoutKeyOf(workout, index);
           // Numbers, not an object, so the memoised card re-renders only when they change.
-          const { done, total } = shownProgress(workout, key, shown);
+          // `saving`: a save that can change whether it is done; "Done ✓" waits for it (PERF-3 1b).
+          const { done, total, saving } = shownProgress(workout, key, shown, inFlight);
           return (
             <WorkoutCard
               key={key}
@@ -229,7 +227,7 @@ function DayBody({ plan, actions }: DayScreenProps) {
               done={done}
               total={total}
               notSaved={notSavedIn(key)}
-              saving={savingIn(key)}
+              saving={saving}
               busy={busyIn(key)}
             />
           );

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDayActions } from '@/app/design/program/fakes';
 
 import { DAY_COPY } from './day-copy';
-import { card, held, makeMount, openFolded, press, tick, workout } from './day-test-utils';
+import { card, held, isTick, makeMount, openFolded, press, tick, workout } from './day-test-utils';
 
 /**
  * PERF-3 1b: a workout's count follows its rows at the tap, and "Done ✓" and "Collapse" wait for
@@ -135,6 +135,53 @@ describe('a workout’s count follows its rows at the tap (PERF-3 1b)', () => {
     await gate.resolve();
     expect(headingText(EVENING)).toContain(DAY_COPY.doneMark);
     expect(collapse(EVENING)).toHaveProperty('disabled', false);
+  });
+
+  describe('only a save that can change whether it is done holds "Done ✓" (maintainer, 2026-11-30)', () => {
+    const MORNING = 'Morning habits';
+    const pushUps = () => card(MORNING, 'Push-ups');
+    const bonusTick = () =>
+      within(pushUps()).getByRole('button', {
+        name: DAY_COPY.logLabel(DAY_COPY.setLabel('Push-ups', 4)),
+      });
+    /** Every prescribed set of "Morning habits" ticked and saved, then a fourth Push-ups set added. */
+    async function doneWithABonusSet(hold: { gate: ReturnType<typeof held> | null }) {
+      hold.gate = null;
+      for (;;) {
+        const open = within(workout(MORNING))
+          .getAllByRole('button', { name: isTick })
+          .find((b) => b.getAttribute('aria-pressed') === 'false');
+        if (!open) break;
+        await press(open);
+      }
+      expect(headingText(MORNING)).toContain(DAY_COPY.doneMark);
+      await press(within(pushUps()).getByRole('button', { name: DAY_COPY.addSetTo('Push-ups') }));
+    }
+
+    it('a bonus set’s ✓ on a done workout keeps "Done ✓" while it saves', async () => {
+      const { hold } = mountHeld(todayTwoPrograms);
+      await doneWithABonusSet(hold);
+      const gate = (hold.gate = held());
+      await press(bonusTick());
+      expect(bonusTick().getAttribute('aria-pressed')).toBe('true');
+      expect(headingText(MORNING)).toContain(DAY_COPY.doneMark);
+      await gate.resolve();
+      expect(headingText(MORNING)).toContain(DAY_COPY.doneMark);
+    });
+
+    it('an un-tick of a listed extra set keeps "Done ✓" while it saves', async () => {
+      const { hold } = mountHeld(todayTwoPrograms);
+      await doneWithABonusSet(hold);
+      await press(bonusTick());
+      // Saved: the page now lists set 4 as an extra, logged row.
+      const gate = (hold.gate = held());
+      await press(bonusTick());
+      expect(bonusTick().getAttribute('aria-pressed')).toBe('false');
+      expect(headingText(MORNING)).toContain(DAY_COPY.doneMark);
+      await gate.resolve();
+      expect(headingText(MORNING)).toContain(DAY_COPY.doneMark);
+    });
+    // A prescribed set's ✓ still holds it: '"Done ✓" never shows while the last ✓ is saving' above.
   });
 
   it('a refused ✓ leaves the page’s count and "1 not saved"', async () => {

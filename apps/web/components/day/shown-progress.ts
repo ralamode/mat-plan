@@ -1,5 +1,6 @@
 import { MAX_SETS_PER_MOVEMENT, type DayWorkout } from '@mat-plan/shared';
 
+import type { RowWriteKind } from './row-values';
 import { rowKeyOf } from './use-row';
 
 /**
@@ -15,22 +16,33 @@ import { rowKeyOf } from './use-row';
  *   counts only while it reports logged, and then in `done` and `total` together, as the page will.
  * - **An extra set** (`set` above the item's `prescribedSets`) that the page lists as logged leaves
  *   `total` with its un-tick, as the page drops its row then.
+ *
+ * `saving`: a ✓ or un-tick in flight that can change whether the workout is done, so "Done ✓"
+ * waits for it (maintainer, 2026-11-30: only a save that can change done-ness holds it). That is
+ * a row of a prescribed item within its prescription: an extra or added set moves `done` and
+ * `total` together, and a removed item's rows count in neither, so their saves never hold it. A
+ * Change never does either (`amend`). Collapse is held for any write through `busy`, not this.
  */
 export function shownProgress(
   workout: DayWorkout,
   workoutKey: string,
   shown: ReadonlyMap<string, boolean>,
-): { done: number; total: number } {
+  inFlight: ReadonlyMap<string, RowWriteKind> = new Map(),
+): { done: number; total: number; saving: boolean } {
   let { done, total } = workout.progress;
+  let saving = false;
   for (const item of workout.items) {
     if (item.prescriptionPublicId === null) continue;
     const listed = new Set(item.rows.map((row) => row.set));
     for (const row of item.rows) {
-      const report = shown.get(rowKeyOf(workoutKey, item, row));
+      const key = rowKeyOf(workoutKey, item, row);
+      const extra = item.prescribedSets !== null && row.set > item.prescribedSets;
+      const write = inFlight.get(key);
+      if (!extra && write !== undefined && write !== 'amend') saving = true;
+      const report = shown.get(key);
       const was = row.logged !== null;
       if (report === undefined || report === was) continue;
       done += report ? 1 : -1;
-      const extra = item.prescribedSets !== null && row.set > item.prescribedSets;
       if (extra && was) total -= 1;
     }
     // Rows shown this visit beyond the page's: set numbers run 1..MAX_SETS_PER_MOVEMENT.
@@ -40,5 +52,5 @@ export function shownProgress(
       total += 1;
     }
   }
-  return { done, total };
+  return { done, total, saving };
 }

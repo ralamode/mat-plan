@@ -2,6 +2,7 @@ import type { DayItem, DayPlan, DayWorkout } from '@mat-plan/shared';
 import { todayTwoPrograms, yesterdayEditedAfterLogging } from '@mat-plan/shared/program/fixtures';
 import { describe, expect, it } from 'vitest';
 
+import type { RowWriteKind } from './row-values';
 import { shownProgress } from './shown-progress';
 import { rowKeyOf, workoutKeyOf } from './use-row';
 
@@ -16,9 +17,13 @@ function at(plan: DayPlan, workoutName: string) {
     return found;
   };
   const row = (name: string, set: number) => rowKeyOf(key, item(name), { set });
-  const count = (reports: Array<[string, boolean]>, of: DayWorkout = workout) =>
-    shownProgress(of, key, new Map(reports));
-  return { workout, key, item, row, count };
+  const count = (reports: Array<[string, boolean]>, of: DayWorkout = workout) => {
+    const { done, total } = shownProgress(of, key, new Map(reports));
+    return { done, total };
+  };
+  const saving = (writes: Array<[string, RowWriteKind]>) =>
+    shownProgress(workout, key, new Map(), new Map(writes)).saving;
+  return { workout, key, item, row, count, saving };
 }
 
 describe('shownProgress (PERF-3 1b)', () => {
@@ -87,5 +92,27 @@ describe('shownProgress (PERF-3 1b)', () => {
     expect(morning.count([[evening.row('Hamstring stretch', 1), true]])).toEqual(
       morning.workout.progress,
     );
+  });
+
+  describe('saving: only a save that can change whether it is done (maintainer, 2026-11-30)', () => {
+    it('a ✓ or un-tick of a prescribed set is saving; a Change is not', () => {
+      const { row, saving } = at(yesterdayEditedAfterLogging, 'Morning habits');
+      expect(saving([])).toBe(false);
+      expect(saving([[row('Push-ups', 2), 'tick']])).toBe(true);
+      expect(saving([[row('Push-ups', 1), 'untick']])).toBe(true);
+      expect(saving([[row('Push-ups', 2), 'amend']])).toBe(false);
+    });
+
+    it('an extra or added set, a removed item and another workout never are', () => {
+      const morning = at(yesterdayEditedAfterLogging, 'Morning habits');
+      expect(morning.item('Push-ups').prescribedSets).toBe(2);
+      expect(morning.saving([[morning.row('Push-ups', 3), 'untick']])).toBe(false); // listed extra
+      expect(morning.saving([[morning.row('Push-ups', 5), 'tick']])).toBe(false); // added
+      const heavy = at(yesterdayEditedAfterLogging, 'Heavy A');
+      expect(heavy.saving([[heavy.row('Pull-up', 1), 'untick']])).toBe(false); // removed item
+      const evening = at(todayTwoPrograms, 'Evening stretch');
+      const today = at(todayTwoPrograms, 'Morning habits');
+      expect(today.saving([[evening.row('Hamstring stretch', 1), 'tick']])).toBe(false);
+    });
   });
 });
