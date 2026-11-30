@@ -178,7 +178,10 @@ the row, never module-level; written only by a row's report and read only by `Se
 `shownProgress`; never read by a write, Clear or a notice; `refresh()` stays in every row action.
 This is not option B's store. A new reader needs this plan amended. _As built (2026-11-30, PR 3,
 after #845's review):_ the kept tap is also read by its row's `busy` (which `amend` and `press`
-check) and dropped by `fail`; it decides no write's numbers and never reloads the page.
+check), by `press` (which clears it or keeps one), and by `send(kept)`, whose comparison of `want`
+with what is stored decides whether a write is sent; `fail` drops it. A ref mirror (`keptNow`) is
+what `fail` and the sending effect read, so a cancel landing after the save's commit is never
+overridden. It decides no write's numbers and never reloads the page.
 
 ### Acceptance (each can fail)
 

@@ -401,6 +401,139 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
     expect(fireEvent.keyDown(tick(SPLITS()), { key: 'Enter' })).toBe(true);
   });
 
+  describe('🔴 a tap that cancels the kept one, landing between the save and the effect that sends it', () => {
+    // #845 review (RACE, RACE2): the save settles after an await, so effects flush in a later
+    // task; a click in that gap must cancel what the effect is about to send. Each test answers the
+    // write itself (no page-data change), so the first commit after the answer is the one where
+    // nothing is in flight any more, and the click is dispatched there, before the effects run.
+    function clickAt(el: HTMLElement) {
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+      Object.defineProperty(click, 'timeStamp', { value: taps.next() });
+      el.dispatchEvent(click);
+    }
+
+    it('RACE2: un-✓, ✓ kept, cancelled in the gap: no re-tick of the old load, the row ends un-ticked', async () => {
+      const logged = benchSet1(yesterdayHalfDone);
+      let land!: () => void;
+      const landed = new Promise<void>((resolve) => (land = resolve));
+      const out = { answered: false, clicked: false };
+      const control = mount(yesterdayHalfDone, {
+        wrap: () => ({
+          untickRow: async () => {
+            await landed;
+            out.answered = true;
+            return {
+              ok: true,
+              entryPublicId: logged.entryPublicId,
+              values: logged.values,
+              hiddenAt: '2026-11-30T12:00:00.000Z',
+            };
+          },
+        }),
+        onCommit: () => {
+          if (!out.answered || out.clicked) return;
+          out.clicked = true;
+          clickAt(benchTick());
+        },
+      });
+      openFolded();
+      await press(benchTick()); // un-✓, held
+      await press(benchTick()); // ✓ kept
+      await act(async () => land());
+      expect(out.clicked).toBe(true);
+      expect(control.actions.retickRow).not.toHaveBeenCalled();
+      expect(control.actions.logRow).not.toHaveBeenCalled();
+      expect(benchTick().getAttribute('aria-pressed')).toBe('false');
+      expect(benchTick().getAttribute('aria-busy')).toBeNull();
+    });
+
+    it('RACE: ✓, un-✓ kept, cancelled in the gap: no un-tick, the row ends logged', async () => {
+      let land!: () => void;
+      const landed = new Promise<void>((resolve) => (land = resolve));
+      const out = { answered: false, clicked: false };
+      const control = mount(todayTwoPrograms, {
+        wrap: () => ({
+          logRow: async (input) => {
+            await landed;
+            out.answered = true;
+            return { ok: true, entryPublicId: newId(), values: input.values };
+          },
+        }),
+        onCommit: () => {
+          if (!out.answered || out.clicked) return;
+          out.clicked = true;
+          clickAt(tick(SPLITS()));
+        },
+      });
+      await press(tick(SPLITS())); // ✓, held
+      await press(tick(SPLITS())); // un-✓ kept
+      await act(async () => land());
+      expect(out.clicked).toBe(true);
+      expect(control.actions.untickRow).not.toHaveBeenCalled();
+      expect(tick(SPLITS()).getAttribute('aria-pressed')).toBe('true');
+      expect(tick(SPLITS()).getAttribute('aria-busy')).toBeNull();
+    });
+  });
+
+  it('a kept tap’s own write that fails reads as an ordinary failure, not "Couldn’t confirm"', async () => {
+    // Pins `send`'s `keep(null)`: the tap it sends is no longer kept when that write is refused.
+    const gate = held();
+    mount(todayTwoPrograms, {
+      wrap: (a) => ({
+        logRow: (input) => gate.after(() => a.logRow(input)),
+        untickRow: async () => ({ ok: false, reason: ROW_REFUSAL.retry }),
+      }),
+    });
+    await press(tick(SPLITS()));
+    await press(tick(SPLITS()));
+    await gate.resolve();
+    expect(
+      within(SPLITS()).getByText(refusalCopy(ROW_REFUSAL.retry, 'untick').message),
+    ).toBeTruthy();
+    expect(within(SPLITS()).queryByText(DAY_COPY.notConfirmed)).toBeNull();
+  });
+
+  it('after a dropped tap’s refusal, the row’s next plain failure counts as "not saved"', async () => {
+    // Pins `fail`'s `keep(null)`: the dropped tap does not stay kept for the next refusal.
+    const gate = held();
+    let calls = 0;
+    mount(todayTwoPrograms, {
+      wrap: () => ({
+        logRow: () => {
+          calls += 1;
+          const refuse = () => Promise.reject(new Error('connection dropped'));
+          return calls === 1 ? gate.after<RowResult>(refuse) : refuse();
+        },
+      }),
+    });
+    await press(tick(SPLITS()));
+    await press(tick(SPLITS()));
+    await gate.resolve();
+    expect(within(SPLITS()).getByText(DAY_COPY.notConfirmed)).toBeTruthy();
+    expect(headingText(MORNING)).not.toContain(DAY_COPY.notSaved(1));
+    await press(tick(SPLITS()));
+    expect(within(SPLITS()).getByText(refusalCopy(ROW_REFUSAL.retry, 'tick').message)).toBeTruthy();
+    expect(headingText(MORNING)).toContain(DAY_COPY.notSaved(1));
+  });
+
+  it('a landed write’s sentence is not said once the next write has started, even if that one says nothing', async () => {
+    // Pins `start`'s `setToSay(null)`: the kept un-✓ meets `closed_day`, which shows the locked
+    // notice and says no sentence of its own, so without it "logged" would be said after the lock.
+    const gate = held();
+    mount(todayTwoPrograms, {
+      wrap: (a) => ({
+        logRow: (input) => gate.after(() => a.logRow(input)),
+        untickRow: async () => ({ ok: false, reason: ROW_REFUSAL.closed_day }),
+      }),
+    });
+    const watch = sentences();
+    await press(tick(SPLITS()));
+    await press(tick(SPLITS()));
+    await gate.resolve();
+    expect(screen.getByText(DAY_COPY.closed)).toBeTruthy();
+    expect(watch.stop()).toEqual([]);
+  });
+
   it('a double tap is ignored even when the save landed inside the window; a tap after it is sent', async () => {
     // "Always, as decided" (maintainer, 2026-11-30): a fast double tap never un-logs a set, even
     // on a save fast enough to land before the second tap.

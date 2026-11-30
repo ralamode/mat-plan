@@ -196,10 +196,13 @@ export function useRow(
   const [override, setOverride] = useState<Override | null>(null);
   const [attempt, setAttempt] = useState<{ clientId: string; values: RowValues } | null>(null);
   /**
-   * The tap kept during a ✓ or un-tick (PERF-3 PR 3). Read by this row only: what it shows, `busy`
-   * (which `amend` and `press` check), the effect that sends it, and `fail`, which drops it; never
-   * by a write's numbers, Clear or a notice. `keptNow` mirrors it for `fail`, which runs in the
-   * settling closure and must see a tap kept after its write was sent.
+   * The tap kept during a ✓ or un-tick (PERF-3 PR 3). This row's only, never Clear's or a notice's.
+   * Read by what the row shows, `busy` (which `amend` and `press` check), `press` (a tap clears it
+   * or keeps one), the effect that hands it to `send`, and `send(kept)`, whose comparison of `want`
+   * with what is stored decides WHETHER a write is sent (never its numbers, which `send` reads from
+   * the row); `fail` drops it. `keptNow` mirrors it, written only by `keep`, for the two readers that
+   * run outside a render: `fail`, in the settling closure, which must see a tap kept after its write
+   * was sent, and the effect, which must not send a tap cancelled after its render committed.
    */
   const [keptTap, setKeptTap] = useState<KeptTap | null>(null);
   const keptNow = useRef<KeptTap | null>(null);
@@ -655,7 +658,10 @@ export function useRow(
   useEffect(() => {
     if (pending) return;
     if (keptTap) {
-      void sendKeptTap(keptTap);
+      // 🔴 The kept tap as it is NOW (`keptNow`), not as this render committed it: a tap that
+      // cancels it can land between the save's commit and this effect, and the cancelled tap,
+      // a re-tick of the old load among them, must not be sent (#845 review, RACE2).
+      if (keptNow.current) void sendKeptTap(keptNow.current);
       return;
     }
     if (toSay === null || said.current === toSay) return;

@@ -368,9 +368,13 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     the row's own state. Neither is module-level or in the day context value (only the stable
     setters are); the shown state is written only by a row's report and read only by `SetItem`'s
     `allDone` and `shownProgress`. The kept tap is written by its row's `press`, `send` and `fail`
-    (which drops it; `keptNow` mirrors it for that settling closure) and read by what the row shows,
-    its `busy` (which `amend` and `press` check) and the effect that sends it; it never reloads the
-    page. Neither decides a write's numbers or is read by Clear or a notice, and `refresh()` stays
+    (which drops it), and read by what the row shows, its `busy` (which `amend` and `press` check),
+    `press` (a tap clears it or keeps one), the effect that hands it to `send`, and `send(kept)`,
+    whose comparison of `want` with what is stored decides **whether** a write is sent. `keptNow`
+    mirrors it for the two readers outside a render: `fail`'s settling closure, and the effect,
+    which reads the tap as it is now so a cancel landing between the save's commit and the effect
+    is never overridden (🔴 a re-tick of the old load, #845 review). It never reloads the page.
+    Neither decides a write's numbers or is read by Clear or a notice, and `refresh()` stays
     in every row action. It is not option B's store: a new reader needs the plan amended first.
 
 ## Recorded differences from the prototype (v12)
