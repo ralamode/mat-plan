@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
-import { ROW_REFUSAL, type DayPlan, type RowResult } from '@mat-plan/shared';
-import { todayTwoPrograms, yesterdayHalfDone } from '@mat-plan/shared/program/fixtures';
+import { newId, ROW_REFUSAL, type DayPlan, type RowResult } from '@mat-plan/shared';
+import {
+  todayTwoPrograms,
+  yesterdayEditedAfterLogging,
+  yesterdayHalfDone,
+} from '@mat-plan/shared/program/fixtures';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -19,7 +23,7 @@ import {
   tick,
   workout,
 } from './day-test-utils';
-import { unitSpoken } from './row-values';
+import { spokenValues, unitSpoken } from './row-values';
 
 /**
  * PERF-3 PR 3, the kept tap (plan `perf-3b-page-rerender.md` § PR 3; day-page.md invariants 11 and
@@ -61,7 +65,19 @@ const benchSet1 = (plan: DayPlan) =>
   plan.workouts.find((w) => w.name === HEAVY)!.items.find((i) => i.name === BENCH)!.rows[0]!
     .logged!;
 
-const SPLITS = () => card('Morning habits', 'Splits stretch');
+/** An un-tick's answer with no `hiddenAt` (optional in the contract): the ✓ cannot re-tick it. */
+function withoutToken(answer: RowResult): RowResult {
+  if (!answer.ok) return answer;
+  const bare = { ...answer };
+  delete bare.hiddenAt;
+  return bare;
+}
+
+const MORNING = 'Morning habits';
+const SPLITS = () => card(MORNING, 'Splits stretch');
+/** A workout's heading row: its name, the count (or "Done ✓"), "N not saved". */
+const headingText = (name: string) =>
+  workout(name).querySelector('h3')!.parentElement!.textContent ?? '';
 
 /** Every sentence the live region is given, in order (each is a new keyed node: `Announcer`). */
 function sentences() {
@@ -206,22 +222,133 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
     expect(benchTick().getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('a rejected first save with a tap kept: nothing more is sent, the row says so, and the page reloads', async () => {
+  it('a rejected first save with a tap kept: nothing more is sent, no reload, and the row offers Reload', async () => {
+    // Review P1-1: a dropped connection never reloads the page by itself (offline, a refresh becomes
+    // a browser navigation and every row's typing is lost). P2-1: the row already shows what the
+    // last tap asked for, so it neither counts as "not saved" nor says "try again".
     const gate = held();
     const control = mount(todayTwoPrograms, {
       wrap: () => ({
         logRow: () => gate.after<RowResult>(() => Promise.reject(new Error('connection dropped'))),
       }),
     });
+    const before = headingText(MORNING);
     await press(tick(SPLITS()));
     await press(tick(SPLITS()));
     await gate.resolve();
     expect(control.actions.logRow).toHaveBeenCalledTimes(1);
     expect(control.actions.untickRow).not.toHaveBeenCalled();
     expect(control.actions.retickRow).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
     expect(tick(SPLITS()).getAttribute('aria-pressed')).toBe('false');
-    expect(within(SPLITS()).getByText(refusalCopy(ROW_REFUSAL.retry, 'tick').message)).toBeTruthy();
+    expect(within(SPLITS()).getByText(DAY_COPY.notConfirmed)).toBeTruthy();
+    expect(within(SPLITS()).queryByText(refusalCopy(ROW_REFUSAL.retry, 'tick').message)).toBeNull();
+    expect(headingText(MORNING)).not.toContain(DAY_COPY.notSaved(1));
+    expect(headingText(MORNING)).toBe(before);
+    // Reload is the person's to press.
+    await act(async () => {
+      fireEvent.click(within(SPLITS()).getByRole('button', { name: DAY_COPY.reload }));
+    });
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('an un-tick that fails with a ✓ kept: the row stays logged, says it could not confirm, offers Reload', async () => {
+    const { control, hold } = mountHeld(yesterdayHalfDone);
+    openFolded();
+    const gate = (hold.gate = held());
+    hold.refuse = ROW_REFUSAL.own_hidden;
+    await press(benchTick());
+    await press(benchTick());
+    await gate.resolve();
+    expect(control.actions.untickRow).toHaveBeenCalledTimes(1);
+    expect(control.actions.retickRow).not.toHaveBeenCalled();
+    expect(control.actions.logRow).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+    expect(benchTick().getAttribute('aria-pressed')).toBe('true');
+    expect(within(bench()).getByText(DAY_COPY.notConfirmed)).toBeTruthy();
+    expect(within(bench()).getByRole('button', { name: DAY_COPY.reload })).toBeTruthy();
+    expect(headingText(HEAVY)).not.toContain(DAY_COPY.notSaved(1));
+  });
+
+  it('🔴 another phone logs the set while the un-tick saves: the kept ✓ sends nothing, never hiding that entry', async () => {
+    // Review P1-2: the kept tap is what the person asked the row to show, not a toggle.
+    const gate = held();
+    const e2 = structuredClone(yesterdayHalfDone);
+    const set1 = e2.workouts.find((w) => w.name === HEAVY)!.items.find((i) => i.name === BENCH)!
+      .rows[0]!;
+    set1.logged = { ...set1.logged!, entryPublicId: newId() };
+    const control = mount(yesterdayHalfDone, {
+      wrap: (a) => ({
+        untickRow: (input) =>
+          gate.after(async () => {
+            const answer = await a.untickRow(input);
+            // The other phone's ✓ reaches this page's data before the un-tick's answer does.
+            control.setPlan(e2);
+            return answer;
+          }),
+      }),
+    });
+    openFolded();
+    const watch = sentences();
+    await press(benchTick());
+    await press(benchTick());
+    await gate.resolve();
+    expect(control.actions.untickRow).toHaveBeenCalledTimes(1);
+    expect(control.actions.retickRow).not.toHaveBeenCalled();
+    expect(control.actions.logRow).not.toHaveBeenCalled();
+    expect(benchTick().getAttribute('aria-pressed')).toBe('true');
+    expect(benchTick().getAttribute('aria-busy')).toBeNull();
+    expect(watch.stop()).toEqual([DAY_COPY.announce.logged(SET_1)]);
+  });
+
+  it('🔴 H9 holds for the kept ✓ even when the un-tick answers with no token', async () => {
+    // Review P2-2: the guard reads what is stored, not what the kept tap shows. With no `hiddenAt`
+    // the ✓ cannot re-tick, so the load must be typed; never the prescription's 30 kg filled in.
+    const changed = structuredClone(yesterdayHalfDone);
+    const item = changed.workouts
+      .find((w) => w.name === HEAVY)!
+      .items.find((i) => i.name === BENCH)!;
+    item.unit = 'kg';
+    item.target = { ...item.target, quantities: [{ ...lb(30), unit: 'kg' }] };
+    const gate = held();
+    const control = mount(changed, {
+      wrap: (a) => ({
+        untickRow: (input) => gate.after(async () => withoutToken(await a.untickRow(input))),
+      }),
+    });
+    openFolded();
+    await press(benchTick());
+    await press(benchTick());
+    await gate.resolve();
+    expect(control.actions.logRow).not.toHaveBeenCalled();
+    expect(control.actions.retickRow).not.toHaveBeenCalled();
+    expect(
+      within(bench()).getByText(
+        DAY_COPY.retypeLoad(spokenValues({ quantities: [lb(27.5)] }), unitSpoken('kg')),
+      ),
+    ).toBeTruthy();
+  });
+
+  it('a landed write is still said when its kept tap sends nothing', async () => {
+    // Review P2-3: a removed item's set, un-ticked with no token, cannot be ticked back (no ids to
+    // log it anew), so the kept ✓ makes no write; the un-tick's own sentence is still said.
+    const gate = held();
+    mount(yesterdayEditedAfterLogging, {
+      wrap: (a) => ({
+        untickRow: (input) => gate.after(async () => withoutToken(await a.untickRow(input))),
+      }),
+    });
+    openFolded();
+    const pull = () =>
+      within(card(HEAVY, 'Pull-up')).getByRole('button', {
+        name: DAY_COPY.logLabel(DAY_COPY.setLabel('Pull-up', 1)),
+      });
+    const watch = sentences();
+    await press(pull());
+    await press(pull());
+    await gate.resolve();
+    expect(pull().getAttribute('aria-busy')).toBeNull();
+    expect(watch.stop()).toEqual([DAY_COPY.announce.unticked(DAY_COPY.setLabel('Pull-up', 1))]);
   });
 
   it('a first save refused for another reason drops the kept tap without a reload; closed_day too', async () => {

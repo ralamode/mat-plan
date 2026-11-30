@@ -161,14 +161,24 @@ iPhone recording of production (2026-11-26) shows the same.
   from the settle to an effect; (6) the e2e named "✓ in flight" does not hold its POST, so a
   sibling test in `day-page.spec.ts` holds the un-tick's POST, taps again and checks the reload;
   (7) #839's P2: the count's reserved width is `min-w-[10ch]`, which holds "600 of 600" (30 items
-  × 20 sets), not a two-digit bound.
+  × 20 sets), not a two-digit bound; (8) **"on `retry` the page reloads" is replaced** (#845's
+  review, P1-1): offline, Next 16 turns a failed `router.refresh()` into a browser navigation, so
+  the automatic reload put the browser's offline page over the screen and lost every row's typing.
+  A refused save that drops a kept tap now shows "Couldn't confirm this saved." (`retry`,
+  `own_hidden`) or its own refusal, with Reload for the person to press, and does not count as "not
+  saved" (P2-1); (9) the kept tap holds what the person asked for (`want`), not a toggle (P1-2):
+  when the save lands on a row that already shows it, because another phone wrote the same set,
+  nothing is sent. Replaced: _"on `retry` with a tap queued, the page reloads to show what is
+  stored"_.
 
 ### What PR 1 and PR 3 are not (a day-page invariant)
 
 The shown map and the queue are booleans and one slot per row, in React state inside `DayBody` or
 the row, never module-level; written only by a row's report and read only by `SetItem.allDone` and
 `shownProgress`; never read by a write, Clear or a notice; `refresh()` stays in every row action.
-This is not option B's store. A new reader needs this plan amended.
+This is not option B's store. A new reader needs this plan amended. _As built (2026-11-30, PR 3,
+after #845's review):_ the kept tap is also read by its row's `busy` (which `amend` and `press`
+check) and dropped by `fail`; it decides no write's numbers and never reloads the page.
 
 ### Acceptance (each can fail)
 

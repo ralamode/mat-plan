@@ -273,11 +273,18 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     once; the dashed border, `aria-busy` and "Saving…" hold; the number cells are text (logged, or
     the muted kept style); the kept tap counts as a write in flight for the leave warning, "Done ✓"
     and Collapse; and nothing is said until it is quiet, when one sentence names the final state (a
-    tap that only clears the kept one says nothing). **A refused save drops the kept tap** and the
-    row shows that refusal as before; after a `retry` the page reloads to show what is stored, since
-    the save may have landed; a `closed_day` already reloads. The recorded gap above is narrower for
-    it: a tap no longer waits on the phone's own save to be accepted, but a kept tap is still lost
-    if the screen goes before the save lands.
+    tap that only clears the kept one says nothing). **The kept tap is what the person asked the row
+    to show** (`want`), never a toggle: a row that already shows it when the save lands (another
+    phone's ✓ of the same set) sends nothing and says what it shows, so this phone never hides that
+    phone's entry. **A refused save drops the kept tap** (`fail`). The row then shows what the tap
+    asked for, so it does not count as "not saved" and never says "try again" (which would log
+    what was just undone): a `retry` or `own_hidden` says "Couldn't confirm this saved."
+    (`DAY_COPY.notConfirmed`), and every such refusal offers Reload. 🔴 **The page is never
+    reloaded for it by itself:** offline, Next turns a failed refresh into a browser navigation,
+    the browser's offline page replaces the screen and every row's typing is lost (review P1-1). A
+    `closed_day` reloads as it always has. The recorded gap above is narrower for it: a tap no
+    longer waits on the phone's own save to be accepted, but a kept tap is still lost if the screen
+    goes before the save lands.
 23. **The export control at the page's foot is the owner's** (FAM-1 export follow-up,
     [plan](../plans/fam-1-export-owner-only.md) PR B). `components/profiles/export-control.tsx`
     holds its three states for both surfaces (this page and a settings row): the link, the
@@ -360,9 +367,11 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     React state inside `SetItem` and `DayBody`; the kept tap (invariant 22) is one slot per row in
     the row's own state. Neither is module-level or in the day context value (only the stable
     setters are); the shown state is written only by a row's report and read only by `SetItem`'s
-    `allDone` and `shownProgress`, and the kept tap only by its own row's `press` and the effect
-    that sends it; neither is read by a write, Clear or a notice, and `refresh()` stays in every row
-    action. It is not option B's store: a new reader needs the plan amended first.
+    `allDone` and `shownProgress`. The kept tap is written by its row's `press`, `send` and `fail`
+    (which drops it; `keptNow` mirrors it for that settling closure) and read by what the row shows,
+    its `busy` (which `amend` and `press` check) and the effect that sends it; it never reloads the
+    page. Neither decides a write's numbers or is read by Clear or a notice, and `refresh()` stays
+    in every row action. It is not option B's store: a new reader needs the plan amended first.
 
 ## Recorded differences from the prototype (v12)
 
