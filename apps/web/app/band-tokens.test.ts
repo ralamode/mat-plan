@@ -6,14 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { PAGE_COLUMN_BOX_CLASS, WORKOUT_BAND_CLASS } from '../lib/constants';
 
-import {
-  AA_LARGE,
-  AA_NORMAL,
-  luminance,
-  over,
-  parseOklch,
-  ratioOf,
-} from './design/tokens/contrast';
+import { AA_NORMAL, luminance, over, parseOklch, ratioOf } from './design/tokens/contrast';
 import { blockOf } from './design/tokens/css-block';
 
 /**
@@ -51,17 +44,14 @@ describe.each([
   });
 
   // AA for normal text: the label and the name, then the count, the program, the description,
-  // "Superset A" and the rest line.
+  // "Superset A" and the rest line. `foreground` at 4.5 also covers the folded line's focus outline
+  // (3:1), and `ring` on the band is in `focus-ring.test.ts`'s grounds.
   it.each(['foreground', 'muted-foreground'] as const)('%s on the band is AA', (fg) => {
     expect(ratio(fg, 'band')).toBeGreaterThanOrEqual(AA_NORMAL);
   });
 
   it('"N not saved" is AA on its chip, which is the page colour', () => {
     expect(ratio('destructive', 'background')).toBeGreaterThanOrEqual(AA_NORMAL);
-  });
-
-  it('the folded line’s focus outline, foreground offset onto the band, is at least 3:1', () => {
-    expect(ratio('foreground', 'band')).toBeGreaterThanOrEqual(AA_LARGE);
   });
 
   it(`is a step ${theme === 'light' ? 'darker' : 'lighter'} than the page, at its pinned size`, () => {

@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import { CollapseButton, CollapsedLine } from './collapsed-line';
 import { DAY_COPY } from './day-copy';
 import { ItemCard } from './item-card';
+import { ON_BAND_SURFACE_CLASS } from './row-parts';
 import { useDay } from './day-context';
 import { useCollapse } from './use-collapse';
 import { itemKeyOf } from './use-row';
@@ -170,7 +171,7 @@ export const WorkoutCard = memo(function WorkoutCard({
                   <>
                     {progress ? <span aria-hidden="true"> · </span> : null}
                     {/* On a chip: `destructive` is 4.31:1 on the light band, 4.76:1 on the page. */}
-                    <span className="bg-background text-destructive rounded px-1">
+                    <span className={cn(ON_BAND_SURFACE_CLASS, 'text-destructive rounded px-1')}>
                       {DAY_COPY.notSaved(notSaved)}
                     </span>
                   </>

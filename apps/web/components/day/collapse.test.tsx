@@ -87,7 +87,9 @@ describe('arrival', () => {
       // computed name: jsdom's accname reads the button's text, not its label, from a heading.
       const heading = l.closest('h3')!;
       expect(heading.getAttribute('aria-label')).toBeNull();
-      expect([...heading.children]).toEqual([l]);
+      // Nodes, not elements: a stray text node beside the line would fail too.
+      expect(heading.childNodes).toHaveLength(1);
+      expect(heading.firstChild).toBe(l);
       // The body is hidden, never unmounted: nothing in it is reachable by role.
       expect(within(workout(w.name)).queryAllByRole('listitem')).toHaveLength(0);
       expect(document.getElementById(l.getAttribute('aria-controls')!)?.hidden).toBe(true);
@@ -106,7 +108,8 @@ describe('arrival', () => {
     // Folded, the heading is the line alone: the program is said once, by the line.
     const heading = line(w.name)!.closest('h3')!;
     expect(heading.getAttribute('aria-label')).toBeNull();
-    expect([...heading.children]).toEqual([line(w.name)]);
+    expect(heading.childNodes).toHaveLength(1);
+    expect(heading.firstChild).toBe(line(w.name));
     cleanup();
     const onePlan: DayPlan = { ...plan, programs: plan.programs.slice(0, 1) };
     show(onePlan);

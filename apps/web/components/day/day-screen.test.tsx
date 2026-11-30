@@ -41,7 +41,7 @@ import {
   workout,
   openFolded,
 } from './day-test-utils';
-import { LOGGED_CARD_CLASS, TINT_CLASS } from './row-parts';
+import { CARD_CLASS, LOGGED_CARD_CLASS, ON_BAND_SURFACE_CLASS, TINT_CLASS } from './row-parts';
 
 const { mount, show } = makeMount(createFakeDayActions);
 
@@ -107,18 +107,20 @@ describe('DayScreen: a section of the day page', () => {
     }
   });
 
+  /** A card's shape, whatever its surface: `CARD_CLASS` without the surface a logged card swaps out. */
+  const CARD_SHAPE = CARD_CLASS.split(' ').filter((c) => c !== ON_BAND_SURFACE_CLASS);
   it('item cards are the page colour on the band; a logged card is tinted instead', () => {
     show(yesterdayHalfDone);
     openFolded();
     const cards = screen
       .getAllByRole('listitem')
-      .filter((li) => li.classList.contains('rounded-xl'));
+      .filter((li) => CARD_SHAPE.every((c) => li.classList.contains(c)));
     const logged = cards.filter((li) => li.classList.contains(TINT_CLASS));
     const plain = cards.filter((li) => !li.classList.contains(TINT_CLASS));
     expect(logged.length).toBeGreaterThan(0);
     expect(plain.length).toBeGreaterThan(0);
-    for (const li of logged) expect(li.classList.contains('bg-background')).toBe(false);
-    for (const li of plain) expect(li.classList.contains('bg-background')).toBe(true);
+    for (const li of logged) expect(li.classList.contains(ON_BAND_SURFACE_CLASS)).toBe(false);
+    for (const li of plain) expect(li.classList.contains(ON_BAND_SURFACE_CLASS)).toBe(true);
   });
 });
 
@@ -444,7 +446,7 @@ describe('a ✓ that fails', () => {
     expect(field(vest).getAttribute('aria-invalid')).toBeNull();
     const notSaved = within(workout('Morning habits')).getByText(DAY_COPY.notSaved(1));
     // On a chip of the page's colour: `destructive` is under AA on the light band (band-tokens.test.ts).
-    expect(notSaved.classList.contains('bg-background')).toBe(true);
+    expect(notSaved.classList.contains(ON_BAND_SURFACE_CLASS)).toBe(true);
     expect(status()).toBe(DAY_COPY.announce.failed('Vest weight', failed));
 
     await press(tick(vest));

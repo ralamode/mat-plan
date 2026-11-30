@@ -45,7 +45,9 @@ import { useRow } from './use-row';
  * band in both themes, and the un-ticked ✓ and the fields, `bg-background` too, stay flush with it
  * (td-day-section-bands, Q3). A logged card's `TINT_CLASS` replaces it (`cn`, last wins).
  */
-export const CARD_CLASS = 'bg-background rounded-xl border p-3';
+/** The page's colour, where something sits on a workout's band: an item card, the "N not saved" chip. */
+export const ON_BAND_SURFACE_CLASS = 'bg-background';
+export const CARD_CLASS = `${ON_BAND_SURFACE_CLASS} rounded-xl border p-3`;
 export const LOGGED_CARD_CLASS = 'border-done';
 export const TINT_CLASS = 'bg-done-surface';
 export const secondaryText = (onTint: boolean) =>

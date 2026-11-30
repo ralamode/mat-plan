@@ -517,7 +517,7 @@ test.describe('Program order on real data', () => {
           program.workout,
         );
         // A two-program day: the heading names the program between the slot's label (if the
-        // copy has one) and the workout, in Chromium too.
+        // copy has one) and the workout, in a real browser (Playwright's name computation).
         await expect(
           regions.nth(index).getByRole('heading', { level: 3 }),
           `${when}: workout ${index + 1}'s heading`,
@@ -597,6 +597,12 @@ async function expectBand(page: Page, region: Locator, heading: Locator, collaps
   await page.setViewportSize(NARROW_VIEWPORT);
 }
 
+/**
+ * The slot label the fold journey's copy carries, so its heading's name proves the label in a real
+ * browser. No comma: the folded line's name pattern takes one comma-free label.
+ */
+const FOLD_SLOT_LABEL = 'Before practice';
+
 test.describe('A finished workout on real data', () => {
   test.use({ viewport: NARROW_VIEWPORT });
 
@@ -618,7 +624,12 @@ test.describe('A finished workout on real data', () => {
     await openPrograms(page);
     await createProgram(page, program);
     const programPage = new URL(page.url()).pathname;
-    await copyOntoEveryWeekday(page, { from: stretching.name, workout: daily.name, to: program });
+    await copyOntoEveryWeekday(page, {
+      from: stretching.name,
+      workout: daily.name,
+      to: program,
+      label: FOLD_SLOT_LABEL,
+    });
     await addAthlete(page, athlete, PROFILE_KIND.kid, added);
     // The add has landed on their day page before its URL is read, or Put on finds no such athlete.
     await expect(page.getByRole('heading', { name: athlete, level: 1 })).toBeVisible();
@@ -647,11 +658,10 @@ test.describe('A finished workout on real data', () => {
     );
 
     // 2b. The workout is a band (td-day-section-bands). Its heading is named by what it shows, in
-    // Chromium too: the copy's slot label, if any, then the name (one program, so no program).
+    // a real browser (Playwright's name computation): the copy's slot label, then the name, exactly
+    // (one program, so no program).
     const heading = region.getByRole('heading', { level: 3 });
-    await expect(heading).toHaveAccessibleName(
-      new RegExp(`^(?:.+, )?${escapeRegExp(daily.name)}$`),
-    );
+    await expect(heading).toHaveAccessibleName(`${FOLD_SLOT_LABEL}, ${daily.name}`);
     await expectBand(page, region, heading, collapse);
 
     // 3. Coming back (a reload): one line, the region still named for the workout, at 360px.
@@ -659,11 +669,13 @@ test.describe('A finished workout on real data', () => {
     const line = region.getByRole('heading').getByRole('button', { expanded: false });
     // Named "name, label, count" in a real browser too; and the folded body's ✓s are not reachable.
     // The slot's label (if the copy has one) sits between; the parts are joined by ", " exactly.
-    await expect(line).toHaveAccessibleName(
-      new RegExp(
-        `^${escapeRegExp(daily.name)}(, [^,]+)?, ${escapeRegExp(DAY_COPY.progress(rows, rows))}$`,
-      ),
+    const lineName = new RegExp(
+      `^${escapeRegExp(daily.name)}(, [^,]+)?, ${escapeRegExp(DAY_COPY.progress(rows, rows))}$`,
     );
+    await expect(line).toHaveAccessibleName(lineName);
+    // Folded, the heading is the line alone, so it is named as the line is: Playwright's name
+    // computation reads the button's label (jsdom's does not; collapse.test.tsx asserts structure).
+    await expect(region.getByRole('heading', { level: 3 })).toHaveAccessibleName(lineName);
     await expect(region.getByRole('button', { pressed: true })).toHaveCount(0);
     await openCollapsed(region, daily.name);
     await expectNoAxeViolations(page, 'a finished workout, opened, 360px');
