@@ -11,7 +11,8 @@ the day. The day nav now says the day itself. A small client island, `day-nav-li
 
 **The focus fix.** At a date bound the arrow pressed used to become a `disabled` button, and focus
 fell to the page body. It is now an `aria-disabled` button that holds focus, kept out of the Tab
-order, and the island moves focus to it after a turn an arrow press caused. A repeat press does
+order, and the island moves focus to it when the pressed link was replaced by it. Mid-range it
+moves nothing, so a Safari tap (which does not focus the link) adds no speech. A repeat press does
 nothing. This is the maintainer's pick (2026-11-30), changing #166's `disabled` choice.
 
 **Still owed.** The tech-debt entry stays open until the change is heard on a device (VoiceOver,

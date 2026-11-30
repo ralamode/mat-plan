@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Announcer } from '@/components/ui/announcer';
-import { isNowhere } from '@/lib/a11y/focus-handoff';
+import { CLAIM_TTL_MS, isNowhere } from '@/lib/a11y/focus-handoff';
 
 import { DAY_ARROW_ATTR, type DayArrowDirection } from './day-arrow';
 
@@ -41,10 +41,19 @@ export const DAY_ANNOUNCE_CLEAR_MS = 5_000;
  * renders on the server, and a discarded transition render must not speak.
  *
  * **The press, not focus, is what is recorded.** A `click` on an arrow link (Enter, a tap, a
- * VoiceOver double-tap, a switch) is recorded with its direction and consumed by the turn it causes.
- * It expires on any later `pointerdown`, or `focusin` on anything that is not a day arrow, the
- * expiry rule of `lib/a11y/focus-handoff.ts`: a late turn never pulls someone back from where they
- * went. Safari does not focus a tapped link, so a `focusin` record would miss the tap.
+ * VoiceOver double-tap, a switch) is recorded with its direction and ELEMENT, and consumed by the turn
+ * it causes. Safari does not focus a tapped link, so a `focusin` record would miss the tap.
+ *
+ * - 🔴 **Focus moves only when the pressed link is GONE** (`!isConnected`): replaced by the bound's
+ *   button. Mid-range the link is kept; a keyboard user's focus is still on it, and moving it for a
+ *   Safari tap (where focus is on `<body>` after every turn) would add a third utterance to every
+ *   page turn on an iPhone (#855 review, P1).
+ * - **Clicks Next's `Link` ignores are not recorded** (a modifier key, a non-primary button, another
+ *   target, a download): they turn another tab, not this one, and a record of one would be consumed
+ *   by a later Back or Forward.
+ * - **It expires** on any later `pointerdown`, on `focusin` anywhere that is not a day arrow, and
+ *   after `CLAIM_TTL_MS`: the expiry rules of `lib/a11y/focus-handoff.ts`, so a late turn never pulls
+ *   someone back from where they went.
  */
 export function DayNavLive({
   day,
@@ -60,7 +69,7 @@ export function DayNavLive({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const lastDay = useRef(day);
-  const pressed = useRef<DayArrowDirection | null>(null);
+  const pressed = useRef<{ direction: DayArrowDirection; link: Element; at: number } | null>(null);
   const clearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestTitle = useRef(title);
   const [said, setSaid] = useState<{ text: string; key: number }>({ text: '', key: 0 });
@@ -78,9 +87,20 @@ export function DayNavLive({
     const node = root.current;
     if (!node) return;
     const onClick = (e: MouseEvent) => {
-      const arrow = e.target instanceof Element ? e.target.closest(`a[${DAY_ARROW_ATTR}]`) : null;
-      const direction = arrow?.getAttribute(DAY_ARROW_ATTR);
-      if (direction === 'prev' || direction === 'next') pressed.current = direction;
+      const link = e.target instanceof Element ? e.target.closest(`a[${DAY_ARROW_ATTR}]`) : null;
+      const direction = link?.getAttribute(DAY_ARROW_ATTR);
+      if (!link || (direction !== 'prev' && direction !== 'next')) return;
+      // The clicks Next's `Link` leaves to the browser (`isModifiedEvent`): no turn in this tab.
+      const target = link.getAttribute('target');
+      const ignored =
+        e.button !== 0 ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey ||
+        (target !== null && target !== '_self') ||
+        link.hasAttribute('download');
+      pressed.current = ignored ? null : { direction, link, at: Date.now() };
     };
     const onPointerDown = () => {
       pressed.current = null;
@@ -112,10 +132,17 @@ export function DayNavLive({
     if (lastDay.current === day) return;
     lastDay.current = day;
 
-    const direction = pressed.current;
+    const press = pressed.current;
     pressed.current = null;
-    if (direction && isNowhere(document.activeElement, null)) {
-      const arrow = root.current?.querySelector<HTMLElement>(`[${DAY_ARROW_ATTR}="${direction}"]`);
+    if (
+      press &&
+      !press.link.isConnected &&
+      Date.now() - press.at <= CLAIM_TTL_MS &&
+      isNowhere(document.activeElement, null)
+    ) {
+      const arrow = root.current?.querySelector<HTMLElement>(
+        `[${DAY_ARROW_ATTR}="${press.direction}"]`,
+      );
       arrow?.focus({ preventScroll: true });
     }
 

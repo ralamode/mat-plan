@@ -26,6 +26,8 @@ import { addDays } from '@mat-plan/shared';
 
 import { DayNav, dayTitle } from './day-nav';
 import { DAY_ARROW_ATTR } from './day-arrow';
+import { CLAIM_TTL_MS } from '@/lib/a11y/focus-handoff';
+
 import { DAY_ANNOUNCE_CLEAR_MS, DAY_ANNOUNCE_DELAY_MS } from './day-nav-live';
 
 const TODAY = '2026-11-30';
@@ -162,6 +164,66 @@ describe('focus stays on the arrow pressed at a date bound', () => {
     arrow('prev').focus(); // another day arrow: the press is not expired, but focus is not lost
     rerender(nav(TODAY));
     expect(document.activeElement).toBe(arrow('prev'));
+  });
+
+  it('a Safari tap mid-range moves nothing: the link is kept, so focus is left where it is', () => {
+    // Kills: moving focus on every turn (#855 review, P1). Safari does not focus a tapped link, so
+    // focus is on <body> after the turn even though the pressed link still exists.
+    const { rerender } = render(nav(addDays(TODAY, -2)));
+    fireEvent.click(arrow('next'));
+    rerender(nav(addDays(TODAY, -1)));
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('a Safari tap INTO the bound still lands on the bound arrow', () => {
+    const { rerender } = render(nav(addDays(TODAY, -1)));
+    fireEvent.click(arrow('next'));
+    rerender(nav(TODAY));
+    expect(document.activeElement).toBe(arrow('next'));
+  });
+
+  it('a modified click is not recorded: it turns another tab, and a later turn here moves nothing', () => {
+    // Kills: recording the clicks Next's Link ignores (a Cmd-click's record consumed by Back).
+    const { rerender } = render(nav(addDays(TODAY, -1)));
+    fireEvent.click(arrow('next'), { metaKey: true });
+    rerender(nav(TODAY));
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('a press expires after the claim TTL', () => {
+    // Kills: a record with no lifetime.
+    const { rerender } = render(nav(addDays(TODAY, -1)));
+    press('next');
+    (document.activeElement as HTMLElement).blur();
+    advance(CLAIM_TTL_MS + 1);
+    rerender(nav(TODAY));
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('focus moving elsewhere cancels the move', () => {
+    // Kills: the `focusin` expiry doing nothing.
+    const outside = (day: string) => (
+      <div>
+        <button type="button">elsewhere</button>
+        {nav(day)}
+      </div>
+    );
+    const { rerender } = render(outside(addDays(TODAY, -1)));
+    press('next');
+    screen.getByText('elsewhere').focus();
+    (document.activeElement as HTMLElement).blur();
+    rerender(outside(TODAY));
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('a press is consumed by the turn it caused, not saved for a later one', () => {
+    // Kills: keeping the record after a turn.
+    const { rerender } = render(nav(addDays(TODAY, -2)));
+    press('next');
+    rerender(nav(addDays(TODAY, -1)));
+    (document.activeElement as HTMLElement).blur();
+    rerender(nav(TODAY));
+    expect(document.activeElement).toBe(document.body);
   });
 
   it('a strip turn moves nothing', () => {
