@@ -208,3 +208,9 @@ if a device exists), on a normal network and on Slow 3G. Record:
 | P12 | Correctness                       | Unit tests that pass on a broken implementation                                                                            | **accepted**              | Each test names the mutation it kills.                                         |
 | P13 | Scope, Correctness                | Reuse `isNowhere`; the same title needs a new key                                                                          | **accepted**              | Both in Design.                                                                |
 | N   | All                               | NITs: one constant name, `contents` root, `preventScroll`, the #166 attribution                                            | **accepted**              | Applied.                                                                       |
+
+### Built, 2026-11-30: one deviation
+
+- **`DAY_ARROW_ATTR` lives in a plain `day-arrow.ts`, not in the island.** Exported from the `'use
+client'` island, it reached the server `DayNav` as a client reference, and the arrows rendered with
+  no marker. jsdom passed; `e2e:local` caught it. `docs/lessons.md` → Next.js 16.

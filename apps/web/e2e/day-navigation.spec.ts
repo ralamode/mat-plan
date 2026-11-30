@@ -101,6 +101,21 @@ test('on no program, forward stops at today, the future renders today, and a mal
   const nav = dayNav(page);
   await expect(nav.getByRole('button', { name: /^Next day/ })).toBeDisabled();
 
+  // At a bound, focus stays on the arrow pressed, and the day is said (tech debt: "The route
+  // announcer sometimes says the athlete, not the day"; the same arrow, maintainer 2026-11-30). By
+  // keyboard: ‹ from Today reaches Yesterday, this profile's floor, so ‹ becomes the bound there.
+  await nav.getByRole('link', { name: /^Previous day/ }).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForURL((u) => u.searchParams.has('d'));
+  await expect(nav.getByRole('button', { name: /^Previous day/ })).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: /^Yesterday · / })).toBeAttached();
+  // …and back: › reaches Today, where › is the bound on no program.
+  await nav.getByRole('link', { name: /^Next day/ }).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForURL((u) => !u.searchParams.has('d'));
+  await expect(nav.getByRole('button', { name: /^Next day/ })).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: /^Today · / })).toBeAttached();
+
   for (const bad of [
     `?d=${isoDaysAgo(-1)}`,
     `?d=${isoDaysAgo(-5)}`,

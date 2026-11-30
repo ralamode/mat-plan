@@ -34,7 +34,8 @@ type Claim = { targetId: string; trigger: HTMLElement | null; until: number };
 const claims = new Map<string, Claim>();
 let listening = false;
 
-function isNowhere(active: Element | null, trigger: HTMLElement | null): boolean {
+/** Focus is "nowhere" (see above). Also used by `day-nav-live.tsx`'s bound-focus fix. */
+export function isNowhere(active: Element | null, trigger: HTMLElement | null): boolean {
   return (
     active === null ||
     active === document.body ||
