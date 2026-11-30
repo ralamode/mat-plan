@@ -36,6 +36,9 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/rate-limit')>()),
   checkMutationLimit: vi.fn(async () => ({ allowed: true, reason: 'ok' })),
 }));
+// The matrices require this mock (their wiring row names it). Since PERF-3 2a no action here calls
+// it: each row write's DAL checks the athlete (`lib/dal/day/row-scope.ts`), and the rows below pin
+// that the action never pre-reads one.
 vi.mock('@/lib/dal/profiles', () => ({
   getProfileByPublicId: vi.fn(async () => ({ id: PROFILE_ID })),
 }));
@@ -111,6 +114,7 @@ const orderInput = () => ({
   programPublicIds: [PROGRAM_B, PROGRAM_A],
 });
 const ORDER_NOT_FOUND = { ok: false, reason: PROGRAM_REFUSAL.not_found } as const;
+const ROW_NOT_FOUND = { ok: false, reason: ROW_REFUSAL.not_found } as const;
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -128,8 +132,16 @@ beforeEach(() => vi.clearAllMocks());
 
 /**
  * 🔴 **The boundary matrices** (AGENTS.md → Backend / API PR rules): unauthenticated, rate-limited
- * under the ROW limit (each binding declares it, compared by identity), and another household's
- * athlete, answered byte for byte as the unauthenticated refusal, with nothing written.
+ * under the ROW limit (each binding declares it, compared by identity), and a household scope miss,
+ * answered byte for byte as the unauthenticated refusal, with nothing refreshed.
+ *
+ * ⚠️ **All five are household-addressed since PERF-3 2a** (`row-actions.registry.ts`). The four row
+ * writes were profile-addressed, and the matrix's wrong-household rows mocked
+ * `getProfileByPublicId` to `null`; the action no longer calls it, so those rows moved: the
+ * household matrix drives each row write's DAL to `not_found` (its `scopeMiss`), the foreign-athlete
+ * row below hands each one another household's athlete id, and the refusal itself (no writer call,
+ * the miss reported) is proved in `lib/dal/day/day.test.ts`, `row-scope.test.ts` and
+ * `row-actions.statements.test.ts`.
  */
 describeActionMatrices({
   testFile: import.meta.url,
@@ -137,10 +149,30 @@ describeActionMatrices({
   profileId: PROFILE_ID,
   principal: PRINCIPAL,
   bindings: {
-    logRowAction: { fn: logRowAction, writers: [logDayRow], limit: ROW_WRITE_RATE_LIMIT },
-    untickRowAction: { fn: untickRowAction, writers: [untickDayRow], limit: ROW_WRITE_RATE_LIMIT },
-    retickRowAction: { fn: retickRowAction, writers: [retickDayRow], limit: ROW_WRITE_RATE_LIMIT },
-    amendRowAction: { fn: amendRowAction, writers: [amendDayRow], limit: ROW_WRITE_RATE_LIMIT },
+    logRowAction: {
+      fn: logRowAction,
+      writers: [logDayRow],
+      limit: ROW_WRITE_RATE_LIMIT,
+      scopeMiss: () => vi.mocked(logDayRow).mockResolvedValueOnce(ROW_NOT_FOUND),
+    },
+    untickRowAction: {
+      fn: untickRowAction,
+      writers: [untickDayRow],
+      limit: ROW_WRITE_RATE_LIMIT,
+      scopeMiss: () => vi.mocked(untickDayRow).mockResolvedValueOnce(ROW_NOT_FOUND),
+    },
+    retickRowAction: {
+      fn: retickRowAction,
+      writers: [retickDayRow],
+      limit: ROW_WRITE_RATE_LIMIT,
+      scopeMiss: () => vi.mocked(retickDayRow).mockResolvedValueOnce(ROW_NOT_FOUND),
+    },
+    amendRowAction: {
+      fn: amendRowAction,
+      writers: [amendDayRow],
+      limit: ROW_WRITE_RATE_LIMIT,
+      scopeMiss: () => vi.mocked(amendDayRow).mockResolvedValueOnce(ROW_NOT_FOUND),
+    },
     // Household-addressed, under the DEFAULT limiter (no `limit`): a reorder is not a row write.
     reorderProgramsAction: {
       fn: reorderProgramsAction,
@@ -194,17 +226,35 @@ describe('the row actions (FAM-1 12b)', () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
+  /**
+   * 🔴 **Another household's athlete id** (`write-path.md` invariant 13). Moved at PERF-3 2a from
+   * "`getProfileByPublicId` answers `null`", which the action no longer calls. What this layer
+   * proves is the pass-through: no athlete is read here, the id reaches the DAL unchanged, and the
+   * DAL's `not_found` leaves with the no-session refusal's bytes, nothing refreshed. That the DAL
+   * refuses it without calling lane E's writer, and reports the miss, is `lib/dal/day/day.test.ts`
+   * and `row-actions.statements.test.ts`; the predicate against two real households is
+   * `db:verify`'s.
+   */
   it.each([
-    ['✓', () => logRowAction(writeInput())],
-    ['un-✓', () => untickRowAction(untickInput())],
-    ['re-✓', () => retickRowAction(retickInput())],
-    ['Change', () => amendRowAction(amendInput())],
-  ])(
-    '%s for an athlete outside the household is not_found, nothing is written or refreshed',
-    async (_label, call) => {
-      vi.mocked(getProfileByPublicId).mockResolvedValueOnce(null);
-      expect(await call()).toEqual({ ok: false, reason: ROW_REFUSAL.not_found });
-      for (const dal of DAL) expect(dal).not.toHaveBeenCalled();
+    ['✓', logRowAction, logDayRow, writeInput],
+    ['un-✓', untickRowAction, untickDayRow, untickInput],
+    ['re-✓', retickRowAction, retickDayRow, retickInput],
+    ['Change', amendRowAction, amendDayRow, amendInput],
+  ] as const)(
+    '🔴 %s for another household’s athlete: the DAL’s not_found passes through with no-session bytes, nothing refreshed',
+    async (_label, action, dal, input) => {
+      const FOREIGN_ATHLETE = '019826b4-0000-7000-8000-0000000000f1';
+      vi.mocked(dal).mockResolvedValueOnce(ROW_NOT_FOUND);
+      const foreign = await action({ ...input(), profilePublicId: FOREIGN_ATHLETE } as never);
+      expect(vi.mocked(dal).mock.calls[0]![0]).toEqual({
+        ...input(),
+        profilePublicId: FOREIGN_ATHLETE,
+      });
+      expect(getProfileByPublicId).not.toHaveBeenCalled();
+      vi.mocked(sessionUserOrNull).mockResolvedValueOnce(null);
+      const noSession = await action(input() as never);
+      expect(foreign).toEqual(noSession);
+      expect(JSON.stringify(foreign)).toBe(JSON.stringify(noSession));
       expect(refresh).not.toHaveBeenCalled();
       expect(revalidatePath).not.toHaveBeenCalled();
     },
@@ -236,6 +286,8 @@ describe('the row actions (FAM-1 12b)', () => {
     expect(vi.mocked(untickDayRow).mock.calls[0]).toEqual([untickInput(), TODAY]);
     expect(vi.mocked(retickDayRow).mock.calls[0]).toEqual([retickInput(), TODAY]);
     expect(vi.mocked(amendDayRow).mock.calls[0]).toEqual([amendInput(), TODAY]);
+    // PERF-3 2a: the athlete is the DAL's to check, inside the one scope it resolves.
+    expect(getProfileByPublicId).not.toHaveBeenCalled();
   });
 
   it('a success answers field by field and refreshes the page, never revalidatePath (PERF-3)', async () => {

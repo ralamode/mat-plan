@@ -758,6 +758,20 @@ HEAD)"` before opening a PR — the bare form takes a different path and may pas
 
 ## Next.js 16
 
+- **React's `cache()` does not share inside a Server Action, though four DAL docblocks (`session.ts`,
+  `household.ts`, `profiles.ts`, `catalog.ts`) and a comment in `profile-actions.ts` said it did.** → `cache()` keeps its entries on the render that is running. Outside one, React calls the
+  function straight through: `getCacheForType` finds no request and returns a new `Map` each call
+  (next@16.4.6, `compiled/react-server-dom-webpack/cjs/react-server-dom-webpack-server.node.production.js:727`,
+  `resolveRequest()`). An action's body runs before any render, so every `cache()`d DAL read it
+  makes is a fresh query: a ✓ that called `getProfileByPublicId` and then a DAL write paid for
+  Clerk's `auth()` three times and the membership lookup twice (PERF-3 2a,
+  `row-actions.statements.test.ts`). The same holds in a Route Handler. Found 2026-11-29 by the
+  PERF-3 panel. **Fix:** resolve the scope once per action, in the one DAL call it makes (the row
+  writes' `lib/dal/day/row-scope.ts`); the actions that still resolve twice are a `tech-debt.md`
+  row. **Diagnose:** count the calls, not the docblock: run the action over
+  `lib/dal/recording-db.ts` with `auth` from `@clerk/nextjs/server` mocked as a counter. Vitest's
+  `cache()` is the client build's pass-through, which behaves as an action does.
+
 - **One Back press does nothing after a sheet closes, but only when a Server Action ran while it was
   open.** → Next's router rewrites the current history entry after the action's revalidation with
   `preserveCustomHistoryState: false` (next@16.4.5 `app-router-state.js:438`, `app-router.js:96`), so

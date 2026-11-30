@@ -35,7 +35,7 @@ vi.mock('@/lib/active-timezone', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/active-timezone')>()),
   getActiveLocalDay: vi.fn(async () => TODAY),
 }));
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), refresh: vi.fn() }));
 // Throws like Next's, so a redirect misplaced inside a try cannot pass silently.
 vi.mock('next/navigation', () => ({
   redirect: vi.fn(() => {

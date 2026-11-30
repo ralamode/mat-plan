@@ -23,7 +23,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * The rest of the file is the per-action behaviour those matrices cannot express: which bodies zod
  * refuses, what a success returns, and which paths are revalidated.
  */
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), refresh: vi.fn() }));
 // Throws like Next's, so a redirect misplaced inside a try cannot pass silently.
 vi.mock('next/navigation', () => ({
   redirect: vi.fn(() => {

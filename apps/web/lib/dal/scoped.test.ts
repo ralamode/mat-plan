@@ -1,4 +1,4 @@
-import { globSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -125,11 +125,22 @@ const declarationsOf = (file: string): Decl[] => declarationsIn(DAL_DIR, file);
 const REACHES_DB = /(?<![\w$.])db\s*\.|\(\s*db\s*[,)]/;
 
 /**
- * Does it carry a household scope? Either it resolves one itself (`await getHouseholdScope()`, the
- * `lib/dal` rule — invariant 2: nothing above this layer holds a scope) or it is handed one as a
+ * **The household resolvers, a COPY of `packages/db/src/scope.test.ts` → `SCOPE_RESOLVERS`** (the
+ * list guard 5 keeps out of every layer above this one). A copy because importing a test file
+ * registers its tests a second time; the assertion below fails if the two differ, so a resolver
+ * added there is recognised here in the same PR.
+ */
+const SCOPE_RESOLVERS = ['getHouseholdScope', 'rowScope'] as const;
+
+/**
+ * Does it carry a household scope? Either it resolves one itself (`await getHouseholdScope()`, or
+ * another resolver in `SCOPE_RESOLVERS`, such as the row writes' `await rowScope(id)`: the `lib/dal`
+ * rule, invariant 2: nothing above this layer holds a scope) or it is handed one as a
  * `HouseholdScope` by a caller in this layer that did.
  */
-const CARRIES_SCOPE = /await\s+getHouseholdScope\(\)|\bHouseholdScope\b/;
+const CARRIES_SCOPE = new RegExp(
+  `await\\s+(?:${SCOPE_RESOLVERS.join('|')})\\(|\\bHouseholdScope\\b`,
+);
 
 /**
  * **Exception list 1 — three entries, all in `catalog.ts`: two reference reads and one write.** This
@@ -176,6 +187,25 @@ describe('every lib/dal path to the database carries a household scope (TEN-1 1d
     // If either regex silently stopped matching, the assertions below would pass by finding nothing.
     expect(reachingDb.map((d) => d.id)).toContain('profiles.ts#getProfileByPublicId');
     expect(unscoped.map((d) => d.id)).toContain('catalog.ts#getActivityTypeByKey');
+  });
+
+  it('sees a row write scoped by rowScope (PERF-3 2a): it reaches db and carries a scope', () => {
+    // `logDayRow` names no `HouseholdScope` and never calls `getHouseholdScope()`: its scope is
+    // `await rowScope(…)`'s. Without that alternative in CARRIES_SCOPE it would be in `unscoped`.
+    const ids = (ds: Decl[]) => ds.map((d) => d.id);
+    expect(ids(reachingDb)).toContain('day/day.ts#logDayRow');
+    expect(ids(unscoped)).not.toContain('day/day.ts#logDayRow');
+  });
+
+  it('its resolver list is the one guard 5 keeps above lib/dal (scope.test.ts → SCOPE_RESOLVERS)', () => {
+    const scopeTest = readFileSync(
+      join(DAL_DIR, '../../../../packages/db/src/scope.test.ts'),
+      'utf8',
+    );
+    const there = scopeTest.match(/export const SCOPE_RESOLVERS = \[([^\]]*)\]/)?.[1];
+    expect(there, 'SCOPE_RESOLVERS in packages/db/src/scope.test.ts').toBeDefined();
+    const names = [...there!.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    expect(names).toEqual([...SCOPE_RESOLVERS]);
   });
 
   it('no unallowlisted declaration reaches `db` without one', () => {

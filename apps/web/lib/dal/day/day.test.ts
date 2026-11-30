@@ -24,6 +24,9 @@ vi.mock('../catalog', () => ({ getActivityTypeIdByKey: vi.fn(async () => ACTIVIT
 vi.mock('../profiles', () => ({ listProfiles: vi.fn(async () => ATHLETES) }));
 // Which id missed is `report-miss.test.ts`'s; here, only WHEN the DAL asks, and with which ids.
 vi.mock('./report-miss', () => ({ reportRowMiss: vi.fn(async () => {}) }));
+// A row write's one scope resolve and its athlete read are `row-scope.test.ts`'s (PERF-3 2a); here,
+// what the DAL does with the answer.
+vi.mock('./row-scope', () => ({ rowScope: vi.fn() }));
 vi.mock('@mat-plan/db', () => ({
   resolveDayPlan: vi.fn(async () => RESOLVED),
   logRow: vi.fn(async () => LOGGED),
@@ -40,6 +43,7 @@ import { getHouseholdScope } from '../household';
 import { DbWriteError } from '../quiet-db-errors';
 import { amendDayRow, getDayPlan, logDayRow, retickDayRow, untickDayRow } from './day';
 import { reportRowMiss } from './report-miss';
+import { rowScope } from './row-scope';
 
 /**
  * The day DAL (FAM-1 steps 12b and 12d). Lane E's resolver and writers are mocked: what they decide (the
@@ -91,6 +95,7 @@ const amend = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getHouseholdScope).mockResolvedValue(SCOPE);
+  vi.mocked(rowScope).mockResolvedValue(SCOPE);
   library.entries = CATALOG_MOVEMENTS;
 });
 
@@ -167,6 +172,16 @@ describe('the row writes (FAM-1 12b; Change, 12d)', () => {
 
     expect(await amendDayRow(amend, TODAY)).toEqual(LOGGED);
     expect(amendRow).toHaveBeenCalledWith(db, { scope: SCOPE, today: TODAY, input: amend });
+
+    // PERF-3 2a: each write resolves the household once, through `rowScope`, for the athlete its
+    // input names, and never a second time.
+    expect(vi.mocked(rowScope).mock.calls).toEqual([
+      [PROFILE_ID],
+      [PROFILE_ID],
+      [PROFILE_ID],
+      [PROFILE_ID],
+    ]);
+    expect(getHouseholdScope).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -206,8 +221,15 @@ describe('the row writes (FAM-1 12b; Change, 12d)', () => {
     expect(reportRowMiss).not.toHaveBeenCalled();
   });
 
-  it('no household is not_found, and no writer runs', async () => {
-    vi.mocked(getHouseholdScope).mockResolvedValue(null);
+  /**
+   * 🔴 **The wrong-owner refusal of the four row writes lives here since PERF-3 2a**, moved from the
+   * action's `getProfileByPublicId` returning `null` (`row-actions.test.ts`). `rowScope` answers
+   * `null` for an athlete outside the household and for no household alike (`row-scope.test.ts`
+   * proves both, and the report); the answer is the same `not_found`, and lane E's writer never
+   * runs, so an unknown athlete still means no writer call.
+   */
+  it('an athlete outside the household, or no household: not_found, and no writer runs', async () => {
+    vi.mocked(rowScope).mockResolvedValue(null);
     const notFound = { ok: false, reason: ROW_REFUSAL.not_found };
     expect(await logDayRow(write, TODAY)).toEqual(notFound);
     expect(await untickDayRow(untick, TODAY)).toEqual(notFound);
@@ -217,6 +239,9 @@ describe('the row writes (FAM-1 12b; Change, 12d)', () => {
     expect(untickRow).not.toHaveBeenCalled();
     expect(retickRow).not.toHaveBeenCalled();
     expect(amendRow).not.toHaveBeenCalled();
+    // The athlete's miss is `rowScope`'s report; the ✓'s id-by-id report is never asked for.
+    expect(reportRowMiss).not.toHaveBeenCalled();
+    expect(getActivityTypeIdByKey).not.toHaveBeenCalled();
   });
 
   it('a thrown database error leaves without the logged numbers', async () => {

@@ -103,7 +103,16 @@ iPhone recording of production (2026-11-26) shows the same.
   report moves to the DAL's `not_found` path for all four writes. The tests that move are named in
   the PR (`row-actions.test.ts`, the action matrix's four actions become household-addressed as
   `reorderProgramsAction` is, `day.test.ts`). Every refusal's bytes are unchanged, and an unknown
-  athlete still means no writer call.
+  athlete still means no writer call. _As built (2026-11-30, 2a):_ the helper is `rowScope` in
+  `lib/dal/day/row-scope.ts` (the scope, then the athlete in it by `isLiveProfile`, selecting
+  `public_id` only; a miss reports `resolve_profile` there). Recorded per write, by
+  `row-actions.statements.test.ts` over the recording pool with lane E's writers stubbed: Clerk
+  `auth()` 3 → 2, membership lookups 2 → 1, statements before the writer 3 → 2 (a ✓: 4 → 3, its
+  activity type). The `auth()` left is `enterMutation`'s. Ten other actions resolve two to four
+  times, not the 12 estimated (`tech-debt.md`); `catalog.ts`'s docblock and a comment in
+  `app/p/profile-actions.ts` were corrected with the three. `rowScope` returns a scope, so it is a
+  household resolver: its review added it to `scope.test.ts` → `SCOPE_RESOLVERS`, the list guard 5
+  keeps above `lib/dal` and `scoped.test.ts` reads as a resolved scope.
 - **2b.** The athlete and the activity type, read together before the transaction and after the
   limiter. Nothing inside the transaction is reordered; the session → limiter → parse order stays.
 - **Honest size:** locally 2a + 2b remove ≈ 3 of ≈ 20 round trips (≈ 15 ms of 149). The production

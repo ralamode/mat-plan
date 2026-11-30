@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { TRANSPORT_REFUSALS } from '@mat-plan/shared';
 
-import { revalidatePath } from 'next/cache';
+import { refresh, revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -45,12 +45,12 @@ import { code, exportedActionNames, USE_SERVER_RE, WEB_DIR } from './source-scan
  *
  * ## What the calling test file must provide
  *
- * `vi.mock` for the five boundaries this suite drives, because a refusal is only reachable through
+ * `vi.mock` for the six boundaries this suite drives, because a refusal is only reachable through
  * them (the first `it` below fails by name if one is not a mock):
  *
  * | Module                | What the suite needs from the mock                                   |
  * | --------------------- | -------------------------------------------------------------------- |
- * | `next/cache`          | `revalidatePath`                                                     |
+ * | `next/cache`          | `revalidatePath` and `refresh` (the row writes' router refresh)       |
  * | `next/navigation`     | `redirect` that THROWS, as Next's does, plus `RedirectType`          |
  * | `@/lib/dal/session`   | `sessionUserOrNull` answering `{ userId: principal }` by default     |
  * | `@/lib/rate-limit`    | a PARTIAL mock: the real module with `checkMutationLimit` replaced    |
@@ -366,12 +366,16 @@ export function describeMatrixRows<R extends ActionRegistry>(
        * under vitest, and a real session read needs Clerk. An unmocked one would make every row
        * below fail for a reason that says nothing, so it is named here first.
        */
-      it('the calling test file mocks the five boundaries the matrices drive', () => {
+      it('the calling test file mocks the six boundaries the matrices drive', () => {
+        // `refresh` since PERF-3 2a's review: the day page's row writes refresh the page with it
+        // (PERF-3 step 1) instead of `revalidatePath`, so a refusal that refreshed was invisible to
+        // every "nothing revalidated" row below until it was asserted too.
         const boundaries = {
           sessionUserOrNull,
           checkMutationLimit,
           getProfileByPublicId,
           revalidatePath,
+          refresh,
           redirect,
         };
         for (const [name, fn] of Object.entries(boundaries)) {
@@ -462,6 +466,7 @@ export function describeMatrixRows<R extends ActionRegistry>(
           expect(getProfileByPublicId).not.toHaveBeenCalled();
           for (const write of ALL_WRITERS) expect(write).not.toHaveBeenCalled();
           expect(revalidatePath).not.toHaveBeenCalled();
+          expect(refresh).not.toHaveBeenCalled();
         },
       );
     });
@@ -491,6 +496,7 @@ export function describeMatrixRows<R extends ActionRegistry>(
           expect(getProfileByPublicId).not.toHaveBeenCalled();
           for (const write of ALL_WRITERS) expect(write).not.toHaveBeenCalled();
           expect(revalidatePath).not.toHaveBeenCalled();
+          expect(refresh).not.toHaveBeenCalled();
         },
       );
 
@@ -564,8 +570,9 @@ export function describeMatrixRows<R extends ActionRegistry>(
           expect(sessionUserOrNull).toHaveBeenCalled();
           expect(getProfileByPublicId).toHaveBeenCalledWith(profileId);
           for (const write of ALL_WRITERS) expect(write).not.toHaveBeenCalled();
-          // No revalidate: a refusal must not even confirm which path exists.
+          // No revalidate and no refresh: a refusal must not even confirm which path exists.
           expect(revalidatePath).not.toHaveBeenCalled();
+          expect(refresh).not.toHaveBeenCalled();
           vi.mocked(getProfileByPublicId).mockReset();
         },
       );
@@ -634,11 +641,12 @@ export function describeMatrixRows<R extends ActionRegistry>(
           const res = await action(validBody[name]!());
 
           expect(res).toEqual(notFound);
-          // 🔴 Nothing navigated and nothing was revalidated — a refusal that redirected would put
-          // the caller on a page they have no business seeing, and one that revalidated would churn
-          // caches for a write that never happened.
+          // 🔴 Nothing navigated and nothing was revalidated or refreshed — a refusal that redirected
+          // would put the caller on a page they have no business seeing, and one that revalidated
+          // or refreshed would churn caches for a write that never happened.
           expect(redirect).not.toHaveBeenCalled();
           expect(revalidatePath).not.toHaveBeenCalled();
+          expect(refresh).not.toHaveBeenCalled();
         },
       );
 

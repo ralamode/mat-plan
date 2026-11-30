@@ -15,6 +15,30 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### Ten Server Actions resolve the household two to four times per call (added 2026-11-30, PERF-3 2a)
+
+- **What & why it's debt:** React's `cache()` does not share inside a Server Action
+  (`docs/lessons.md` → Next.js 16), so each DAL call that resolves the scope pays for Clerk's
+  `auth()` and the membership lookup again. Counted from the source on 2026-11-30, beyond
+  `enterMutation`'s own `auth()`: two resolves in `logBodyweightAction`, `logLifeActivitiesAction`,
+  `editRoutineAction`, `clearDayAction`, `restoreClearAction` and `renameAthleteAction`
+  (`getProfileByPublicId`, then the write); three in `editBodyweightAction` and `editPracticeAction`
+  (the profile, the row's day, the write; four on the stale-value path) and in
+  `archiveAthleteAction` and `restoreAthleteAction` (the action's `getProfileByPublicId`, the DAL's
+  again, then the DAL's own scope, which archive narrows to the owner). The household-addressed actions (the program builder's eight, Add
+  athlete, Program order) and, since PERF-3 2a, the four row writes resolve once. The plan's panel
+  estimated "12 other actions"; the count is ten.
+- **Impact:** low; each resolve is one `auth()` and one 2-row query, about 5 ms locally, more on a
+  cold connection. Correct either way: every resolve answers the same.
+- **Proposed fix, to weigh:** the row writes' shape (the one DAL call resolves the scope and checks
+  the athlete in it, `lib/dal/day/row-scope.ts`) action by action, or one request-scoped memo of the
+  principal and the scope. Not the memo without a plan: it is a cache keyed on a person, and AGENTS.md
+  forbids caching per-user data across requests. 🔴 A helper of that shape RETURNS a scope, so it is
+  a household resolver: it joins `packages/db/src/scope.test.ts` → `SCOPE_RESOLVERS` in its own PR.
+  That list is what guard 5 checks (no file outside `lib/dal` may name a listed resolver) and what
+  `lib/dal/scoped.test.ts` reads as a resolved scope; an unlisted resolver is seen by neither.
+- **Severity:** low.
+
 ### The page's `<title>` briefly disappears after a Server Action's re-render (added 2026-11-26, from #830's e2e retry)
 
 - **What & why it's debt:** in #830's retry trace (run 45895755653), the `<title>`, a `<meta>` and a

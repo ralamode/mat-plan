@@ -207,11 +207,12 @@ async function runAthleteStateAction(
   // 2. A foreign id is then refused before the DAL is called at all, so `expect(write).not
   //    .toHaveBeenCalled()` has something to assert.
   //
-  // It costs no query: `getProfileByPublicId` is `cache()`d per request, so the DAL's own resolve a
-  // moment later is the same call. ⚠️ That sentence was written before the `cache()` was there — a
-  // security lens caught it, and the fix was to wrap the function rather than soften the claim. The DAL still owns the ORDER (resolve → narrow → write) for every
-  // OTHER caller, which is `write-path.md` invariant 3 — a guard that exists only in the action is
-  // one a second caller can skip.
+  // ⚠️ It costs a query: `getProfileByPublicId` is `cache()`d, but `cache()` memoises within a page
+  // render only, never inside a Server Action, so the DAL's own resolve a moment later runs again
+  // (`docs/lessons.md` → Next.js 16; `docs/tech-debt.md`, "Ten Server Actions resolve the household
+  // two to four times per call"). This said it cost none. The DAL still owns the ORDER (resolve →
+  // narrow → write) for every OTHER caller, which is `write-path.md` invariant 3 — a guard that
+  // exists only in the action is one a second caller can skip.
   const profile = await getProfileByPublicId(parsed.data.profileId);
   if (!profile) return { ok: false, error: NO_ATHLETE_SAVE };
 

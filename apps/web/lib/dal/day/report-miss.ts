@@ -18,8 +18,9 @@ import { reportScopeMiss, SCOPE_MISS_ACTION, SCOPE_MISS_KIND } from '../househol
  * - **Found** means the miss was something else (the athlete is not on that program that day, a
  *   foreign held `clientId`): nothing is reported, since the id named nothing outside the household.
  *   `reportScopeMiss` itself tells `cross_household` from `unknown_resource`.
- * - The profile is not checked here: the action resolved it with `getProfileByPublicId`, which
- *   reports its own miss. Un-tick, re-tick and Change (12d) carry only an entry id, which is not a *   scope-miss kind, so they never call this.
+ * - The profile is not checked here: the day DAL found it in the scope before the writer ran
+ *   (`rowScope`, PERF-3 2a), which reports its own miss. Un-tick, re-tick and Change (12d) carry
+ *   only an entry id past the athlete, which is not a scope-miss kind, so they never call this.
  * - **It never throws.** A failed check reports nothing, and the caller still answers `not_found`.
  */
 export async function reportRowMiss(

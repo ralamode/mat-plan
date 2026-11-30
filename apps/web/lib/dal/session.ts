@@ -54,9 +54,15 @@ import { SIGN_IN_PATH } from '@/lib/constants';
  * cheaper route — and it is why a keys-absent deployment refuses everything rather than erroring
  * everywhere.
  *
- * `cache()` is per-REQUEST, so the seven actions and four pages that call this on one request share a
- * single `auth()`. It is **not** a cross-request cache: AGENTS.md forbids caching per-user data
- * across users, and `app/tenancy-is-not-cached.test.ts` is the standing guard on that.
+ * `cache()` is per-RENDER, not per-request: the calls a page's render makes share one `auth()`, and
+ * nothing else does. ⚠️ **It does not memoise inside a Server Action or a Route Handler**: React's
+ * `cache()` keeps its entries on the render that is running, and an action's body runs before any
+ * render, so each call there is a fresh `auth()` (`docs/lessons.md` → Next.js 16). This said the
+ * seven actions on one request share a single `auth()`; they did not. An action that reaches the
+ * principal twice pays twice (PERF-3 2a: a ✓ now pays two, `enterMutation`'s and its one scope
+ * resolve; the other actions that resolve twice are a `docs/tech-debt.md` row). It is **not** a
+ * cross-request cache either: AGENTS.md forbids caching per-user data across users, and
+ * `app/tenancy-is-not-cached.test.ts` is the standing guard on that.
  */
 /** Module-level: the capture below fires once per process, not once per probe. */
 let authUnavailableReported = false;

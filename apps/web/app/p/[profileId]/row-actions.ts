@@ -21,7 +21,6 @@ import { getActiveLocalDay } from '@/lib/active-timezone';
 import { amendDayRow, logDayRow, retickDayRow, untickDayRow } from '@/lib/dal/day/day';
 import { refreshAssignment } from '@/lib/dal/program/revalidate';
 import { reorderHouseholdPrograms } from '@/lib/dal/program/writes';
-import { getProfileByPublicId } from '@/lib/dal/profiles';
 import { ROW_WRITE_RATE_LIMIT } from '@/lib/rate-limit';
 
 /**
@@ -36,7 +35,12 @@ import { ROW_WRITE_RATE_LIMIT } from '@/lib/rate-limit';
  *    limiter (D23: a ✓ is one write, and a parent logging two athletes' days passes the default),
  *    refused in the contract's words (`not_found`, `retry`).
  * 3. The contract's own schema. Anything else is `bad_value`, and nothing is read or written.
- * 4. The athlete, through `getProfileByPublicId` (the household's, or `not_found`, reported there).
+ * 4. **No athlete pre-read here** (PERF-3 2a). The one DAL call resolves the household once and
+ *    checks the athlete the input names in it (`lib/dal/day/row-scope.ts`): an athlete outside the
+ *    household is `not_found` there, reported there, and lane E's writer is not called. Until 2a
+ *    this step was `getProfileByPublicId`, and the DAL then resolved the scope a second time, since
+ *    React's `cache()` does not share inside a Server Action: three `auth()` calls and two
+ *    membership lookups per write, now two and one (`row-actions.statements.test.ts`). No scope is handed down from here (`write-path.md` invariant 2).
  * 5. 🔴 **Today is read HERE and nowhere below** (`getActiveLocalDay`, the active-zone day). The DAL
  *    and lane E's writer take it as an argument, and the writer holds `day` to the window (today and
  *    yesterday, never a day after today, D32), so a crafted older or future day answers
@@ -56,22 +60,19 @@ import { ROW_WRITE_RATE_LIMIT } from '@/lib/rate-limit';
  */
 
 const BAD_VALUE = { ok: false, reason: ROW_REFUSAL.bad_value } as const;
-const NOT_FOUND = { ok: false, reason: ROW_REFUSAL.not_found } as const;
 
 /**
  * Steps 3 to 6, the same for the four writes; only the schema and the DAL call differ. Steps 1 and 2
  * stay in each action's own body, where the session guard reads them
  * (`app/pages-need-a-session.test.ts`). This is the one place today is read.
  */
-async function writeRow<T extends { profilePublicId: string }>(
+async function writeRow<T>(
   schema: z.ZodType<T>,
   input: unknown,
   write: (data: T, today: string) => Promise<RowResult>,
 ): Promise<RowResult> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) return BAD_VALUE;
-  const profile = await getProfileByPublicId(parsed.data.profilePublicId);
-  if (!profile) return NOT_FOUND;
   const result = await write(parsed.data, await getActiveLocalDay());
   if (!result.ok) return { ok: false, reason: result.reason };
   // The answer is built field by field, and only a success refreshes the page (PERF-3: `refresh()`,
@@ -139,8 +140,8 @@ const INVALID_ORDER = { ok: false, reason: PROGRAM_REFUSAL.invalid } as const;
  * 2. `enterMutation(TRANSPORT_REFUSALS)` with the **default** limiter: a reorder is not a ✓ (D23).
  * 3. `programOrderSchema` (at most `MAX_ORDER_PROGRAMS` ids, each once), else `invalid`, and the
  *    DAL is not called.
- * 4. No `getProfileByPublicId`: the action is household-addressed, as Put on and Take off are, and
- *    lane P's writer is the one check of the athlete (`lockAthletes`: this household's, live, not
+ * 4. No `getProfileByPublicId`: the action is household-addressed, as Put on and Take off are (and
+ *    the four row writes above, since PERF-3 2a), and lane P's writer is the one check of the athlete (`lockAthletes`: this household's, live, not
  *    archived) and of the list (a permutation of the current programs, else `invalid`).
  * 5. Today is read here, as for the row writes, and handed down.
  * 6. One DAL call. A refusal is returned as it is; on success, the assignment's pages are
