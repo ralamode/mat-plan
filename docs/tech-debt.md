@@ -15,6 +15,26 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### No focus indicator under forced colours, app-wide (added 2026-11-30, the day-section bands plan's UX lens)
+
+- **What & why it's debt:** the app draws focus as a box-shadow ring on an `outline-none` element:
+  `FOCUS_TARGET_CLASS` (`focus-visible:ring-3`, `lib/constants.ts`), used for the focus targets of
+  the day page, the athlete switcher and the program builder, and the `Button` base
+  (`focus-visible:ring-3 focus-visible:ring-ring`, `components/ui/button.tsx`). Forced-colours
+  mode (Windows High Contrast) drops box-shadows, and it repaints every border in the same system
+  colour, so the Button's `focus-visible:border-ring` changes nothing either. A keyboard user in
+  forced colours sees no focus on those controls. The ✓ is the exception: `TICK_FOCUS_CLASS` draws
+  a real outline.
+- **Impact:** low to medium. Few users of a family logger on phones run forced colours, but for
+  those who do, keyboard use is guesswork. axe does not check it, and no e2e emulates forced
+  colours on focus.
+- **Proposed fix:** add `forced-colors:focus-visible:outline-solid forced-colors:focus-visible:outline-3`
+  to `FOCUS_TARGET_CLASS` and the Button base, and an e2e that focuses one of each under
+  `emulateMedia({ forcedColors: 'active' })` and reads the computed outline. Check the
+  `focus-ring.test.ts` translucency scan still passes.
+- **Severity:** low. Found while planning the day-section bands
+  ([plan](./plans/td-day-section-bands.md) → Out of scope).
+
 ### Ten Server Actions resolve the household two to four times per call (added 2026-11-30, PERF-3 2a)
 
 - **What & why it's debt:** React's `cache()` does not share inside a Server Action
