@@ -197,14 +197,16 @@ export function useRow(
   const [attempt, setAttempt] = useState<{ clientId: string; values: RowValues } | null>(null);
   /**
    * The tap kept during a ✓ or un-tick (PERF-3 PR 3). This row's only, never Clear's or a notice's.
-   * The state is read by what the row shows and by `busy` (which `amend` and `press` check). Every
-   * decision about the LAST tap reads `keptNow`, its mirror, written only by `keep`, because a tap
-   * can land after a write starts or lands and before the next render: `press` (a tap clears it or
-   * keeps one, from what the row shows now, `report`), the effect that hands it to `send`, and
-   * `fail`, in the settling closure. `send(kept)` compares `want` with what is stored, which
-   * decides WHETHER a write is sent, never its numbers (`send` reads those from the row). `fail`
-   * drops it with `keep(null)`, a defensive write no test can observe: every write starts in
-   * `send`, whose own `keep(null)` resets the mirror first.
+   * The state is read by what the row shows and by `busy` (which `amend` and `press` check). The
+   * SLOT is read as it is now, through `keptNow` (its mirror, written only by `keep`), because a tap
+   * can land after a write starts or lands and before the next render: by `press` (a tap clears it
+   * or keeps one), the effect that hands it to `send`, and `fail`, in the settling closure. What a
+   * tap TOGGLES is what is on screen: the committed render's `logged` (#845, F1). `send(kept)`
+   * compares `want` with what is stored, which decides WHETHER a write is sent, never its numbers
+   * (`send` reads those from the row). `fail` drops it with `keep(null)` in the batch that shows the
+   * refusal: a tap kept behind a write asks for what that write's refusal leaves the row showing,
+   * so it must not stay kept, or the row would look busy under its refusal and the kept tap would
+   * reach the effect (#845, F2).
    */
   const [keptTap, setKeptTap] = useState<KeptTap | null>(null);
   const keptNow = useRef<KeptTap | null>(null);
@@ -643,12 +645,13 @@ export function useRow(
     if (since >= 0 && since < TICK_DOUBLE_TAP_MS) return;
     lastTap.current = at;
     if (busy) {
-      // 🔴 The last tap wins, so it toggles what is CURRENT, never this render's closure: the kept
-      // tap as it is now (`keptNow`), and what the row shows now (`report`, which `start`, `fail`
-      // and this branch update at once, and the layout effect after every commit). After the effect
-      // has sent a kept tap and before the next render, the closure still shows that tap kept; a tap
-      // then must keep a new one behind the write in flight, not clear one that is gone (#845, P-e).
-      const shownNow = report.current.shown ?? logged !== null;
+      // 🔴 The last tap wins. The SLOT is read as it is now (`keptNow`): after the effect has sent
+      // a kept tap and before the next render, the closure still shows that tap kept, and a tap
+      // then must keep a new one behind the write in flight, not clear one that is gone (#845,
+      // P-e). What the tap TOGGLES is what is on screen, this committed render's `logged`: never
+      // `report`, which `fail` moves before the commit, so a tap on a ✓ still shown ticked after
+      // its save was refused would ask for it logged and send it again (#845, F1).
+      const shownNow = logged !== null;
       keep(keptNow.current ? null : { want: shownNow ? 'unlogged' : 'logged' });
       // Every tap flips the ✓ at once: the card and the count in the same batch (day-page.md 26).
       reportShown(!shownNow);
@@ -689,9 +692,13 @@ export function useRow(
   async function send(kept?: KeptTap) {
     keep(null);
     if (kept && (saved !== null) === (kept.want === 'logged')) {
-      setToSay({
-        text: (saved ? DAY_COPY.announce.logged : DAY_COPY.announce.unticked)(rowName(item, row)),
-      });
+      // What the row shows now, said once; never over a refusal the row is showing (its own
+      // sentence was the one said for it).
+      if (!error) {
+        setToSay({
+          text: (saved ? DAY_COPY.announce.logged : DAY_COPY.announce.unticked)(rowName(item, row)),
+        });
+      }
       return;
     }
     if (!canWrite) return;

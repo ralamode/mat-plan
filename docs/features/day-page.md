@@ -370,14 +370,19 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     `allDone` and `shownProgress`. The kept tap is written by its row's `press`, `send` and `fail`
     (which drops it), and read by what the row shows, its `busy` (which `amend` and `press` check),
     `press` (a tap clears it or keeps one), the effect that hands it to `send`, and `send(kept)`,
-    whose comparison of `want` with what is stored decides **whether** a write is sent. 🔴 **Every
-    decision about the last tap reads current values, never a render's closure:** `keptNow` (its
-    mirror) in `press`, the effect and `fail`, and what the row shows now (`report`) in `press`,
-    because a tap can land after a write starts or lands and before the next render (#845 review:
-    RACE2 re-ticked an old load; P-e dropped a tap). `kept-tap.test.tsx`'s interleaving matrix
-    holds it: each first write, with taps while it is held, at its landing commit, inside the kept
-    write's call and after, ends as the last tap asked. `fail`'s `keep(null)` is defensive: every
-    write starts in `send`, whose own `keep(null)` resets the mirror first. It never reloads the page.
+    whose comparison of `want` with what is stored decides **whether** a write is sent. 🔴 **The
+    last tap wins: the SLOT is read as it is now, what the tap toggles is what is on screen.** The
+    slot is read through `keptNow` (its mirror) in `press`, the effect and `fail`, because a tap can
+    land after a write starts or lands and before the next render (#845 review: RACE2 re-ticked an
+    old load, P-e dropped a tap). What a tap toggles is the committed render's `logged`, never
+    `report`, which `fail` moves before the commit (F1: a tap on a ✓ still shown ticked after a
+    refusal re-sent it). `fail` drops the slot with `keep(null)` in the batch that shows the
+    refusal: the kept tap asked for what the refusal leaves, so kept any longer the row would look
+    busy under its message and the tap would reach the effect (F2). A kept tap that finds the row
+    already showing what it asked for says what the row shows, except over a refusal the row is
+    showing. `kept-tap.test.tsx`'s interleaving matrix holds it: each first write, answered or
+    refused, with taps while it is held, once its answer is in but not yet shown, at its landing
+    commit, inside the kept write's call and after, ends as the last tap asked. It never reloads the page.
     Neither decides a write's numbers or is read by Clear or a notice, and `refresh()` stays
     in every row action. It is not option B's store: a new reader needs the plan amended first.
 

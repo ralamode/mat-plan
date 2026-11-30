@@ -180,9 +180,11 @@ This is not option B's store. A new reader needs this plan amended. _As built (2
 after #845's review):_ the kept tap is also read by its row's `busy` (which `amend` and `press`
 check), by `press` (which clears it or keeps one), and by `send(kept)`, whose comparison of `want`
 with what is stored decides whether a write is sent; `fail` drops it. A ref mirror (`keptNow`) is
-what `press`, `fail` and the sending effect read (with what the row shows now, in `press`), so a
-tap landing after a write starts or lands and before the next render is never overridden or
-dropped; `fail`'s own `keep(null)` is defensive and cannot be observed. It decides no write's numbers and never reloads the page.
+what `press`, `fail` and the sending effect read, so a tap landing after a write starts or lands
+and before the next render is never overridden or dropped; what a tap toggles is the committed
+render (what is on screen), never a value `fail` has already moved (F1). `fail`'s `keep(null)`
+drops the slot with the refusal, so the row is not busy under its message and the tap never
+reaches the effect (F2). It decides no write's numbers and never reloads the page.
 
 ### Acceptance (each can fail)
 

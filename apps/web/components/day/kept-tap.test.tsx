@@ -112,40 +112,57 @@ function clickAt(el: HTMLElement) {
 
 /**
  * Where a tap after the first write can land (#845 review): `held` while the first write is in
- * flight; `landing` at the commit where it has landed, before that commit's effects run (RACE,
- * RACE2); `inside` the next write's own call, after the effect sent a kept tap and before the
- * re-render (P-e); `after` once the row is quiet again.
+ * flight; `answered` once its answer is in but before that answer's render, so the screen still
+ * shows the write in flight (F1); `landing` at the commit where it has landed, before that commit's
+ * effects run (RACE, RACE2); `inside` the next write's own call, after the effect sent a kept tap
+ * and before the re-render (P-e); `after` once the row is quiet again.
  */
-type Point = 'held' | 'landing' | 'inside' | 'after';
+type Point = 'held' | 'answered' | 'landing' | 'inside' | 'after';
+
+/** How the first write is answered: stored, or refused (`retry`: the answer was lost). */
+type Answer = 'ok' | typeof ROW_REFUSAL.retry | typeof ROW_REFUSAL.bad_value;
 
 /**
  * Splits stretch on a server of one entry kept in the test (no page-data change, so the first
  * commit after the first write's answer is the one where it has landed). `first` is the first
- * write ('untick' logs the row first); each point in `points` is one tap. Returns the row's ✓ and
- * whether the entry is stored and visible, for the caller to compare with the last tap's intent.
+ * write ('untick' logs the row first), answered as `answer`; each point in `points` is one tap.
+ * Returns what the last tap asked for (the opposite of what was on screen when it landed), the
+ * row's ✓, whether the entry is stored and visible, and the sentences said from the first answer on.
  */
-async function interleave(first: 'tick' | 'untick', points: readonly Point[]) {
+async function interleave(
+  first: 'tick' | 'untick',
+  points: readonly Point[],
+  answer: Answer = 'ok',
+) {
   const store = { id: null as string | null, hidden: false };
   const queue = [...points];
   const calls: string[] = [];
   const out = { firstCall: 0, answered: false, landingSeen: false };
+  /** What was on screen (`aria-pressed`) when each tap landed. */
+  const onScreen: boolean[] = [];
   let release!: () => void;
   const gate = new Promise<void>((resolve) => (release = resolve));
+  const shows = () => tick(SPLITS()).getAttribute('aria-pressed') === 'true';
   const fire = () => {
     queue.shift();
+    onScreen.push(shows());
     clickAt(tick(SPLITS()));
   };
-  async function serve(name: string, answer: () => RowResult): Promise<RowResult> {
+  async function tapNow() {
+    queue.shift();
+    onScreen.push(shows());
+    await press(tick(SPLITS()));
+  }
+  async function serve(name: string, stored: () => RowResult): Promise<RowResult> {
     calls.push(name);
     const call = calls.length;
     if (call === out.firstCall) {
       await gate;
-      const result = answer();
       out.answered = true;
-      return result;
+      return answer === 'ok' ? stored() : { ok: false, reason: answer };
     }
     if (call > out.firstCall && out.firstCall > 0 && queue[0] === 'inside') fire();
-    return answer();
+    return stored();
   }
   const NOT_FOUND: RowResult = { ok: false, reason: ROW_REFUSAL.not_found };
   mount(todayTwoPrograms, {
@@ -181,24 +198,34 @@ async function interleave(first: 'tick' | 'untick', points: readonly Point[]) {
     },
   });
   if (first === 'untick') await press(tick(SPLITS())); // logged first, answered at once
+  const before = shows();
   out.firstCall = calls.length + 1;
   await press(tick(SPLITS())); // the first write, held
-  while (queue[0] === 'held') {
-    queue.shift();
-    await press(tick(SPLITS()));
-  }
-  await act(async () => release());
+  while (queue[0] === 'held') await tapNow();
+  const watch = sentences();
+  const callsAtAnswer = calls.length;
+  await act(async () => {
+    release();
+    // The answer is in and its settle has run, but this act has not rendered it yet.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    if (queue[0] === 'answered') fire();
+  });
   await act(async () => {});
-  while (queue[0] === 'after') {
-    queue.shift();
-    await press(tick(SPLITS()));
-  }
+  await act(async () => {});
+  while (queue[0] === 'after') await tapNow();
+  const said = watch.stop();
+  const firstAsked = answer === 'ok' ? !before : before;
   return {
     unfired: queue,
     calls,
-    pressed: tick(SPLITS()).getAttribute('aria-pressed') === 'true',
+    /** What the last tap asked for: the opposite of what was on screen when it landed. */
+    asked: onScreen.length > 0 ? !onScreen[onScreen.length - 1]! : firstAsked,
+    pressed: shows(),
     busy: tick(SPLITS()).getAttribute('aria-busy'),
     stored: store.id !== null && !store.hidden,
+    said,
+    /** Writes sent after the first was answered: each may bring one sentence when it lands. */
+    writesAfter: calls.length - callsAtAnswer,
   };
 }
 
@@ -590,9 +617,8 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
   });
 
   it('after a dropped tap’s refusal, the row’s next plain failure counts as "not saved"', async () => {
-    // Checks the outcome a person sees: a dropped tap's refusal does not count, the next ordinary
-    // failure does. It cannot fail on `fail`'s own `keep(null)`, which is defensive: every write
-    // starts in `send`, whose `keep(null)` resets the mirror first (#845 review, M2).
+    // The outcome a person sees: a dropped tap's refusal does not count, the next ordinary failure
+    // does. (`fail`'s own `keep(null)` is pinned by "F2" in the matrix block.)
     const gate = held();
     let calls = 0;
     mount(todayTwoPrograms, {
@@ -718,31 +744,44 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
 });
 
 describe('🔴 the last tap wins, wherever it lands (#845 review: an interleaving matrix)', () => {
-  // Each cell: a first write, then taps at the points listed. The row and the store must end as the
-  // LAST tap asked: the first write's intent, flipped once per tap after it. Two taps at one point
-  // in one task are not a cell: a person's taps are separate events, and React renders a tap's
-  // own write before the next event.
-  const SEQUENCES: readonly (readonly Point[])[] = [
+  // Each cell: a first write, answered or refused, then taps at the points listed. The row and the
+  // store must end as the LAST tap asked (the opposite of what was on screen when it landed), with
+  // nothing busy, and at most one sentence per quiet moment (one, plus one per later write). Two
+  // taps at one point in one task are not a cell: a person's taps are separate events, and React
+  // renders a tap's own write before the next event.
+  const ANSWERED: readonly (readonly Point[])[] = [
     ['held'],
+    ['answered'],
     ['landing'],
     ['after'],
     ['held', 'held'],
+    ['held', 'answered'],
     ['held', 'landing'],
     ['held', 'inside'],
     ['held', 'after'],
     ['landing', 'after'],
   ];
-  const CELLS = (['tick', 'untick'] as const).flatMap((first) =>
-    SEQUENCES.map((points) => [first, points] as const),
-  );
+  const REFUSED: readonly (readonly Point[])[] = [
+    [],
+    ['held'],
+    ['answered'],
+    ['landing'],
+    ['after'],
+  ];
+  const CELLS = (['tick', 'untick'] as const).flatMap((first) => [
+    ...ANSWERED.map((points) => [first, 'ok', points] as const),
+    ...([ROW_REFUSAL.retry, ROW_REFUSAL.bad_value] as const).flatMap((answer) =>
+      REFUSED.map((points) => [first, answer, points] as const),
+    ),
+  ]);
 
-  it.each(CELLS)('first %s, then taps at %j', async (first, points) => {
-    const end = await interleave(first, points);
+  it.each(CELLS)('first %s answered %s, then taps at %j', async (first, answer, points) => {
+    const end = await interleave(first, points, answer);
     expect(end.unfired).toEqual([]);
-    const wantLogged = (first === 'tick') !== (points.length % 2 === 1);
-    expect(end.pressed).toBe(wantLogged);
-    expect(end.stored).toBe(wantLogged);
+    expect(end.pressed).toBe(end.asked);
+    expect(end.stored).toBe(end.asked);
     expect(end.busy).toBeNull();
+    expect(end.said.length).toBeLessThanOrEqual(1 + end.writesAfter);
   });
 
   it('🔴 P-e: un-✓, ✓ kept, and an un-✓ tapped inside the kept re-tick’s call is kept behind it', async () => {
@@ -757,5 +796,60 @@ describe('🔴 the last tap wins, wherever it lands (#845 review: an interleavin
     expect(end.calls).toEqual(['logRow', 'untickRow', 'retickRow']);
     expect(end.pressed).toBe(true);
     expect(end.stored).toBe(true);
+  });
+
+  it('F2: a refused save with a tap kept is quiet in the commit that shows the refusal, and says one sentence', async () => {
+    // `fail` drops the kept tap with the refusal: the tap asked for what the refusal leaves, so
+    // kept any longer the row would look busy under its message and the tap would reach the effect.
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const message = refusalCopy(ROW_REFUSAL.bad_value, 'tick').message;
+    const out = { busyUnderMessage: 0 };
+    const control = mount(todayTwoPrograms, {
+      wrap: () => ({
+        logRow: async () => (await gate, { ok: false, reason: ROW_REFUSAL.bad_value }),
+      }),
+      onCommit: () => {
+        const card = screen.queryByRole('region', { name: MORNING }) && SPLITS();
+        if (!card || !within(card).queryByText(message)) return;
+        if (tick(card).getAttribute('aria-busy') === 'true') out.busyUnderMessage++;
+      },
+    });
+    await press(tick(SPLITS()));
+    await press(tick(SPLITS())); // un-✓ kept
+    const watch = sentences();
+    await act(async () => release());
+    await act(async () => {});
+    expect(control.actions.logRow).toHaveBeenCalledTimes(1);
+    expect(out.busyUnderMessage).toBe(0);
+    expect(watch.stop()).toEqual([DAY_COPY.announce.failed('Splits stretch', message)]);
+    expect(tick(SPLITS()).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('🔴 F1: a tap on a ✓ still shown ticked after its save was refused un-ticks it, and sends nothing', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let n = 0;
+    const control = mount(todayTwoPrograms, {
+      wrap: (a) => ({
+        logRow: async (input) =>
+          ++n === 1
+            ? (await gate, { ok: false, reason: ROW_REFUSAL.bad_value } as RowResult)
+            : a.logRow(input),
+      }),
+    });
+    await press(tick(SPLITS()));
+    let shownAtTap: string | null = null;
+    await act(async () => {
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      shownAtTap = tick(SPLITS()).getAttribute('aria-pressed');
+      clickAt(tick(SPLITS()));
+    });
+    await act(async () => {});
+    await act(async () => {});
+    expect(shownAtTap).toBe('true');
+    expect(control.actions.logRow).toHaveBeenCalledTimes(1);
+    expect(tick(SPLITS()).getAttribute('aria-pressed')).toBe('false');
   });
 });
