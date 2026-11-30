@@ -115,6 +115,11 @@ iPhone recording of production (2026-11-26) shows the same.
   keeps above `lib/dal` and `scoped.test.ts` reads as a resolved scope.
 - **2b.** The athlete and the activity type, read together before the transaction and after the
   limiter. Nothing inside the transaction is reordered; the session → limiter → parse order stays.
+  _As built (2026-11-30, 2b):_ `logDayRow` awaits `rowScope` and `getActivityTypeIdByKey` together.
+  After 2a the athlete read lives inside `rowScope` (scope, then athlete), so "together" is the
+  activity type alongside that pair: one round trip off a ✓, none off the other three writes, which
+  never read the activity type. The activity type is now read for a refused athlete too (a shared
+  reference read, revealing nothing).
 - **Honest size:** locally 2a + 2b remove ≈ 3 of ≈ 20 round trips (≈ 15 ms of 149). The production
   win is the duplicate scope resolve: 2a records the `auth()` and membership calls per ✓ before and
   after, and corrects the three docblocks that say `cache()` shares them inside an action

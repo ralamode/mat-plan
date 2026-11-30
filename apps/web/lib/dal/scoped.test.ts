@@ -137,9 +137,16 @@ const SCOPE_RESOLVERS = ['getHouseholdScope', 'rowScope'] as const;
  * another resolver in `SCOPE_RESOLVERS`, such as the row writes' `await rowScope(id)`: the `lib/dal`
  * rule, invariant 2: nothing above this layer holds a scope) or it is handed one as a
  * `HouseholdScope` by a caller in this layer that did.
+ *
+ * One more spelling of "resolves one itself": a resolver as the FIRST element of an awaited
+ * `Promise.all([…])` (PERF-3 2b: a ✓ reads its scope and the activity type together, as
+ * `const [scope, …] = await Promise.all([rowScope(id), …])`). Only the first position, so the scope
+ * is the destructured first value; a resolver later in the array is not recognised. Like the plain
+ * `await <resolver>(` form, it does not check that the value is then used (a text-scan limit).
  */
+const RESOLVER_CALL = `(?:${SCOPE_RESOLVERS.join('|')})\\(`;
 const CARRIES_SCOPE = new RegExp(
-  `await\\s+(?:${SCOPE_RESOLVERS.join('|')})\\(|\\bHouseholdScope\\b`,
+  `await\\s+${RESOLVER_CALL}|await\\s+Promise\\.all\\(\\s*\\[\\s*${RESOLVER_CALL}|\\bHouseholdScope\\b`,
 );
 
 /**
@@ -195,6 +202,17 @@ describe('every lib/dal path to the database carries a household scope (TEN-1 1d
     const ids = (ds: Decl[]) => ds.map((d) => d.id);
     expect(ids(reachingDb)).toContain('day/day.ts#logDayRow');
     expect(ids(unscoped)).not.toContain('day/day.ts#logDayRow');
+  });
+
+  it('reads a resolver first in an awaited Promise.all as a resolved scope, and only first (PERF-3 2b)', () => {
+    expect(
+      CARRIES_SCOPE.test('const [scope, t] = await Promise.all([\n  rowScope(id),\n  t()])'),
+    ).toBe(true);
+    expect(CARRIES_SCOPE.test('await Promise.all([getHouseholdScope(), t()])')).toBe(true);
+    // Not first, not awaited, or not a listed resolver: none of these is a resolved scope.
+    expect(CARRIES_SCOPE.test('await Promise.all([t(), rowScope(id)])')).toBe(false);
+    expect(CARRIES_SCOPE.test('const p = Promise.all([rowScope(id), t()])')).toBe(false);
+    expect(CARRIES_SCOPE.test('await Promise.all([resolveRow(id), t()])')).toBe(false);
   });
 
   it('its resolver list is the one guard 5 keeps above lib/dal (scope.test.ts → SCOPE_RESOLVERS)', () => {

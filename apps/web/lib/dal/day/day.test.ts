@@ -241,7 +241,27 @@ describe('the row writes (FAM-1 12b; Change, 12d)', () => {
     expect(amendRow).not.toHaveBeenCalled();
     // The athlete's miss is `rowScope`'s report; the ✓'s id-by-id report is never asked for.
     expect(reportRowMiss).not.toHaveBeenCalled();
-    expect(getActivityTypeIdByKey).not.toHaveBeenCalled();
+    // The ✓ reads the activity type alongside the scope (PERF-3 2b): a shared reference read, so it
+    // reveals nothing for a refused athlete. The other three writes never read it.
+    expect(getActivityTypeIdByKey).toHaveBeenCalledTimes(1);
+  });
+
+  it('a ✓ reads the activity type while the scope is still resolving (PERF-3 2b)', async () => {
+    let answer!: (scope: typeof SCOPE) => void;
+    vi.mocked(rowScope).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const logged = logDayRow(write, TODAY);
+    await Promise.resolve();
+    // Asked for before the scope has answered: the two reads overlap, not one after the other.
+    expect(getActivityTypeIdByKey).toHaveBeenCalledWith(ACTIVITY_TYPE_KEYS.workout_item);
+    expect(logRow).not.toHaveBeenCalled();
+    answer(SCOPE);
+    expect(await logged).toEqual(LOGGED);
+    expect(logRow).toHaveBeenCalledWith(db, {
+      scope: SCOPE,
+      today: TODAY,
+      activityTypeId: ACTIVITY_TYPE_ID,
+      write,
+    });
   });
 
   it('a thrown database error leaves without the logged numbers', async () => {

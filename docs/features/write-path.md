@@ -418,7 +418,10 @@ The shapes those lanes agree on, the fakes and the preview route are
      resolver (an import or a call), and any `lib/dal` file that re-publishes one under another name
      (`{ rowScope as x }`, `= rowScope`), each with planted fixtures proving it fires;
      `lib/dal/scoped.test.ts` reads `await <resolver>(` as a resolved scope from a copy it checks
-     against the list. An unlisted resolver is seen by neither, which is how `rowScope` first
+     against the list, and also a listed resolver as the FIRST element of an awaited
+     `Promise.all([…])` (PERF-3 2b: a ✓ reads its scope and the activity type together); a resolver
+     in a later position is not read as one. Neither form checks that the value is then used (a text
+     scan). An unlisted resolver is seen by neither, which is how `rowScope` first
      shipped (its review, PERF-3 2a). ⚠️ A text scan, so deliberate evasion (a computed key on a
      namespace import, `Object.values(await import(…))`) is out of its scope and a reviewer's.
    - **`ScopeMissEvent.actor` is `'clerk_session'` from 1c-3b** — a constant, never the id. The

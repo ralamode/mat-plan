@@ -70,11 +70,20 @@ export async function getDayPlan(args: {
   return { ...plan, athletes };
 }
 
-/** ✓ on a row. `write` is the parsed `RowWrite`; `today` is the athlete's, from the action. */
+/**
+ * ✓ on a row. `write` is the parsed `RowWrite`; `today` is the athlete's, from the action.
+ *
+ * The scope and the activity type are read together (PERF-3 2b): neither depends on the other, so a
+ * ✓ waits for the longer of the two, not their sum. The activity type is a reference read shared by
+ * every household (`catalog.ts`), so reading it for an athlete `rowScope` then refuses reveals
+ * nothing, and the refusal is the same `not_found`. Nothing inside the writer's transaction moves.
+ */
 export async function logDayRow(write: RowWrite, today: string): Promise<RowResult> {
-  const scope = await rowScope(write.profilePublicId);
+  const [scope, activityTypeId] = await Promise.all([
+    rowScope(write.profilePublicId),
+    getActivityTypeIdByKey(ACTIVITY_TYPE_KEYS.workout_item),
+  ]);
   if (!scope) return NOT_FOUND;
-  const activityTypeId = await getActivityTypeIdByKey(ACTIVITY_TYPE_KEYS.workout_item);
   const result = await quietDbErrors('logRow', () =>
     logRow(db, { scope, today, activityTypeId, write }),
   );

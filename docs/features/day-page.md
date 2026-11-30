@@ -127,7 +127,11 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
    `openProfile` still checks the athlete inside its transaction. Per write: 2 `auth()` calls and 1
    membership lookup (3 and 2 before; `row-actions.statements.test.ts`). No scope is handed down
    from the action, and the four actions are household-addressed in the matrix
-   (`row-actions.registry.ts`).
+   (`row-actions.registry.ts`). A ✓ reads the activity type **alongside** `rowScope`, not after it
+   (PERF-3 2b): a reference read shared by every household, so it reveals nothing for an athlete
+   that is then refused; `day.test.ts` pins the overlap. The other three writes never read it.
+   Against a working database a refusal keeps its bytes, its miss report and no writer call; on a
+   database failure the lookup throws to `error.tsx` as `rowScope`'s own query would.
    [write-path.md](./write-path.md) invariants 1, 2 and 8 still apply to the actions and the DAL,
    though the guide gate no longer sends a PR there.
 9. 🔴 **A row's state is keyed by athlete and day.** `DayScreen` keys its body on
