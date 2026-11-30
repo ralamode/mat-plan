@@ -15,6 +15,41 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### The day page's workouts run together on a fast scroll — approved fix: a stronger header and a band (added 2026-11-30, maintainer)
+
+- **What & why it's debt:** found using the app with the family: a day with "Before practice",
+  "Later, after a meal" and "Evening" workouts reads as one list when scrolled quickly. From the code:
+  the only divider is the workout's `border-t` in `--border`, the same hairline every item card has
+  (`CARD_CLASS`, `row-parts.tsx`), so it disappears among the cards; the time label is styled
+  exactly like "SUPERSET A" (muted, `text-xs`, uppercase), so it reads as a sub-label; and a workout
+  name (`h3 text-lg`) is one step above an item name. Screen readers moving by heading hear the
+  name without its time (the label is a `p` outside the `h3`), while the folded line includes it.
+- **Impact:** medium. Before Beta 1 and carried into it: a person can tick a set believing it
+  belongs to the previous workout.
+- **Approved fix (maintainer, 2026-11-30, chosen from five side-by-side options after a visual-design
+  and an interaction/a11y lens):**
+  - **The header:** the time label goes inside the `h3` as a block span before the name, in
+    `text-sm font-semibold`, uppercase, `foreground` colour (it now outranks "SUPERSET A", which
+    stays muted). `id={headingId}` stays on the name span so the region's name, the folded line and
+    `e2e/steps.ts`' region locator are unchanged. The name becomes `text-xl`.
+  - **The band:** each workout is a full-bleed band, `-mx-4 px-4 py-4` with a band surface and a
+    1px top and bottom `--border`, item cards on `bg-card` inside it; `sm:mx-0 sm:rounded-2xl` from
+    640px up. A box (padded tray) was rejected: it costs 26px and squeezes the set table at 360px.
+  - **Dark mode too:** the band and the cards come from theme tokens (a new band token, or the
+    existing surface tokens), never hard-coded greys, in both themes; in dark the band is a step
+    lighter than the page and the cards keep their border.
+  - **Contrast:** text sitting on the band (the label, the "2 of 10" count, the description) must
+    clear 4.5:1 on the band in both themes, added to the design-token contrast tests;
+    `forced-colors:` keeps the band's border; the focus ring stays at least 3:1 against the band.
+  - **Unchanged:** the fold rule (invariant 24). A finished workout folds when the person arrives,
+    and stays open while they are on the page; folded, it is a short band. No sticky headers (a
+    quarter of a phone's screen with the keyboard up) and no auto-collapsing (it would move content
+    under a thumb).
+- **Proposed fix:** one PR, mostly `workout-card.tsx` and `day-screen.tsx`, plus the token and the
+  contrast test, `day-page.md` updated, three-width screenshots in both themes. The design lenses
+  above stand in for the UX panel; one UX reviewer on the built diff.
+- **Severity:** medium. First in the tech-debt queue (maintainer, 2026-11-30).
+
 ### Ten Server Actions resolve the household two to four times per call (added 2026-11-30, PERF-3 2a)
 
 - **What & why it's debt:** React's `cache()` does not share inside a Server Action

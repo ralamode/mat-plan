@@ -33,6 +33,10 @@ In `packages/shared/src/<domain>.ts`, add `<verb><Noun>Schema` (e.g. `logBodywei
 `profileId: uuidSchema` and `clientId: uuidSchema`, and export it from `index.ts`. Reuse existing
 enums and units. Never re-type an allowed value.
 
+The shape is one a native client will later call over `/api/v1`: check it against
+[ADR 0010](../../../docs/decisions/0010-api-transports.md) (§1 the transport, §5 a write an outbox
+replays, §6 the refusal), and amend the ADR in the same PR if the two disagree.
+
 ## 2. The write
 
 - A single-table write goes in the DAL (`apps/web/lib/dal/<area>.ts`, `import 'server-only'`).

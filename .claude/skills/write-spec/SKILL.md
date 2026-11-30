@@ -41,6 +41,7 @@ Open each; do not recall it. Record the list in the spec.
 | Read                                                 | Find it with                                                                 |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------- |
 | The ADR or decision this executes                    | `ls docs/decisions/` · the backlog row                                       |
+| **ADR 0010, when a shape here crosses a transport**  | `docs/decisions/0010-api-transports.md` — a conflict amends one of the two   |
 | **Every feature guide owning a file you will touch** | `grep -l '<path fragment>' docs/features/*.md`, then its `owns:` frontmatter |
 | **Existing plans for the rows in scope**             | `ls docs/plans/` — a committed plan is a contract, not a draft               |
 | Traps in the area                                    | `grep -n -i '<area>' docs/lessons.md`                                        |
@@ -232,6 +233,7 @@ When they conflict, closure wins — a spec that forces a question is worse than
 
 - [ ] Every acceptance criterion is one a test can fail.
 - [ ] The data contract is named; a milestone with lanes has chunk 0, `lane-` frontmatter and two-sided contract tests.
+- [ ] Every action, read DTO, refusal word and client-written table it adds was checked against ADR 0010 (the API), and any conflict amends one of the two.
 - [ ] The chunks are ordered, each with the constraint that fixes its place.
 - [ ] Assumptions, decisions, out of scope and risks are written; a milestone also has launch and rollback.
 - [ ] It was panelled and reconciled, and passes the handoff test.

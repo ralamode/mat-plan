@@ -137,8 +137,8 @@ Keys:   internal PK = bigint GENERATED ALWAYS AS IDENTITY (never serial/UUIDv4 P
         client_id = UUIDv7, UNIQUE, non-partial for NEW ones (ADR 0008 3.4); NOT NULL unless a
         server-side creator needs NULL (say so in the column's docblock).
 Time:   all timestamptz, UTC, created_at DEFAULT now(). deleted_at NULL for soft delete.
-        LWW (v1.5 /api/sync, NOT wired): compare CLIENT updated_at/version;
-        upsert setWhere incoming >= stored.
+        LWW (v1.5 /api/sync, NOT wired): compare a CLIENT timestamp/version;
+        upsert setWhere incoming >= stored. Column, clock-skew clamp, scope: ADR 0010 §5.
 Naming: snake_case; tables plural; FK <singular>_id; idx_<table>_<cols>. Drizzle casing:'snake_case'.
 Constraints: NOT NULL default; FK+index on every ref.
         Tagged union: CHECK ((movement_id IS NOT NULL) <> (metric_key IS NOT NULL)).
@@ -161,6 +161,9 @@ Contract: ANY request/response change ⇒ its shared zod schema (types via z.inf
         {ok:true,…} | {ok:false, reason}, refusals never thrown; FormData only at the edge.
         Unexpected throws to error.tsx; never leak internals. Additive; breaking ⇒ /api/vN,
         Deprecation/Sunset.
+API:    a native client is a second transport over the same DAL (ADR 0010, NOT built). A spec or
+        plan that finalizes a contract checks it against that ADR; a conflict amends one of the two
+        in the same PR.
 Time:   lib/dal + writers get day + tz as args; only routes/actions (and their private helpers)
         read the tz cookie.
 Idempotency: client UUIDv7 per item + DB UNIQUE + ON CONFLICT; per-item results; NOT an app-level check.
