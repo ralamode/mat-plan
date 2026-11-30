@@ -162,10 +162,17 @@ so "a couple sets of wall sit" has nowhere to go. That is one catalog row, not a
     a `type="number"` field could not hold. GAP-1 P0-2 removed that constraint, and **GAP-3 removes text
     loads entirely** — so under GAP-3 the performed field is numeric again and this argument is spent.
     What survives is the _other_ half: a prescribed load must never be submittable as a performed one.
+    ⚠️ **Narrowed 2026-11-30 (maintainer):** R8 binds wherever a **model** reads the source (a
+    photo, a screenshot, anything an MCP client sends). A paste read by `IMPORT-1`'s fixed parser,
+    with no model in the app, carries sets, reps, times and rest, confirmed by a per-workout dose
+    summary ([plan.md → IMPORT-1](../plan.md#import-1)).
 - **R8a. Confirmation is deferred to first use.** _(Ray, Q4.)_ There is **no bulk confirm screen.** An
   imported load surfaces on the existing V1-10 reference card the day that movement comes up, and is
   filled/confirmed there, standing at the bar. This deletes the majority of the import UI, and with it
   the "20+ rows on a 390px screen" problem both panels raised.
+  ⚠️ **Narrowed 2026-11-30 (maintainer), with R8:** binds wherever a model reads the source. A
+  paste read by `IMPORT-1`'s fixed parser carries a load only on the adult's per-import
+  attestation that a person wrote it ([plan.md → IMPORT-1](../plan.md#import-1)).
 - **R9. Units are selected by the human — at first run and again at import — never inferred.** _(Ray.)_
   **The gap is wider than import.** Verified against the tree: `entry_sets.weight_num` is `numeric` with
   **no unit column** (`packages/db/src/schema.ts:191`), and `prescription_targets.load` is verbatim text

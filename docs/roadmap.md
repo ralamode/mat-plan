@@ -91,7 +91,7 @@ Each is the item that would start if that pillar got the next session.
 | Onboarding & Access    | The sign-in provider's bot protection, checked before an invited parent signs up (gates the first invite). Then `OSS-2` §B.                   |
 | Profiles & Tenancy     | ~~`TEN-2b-1`~~ closed as overtaken (`LEGACY-1` C1); **`TEN-2b-2`** waits for a boundary plan before it is buildable.                          |
 | Logging & Measurement  | `PERF-3` (#821, then #822's order), then the four `CAT-3` PRs after the fresh start.                                                          |
-| Authoring & Scheduling | `FAM-1` step 16 — the week of use and its findings note. Beta 1's plan waits on it (maintainer, 2026-11-20).                                  |
+| Authoring & Scheduling | `FAM-1` step 16 — the week of use and its findings note. Beta 1's plan waits on it (maintainer, 2026-11-20). Then `IMPORT-1` (Beta 1).        |
 | Insight                | `V1-16` (Beta 1).                                                                                                                             |
 | Platform               | The `OSS-1` ref scan · `PRIV-3` 2b → 3 → 3b · a plan for `OPS-3` · `LEGACY-1` ✅ (closed) · `DX-5(a)` (repo-admin) · `SEC-5b` · `PERF-1` (a). |
 | Product & Spec         | Beta 1's plan, after Beta 0's sign-off.                                                                                                       |

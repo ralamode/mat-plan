@@ -1284,6 +1284,43 @@ parked** off P0 pending [PICK-1](#pick-1) usage data. Kept for provenance.
     accepted, and it accepts any other risky value only one tap at a time unless the maintainer
     reopens R8.
 
+  **Decided 2026-11-30 (maintainer, after a refine-idea run with research and adversarial review):
+  the first build is a paste, read by a fixed parser, reviewed by the adult. Beta 1, as "a new
+  family's first program".**
+  1. **One tolerant paste box.** Whatever a coach or an AI hands a parent (a text message, a
+     document's text, keyboard dictation, an AI chat's answer) becomes a program the adult confirms
+     line by line. **No model runs in the app** for this channel: a fixed parser reads the text, every
+     line it cannot read is listed under "needs you", never dropped. A "copy this prompt" button for
+     the parent's own AI is secondary; its prompt is a constant that carries no athlete's data.
+  2. **Doses carry; weights do not by default.** Sets, reps, times and rest come from the source,
+     with a one-line dose summary per workout to confirm; anything inferred is under "needs you".
+     **A weight is blank** unless the adult ticks, for that import, that the weights were written by
+     a person and not an AI; then they carry, highlighted. That box is never offered after the
+     prompt-kit button. The parser never fills a weight on its own, enforced by a test.
+  3. **It lands as a new program nobody is on.** "Add to my existing days" makes a separate program
+     on the days the paste names and offers the same athletes; a paste never edits an existing
+     program. Put on stays blocked until "needs you" is empty. Nothing is written before Create (no
+     stored draft in the first build).
+  4. **Structural questions only when the paste needs them**, one screen, each with a default: the
+     split (one program, or one per block or athlete), "choose one" slots (the first is the item, the
+     rest go in its notes), optional pieces, and days and labels when missing. An unmatched name
+     opens the movement picker, "pick" by default.
+  5. **R8 and R8a (2026-08-20) are narrowed, not reversed:** they bind wherever a model reads the
+     source (the photo channel, anything an MCP client sends). The fixed-parser paste follows 2.
+
+  **Order:** this slice, then save a logged day as a workout / duplicate last week, "Copy as text"
+  (a program in the app's own notation, weights dropped) and starter templates; later the photo and
+  screenshot channel (under R7–R8a), weights suggested from logged history, then an MCP channel into
+  the same review. **Not doing, and why:** in-app chat that writes a program (generation is the
+  weakest link and collides with the no-loads rule); server-side retrieval over a family's data
+  (it means holding searchable copies of minors' data); bulk-carrying weights or gating them on an
+  adult athlete (a model's weight reaches a child in one tap; Put on comes after the import);
+  merging into an existing program in the first build (it edits a live schedule); share links now
+  (`SHARE-1` needs cross-household reads; "Copy as text" covers the need). **Open:** a legal view
+  on consent for under-13 data before any channel sends data to a third party; editing existing
+  workouts from an AI's suggestion (a separate need); progression over weeks (`LADDER-1`); whether
+  the app records who confirmed an import (it records no actor today).
+
 - **LIFE-1 — the Wake button on a past day writes TODAY's wake, and can write a second one.**
   _(found by a UX panel during `V1-9b` B1-2, 2026-11-14; not scoped.)_ `logLifeActivitiesAction`
   derives Wake's `entryDay` from `new Date()` regardless of the day being viewed (Wake is a "now"
