@@ -660,5 +660,8 @@
     "side-lying_hip_adduction": "6a1cb01a251c38049f93899350ca61233bb297d49d48bcf390853cf9c4eda20d",
     "pelvic_tilt": "88af095363a6ff87c2b1e6e33eddd4f86329fc615c9724d9dd3f1004d1fb1819",
     "heel_slide": "6edc5cbc0ae02f386bd1440b5f9e6131710bcc1e868c80f0be29d55c559333a4"
+  },
+  "16": {
+    "bulgarian_split_squat": "2ab6118bc1dbb337a357a09c43c8722be27577fa9d3a9bccb41d3afa89b1e056"
   }
 }

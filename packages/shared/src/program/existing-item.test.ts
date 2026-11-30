@@ -139,6 +139,20 @@ describe('existingItem: the item a typed name already names', () => {
     }
   });
 
+  it('🔴 the short names a parent types still find their library movement (CAT-3 PR 2, correction batch 16)', () => {
+    // The legacy picker list was their only source until CAT-3 PR 2 deleted it; a miss offers
+    // "+ Add" and makes a permanent household duplicate (picker invariant 4).
+    const options = CATALOG_MOVEMENTS.map((entry) => ({
+      id: entry.slug,
+      name: entry.name,
+      isCatalog: true,
+      aliases: entry.aliases,
+    }));
+    expect(existingItem(options, 'OHP')?.id).toBe('overhead_press');
+    expect(existingItem(options, 'RDL')?.id).toBe('romanian_deadlift');
+    expect(existingItem(options, 'BSS')?.id).toBe('bulgarian_split_squat');
+  });
+
   it('honours every alias the catalog declares', () => {
     // Each alias reaches its own item when the options carry it, so the writer has only to pass the
     // catalog's aliases through.

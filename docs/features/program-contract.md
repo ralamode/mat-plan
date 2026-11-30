@@ -277,7 +277,9 @@ another slot, or a second one in the same slot, is the writer's to refuse.
     household's list, and it answers with the item's own name.** A typed name that `existingItem` matches selects that item
     (`existed: true`); it is not a refusal. The picker withholds "add as new" for the same
     three cases (`exact`, `aliasHit`, and since C30 and CAT-3 chunk B1 `shortFormHit`: `db row`
-    is Dumbbell row). So the client's guard and the server's answer
+    is Dumbbell row). The short names a parent types are library aliases since CAT-3 PR 2 deleted
+    the old picker list: `existing-item.test.ts` pins that "OHP", "RDL" and "BSS" find their
+    movements (correction batch 16). So the client's guard and the server's answer
     are one rule: the guard saves a round trip, the server holds when the page is stale or the call
     did not come from the picker. `name` is on every success (the stored name, which is not always
     what was typed), so a card never shows `rdl` for Romanian Deadlift.
