@@ -15,6 +15,37 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### A screen reader can hear "Couldn't save. Try again." for a tap the row then recasts as unconfirmed (added 2026-11-30, PERF-3 PR 3 review)
+
+- **What & why it's debt:** a tap that lands after a refused ✓'s answer but before its render is
+  recast by `send` (`use-row.ts`) as a dropped tap's refusal: no "not saved", Reload, and
+  "Couldn't confirm this saved." on `retry` (#845, invariant 22). The row's message is recast, but
+  `fail`'s `showError` has already announced the plain "Couldn't save. Try again." in that same
+  window, and the recast adds no sentence, so a screen-reader user hears "try again", which
+  invariant 22 says a dropped tap's refusal never says.
+- **Impact:** low. The window is under a frame, and nothing is written; a sighted person sees the
+  right message.
+- **Proposed fix, to weigh:** announce the recast message once through the day's announcer when
+  `send` recasts, or write the exception into invariant 22. In the same PR, say in the comment on
+  the recast's identity check (`error === last.shown`) that no path reaches it with a different
+  message today (review NIT).
+- **Severity:** low. Owner: Tech Debt lane.
+
+### A Change saved from the ✕ press watch's timer may send twice if a ✓ lands before its render (added 2026-11-30, PERF-3 PR 3's audit; not reproduced)
+
+- **What & why it's debt:** `noteCancel` in `use-change.ts` calls off a press that began on ✕ after
+  `CANCEL_CLICK_GRACE_MS` (`callOff`), and sends the typed Change if focus has left the row. Its
+  guard reads `latest.current.pending`, which is refreshed by a render. If the row's ✓ is pressed
+  after `callOff` has sent the Change but before the row re-renders, nothing in that window says a
+  Change is saving, so a second amend can go out. Found by reading during #845's last-tap audit;
+  it predates #845 and was not reproduced.
+- **Impact:** low. Both amends carry the same typed numbers, so a second one would store the same
+  value; the cost is a duplicate request and a possible stale refusal.
+- **Proposed fix, to weigh:** first a probe (a held `amendRow`, the ✕ press watch fired, then a ✓
+  before the re-render; count the amends). If it reproduces, keep the Change's in-flight state in a
+  ref read by both `callOff` and `press`, as #845 did for the kept tap (`keptNow`).
+- **Severity:** low. Owner: Tech Debt lane.
+
 ### The day page's workouts run together on a fast scroll — approved fix: a stronger header and a band (added 2026-11-30, maintainer)
 
 - **What & why it's debt:** found using the app with the family: a day with "Before practice",
