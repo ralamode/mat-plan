@@ -19,6 +19,12 @@ import { NAV_RAIL_COPY } from '@/lib/constants';
  * Suspense fallback has no data, so before this the rail's column stood empty for the length of the
  * switch (226 ms unthrottled, ~2 s on a slow link) and keyboard focus fell to `<body>`.
  *
+ * **Two readers, one rule.** `RememberedRail` draws the rail; `RememberedSwitcher`
+ * (`components/day/remembered-switcher.tsx`) draws the day page's athlete switcher row in
+ * `[profileId]/loading.tsx` below `lg`, so the row keeps its height and pills through the same
+ * switch. Both trust the memory only through `useRememberedAthletes()`, and the switcher reads the
+ * same rows (id and name): nothing new reaches the browser.
+ *
  * 🔴 **Tab memory, and only that.** A module-scope value in this browser tab: no `sessionStorage`,
  * no cookie, no fetch, no prefetch. It holds exactly what the rail last rendered (`NavRailAthlete`:
  * public id, name, kind, projected at runtime by `toNavRailAthletes`), so the browser receives
@@ -68,6 +74,7 @@ import { NAV_RAIL_COPY } from '@/lib/constants';
  * is free today; under `cacheComponents` a dynamic param not covered by `generateStaticParams`
  * suspends, and this fallback would escalate to `app/p/loading.tsx` (no rail). It is on
  * `docs/features/write-path.md`'s "turning on PPR or `cacheComponents`" re-check list.
+ * The switcher row's `usePathname()` (`remembered-switcher.tsx`) rests on the same premise.
  */
 
 let remembered: readonly NavRailAthlete[] | null = null;
@@ -176,14 +183,8 @@ export function RememberedRail({
   current?: NavRailCurrent;
   placeholder: ReactNode;
 }) {
-  const athletes = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const raw = useParams<{ profileId?: string | string[] }>()?.profileId;
-  // `[profileId]` is a single segment, so an array is not an id this rail could hold.
-  const profileId = typeof raw === 'string' ? raw : undefined;
-  const show =
-    athletes !== null &&
-    athletes.length > 0 &&
-    (raw === undefined || athletes.some((athlete) => athlete.id === profileId));
+  const memory = useRememberedAthletes();
+  const show = memory !== null;
 
   useEffect(() => {
     if (!show) return;
@@ -191,13 +192,38 @@ export function RememberedRail({
     restoreRailFocus();
   }, [show]);
 
-  if (!show) return placeholder;
+  if (memory === null) return placeholder;
+  const { athletes, profileId } = memory;
   return (
     <NavRail
       athletes={athletes}
       current={current ?? (profileId === undefined ? undefined : { athlete: profileId })}
     />
   );
+}
+
+/**
+ * 🔴 **The one trust rule, for every reader** (the rail above, and the day page's switcher row,
+ * `components/day/remembered-switcher.tsx`): the remembered athletes, or `null` when there is
+ * nothing trustworthy to draw.
+ *
+ * `null` when the memory is empty (a first load, after `forgetRail()`) or a remembered EMPTY list,
+ * and when the `profileId` param names an athlete the memory does not hold (stale: another
+ * household, or one added elsewhere). Off the `[profileId]` segment (`/programs`, `/p/new`) there is
+ * no param to check and `profileId` is `undefined`; a reader that marks an athlete (the switcher)
+ * treats that as `null` too.
+ */
+export function useRememberedAthletes(): {
+  athletes: readonly NavRailAthlete[];
+  profileId: string | undefined;
+} | null {
+  const athletes = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const raw = useParams<{ profileId?: string | string[] }>()?.profileId;
+  if (athletes === null || athletes.length === 0) return null;
+  if (raw === undefined) return { athletes, profileId: undefined };
+  // `[profileId]` is a single segment, so an array is not an id this memory could hold.
+  if (typeof raw !== 'string' || !athletes.some((athlete) => athlete.id === raw)) return null;
+  return { athletes, profileId: raw };
 }
 
 /** Forgets on mount. The sign-in page renders it: every new session in a tab passes through there. */

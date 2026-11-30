@@ -17,7 +17,7 @@ import {
 import { LIFE_ACTIVITIES } from '../lib/life/life-activities';
 
 import { expectNoAxeViolations, expectNoOverflowWithin, expectTapTargets } from './a11y-checks';
-import { expectNoHorizontalOverflow, NARROW_VIEWPORT } from './contexts';
+import { expectNoHorizontalOverflow, MOBILE_VIEWPORT, NARROW_VIEWPORT } from './contexts';
 
 import {
   addAthlete,
@@ -205,6 +205,100 @@ test.describe('Morning habits rows', () => {
       'aria-pressed',
       'true',
     );
+  });
+});
+
+/**
+ * 🔴 **A switch between athletes keeps the switcher row's height** (td: the day skeleton's switcher
+ * row). The skeleton used to reserve one 44px bar for the row, so at 390px the day nav jumped 52px
+ * on every switch in the seed household, whose pills wrap to two rows. It now draws the row from the
+ * rail's memory (`remembered-switcher.tsx`). A timing race cannot prove that, so the navigation's
+ * RSC request is HELD, as `a11y.spec.ts` holds the rail's switch: the fallback is on screen for as
+ * long as the test wants. A prefetch (`next-router-prefetch`) passes; only the navigation is held.
+ */
+test.describe('the athlete switcher through a switch', () => {
+  // The switcher is the phone's (from `lg` the nav rail lists the athletes).
+  test.use({ viewport: MOBILE_VIEWPORT });
+
+  test('the loading page draws the same switcher row in the same place, and the day nav does not move', async ({
+    page,
+  }) => {
+    await page.goto(SEED_PROFILE_ROUTE, { waitUntil: 'networkidle' });
+
+    const switcher = page.getByRole('navigation', { name: PROGRAM_COPY.switcher });
+    const pills = switcher.getByRole('link');
+    const hrefs = await pills.evaluateAll((links) => links.map((a) => a.getAttribute('href')));
+    expect(hrefs.length, 'a switch needs a second athlete in the seed').toBeGreaterThan(1);
+    const before = await switcher.boundingBox();
+    const navTop = (await dayNav(page).boundingBox())?.y;
+    expect(before, 'the switcher row is on screen at 390px').not.toBeNull();
+    expect(navTop).toBeDefined();
+    const target = pills.and(page.locator(':not([aria-current])')).first();
+    const href = await target.getAttribute('href');
+    expect(href).not.toBeNull();
+
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let markHeld = () => {};
+    const held = new Promise<void>((resolve) => (markHeld = resolve));
+    let holding = false;
+    await page.route(
+      (url) => url.pathname === href,
+      async (route) => {
+        const headers = route.request().headers();
+        if (!holding && 'rsc' in headers && !('next-router-prefetch' in headers)) {
+          holding = true;
+          markHeld();
+          await released;
+        }
+        await route.continue();
+      },
+    );
+
+    try {
+      await target.click();
+      await held;
+
+      await expect(page.locator('main[aria-busy="true"]'), 'the fallback is on screen').toHaveCount(
+        1,
+      );
+      await expect(switcher, 'one switcher row, drawn from memory').toHaveCount(1);
+      expect(
+        await pills.evaluateAll((links) => links.map((a) => a.getAttribute('href'))),
+        'every athlete, as the page drew them',
+      ).toEqual(hrefs);
+      await expect(
+        switcher.locator(`a[href="${href}"]`),
+        'the athlete being opened is marked',
+      ).toHaveAttribute('aria-current', 'page');
+      await expect(switcher.locator('[aria-current="page"]')).toHaveCount(1);
+      const during = await switcher.boundingBox();
+      expect(during).not.toBeNull();
+      for (const key of ['x', 'y', 'width', 'height'] as const) {
+        expect(
+          Math.abs(during![key] - before![key]),
+          `the row's ${key} while the page loads`,
+        ).toBeLessThanOrEqual(1);
+      }
+    } finally {
+      release();
+    }
+
+    await expect(page.locator('main[aria-busy="true"]')).toHaveCount(0);
+    await expect(switcher.locator(`a[href="${href}"]`)).toHaveAttribute('aria-current', 'page');
+    // ⚠️ Specs run in parallel and some add an athlete to this household. One added mid-test can
+    // wrap the landed row differently, so say that, rather than fail on a pixel with no reason.
+    expect(
+      await pills.evaluateAll((links) => links.map((a) => a.getAttribute('href'))),
+      'the household did not change during the test (the geometry compares like with like)',
+    ).toEqual(hrefs);
+    const landedTop = (await dayNav(page).boundingBox())?.y;
+    expect(landedTop).toBeDefined();
+    expect(
+      Math.abs(landedTop! - navTop!),
+      'the landed day nav is where it was before the switch',
+    ).toBeLessThanOrEqual(1);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
 });
 

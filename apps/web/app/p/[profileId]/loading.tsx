@@ -1,3 +1,4 @@
+import { RememberedSwitcher } from '@/components/day/remembered-switcher';
 import { AppShell } from '@/components/layout/app-shell';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -16,6 +17,13 @@ import { Skeleton } from '@/components/ui/skeleton';
  * (`nav-rail-memory.tsx`), with the `profileId` param's athlete marked, so a switch between athletes
  * keeps its links on screen; it is the empty placeholder only when the tab remembers nothing usable
  * (a first load, or an athlete the memory does not hold). No `current` here: the param supplies it.
+ *
+ * **The switcher row below `lg` is drawn from the same memory** (`RememberedSwitcher`), on the day
+ * page only. A single 44px bar was right for no household: at 390px the day nav jumped 52px on a
+ * switch, down where the pills wrap to two rows and up for a household of one, which has no row.
+ * The bar stays as the placeholder when the memory cannot be trusted (a hard load, an archived or a
+ * just-added athlete). 🔴 **Gated on the pathname** because this fallback also serves `/edit` and
+ * `/routine`, which have no switcher row: drawing one there would trade one jump for another.
  */
 export default function Loading() {
   return (
@@ -25,15 +33,17 @@ export default function Loading() {
         🔴 **These bars mirror the day page's HEADER, measured, not the picker's.** This file was
         first written by copying `app/p/loading.tsx`'s picker skeleton, which is the shape it exists
         to stop reserving. Since FAM-1 12c the real header is the back link (44) + `h1` (36) + the
-        athlete switcher's row below `lg` (44) + `DayNav`'s arrow row and day strip (44 + 44); the
-        export link moved to the foot. Then the one notice every athlete sees until step 15 ("Not on
-        a program yet", ~64), then the sections. A frame that reserves the wrong shape buys nothing
-        over reserving none.
+        athlete switcher's row below `lg` (drawn from memory, else a 44 guess) + `DayNav`'s arrow
+        row and day strip (44 + 44); the export link moved to the foot. The `h-16` bar after the
+        header is a guess at a notice or the program line (FAM-1 step 15 is done, so most
+        athletes are on a program and show no notice): it sits below `DayNav`, so being wrong moves
+        nothing under a finger. Then the sections. A frame that reserves the wrong shape buys
+        nothing over reserving none.
       */}
       <div className="flex flex-col gap-2">
         <Skeleton className="h-11 w-32" />
         <Skeleton className="h-9 w-48" />
-        <Skeleton className="h-11 w-48 lg:hidden" />
+        <RememberedSwitcher placeholder={<Skeleton className="h-11 w-48 lg:hidden" />} />
         <Skeleton className="h-11 w-full" />
         <Skeleton className="h-11 w-full" />
       </div>
