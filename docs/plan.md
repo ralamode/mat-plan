@@ -1934,9 +1934,11 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   ✓ re-renders the whole day page inside its response (≈ 17 sequential queries) and its
   `revalidatePath` then makes the router fetch every linked page again (≈ 16 requests). **Beta 0.**
   Three steps ([plan](./plans/perf-3-tick-latency.md)): **(1) built**: the row actions call
-  `refresh()`, which ends the prefetch burst (#821); (2) measure the page re-render inside each ✓,
-  then run its independent reads together ([plan](./plans/perf-3b-page-rerender.md); the row-only
-  design is deferred to v1.5); (3) the write reads the household once.
+  `refresh()`, which ends the prefetch burst (#821); (2) measured 2026-11-29: the dashed look is the
+  write, not the page re-render, so the maintainer re-ordered the rest
+  ([plan](./plans/perf-3b-page-rerender.md) § Amendment): the set-card's tint and the workout's numbers
+  follow the rows at the tap (1a, 1b), the write resolves the household once (2a, 2b), a tap during a
+  save is kept (3), then the page's reads run together (4); the row-only design stays deferred to v1.5.
 
 - **PERF-4 — explore where a CDN makes the app faster on a phone.** _(maintainer, 2026-11-26; an
   exploration, not yet a build.)_ Vercel already serves the app through its CDN, so the question is
