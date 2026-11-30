@@ -249,7 +249,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     when it stops being finished, or turns busy (a backstop: **nothing is ever busy behind a
     line**, so a tap on the line always finds Collapse offered). **It is page state, stored nowhere.** Finished is every row logged
     as the rows show it (`shownProgress`, invariant 26) and **no ✓ or un-tick of the workout saving**
-    (PERF-3 1b, decided 1: "Done ✓" and Collapse arrive when the last save settles), none failed, on a day that can be logged, so a closed day, a future day and an archived athlete
+    (PERF-3 1b, decided 1: "Done ✓" and Collapse arrive when the last save settles; the count's
+    width is reserved, `min-w-[4.5rem]`, so "10 of 10" between the tap and the settle never wraps
+    the heading that "Done ✓" did not), none failed, on a day that can be logged, so a closed day, a future day and an archived athlete
     never fold. **The body is hidden, never unmounted** (rows hold typed text and un-tick tokens).
     "Collapse" is **never offered while the part is busy**: a write in flight, a Change typed
     (`useChange`), or an added set not ticked (`set-table.tsx`), each reported through

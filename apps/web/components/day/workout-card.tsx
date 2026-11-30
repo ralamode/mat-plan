@@ -117,7 +117,10 @@ export const WorkoutCard = memo(function WorkoutCard({
           {/* 44px tall on any day that can be logged, so "Collapse" coming never moves the rows. */}
           <div className={cn('flex items-center gap-x-1', slot && 'min-h-11')}>
             {progress || notSaved > 0 ? (
-              <p className="text-muted-foreground text-sm">
+              // A reserved width: the count ("10 of 10") is wider than "Done ✓" and shows between
+              // the tap and the settle, so a heading that wrapped only for it would move the rows
+              // under a thumb, and back (PERF-3 1b; invariant 24).
+              <p className="text-muted-foreground min-w-[4.5rem] text-right text-sm tabular-nums">
                 {progress}
                 {notSaved > 0 ? (
                   <>

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { ROW_REFUSAL } from '@mat-plan/shared';
 import { todayTwoPrograms, yesterdayHalfDone } from '@mat-plan/shared/program/fixtures';
-import { cleanup, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createFakeDayActions } from '@/app/design/program/fakes';
@@ -115,6 +115,26 @@ describe('a workout’s count follows its rows at the tap (PERF-3 1b)', () => {
     expect(headingText(EVENING)).not.toContain(DAY_COPY.doneMark);
     await gate.resolve();
     expect(headingText(EVENING)).toContain(DAY_COPY.progress(2, 3));
+  });
+
+  it('a Change in flight on a done workout leaves "Done ✓", and holds Collapse while busy', async () => {
+    const { hold } = mountHeld(yesterdayHalfDone, undefined, { change: true });
+    openFolded();
+    expect(headingText(EVENING)).toContain(DAY_COPY.doneMark);
+    const field = () => within(workout(EVENING)).getAllByRole('textbox')[0]! as HTMLInputElement;
+    const gate = (hold.gate = held());
+    act(() => {
+      field().focus();
+      fireEvent.change(field(), { target: { value: String(Number(field().value) + 1) } });
+    });
+    await act(async () => field().blur());
+    // A Change cannot change whether the workout is done, so it never takes "Done ✓" away; it
+    // only holds Collapse, as any unsaved work does (busy, 12c-iii §4).
+    expect(headingText(EVENING)).toContain(DAY_COPY.doneMark);
+    expect(collapse(EVENING)).toHaveProperty('disabled', true);
+    await gate.resolve();
+    expect(headingText(EVENING)).toContain(DAY_COPY.doneMark);
+    expect(collapse(EVENING)).toHaveProperty('disabled', false);
   });
 
   it('a refused ✓ leaves the page’s count and "1 not saved"', async () => {

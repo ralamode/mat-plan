@@ -44,11 +44,11 @@ export function makeMount(createFake: FakeFactory) {
   return { mount, mountHeld, show };
 
   /**
-   * The screen over the fake, with each row write (✓, un-tick, re-tick) held in flight while
+   * The screen over the fake, with each row write (✓, un-tick, re-tick, Change) held in flight while
    * `hold.gate` is set, and answered `hold.refuse` instead of by the fake while that is set (read
    * when the write is answered). PERF-3's tests: what the screen shows between a tap and its answer.
    */
-  function mountHeld(plan: DayPlan, onCommit?: () => void) {
+  function mountHeld(plan: DayPlan, onCommit?: () => void, options: { change?: boolean } = {}) {
     const hold: { gate: ReturnType<typeof held> | null; refuse: RowRefusal | null } = {
       gate: null,
       refuse: null,
@@ -65,8 +65,10 @@ export function makeMount(createFake: FakeFactory) {
         logRow: through(a.logRow),
         untickRow: through(a.untickRow),
         retickRow: through(a.retickRow),
+        amendRow: through(a.amendRow),
       }),
       onCommit,
+      change: options.change,
     });
     return { control, hold };
   }
