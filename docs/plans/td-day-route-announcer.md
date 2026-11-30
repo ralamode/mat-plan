@@ -1,8 +1,8 @@
 # Paging days says the day, and focus survives the date bound
 
 _Tech debt: "The route announcer sometimes says the athlete, not the day" (`docs/tech-debt.md`).
-Status: **plan, reshaped by a three-lens panel (round 1); one open question for the maintainer
-(§ Open questions).** Built by lane S from Lane E's decided proposal: the maintainer picked
+Status: **plan, reshaped by a three-lens panel (round 1); the focus target decided by the
+maintainer (2026-11-30, § Decisions).** Built by lane S from Lane E's decided proposal: the maintainer picked
 "Deferred announcer" and "Yes, same PR" for the focus fix (2026-11-26), and assigned the build to
 lane S (2026-11-30, relayed by the board)._
 
@@ -70,7 +70,8 @@ remount (the `[profileId]` key carries the id). The repo already relies on this
      the expiry rule of `lib/a11y/focus-handoff.ts` and #851's rail memory.
    - **It acts only if focus is nowhere** (`isNowhere`, exported from `lib/a11y/focus-handoff.ts`,
      not a third copy).
-   - **The target:** see § Open questions, (A) the other arrow or (B) the same arrow kept focusable.
+   - **The target:** the SAME arrow, which stays focusable at the bound (§ Decisions). A repeat press
+     is a no-op, and there is one rule for every bound.
      Called with `{ preventScroll: true }`.
    - **Repeated presses:** two or more Link-to-Link presses keep the same `<a>` and its focus, so
      nothing happens until the bound. The activation from the LAST press is what is consumed.
@@ -96,7 +97,7 @@ remount (the `[profileId]` key carries the id). The repo already relies on this
 - **EDIT `day-nav.tsx`:**
   - `DayArrow` gains `data-day-arrow` (the attribute name a const in this file, exported for the
     test);
-  - under option (B), the bound arrow becomes `<button type="button" aria-disabled="true">`, with no
+  - the bound arrow becomes `<button type="button" aria-disabled="true">`, with no
     `disabled` attribute and a no-op click;
   - `DayNav` wraps its `<nav>` in `DayNavLive`.
 - **The delay and the 5 s clear** are named and exported from `day-nav-live.tsx`. Their only other
@@ -112,7 +113,7 @@ remount (the `[profileId]` key carries the id). The repo already relies on this
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web/app/p/[profileId]/day-nav-live.tsx`      | NEW. As Design.                                                                                                                                                                                                                                   |
 | `apps/web/app/p/[profileId]/day-nav-live.test.tsx` | NEW. Each test names the mutation it kills (below). The focus tests render the real `DayNav` at a real bound.                                                                                                                                     |
-| `apps/web/app/p/[profileId]/day-nav.tsx`           | EDIT. `data-day-arrow`, the wrapper, and under (B) the aria-disabled bound arrow.                                                                                                                                                                 |
+| `apps/web/app/p/[profileId]/day-nav.tsx`           | EDIT. `data-day-arrow`, the wrapper, and the aria-disabled bound arrow.                                                                                                                                                                           |
 | `apps/web/lib/a11y/focus-handoff.ts`               | EDIT. Export `isNowhere`.                                                                                                                                                                                                                         |
 | `apps/web/e2e/day-navigation.spec.ts`              | EDIT, inside the existing no-program-athlete flow (`:87-119`), so no new athlete. By keyboard (focus, then Enter): Today → ‹ → Yesterday, the floor, gets the fix and the region says "Yesterday · …"; then › → Today gets the fix the other way. |
 | `docs/tech-debt.md`                                | EDIT. The entry stays OPEN, narrowed to "shipped; device probe owed", and links this plan.                                                                                                                                                        |
@@ -175,13 +176,15 @@ if a device exists), on a normal network and on Slow 3G. Record:
 - Silence between an activation and its commit on a slow link (pre-existing, recorded in the PR).
 - Other pages' announcements.
 
-## Open questions (for the maintainer, through the board)
+## Decisions
 
-1. **Where focus goes at a bound.**
-   - **(A)** The other arrow (Lane E's proposal). One more press goes back the way you came.
-   - **(B)** The same arrow, kept focusable as `aria-disabled` (the UX lens's recommendation). A
-     repeat press is a no-op, it is one rule, and it is still read as dimmed and still measured at
-     44px.
+- **Focus at a bound: the same arrow** _(maintainer, 2026-11-30, through the board)_. The pressed
+  arrow stays focusable as `<button type="button" aria-disabled="true">`, and a repeat press is a
+  no-op. This is a dated change to #166's `disabled` choice: the button is still read as dimmed and
+  still measured at 44px, but it is no longer removed from focus. Lane E had proposed the other
+  arrow.
+- **The device check stays open** _(maintainer, 2026-11-30)_: the tech-debt entry reads "shipped,
+  device check owed" until it is heard on VoiceOver or TalkBack.
 
 ## Review-response log (adversarial panel)
 
@@ -189,19 +192,19 @@ if a device exists), on a normal network and on Slow 3G. Record:
 
 > Models: Fable for all three lenses (plan-with-panel's sanctioned model).
 
-| #   | Lens                              | Critique (short)                                                                                                           | Verdict               | Resolution                                                                     |
-| --- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------ |
-| P1  | Scope, Correctness, UX (BLOCKING) | Module memory cannot tell away-and-back from a page turn, so it speaks on arrival; the remount premise is already answered | **accepted**          | Settled from Next's source: no remount. Component refs in an unkeyed island.   |
-| P2  | Correctness, UX (BLOCKING)        | The day-stamped `focusin` trigger misses two or more presses, a Safari tap and the VoiceOver cursor                        | **accepted**          | A recorded activation (`click`), consumed once and expiring. A two-press test. |
-| P3  | Correctness, Scope (BLOCKING)     | A region inside the `<nav>` makes `dayLineText` match twice                                                                | **accepted**          | The region is outside the `<nav>`; `steps.ts` is untouched.                    |
-| P4  | Correctness, UX (BLOCKING)        | Writes "on a render": shared on the server, stale under transitions                                                        | **accepted**          | Render is pure; one layout effect.                                             |
-| P5  | Scope, Correctness                | Three focus targets; two are unreachable                                                                                   | **accepted**          | One target; the strip fallback dropped.                                        |
-| P6  | UX                                | "Other arrow" reverses direction under the same key                                                                        | **open → maintainer** | Open question 1.                                                               |
-| P7  | UX, Scope                         | Closing the entry with an unprobed fix                                                                                     | **accepted**          | The entry stays open, "device probe owed". Merge does not wait.                |
-| P8  | UX                                | "After Next's alert" overclaims; collapse cannot happen                                                                    | **accepted**          | Reworded as an ordering margin and a superseded-timer guard.                   |
-| P9  | UX                                | The region keeps a stale sentence                                                                                          | **accepted**          | Emptied on a title-only change and 5 s after a write.                          |
-| P10 | Scope, Correctness                | Gate 1 was wrong; `constants.ts` and `day-page.md` were missing                                                            | **accepted**          | Gate 1 rewritten; constants exported from the island; the guide added.         |
-| P11 | Scope, Correctness                | The e2e was weekday- and fixture-dependent, and cost a new athlete                                                         | **accepted**          | It rides the existing no-program-athlete flow, by keyboard, both bounds.       |
-| P12 | Correctness                       | Unit tests that pass on a broken implementation                                                                            | **accepted**          | Each test names the mutation it kills.                                         |
-| P13 | Scope, Correctness                | Reuse `isNowhere`; the same title needs a new key                                                                          | **accepted**          | Both in Design.                                                                |
-| N   | All                               | NITs: one constant name, `contents` root, `preventScroll`, the #166 attribution                                            | **accepted**          | Applied.                                                                       |
+| #   | Lens                              | Critique (short)                                                                                                           | Verdict                   | Resolution                                                                     |
+| --- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------ |
+| P1  | Scope, Correctness, UX (BLOCKING) | Module memory cannot tell away-and-back from a page turn, so it speaks on arrival; the remount premise is already answered | **accepted**              | Settled from Next's source: no remount. Component refs in an unkeyed island.   |
+| P2  | Correctness, UX (BLOCKING)        | The day-stamped `focusin` trigger misses two or more presses, a Safari tap and the VoiceOver cursor                        | **accepted**              | A recorded activation (`click`), consumed once and expiring. A two-press test. |
+| P3  | Correctness, Scope (BLOCKING)     | A region inside the `<nav>` makes `dayLineText` match twice                                                                | **accepted**              | The region is outside the `<nav>`; `steps.ts` is untouched.                    |
+| P4  | Correctness, UX (BLOCKING)        | Writes "on a render": shared on the server, stale under transitions                                                        | **accepted**              | Render is pure; one layout effect.                                             |
+| P5  | Scope, Correctness                | Three focus targets; two are unreachable                                                                                   | **accepted**              | One target; the strip fallback dropped.                                        |
+| P6  | UX                                | "Other arrow" reverses direction under the same key                                                                        | **accepted** (maintainer) | § Decisions: the same arrow, aria-disabled.                                    |
+| P7  | UX, Scope                         | Closing the entry with an unprobed fix                                                                                     | **accepted**              | The entry stays open, "device probe owed". Merge does not wait.                |
+| P8  | UX                                | "After Next's alert" overclaims; collapse cannot happen                                                                    | **accepted**              | Reworded as an ordering margin and a superseded-timer guard.                   |
+| P9  | UX                                | The region keeps a stale sentence                                                                                          | **accepted**              | Emptied on a title-only change and 5 s after a write.                          |
+| P10 | Scope, Correctness                | Gate 1 was wrong; `constants.ts` and `day-page.md` were missing                                                            | **accepted**              | Gate 1 rewritten; constants exported from the island; the guide added.         |
+| P11 | Scope, Correctness                | The e2e was weekday- and fixture-dependent, and cost a new athlete                                                         | **accepted**              | It rides the existing no-program-athlete flow, by keyboard, both bounds.       |
+| P12 | Correctness                       | Unit tests that pass on a broken implementation                                                                            | **accepted**              | Each test names the mutation it kills.                                         |
+| P13 | Scope, Correctness                | Reuse `isNowhere`; the same title needs a new key                                                                          | **accepted**              | Both in Design.                                                                |
+| N   | All                               | NITs: one constant name, `contents` root, `preventScroll`, the #166 attribution                                            | **accepted**              | Applied.                                                                       |
