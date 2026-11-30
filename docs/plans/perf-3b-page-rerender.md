@@ -173,6 +173,31 @@ iPhone recording of production (2026-11-26) shows the same.
   dropped-tap copy (one rule, `refusalShown`, recast in `send`), and after `closed_day` nothing is
   said (#845's final review round).
 
+### PR 4: the page's reads
+
+- _As built (2026-11-30, PR 4):_ the reads that need only the athlete and the day start together;
+  every statement is the one it was, with the same SQL and values. **The graph** (a day with a
+  program, a logged set and a Previous, nothing weighed in): the session, then the athlete, then four
+  at once (the resolver's athlete, the athlete list, entries, clears), then the resolver's live anchor
+  (assignments → week slots) beside its logged rows (→ their values), the entries' sets beside them
+  and "Last time" after the entries; then the prescriptions, movements and PREVIOUS (with its
+  values), which need what came before. **Counted** by `day-page.reads.test.ts` (the real page, DAL
+  and resolver over a gated pool, one round trip answered at a time; React's `cache()` modelled per
+  render): **19 statements in 18 round trips before** (the same file run against `main` at 49e235d0),
+  **10 after**; the resolver alone 11 → 8. **Pool ceiling:** pg's default `max` of 10 per instance
+  (`createDbPool` sets none); one render holds at most **4** connections at once (2 before), so two
+  renders on one instance fit and a third queues (`day-page.md` invariant 8). **Timing:** not on a
+  production build. In-process, with 5 ms before every statement's answer, 25 renders: median
+  **116 ms before, 60–64 ms after** (the same model as the 2026-11-29 measurement's (b), 96–118 ms).
+  Recorded differences: (1) the page's entries, clears and "Last time" moved into `resolveDayView`
+  (`readDayRecords`), so they can start beside the plan; a future day's still wait for its plan,
+  because only a future day can fall back to today, and records read for a day that moved are read
+  again; (2) `getDayPlan` reads the athlete list for an athlete the resolver then does not find (the
+  household's own live athletes; the answer is still `null`); (3) on a pool that has fewer idle
+  connections than a render's fan-out, the render opens new ones (a TLS handshake each), so the first
+  render on a cold instance may gain less than the count says; pg closes an idle one after 10 s.
+  Not measured in production; the maintainer's re-measure at the gym is the check.
+
 ### What PR 1 and PR 3 are not (a day-page invariant)
 
 The shown map and the queue are booleans and one slot per row, in React state inside `DayBody` or

@@ -152,7 +152,7 @@ export async function resolveDayPlan(
   // The live branch (assignments, then the day's week slots) and the logged branch (the day's logged
   // rows, then their values) each need only the athlete and the day. The prescriptions wait for both
   // anchors, the movements for the prescriptions; the values run beside them. Every read is the query
-  // it was, with the same arguments: only when it starts moved (day-writers.md invariant 42). The
+  // it was, with the same arguments: only when it starts moved (day-writers.md invariant 30). The
   // logged rows' promise is read by both of its readers inside the one awaited `Promise.all`, so a
   // failure on either side rejects this call and nothing is left to reject unobserved.
   const loggedRead = loggedRows(exec, scope, profile.id, day);
