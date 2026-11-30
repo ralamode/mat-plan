@@ -87,10 +87,19 @@ function sentences() {
 
 describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PERF-3 PR 3)', () => {
   it('un-✓ then ✓: exactly one retickRow, and no logRow', async () => {
-    const { control, hold } = mountHeld(yesterdayHalfDone);
+    // What the ✓ and set 1 show at every commit, from the first tap to the last answer: the ✓
+    // stays busy and the set's cells stay text until the row is quiet, the moment between the
+    // un-tick landing and the kept ✓ being sent included.
+    const out = { watch: false, seen: [] as string[] };
+    const { control, hold } = mountHeld(yesterdayHalfDone, () => {
+      if (!out.watch) return;
+      const busy = benchTick().getAttribute('aria-busy') === 'true';
+      out.seen.push(busy ? 'busy' : set1Fields().length > 0 ? 'quiet, a field' : 'quiet');
+    });
     openFolded();
     const entry = benchSet1(yesterdayHalfDone).entryPublicId;
     const gate = (hold.gate = held());
+    out.watch = true;
     await press(benchTick());
     expect(benchTick().getAttribute('aria-pressed')).toBe('false');
     later();
@@ -106,6 +115,8 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
     expect(control.actions.logRow).not.toHaveBeenCalled();
     expect(benchTick().getAttribute('aria-pressed')).toBe('true');
     expect(benchTick().getAttribute('aria-busy')).toBeNull();
+    out.watch = false;
+    expect(out.seen.filter((s, i) => i === 0 || s !== out.seen[i - 1])).toEqual(['busy', 'quiet']);
   });
 
   it('🔴 un-✓, type another load, Enter: one logRow with the TYPED load, never a retickRow of the old one', async () => {
