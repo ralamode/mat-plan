@@ -267,8 +267,8 @@ another slot, or a second one in the same slot, is the writer's to refuse.
     prescription. A row whose `set` is above it is an extra, so a screen moves the workout's
     `progress.total` on its ✓ or un-✓ without a read; it is the resolver's own count
     (`prescribedSetsOf`), never parsed from `prescribedText`, and the fixture builder fills it by the
-    same rule. ⚠️ The fake does not read it yet: a set that was already past the prescription in a
-    fixture still stays a row when un-ticked.
+    same rule. The fake reads it too (`isExtra`, `fakes.ts`): a set past the prescription is a row
+    only while logged, whether "+ Add set" made it or the fixture held it.
 14. **A transport refuses in two of the contract's own words, and they are named once**
     (`TRANSPORT_REFUSALS`, `program/actions.ts`): no session answers `not_found`, the same as an id
     from another household; over the rate limit answers `retry`. Both are members of
