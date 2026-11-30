@@ -670,6 +670,18 @@ export const PAGE_STACK_CLASS = 'flex flex-1 flex-col gap-8';
 export const PAGE_SHELL_CLASS = `mx-auto ${PAGE_MEASURE_CLASS} ${PAGE_COLUMN_BOX_CLASS} ${PAGE_STACK_CLASS}`;
 
 /**
+ * A workout's band on the day page (tech debt, `docs/plans/td-day-section-bands.md`): the band
+ * token's surface with a hairline above and below, **bleeding through the page's side gutter** on
+ * a phone, so it costs no width at 360px. Here, beside {@link PAGE_COLUMN_BOX_CLASS}, because the
+ * `-mx-4` and `px-4` must equal that class's `px-4`: change one, change both
+ * (`app/band-tokens.test.ts` compares them). From `sm:` it sits inside the gutter, rounded and
+ * bordered all round. Under forced colours the fill is gone, so the top and bottom hairlines are
+ * drawn heavier than a card's, which keeps the band's edge.
+ */
+export const WORKOUT_BAND_CLASS =
+  'bg-band -mx-4 border-y px-4 py-4 sm:mx-0 sm:rounded-2xl sm:border forced-colors:border-y-2';
+
+/**
  * The width a page's CONTENT reads at, whatever the column around it is.
  *
  * 🔴 **`UI-5` makes the main region wide; it does not make the form wide.** Measured at 1280 with a

@@ -15,6 +15,26 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### No focus indicator under forced colours, app-wide (added 2026-11-30, the day-section bands plan's UX lens)
+
+- **What & why it's debt:** the app draws focus as a box-shadow ring on an `outline-none` element:
+  `FOCUS_TARGET_CLASS` (`focus-visible:ring-3`, `lib/constants.ts`), used for the focus targets of
+  the day page, the athlete switcher and the program builder, and the `Button` base
+  (`focus-visible:ring-3 focus-visible:ring-ring`, `components/ui/button.tsx`). Forced-colours
+  mode (Windows High Contrast) drops box-shadows, and it repaints every border in the same system
+  colour, so the Button's `focus-visible:border-ring` changes nothing either. A keyboard user in
+  forced colours sees no focus on those controls. The ✓ is the exception: `TICK_FOCUS_CLASS` draws
+  a real outline.
+- **Impact:** low to medium. Few users of a family logger on phones run forced colours, but for
+  those who do, keyboard use is guesswork. axe does not check it, and no e2e emulates forced
+  colours on focus.
+- **Proposed fix:** add `forced-colors:focus-visible:outline-solid forced-colors:focus-visible:outline-3`
+  to `FOCUS_TARGET_CLASS` and the Button base, and an e2e that focuses one of each under
+  `emulateMedia({ forcedColors: 'active' })` and reads the computed outline. Check the
+  `focus-ring.test.ts` translucency scan still passes.
+- **Severity:** low. Found while planning the day-section bands
+  ([plan](./plans/td-day-section-bands.md) → Out of scope).
+
 ### A screen reader can hear "Couldn't save. Try again." for a tap the row then recasts as unconfirmed (added 2026-11-30, PERF-3 PR 3 review)
 
 - **What & why it's debt:** a tap that lands after a refused ✓'s answer but before its render is
@@ -45,41 +65,6 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   before the re-render; count the amends). If it reproduces, keep the Change's in-flight state in a
   ref read by both `callOff` and `press`, as #845 did for the kept tap (`keptNow`).
 - **Severity:** low. Owner: Tech Debt lane.
-
-### The day page's workouts run together on a fast scroll — approved fix: a stronger header and a band (added 2026-11-30, maintainer)
-
-- **What & why it's debt:** found using the app with the family: a day with "Before practice",
-  "Later, after a meal" and "Evening" workouts reads as one list when scrolled quickly. From the code:
-  the only divider is the workout's `border-t` in `--border`, the same hairline every item card has
-  (`CARD_CLASS`, `row-parts.tsx`), so it disappears among the cards; the time label is styled
-  exactly like "SUPERSET A" (muted, `text-xs`, uppercase), so it reads as a sub-label; and a workout
-  name (`h3 text-lg`) is one step above an item name. Screen readers moving by heading hear the
-  name without its time (the label is a `p` outside the `h3`), while the folded line includes it.
-- **Impact:** medium. Before Beta 1 and carried into it: a person can tick a set believing it
-  belongs to the previous workout.
-- **Approved fix (maintainer, 2026-11-30, chosen from five side-by-side options after a visual-design
-  and an interaction/a11y lens):**
-  - **The header:** the time label goes inside the `h3` as a block span before the name, in
-    `text-sm font-semibold`, uppercase, `foreground` colour (it now outranks "SUPERSET A", which
-    stays muted). `id={headingId}` stays on the name span so the region's name, the folded line and
-    `e2e/steps.ts`' region locator are unchanged. The name becomes `text-xl`.
-  - **The band:** each workout is a full-bleed band, `-mx-4 px-4 py-4` with a band surface and a
-    1px top and bottom `--border`, item cards on `bg-card` inside it; `sm:mx-0 sm:rounded-2xl` from
-    640px up. A box (padded tray) was rejected: it costs 26px and squeezes the set table at 360px.
-  - **Dark mode too:** the band and the cards come from theme tokens (a new band token, or the
-    existing surface tokens), never hard-coded greys, in both themes; in dark the band is a step
-    lighter than the page and the cards keep their border.
-  - **Contrast:** text sitting on the band (the label, the "2 of 10" count, the description) must
-    clear 4.5:1 on the band in both themes, added to the design-token contrast tests;
-    `forced-colors:` keeps the band's border; the focus ring stays at least 3:1 against the band.
-  - **Unchanged:** the fold rule (invariant 24). A finished workout folds when the person arrives,
-    and stays open while they are on the page; folded, it is a short band. No sticky headers (a
-    quarter of a phone's screen with the keyboard up) and no auto-collapsing (it would move content
-    under a thumb).
-- **Proposed fix:** one PR, mostly `workout-card.tsx` and `day-screen.tsx`, plus the token and the
-  contrast test, `day-page.md` updated, three-width screenshots in both themes. The design lenses
-  above stand in for the UX panel; one UX reviewer on the built diff.
-- **Severity:** medium. First in the tech-debt queue (maintainer, 2026-11-30).
 
 ### A click on Settings in the nav rail shows nothing until the page renders (added 2026-11-30, td-nav-rail-memory)
 

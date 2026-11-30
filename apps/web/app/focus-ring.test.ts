@@ -22,8 +22,16 @@ import { blockOf } from './design/tokens/css-block';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const globals = readFileSync(join(HERE, 'globals.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
-/** Every ground a focused control sits on: the page, a card or sheet, a hover/selected row, a logged row. */
-const GROUNDS = ['background', 'card', 'popover', 'accent', 'muted', 'done-surface'] as const;
+/** Every ground a focused control sits on: the page, a card or sheet, a hover/selected row, a logged row, a workout's band. */
+const GROUNDS = [
+  'background',
+  'card',
+  'popover',
+  'accent',
+  'muted',
+  'done-surface',
+  'band',
+] as const;
 
 describe.each([
   ['light', ':root'],
