@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { MatPlanMark } from '@/components/brand/mat-plan-mark';
+import { ForgetRail } from '@/components/layout/nav-rail-memory';
 
 import { clerkIsConfigured, SIGN_IN_APPEARANCE } from '@/lib/clerk';
 import {
@@ -39,7 +40,9 @@ export const metadata: Metadata = {
  * CDN-timeout note below is a design constraint rather than a nicety.
  *
  * ⚠️ **Keep it household-data-free.** Like `/` and `/privacy`, this page reads no cookie, calls no
- * DAL, queries nothing and owns no Server Action. It is public, so that is the property that makes
+ * DAL, queries nothing and owns no Server Action. Its one client effect of ours, `ForgetRail`,
+ * REMOVES household data: it clears the nav rail's tab memory (`nav-rail-memory.tsx`), because every
+ * new session in a tab (sign-out, expiry, the proxy's redirect) passes through here. It is public, so that is the property that makes
  * widening `isPublicPath` to a subtree safe. It authorizes nothing either — `<SignIn>` is Clerk's,
  * and the boundary is enforced in the pages, actions and handlers that read data.
  *
@@ -75,6 +78,8 @@ export default function SignInPage() {
        the column. ⚠️ If the card ever overhangs or leaves a gap, Clerk changed its width: re-measure
        and change this number. Do not reach for `elements` to compress it. */
     <main className="mx-auto flex w-full max-w-[432px] flex-1 flex-col justify-center gap-6 px-4 py-12">
+      {/* Renders nothing, so the column's gap is unchanged. */}
+      <ForgetRail />
       {/* 🔴 **The page renders NO heading while lit — Clerk's card owns it.** With `<SignIn>` mounted
           there are two `<h1>`s on the page: ours and the card's "Sign in to MatPlan". The cheap fix
           is hiding Clerk's with three `header*` appearance keys; the cheaper one is this, because it

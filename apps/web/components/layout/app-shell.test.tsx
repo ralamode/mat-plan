@@ -3,8 +3,16 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // `site-footer.tsx` is a client component: it reads `usePathname()` for `aria-current`. The shell
-// renders it, so the hook has to answer something — any authenticated route will do.
-vi.mock('next/navigation', () => ({ usePathname: () => '/p' }));
+// renders it, so the hook has to answer something — any authenticated route will do. `useParams` is
+// the remembered rail's (`nav-rail-memory.tsx`): a busy fallback marks the param's athlete.
+const params = vi.hoisted(() => ({ value: {} as Record<string, string> }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/p', useParams: () => params.value }));
+// The real writer, spied, so a test can read the props the SHELL hands it (what a server render
+// serializes), not what the writer re-projects in its own effect.
+vi.mock('./nav-rail-memory', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./nav-rail-memory')>();
+  return { ...actual, RememberRail: vi.fn(actual.RememberRail) };
+});
 
 import { PROFILE_KIND, PROFILE_KIND_LABELS } from '@mat-plan/shared';
 
@@ -13,8 +21,11 @@ import type { ProfileDTO } from '@/lib/dal/profiles';
 
 import { BUILDER_COPY } from '@/components/program-builder/builder-text';
 import { PROGRAMS_PATH } from '@/components/program-builder/routes';
+import DayLoading from '@/app/p/[profileId]/loading';
+import ProgramsLoading from '@/app/programs/loading';
 
 import { AppShell } from './app-shell';
+import { forgetRail, RememberRail } from './nav-rail-memory';
 
 /**
  * COMPONENT TIER for the shell (the `no-household-state.test.tsx` pattern — `AppShell` and `NavRail`
@@ -169,5 +180,94 @@ describe('AppShell — when the rail appears', () => {
     render(<AppShell nav={false}>body</AppShell>);
     expect(rail()).toBeNull();
     expect(screen.getByRole('main')).toBeTruthy();
+  });
+});
+
+/**
+ * 🔴 **The rail through a switch between athletes** (`td-nav-rail-memory`, Acceptance 1). The
+ * sequence a click in the rail produces, at the level this tier can see: the page's shell (and its
+ * rail) unmounts, and the route's REAL `loading.tsx` renders in its place. Before the memory, that
+ * fallback's column was an empty `aria-hidden` div, so this failed on "no navigation" — the defect
+ * itself, not a missing module. The browser-level proof, with the request held, is
+ * `e2e/a11y.spec.ts`'s UI-5 describe.
+ */
+describe('AppShell — the rail keeps its athletes through a switch', () => {
+  const rails = () => screen.queryAllByRole('navigation', { name: NAV_RAIL_COPY.label });
+  const linkFor = (a: ProfileDTO) => screen.getByRole('link', { name: new RegExp(a.name) });
+
+  afterEach(() => {
+    forgetRail();
+    params.value = {};
+    vi.mocked(RememberRail).mockClear();
+  });
+
+  /** The `athletes` prop of every writer the shell rendered: the props the server serializes. */
+  const handedToWriter = () => vi.mocked(RememberRail).mock.calls.map(([props]) => props.athletes);
+
+  it('hands the writer a rail row per athlete, projected to exactly id, kind and name', () => {
+    // 🔴 `ProfileDTO` is wider than a rail row (`avatar`). The writer re-projects in its effect, so
+    // only a spy on its PROPS sees whether the shell projected before the server serialized them.
+    render(<AppShell athletes={ATHLETES}>body</AppShell>);
+    const handed = handedToWriter();
+    expect(handed.length).toBeGreaterThan(0);
+    for (const athletes of handed) {
+      expect(athletes.map((a) => a.id)).toEqual(ATHLETES.map((a) => a.id));
+      for (const athlete of athletes) {
+        expect(Object.keys(athlete).sort(), 'the shell projects before the wire').toEqual([
+          'id',
+          'kind',
+          'name',
+        ]);
+      }
+    }
+  });
+
+  it('writes an EMPTY list too, so archiving the last athlete overwrites the memory', () => {
+    render(<AppShell athletes={[]}>body</AppShell>);
+    expect(handedToWriter().length, 'a writer is rendered with no athletes').toBeGreaterThan(0);
+    expect(handedToWriter().at(-1)).toEqual([]);
+  });
+
+  it("the day page's fallback draws the remembered rail, the opened athlete marked", () => {
+    const { unmount } = render(
+      <AppShell athletes={ATHLETES} current={{ athlete: ATHLETES[0].id }}>
+        body
+      </AppShell>,
+    );
+    unmount();
+
+    // The click: the router now reports the athlete being opened, and the fallback renders.
+    params.value = { profileId: ATHLETES[1].id };
+    render(<DayLoading />);
+
+    expect(screen.getByRole('main').getAttribute('aria-busy'), 'this IS the fallback').toBe('true');
+    expect(rails(), 'exactly one rail, drawn from memory').toHaveLength(1);
+    for (const athlete of ATHLETES) {
+      expect(linkFor(athlete).getAttribute('href')).toBe(athletePath(athlete.id));
+    }
+    expect(linkFor(ATHLETES[1]).getAttribute('aria-current'), 'the athlete being opened').toBe(
+      'page',
+    );
+    expect(linkFor(ATHLETES[0]).getAttribute('aria-current'), 'not the one being left').toBeNull();
+  });
+
+  it("the program builder's fallback marks Programs, and no athlete", () => {
+    const { unmount } = render(
+      <AppShell athletes={ATHLETES} current="programs">
+        body
+      </AppShell>,
+    );
+    unmount();
+
+    params.value = { programId: 'bbbbbbbb-0000-7000-8000-000000000001' };
+    render(<ProgramsLoading />);
+
+    expect(rails()).toHaveLength(1);
+    const programs = screen.getByRole('link', { name: BUILDER_COPY.programs });
+    expect(programs.getAttribute('aria-current')).toBe('page');
+    for (const athlete of ATHLETES) {
+      expect(linkFor(athlete).getAttribute('href')).toBe(athletePath(athlete.id));
+      expect(linkFor(athlete).getAttribute('aria-current')).toBeNull();
+    }
   });
 });

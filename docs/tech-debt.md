@@ -35,6 +35,59 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Severity:** low. Found while planning the day-section bands
   ([plan](./plans/td-day-section-bands.md) → Out of scope).
 
+### A screen reader can hear "Couldn't save. Try again." for a tap the row then recasts as unconfirmed (added 2026-11-30, PERF-3 PR 3 review)
+
+- **What & why it's debt:** a tap that lands after a refused ✓'s answer but before its render is
+  recast by `send` (`use-row.ts`) as a dropped tap's refusal: no "not saved", Reload, and
+  "Couldn't confirm this saved." on `retry` (#845, invariant 22). The row's message is recast, but
+  `fail`'s `showError` has already announced the plain "Couldn't save. Try again." in that same
+  window, and the recast adds no sentence, so a screen-reader user hears "try again", which
+  invariant 22 says a dropped tap's refusal never says.
+- **Impact:** low. The window is under a frame, and nothing is written; a sighted person sees the
+  right message.
+- **Proposed fix, to weigh:** announce the recast message once through the day's announcer when
+  `send` recasts, or write the exception into invariant 22. In the same PR, say in the comment on
+  the recast's identity check (`error === last.shown`) that no path reaches it with a different
+  message today (review NIT).
+- **Severity:** low. Owner: Tech Debt lane.
+
+### A Change saved from the ✕ press watch's timer may send twice if a ✓ lands before its render (added 2026-11-30, PERF-3 PR 3's audit; not reproduced)
+
+- **What & why it's debt:** `noteCancel` in `use-change.ts` calls off a press that began on ✕ after
+  `CANCEL_CLICK_GRACE_MS` (`callOff`), and sends the typed Change if focus has left the row. Its
+  guard reads `latest.current.pending`, which is refreshed by a render. If the row's ✓ is pressed
+  after `callOff` has sent the Change but before the row re-renders, nothing in that window says a
+  Change is saving, so a second amend can go out. Found by reading during #845's last-tap audit;
+  it predates #845 and was not reproduced.
+- **Impact:** low. Both amends carry the same typed numbers, so a second one would store the same
+  value; the cost is a duplicate request and a possible stale refusal.
+- **Proposed fix, to weigh:** first a probe (a held `amendRow`, the ✕ press watch fired, then a ✓
+  before the re-render; count the amends). If it reproduces, keep the Change's in-flight state in a
+  ref read by both `callOff` and `press`, as #845 did for the kept tap (`keptNow`).
+- **Severity:** low. Owner: Tech Debt lane.
+
+### A click on Settings in the nav rail shows nothing until the page renders (added 2026-11-30, td-nav-rail-memory)
+
+- **What & why it's debt:** `/settings` has no `loading.tsx`, so its nearest Suspense boundary is the
+  root's and a click on the rail's Settings row leaves the page it came from on screen, unmarked,
+  until `/settings` renders. Athletes and Programs now move the rail's outline at the click (their
+  fallbacks draw the remembered rail), so Settings is the one rail row with no feedback.
+- **Impact:** on a slow connection a parent may click again. No data risk.
+- **Proposed fix:** an `app/settings/loading.tsx` rendering `<AppShell busy current="settings">` with a
+  skeleton of the page's header, and a row in `app/pages-need-a-session.test.ts`'s `LOADING` list.
+- **Severity:** low. Pre-existing; found by the plan's UX lens.
+
+### The nav rail's athlete list scrolls back to the top when the rail mounts (added 2026-11-30, td-nav-rail-memory)
+
+- **What & why it's debt:** the athlete `<ul>` scrolls on its own once a household has about nine or
+  more athletes (`nav-rail.tsx`). Every page renders its own rail, so landing on a page resets that
+  scroll, and since the rail's memory the fallback's rail resets it too. A parent who scrolled to
+  athlete 12 and clicked sees the list jump back to the top, with the clicked row out of view.
+- **Impact:** large households only (today's has three). The marked row is still in the list.
+- **Proposed fix:** scroll the `aria-current` row into view (`block: 'nearest'`) when a rail mounts,
+  from the memory module's existing mount effects, or carry the list's `scrollTop` in the memory.
+- **Severity:** low. Pre-existing on landing; found by the plan's UX lens.
+
 ### Ten Server Actions resolve the household two to four times per call (added 2026-11-30, PERF-3 2a)
 
 - **What & why it's debt:** React's `cache()` does not share inside a Server Action
@@ -97,6 +150,18 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Closed with the entry above:** the field is `readOnly` (never `disabled`, which would drop focus
   and grey the number) while the save is in flight and while it is held, so nothing typed in the
   gap is silently dropped.
+
+### The TEN-2c membership assertion is scoped to resolver-touched rows; the table-wide form may now hold (added 2026-11-30, from #844's review)
+
+- **What & why it's debt:** `db:verify`'s TEN-2c END-STATE MEMBERSHIP (`verify.ts`, "4/4") asserts
+  only that every GLOBAL row the resolver returned is a seed or test-library row. The table-wide form
+  ("every global row is one") was false while V1-1b's backfill simulation left a raw-SQL global row
+  behind. Since #844 that simulation deletes its row once its proofs have run, so the table-wide form
+  may now hold. Nobody has probed it.
+- **Proposed fix, to weigh:** probe by listing the global rows that are neither library nor seed
+  after the membership block. If none, add the table-wide assertion beside the scoped one, with a
+  `db:mutations` patch that plants a stray global.
+- **Severity:** low (a stronger proof, not a defect; the CHECK and the scoped assertion stand).
 
 ### The seed's session timeouts are fired, not awaited, so its first query races them (added 2026-11-21, from CAT-3 A2-ii's rehearsal)
 
@@ -415,7 +480,17 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
   12a's several worlds; the earlier "fold it in at 6c" fix is struck.
 - **Severity:** low. Test-only, one file.
 
-### The nav rail unmounts during a switch between athletes (added 2026-11-13)
+### The nav rail unmounts during a switch between athletes (added 2026-11-13) — ✅ CLOSED 2026-11-30
+
+- **Closed** ([plan](./plans/td-nav-rail-memory.md)): the rail remembers its athletes in tab memory
+  (`components/layout/nav-rail-memory.tsx`), written by the real rail's shell and the picker, and
+  `AppShell`'s busy column draws the same `NavRail` from it, with the opened athlete (the
+  `profileId` param) or Programs marked. A keyboard switch keeps focus in the rail. The memory is
+  forgotten at sign-out and on the sign-in page, and is not drawn when it does not hold the clicked
+  athlete. `app-shell.test.tsx` mounts and unmounts the shell, then renders the real `loading.tsx`
+  (fails on the parent: no navigation); `e2e/a11y.spec.ts` holds the navigation's request and
+  asserts the rail, its marking and focus inside it. The shell's "no client boundary" rule is
+  amended to two client leaves (maintainer, 2026-11-30).
 
 - **What & why it's debt:** clicking an athlete in `UI-5`'s rail changes the `[profileId]` segment,
   so Next renders `app/p/[profileId]/loading.tsx` for it — `<AppShell busy>` with no athletes. The

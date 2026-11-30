@@ -2,13 +2,13 @@ import Link from 'next/link';
 
 import { PROFILE_KIND_LABELS } from '@mat-plan/shared';
 
-import { BUILDER_COPY } from '@/components/program-builder/builder-text';
 import { PROGRAMS_PATH } from '@/components/program-builder/routes';
 import type { ProfileDTO } from '@/lib/dal/profiles';
 import {
   NAME_WRAP_CLASS,
   NAV_RAIL_COPY,
   NAV_ROW_CLASS,
+  PROGRAMS_LABEL,
   SETTINGS_PATH,
   athletePath,
 } from '@/lib/constants';
@@ -32,6 +32,25 @@ const ATHLETES_LABEL_ID = 'nav-rail-athletes';
 export type NavRailCurrent = { athlete: string } | 'programs' | 'settings';
 
 /**
+ * The three values a rail row renders, and nothing else. Since the rail's memory
+ * (`nav-rail-memory.tsx`) these also cross to the browser as DATA, so the type is the whole
+ * contract: a field added here reaches every tab that ever drew a rail.
+ */
+export type NavRailAthlete = Pick<ProfileDTO, 'id' | 'name' | 'kind'>;
+
+/**
+ * 🔴 **The projection, at runtime — a type alone strips nothing.** `listProfiles()` returns objects
+ * wider than `NavRailAthlete` (`avatar`, `archived`, `hasHistory`), and a prop
+ * handed to a client component is serialized whole. Every path into the memory goes through this
+ * one function: `AppShell` and the picker before the server serializes, `RememberRail` again before
+ * it writes. No `'use client'` here, so a server component can call it (a function exported from a
+ * client module is a reference on the server, not a function).
+ */
+export function toNavRailAthletes(athletes: readonly NavRailAthlete[]): readonly NavRailAthlete[] {
+  return athletes.map(({ id, name, kind }) => ({ id, name, kind }));
+}
+
+/**
  * The nav rail (`UI-5`) — **the athlete switcher**, not a list of links.
  *
  * 🔴 **The maintainer chose this over two static links (2026-11-13), and the reason is the app's
@@ -47,6 +66,17 @@ export type NavRailCurrent = { athlete: string } | 'programs' | 'settings';
  * this `'use client'` on every authenticated page. It is not needed: the page knows what it is and
  * passes `current`. This PR ships no client component at all.
  *
+ * > _Amended (maintainer, 2026-11-30):_ the shell has two client leaves and no other client
+ * > boundary: the footer (`AUTH-1` 1d) and the rail's memory (`nav-rail-memory.tsx`), so the rail
+ * > keeps its athletes through a switch between athletes.
+ * > [td-nav-rail-memory](../../../../docs/plans/td-nav-rail-memory.md).
+ *
+ * This file still has no directive and reads no hook, so the landed page renders it on the server
+ * as before. The memory renders the same component in the browser during a switch, which is why it
+ * imports nothing heavy: the Programs word is `PROGRAMS_LABEL` from `lib/constants.ts`, not
+ * `BUILDER_COPY` (a 37 KB object that cannot be tree-shaken by key, and would otherwise enter the
+ * first-load bundle of every shell route).
+ *
  * ⚠️ **The label is "Settings", not `SETTINGS_COPY.heading`** — the reasoning lives on
  * `NAV_RAIL_COPY`'s docblock, which is where it belongs; this is a pointer.
  *
@@ -58,7 +88,7 @@ export function NavRail({
   athletes,
   current,
 }: {
-  athletes: readonly ProfileDTO[];
+  athletes: readonly NavRailAthlete[];
   current?: NavRailCurrent;
 }) {
   const currentAthlete = typeof current === 'object' ? current.athlete : undefined;
@@ -143,7 +173,8 @@ export function NavRail({
       </ul>
 
       {/* FAM-1 7b-i (a board-granted guest edit): Programs above Settings, as on Home. Its label is
-          the builder's own word, so the rail and the page's `<h1>` cannot drift. */}
+          the builder's own word (`PROGRAMS_LABEL`, which `BUILDER_COPY.programs` reuses), so the
+          rail and the page's `<h1>` cannot drift. */}
       {/* Two links, so a list, as Home's Household nav is. */}
       <ul className="mt-2 flex flex-col gap-2">
         <li>
@@ -152,7 +183,7 @@ export function NavRail({
             aria-current={current === 'programs' ? 'page' : undefined}
             className={cn(NAV_ROW_CLASS, current === 'programs' && CURRENT_ROW_CLASS)}
           >
-            <span className="text-sm">{BUILDER_COPY.programs}</span>
+            <span className="text-sm">{PROGRAMS_LABEL}</span>
           </Link>
         </li>
         <li>

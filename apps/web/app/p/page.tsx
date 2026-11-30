@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { AppShell } from '@/components/layout/app-shell';
+import { toNavRailAthletes } from '@/components/layout/nav-rail';
+import { RememberRail } from '@/components/layout/nav-rail-memory';
 import { NoHouseholdState } from '@/components/onboarding/no-household-state';
 import { PickerEmptyState } from '@/components/onboarding/picker-empty-state';
 import { BUILDER_COPY } from '@/components/program-builder/builder-text';
@@ -106,6 +108,10 @@ export default async function ProfilePickerPage() {
       a rail pointing at the page you are on.
     */
     <AppShell nav={false}>
+      {/* No rail here, but the rail's MEMORY is written (`nav-rail-memory.tsx`): a sign-in
+          lands on this page by default, so a switch after it draws this household's athletes.
+          (A deep link skips it; the sign-in page's `ForgetRail` is what covers that.) All three states write, `[]` included. Renders nothing. */}
+      <RememberRail athletes={toNavRailAthletes(profiles)} />
       <header className="flex flex-col gap-1">
         <h1 className="text-3xl font-semibold tracking-tight">
           {noHousehold ? NO_HOUSEHOLD_COPY.heading : PICKER_COPY.heading}

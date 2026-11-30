@@ -5,11 +5,12 @@ import { Skeleton } from '@/components/ui/skeleton';
  * The Suspense fallback for the program builder's pages (FAM-1 7b-i), as `app/p/loading.tsx` is the
  * picker's: on a slow connection a tap on Programs, or on a program, shows a busy frame at once
  * instead of the page it came from. `busy` keeps `aria-busy` on `<main>` and reserves the rail's
- * column, which every program page shows at `lg`.
+ * column, which every program page shows at `lg`. That column draws the rail from this tab's memory
+ * (`nav-rail-memory.tsx`), and `current="programs"` marks the row every program page marks.
  */
 export default function Loading() {
   return (
-    <AppShell busy>
+    <AppShell busy current="programs">
       <span className="sr-only">Loading…</span>
       <div className="flex flex-col gap-2">
         <Skeleton className="h-5 w-24" />

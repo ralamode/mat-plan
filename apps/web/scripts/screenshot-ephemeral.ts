@@ -328,6 +328,9 @@ const STATES = {
   'practice-cleared': null,
   // The gap after a clear, before the refreshed page arrives: "Cleared" in the editor's place (#835).
   'practice-clear-gap': null,
+  // A switch between athletes from the nav rail, held mid-load: the rail drawn from tab memory
+  // (td-nav-rail-memory). Below `lg` there is no rail, so the page is captured as it is.
+  'rail-switch-held': null,
   'practice-save-gap': null,
   // V1-24 3b-page — a logged practice: the Life row with its minutes, after a real tap. Interaction-only.
   'practice-logged': null,
@@ -743,6 +746,23 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
         el?.getAttribute('aria-pressed') === 'false' && el.getAttribute('aria-busy') === 'true',
       await last.elementHandle(),
     );
+  },
+  'rail-switch-held': async (page) => {
+    const rail = page.locator(`nav[aria-label="${NAV_RAIL_COPY.label}"]`);
+    if (!(await rail.isVisible())) return;
+    const target = rail.locator('ul a:not([aria-current])').first();
+    const href = (await target.getAttribute('href'))!;
+    // Held, never answered: the navigation's own RSC request (not a prefetch), so the fallback stays.
+    await page.route('**/*', (route) => {
+      const req = route.request();
+      const h = req.headers();
+      return new URL(req.url()).pathname === href && h['rsc'] && !h['next-router-prefetch']
+        ? undefined
+        : route.continue();
+    });
+    await target.click();
+    await page.locator('main[aria-busy="true"]').waitFor();
+    await rail.locator(`a[aria-current="page"][href="${href}"]`).waitFor();
   },
 
   'program-order-open': async (page) => {

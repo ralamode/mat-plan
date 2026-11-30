@@ -11,9 +11,11 @@ import { Skeleton } from '@/components/ui/skeleton';
  * clicking an athlete in the rail unmounts it and streams this. Next uses the NEAREST `loading.tsx`,
  * so a second one here lets each route reserve its own frame.
  *
- * ⚠️ **`busy` with no `athletes`**, deliberately: a Suspense fallback cannot await the household, so
- * the shell reserves the rail's column with an inert placeholder and fills it when the page lands.
- * The frame is reserved; the names arrive with the data.
+ * ⚠️ **`busy` with no `athletes`**, deliberately: a Suspense fallback cannot await the household.
+ * Since 2026-11-30 the reserved column draws the rail from this tab's memory
+ * (`nav-rail-memory.tsx`), with the `profileId` param's athlete marked, so a switch between athletes
+ * keeps its links on screen; it is the empty placeholder only when the tab remembers nothing usable
+ * (a first load, or an athlete the memory does not hold). No `current` here: the param supplies it.
  */
 export default function Loading() {
   return (
