@@ -1079,7 +1079,7 @@ await db.insert(schema.entries).values({
 
 await db.execute(sql`
   INSERT INTO "movements" ("public_id", "slug", "name", "is_bodyweight")
-  SELECT gen_random_uuid(), lower(regexp_replace(btrim("movement_name"), '\s+', '_', 'g')), "movement_name", false
+  SELECT gen_random_uuid(), lower(regexp_replace(btrim("movement_name"), '\\s+', '_', 'g')), "movement_name", false
   FROM (SELECT DISTINCT "movement_name" FROM "entries"
         WHERE "kind" = 'strength' AND "movement_name" IS NOT NULL AND "deleted_at" IS NULL) d
   ON CONFLICT ("slug") WHERE "household_id" IS NULL DO NOTHING`);
@@ -1093,7 +1093,7 @@ await db.execute(sql`
     "activity_type_id" = (SELECT "id" FROM "activity_types" WHERE "key" = 'sc_lift'),
     "movement_id" = m."id"
   FROM "movements" m
-  WHERE m."slug" = lower(regexp_replace(btrim(e."movement_name"), '\s+', '_', 'g'))
+  WHERE m."slug" = lower(regexp_replace(btrim(e."movement_name"), '\\s+', '_', 'g'))
     AND e."kind" = 'strength' AND e."activity_type_id" IS NULL`);
 // Re-establish the V1-1c invariant now that every row is backfilled (reproduces 0003's
 // NOT VALID → VALIDATE against the just-backfilled rows — all now carry activity_type_id).
@@ -1163,6 +1163,27 @@ try {
   bothRejected = true;
 }
 assert.ok(bothRejected, 'entries_value_source_check rejects BOTH movement_id and metric_key set');
+
+// The backfill's slug is the app's: 0002's SQL and `movementSlug` agree on a name with a run of
+// whitespace. The JS template must carry `'\\s+'` for Postgres to see `\s+` (a bare `'\s+'` is
+// cooked to `'s+'`, which replaced runs of "s" and minted "back squat" and "goblet _quat").
+const [stMovement] = await db
+  .select({ slug: schema.movements.slug })
+  .from(schema.movements)
+  .where(eq(schema.movements.id, stEntry.movementId!));
+assert.equal(
+  stMovement.slug,
+  movementSlug('Back Squat'),
+  'V1-1b backfill: the SQL slug of a free-text name is movementSlug of it',
+);
+// "Back Squat" has no test-library row, so the backfill minted a global one with no modality and no
+// pattern: the shape production held, which the TEN-2c NOT VALID re-add above is run against. It has
+// served; below this line the file expects CAT-3 F1-i's library-only database (FAM-1 3 reads that
+// no built-in is left), so the entry and the row go. ("Goblet squat" lands on the library's row.)
+await db
+  .delete(schema.entries)
+  .where(eq(schema.entries.publicId, '019826b4-0000-7000-8000-0000000000c3'));
+await db.delete(schema.movements).where(eq(schema.movements.id, stEntry.movementId!));
 
 // at-most-one CHECK ALLOWS an insert with NEITHER set (boolean/timing activities — decision 1).
 await db.insert(schema.entries).values({
