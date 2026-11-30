@@ -4,6 +4,9 @@ import Link from 'next/link';
 
 import { formatDayLong, formatDayShort, localWeekStartIso } from '@/lib/date';
 
+import { DAY_ARROW_ATTR, type DayArrowDirection } from './day-arrow';
+import { DayNavLive } from './day-nav-live';
+
 /**
  * The date line, and the controls that move it (V1-15).
  *
@@ -13,9 +16,10 @@ import { formatDayLong, formatDayShort, localWeekStartIso } from '@/lib/date';
  * keeps the long form (~250px), which wraps to two 20px lines there: inside the 44px row, so
  * nothing moves, and the full date is worth the second line on the day it is logged.
  *
- * A server component — two `<Link>`s and seven more, no client JS. Paging is a navigation, not a
- * fetch, which is also the cheapest answer to "don't hammer the API": one render per tap, and the
- * week strip turns a 9-tap journey into 2.
+ * A server component — two `<Link>`s and seven more. Paging is a navigation, not a fetch, which is
+ * also the cheapest answer to "don't hammer the API": one render per tap, and the week strip turns a
+ * 9-tap journey into 2. Its one client island, `DayNavLive`, wraps it to say the day after a turn
+ * and to keep focus on an arrow at a bound (`day-nav-live.tsx`).
  */
 /**
  * Which days the arrows and the week strip reach (FAM-1 12c): one rule for both, so a link labelled
@@ -107,92 +111,120 @@ export function DayNav({
   const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
   return (
-    <nav aria-label={DAY_NAV_LABEL} className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <DayArrow
-          to={bounds.canGoBack ? href(prev) : null}
-          label={`Previous day, ${formatDayLong(prev)}`}
-          glyph="‹"
-        />
-        {/* The date itself is not a link — it is the current state, and a link to where you already
+    <DayNavLive day={day} title={dayTitle(day, today)}>
+      <nav aria-label={DAY_NAV_LABEL} className="flex flex-col gap-2">
+        <div className="flex items-center gap-2">
+          <DayArrow
+            to={bounds.canGoBack ? href(prev) : null}
+            label={`Previous day, ${formatDayLong(prev)}`}
+            glyph="‹"
+            direction="prev"
+          />
+          {/* The date itself is not a link — it is the current state, and a link to where you already
             are is a control that does nothing. */}
-        <p className="text-muted-foreground flex-1 text-center text-sm">{dayLine(day, today)}</p>
-        <DayArrow
-          to={bounds.canGoForward ? href(next) : null}
-          label={`Next day, ${formatDayLong(next)}`}
-          glyph="›"
-        />
-      </div>
+          <p className="text-muted-foreground flex-1 text-center text-sm">{dayLine(day, today)}</p>
+          <DayArrow
+            to={bounds.canGoForward ? href(next) : null}
+            label={`Next day, ${formatDayLong(next)}`}
+            glyph="›"
+            direction="next"
+          />
+        </div>
 
-      {/* 328px / 7 = 46.9px. `gap-0.5` (6 × 2px = 12px) leaves 45.1px each — over the 44px bar, but
+        {/* 328px / 7 = 46.9px. `gap-0.5` (6 × 2px = 12px) leaves 45.1px each — over the 44px bar, but
           only just, which is why the arithmetic is written down rather than left to flex-wrap. */}
-      <ul className="flex items-stretch gap-0.5">
-        {week.map((d) => {
-          const isViewed = d === day;
-          const reachable = bounds.reachable(d);
-          const weekday = new Intl.DateTimeFormat('en-US', {
-            weekday: 'narrow',
-            timeZone: 'UTC',
-          }).format(new Date(`${d}T00:00:00Z`));
-          return (
-            <li key={d} className="flex-1">
-              {reachable ? (
-                <Link
-                  href={href(d)}
-                  // `true`, not `date`: "the current date" read on the viewed day contradicted the
-                  // ", today" on today's cell once look-ahead put them apart (12c review).
-                  aria-current={isViewed ? 'true' : undefined}
-                  aria-label={d === today ? `${formatDayLong(d)}, today` : formatDayLong(d)}
-                  className={`${TICK_FOCUS_CLASS} flex min-h-11 items-center justify-center rounded-md border text-sm ${
-                    isViewed
-                      ? // The athlete switcher's mark for "current", one row up: the viewed day is
-                        // the strongest mark in the strip, today's underline the second.
-                        'bg-primary text-primary-foreground border-primary font-medium'
-                      : 'border-input hover:bg-accent'
-                  } ${
-                    // Today, marked by more than colour: once look-ahead reaches past it, it is no
-                    // longer simply the last day that can be opened (FAM-1 12c).
-                    d === today ? 'underline decoration-2 underline-offset-4' : ''
-                  }`}
-                >
-                  {weekday}
-                </Link>
-              ) : (
-                // Present but disabled, never absent: a gap in the strip reads as a rendering bug,
-                // and a screen reader should hear that the day exists and is unavailable.
-                <span
-                  aria-disabled="true"
-                  className="text-muted-foreground/40 border-input/40 flex min-h-11 items-center justify-center rounded-md border text-sm"
-                >
-                  {/* One letter names two days ("T", "S"), so a screen reader hears the date. */}
-                  <span aria-hidden="true">{weekday}</span>
-                  <span className="sr-only">{`${formatDayLong(d)}, not available`}</span>
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+        <ul className="flex items-stretch gap-0.5">
+          {week.map((d) => {
+            const isViewed = d === day;
+            const reachable = bounds.reachable(d);
+            const weekday = new Intl.DateTimeFormat('en-US', {
+              weekday: 'narrow',
+              timeZone: 'UTC',
+            }).format(new Date(`${d}T00:00:00Z`));
+            return (
+              <li key={d} className="flex-1">
+                {reachable ? (
+                  <Link
+                    href={href(d)}
+                    // `true`, not `date`: "the current date" read on the viewed day contradicted the
+                    // ", today" on today's cell once look-ahead put them apart (12c review).
+                    aria-current={isViewed ? 'true' : undefined}
+                    aria-label={d === today ? `${formatDayLong(d)}, today` : formatDayLong(d)}
+                    className={`${TICK_FOCUS_CLASS} flex min-h-11 items-center justify-center rounded-md border text-sm ${
+                      isViewed
+                        ? // The athlete switcher's mark for "current", one row up: the viewed day is
+                          // the strongest mark in the strip, today's underline the second.
+                          'bg-primary text-primary-foreground border-primary font-medium'
+                        : 'border-input hover:bg-accent'
+                    } ${
+                      // Today, marked by more than colour: once look-ahead reaches past it, it is no
+                      // longer simply the last day that can be opened (FAM-1 12c).
+                      d === today ? 'underline decoration-2 underline-offset-4' : ''
+                    }`}
+                  >
+                    {weekday}
+                  </Link>
+                ) : (
+                  // Present but disabled, never absent: a gap in the strip reads as a rendering bug,
+                  // and a screen reader should hear that the day exists and is unavailable.
+                  <span
+                    aria-disabled="true"
+                    className="text-muted-foreground/40 border-input/40 flex min-h-11 items-center justify-center rounded-md border text-sm"
+                  >
+                    {/* One letter names two days ("T", "S"), so a screen reader hears the date. */}
+                    <span aria-hidden="true">{weekday}</span>
+                    <span className="sr-only">{`${formatDayLong(d)}, not available`}</span>
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </DayNavLive>
   );
 }
 
 /**
  * One chevron.
  *
- * A **`<button disabled>`** at the bound rather than a `<span>`: a screen reader announces it as
- * unavailable instead of skipping it silently, and `INTERACTIVE` in the a11y spec catches a
- * `<button>`, so its 44px is actually measured.
+ * A **`<button aria-disabled="true">`** at the bound rather than a `<span>`: a screen reader
+ * announces it as unavailable instead of skipping it silently, and `INTERACTIVE` in the a11y spec
+ * catches a `<button>`, so its 44px is actually measured.
+ *
+ * ⚠️ **`aria-disabled`, not `disabled`, since 2026-11-30** _(maintainer: the focus target at a
+ * bound)_. #166 chose `disabled`, which cannot hold focus: the `<Link>` pressed to reach the bound
+ * is replaced by this button, focus fell to `<body>`, and a keyboard or switch user lost their place.
+ * `DayNavLive` now moves focus to this same arrow, so a repeat press is a no-op. `tabIndex={-1}`
+ * keeps it out of the Tab order, as `disabled` did; it has no `onClick`, so it does nothing.
  *
  * Dimmed with a **muted foreground token**, never `opacity-40` — a 40%-opacity glyph is a live
  * `color-contrast` failure, and that is a rule the gate does catch.
  */
-function DayArrow({ to, label, glyph }: { to: string | null; label: string; glyph: string }) {
+function DayArrow({
+  to,
+  label,
+  glyph,
+  direction,
+}: {
+  to: string | null;
+  label: string;
+  glyph: string;
+  direction: DayArrowDirection;
+}) {
   const base =
     'flex min-h-11 min-w-11 items-center justify-center rounded-md border text-lg leading-none';
+  const marker = { [DAY_ARROW_ATTR]: direction };
   if (!to) {
     return (
-      <button type="button" disabled aria-label={label} className={`${base} text-muted-foreground`}>
+      <button
+        type="button"
+        aria-disabled="true"
+        tabIndex={-1}
+        aria-label={label}
+        {...marker}
+        className={`${TICK_FOCUS_CLASS} ${base} text-muted-foreground`}
+      >
         {glyph}
       </button>
     );
@@ -204,6 +236,7 @@ function DayArrow({ to, label, glyph }: { to: string | null; label: string; glyp
       href={to}
       prefetch={false}
       aria-label={label}
+      {...marker}
       className={`${TICK_FOCUS_CLASS} hover:bg-accent border-input ${base}`}
     >
       {glyph}
