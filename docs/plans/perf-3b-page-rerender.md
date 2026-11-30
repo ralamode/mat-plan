@@ -4,82 +4,158 @@
 > (step 1, #821). Milestone: Beta 0. Tags: `FAM-1`, `tech-debt`. **Plan only; reshaped by a seven-lens
 > panel. The maintainer picked A then C (2026-11-26).**
 
-## Amendment (2026-11-29): measured, and re-ordered by the maintainer
+## Amendment (2026-11-29, v2 after a three-lens panel): measured, re-ordered, re-split
 
-⚠️ This block supersedes "A cheaper step that keeps today's behaviour", the order in "Decision for
-the maintainer", and "If A is chosen: acceptance". They stay below as the record. Built by the Tech
-Debt lane (the board handed it over, 2026-11-28).
+⚠️ Supersedes "A cheaper step that keeps today's behaviour", the order in "Decision for the
+maintainer", and "If A is chosen: acceptance" (left below as the record, each with a signpost).
+Built by the Tech Debt lane (the board handed PERF-3 step 2 over, 2026-11-28).
+
+| Superseded passage                                     | Replaced by                                                           |
+| ------------------------------------------------------ | --------------------------------------------------------------------- |
+| "A cheaper step…": run the page's reads together first | the PR table below: the card first, then the write, the tap, the page |
+| "Decision…": A = measure, parallelise, then step 3     | the maintainer's order (2026-11-28) and this block's split            |
+| "If A is chosen: acceptance"                           | "Acceptance" below                                                    |
 
 ### What the measurement found
 
-A local production build, a throwaway database, a delay injected before every query (5 and 10 ms,
-for Neon's round trip), 12 taps per run, with and without LTE plus a 4× slower CPU; the method is
-step 1's. The maintainer's iPhone recording of production (2026-11-26) shows the same picture.
+Local production build, throwaway database, 5 and 10 ms injected before every query (Neon's round
+trip), 12 taps per run, with and without LTE + a 4× slower CPU; step 1's method. The maintainer's
+iPhone recording of production (2026-11-26) shows the same.
 
-| A ✓ at 5 ms per query          | Queries / sequential round trips | ms                       |
-| ------------------------------ | -------------------------------- | ------------------------ |
-| (a) the write                  | 12–23 / all serial               | ✓ 149, re-✓ 101, un-✓ 79 |
-| (b) the page re-render         | 15–17 / 14–16                    | 96–118                   |
-| the row settles (tap → answer) | —                                | ≈ (a) + 8                |
-| the page is applied            | —                                | ≈ (a) + (b) + 7–20       |
+| A ✓ at 5 ms per query  | Queries / sequential round trips | ms                       |
+| ---------------------- | -------------------------------- | ------------------------ |
+| (a) the write          | 12–23 / all serial               | ✓ 149, re-✓ 101, un-✓ 79 |
+| (b) the page re-render | 15–17 / 14–16                    | 96–118                   |
+| the row settles        | —                                | ≈ (a) + 8                |
+| the page is applied    | —                                | ≈ (a) + (b) + 7–20       |
 
-1. **The dashed look lasts as long as the write, not the re-render.** Next resolves the action's
-   result and streams it before the page (`server-action-reducer.js:258`, then `:298-316`), so the
-   row settles at (a). Running the page's reads together (the old step 2) would not shorten the
-   dashed look; it would only shorten the catch-up below. In production, (a) also carries Clerk
-   (≈ 130 ms a call) and Upstash (≈ 20 ms), which are blank locally.
-2. **The card's flash is the card trailing its rows.** A set-table card's "all done" tint
-   (`set-table.tsx:115`) and the workout's "N of 10" (`workout-card.tsx:56`) are read from the
-   server's rows, so they change at (a) + (b): ≈ 110 ms after the row on a ✓, ≈ 200 ms on an un-✓.
-   A single-row card tints from the row's own state (`item-card.tsx:107`), at the tap. So the two
-   kinds of card disagree, and a set-card repaints twice when a quick ✓ and un-✓ cross "all done".
-   No layout moves: the measured layout shift is 0, with no long tasks.
-3. **A tap on a row that is saving is dropped.** `press()` returns while a write is pending
-   (`use-row.ts:480`), so a quick undo is lost; another row's ✓ waits for the first to be sent
-   (Next sends one action at a time). No row reverted on its own in 15 timed sequences.
+1. **The dashed look lasts as long as the write.** Next resolves the action's result and streams it
+   before the page (`server-action-reducer.js:258`, `:298-316`). Running the page's reads together
+   only shortens the catch-up of what the page alone draws. Of a ✓'s ≈ 20 statements, four run
+   before the transaction (membership, the athlete, membership again, the activity type); the rest
+   share one connection in an order `docs/architecture.md` §2i calls the contract, so they cannot run
+   together. In production the write also carries Clerk (≈ 130 ms a call, how many per ✓ is not yet
+   counted) and Upstash (≈ 20 ms).
+2. **The card's flash is the card trailing its rows.** A set-card's "all done" tint
+   (`set-table.tsx:115`) and the workout's count (`workout-card.tsx:56`) read the server's rows, so
+   they change at (a) + (b); a single-row card tints from the row's own state at the tap
+   (`item-card.tsx:107`). No layout moves (0 layout shift, no long tasks).
+3. **A tap on a row that is saving is dropped** (`use-row.ts:481`). No row reverted on its own in 15
+   timed sequences.
+4. **Found by the panel:** every un-✓ of a row with a number flips it three ways (logged, an empty
+   field with the placeholder, refilled at settle; `use-row.ts:232-233`, `:422-423`, since #446), and
+   anything typed in that window is overwritten.
 
-### The order (maintainer, 2026-11-28: "card first, then the save"; "queue the last tap")
+### The split and order (maintainer, 2026-11-28: card, then the write; keep the last tap)
 
-| PR    | What                                                                                                                                                                                                                                | Why first                                                                 |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| **1** | **The card follows its rows at the tap.** Each row reports its shown state to the day, beside `setRowBusy`, and the set-card's "all done" and the workout's count read the rows' shown states over the server's. Client only.       | The flash the maintainer sees; small; no server change                    |
-| **2** | **A faster write.** The action reads the household scope once and passes it down (`cache()` does not de-duplicate inside an action), stops re-reading the athlete, runs its independent reads together, and counts its Clerk calls. | The dashed look's length; step 3 of the parent plan                       |
-| **3** | **The last tap during a save is kept.** A press while the row is saving records the state the person asked for; when the save settles, the row sends it if it differs. The last tap wins.                                           | The lost undo; after 2 the window is shorter, so its UX is easier to read |
-| **4** | **The page's reads run together.** The old step 2, now the smallest win: it shortens only the catch-up of counts that PR 1 already shows at the tap.                                                                                | Last                                                                      |
+| PR     | What                                                                                                                            | Changes the screen | Gate                |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------------------- |
+| **1a** | The set-card's tint follows its rows' shown state at the tap                                                                    | yes                | UX panel (this log) |
+| **1b** | The workout's numbers follow at the tap through one tested `shownProgress()`; "Done ✓" and Collapse wait for the last save      | yes                | UX panel (this log) |
+| **2a** | The row actions stop pre-reading the athlete, so a write resolves the household once                                            | no                 | security lens       |
+| **2b** | The athlete and the activity type, both before the transaction, read together                                                   | no                 | —                   |
+| **3**  | A tap during a ✓ or un-✓ is kept and sent from a fresh render after the save; the number cells show text until the row is quiet | yes                | UX panel (this log) |
+| **4**  | The page's independent reads run together                                                                                       | no                 | —                   |
 
-PR 1 and PR 3 change what a person sees, so each gets the UX panel before code (AGENTS.md → UI PR
-rules). PR 2 and PR 4 change nothing on screen.
+### PR 1 (1a, 1b): what the card reads
 
-### PR 1's design
+- **1a, the tint, is `SetItem`-local.** Each `SetRow` reports its shown state through the existing
+  `onMessage`/`withMessage` channel (`set-table.tsx:77-89`), widened; `allDone` reads each row's
+  shown state. No day-level state. The report is made in `press()` in the same batch as `setPending`
+  (effect cleanup kept for unmount), so the row and the card change in one paint, on a tap, a settle
+  and a refusal.
+- **1b, the count, is one pure function**, `shownProgress(workout, shown)` in `components/day/`,
+  fed by a day-level map in `DayBody` state (only its stable setter on the context, so a tap
+  re-renders its row, its card and its workout heading only) and passed to the memoised
+  `WorkoutCard` as numbers, as `notSaved` is. **Rules:** it compares each report with the row's
+  current prop at render (never a stored delta); only items with `prescriptionPublicId !== null`
+  count; a reported-✓ row the page does not list adds to `done` and `total` together; un-✓ of a
+  logged extra set briefly understates (`N−1 of N`, then the server's `Done ✓`) and errs away from
+  "done" — accepted, or closed later with `DayRow.extra` (C-B1).
+- **"Done ✓" and Collapse wait for the last save.** While a row of the workout has a ✓ or un-✓ in
+  flight, the heading reads the plain count ("10 of 10"); "Done ✓" and Collapse arrive when it
+  settles (an in-flight prop separate from `busy`).
+- **No new live region and no new sentence**: a ✓ still says one sentence at settle.
 
-- **What a row reports.** `setRowShown(rowKey, logged | null)` on the day context, beside
-  `setRowBusy`. `null` means "agree with the page". A row reports `true` or `false` only while its
-  shown state differs from its prop (a pending ✓, a pending un-✓, or its own settled answer the page
-  has not caught up with), and goes back to `null` when the page agrees, so nothing is counted twice.
-- **What reads it.** `SetTable`'s `allDone` and the workout's `done` overlay the reported states on
-  the server rows. A row that refuses (an error) reports `null` at once, so the tint and the count
-  never claim a set the server refused.
-- **What does not change.** The single-row card (already shown at the tap), Collapse (held while
-  busy, as today), the "Done ✓" wording, and the server's answer, which still corrects everything when
-  it lands.
+### PR 2 (2a, 2b): the write, inside the DAL rules
 
-### PR 3's design (the UX panel decides the open question)
+- **2a.** The row actions stop calling `getProfileByPublicId` before the write; the one DAL call per
+  write resolves the scope once and hands it to its private helpers in `lib/dal/day/`. No scope
+  crosses into `app/` (write-path invariant 2; `scope.test.ts`; the parent panel's row in
+  `perf-3-tick-latency.md`). The writer's in-transaction `openProfile` stays. The profile scope-miss
+  report moves to the DAL's `not_found` path for all four writes. The tests that move are named in
+  the PR (`row-actions.test.ts`, the action matrix's four actions become household-addressed as
+  `reorderProgramsAction` is, `day.test.ts`). Every refusal's bytes are unchanged, and an unknown
+  athlete still means no writer call.
+- **2b.** The athlete and the activity type, read together before the transaction and after the
+  limiter. Nothing inside the transaction is reordered; the session → limiter → parse order stays.
+- **Honest size:** locally 2a + 2b remove ≈ 3 of ≈ 20 round trips (≈ 15 ms of 149). The production
+  win is the duplicate scope resolve: 2a records the `auth()` and membership calls per ✓ before and
+  after, and corrects the three docblocks that say `cache()` shares them inside an action
+  (`session.ts`, `household.ts`, `profiles.ts`), with a lessons entry and one tech-debt entry for
+  the other 12 actions that resolve twice. No request-scoped memo is built here.
 
-- **Where the extra tap goes.** A `queued` intent in `useRow`: a press while `pending` records the
-  opposite of the state being saved, and a second press clears it; the last one wins. On settle, if
-  `queued` differs from the settled state, the row presses once more.
-- **Open:** does the row show the queued state at once (the ✓ empties while the first save is still
-  in flight) or keep the dashed look until both are done? And what does a screen reader hear?
+### PR 3: the kept tap
 
-### Acceptance
+- **What is kept.** Only during a ✓ or un-✓; a press during a Change's save stays dropped (keyboard
+  included). One slot per row, last tap wins; a tap that undoes the queued one clears it.
+- **When it is sent.** From an effect on "not pending and queued", reading fresh state, cleared in the
+  same batch — never from the settling closure. It follows invariant 11: if anything was typed since
+  the tap, the un-tick's settle does not overwrite it, and the follow-up is a `logRow` with the
+  typed numbers, never a re-tick of the old load.
+- **What is shown.** Every tap flips the ✓ and `aria-pressed` at once; the dashed border, `aria-busy`
+  and "Saving…" hold until nothing is in flight or queued. The number cells show text (logged style
+  or the muted kept style) until the row is quiet, so fields come back once, filled. No
+  `aria-disabled` during a ✓ or un-✓ (kept for a Change). One sentence when quiet, naming the final
+  state; a tap that only clears the queue says nothing. A queued tap counts as pending (the leave
+  warning) and busy (Collapse).
+- **When the first save is refused.** The queue is dropped and the row shows that refusal as today;
+  on `retry` with a tap queued, the page reloads to show what is stored. `closed_day` drops it.
 
-- PR 1: the set-card tint and the count change in the same commit as the row (React profiler), on
-  both ✓ and un-✓, and a refused ✓ never tints. Unit tests over the overlay, and an e2e that times
-  the tint against the row.
-- PR 2: fewer sequential queries in the write, recorded before and after with the counting wrapper,
-  and the number of Clerk calls per ✓. Every boundary test, `db:verify` and mutation proof unchanged.
-- PR 3: ✓ then a quick un-✓ ends un-✓'d, a third tap ends ✓'d, and no tap is lost (e2e with timed taps).
-- All: the maintainer's phone, re-measured after deploy (with the maintainer's go).
+### What PR 1 and PR 3 are not (a day-page invariant)
+
+The shown map and the queue are booleans and one slot per row, in React state inside `DayBody` or
+the row, never module-level; written only by a row's report and read only by `SetItem.allDone` and
+`shownProgress`; never read by a write, Clear or a notice; `refresh()` stays in every row action.
+This is not option B's store. A new reader needs this plan amended.
+
+### Acceptance (each can fail)
+
+- **1a / 1b:** component tests with a held action (`day-test-utils.tsx`'s `held()`): while the write
+  is unresolved, the card's tint and the count change on ✓ and un-✓; "Done ✓" never appears while a
+  save is in flight (a `MutationObserver` over the heading); after a refusal resolves: no tint, the
+  server's count, "1 not saved"; the added-set, removed-item and catch-up-commit cases of
+  `shownProgress`; a tap re-renders its row, its card and its workout heading only.
+- **2a / 2b:** the statement count per write kind pinned in a test over `lib/dal/recording-db.ts`
+  (before N, after at most M); the wrong-owner and scope-miss proofs still exist and name where they
+  moved; `db:verify` and the mutation proofs unchanged; `auth()` and membership counts per ✓
+  recorded here.
+- **3:** component tests with held, then resolved or rejected, actions: un-✓ then ✓ → one
+  `retickRow`, no `logRow`; un-✓, type another load, Enter → one `logRow` with the typed load, no
+  `retickRow`; ✓ then tap → one `logRow`, then one `untickRow` with the result's id; ✓, tap, tap →
+  one `logRow` only; H9's fixture through the queue; a rejected first save with a tap queued → the
+  page reloads, nothing sent; one sentence per quiet row. The `day-page.spec.ts` "✓ in flight" e2e
+  (which holds the POST) is extended, asserting the stored state after a reload.
+- **All:** the maintainer's phone, re-measured after deploy (with the maintainer's go).
+
+### Docs that ride with each PR
+
+| PR      | Guide(s)                                                                        | Also                                                                                    |
+| ------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| 1a / 1b | `day-page.md`: the invariant above, invariant 7 (re-render rule), 24 (finished) | screenshots at three widths                                                             |
+| 2a      | `day-page.md` invariant 8; `write-path.md` invariants 1, 2, 13                  | the three docblocks; `architecture.md` §2b and §2i labels; `lessons.md`; `tech-debt.md` |
+| 2b / 4  | `day-page.md`; `day-writers.md` if `day-plan.ts` changes                        | the pool ceiling for PR 4's parallel reads                                              |
+| 3       | `day-page.md` invariants 11, 22 and the recorded-gap paragraph                  | `day-copy.ts` for the one new sentence                                                  |
+
+### Open for the maintainer
+
+1. **"Done ✓" waits for the last save** (the numbers and the tint do not). Recommended.
+2. **A double-tap inside ≈ 300 ms of the accepted tap is ignored**, queued after that (refines "keep
+   the last tap": a double-tap meant as one ✓ would otherwise end un-✓'d). Recommended; with
+   `touch-action: manipulation` on the ✓ and `event.repeat` ignored.
+3. **The un-✓ of an extra set briefly understating the count** is accepted (it errs away from
+   "done"), not closed now with a contract field. Recommended.
+4. **Later, after 1–2:** delay the dashed look ≈ 150 ms on a fast save (amends 12c). Measure first.
 
 ## Where this sits
 
@@ -118,6 +194,8 @@ the phone's render at ≈ 10 ms, after the row settles. The server's share of th
 
 ## A cheaper step that keeps today's behaviour
 
+⚠️ Superseded 2026-11-29 — see § Amendment.
+
 The re-render is slow mostly because its reads run **one after another**. On a ✓ today
 (`app/p/[profileId]/page.tsx`): session → athlete (`:82`) → household state (`:86`) → time zone
 (`:92`) → the day's plan (`:100`, itself ≈ 8 queries in a row in `day-plan.ts:107-233`) → entries and
@@ -131,6 +209,8 @@ every page load, not only a ✓.
 
 ## Decision for the maintainer
 
+⚠️ Superseded 2026-11-29 — see § Amendment.
+
 | Option                                         | What                                                                                                                                                                                                                           | Size           | Risk                                                                 |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- | -------------------------------------------------------------------- |
 | **A. Measure, then parallelise (recommended)** | (1) split the production POST's time into write vs re-render from Vercel's function logs and the Sentry action span (no code); (2) run the page's independent reads together; (3) step 3 (the write reads the household once). | 1–2 small PRs  | low: no change to what the screen shows                              |
@@ -141,6 +221,8 @@ every page load, not only a ✓.
 phone ✓ even after parallelising, B comes back with this table as its requirements list.
 
 ## If A is chosen: acceptance
+
+⚠️ Superseded 2026-11-29 — see § Amendment.
 
 - The production POST's time is split into write and re-render, recorded here, before any code.
 - On a local production build with a counting wrapper, the ✓'s response does the same queries in
@@ -180,3 +262,28 @@ calls (≈ 74 ms average), so it is not relied on; cold starts 5.9 %. External c
 (32 calls), Upstash ≈ 20 ms. Neon is not listed (not a `fetch`). Vercel tracing is not configured, so
 production cannot split write from re-render. **Next:** a local breakdown on a production build with
 an injected per-query delay matching Neon's in-region round trip, before any parallelising PR.
+
+## Review-response log (three lenses on the 2026-11-29 amendment)
+
+> Lenses: UX (interaction, a11y, trust), correctness, architecture (all Fable). All three: v1 not
+> ready. Every finding was checked against the code; v2 above is the result.
+
+| #                | Lens               | Finding (short)                                                                                                                                                | Verdict           | Resolution in v2                                                                                           |
+| ---------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------- |
+| U1, C3, A-B2     | all                | A count overlay claims "Done ✓" on an added set, a removed item and the catch-up commit; un-✓ of an extra set flickers (C-B1, C-B2)                            | **accepted** (P0) | 1b's `shownProgress()` rules, one test per case; the extra-set case accepted as an understatement (open 3) |
+| A-B1, C-P0-2     | arch., correctness | "The action reads the scope once and passes it down" breaks write-path invariant 2 and `scope.test.ts`; already rejected by the parent panel                   | **accepted** (P0) | 2a drops the action's athlete pre-read instead; the scope stays in `lib/dal`                               |
+| C-P0-1           | correctness        | The kept tap sent from the settling closure writes the wrong thing; during an un-✓, a typed new load could be re-ticked as the OLD load (the injury-risk rule) | **accepted** (P0) | 3 sends from a fresh render and follows invariant 11: typed numbers → `logRow`, never a re-tick            |
+| U2               | UX                 | "Done ✓" at the tap is a claim before the save, on iOS with no leave warning                                                                                   | **accepted**      | the numbers move at the tap; "Done ✓" and Collapse wait for the last save (open 1)                         |
+| U3, C-out        | UX, correctness    | Fields churn and overwrite typing while a ✓/un-✓ settles (also today, since #446)                                                                              | **accepted**      | the cells show text until the row is quiet                                                                 |
+| U4               | UX                 | The kept tap's screen-reader contract: `aria-disabled` says "dimmed", two sentences per action                                                                 | **accepted**      | no `aria-disabled` during a ✓/un-✓; one sentence when quiet                                                |
+| U5, C-P1-5       | UX, correctness    | A refused first save with a tap queued is undefined; "no tap is lost" is false for it                                                                          | **accepted**      | the queue drops; `retry` reloads the page; `closed_day` drops it                                           |
+| U6               | UX                 | "Last tap wins" turns a double-tap into "not logged"                                                                                                           | **accepted**      | open 2: ignore a second tap inside ≈ 300 ms; `touch-action: manipulation`                                  |
+| U7, A-S2, C-P1-4 | all                | "Beside `setRowBusy`" is effect-timed (one commit late), and a map in the context value re-renders every row                                                   | **accepted**      | 1a `SetItem`-local, reported in `press()`; 1b's map in `DayBody`, stable setter only                       |
+| U8, A-S5         | UX, arch.          | The queue must not form behind a Change; a queued tap must count as pending and busy                                                                           | **accepted**      | stated in PR 3                                                                                             |
+| A-S1             | arch.              | The line between a projection and option B's store is not written down                                                                                         | **accepted**      | "What PR 1 and PR 3 are not", mirrored as a day-page invariant                                             |
+| A-S3, C-P1-6     | arch., correctness | The write's reads mostly share one transaction and cannot run together; PR 2's acceptance could not fail; the boundary tests move                              | **accepted**      | 2a / 2b split; ≈ 15 ms locally stated; a pinned statement count; the moved tests named                     |
+| A-S4, C-P2-8     | arch., correctness | `cache()` does not share across an action's calls, but three docblocks say it does; 13 actions resolve twice                                                   | **accepted**      | 2a corrects the docblocks, adds a lessons and a tech-debt entry; no request memo here                      |
+| A-S6             | arch.              | `plan.md`, `roadmap.md` and the parent plan still state the old order; no signposts                                                                            | **accepted**      | fixed in this PR                                                                                           |
+| C-P1-7, A-also   | correctness, arch. | Wall-clock e2e and "React profiler" acceptance cannot fail on the bug                                                                                          | **accepted**      | component tests with `held()`; the e2e extends the held-POST test                                          |
+| U-also           | UX                 | Delay the dashed look ≈ 150 ms on a fast save                                                                                                                  | **open**          | open 4, after 1–2 are measured                                                                             |
+| A-nits           | arch.              | `use-row.ts:480` → `:481`; PR 4's pool ceiling; PR 3 vs Bodyweight/Life's tap                                                                                  | **accepted**      | citation fixed; pool ceiling in PR 4's docs row; the UX panel decided the program row's tap knowingly      |
