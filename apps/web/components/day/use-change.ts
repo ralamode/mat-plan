@@ -451,13 +451,13 @@ export function useChange(
         if (grace !== null) clearTimeout(grace);
       };
     },
-    /** The ✓: saves an open Change; un-ticks only when no edit was open. */
-    pressTick() {
+    /** The ✓ (`at`: its `event.timeStamp`): saves an open Change; un-ticks only if no edit was open. */
+    pressTick(at: number) {
       const inEdit = pressBeganInEdit.current;
       pressBeganInEdit.current = false;
       if (dirty) return commit();
       if (inEdit) return;
-      return r.press();
+      return r.press(at);
     },
     /**
      * Any control's blur, on the row's container (React's `onBlur` bubbles): sends the Change once

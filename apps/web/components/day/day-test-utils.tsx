@@ -155,12 +155,32 @@ export const tick = (el: HTMLElement) => within(el).getByRole('button', { name: 
 export const field = (el: HTMLElement) => within(el).getByRole<HTMLInputElement>('textbox');
 export const status = () => screen.getByRole('status').textContent;
 
-/** A tap in a browser's order: pointer-down (while the field still has focus), focus, click. */
-export async function press(button: HTMLElement) {
+/**
+ * The stamps the harness's taps carry (`event.timeStamp`). A ✓ ignores a tap within
+ * `TICK_DOUBLE_TAP_MS` of the one before it (PERF-3 PR 3), so taps at stated times keep "a second
+ * tap" and "a double tap" exact whatever the machine's load, as the builder's `tapClock` does. Each
+ * `press` is a full second after the last unless a test states its own stamp (`taps.after`). jsdom
+ * stamps a real event with `Date.now()`, so the clock never runs behind one.
+ */
+let tapStamp = 0;
+export const taps = {
+  /** A full second after the last tap: never a double tap. */
+  next: () => (tapStamp = Math.max(tapStamp, Date.now()) + 1000),
+  /** `ms` after the last tap. */
+  after: (ms: number) => (tapStamp += ms),
+};
+
+/**
+ * A tap in a browser's order: pointer-down (while the field still has focus), focus, click. The
+ * click carries `at` as its `timeStamp` (`taps`).
+ */
+export async function press(button: HTMLElement, at: number = taps.next()) {
   await act(async () => {
     fireEvent.pointerDown(button);
     button.focus();
-    fireEvent.click(button);
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    Object.defineProperty(click, 'timeStamp', { value: at });
+    fireEvent(button, click);
   });
 }
 

@@ -20,7 +20,7 @@ import {
   yesterdayHalfDone,
 } from '@mat-plan/shared/program/fixtures';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createFakeDayActions } from '@/app/design/program/fakes';
 import { SAVING_LABEL } from '@/lib/constants';
@@ -35,6 +35,7 @@ import {
   lb,
   press,
   status,
+  taps,
   tick,
   makeMount,
   workout,
@@ -123,9 +124,6 @@ describe('a single row: ✓, un-tick and re-tick', () => {
   });
 
   it('the ✓ is optimistic: ticked while the write is in flight, and a double tap sends nothing more', async () => {
-    // One instant for both taps (the guard reads `performance.now`), so machine load cannot part them.
-    const now = vi.spyOn(performance, 'now').mockReturnValue(1_000);
-    onTestFinished(() => now.mockRestore());
     const gate = held();
     const control = mount(todayTwoPrograms, {
       wrap: (a) => ({ logRow: (input) => gate.after(() => a.logRow(input)) }),
@@ -136,8 +134,8 @@ describe('a single row: ✓, un-tick and re-tick', () => {
     // PERF-3 PR 3 (U4): never dimmed during a ✓, since a tap then is kept (`kept-tap.test.tsx`).
     expect(tick(splits).getAttribute('aria-disabled')).toBeNull();
     expect(within(splits).getAllByText('5 min')).toHaveLength(2);
-    // A second press at once is a double tap (within `TICK_DOUBLE_TAP_MS`): ignored, not kept.
-    await press(tick(splits));
+    // A second press 100 ms after is a double tap (within `TICK_DOUBLE_TAP_MS`): ignored, not kept.
+    await press(tick(splits), taps.after(100));
     expect(tick(splits).getAttribute('aria-pressed')).toBe('true');
     await gate.resolve();
     expect(control.actions.logRow).toHaveBeenCalledTimes(1);

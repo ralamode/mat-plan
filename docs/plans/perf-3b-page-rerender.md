@@ -146,8 +146,12 @@ iPhone recording of production (2026-11-26) shows the same.
   and `send` (the old `press` body) makes the write, from an effect on "not pending and kept".
   `send` clears the slot in the batch that starts its write: `react-hooks/set-state-in-effect`
   refuses a clear written in the effect itself, and no rule is disabled. Recorded differences:
-  (1) the double-tap guard applies while the row is busy only, so a second tap after a save has
-  already landed is sent as before (no existing behaviour changes for a fast save); (2) the
+  (1) the double-tap guard was first built for a busy row only, so that a second tap after a fast
+  save had landed was sent as before; reversed: the guard applies on every tap ("Always, as
+  decided", maintainer, 2026-11-30), so a fast double tap never un-logs a set and a deliberate
+  un-tick inside 300 ms is ignored, the accepted cost. It compares the taps' `event.timeStamp`s,
+  as the program builder's `isSameTap` does, so tests state each tap's time (`taps` in
+  `day-test-utils.tsx`); (2) the
   "un-tick's settle does not overwrite typing" rule holds by construction, since the cells are text
   until the row is quiet and no field exists to type in, so there is no separate guard; the test
   watches every commit for the field coming back empty; (3) an un-tick in flight keeps the numbers

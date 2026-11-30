@@ -199,7 +199,7 @@ export function useRow(
   const [keptTap, setKeptTap] = useState<KeptTap | null>(null);
   /** What a write that landed says, held until the row is quiet: one sentence per quiet row. */
   const [toSay, setToSay] = useState<{ text: string } | null>(null);
-  /** When the last tap was accepted, so a double tap is told from a second tap (decided 2). */
+  /** When the last tap was accepted (its `event.timeStamp`): a double tap is ignored (decided 2). */
   const lastTap = useRef(Number.NEGATIVE_INFINITY);
 
   const fromPlan = row.logged;
@@ -597,24 +597,26 @@ export function useRow(
       : null;
 
   /**
-   * A tap on the ✓ (or Enter in the row's last field). While the row is quiet it is sent at once.
-   * During a ✓ or un-tick it is kept (PERF-3 PR 3): one slot, so a second tap that undoes it clears
-   * it; a tap within `TICK_DOUBLE_TAP_MS` of the one accepted before it is a double tap and is ignored
-   * (decided 2). During a Change's save it is dropped, keyboard included.
+   * A tap on the ✓ (or Enter in the row's last field). A tap within `TICK_DOUBLE_TAP_MS` of the one
+   * accepted before it is a double tap and is ignored, whether or not that one's save has landed,
+   * so a fast double tap never un-logs a set (decided 2; "Always, as decided", maintainer,
+   * 2026-11-30). While the row is quiet a tap is sent at once. During a ✓ or un-tick it is kept
+   * (PERF-3 PR 3): one slot, so a second tap that undoes it clears it. During a Change's save it is
+   * dropped, keyboard included. `at` is the tap's own `event.timeStamp` (a stamp from before the
+   * last accepted one, which a browser never sends, is never a double tap).
    */
-  async function press() {
+  async function press(at: number) {
     if (!canWrite) return;
-    const now = performance.now();
+    if (pending?.write === 'amend') return;
+    const since = at - lastTap.current;
+    if (since >= 0 && since < TICK_DOUBLE_TAP_MS) return;
+    lastTap.current = at;
     if (busy) {
-      if (pending?.write === 'amend') return;
-      if (now - lastTap.current < TICK_DOUBLE_TAP_MS) return;
-      lastTap.current = now;
       setKeptTap(tapKept ? null : { refused: null });
       // Every tap flips the ✓ at once: the card and the count in the same batch (day-page.md 26).
       reportShown(logged === null);
       return;
     }
-    lastTap.current = now;
     return send();
   }
 

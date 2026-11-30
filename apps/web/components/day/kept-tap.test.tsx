@@ -2,19 +2,31 @@
 import { ROW_REFUSAL, type DayPlan, type RowResult } from '@mat-plan/shared';
 import { todayTwoPrograms, yesterdayHalfDone } from '@mat-plan/shared/program/fixtures';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createFakeDayActions } from '@/app/design/program/fakes';
 import { TICK_DOUBLE_TAP_MS } from '@/lib/constants';
 
 import { DAY_COPY, refusalCopy } from './day-copy';
-import { card, held, lb, makeMount, openFolded, press, tick, workout } from './day-test-utils';
+import {
+  card,
+  held,
+  lb,
+  makeMount,
+  openFolded,
+  press,
+  taps,
+  tick,
+  workout,
+} from './day-test-utils';
 import { unitSpoken } from './row-values';
 
 /**
  * PERF-3 PR 3, the kept tap (plan `perf-3b-page-rerender.md` § PR 3; day-page.md invariants 11 and
  * 22): a tap during a ✓ or un-tick is kept, one per row, and sent from a fresh render once the save
  * lands. Every write here is held (`held()`) so the test taps between the send and the answer.
+ * Each `press` is a second after the last (`taps`), so a tap here is a second tap unless a test
+ * states a double tap's stamp.
  */
 
 const refresh = vi.fn();
@@ -22,21 +34,8 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 
 const { mount, mountHeld } = makeMount(createFakeDayActions);
 
-/**
- * The tap clock (`performance.now`, which the row's double-tap guard reads): each test moves it on
- * past `TICK_DOUBLE_TAP_MS` before a tap that must be a second tap, and not on for a double tap.
- */
-const clock = { now: 1_000 };
-const later = () => (clock.now += TICK_DOUBLE_TAP_MS + 1);
-
-beforeEach(() => {
-  clock.now = 1_000;
-  vi.spyOn(performance, 'now').mockImplementation(() => clock.now);
-});
-
 afterEach(() => {
   cleanup();
-  vi.restoreAllMocks();
   refresh.mockReset();
 });
 
@@ -102,7 +101,6 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
     out.watch = true;
     await press(benchTick());
     expect(benchTick().getAttribute('aria-pressed')).toBe('false');
-    later();
     await press(benchTick());
     // The ✓ follows the tap at once; the row is still saving.
     expect(benchTick().getAttribute('aria-pressed')).toBe('true');
@@ -159,7 +157,6 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
     const { control, hold } = mountHeld(todayTwoPrograms);
     const gate = (hold.gate = held());
     await press(tick(SPLITS()));
-    later();
     await press(tick(SPLITS()));
     expect(tick(SPLITS()).getAttribute('aria-pressed')).toBe('false');
     expect(tick(SPLITS()).getAttribute('aria-busy')).toBe('true');
@@ -180,9 +177,7 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
     const { control, hold } = mountHeld(todayTwoPrograms);
     const gate = (hold.gate = held());
     await press(tick(SPLITS()));
-    later();
     await press(tick(SPLITS()));
-    later();
     await press(tick(SPLITS()));
     expect(tick(SPLITS()).getAttribute('aria-pressed')).toBe('true');
     await gate.resolve();
@@ -203,7 +198,6 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
     openFolded();
     const gate = (hold.gate = held());
     await press(benchTick());
-    later();
     await press(benchTick());
     await gate.resolve();
     // The lb entry back as it was: no logRow, so never the prescription's 30 kg for a lift in lb.
@@ -220,7 +214,6 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
       }),
     });
     await press(tick(SPLITS()));
-    later();
     await press(tick(SPLITS()));
     await gate.resolve();
     expect(control.actions.logRow).toHaveBeenCalledTimes(1);
@@ -237,7 +230,6 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
       const gate = (hold.gate = held());
       hold.refuse = reason;
       await press(tick(SPLITS()));
-      later();
       await press(tick(SPLITS()));
       await gate.resolve();
       expect(control.actions.logRow).toHaveBeenCalledTimes(1);
@@ -254,18 +246,14 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
     let gate = (hold.gate = held());
     let watch = sentences();
     await press(tick(SPLITS()));
-    later();
     await press(tick(SPLITS()));
     await gate.resolve();
     expect(watch.stop()).toEqual([DAY_COPY.announce.unticked('Splits stretch')]);
 
     gate = hold.gate = held();
     watch = sentences();
-    later();
     await press(tick(SPLITS()));
-    later();
     await press(tick(SPLITS()));
-    later();
     await press(tick(SPLITS()));
     await gate.resolve();
     expect(watch.stop()).toEqual([DAY_COPY.announce.logged('Splits stretch')]);
@@ -275,8 +263,7 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
     const { control, hold } = mountHeld(todayTwoPrograms);
     const gate = (hold.gate = held());
     await press(tick(SPLITS()));
-    clock.now += TICK_DOUBLE_TAP_MS - 1;
-    await press(tick(SPLITS()));
+    await press(tick(SPLITS()), taps.after(TICK_DOUBLE_TAP_MS - 1));
     expect(tick(SPLITS()).getAttribute('aria-pressed')).toBe('true');
     await gate.resolve();
     expect(control.actions.logRow).toHaveBeenCalledTimes(1);
@@ -287,6 +274,25 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
     expect(fireEvent.keyDown(tick(SPLITS()), { key: 'Enter' })).toBe(true);
   });
 
+  it('a double tap is ignored even when the save landed inside the window; a tap after it is sent', async () => {
+    // "Always, as decided" (maintainer, 2026-11-30): a fast double tap never un-logs a set, even
+    // on a save fast enough to land before the second tap.
+    const { control, hold } = mountHeld(todayTwoPrograms);
+    const gate = (hold.gate = held());
+    await press(tick(SPLITS()));
+    await gate.resolve();
+    expect(tick(SPLITS()).getAttribute('aria-busy')).toBeNull();
+    expect(tick(SPLITS()).getAttribute('aria-pressed')).toBe('true');
+    await press(tick(SPLITS()), taps.after(TICK_DOUBLE_TAP_MS - 1));
+    expect(control.actions.logRow).toHaveBeenCalledTimes(1);
+    expect(control.actions.untickRow).not.toHaveBeenCalled();
+    expect(tick(SPLITS()).getAttribute('aria-pressed')).toBe('true');
+    // Past the window from the ACCEPTED tap (the ignored one does not restart it): an un-tick.
+    await press(tick(SPLITS()), taps.after(2));
+    expect(control.actions.untickRow).toHaveBeenCalledTimes(1);
+    expect(tick(SPLITS()).getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('no aria-disabled while a ✓ or un-tick saves; a Change’s save still drops a tap', async () => {
     const { control, hold } = mountHeld(yesterdayHalfDone, undefined, { change: true });
     openFolded();
@@ -295,7 +301,6 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
     expect(benchTick().getAttribute('aria-busy')).toBe('true');
     expect(benchTick().getAttribute('aria-disabled')).toBeNull();
     await gate.resolve();
-    later();
     await press(benchTick()); // ticked back: logged again, so its numbers can be changed
     expect(control.actions.retickRow).toHaveBeenCalledTimes(1);
 
@@ -308,7 +313,6 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
     await act(async () => load.blur());
     expect(control.actions.amendRow).toHaveBeenCalledTimes(1);
     expect(benchTick().getAttribute('aria-disabled')).toBe('true');
-    later();
     await press(benchTick());
     await act(async () => {
       fireEvent.keyDown(benchTick(), { key: 'Enter' });
@@ -344,7 +348,6 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
     const gate = (hold.gate = held());
     out.watch = true;
     await press(stretch());
-    later();
     await press(stretch());
     expect(leave()).toBe(true);
     await gate.resolve();

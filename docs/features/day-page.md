@@ -262,8 +262,11 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     **A tap during a ✓ or un-tick is kept, not dropped** (PERF-3 PR 3;
     [plan](../plans/perf-3b-page-rerender.md) → Amendment, PR 3). One slot per row in `use-row.ts`
     state: the last tap wins, and a tap that undoes the kept one clears it. A tap within
-    `TICK_DOUBLE_TAP_MS` (300 ms, `lib/constants.ts`) of the one accepted before it is a double tap and
-    is ignored while the row is busy (decided 2), the ✓ is `touch-action: manipulation`, and a
+    `TICK_DOUBLE_TAP_MS` (300 ms, `lib/constants.ts`, on the taps' `event.timeStamp`s) of the one
+    accepted before it is a double tap and is ignored **whether or not its save has landed**, so a
+    fast double tap never un-logs a set (decided 2; "Always, as decided", maintainer, 2026-11-30:
+    a deliberate un-tick inside 300 ms being ignored is the accepted cost); the ✓ is
+    `touch-action: manipulation`, and a
     repeating Enter is cancelled at the key. A press during a **Change's** save is still dropped,
     keyboard included, and only then is the ✓ `aria-disabled`. **Until the row is quiet** (no write
     in flight, none kept) every tap flips the ✓, `aria-pressed`, the card's tint and the count at

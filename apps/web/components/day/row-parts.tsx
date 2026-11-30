@@ -173,9 +173,9 @@ export function Tick({
           change.noteKey();
         }}
         // Focus the ✓ here, or a field the ✓ replaces would take focus with it to the page.
-        onClick={() => {
+        onClick={(event) => {
           tickRef.current?.focus();
-          void change.pressTick();
+          void change.pressTick(event.timeStamp);
         }}
         aria-pressed={r.logged !== null}
         aria-label={DAY_COPY.logLabel(label)}
@@ -346,7 +346,7 @@ export function RowInput({
           return;
         }
         tickRef.current?.focus();
-        void r.press();
+        void r.press(e.timeStamp);
       }}
       // The prescription's number: an empty ✓ logs it (plan D13). Not on a load that must be typed
       // again (H9), where an empty ✓ is refused: a placeholder there would look already filled in.
