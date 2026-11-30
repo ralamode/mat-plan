@@ -7,7 +7,7 @@ import {
 } from '@mat-plan/shared';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { StrictMode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 vi.mock('./actions', () => ({
   logLifeActivitiesAction: vi.fn(async () => ({ ok: true, error: null })),
@@ -529,6 +529,9 @@ describe('LifeSection — a save holds the editor until the saved value shows', 
     vi.mocked(editPracticeAction).mockImplementationOnce(
       () => new Promise((resolve) => (finish = resolve)),
     );
+    // Settled whatever happens below: an action left pending holds later action transitions, and
+    // the next test would then fail for the wrong reason.
+    onTestFinished(() => finish({ ok: true }));
     render(section({ logged: [practice(90)] }));
     open(90);
     fireEvent.change(field(), { target: { value: '45' } });
@@ -564,6 +567,9 @@ describe('LifeSection — a save holds the editor until the saved value shows', 
     vi.mocked(editPracticeAction).mockImplementationOnce(
       () => new Promise((resolve) => (finish = resolve)),
     );
+    // Settled whatever happens below: an action left pending holds later action transitions, and
+    // the next test would then fail for the wrong reason.
+    onTestFinished(() => finish({ ok: true }));
     const { rerender } = render(section({ logged: [practice(90)] }));
     open(90);
     fireEvent.change(field(), { target: { value: '45' } });
