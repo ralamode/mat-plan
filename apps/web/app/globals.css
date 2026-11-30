@@ -50,6 +50,7 @@
   --color-done-foreground: var(--done-foreground);
   --color-done-surface: var(--done-surface);
   --color-done-muted-foreground: var(--done-muted-foreground);
+  --color-band: var(--band);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -100,6 +101,10 @@
   --done-foreground: oklch(1 0 0);
   --done-surface: oklch(0.96 0.04 150);
   --done-muted-foreground: oklch(0.5 0.02 150);
+  /* A workout's band on the day page (tech debt, plans/td-day-section-bands.md). Muted text clears
+     AA on it (4.57:1); destructive does not (4.31:1), so "N not saved" sits on a background chip.
+     Pinned in band-tokens.test.ts; docs/design.md → Tokens. */
+  --band: oklch(0.965 0 0);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.556 0 0);
@@ -140,6 +145,9 @@
   --done-foreground: oklch(0.205 0 0);
   --done-surface: oklch(0.3 0.05 150);
   --done-muted-foreground: oklch(0.708 0 0);
+  /* The approved prototype's dark band (#1b1b1b), a step lighter than the page; cards on it are the
+     page colour and keep their border. */
+  --band: oklch(0.22 0 0);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.708 0 0);

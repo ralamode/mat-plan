@@ -40,8 +40,14 @@ import { useRow } from './use-row';
  * ⚠️ **No tint while the row shows a message.** `destructive` text is 4.30:1 on the light tint,
  * under AA, and a failed un-tick puts "Still logged…" on a logged row. The edge and the filled ✓
  * still say it is logged.
+ *
+ * **The card is painted the page's colour** (`bg-background`), so it stands out on its workout's
+ * band in both themes, and the un-ticked ✓ and the fields, `bg-background` too, stay flush with it
+ * (td-day-section-bands, Q3). A logged card's `TINT_CLASS` replaces it (`cn`, last wins).
  */
-export const CARD_CLASS = 'rounded-xl border p-3';
+/** The page's colour, where something sits on a workout's band: an item card, the "N not saved" chip. */
+export const ON_BAND_SURFACE_CLASS = 'bg-background';
+export const CARD_CLASS = `${ON_BAND_SURFACE_CLASS} rounded-xl border p-3`;
 export const LOGGED_CARD_CLASS = 'border-done';
 export const TINT_CLASS = 'bg-done-surface';
 export const secondaryText = (onTint: boolean) =>

@@ -20,6 +20,7 @@ import {
   putOnTitle,
   startingNamesText,
   startLabel,
+  WEEK_COPY,
   weekdayName,
 } from '../components/program-builder/builder-text';
 import { PROGRAMS_PATH } from '../components/program-builder/routes';
@@ -383,7 +384,18 @@ export async function createProgram(page: Page, name: string): Promise<void> {
  */
 export async function copyOntoEveryWeekday(
   page: Page,
-  { from, workout, to }: { from: string; workout: string; to: string },
+  {
+    from,
+    workout,
+    to,
+    label,
+  }: {
+    from: string;
+    workout: string;
+    to: string;
+    /** The slot label the copy gets on every weekday ("Shown above the workout on those days"). */
+    label?: string;
+  },
 ): Promise<void> {
   await page.goto(PROGRAMS_PATH);
   // The list row's name starts with the program's and goes on (its workouts and athletes), so it is
@@ -395,6 +407,12 @@ export async function copyOntoEveryWeekday(
   await copy.getByLabel(COPY_COPY.to, { exact: true }).selectOption({ label: to });
   for (const day of WEEKDAYS) {
     await copy.getByRole('checkbox', { name: weekdayName(day), exact: true }).check();
+  }
+  if (label !== undefined) {
+    // Named "Label (optional)": anchored at the start rather than exact.
+    await copy
+      .getByRole('textbox', { name: new RegExp(`^${escapeRegExp(WEEK_COPY.label)}\\b`) })
+      .fill(label);
   }
   await copy.getByRole('button', { name: COPY_COPY.copy, exact: true }).click();
   await expect(copy).toBeHidden();

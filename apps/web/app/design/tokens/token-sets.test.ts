@@ -292,6 +292,8 @@ describe.each([
     // A logged row's tint: the thinnest margin (4.57:1 light). Logged rows use
     // `done-muted-foreground`; this keeps the "every ground" claim, and its figure, checked.
     'done-surface',
+    // A workout's band on the day page (4.57:1 light): the count, the program, the description.
+    'band',
   ] as const;
   it.each(GROUNDS)('muted-foreground clears 4.5:1 on %s', (ground) => {
     expect(ratioOf(t['muted-foreground']!, t[ground]!, t['background']!)!).toBeGreaterThanOrEqual(
