@@ -71,6 +71,7 @@ Tailwind via `@theme inline`. Colors are **OKLCH**.
 | `done` / `done-foreground`               | a ticked ✓'s fill and a done card's edge / the glyph on the fill              |
 | `done-surface`                           | a logged row's tint; text on it is `card-foreground`, never `done-foreground` |
 | `done-muted-foreground`                  | secondary text on `done-surface` (hints, PREVIOUS, "Last time")               |
+| `band`                                   | a day-page workout's band; text on it: `foreground`, `muted-foreground`       |
 | `border` · `input` · `ring`              | hairlines · field borders · focus ring                                        |
 | `chart-1..5`                             | data-viz series (grayscale ramp for now)                                      |
 | `brand`                                  | the mark's orange — **the mark ONLY**                                         |
@@ -101,6 +102,19 @@ in both themes:
 
 The prototype's light fill was 3.7:1 under white, so the app's is darker. A reskin (UI-3) re-measures
 these pairs, since the candidate sets don't declare them.
+
+`band` (tech debt, [plan](./plans/td-day-section-bands.md)) is a workout's surface on the day page,
+`oklch(0.965 0 0)` light and `oklch(0.22 0 0)` dark, with the ratios pinned in
+`app/band-tokens.test.ts`:
+
+- **The fill is decoration** (1.11:1 against the page light, 1.14:1 dark). What separates two
+  workouts is the fill together with the full-width hairline above and below, the strip of page
+  between bands and the heading (its label in `foreground`, the name `text-xl`).
+- **Text on it** is `foreground` or `muted-foreground` (4.57:1 light, the thinnest margin).
+  `destructive` is 4.31:1 on the light band, so "N not saved" sits on a `background` chip (4.76:1).
+- **Cards on it are `background`**, the page colour, in both themes; they keep their border.
+- **Hierarchy:** a workout's `h3` (`text-xl font-semibold`) now looks larger than Bodyweight's and
+  Life's `h2` (`text-lg font-medium`), as approved: the workouts are what the band separates.
 
 ### Scales
 
