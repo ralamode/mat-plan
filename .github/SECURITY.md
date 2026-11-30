@@ -268,7 +268,11 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
 ## Tokens / secrets
 
 - The MCP/REST token is a **separate, org-scoped, least-privilege (reads + one narrow write),
-  revocable Clerk API key — NEVER the human session.** Rotation = revoke + reissue. Idempotency-Key honored.
+  revocable Clerk API key — NEVER the human session.** Rotation = revoke + reissue. Idempotency is the
+  body's `clientId` + a DB `UNIQUE`, not an `Idempotency-Key` header ([ADR 0010](../docs/decisions/0010-api-transports.md) §6).
+- **A native app is not that token's consumer.** It acts for a signed-in person, so it calls `/api/v1`
+  with that person's Clerk **session** token as a bearer, through the same `getCurrentUser()`; MCP
+  resolves its own principal and never widens that function ([ADR 0010](../docs/decisions/0010-api-transports.md) §3).
 - Secrets live in Vercel env; only the DAL reads `process.env`; no secret gets a `NEXT_PUBLIC_` prefix.
 
 ## CI / Actions secrets
@@ -314,7 +318,8 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
 
 ## API shape
 
-- `/v1` prefix; RFC 9457 Problem Details error shape; cursor pagination with a max limit.
+- `/v1` prefix; RFC 9457 Problem Details error shape; cursor pagination with a max limit. How the
+  typed results map onto statuses and Problem Details: [ADR 0010](../docs/decisions/0010-api-transports.md) §6.
 - **Wrong household is a 404, not a 403 — and that is a rule about the id, not about the surface.**
   **403 only for an id inside the caller's own household that its scope does not permit; 404 for
   everything else**, on every surface. A least-privilege household-scoped token knows nothing about
