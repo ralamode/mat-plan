@@ -74,7 +74,8 @@ afterEach(() => {
 describe('the day skeleton draws the switcher row from memory', () => {
   it('two remembered athletes: the row, linked to each athlete, the one being opened marked', () => {
     remember([A, B]);
-    opening(A);
+    // The SECOND athlete: marking the first remembered one instead would pass with A.
+    opening(B);
     render(<Loading />);
 
     const row = switcher();
@@ -84,21 +85,21 @@ describe('the day skeleton draws the switcher row from memory', () => {
       athletePath(A.id),
       athletePath(B.id),
     ]);
-    expect(links.map((l) => l.getAttribute('aria-current'))).toEqual(['page', null]);
+    expect(links.map((l) => l.getAttribute('aria-current'))).toEqual([null, 'page']);
     // The row takes the placeholder's place, not a place beside it.
     expect(headerStack().childElementCount).toBe(WITH_PLACEHOLDER);
   });
 
   it('is the row the landed page renders, byte for byte', () => {
     remember([A, B]);
-    opening(A);
+    opening(B);
     render(<Loading />);
     const fromMemory = switcher()!.outerHTML;
     cleanup();
 
     const plan = {
       ...yesterdayHalfDone,
-      profilePublicId: A.id,
+      profilePublicId: B.id,
       athletes: [A, B].map((a) => ({ profilePublicId: a.id, name: a.name })),
     };
     render(<AthleteSwitcher plan={plan} hrefFor={athletePath} className="lg:hidden" />);

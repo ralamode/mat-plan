@@ -21,8 +21,13 @@ import { Skeleton } from '@/components/ui/skeleton';
  * **The switcher row below `lg` is drawn from the same memory** (`RememberedSwitcher`), on the day
  * page only. A single 44px bar was right for no household: at 390px the day nav jumped 52px on a
  * switch, down where the pills wrap to two rows and up for a household of one, which has no row.
- * The bar stays as the placeholder when the memory cannot be trusted (a hard load, an archived or a
- * just-added athlete). 🔴 **Gated on the pathname** because this fallback also serves `/edit` and
+ * The bar stays as the placeholder when the memory does not hold the athlete being opened (a hard
+ * load, an archived athlete, one just added on another device, or one just restored in this tab,
+ * which `add-athlete-form.tsx` opens with `router.replace`). ⚠️ **Memory that holds that athlete
+ * is trusted even when it is stale elsewhere:** another athlete added, archived or renamed on
+ * another phone still draws the row as this tab last saw it, so the page can move on landing. From
+ * four athletes to three, where the pills stop wrapping, it moves 52px up where the old 44px bar
+ * happened to match. 🔴 **Gated on the pathname** because this fallback also serves `/edit` and
  * `/routine`, which have no switcher row: drawing one there would trade one jump for another.
  */
 export default function Loading() {
