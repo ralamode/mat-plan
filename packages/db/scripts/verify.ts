@@ -1067,6 +1067,9 @@ await db.insert(schema.entries).values({
   unit: 'lb',
   valueNum: '180', // legacy shape guard requires value_num for bodyweight
 });
+// Two inner spaces: the parity proof below needs a RUN of whitespace, so a regression to `'\\s'`, `' '`
+// or `[[:space:]]` fails it too. (No leading tab: 0002's `btrim` trims only spaces, `trim()` all.)
+const BACKFILL_NAME = 'Back  Squat';
 await db.insert(schema.entries).values({
   publicId: '019826b4-0000-7000-8000-0000000000c3',
   clientId: '019826b4-0000-7000-8000-0000000000c4',
@@ -1074,12 +1077,12 @@ await db.insert(schema.entries).values({
   activityDate: '2026-07-19',
   kind: 'strength',
   unit: 'lb',
-  movementName: 'Back Squat', // slug → back_squat (movementSlug parity with the SQL)
+  movementName: BACKFILL_NAME, // slug → back_squat (movementSlug parity with the SQL)
 });
 
 await db.execute(sql`
   INSERT INTO "movements" ("public_id", "slug", "name", "is_bodyweight")
-  SELECT gen_random_uuid(), lower(regexp_replace(btrim("movement_name"), '\s+', '_', 'g')), "movement_name", false
+  SELECT gen_random_uuid(), lower(regexp_replace(btrim("movement_name"), '\\s+', '_', 'g')), "movement_name", false
   FROM (SELECT DISTINCT "movement_name" FROM "entries"
         WHERE "kind" = 'strength' AND "movement_name" IS NOT NULL AND "deleted_at" IS NULL) d
   ON CONFLICT ("slug") WHERE "household_id" IS NULL DO NOTHING`);
@@ -1093,7 +1096,7 @@ await db.execute(sql`
     "activity_type_id" = (SELECT "id" FROM "activity_types" WHERE "key" = 'sc_lift'),
     "movement_id" = m."id"
   FROM "movements" m
-  WHERE m."slug" = lower(regexp_replace(btrim(e."movement_name"), '\s+', '_', 'g'))
+  WHERE m."slug" = lower(regexp_replace(btrim(e."movement_name"), '\\s+', '_', 'g'))
     AND e."kind" = 'strength' AND e."activity_type_id" IS NULL`);
 // Re-establish the V1-1c invariant now that every row is backfilled (reproduces 0003's
 // NOT VALID → VALIDATE against the just-backfilled rows — all now carry activity_type_id).
@@ -1163,6 +1166,49 @@ try {
   bothRejected = true;
 }
 assert.ok(bothRejected, 'entries_value_source_check rejects BOTH movement_id and metric_key set');
+
+// The backfill's slug is the app's: 0002's SQL and `movementSlug` agree on a name with a run of
+// whitespace. The JS template must carry `'\\s+'` for Postgres to see `\s+` (a bare `'\s+'` is
+// cooked to `'s+'`, which replaced runs of "s" and minted "back squat" and "goblet _quat").
+const [stMovement] = await db
+  .select({
+    slug: schema.movements.slug,
+    householdId: schema.movements.householdId,
+    modality: schema.movements.modality,
+    pattern: schema.movements.pattern,
+  })
+  .from(schema.movements)
+  .where(eq(schema.movements.id, stEntry.movementId!));
+assert.equal(
+  stMovement.slug,
+  movementSlug(BACKFILL_NAME),
+  'V1-1b backfill: the SQL slug of a free-text name is movementSlug of it',
+);
+// "Back Squat" has no test-library row, so the backfill minted a global one with no modality and no
+// pattern: the shape production held, which the TEN-2c NOT VALID re-add above is run against. It has
+// served; below this line the file expects CAT-3 F1-i's library-only database (FAM-1 3 reads that
+// no built-in is left), so the entry and the row go. ("Goblet squat" lands on the library's row.)
+// Guarded: if the test library ever gains `back_squat`, the INSERT conflict-skips onto the library's
+// row, and this must fail rather than delete it (or leave TEN-2c's re-add silently vacuous).
+assert.deepEqual(
+  {
+    householdId: stMovement.householdId,
+    modality: stMovement.modality,
+    pattern: stMovement.pattern,
+  },
+  { householdId: null, modality: null, pattern: null },
+  'V1-1b backfill: the strength entry landed on a row the backfill minted (global, no modality, no pattern)',
+);
+const deletedEntries = await db
+  .delete(schema.entries)
+  .where(eq(schema.entries.publicId, '019826b4-0000-7000-8000-0000000000c3'))
+  .returning({ id: schema.entries.id });
+assert.equal(deletedEntries.length, 1, 'V1-1b backfill: its strength entry is removed');
+const deletedMovements = await db
+  .delete(schema.movements)
+  .where(eq(schema.movements.id, stEntry.movementId!))
+  .returning({ id: schema.movements.id });
+assert.equal(deletedMovements.length, 1, 'V1-1b backfill: the row it minted is removed');
 
 // at-most-one CHECK ALLOWS an insert with NEITHER set (boolean/timing activities — decision 1).
 await db.insert(schema.entries).values({
@@ -5233,11 +5279,11 @@ console.log(
   // half of the dark claim. TEN-2b is the PR that writes it, so this is 2b's to re-take, exactly as
   // 2a re-took 1d's structural tripwire.
   //
-  // ⚠️ **The obvious inversion — "every non-seed row is now OWNED" — is FALSE, and asserting it would
-  // have been a self-inflicted red build.** V1-1b's backfill fixture ~4,500 lines up inserts
-  // `movements` rows with RAW SQL and `gen_random_uuid()`: non-seed `public_id`, `pattern IS NULL`,
-  // `household_id IS NULL`, and no resolver ever touches them. They are app-authored by the
-  // discriminator and unowned by construction.
+  // ⚠️ **The obvious inversion — "every non-seed row is now OWNED" — was FALSE when this was written.**
+  // V1-1b's backfill fixture ~4,500 lines up inserts a `movements` row with RAW SQL and
+  // `gen_random_uuid()`: non-seed `public_id`, `pattern IS NULL`, `household_id IS NULL`. Since
+  // 2026-11-30 that fixture deletes its row once its own proofs have run, so the table-wide form may
+  // now hold; it is not asserted here (unprobed), and the scoped form below stays.
   //
   // So the honest invariant is scoped to **rows this run's resolver actually returned**: every one of
   // them is either a curated global row (global-first resolved reference data) or owned by the
@@ -5309,11 +5355,10 @@ console.log(
   // assertion redundant. (`db:verify` never runs against production, which is why the CHECK exists at
   // all; the CHECK cannot express membership, which is why this does.)
   //
-  // ⚠️ **SCOPED TO RESOLVER-TOUCHED ROWS, and the table-wide version is FALSE here** — see the
-  // warning at (4) above: V1-1b's raw-SQL backfill fixture mints non-seed rows at
-  // `household_id IS NULL`, so asserting it table-wide would be a self-inflicted red build. The
-  // table-wide invariant lands with **`TEN-2c-1`** (the split backfill), which is the PR that removes
-  // the rows that make it false. Said plainly rather than implied, because this is the gap between
+  // ⚠️ **SCOPED TO RESOLVER-TOUCHED ROWS** — see the warning at (4) above: V1-1b's raw-SQL backfill
+  // fixture mints a non-seed row at `household_id IS NULL` (deleted again since 2026-11-30, before
+  // this line). The table-wide invariant was left to **`TEN-2c-1`** (the split backfill) and is not
+  // asserted here. Said plainly rather than implied, because this is the gap between
   // "the denial window is closed" and "the read leak is closed".
   const resolverGlobal = resolverTouched.filter((m) => m.householdId === null);
   assert.ok(
@@ -5333,8 +5378,9 @@ console.log(
   // of which a fixtures database holds none; (1/4) above proves it over the test library's rows.
   // And the obligation behind all three: a `movements.public_id` only ever comes from `newId()` or
   // the seed const. Asserted nowhere before this. ⚠️ Version-agnostic on purpose: V1-1b's backfill
-  // fixture ~4,500 lines up inserts via raw SQL with `gen_random_uuid()` (a UUIDv4), so a
-  // UUIDv7-shaped assertion would fail on this file's own fixture rather than on a real defect.
+  // fixture ~4,500 lines up inserts via raw SQL with `gen_random_uuid()` (a UUIDv4); it deletes that
+  // row before this line since 2026-11-30, but a fixture that keeps one would fail a UUIDv7-shaped
+  // assertion rather than a real defect.
   for (const m of appAuthored) {
     assert.ok(
       uuidSchema.safeParse(m.publicId).success,
