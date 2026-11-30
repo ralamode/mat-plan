@@ -1,6 +1,6 @@
 import { QUANTITY_SLOT, type DayActions, type DayPlan } from '@mat-plan/shared';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { useState } from 'react';
+import { Profiler, useState, type ProfilerOnRenderCallback } from 'react';
 import { vi, type Mock } from 'vitest';
 
 import { DAY_COPY } from './day-copy';
@@ -44,6 +44,11 @@ export function makeMount(createFake: FakeFactory) {
       wrap?: (actions: Actions) => Partial<DayActions>;
       /** Hand the screen `amendRow`, as the day page does since 12d: Change (13b-ii). */
       change?: boolean;
+      /**
+       * Called at every commit, after React has written the DOM and before the paint (a `Profiler`'s
+       * `onRender`): a test reads the screen there to see a state no `act()` boundary shows.
+       */
+      onCommit?: () => void;
     } = {},
   ) {
     const control: { plan: DayPlan; setPlan: (plan: DayPlan) => void; actions: Spies } = {
@@ -74,7 +79,18 @@ export function makeMount(createFake: FakeFactory) {
       });
       return <DayScreen plan={plan} actions={actions} />;
     }
-    render(<Harness />);
+    const onRender: ProfilerOnRenderCallback | undefined = options.onCommit
+      ? () => options.onCommit?.()
+      : undefined;
+    render(
+      onRender ? (
+        <Profiler id="day" onRender={onRender}>
+          <Harness />
+        </Profiler>
+      ) : (
+        <Harness />
+      ),
+    );
     return control;
   }
 
