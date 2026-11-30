@@ -51,6 +51,17 @@ import { readRowValues } from './stored-row-values';
  * subqueries, dropping a row whose pointer is foreign. A read, no writes; one query per kind.
  *
  * Returns `null` for a profile that is not live in the scope, uniform with a missing one (no oracle).
+ *
+ * 🔴 **`exec` must be a POOL in the app** (PERF-3 PR 4, invariant 30 in
+ * [day-writers.md](../../../../../docs/features/day-writers.md)). The resolver sends up to two
+ * queries at once on whatever it is given. On the app's `db` (a pg `Pool`) each takes its own
+ * connection. On a single node-postgres client or transaction they would be queued on one
+ * connection by pg 8, which warns that calling `query` on a client already executing one is
+ * deprecated, and pg 9 drops that queueing: the same trigger as `docs/tech-debt.md` → "The
+ * seed's session timeouts are fired, not awaited". `db:verify` hands it a PGlite transaction, which serialises its own queries
+ * and is unaffected. No guard: the `Executor` type admits transactions for the writers and for
+ * `db:verify`, and a runtime check for a pg transaction would also refuse PGlite's, so this
+ * docblock is the control.
  */
 
 /** The day page's DayPlan without `athletes`, which the DAL adds. */

@@ -44,12 +44,28 @@ export function withVerifiedTls(connectionString: string): string {
   return connectionString;
 }
 
+/**
+ * **The most connections one pool (one server instance) holds at once.** Pinned here, not left to
+ * pg-pool's `|| 10` default, because the day page's parallel reads are counted against it
+ * ([day-page.md](../../../docs/features/day-page.md) invariant 8): one render has at most 4
+ * statements in flight, in one round trip, and 3 or fewer in every other. A statement past the
+ * ceiling waits in pg-pool's queue for a free connection; it fails only after
+ * `connectionTimeoutMillis`.
+ *
+ * Not raised, deliberately. It could be: Neon's pooled endpoint is PgBouncer in transaction mode,
+ * and the page's reads are single-statement autocommit queries that hold a connection for one round
+ * trip, so ≈ 20 would be safe if the maintainer's re-measure at the gym shows queueing. Raise it
+ * then, with that measurement, and re-count invariant 8.
+ */
+export const DB_POOL_MAX = 10;
+
 export function createDbPool(connectionString: string): Pool {
   // Bound the connect wait so an unreachable DB fails fast into the error
   // boundary (V0-10) instead of hanging the request.
   return new Pool({
     connectionString: withVerifiedTls(connectionString),
     connectionTimeoutMillis: 10_000,
+    max: DB_POOL_MAX,
   });
 }
 

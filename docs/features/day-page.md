@@ -142,15 +142,21 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
    then the athlete, then the plan **beside** the day's records (`readDayRecords`: entries and
    clears together, then "Last time"). Only a day after today can fall back to today
    (`lookAheadFallsBack` needs the resolver's `future`), so a future day's records wait for its
-   plan, and records read for a day that moved are read again. `getDayPlan` reads the athlete list
+   plan; on a fallback, today's records read beside today's plan (12 round trips; 16 before
+   #858's review), and records read for a day that moved are read again. `getDayPlan` reads the athlete list
    beside the resolver (an athlete the resolver does not find still answers `null`; the list was
    read for nothing). Inside the resolver, [day-writers.md](./day-writers.md) invariant 30. Every
    statement is the one it was: 19 in 10 round trips instead of 18 (`day-page.reads.test.ts`).
-   **Pool ceiling:** `createDbPool` sets no `max`, so it is pg's default, **10** connections per
-   instance. One render holds at most **4** at once (the resolver's athlete, the athlete list,
-   entries, clears), then 3 per round trip; before PR 4 it was 2. So two renders on one Fluid
-   instance fit (8), and a third waits for a free connection (pg queues it; it fails only after
-   `connectionTimeoutMillis`, 10 s). A wider fan-out, or a `max` below 8, needs this re-counted.
+   **Pool ceiling:** `DB_POOL_MAX` in `packages/db/src/client.ts`, **10** connections per
+   instance (pinned there, no longer pg-pool's default). A render's peak is **4 statements in
+   flight**, in one round trip only (the resolver's athlete, the athlete list, entries, clears);
+   every other round has 3 or fewer (before PR 4 the peak was 2). Each connection is held for one
+   statement, not for the render, so what counts is the statements in flight across the instance at
+   one moment, not renders × 4: renders overlapping on their widest round can reach 10 together,
+   and a statement past that waits in pg-pool's queue for a free connection (it fails only after
+   `connectionTimeoutMillis`, 10 s). Neon's pooled endpoint is PgBouncer in transaction mode, so
+   raising the ceiling (≈ 20) is safe if the re-measure shows queueing; `DB_POOL_MAX`'s docblock
+   says so. A wider fan-out, or a lower ceiling, needs this re-counted.
 9. 🔴 **A row's state is keyed by athlete and day.** `DayScreen` keys its body on
    `profilePublicId/day`: the page moves between days on one mount and a workout has the same ids
    every week, so typed text, a failure or an un-tick token would otherwise carry into another day.

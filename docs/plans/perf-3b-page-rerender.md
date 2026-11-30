@@ -184,18 +184,25 @@ iPhone recording of production (2026-11-26) shows the same.
   values), which need what came before. **Counted** by `day-page.reads.test.ts` (the real page, DAL
   and resolver over a gated pool, one round trip answered at a time; React's `cache()` modelled per
   render): **19 statements in 18 round trips before** (the same file run against `main` at 49e235d0),
-  **10 after**; the resolver alone 11 → 8. **Pool ceiling:** pg's default `max` of 10 per instance
-  (`createDbPool` sets none); one render holds at most **4** connections at once (2 before), so two
-  renders on one instance fit and a third queues (`day-page.md` invariant 8). **Timing:** not on a
+  **10 after**; the resolver alone 11 → 8. **Pool ceiling:** `DB_POOL_MAX`, 10 per instance, pinned in
+  `createDbPool` (#858's review; it was pg-pool's default). A render's peak is 4 statements in
+  flight, in one round trip only, 3 or fewer in the others (2 before); a connection is held for one
+  statement, so the ceiling is on statements in flight across the instance, and one past it queues
+  (`day-page.md` invariant 8). ≈ 20 would be safe behind Neon's transaction-mode PgBouncer if the
+  re-measure shows queueing. **Timing:** not on a
   production build. In-process, with 5 ms before every statement's answer, 25 renders: median
   **116 ms before, 60–64 ms after** (the same model as the 2026-11-29 measurement's (b), 96–118 ms).
   Recorded differences: (1) the page's entries, clears and "Last time" moved into `resolveDayView`
   (`readDayRecords`), so they can start beside the plan; a future day's still wait for its plan,
-  because only a future day can fall back to today, and records read for a day that moved are read
-  again; (2) `getDayPlan` reads the athlete list for an athlete the resolver then does not find (the
+  because only a future day can fall back to today; on a fallback, today's records read beside
+  today's plan (12 round trips, 16 before; #858's review), and records read for a day that moved
+  are read again; (2) `getDayPlan` reads the athlete list for an athlete the resolver then does not find (the
   household's own live athletes; the answer is still `null`); (3) on a pool that has fewer idle
   connections than a render's fan-out, the render opens new ones (a TLS handshake each), so the first
   render on a cold instance may gain less than the count says; pg closes an idle one after 10 s.
+  (4) `resolveDayPlan` now overlaps its own queries, so its executor must be a pool in the app
+  (its docblock; a single pg client queues them with a pg 8 deprecation that pg 9 removes); no guard,
+  since `db:verify` hands it a PGlite transaction.
   Not measured in production; the maintainer's re-measure at the gym is the check.
 
 ### What PR 1 and PR 3 are not (a day-page invariant)

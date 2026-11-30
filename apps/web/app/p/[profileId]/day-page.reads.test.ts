@@ -219,6 +219,13 @@ async function roundsOf(d?: string): Promise<Round[]> {
   return rounds;
 }
 
+/**
+ * A future day that falls back: the session and the athlete (2), tomorrow's plan (2: its athlete,
+ * then the anchors, which find nothing on the day, so nothing more is read), then today's plan (8)
+ * with today's records beside it. 16 when the records waited for today's plan (#858's review).
+ */
+const ROUNDS_ON_A_FALLBACK = 12;
+
 const namesOf = (rounds: Round[]) => rounds.map((r) => r.map((q) => q.name).sort());
 
 beforeAll(() => {
@@ -284,7 +291,7 @@ describe('the day page reads what it needs at the same time (PERF-3 PR 4)', () =
     expect(Math.max(...rounds.map((r) => r.length)), 'the widest round').toBe(4);
   });
 
-  it('a future day that falls back to today reads its records for today only, after the plan', async () => {
+  it('a future day that falls back reads today’s records once, beside today’s plan, in 12 rounds', async () => {
     const rounds = await roundsOf(TOMORROW);
     const bound = (name: Read) =>
       rounds
@@ -298,12 +305,13 @@ describe('the day page reads what it needs at the same time (PERF-3 PR 4)', () =
       expect(bound(name)[0], name).toContain(TODAY);
       expect(bound(name)[0], name).not.toContain(TOMORROW);
     }
-    // Nothing of the day's records is in flight before the first plan has answered.
-    const firstPlan = namesOf(rounds).findIndex((r) => r.includes('plan: athlete'));
-    expect(
-      namesOf(rounds)
-        .slice(0, firstPlan + 1)
-        .flat(),
-    ).not.toContain('entries');
+    // The records start with the SECOND plan (today's, after the fallback), never beside the first
+    // (tomorrow's), whose day was not yet final.
+    const names = namesOf(rounds);
+    const planRounds = names.flatMap((r, i) => (r.includes('plan: athlete') ? [i] : []));
+    const recordsRound = names.findIndex((r) => r.includes('entries'));
+    expect(planRounds, 'the rounds the two plans start in').toHaveLength(2);
+    expect(recordsRound, 'the records start beside the second plan').toBe(planRounds[1]);
+    expect(rounds, 'round trips on a fallback').toHaveLength(ROUNDS_ON_A_FALLBACK);
   });
 });

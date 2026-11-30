@@ -134,9 +134,13 @@ const resolveDayView = cache(async (profileId: string, d: string | undefined) =>
   ]);
   // Look-ahead goes forward only while the athlete is on a program (plan §9): any other future day
   // renders today, as every future day did before 12c.
+  // Today is final, so today's plan and records read together.
   if (plan && lookAheadFallsBack(plan)) {
     day = today;
-    plan = await getDayPlan({ profilePublicId: profile.id, day, today });
+    [plan, records] = await Promise.all([
+      getDayPlan({ profilePublicId: profile.id, day, today }),
+      readDayRecords(profile.id, day, writableOn(day)),
+    ]);
   }
   // The athlete resolved above, so the plan can only be missing if the household did meanwhile.
   if (!plan) notFound();

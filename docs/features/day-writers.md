@@ -252,8 +252,11 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
     movements' tracking types). Every statement is the one it was, with the same arguments: 11
     round trips in a row become 8 on a day with all of them. On the app's pool each read takes its
     own connection, and the resolver holds at most **2** at once (the page's count and the pool
-    ceiling: `day-page.md` invariant 8). On one client (a transaction, or PGlite in `db:verify`) the
-    reads queue and run in turn, with the same results. The logged rows' promise is awaited by both
+    ceiling: `day-page.md` invariant 8). 🔴 So in the app `exec` must be a **pool**: on one
+    node-postgres client or transaction, pg 8 queues the overlapping queries with a deprecation
+    warning and pg 9 drops that (the docblock on `resolveDayPlan`; no type or runtime guard, since
+    the `Executor` type admits transactions and `db:verify` passes PGlite's). PGlite serialises its
+    own queries, so `db:verify` runs them in turn, with the same results. The logged rows' promise is awaited by both
     of its readers inside one `Promise.all`, so a failure on either side rejects the call and
     nothing rejects unobserved. A new read starts where its inputs are, inside that `Promise.all`;
     `apps/web/app/p/[profileId]/day-page.reads.test.ts` counts the rounds.
