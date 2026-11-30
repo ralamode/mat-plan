@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,7 +9,12 @@ import { yesterdayHalfDone } from '@mat-plan/shared/program/fixtures';
 import { AthleteSwitcher } from '@/components/day/athlete-switcher';
 import type { NavRailAthlete } from '@/components/layout/nav-rail';
 import { forgetRail, RememberRail } from '@/components/layout/nav-rail-memory';
-import { ATHLETE_SWITCHER_LABEL, athleteEditPath, athletePath } from '@/lib/constants';
+import {
+  ATHLETE_SWITCHER_LABEL,
+  athleteEditPath,
+  athletePath,
+  athleteRoutinePath,
+} from '@/lib/constants';
 
 import Loading from './loading';
 
@@ -137,10 +142,22 @@ describe('the placeholder, wherever memory cannot be trusted for this row', () =
     expectPlaceholder();
   });
 
-  it('the same fallback serving /edit, which has no switcher row', () => {
+  it.each([
+    ['/edit', athleteEditPath],
+    ['/routine', athleteRoutinePath],
+  ])('the same fallback serving %s, which has no switcher row', (_, pathFor) => {
     remember([A, B]);
-    opening(A, athleteEditPath(A.id));
+    opening(A, pathFor(A.id));
     render(<Loading />);
+    expectPlaceholder();
+  });
+
+  it('after forgetRail() (sign-out, the sign-in page): the placeholder, and a mounted skeleton follows at once', () => {
+    remember([A, B]);
+    opening(A);
+    render(<Loading />);
+    expect(switcher(), 'the row from memory, before the forget').not.toBeNull();
+    act(() => forgetRail());
     expectPlaceholder();
   });
 
