@@ -72,6 +72,15 @@ focus on `<body>` (`layout-router.js`: "resetting focus on navigation is deferre
   rail's `<nav>`). On mount, the fallback's rail and the landed rail both move focus to the
   `[aria-current="page"]` link with `preventScroll` **only if** focus is on `<body>` and the flag is
   set. So a keyboard switch keeps the user in the rail, and a mouse user's focus is never moved.
+  _(As built: the listeners are on the DOCUMENT, installed once, because the `<nav>` is replaced on
+  every switch and `NavRail` stays a server component with no ref to hand out; the rail is found by
+  its label. The flag expires as `lib/a11y/focus-handoff.ts`'s claims do: a restore clears it before
+  `focus()` (one shot; that focus's own `focusin` sets it again, which carries a keyboard switch from
+  the fallback's rail to the landed one), and any `pointerdown` clears it. So a mouse switch differs
+  by browser. In Chrome a click focuses the link on mousedown, after `pointerdown`, so the flag is set
+  again and the switch is restored, with no `:focus-visible` ring; a click on the link that already
+  has focus fires no `focusin` and is not restored. In Safari, and Firefox on macOS, a click does not
+  focus a link, so a mouse or touch switch leaves focus where the browser put it.)_
 
 ### Edits
 

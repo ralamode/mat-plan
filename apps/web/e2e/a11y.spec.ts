@@ -826,6 +826,11 @@ test.describe('UI-5 · the app shell at 1280px', () => {
 
     await expect(page.locator('main[aria-busy="true"]')).toHaveCount(0);
     await expect(rail(page).locator(`a[href="${href}"]`)).toHaveAttribute('aria-current', 'page');
+    // The landed rail is a new `<nav>`: its own mount takes focus back from `<body>`.
+    await expect(
+      rail(page).locator(`a[href="${href}"]`),
+      'focus followed into the landed rail',
+    ).toBeFocused();
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
 

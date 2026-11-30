@@ -44,7 +44,7 @@ import { NAV_RAIL_COPY } from '@/lib/constants';
  *
  * **Focus.** Enter on a rail link removes the focused node, and Next 16.4.6 leaves focus on `<body>`
  * (`layout-router.js`: "resetting focus on navigation is deferred"). So a module flag records whether
- * focus was last inside the rail, from two DOCUMENT-level listeners installed once from an effect:
+ * focus was last inside the rail, from DOCUMENT-level listeners installed once from an effect:
  * `focusin` sets it to whether the target is in the rail; a `focusout` from the rail to nowhere
  * (`relatedTarget` null) clears it unless the node it left was removed, which is checked a
  * microtask later. Document-level rather than on the `<nav>`, because the `<nav>` is replaced on
@@ -52,8 +52,17 @@ import { NAV_RAIL_COPY } from '@/lib/constants';
  * its label, as `e2e/contexts.ts`'s `navRail` finds it. When the fallback's rail or the landed rail
  * mounts with focus on `<body>` and the flag set, focus moves to the rail's `aria-current` link with
  * `preventScroll`. A keyboard switch stays in the rail; focus that was anywhere else is never moved.
- * (Chrome focuses a link on a mouse click too, so a mouse switch is restored as well; a
- * programmatic focus after a pointer interaction draws no `:focus-visible` ring.)
+ *
+ * The flag **expires**, as `lib/a11y/focus-handoff.ts`'s claims do, because a late mount must never
+ * pull someone back from where they went: a restore clears it before calling `focus()` (one shot per
+ * mount; the `focusin` that focus fires sets it again, because its target is in the rail, which is
+ * what carries a keyboard switch from the fallback's rail to the landed one), and any `pointerdown`
+ * clears it. A mouse switch therefore depends on the browser: Chrome focuses a link on mousedown,
+ * AFTER `pointerdown`, so that `focusin` sets the flag again and the switch is restored (with no
+ * `:focus-visible` ring, as for any focus after a pointer interaction); Safari and Firefox on macOS
+ * do not focus a link on click, so a mouse or touch switch there leaves focus where the browser put
+ * it. A click on the rail link that already has focus fires no `focusin`, so it is not restored
+ * either.
  *
  * ⚠️ **The `cacheComponents` premise.** `useParams()` here is read inside a Suspense fallback. That
  * is free today; under `cacheComponents` a dynamic param not covered by `generateStaticParams`
@@ -99,6 +108,11 @@ function trackRailFocus() {
   document.addEventListener('focusin', (event) => {
     focusWasInRail = isInRail(event.target);
   });
+  // A tap or click ends the keyboard hand-off. In Chrome a click on a rail link then focuses it,
+  // and that `focusin` sets the flag again; see the docblock for the other browsers.
+  document.addEventListener('pointerdown', () => {
+    focusWasInRail = false;
+  });
   document.addEventListener('focusout', (event) => {
     if (event.relatedTarget !== null || !isInRail(event.target)) return;
     const left = event.target as Element;
@@ -113,6 +127,9 @@ function trackRailFocus() {
 
 function restoreRailFocus() {
   if (!focusWasInRail || document.activeElement !== document.body) return;
+  // One shot: cleared BEFORE `focus()`, whose `focusin` sets it again (the target is in the rail).
+  // With no marked link to take focus (`/p/new`, the picker) it stays cleared.
+  focusWasInRail = false;
   const nav = Array.from(document.querySelectorAll('nav')).find(isRailNav);
   nav?.querySelector<HTMLElement>('[aria-current="page"]')?.focus({ preventScroll: true });
 }

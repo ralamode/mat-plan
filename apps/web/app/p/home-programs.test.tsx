@@ -17,10 +17,16 @@ vi.mock('@/lib/active-timezone', () => ({ getActiveLocalDay: vi.fn(async () => T
 vi.mock('@/lib/dal/program/reads', () => ({ getProgramsByAthlete: vi.fn(async () => new Map()) }));
 vi.mock('@/components/theme/theme-toggle', () => ({ ThemeToggle: () => null }));
 vi.mock('./add-athlete-tile', () => ({ AddAthleteTile: () => null }));
+// The real writer of the rail's memory, spied, so a test reads the props the page hands it.
+vi.mock('@/components/layout/nav-rail-memory', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/components/layout/nav-rail-memory')>();
+  return { ...actual, RememberRail: vi.fn(actual.RememberRail) };
+});
 
 import { PROFILE_KIND } from '@mat-plan/shared';
 
 import { PROGRAM_COPY } from '@/components/day/day-copy';
+import { forgetRail, RememberRail } from '@/components/layout/nav-rail-memory';
 import { NO_PROGRAM_YET_LINE } from '@/components/program-builder/builder-text';
 import { getActiveLocalDay } from '@/lib/active-timezone';
 import { SETTINGS_COPY } from '@/lib/constants';
@@ -87,5 +93,21 @@ describe('Home’s tiles name each athlete’s programs (FAM-1 15 PR 3)', () => 
     cleanup();
     render(await ProfilePickerPage());
     expect(getProgramsByAthlete).not.toHaveBeenCalled();
+  });
+});
+
+describe('Home writes the rail’s memory (td-nav-rail-memory)', () => {
+  afterEach(() => forgetRail());
+
+  it('hands the writer the household’s athletes, projected to exactly id, kind and name', async () => {
+    // `listProfiles()` returns wider objects than a rail row; the page projects before the server
+    // serializes the writer's props.
+    vi.mocked(listProfiles).mockResolvedValueOnce([ONE, TWO]);
+    render(await ProfilePickerPage());
+    const handed = vi.mocked(RememberRail).mock.lastCall?.[0].athletes;
+    expect(handed?.map((a) => a.id)).toEqual([ONE.id, TWO.id]);
+    for (const athlete of handed ?? []) {
+      expect(Object.keys(athlete).sort()).toEqual(['id', 'kind', 'name']);
+    }
   });
 });

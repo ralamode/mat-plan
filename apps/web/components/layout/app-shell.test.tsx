@@ -7,6 +7,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // the remembered rail's (`nav-rail-memory.tsx`): a busy fallback marks the param's athlete.
 const params = vi.hoisted(() => ({ value: {} as Record<string, string> }));
 vi.mock('next/navigation', () => ({ usePathname: () => '/p', useParams: () => params.value }));
+// The real writer, spied, so a test can read the props the SHELL hands it (what a server render
+// serializes), not what the writer re-projects in its own effect.
+vi.mock('./nav-rail-memory', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./nav-rail-memory')>();
+  return { ...actual, RememberRail: vi.fn(actual.RememberRail) };
+});
 
 import { PROFILE_KIND, PROFILE_KIND_LABELS } from '@mat-plan/shared';
 
@@ -19,7 +25,7 @@ import DayLoading from '@/app/p/[profileId]/loading';
 import ProgramsLoading from '@/app/programs/loading';
 
 import { AppShell } from './app-shell';
-import { forgetRail } from './nav-rail-memory';
+import { forgetRail, RememberRail } from './nav-rail-memory';
 
 /**
  * COMPONENT TIER for the shell (the `no-household-state.test.tsx` pattern — `AppShell` and `NavRail`
@@ -192,6 +198,34 @@ describe('AppShell — the rail keeps its athletes through a switch', () => {
   afterEach(() => {
     forgetRail();
     params.value = {};
+    vi.mocked(RememberRail).mockClear();
+  });
+
+  /** The `athletes` prop of every writer the shell rendered: the props the server serializes. */
+  const handedToWriter = () => vi.mocked(RememberRail).mock.calls.map(([props]) => props.athletes);
+
+  it('hands the writer a rail row per athlete, projected to exactly id, kind and name', () => {
+    // 🔴 `ProfileDTO` is wider than a rail row (`avatar`). The writer re-projects in its effect, so
+    // only a spy on its PROPS sees whether the shell projected before the server serialized them.
+    render(<AppShell athletes={ATHLETES}>body</AppShell>);
+    const handed = handedToWriter();
+    expect(handed.length).toBeGreaterThan(0);
+    for (const athletes of handed) {
+      expect(athletes.map((a) => a.id)).toEqual(ATHLETES.map((a) => a.id));
+      for (const athlete of athletes) {
+        expect(Object.keys(athlete).sort(), 'the shell projects before the wire').toEqual([
+          'id',
+          'kind',
+          'name',
+        ]);
+      }
+    }
+  });
+
+  it('writes an EMPTY list too, so archiving the last athlete overwrites the memory', () => {
+    render(<AppShell athletes={[]}>body</AppShell>);
+    expect(handedToWriter().length, 'a writer is rendered with no athletes').toBeGreaterThan(0);
+    expect(handedToWriter().at(-1)).toEqual([]);
   });
 
   it("the day page's fallback draws the remembered rail, the opened athlete marked", () => {
