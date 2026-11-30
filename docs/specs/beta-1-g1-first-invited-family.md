@@ -44,83 +44,130 @@ lane-o-onboarding-and-ops:
 
 ## Delta 2026-11-30 — the external adversarial review
 
-**Source.** An external adversarial review of #846 at `bc1da615` (findings A–V, regression cases
-R01–R18), reconciled against `main`. The maintainer answered the two product questions it raised.
-Everything else is a contract-owner decision, and most follow the [accepted
-prototype](../prototypes/beta-1/index.html) where this spec was looser than it. **Criteria and shapes
-not named here are unchanged.** Each changed one is marked in place: ⚠️ _Changed 2026-11-30, see §
-Delta_.
+**Source.** An external adversarial review of #846 at `bc1da615`, findings A–V, reconciled against `main`.
+Then this Delta's own reviews: three lenses on this branch, and the Roadmap Thread's four-lens review on
+#852. The maintainer answered the two product questions. Everything else is a contract-owner decision,
+and most follow the [accepted prototype](../prototypes/beta-1/index.html) where this spec was looser than
+it.
+
+**Criteria and shapes not named here are unchanged.** Each changed one is marked in place: ⚠️
+_Changed 2026-11-30, see § Delta_.
 
 **Decisions** (maintainer, 2026-11-30):
 
 - **G2 streaks count from the day G2 ships.** No past day is reconstructed, so G1 keeps no versions of
   a program's week layout (`HIST-1` stays deferred).
-- **A weight the far-weight note fired on is never copied to later sets,** however it was saved. This
-  replaces the prototype's distinction between Save and a second ✓, and needs no stored flag.
+- **A weight the far-weight note fired on is never copied to later sets,** however it was saved.
 
-### New shapes
+**Additive decisions the contract owner made, listed for the maintainer's sight:** the columns and
+constants below; the refusal words `changed_elsewhere` and `logged_after`; `LATE_GRACE_MS = 700` (the
+prototype's value); Undo's 24-hour bound.
 
-- **K14 · A workout occurrence** is `(profile, assignment, workout, first_due_day)`.
-  - **Database key:** unique on `(profile, assignment, workout, first_due_day) WHERE superseded_at IS
-NULL AND cancelled_at IS NULL AND deleted_at IS NULL`. This replaces K6's `from_day` key, and
-    every `ON CONFLICT` repeats the predicate. `deleted_at` marks an undone move.
-  - **One active destination.** A second move of the same occurrence supersedes the first
-    (`superseded_at`) and keeps each move's reason, so the source day shows the latest reason.
-  - **`MAX_MOVED_ONTO_DAY` counts active destinations only**, per athlete across programs, under a
-    lock on the profile row.
-  - **Cancelling ends only the destination.** The source day keeps "Moved to …", so a past day never
-    changes. A move is cancelled (`cancelled_at`, `cancelled_by_change_id`) when its source workout
-    is no longer due on its source day, or when the program's period no longer covers the
-    destination (the prototype's `pruneMoves`). **Adding a weekday where an active move already
-    lands that workout** also cancels the move, so the regular occurrence is the one that day.
-  - **Due is decided per workout.** `assignmentDueOn` stays weekday-only. A new
-    `workoutDueOn(profile, W, D)` is: the athlete's weekday period covers D, **and** the program's
-    week has W on D's weekday, **and** no move (active, superseded or cancelled) took this
-    occurrence away from D; **or** an active move of W lands on D. The resolver, the ✓, un-tick and
-    amend checks, and `isScheduledOn` (which gains the profile) all call it.
-  - **Settling a verdict, for G2** (chunk 0b's ADR 0007 amendment): a day's verdict settles only
-    once it is older than `MISSED_MOVE_WINDOW_DAYS + WRITABLE_DAY_RADIUS + 1` days, so a move made
-    inside the window can still excuse it, as the move decision intends.
-- **K15 · A schedule change, for Undo only:** `schedule_changes { id, profile, assignment, kind
-(put_on | change_days | move_day | missed_move | take_off), effective_day, created_at, undone_at,
-client_id }`. There is no actor column; a move already records `moved_by`.
-  - **`effective_day` per kind:** Put on → its start; Change days → today, from which it applies; a
-    move → its destination day; Take off → its end.
-  - Weekday rows and moves carry the `change_id` that made them. **Undo writes the inverse onto those
-    rows**, so the resolver never reads this table.
-  - **Undo is refused** in three cases:
-    - **`changed_elsewhere`:** it is not the latest live change for that athlete and program.
-    - **`undo_expired`:** its day has ended.
-    - **`logged_after`:** for a move, the moved workout has a logged set on its destination day (the
-      prototype's rule); for any other kind, a set was logged on or after its `effective_day` under
-      that assignment.
-  - **Restoring re-checks:** the cap and `already_on_day` are re-checked under the profile lock when
-    an undo brings moves back, and `cancelled_by_change_id` names exactly which moves come back.
-  - **Retention:** a change row is deleted once its day has ended, by the next schedule write for
-    that athlete or by the weekly ops purge. It is erased with the athlete. **It is not the G2 audit
-    table.**
+### ADR 0010 (#847)
+
+- **Logging writes stay online at G1.** The outbox is v1.5 (§1), so the server filling an untouched
+  value at arrival (K4, L2) is G1's rule.
+- **Recorded for v1.5:** a ✓ from an outbox carries the values it showed and the origins it claims. The
+  server keeps a claimed derived origin only if its own recomputation at the client's timestamp agrees;
+  otherwise it stores the value as `typed`.
+- **Schedule writes are planning writes, online only** (§1): moves, Change days, Undo and Put on.
+- **Every new action is idempotent** by its `clientId`, and a replay returns the identical result
+  (§6). This includes Undo and `setupHousehold`.
+- **New refusal words are additive** (§2).
+
+### Workout occurrences (K14)
+
+**A workout occurrence** is `(profile, assignment, workout, first_due_day)`.
+
+- **The key:** unique on `(profile, assignment, workout, first_due_day) WHERE superseded_at IS NULL`.
+  This replaces K6's `from_day` key, and every `ON CONFLICT` repeats the predicate. A `db:verify`
+  invariant checks that `workout_moves.profile` equals its assignment's profile.
+- **One active destination.**
+  - A second move of the same occurrence supersedes the first, setting `superseded_at` and
+    `superseded_by_change_id`. Each move keeps its reason, and the source day shows the latest one.
+  - Two concurrent moves of one occurrence are serialized by the profile lock; the later one
+    supersedes the earlier (R05).
+  - A move back to the occurrence's first due day deletes the active move, as the prototype does.
+- **The cap:** `MAX_MOVED_ONTO_DAY` counts active destinations per athlete, across programs. "A third
+  is refused" means a third **moved** workout onto that day.
+- **Due is decided per workout, at read time,** so no move is ever cancelled eagerly.
+  - `assignmentDueOn` stays weekday-only.
+  - **`workoutDueOn(profile, W, D)`** is true when the assignment is on D, and W is live in the
+    program, and either:
+    - the athlete's weekday period covers D, the program's week has W on D's weekday, and no move has
+      taken this occurrence away from D; **or**
+    - an active move of W lands on D.
+  - **The source day keeps "Moved to …" forever**, so a past day never changes.
+  - A workout removed from the program, or an assignment taken off, simply stops a moved occurrence
+    being due. Nothing is rewritten.
+  - **If W becomes regularly due on D while a move already lands it there:**
+    - Change days refuses that one change (`already_on_day`);
+    - a program edit (`saveWeek`) is not refused, and D lists W once.
+  - **Who calls it:** the resolver, the ✓, un-tick and amend checks, and `isScheduledOn`, which gains
+    the profile.
+- **Locks:**
+  - a schedule write takes the profile row `FOR UPDATE`, then the assignment;
+  - ✓, un-tick and amend take the profile row `FOR SHARE` before calling `workoutDueOn`.
+
+  So a ✓ can't land on a destination an Undo is removing.
+
+- **Settling a verdict, for G2** (chunk 0b's ADR 0007 amendment): a day settles only once it is older
+  than `MISSED_MOVE_WINDOW_DAYS + WRITABLE_DAY_RADIUS + 1` days, so a move made inside the window can
+  still excuse it.
+
+### Undo (replaces the first draft's `schedule_changes` table)
+
+**There is no Undo table.** Each schedule write carries a client UUIDv7 `change_id`, its `clientId`,
+stamped on the rows it writes:
+
+- on weekday rows: `opened_by_change_id`, `closed_by_change_id`;
+- on moves: `change_id`, `superseded_by_change_id`.
+
+So there is nothing to purge, no foreign key to break, and no who-did-what trail.
+
+- **The latest change** for an athlete and program is the greatest `change_id` among those rows.
+  UUIDv7 is time-ordered.
+- **Undo(X) is refused** in three cases:
+  - **`changed_elsewhere`:** X is not the latest.
+  - **`undo_expired`:** X's embedded time is not today in the actor's zone cookie, or is more than 24 h
+    old. Both are stored or derived facts.
+  - **`logged_after`:** for a move, the moved workout has a logged set on its destination day (the
+    prototype's rule); for Change days, a set was logged on or after its effective day under that
+    assignment.
+- **What Undo writes:** its inverse onto those rows.
+  - Undoing a move **hard-deletes** that move and clears the supersede it made, so the previous
+    destination comes back, and its cap is re-checked under the profile lock.
+  - Undo carries its own `clientId`; a replay returns the identical result.
+- **Put on and Take off** keep their existing inverses, which already ship: Take off undoes a same-day
+  Put on with nothing logged, and Put on undoes today's Take off. They add no new state.
+- **Change days applies from today,** unless a set of that program is already logged today for that
+  athlete, when it applies from tomorrow. That is the prototype's "today already logged (starts
+  tomorrow)", and it fixes #846's K7.
 
 ### Changed shapes
 
 - **K4 (origins):**
   - A ✓ is the **completion affirmation** for its set. The origin says only how each number was
-    derived: `typed` (entered), or `copied`, `prescribed` or `last` (filled by the server). A copied
-    value is not unperformed, and it isn't an independent measurement either.
+    derived: `typed`, or `copied`, `prescribed` or `last` (filled by the server).
   - **`origin_set` is for display only:** L4 reads one hop to set n. No chains, and no engine or
     export reader.
-  - **Where the CHECK binds:** every new `entry_set_quantities` row, and `entry_sets` reps when `reps`
-    is not NULL. A plain ✓ and bodyweight (no mass value) store no origin.
+  - **Where the CHECK binds:** every new `entry_set_quantities` row, and `entry_sets` reps when
+    `reps` is not NULL. A plain ✓ and bodyweight store no origin.
   - **Writers that set origins:** `logRow`, the re-tick restore, the amend (a changed field becomes
-    `typed`), the revive, the logged-set weight field (`typed`), and extras.
-- **K6:** superseded by K14 for its folding and cap rules; its table gains `superseded_at`,
-  `cancelled_at` and `change_id`.
-- **K7 (weekday dates):** `effective_from` is **materialized**, in the chunk 1 steps below.
-  - **Non-overlap is a database constraint:** `EXCLUDE USING gist (assignment_id WITH =, weekday
-WITH =, daterange(effective_from, effective_to, '[]') WITH &&) WHERE (deleted_at IS NULL)`, with
-    `btree_gist`. (The first draft's key read another table's column, which an index can't do.)
-  - **The dated writer deploys before the NOT NULL check,** and the check's migration re-runs the
-    backfill first.
-- **K10:** the mapping is frozen.
+    `typed`), the revive, the logged-set weight field, and extras.
+- **K7 (weekday dates):** `effective_from` is materialized, and a CHECK requires `effective_to >=
+effective_from` (a reversed range raises `22000`).
+  - **Non-overlap:** an EXCLUDE (`btree_gist`), **only if chunk 0c's probe passes** in `db:verify`'s
+    PGlite (which needs `@electric-sql/pglite/contrib/btree_gist` loaded), in `e2e:local` and in the
+    CI service. Otherwise G1 uses the unique key plus a `db:verify` overlap invariant and a
+    real-Postgres concurrent case.
+  - **If EXCLUDE is adopted:**
+    - `CREATE EXTENSION` gets its own migration, and the EXCLUDE another (no `NOT VALID` exists; the
+      table is small, and its plan states the row count);
+    - writers map `23P01`;
+    - a `db:verify` proof reads `pg_get_constraintdef`, because `schema.ts` and the drift guard can't
+      hold it.
+- **K10:** the mapping is frozen:
 
   | Counts   | Weight added | Type              | Load class        | Bodyweight allowed    |
   | -------- | ------------ | ----------------- | ----------------- | --------------------- |
@@ -135,16 +182,17 @@ WITH =, daterange(effective_from, effective_to, '[]') WITH &&) WHERE (deleted_at
   | distance | rarely       | `distance`        | `conditioning`    | —                     |
   | check    | —            | `check`           | `mobility_skill`  | —                     |
 
-- **K12:** adds `changed_elsewhere` and `logged_after` (program writes); an undo that would break the cap
-  or the same-day rule answers `limit_reached` or `already_on_day`. `SETUP_REFUSALS` are internal
-  only (see O1).
-- **Load basis (K3):** set once, like a type. Changing it needs the same dated exception as C3. While
-  it is set once, a logged load reads with its movement's basis, so no snapshot is needed.
+- **K12:**
+  - adds `changed_elsewhere` and `logged_after` (program writes);
+  - **one predicate, one code:** a ✓ on a day the workout isn't due answers the existing
+    `not_scheduled`, and P1's `program_changed` is superseded;
+  - `SETUP_REFUSALS` are internal only (O1).
+- **K8:** adds `LATE_GRACE_MS = 700` beside `SURE_GRACE_MS`.
+- **Load basis (K3):** set once, like a type. Changing it needs the same dated exception as C3.
 - **Dates:** declared local dates are authoritative: `sessions.activity_date`, a move's days, and
-  effective days. G2 never recomputes them from a newly stored zone. Undo's expiry is the actor's
-  local day (the zone cookie).
-- **Export:** moves and schedule changes stay out of the G1 export. A G2 decision on exporting them
-  comes before streaks ship, and the export promises no streak history.
+  effective days. G2 never recomputes them from a newly stored zone.
+- **Export:** moves stay out of the G1 export. Whether they join it is decided under `MOT-1`, before
+  streaks ship, and the export promises no streak history.
 
 ### Changed criteria
 
@@ -153,63 +201,64 @@ WITH =, daterange(effective_from, effective_to, '[]') WITH &&) WHERE (deleted_at
      which case that base wins (target 50, set 1 logged 50: set 2 is `prescribed`);
   2. the target (`prescribed`);
   3. on a **required** built-in column only, last time's weight (`last`);
-  4. on an **optional** built-in column, bodyweight;
+  4. on an **optional** built-in column (K3's bodyweight-allowed), bodyweight;
   5. on an added column, no weight.
 
-  The same equality rule applies to reps. L4's muted copy, and its "as set n", show only when the copy
-  differs from what the field would show anyway.
+  The same equality rule applies to reps.
 
-- **L3:** golden vectors in the case table, and **a mutation that misclassifies** (every value
-  `typed`) must turn the table red, not only one that drops the origin. The vectors:
+- **L3:** golden vectors in the case table, and **a mutation that misclassifies** (every value `typed`)
+  must turn the table red. The vectors:
 
-  | Input                           | Origin                                                       |
-  | ------------------------------- | ------------------------------------------------------------ |
-  | Typed value equal to the target | `typed`                                                      |
-  | Untouched target                | `prescribed`                                                 |
-  | Untouched copy                  | `copied`                                                     |
-  | Untouched last time             | `last`                                                       |
-  | Unchanged re-tick               | the original origin                                          |
-  | A copy, then amended            | `typed`                                                      |
-  | Pre-G1 row                      | `unknown` (read from NULL)                                   |
-  | The client sends an origin      | ignored; the schema strips the key and the server recomputes |
+  | Input                                                        | Origin                                                       |
+  | ------------------------------------------------------------ | ------------------------------------------------------------ |
+  | Typed value equal to the target                              | `typed`                                                      |
+  | Untouched target                                             | `prescribed`                                                 |
+  | Untouched copy                                               | `copied`                                                     |
+  | Untouched last time                                          | `last`                                                       |
+  | Unchanged re-tick                                            | the original origin                                          |
+  | A copy, then amended                                         | `typed`                                                      |
+  | Pre-G1 row                                                   | `unknown` (read from NULL)                                   |
+  | The client sends an origin                                   | ignored; the schema strips the key and the server recomputes |
+  | Last time 50; set 1 typed 200 past the note; set 2 untouched | set 2 is `last` 50, never `copied` 200                       |
 
-- **L6:** adds a **post-save grace.** A ✓ within `LATE_GRACE_MS = 700` after a logged set's field
-  finishes saving confirms it and doesn't untick. After the grace, a ✓ unticks. Within means less than 700 ms. It is tested with
-  fake timers and a save the test holds open, at 699, 700 and 701 ms. #845 (open) covers only the in-flight half.
-- **L8 (G1b):** two columns never share a kind. A kind the other column already holds, including
-  either half of ankle + wrist, isn't offered. An unlabelled column may sit beside a labelled one.
-  The builder and the day use the same rule.
-- **L9 (G1b):** two predicates, compared in the reference's unit:
-  - a total column: `v > FAR_WEIGHT.times × ref` **and** `v − ref > FAR_WEIGHT[unit]`;
-  - an each-hand or each-side column: `v ≥ FAR_WEIGHT.eachTimes × ref`.
-
-  Boundary tests cover equality and lb/kg conversion. **A far weight is never copied forward**
-  (maintainer). Far is judged when the later set is ticked, against the reference then, which is the only
-  moment a copy is stored. A far earlier set is skipped, and the field falls back to L2's step 2. L9's
-  in-place "(not by Save)" is superseded.
-
-- **L12 / L13 (G1b), the weigh-in calendar:**
+- **L4:** the muted copy, and its "as set n", show only when the copy differs from what the field
+  would show anyway (L2's equality rule).
+- **L6:** adds a **post-save grace:** a ✓ less than `LATE_GRACE_MS` after a logged set's field
+  finishes saving confirms it and doesn't untick. It is tested once inside the grace and once beyond
+  it, with fake timers and a save the test holds open. The in-place "No timer" is superseded. #845
+  (open) covers only the in-flight half.
+- **L8 (G1b):** two columns never share a kind. A kind the other column holds, including either half
+  of ankle + wrist, isn't offered. The builder and the day use the same rule.
+- **L9 (G1b):**
+  - Two predicates, compared in the reference's unit:
+    - a total column: `v > FAR_WEIGHT.times × ref` **and** `v − ref > FAR_WEIGHT[unit]`;
+    - an each-hand or each-side column: `v ≥ FAR_WEIGHT.eachTimes × ref`.
+  - **A far weight is never copied forward** (maintainer).
+  - An earlier set is judged against **its own reference, excluding itself**: the target, else the last
+    weight logged in that column on an earlier day. This is judged when the later set is ticked. A far
+    earlier set is skipped, and the field falls back through L2.
+  - The in-place "(not by Save)" is superseded.
+- **L12 / L13 (G1b):**
   - Before noon, Before bed belongs to yesterday; from noon, to today.
   - Overnight shows only when last night's Before bed exists and today's Weight was logged before
     noon.
   - Detailed's reference is the nearest weigh-in by time within the last two days, with the same slot
     winning a tie, else the last in the same slot, in one unit.
-- **P2:** Undo per kind, by K15's three refusals. It names a way out (Change days, Take off, or
-  reload).
-- **P4:** the new day lists the moved workout and a ✓ there is accepted, because it is due by K14.
-- **P7:** follows K10's frozen table.
-- **C2:** the proof reads **meaning**, not only bytes: roles, units, values and basis read the same
-  after the retype.
-- **C4:** the test runs on an existing database (seed, change the source, re-seed), not a fresh one.
+- **P1:** a ✓ on a day the workout isn't due answers `not_scheduled` (K12).
+- **P2:** Undo per the § Undo rules; its way out is Change days, Take off, or reload.
+- **P3:** a second move of the same occurrence **supersedes** the first (§ Workout occurrences). The
+  in-place "a move twice from the same day (unique)" is superseded.
+- **P4:** the new day lists the moved workout, and a ✓ there is accepted (`workoutDueOn`).
+- **P7:** follows K10's table.
+- **C2:** the proof reads meaning: roles, units, values and basis read the same after the retype.
+- **C4:** the test runs on an existing database (seed, change the source, re-seed).
 - **O1:**
-  - **One public outcome** for no, used, expired or another email's admission: "not linked yet", so
-    nobody can test whether an email was invited. The internal codes are logged without the email.
-  - **A retry after a committed setup** answers `already_member` and lands in the household; no
-    second household is created.
-- **O4:** also lists, as a **checklist** item, the external stores (Clerk holds an invitee's email; Google Drive holds the
-  form) in the inventory's §7 and the notice, with each new store's retention.
-- **O5:** each launch item links its evidence (the drill's record, the date each runbook was
-  walked).
+  - **One public outcome** ("not linked yet") for no, used, expired or another email's admission. The
+    internal code goes to Sentry as a tag, with no email and no id.
+  - **A retry of a committed setup** returns the identical result by its `clientId` (ADR 0010 §6).
+- **O4:** also lists the external stores as a **checklist** item: Clerk holds an invitee's email;
+  Google Drive holds the form.
+- **O5:** each launch item links its evidence.
 
 ### The test of the contract
 
@@ -220,91 +269,150 @@ WITH =, daterange(effective_from, effective_to, '[]') WITH &&) WHERE (deleted_at
 
   Fake/real parity proves consistency; the golden outcomes prove correctness.
 
-- **The regression register R01–R18 joins the case table by id.** G1a: R01–R11; G1b: R12–R18.
-  Concurrency cases (R05, and P3's cap under two requests) run on a real Postgres, never PGlite or
+- **The regression register**, `RG01`–`RG18` (renamed so the ids don't collide with `day-writers.md`'s
+  resolver rules R1–R7), joins the case table. Each case is listed below with its expected
+  assertions:
+
+  | Id   | Gate | Steps                                                                     | Expected                                                                            |
+  | ---- | ---- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+  | RG01 | G1a  | Move W onto a day outside the athlete's weekdays; ✓ it                    | Accepted; the day lists W; the set is stored                                        |
+  | RG02 | G1a  | Move one occurrence twice                                                 | One active row and one superseded; the cap counts one                               |
+  | RG03 | G1a  | Undo the second move                                                      | The first destination is active again; both reasons are kept; the cap is re-checked |
+  | RG04 | G1a  | Change days, then log a set on its effective day, then Undo               | `logged_after`                                                                      |
+  | RG05 | G1a  | Two devices: a change on one, then Undo of an earlier change on the other | `changed_elsewhere`                                                                 |
+  | RG06 | G1a  | A field save completes, then ✓ inside `LATE_GRACE_MS`                     | Still logged, with the saved value                                                  |
+  | RG07 | G1a  | Untick a copied set, reload, ✓ unchanged                                  | Restored with origin `copied`                                                       |
+  | RG08 | G1a  | Type the prescribed value                                                 | Origin `typed`, not `prescribed`                                                    |
+  | RG09 | G1a  | Drop a weekday and add it back the same day                               | One live row; no overlap; history intact                                            |
+  | RG10 | G1a  | Retry setup after a committed setup whose response was lost               | The identical result; one household                                                 |
+  | RG11 | G1a  | ✓ a plain Check item                                                      | No origin stored                                                                    |
+  | RG12 | G1b  | An optional weight, no target, last time 20 lb, left blank                | Bodyweight, not `last` 20                                                           |
+  | RG13 | G1b  | Each-hand target 10, typed 20                                             | The far note fires                                                                  |
+  | RG14 | G1b  | Far weight saved past the note; reload; tick the next set untouched       | Not copied                                                                          |
+  | RG15 | G1b  | Before bed logged at 00:30                                                | Recorded against yesterday                                                          |
+  | RG16 | G1b  | Weight logged at 19:00                                                    | No Overnight line                                                                   |
+  | RG17 | G1b  | Retype a movement with logged rows                                        | Roles, units, values and basis read the same                                        |
+  | RG18 | G1b  | Add a second weight with the other column's kind                          | That kind isn't offered                                                             |
+
+  Concurrency cases (RG05, and P3's cap under two requests) run on a real Postgres, never PGlite or
   the fake.
+
 - **If the PGlite spike fails,** the real runner uses embedded Postgres in CI, as `pnpm e2e:local`
-  does. That adds about 2 PRs to chunk 0.
+  does (about 2 more PRs in chunk 0).
 
-### Lanes: two gates, not one
+### Lanes: two gates
 
-- **Gate A, a lane starts building UI:** chunk 0 is merged; fixtures and consumer proofs exist; the
-  cold dry run is done; and **each pending producer is named in the board's order book.**
-- **Gate B, a screen merges for real, per shape:** its writer and read path are merged; their
-  migration is applied; the producer-side golden proof and fake/real parity are green.
-- Until a shape reaches Gate B, its screen merges only against its pending fixture.
-- **Moving any writer into a lane is its own Delta,** with a frontmatter change so `guides:check` sees
-  it. Dueness (`workoutDueOn`), the resolver and `scheduled.ts` always stay with the contract owner.
-- **Mapping the Before-lanes-start items:** Gate A needs items 1–7. Gate B needs, per shape, its
-  producer's golden proof, its migration applied, and fake/real parity. For L6 it also needs item 8
-  (#845 merged). For Change days it also needs migration (i), which drops the old key.
-- **The board's review triggers** (not gates): fewer than three lanes active while work is
-  available; a blocking contract request older than one working day; a lane waiting more than 20% of
-  its time; more than two PRs blocked on shared ownership. Every change to a frozen contract gets a
-  cross-lane impact note.
-- The cold dry run repeats at each slice boundary.
+- **Gate A, a lane starts building UI against fixtures:**
+  - chunk 0 merged, with its shapes, named fixtures and consumer proofs;
+  - the cold dry run done;
+  - the id, athlete and mutation ranges assigned;
+  - the board file in place.
+
+  **It needs no applied migration and no thin slice,** so lanes build alongside chunks 1, 2 and 2w.
+
+- **Gate B, per shape, before its screen merges for real:**
+  - its migration is applied;
+  - the thin slice is green;
+  - the producer-side golden proof and fake/real parity pass;
+  - for L6, #845 has merged;
+  - for Change days, migration (h) has dropped the old key.
+
+  Until then, the screen merges only against its pending fixture.
+
+- **No writer moves into a lane in G1a;** chunk 2w stays the contract owner's. A future move is its
+  own Delta, with a frontmatter change.
+- **The board's review triggers** (not gates): fewer than three lanes active while work is available; a
+  blocking contract request older than one working day; a lane waiting more than 20% of its time; more
+  than two PRs blocked on shared ownership. Every change to a frozen contract gets a cross-lane impact
+  note. The cold dry run repeats at each slice boundary.
 
 ### Chunks
 
 - **Chunk 0 becomes 0a–0f, 6–8 PRs:**
-  - **0a** vocabulary (schemas, action envelopes, refusals, clocks, constants);
-  - **0b** temporal contracts (the ADR 0007 amendment, K14, K15, weekday periods);
-  - **0c** verification (the PGlite spike, both runners, the golden case, the fallback);
-  - **0d** fixtures and copy (the worst cases, the id ranges, copy keys, the confirmed starter, and
-    the personal name removed from `docs/programs/daily-five-default.md`);
-  - **0e** ownership (guide boundaries, the board, the queue);
-  - **0f** the freeze (cold handoffs compared across lanes, then the freeze decision).
-- **Chunk 1 becomes 11 migrations, one unapplied at a time:**
+  - **0a** vocabulary;
+  - **0b** temporal contracts (the ADR 0007 amendment, K14, Undo, weekday periods);
+  - **0c** verification (the PGlite spike with its fallback, the `btree_gist` probe, both runners);
+  - **0d** fixtures and copy (the confirmed starter; the personal name removed from
+    `docs/programs/daily-five-default.md`);
+  - **0e** ownership and the board;
+  - **0f** the freeze.
+- **Chunk 1, one migration unapplied at a time** (11; 13 if the EXCLUDE is adopted):
   - (a) the origin columns, nullable, with their member CHECK;
-  - (b) `schedule_changes`;
-  - (c) the weekday dates, nullable, with `change_id` and its covering index, and the backfill from
-    `active_from` in bounded batches. A Neon restore branch is cut first; the inverse is `SET NULL`;
-  - (d) `workout_moves`, with K14's columns and `change_id` NOT NULL inline (after (b), so there is no
-    later FK alter);
-  - (e) `admissions`;
-  - (f) `starter_slug`;
-  - (g) **once the dated writer is live:** re-run the backfill, then `CHECK (effective_from IS NOT
+  - (b) the weekday dates and change-id stamps, nullable, with the range CHECK, and the backfill: one
+    `UPDATE` with its row count stated in the plan, **not filtered on `deleted_at`**. A Neon restore
+    branch is cut first and held 7 days; the inverse is `SET NULL`;
+  - (c) `workout_moves`, a new table, with K14's columns;
+  - (d) `admissions`;
+  - (e) `starter_slug`;
+  - (f) **once the dated writer is live:** re-run the backfill, then `CHECK (effective_from IS NOT
 NULL) NOT VALID`;
-  - (h) its VALIDATE, the new key and the EXCLUDE constraint;
-  - (i) dropping the old weekday key, which Change days' Gate B needs;
-  - (j) the origin CHECK, NOT VALID, with its cutoff chosen after the writers are observed live;
-  - (k) its VALIDATE.
+  - (g) its VALIDATE;
+  - (h) the new unique key, then dropping the old one (two steps, in this order);
+  - (i) the origin CHECK, NOT VALID, with its cutoff after the writers are observed live;
+  - (j) its VALIDATE;
+  - (k)–(l), if adopted: `CREATE EXTENSION btree_gist`, then the EXCLUDE.
 
-  The PRs for (h) and (k) each carry a read-only production count of zero violating rows before
-  merge. The PRs for (a), (c) and (d) each carry a deploy-window note: merge outside logging hours,
-  because new code inserting the new columns fails before the migration applies.
+  The PRs for (g) and (j) carry a read-only production count of zero violating rows before merge.
+  **Deploy windows** (an existing table gaining a column: merge outside logging hours): (a), (b),
+  (e).
 
-- **Erasure order** (`graph.ts` P1, P2, P7, P8; the runbook's step tables change in the same PRs):
-  `workout_moves` before `workouts`; `program_assignment_weekdays`, then `schedule_changes`, then
-  `program_assignments`, in both `HOUSEHOLD_GRAPH` and `ATHLETE_GRAPH`. `schedule_changes` uses the
-  `assignmentRows` AND predicate, and `moved_by`'s SET NULL joins `NON_ABORTING_EDGES` with a new
-  guard reason.
-- **Stale letters elsewhere:** K11's starter column is migration 1f; chunk 5a's O1 needs 1e; and
-  Before-lanes item 1 reads "1a to 1f".
-- **G1a: about 39 to 53 PRs** (chunk 0 6–8, chunk 1 11). G1b is unchanged.
+- **Proofs owed,** each a `db:verify` invariant plus a mutation that turns it red:
+  - K14's key, each conjunct;
+  - the cap counting only active rows;
+  - the range CHECK;
+  - the NOT NULL;
+  - the new unique key;
+  - non-overlap (adjacent days accepted, the same day refused, soft-deleted rows exempt);
+  - the profile-consistency invariant.
+- **Erasure:**
+  - `workout_moves` comes before `workouts` and `program_assignments` in both graphs, with the
+    `assignmentRows` AND predicate;
+  - `moved_by`'s SET NULL joins `NON_ABORTING_EDGES` with a new guard reason;
+  - the runbook's step tables, and its "remove one program, workout or typed item" path, take
+    `workout_moves` in the same PRs.
+- **Stale letters elsewhere:**
+  - K7's "(1h)" and chunk 1's row follow this list;
+  - K11's starter column is (e);
+  - chunk 5a's O1 needs (d);
+  - Before-lanes item 1 reads "1a to 1e".
+- **Sizing,** summed from the ranges: chunk 0 is 6–8, chunk 1 is 11–13, and chunk 2w grows by 3–5
+  (moves, Undo by change id, `workoutDueOn` across four callers). **G1a is about 43 to 59 PRs.** Beta 0
+  built about three for each one planned, so expect more. **G1b's ranges are unchanged, but its
+  criteria change:** L2, L8, L9, L12/L13, K10, C2, C4 and RG12–RG18.
 
 ### Delta review log
 
-Every finding A–V and R01–R18 has a disposition:
-
-| Finding                                                                                  | Disposition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A (copy precedence), C (L9 branches), D (weigh-in calendar), E (labels), F (Undo guards) | Accepted: the spec matched to the accepted prototype (L2, L9, L12/L13, L8, P2)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| B (post-save grace)                                                                      | Accepted: L6. #845 covers only the in-flight half                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| G (origin classification), H (golden outcomes)                                           | Accepted: L3's vectors and misclassifying mutation; three assertions per case                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| I (weekday index), J (Undo persistence), K (admission oracle)                            | Accepted: K7 materialized; K15; O1's single public outcome                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| L (2w serial), M (one gate)                                                              | Accepted: Gates A and B; domain writers may move to lanes after the dry run                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| N (occurrence identity)                                                                  | Accepted: K14                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| O (historical layout)                                                                    | Decided by the maintainer: streaks count from G2's ship day                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| P (completion vs measurement), Q (`origin_set`), S (CHECK predicate)                     | Accepted: K4                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| R (far-weight copy)                                                                      | Decided by the maintainer: never copied                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| T (basis), U (dates), V (export)                                                         | Accepted: set once; declared dates authoritative; the export's limit stated                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| §2.1 questions                                                                           | Answered above, except The Daily Five's confirmation, which stays the maintainer's gate (K11)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| §3.5 thresholds                                                                          | Accepted as review triggers, not gates                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| §2.5 chunk 0 decomposition                                                               | Accepted as 0a–0f                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| R01–R18                                                                                  | Accepted into the case table by id; real-Postgres cases named                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| The Delta's own panel (correctness, db-safety, architecture), 2026-11-30                 | All folded in. Due is decided per workout (`workoutDueOn`); cancelling ends only the destination; a weekday added under a move cancels the move; undo re-checks the cap and same-day rule; K14's partial key is named; Undo's `logged_after` follows the prototype for moves, with `effective_day` defined per kind; K15 has no actor, never feeds the resolver and is purged; the client's origin is ignored; the verdict-settling rule for G2; the old key is dropped before Change days ships; the VALIDATEs need a zero count; EXCLUDE for non-overlap; the erasure order; the deploy windows; and any writer moving into a lane is its own Delta |
-| Not reopened, as the review asked                                                        | The G1a/G1b split; the fake runner; the audit table (K15 is not one); streaks; the progression engine                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Finding                                                                                       | Disposition                                                                                                                                                                                                                                                                                                                          |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A, C, D, E, F (prototype fidelity)                                                            | Accepted: L2, L9, L12/L13, L8, Undo                                                                                                                                                                                                                                                                                                  |
+| B (post-save grace)                                                                           | Accepted: L6                                                                                                                                                                                                                                                                                                                         |
+| G, H (origin classification, golden outcomes)                                                 | Accepted: L3; three assertions per case                                                                                                                                                                                                                                                                                              |
+| I (weekday index), K (admission oracle)                                                       | Accepted: K7; O1                                                                                                                                                                                                                                                                                                                     |
+| J (Undo persistence)                                                                          | Accepted, then simplified on the Roadmap Thread's review: change-id stamps, no table                                                                                                                                                                                                                                                 |
+| L, M (lane serialization)                                                                     | Accepted: Gate A without migrations; Gate B per shape                                                                                                                                                                                                                                                                                |
+| N (occurrence identity)                                                                       | Accepted: K14                                                                                                                                                                                                                                                                                                                        |
+| O, R                                                                                          | Decided by the maintainer: streaks count from G2's ship day; a far weight is never copied                                                                                                                                                                                                                                            |
+| P, Q, S, T, U, V                                                                              | Accepted: K4, the load basis, dates, export                                                                                                                                                                                                                                                                                          |
+| The first lens panel's blockers (cancelling a move rewrote a past day; settling; the old key) | Superseded by read-time dueness (no eager cancel), the settle rule, and (h)                                                                                                                                                                                                                                                          |
+| Roadmap Thread P0: the purge against `change_id` FKs                                          | Accepted, fix (a): no table, change-id stamps                                                                                                                                                                                                                                                                                        |
+| RT P1 1–2 (Undo's day; move twice then Undo; idempotency)                                     | Accepted: `undo_expired` defined from stored facts; supersede pointers; Undo's `clientId`                                                                                                                                                                                                                                            |
+| RT P1 3 (P3 against K14)                                                                      | Accepted: P3 changed                                                                                                                                                                                                                                                                                                                 |
+| RT P1 4–5 (the move branch's conjuncts; cancel rewriting the past)                            | Accepted: read-time `workoutDueOn` with conjuncts; no eager cancel                                                                                                                                                                                                                                                                   |
+| RT P1 6 (far copy with no target)                                                             | Accepted: judged excluding the candidate; vector added                                                                                                                                                                                                                                                                               |
+| RT P1 7 (the register not in the tree)                                                        | Accepted: RG01–RG18 committed with assertions                                                                                                                                                                                                                                                                                        |
+| RT P1 8 (ADR 0010)                                                                            | Accepted: § ADR 0010                                                                                                                                                                                                                                                                                                                 |
+| RT P1 9 (the lock doesn't serialize a ✓)                                                      | Accepted: ✓, un-tick and amend take the profile `FOR SHARE`                                                                                                                                                                                                                                                                          |
+| RT P1 10–12 (EXCLUDE; deploy windows; proofs)                                                 | Accepted: EXCLUDE only if the probe passes; windows (a), (b), (e); proofs listed                                                                                                                                                                                                                                                     |
+| RT P1 13–14 (an undone move hidden; O4)                                                       | Accepted: undone moves hard-deleted; no Undo table, so no trail                                                                                                                                                                                                                                                                      |
+| RT P1 15 (Put on and Take off already undo)                                                   | Accepted: existing inverses                                                                                                                                                                                                                                                                                                          |
+| RT P1 16 (Gate A)                                                                             | Accepted: Gate A without migrations or the thin slice                                                                                                                                                                                                                                                                                |
+| RT P1 17 (sizing)                                                                             | Accepted: G1a about 43–59                                                                                                                                                                                                                                                                                                            |
+| RT P2s                                                                                        | Accepted: L4 marked; one code (`not_scheduled`); 2w stays; `LATE_GRACE_MS` in K8; a move home deletes; arithmetic; stale letters; G1b wording; decision rights listed; one `UPDATE` without a `deleted_at` filter; the profile invariant; O1's sink; the third delete path; the restore branch's 7 days; the export owned by `MOT-1` |
+| RT: ask the maintainer whether Change days and Take off may refuse while a move is active     | Not needed. Read-time dueness removes eager cancellation. Only Change days' one collision refuses (`already_on_day`)                                                                                                                                                                                                                 |
+| RT: keep one grace test                                                                       | Partly: one inside and one beyond the grace                                                                                                                                                                                                                                                                                          |
+| RT: a personal-name PR now                                                                    | Not done: the maintainer placed it in chunk 0d                                                                                                                                                                                                                                                                                       |
+| RT outside the diff: #846 K7 dropping today after a log                                       | Accepted: Change days applies from tomorrow when today is logged                                                                                                                                                                                                                                                                     |
+| Not reopened, as the review asked                                                             | The G1a/G1b split; the fake runner; an audit table; streaks; the progression engine                                                                                                                                                                                                                                                  |
 
 ## Where this sits
 
@@ -433,7 +541,7 @@ parsed in a test. Each extends what exists, named here.
 | K5  | `DayItem` columns and `DayRow` values                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `day-shapes.ts:dayPlanSchema`; `rowWriteSchema`                                                                                                                    | **G1a:** each logged value carries its origin, and **today's and yesterday's unticked sets carry their values and origins**, so an untick survives a reload. **G1b:** each item lists its weight columns (slot, kind, unit, target, basis, built-in or added). A fixture carries an unknown slot and an unknown field, and every reader tolerates both                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | K6  | ⚠️ _Changed 2026-11-30, see § Delta._ **Workout move** `{ id, profile, assignment, workout, firstDueDay, fromDay, toDay, reason?, movedBy, clientId }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | new table `workout_moves`, household-scoped                                                                                                                        | **G1a.** `MOVE_REASONS = rest, competition, travel, family, other`; MOT-1's excused-day reason uses this list. `MISSED_MOVE_WINDOW_DAYS = 7`, `MOVE_AHEAD_DAYS = 13`, `MAX_MOVED_ONTO_DAY = 2`. **One live move per (profile, assignment, workout, from_day), unique.** A moved workout that is missed again may move again; its new row's `from_day` is where it last sat, and the window counts from `first_due_day`. The cap is checked under a lock on the athlete's **profile** row (it counts per athlete per day, across programs). **The resolver, `isScheduledOn`, the un-tick writer and the amend writer read `workout_moves`:** a move adds its workout to the target day and removes it from the old day, so a ✓ on the new day is accepted and one on the old day is refused (`not_scheduled`). `moved_by` is an FK to `household_members.id`, `ON DELETE SET NULL`, taken from the session, never the body. Erasure: in `HOUSEHOLD_GRAPH` and `ATHLETE_GRAPH`, with the `AND` predicate `program_assignments` uses. Exported: no (a schedule fact, not a logged value), stated in the notice                                                                                                                                                                                                                                                                                    |
 | K7  | ⚠️ _Changed 2026-11-30, see § Delta._ **Per-athlete days, dated**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | `assignDraftSchema` (+ weekdays, one or more); `program_assignment_weekdays` (+ `effective_from`)                                                                  | **G1a.** The resolver (`resolveDayPlan`) **and** the ✓ check `isOnProgramThatDay` move to `assignmentDueOn` together (`scheduled.ts` says they must); `isScheduledOn`, which reads the program's own week, keeps doing so and gains K6's moves. **Weekday rows are dated:** `effective_from` (nullable: NULL means from the assignment's `active_from`, so existing rows and the deployed `putOn`, which writes all seven, need no backfill) and `effective_to` (inclusive, NULL while open). Adding a day writes a row from today. Dropping one sets `effective_to` to yesterday, or soft-deletes it if it began today; adding it back the same day revives that row. The new partial unique key (assignment, weekday, coalesce(effective_from, assignment start)) is created under a new name first, and the old key is dropped in a later PR (1h). So a past day's list never changes. "Move day" writes a K6 row with `reason` empty, not a weekday change. Undo reverses the last K6 row or the last weekday change for that athlete and program. This is an ADR 0007 amendment, in chunk 0                                                                                                                                                                                                                                                                                               |
-| K8  | **Weigh-in slots** `BODYWEIGHT_CONTEXTS + pre-practice, post-practice, bedtime` (V1-32's spelling, which the CSV `context` column already writes), plus `WEIGH_INS_MODES = simple, detailed` and named thresholds `BODYWEIGHT_SOFT_CHANGE = 0.08`, `FAR_WEIGHT = { times: 2, lb: 20, kg: 9, eachTimes: 2 }` (placeholders, as the prototype has them) and `SURE_GRACE_MS = 1000`, beside `BODYWEIGHT_BOUNDS`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `bodyweight.ts`; `bodyweightSlot`; `households`                                                                                                                    | **G1a:** the 8% note on the existing morning weigh-in. **G1b:** the three slots; a CHECK on `entries.context` for bodyweight rows only (NOT VALID, then VALIDATE in a later PR); a NULL context reads as `morning`; `households.weigh_ins_mode`. Marks V1-32 delivered                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| K8  | ⚠️ _Changed 2026-11-30, see § Delta._ **Weigh-in slots** `BODYWEIGHT_CONTEXTS + pre-practice, post-practice, bedtime` (V1-32's spelling, which the CSV `context` column already writes), plus `WEIGH_INS_MODES = simple, detailed` and named thresholds `BODYWEIGHT_SOFT_CHANGE = 0.08`, `FAR_WEIGHT = { times: 2, lb: 20, kg: 9, eachTimes: 2 }` (placeholders, as the prototype has them) and `SURE_GRACE_MS = 1000`, beside `BODYWEIGHT_BOUNDS`                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `bodyweight.ts`; `bodyweightSlot`; `households`                                                                                                                    | **G1a:** the 8% note on the existing morning weigh-in. **G1b:** the three slots; a CHECK on `entries.context` for bodyweight rows only (NOT VALID, then VALIDATE in a later PR); a NULL context reads as `morning`; `households.weigh_ins_mode`. Marks V1-32 delivered                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | K9  | **Extra** `{ clientId, profile, day: today, movement, sets?, amount? }` (`weight?` in G1b)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | `entries`, outside any prescription                                                                                                                                | **G1a.** `amount` is the movement's own measure (reps, seconds or distance, by its type). Today only; removable with Undo while the day is open; exported                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | K10 | ⚠️ _Changed 2026-11-30, see § Delta._ **New item**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `newItemSchema`, `findOrCreateTypedMovement`                                                                                                                       | **G1b.** `{ name, counts: reps \| time \| distance \| check, weight?: usually \| sometimes \| rarely, basis?: total \| each_hand }`. `weight` is required unless `check`. One exported table maps the answers to a type and a load class                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | K11 | ⚠️ _Changed 2026-11-30, see § Delta._ **The starter**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `seedProgramFixtures`' `World` path (`writers/program/seed-fixtures.ts`), not `copyWorkout`, which needs a live workout                                            | **G1a.** The Daily Five as one exported `World`-shaped constant, committed in chunk 0 **after the maintainer confirms its definition** (`docs/programs/daily-five-default.md` says it is model-drafted and unconfirmed). "Make an editable copy" writes it through that path. Once per household: `program_blocks.starter_slug` (nullable, unique per household while live, migration 1e); a second tap answers "You already have a copy"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -464,7 +572,7 @@ A test can fail each one; the ones marked **checklist** are launch gates instead
 
 - **L3** ⚠️ _Changed 2026-11-30, see § Delta._ Every value a G1 writer stores **shall** carry an origin that the server recomputed
   (K4). A db:mutations patch that drops the origin in one writer **shall** turn `db:verify` red.
-- **L4** **While** an earlier set is logged, an unlogged set **shall** show its reps (and, in G1b,
+- **L4** ⚠️ _Changed 2026-11-30, see § Delta._ **While** an earlier set is logged, an unlogged set **shall** show its reps (and, in G1b,
   its weight) muted. ✓ **shall** store them `copied` from that set. A typed value **shall** be
   `typed`. The logged cell **shall** read "as set n" only while set n still holds that number, and
   "copied" otherwise. The announcement **shall** say "copied from set n" only when nothing was typed.
@@ -518,7 +626,7 @@ A test can fail each one; the ones marked **checklist** are launch gates instead
 
 ### Programs
 
-- **P1** Put on **shall** require at least one weekday. **When** a day is not among an athlete's
+- **P1** ⚠️ _Changed 2026-11-30, see § Delta._ Put on **shall** require at least one weekday. **When** a day is not among an athlete's
   weekdays on that day, that athlete's day **shall** not list the workout, and a ✓ on it **shall**
   be refused (`program_changed`). **After** Change days, every past day's list **shall** be
   unchanged.
@@ -533,7 +641,7 @@ A test can fail each one; the ones marked **checklist** are launch gates instead
   naming its way out, when the moved workout has a logged set (Change days or Take off) or the
   change was changed again elsewhere (reload).
 
-- **P3** **When** a workout due within `MISSED_MOVE_WINDOW_DAYS` has no logged set and is moved,
+- **P3** ⚠️ _Changed 2026-11-30, see § Delta._ **When** a workout due within `MISSED_MOVE_WINDOW_DAYS` has no logged set and is moved,
   the system **shall** store one K6 fact. **Refused:**
   - a move twice from the same day (unique);
   - a workout first due more than `MISSED_MOVE_WINDOW_DAYS` ago (`out_of_window`);
@@ -727,7 +835,7 @@ run). Chunk 0 sets per-lane id ranges and a test-athlete budget.
 | An uninvited or removed account creates a household              | K13: a server-checked admission, in one transaction; O1's six refusals                                               |
 | Per-athlete days change "due" for the maintainer's household     | K7: the resolver and the ✓ move together; weekday changes apply from today; P1's past-day check                      |
 | The retype misreads logged values                                | K1: `weight_time` keeps time in `primary`, so no value moves; the guarded correction; an inverse correction is ready |
-| Two parents move one workout twice, or past the cap              | K6's unique key and the lock; P3's concurrent case                                                                   |
+| Two parents move one workout twice, or past the cap              | K14's occurrence key and the profile lock (§ Delta); P3's concurrent case                                            |
 | A family's data reaches a public place                           | The feedback link is an email, never the repo's issues; no refusal sends values to Sentry                            |
 | The LLM rule                                                     | Nothing calls a model; the starter has no loads; the maintainer confirms its definition (O5)                         |
 
