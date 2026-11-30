@@ -50,7 +50,7 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
 | `apps/web/components/day/item-card.tsx`                     | One item: an empty card on a look-ahead day, its single row (field, "Last time", ✓), or its set table.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `apps/web/components/day/set-table.tsx`                     | A set-by-set item's table: Set, Previous, a column per field, ✓; "+ Add set"; every row shown this visit stays for the visit; the card looks done by what its rows show (invariant 26).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `apps/web/components/day/row-parts.tsx`                     | What both rows share: the card's classes and tint, the heading (superset label, the coach label from `SUPERVISION_LABELS` when the item carries `supervision`, 12c-ii, D40: under the name and outside the `<h4>`, on every day, informing and never gating the ✓; what logged rows were against), the ✓, a row's message, a number field. `ON_TINT_BUTTON_FOCUS_CLASS` is defined in `lib/constants.ts` (since V1-9b B2-prep, so `components/ui/button.tsx`'s solid destructive variant can read it) and re-exported here.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `apps/web/components/day/use-row.ts`                        | One row's writes (✓, un-tick, re-tick, a Change's `amend`), for a single row or one set: optimistic display, `clientId` per attempt, refusals, and the overrides that hold what this visit wrote until the page's data shows it (invariant 11). Its text is a row's fields (`RowText`). A set row reports what it shows to its card (`onShown`, invariant 26).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `apps/web/components/day/use-row.ts`                        | One row's writes (✓, un-tick, re-tick, a Change's `amend`), for a single row or one set: optimistic display, `clientId` per attempt, refusals, and the overrides that hold what this visit wrote until the page's data shows it (invariant 11). Its text is a row's fields (`RowText`). A set row reports what it shows to its card (`onShown`, invariant 26). A tap during a ✓ or un-tick is kept and sent when it lands (PERF-3 PR 3, invariant 22; `kept-tap.test.tsx`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `apps/web/components/day/shown-progress.ts`                 | `shownProgress(workout, workoutKey, shown)`: a workout's count as its rows show it, at the tap (PERF-3 1b, invariant 26). Pure: each report against the row's prop now; prescribed items only; an unlisted ✓ in `done` and `total`; an extra (`set > prescribedSets`) leaves `total` with its un-tick.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `apps/web/components/day/use-reports.ts`                    | `useReports<K, V>()`: values rows report to the part that reads them, `undefined` to drop one; a stable setter, and a report that changes nothing re-renders nothing. A set table's messages and shown state (PERF-3 1a), the day's shown state (1b).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `apps/web/components/day/use-change.ts`                     | Change (13b-ii): a logged row's edit, when it is sent, Undo's baseline, the line under the row, and what the ✓ means during an edit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -150,6 +150,13 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     (another phone's ✓, or this phone's whose answer was lost); a ✓ holds while the data still
     shows what it showed when the ✓ was sent; a Change holds while the data shows its numbers from
     before (the data's, or this visit's), and any other numbers are another phone's.
+    🔴 **A tap kept during a save follows this rule too** (PERF-3 PR 3, C-P0-1; a wrong load is an
+    injury risk): it is sent by `send`, from an effect once the save lands, so it reads the row as
+    that render shows it, never the settling closure's; after an un-tick that is the old number in
+    the field, so it re-ticks, and a changed field is a `logRow` of the typed numbers. Nothing can
+    be typed over an un-tick in flight: the row's cells are text until it is quiet (invariant 22),
+    so the un-tick's settle never overwrites typing, and its field comes back once, filled
+    (`kept-tap.test.tsx`'s 🔴 test watches every commit for an empty one).
 12. **Read-only is `!writable`, a workout that left the week, or a `closed_day` already seen.** Such
     rows show what was logged as text, with no ✓, field or "Last time" (D33). A read-only row shows no
     message and no longer counts as "not saved": there is nothing left to retry. The count is an
@@ -252,6 +259,22 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     `beforeunload`, and switching athlete is an in-app navigation no prompt covers, so a write
     that fails after the screen has gone is not reported; the row reads un-ticked when the athlete
     is opened again.
+    **A tap during a ✓ or un-tick is kept, not dropped** (PERF-3 PR 3;
+    [plan](../plans/perf-3b-page-rerender.md) → Amendment, PR 3). One slot per row in `use-row.ts`
+    state: the last tap wins, and a tap that undoes the kept one clears it. A tap within
+    `TICK_DOUBLE_TAP_MS` (300 ms, `lib/constants.ts`) of the one accepted before it is a double tap and
+    is ignored while the row is busy (decided 2), the ✓ is `touch-action: manipulation`, and a
+    repeating Enter is cancelled at the key. A press during a **Change's** save is still dropped,
+    keyboard included, and only then is the ✓ `aria-disabled`. **Until the row is quiet** (no write
+    in flight, none kept) every tap flips the ✓, `aria-pressed`, the card's tint and the count at
+    once; the dashed border, `aria-busy` and "Saving…" hold; the number cells are text (logged, or
+    the muted kept style); the kept tap counts as a write in flight for the leave warning, "Done ✓"
+    and Collapse; and nothing is said until it is quiet, when one sentence names the final state (a
+    tap that only clears the kept one says nothing). **A refused save drops the kept tap** and the
+    row shows that refusal as before; after a `retry` the page reloads to show what is stored, since
+    the save may have landed; a `closed_day` already reloads. The recorded gap above is narrower for
+    it: a tap no longer waits on the phone's own save to be accepted, but a kept tap is still lost
+    if the screen goes before the save lands.
 23. **The export control at the page's foot is the owner's** (FAM-1 export follow-up,
     [plan](../plans/fam-1-export-owner-only.md) PR B). `components/profiles/export-control.tsx`
     holds its three states for both surfaces (this page and a settings row): the link, the
@@ -267,8 +290,10 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     whether it is done** (a prescribed set's ✓ or un-tick; maintainer, 2026-11-30: only a save that
     can change done-ness holds it, so a bonus set, a listed extra or a removed item never does)
     (PERF-3 1b, decided 1: "Done ✓" and Collapse arrive when the last save settles; the count's
-    width is reserved, `min-w-[4.5rem]`, so "10 of 10" between the tap and the settle never wraps
-    the heading that "Done ✓" did not), none failed, on a day that can be logged, so a closed day, a future day and an archived athlete
+    width is reserved, `min-w-[10ch]` since PERF-3 PR 3, so a count between the tap and the settle
+    never wraps the heading that "Done ✓" did not: ten characters hold the widest a workout can
+    reach, "600 of 600", `MAX_WORKOUT_ITEMS` × `MAX_SETS_PER_MOVEMENT`; `4.5rem` held two digits
+    only), none failed, on a day that can be logged, so a closed day, a future day and an archived athlete
     never fold. **The body is hidden, never unmounted** (rows hold typed text and un-tick tokens).
     "Collapse" is **never offered while the part is busy**: a write in flight, a Change typed
     (`useChange`), or an added set not ticked (`set-table.tsx`), each reported through
@@ -328,11 +353,13 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     **The preview's fake** reads `prescribedSets` too (program-contract.md invariant 13): an
     un-ticked set past the prescription drops its row there as the real read does, so the preview's
     count agrees with the page's.
-    **What the shown state is not:** booleans, one per row, in React state inside `SetItem` and
-    `DayBody`, never module-level, and never in the day context value (only its stable setter is);
-    written only by a row's report and read only by `SetItem`'s `allDone` and `shownProgress`; never
-    read by a write, Clear or a notice, and `refresh()` stays in every row action. It is not option
-    B's store: a new reader needs the plan amended first.
+    **What the shown state and the kept tap are not:** the shown state is booleans, one per row, in
+    React state inside `SetItem` and `DayBody`; the kept tap (invariant 22) is one slot per row in
+    the row's own state. Neither is module-level or in the day context value (only the stable
+    setters are); the shown state is written only by a row's report and read only by `SetItem`'s
+    `allDone` and `shownProgress`, and the kept tap only by its own row's `press` and the effect
+    that sends it; neither is read by a write, Clear or a notice, and `refresh()` stays in every row
+    action. It is not option B's store: a new reader needs the plan amended first.
 
 ## Recorded differences from the prototype (v12)
 

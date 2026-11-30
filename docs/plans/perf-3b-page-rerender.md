@@ -142,6 +142,22 @@ iPhone recording of production (2026-11-26) shows the same.
   warning) and busy (Collapse).
 - **When the first save is refused.** The queue is dropped and the row shows that refusal as today;
   on `retry` with a tap queued, the page reloads to show what is stored. `closed_day` drops it.
+- _As built (2026-11-30, PR 3):_ the slot is `keptTap` in `use-row.ts`; `press` keeps or clears it
+  and `send` (the old `press` body) makes the write, from an effect on "not pending and kept".
+  `send` clears the slot in the batch that starts its write: `react-hooks/set-state-in-effect`
+  refuses a clear written in the effect itself, and no rule is disabled. Recorded differences:
+  (1) the double-tap guard applies while the row is busy only, so a second tap after a save has
+  already landed is sent as before (no existing behaviour changes for a fast save); (2) the
+  "un-tick's settle does not overwrite typing" rule holds by construction, since the cells are text
+  until the row is quiet and no field exists to type in, so there is no separate guard; the test
+  watches every commit for the field coming back empty; (3) an un-tick in flight keeps the numbers
+  it removes (`Pending`), since the page's data can drop the entry before the action answers and
+  the cells would otherwise empty for a commit; (4) only a repeating Enter is cancelled at the key,
+  since Space clicks on release; (5) "one sentence when quiet" moves every row write's sentence
+  from the settle to an effect; (6) the e2e named "✓ in flight" does not hold its POST, so a
+  sibling test in `day-page.spec.ts` holds the un-tick's POST, taps again and checks the reload;
+  (7) #839's P2: the count's reserved width is `min-w-[10ch]`, which holds "600 of 600" (30 items
+  × 20 sets), not a two-digit bound.
 
 ### What PR 1 and PR 3 are not (a day-page invariant)
 

@@ -1,0 +1,345 @@
+// @vitest-environment jsdom
+import { ROW_REFUSAL, type DayPlan, type RowResult } from '@mat-plan/shared';
+import { todayTwoPrograms, yesterdayHalfDone } from '@mat-plan/shared/program/fixtures';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { createFakeDayActions } from '@/app/design/program/fakes';
+import { TICK_DOUBLE_TAP_MS } from '@/lib/constants';
+
+import { DAY_COPY, refusalCopy } from './day-copy';
+import { card, held, lb, makeMount, openFolded, press, tick, workout } from './day-test-utils';
+import { unitSpoken } from './row-values';
+
+/**
+ * PERF-3 PR 3, the kept tap (plan `perf-3b-page-rerender.md` § PR 3; day-page.md invariants 11 and
+ * 22): a tap during a ✓ or un-tick is kept, one per row, and sent from a fresh render once the save
+ * lands. Every write here is held (`held()`) so the test taps between the send and the answer.
+ */
+
+const refresh = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+
+const { mount, mountHeld } = makeMount(createFakeDayActions);
+
+/**
+ * The tap clock (`performance.now`, which the row's double-tap guard reads): each test moves it on
+ * past `TICK_DOUBLE_TAP_MS` before a tap that must be a second tap, and not on for a double tap.
+ */
+const clock = { now: 1_000 };
+const later = () => (clock.now += TICK_DOUBLE_TAP_MS + 1);
+
+beforeEach(() => {
+  clock.now = 1_000;
+  vi.spyOn(performance, 'now').mockImplementation(() => clock.now);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  refresh.mockReset();
+});
+
+const HEAVY = 'Heavy A';
+const BENCH = 'DB bench press';
+const bench = () => card(HEAVY, BENCH);
+const SET_1 = DAY_COPY.setLabel(BENCH, 1);
+const benchTick = () => within(bench()).getByRole('button', { name: DAY_COPY.logLabel(SET_1) });
+/** Set 1's fields: its load and its reps. */
+const set1Fields = () =>
+  [unitSpoken('lb'), DAY_COPY.reps.toLowerCase()].flatMap((spoken) =>
+    within(bench()).queryAllByRole<HTMLInputElement>('textbox', {
+      name: DAY_COPY.fieldLabel(SET_1, spoken),
+    }),
+  );
+const benchField = (spoken: string) =>
+  within(bench()).getByRole<HTMLInputElement>('textbox', {
+    name: DAY_COPY.fieldLabel(SET_1, spoken),
+  });
+const RE_TYPED = 32.5;
+/** Set 1 of the bench, as the fixture logged it (27.5 lb). */
+const benchSet1 = (plan: DayPlan) =>
+  plan.workouts.find((w) => w.name === HEAVY)!.items.find((i) => i.name === BENCH)!.rows[0]!
+    .logged!;
+
+const SPLITS = () => card('Morning habits', 'Splits stretch');
+
+/** Every sentence the live region is given, in order (each is a new keyed node: `Announcer`). */
+function sentences() {
+  const said: string[] = [];
+  const observer = new MutationObserver((batch) => {
+    for (const record of batch) {
+      for (const node of record.addedNodes) said.push(node.textContent?.trim() ?? '');
+    }
+  });
+  observer.observe(screen.getByRole('status'), { childList: true });
+  return {
+    said,
+    stop: () => {
+      for (const record of observer.takeRecords()) {
+        for (const node of record.addedNodes) said.push(node.textContent?.trim() ?? '');
+      }
+      observer.disconnect();
+      return said;
+    },
+  };
+}
+
+describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PERF-3 PR 3)', () => {
+  it('un-✓ then ✓: exactly one retickRow, and no logRow', async () => {
+    const { control, hold } = mountHeld(yesterdayHalfDone);
+    openFolded();
+    const entry = benchSet1(yesterdayHalfDone).entryPublicId;
+    const gate = (hold.gate = held());
+    await press(benchTick());
+    expect(benchTick().getAttribute('aria-pressed')).toBe('false');
+    later();
+    await press(benchTick());
+    // The ✓ follows the tap at once; the row is still saving.
+    expect(benchTick().getAttribute('aria-pressed')).toBe('true');
+    expect(benchTick().getAttribute('aria-busy')).toBe('true');
+    expect(control.actions.retickRow).not.toHaveBeenCalled();
+    await gate.resolve();
+    expect(control.actions.untickRow).toHaveBeenCalledTimes(1);
+    expect(control.actions.retickRow).toHaveBeenCalledTimes(1);
+    expect(control.actions.retickRow.mock.calls[0]![0]).toMatchObject({ entryPublicId: entry });
+    expect(control.actions.logRow).not.toHaveBeenCalled();
+    expect(benchTick().getAttribute('aria-pressed')).toBe('true');
+    expect(benchTick().getAttribute('aria-busy')).toBeNull();
+  });
+
+  it('🔴 un-✓, type another load, Enter: one logRow with the TYPED load, never a retickRow of the old one', async () => {
+    // A wrong load is an injury risk (C-P0-1, invariant 11). Nothing can be typed while the un-tick
+    // may still overwrite it: the cells are text until the row is quiet, and the field then comes
+    // back once, filled with the old load, never empty first (U3).
+    const seen: string[] = [];
+    const { control, hold } = mountHeld(yesterdayHalfDone, () => {
+      const load = within(document.body)
+        .queryAllByRole<HTMLInputElement>('textbox', {
+          name: DAY_COPY.fieldLabel(SET_1, unitSpoken('lb')),
+        })
+        .at(0);
+      if (load) seen.push(load.value);
+    });
+    openFolded();
+    const gate = (hold.gate = held());
+    await press(benchTick());
+    expect(set1Fields()).toEqual([]);
+    // The old load as muted text, where the field will come back.
+    expect(within(benchTick().closest('tr')!).getByText('27.5').className).toContain(
+      'text-muted-foreground',
+    );
+    await gate.resolve();
+    expect(new Set(seen)).toEqual(new Set(['27.5']));
+    const load = benchField(unitSpoken('lb'));
+    act(() => {
+      fireEvent.change(load, { target: { value: String(RE_TYPED) } });
+    });
+    const reps = benchField(DAY_COPY.reps.toLowerCase());
+    await act(async () => {
+      fireEvent.keyDown(reps, { key: 'Enter' });
+    });
+    expect(control.actions.retickRow).not.toHaveBeenCalled();
+    expect(control.actions.logRow).toHaveBeenCalledTimes(1);
+    expect(control.actions.logRow.mock.calls[0]![0].values.quantities).toEqual([lb(RE_TYPED)]);
+  });
+
+  it('✓ then a tap: one logRow, then one untickRow with the entry the ✓ answered', async () => {
+    const { control, hold } = mountHeld(todayTwoPrograms);
+    const gate = (hold.gate = held());
+    await press(tick(SPLITS()));
+    later();
+    await press(tick(SPLITS()));
+    expect(tick(SPLITS()).getAttribute('aria-pressed')).toBe('false');
+    expect(tick(SPLITS()).getAttribute('aria-busy')).toBe('true');
+    expect(control.actions.untickRow).not.toHaveBeenCalled();
+    await gate.resolve();
+    expect(control.actions.logRow).toHaveBeenCalledTimes(1);
+    const answered = (await control.actions.logRow.mock.results[0]!.value) as RowResult;
+    if (!answered.ok) throw new Error('the ✓ was refused');
+    expect(control.actions.untickRow).toHaveBeenCalledTimes(1);
+    expect(control.actions.untickRow.mock.calls[0]![0]).toMatchObject({
+      entryPublicId: answered.entryPublicId,
+    });
+    expect(tick(SPLITS()).getAttribute('aria-pressed')).toBe('false');
+    expect(tick(SPLITS()).getAttribute('aria-busy')).toBeNull();
+  });
+
+  it('✓, tap, tap: the second tap clears the kept one, so one logRow only', async () => {
+    const { control, hold } = mountHeld(todayTwoPrograms);
+    const gate = (hold.gate = held());
+    await press(tick(SPLITS()));
+    later();
+    await press(tick(SPLITS()));
+    later();
+    await press(tick(SPLITS()));
+    expect(tick(SPLITS()).getAttribute('aria-pressed')).toBe('true');
+    await gate.resolve();
+    expect(control.actions.logRow).toHaveBeenCalledTimes(1);
+    expect(control.actions.untickRow).not.toHaveBeenCalled();
+    expect(tick(SPLITS()).getAttribute('aria-pressed')).toBe('true');
+    expect(tick(SPLITS()).getAttribute('aria-busy')).toBeNull();
+  });
+
+  it('🔴 H9 through the kept tap: a load logged in another unit is ticked back, never filled from the prescription', async () => {
+    const changed = structuredClone(yesterdayHalfDone);
+    const item = changed.workouts
+      .find((w) => w.name === HEAVY)!
+      .items.find((i) => i.name === BENCH)!;
+    item.unit = 'kg';
+    item.target = { ...item.target, quantities: [{ ...lb(30), unit: 'kg' }] };
+    const { control, hold } = mountHeld(changed);
+    openFolded();
+    const gate = (hold.gate = held());
+    await press(benchTick());
+    later();
+    await press(benchTick());
+    await gate.resolve();
+    // The lb entry back as it was: no logRow, so never the prescription's 30 kg for a lift in lb.
+    expect(control.actions.retickRow).toHaveBeenCalledTimes(1);
+    expect(control.actions.logRow).not.toHaveBeenCalled();
+    expect(benchTick().getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('a rejected first save with a tap kept: nothing more is sent, the row says so, and the page reloads', async () => {
+    const gate = held();
+    const control = mount(todayTwoPrograms, {
+      wrap: () => ({
+        logRow: () => gate.after<RowResult>(() => Promise.reject(new Error('connection dropped'))),
+      }),
+    });
+    await press(tick(SPLITS()));
+    later();
+    await press(tick(SPLITS()));
+    await gate.resolve();
+    expect(control.actions.logRow).toHaveBeenCalledTimes(1);
+    expect(control.actions.untickRow).not.toHaveBeenCalled();
+    expect(control.actions.retickRow).not.toHaveBeenCalled();
+    expect(tick(SPLITS()).getAttribute('aria-pressed')).toBe('false');
+    expect(within(SPLITS()).getByText(refusalCopy(ROW_REFUSAL.retry, 'tick').message)).toBeTruthy();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('a first save refused for another reason drops the kept tap without a reload; closed_day too', async () => {
+    for (const reason of [ROW_REFUSAL.not_found, ROW_REFUSAL.closed_day]) {
+      const { control, hold } = mountHeld(todayTwoPrograms);
+      const gate = (hold.gate = held());
+      hold.refuse = reason;
+      await press(tick(SPLITS()));
+      later();
+      await press(tick(SPLITS()));
+      await gate.resolve();
+      expect(control.actions.logRow).toHaveBeenCalledTimes(1);
+      expect(control.actions.untickRow).not.toHaveBeenCalled();
+      // `closed_day` fetches the page again as it always has (invariant 18); `not_found` does not.
+      expect(refresh).toHaveBeenCalledTimes(reason === ROW_REFUSAL.closed_day ? 1 : 0);
+      cleanup();
+      refresh.mockReset();
+    }
+  });
+
+  it('one sentence per quiet row, naming the final state; a tap that only clears says nothing', async () => {
+    const { hold } = mountHeld(todayTwoPrograms);
+    let gate = (hold.gate = held());
+    let watch = sentences();
+    await press(tick(SPLITS()));
+    later();
+    await press(tick(SPLITS()));
+    await gate.resolve();
+    expect(watch.stop()).toEqual([DAY_COPY.announce.unticked('Splits stretch')]);
+
+    gate = hold.gate = held();
+    watch = sentences();
+    later();
+    await press(tick(SPLITS()));
+    later();
+    await press(tick(SPLITS()));
+    later();
+    await press(tick(SPLITS()));
+    await gate.resolve();
+    expect(watch.stop()).toEqual([DAY_COPY.announce.logged('Splits stretch')]);
+  });
+
+  it('a double tap inside the guard is one write; a held Enter is one press', async () => {
+    const { control, hold } = mountHeld(todayTwoPrograms);
+    const gate = (hold.gate = held());
+    await press(tick(SPLITS()));
+    clock.now += TICK_DOUBLE_TAP_MS - 1;
+    await press(tick(SPLITS()));
+    expect(tick(SPLITS()).getAttribute('aria-pressed')).toBe('true');
+    await gate.resolve();
+    expect(control.actions.logRow).toHaveBeenCalledTimes(1);
+    expect(control.actions.untickRow).not.toHaveBeenCalled();
+    // No double-tap zoom on a phone, and a repeating Enter's clicks are cancelled at the key.
+    expect(tick(SPLITS()).className).toContain('touch-manipulation');
+    expect(fireEvent.keyDown(tick(SPLITS()), { key: 'Enter', repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(tick(SPLITS()), { key: 'Enter' })).toBe(true);
+  });
+
+  it('no aria-disabled while a ✓ or un-tick saves; a Change’s save still drops a tap', async () => {
+    const { control, hold } = mountHeld(yesterdayHalfDone, undefined, { change: true });
+    openFolded();
+    let gate = (hold.gate = held());
+    await press(benchTick());
+    expect(benchTick().getAttribute('aria-busy')).toBe('true');
+    expect(benchTick().getAttribute('aria-disabled')).toBeNull();
+    await gate.resolve();
+    later();
+    await press(benchTick()); // ticked back: logged again, so its numbers can be changed
+    expect(control.actions.retickRow).toHaveBeenCalledTimes(1);
+
+    gate = hold.gate = held();
+    const load = benchField(unitSpoken('lb'));
+    act(() => {
+      load.focus();
+      fireEvent.change(load, { target: { value: String(RE_TYPED) } });
+    });
+    await act(async () => load.blur());
+    expect(control.actions.amendRow).toHaveBeenCalledTimes(1);
+    expect(benchTick().getAttribute('aria-disabled')).toBe('true');
+    later();
+    await press(benchTick());
+    await act(async () => {
+      fireEvent.keyDown(benchTick(), { key: 'Enter' });
+      fireEvent.click(benchTick());
+    });
+    await gate.resolve();
+    expect(control.actions.untickRow).toHaveBeenCalledTimes(1);
+    expect(control.actions.amendRow).toHaveBeenCalledTimes(1);
+    expect(benchTick().getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('a kept tap holds "Done ✓" until the row is quiet, and the leave warning with it', async () => {
+    const EVENING = 'Evening stretch';
+    const { hold } = mountHeld(yesterdayHalfDone);
+    openFolded();
+    const heading = () => workout(EVENING).querySelector('h3')!.parentElement!;
+    expect(heading().textContent).toContain(DAY_COPY.doneMark);
+    const stretch = () =>
+      tick(
+        card(EVENING, yesterdayHalfDone.workouts.find((w) => w.name === EVENING)!.items[0]!.name),
+      );
+    const leave = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    // Whether the heading row reads "Done ✓", at every DOM write from the first tap to the last answer.
+    const done: boolean[] = [];
+    const observer = new MutationObserver(() =>
+      done.push((heading().textContent ?? '').includes(DAY_COPY.doneMark)),
+    );
+    observer.observe(heading(), { childList: true, subtree: true, characterData: true });
+    const gate = (hold.gate = held());
+    await press(stretch());
+    later();
+    await press(stretch());
+    expect(leave()).toBe(true);
+    await gate.resolve();
+    observer.disconnect();
+    // It goes at the un-tick and comes back once, when the kept ✓ has landed: never in between.
+    expect(done.filter((d, i) => i === 0 || d !== done[i - 1])).toEqual([false, true]);
+    expect(heading().textContent).toContain(DAY_COPY.doneMark);
+    expect(leave()).toBe(false);
+  });
+});
