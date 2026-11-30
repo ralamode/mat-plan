@@ -372,9 +372,11 @@ export function useRow(
   // A write in flight warns before the page is left (FAM-1 12c, maintainer 2026-11-17): Server
   // Actions are sent one at a time, so ✓s tapped in a burst wait their turn and would be lost.
   // A ✓ or un-tick also holds its workout's "Done ✓" (PERF-3 1b); `start` reports it in the tap's
-  // batch, and this effect is what clears it. A kept tap counts too (PERF-3 PR 3): between a save
-  // landing and the effect that sends the tap, the row still warns, holds "Done ✓" and Collapse.
-  const inFlight = pending?.write ?? (tapKept ? (logged ? 'tick' : 'untick') : null);
+  // batch, and this effect is what clears it. A kept tap counts too (PERF-3 PR 3) with nothing
+  // added here: when a save lands with a tap kept, this effect's cleanup and the kept tap's `start`
+  // run in one flush of effects, so the day never sees the row out of flight between them
+  // (`kept-tap.test.tsx`: "Done ✓" and the leave warning hold until the row is quiet).
+  const inFlight = pending?.write ?? null;
   useEffect(() => {
     if (!inFlight) return;
     setRowPending(rowKey, inFlight);
