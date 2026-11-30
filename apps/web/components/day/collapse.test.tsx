@@ -44,6 +44,16 @@ function lineName(plan: DayPlan, w: DayPlan['workouts'][number]): string {
     .filter(Boolean)
     .join(', ');
 }
+/**
+ * Focus is on the workout's name: the element the region is labelled by (`id={headingId}`), holding
+ * the bare name, not the heading or its top line (td-day-section-bands, A3).
+ */
+function expectFocusOnName(name: string) {
+  const active = document.activeElement!;
+  expect(active.id).not.toBe('');
+  expect(active.id).toBe(workout(name).getAttribute('aria-labelledby'));
+  expect(active.textContent).toBe(name);
+}
 const line = (name: string) => within(workout(name)).queryByRole('button', { expanded: false });
 const collapseButton = (name: string) =>
   within(workout(name)).queryByRole('button', { name: DAY_COPY.collapseLabel(name) });
@@ -72,6 +82,12 @@ describe('arrival', () => {
       // The line sits inside the workout's own heading, and the region keeps its bare name.
       expect(l.closest('h3')).not.toBeNull();
       expect(workout(w.name)).toBeTruthy();
+      // The folded heading is the line alone: the open heading's top line and its name
+      // ("label, program, name") never reach it (td-day-section-bands, A2). Its children, not its
+      // computed name: jsdom's accname reads the button's text, not its label, from a heading.
+      const heading = l.closest('h3')!;
+      expect(heading.getAttribute('aria-label')).toBeNull();
+      expect([...heading.children]).toEqual([l]);
       // The body is hidden, never unmounted: nothing in it is reachable by role.
       expect(within(workout(w.name)).queryAllByRole('listitem')).toHaveLength(0);
       expect(document.getElementById(l.getAttribute('aria-controls')!)?.hidden).toBe(true);
@@ -87,6 +103,10 @@ describe('arrival', () => {
     w.label = null;
     show(plan);
     expect(within(workout(w.name)).getByRole('button', { name: lineName(plan, w) })).toBeTruthy();
+    // Folded, the heading is the line alone: the program is said once, by the line.
+    const heading = line(w.name)!.closest('h3')!;
+    expect(heading.getAttribute('aria-label')).toBeNull();
+    expect([...heading.children]).toEqual([line(w.name)]);
     cleanup();
     const onePlan: DayPlan = { ...plan, programs: plan.programs.slice(0, 1) };
     show(onePlan);
@@ -235,7 +255,7 @@ describe('focus when a control goes by itself', () => {
     act(() => line(name)!.focus());
     await act(async () => control.setPlan(unfinish(control.plan, name)));
     expect(line(name)).toBeNull();
-    expect(document.activeElement?.textContent).toBe(name);
+    expectFocusOnName(name);
     expect(document.activeElement?.getAttribute('tabindex')).toBe('-1');
   });
 
@@ -248,7 +268,7 @@ describe('focus when a control goes by itself', () => {
     expect(document.activeElement).toBe(collapseButton(name));
     await act(async () => control.setPlan(unfinish(control.plan, name)));
     expect(collapseButton(name)).toBeNull();
-    expect(document.activeElement?.textContent).toBe(name);
+    expectFocusOnName(name);
   });
 
   it('when focus is elsewhere, a control that goes leaves it there', async () => {

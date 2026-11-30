@@ -49,6 +49,23 @@ The panel's four open questions, answered first-hand:
 - **Q4 → yes.** Below 640px the count and Collapse always sit on their own line under the heading.
   This also fixes the pre-existing failed-save wrap on a phone.
 
+## As built (2026-11-30)
+
+Built after #845 merged (`b3f7bb4c`) and `main` was merged into this branch. The plan's line
+citations are to `869a3793`; #845 moved a few by a line or two (the heading test is now
+`day-screen.test.tsx:65-75`, the fold journey starts at `day-page.spec.ts:540`). #845's count `<p>`
+is as the plan assumed (`min-w-[10ch] text-right text-sm tabular-nums`), kept unchanged; its other
+changes (`settled()`, `DAY_COPY.notConfirmed`, invariants 22 and 26) touch nothing here. Where the
+build differs from a line below, that line carries a `⚠️ As built` signpost.
+
+| Plan passage                                                      | As built                                                                                                                                                                                                                                                                                            |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| § DOM: `aria-label={[workout.label, programName, workout.name]…}` | The expression is a small module-private helper, `headingLabel(workout, programName)`, in `workout-card.tsx`.                                                                                                                                                                                       |
+| T5: the folded `h3`'s "accessible name is `lineName(plan, w)`"    | jsdom's accname (`dom-accessibility-api`) names a heading from its content without the button's `aria-label` ("Morning habitsMorning10 of 10"), so T5 asserts the structure instead: the folded `h3` has no `aria-label` and its only child is the line. The line's own name is asserted as before. |
+| T7: "`workoutHeadings` becomes the regions"                       | Renamed `workoutRegions`, since it no longer returns headings.                                                                                                                                                                                                                                      |
+| T6: "inside the fold journey"                                     | The band checks are one helper, `expectBand`, called at step 2b (the workout open, every row ticked, Collapse offered); it restores the 360px viewport and forced colours after itself.                                                                                                             |
+| Debt row and § Docs: "once #848 has put it on `main`"             | #848 merged before the build; the paid entry is deleted in this PR.                                                                                                                                                                                                                                 |
+
 ## Order (🔴 #845 first)
 
 PERF-3 PR 3 (#845, `fix/perf-3-3-kept-tap`, in review) touches `workout-card.tsx` (the count
@@ -348,7 +365,7 @@ From the real classes. `<main>` is `PAGE_COLUMN_BOX_CLASS` = `w-full px-4 py-12`
   `bg-background` and a logged one `bg-done-surface` and not `bg-background`.
   `workout-count.test.tsx`: in its "1 not saved" case, the span with `DAY_COPY.notSaved(1)` has
   `bg-background`.
-- **T5** `collapse.test.tsx`: a folded workout's `h3` has no `aria-label` and its accessible name is
+- **T5** (⚠️ As built 2026-11-30: the folded name is asserted by structure, see § As built) `collapse.test.tsx`: a folded workout's `h3` has no `aria-label` and its accessible name is
   `lineName(plan, w)`, for a one-program and a two-program plan; where focus lands on the name,
   `document.activeElement.id` equals the region's `aria-labelledby` and its `textContent` is the
   bare name. Existing line ↔ Collapse coverage stays.
@@ -366,7 +383,7 @@ From the real classes. `<main>` is `PAGE_COLUMN_BOX_CLASS` = `w-full px-4 py-12`
   - at `TABLET_VIEWPORT` (820, `setViewportSize`): the region's x equals the `DAY_COPY.heading`
     region's x, `border-top-left-radius` is not `0px`, `border-left-width` is `1px`, and Collapse's
     box top is above the `h3`'s bottom (beside it).
-- **T7** `day-page.spec.ts`, "Program order on real data" (one athlete on two programs, so every
+- **T7** (⚠️ As built 2026-11-30: `workoutRegions`, see § As built) `day-page.spec.ts`, "Program order on real data" (one athlete on two programs, so every
   workout shows its program): `workoutHeadings` becomes the regions inside the `DAY_COPY.heading`
   region, `toHaveCount(moved.length)`, then `nth(i)` `toHaveAccessibleName(moved[i].workout)`; and
   each region's `h3` `toHaveAccessibleName` with a RegExp built by `escapeRegExp` that ends in the program name, ", " and the workout name, after an optional "label, " prefix (Q2 in Chromium; the copied workout's label, if any, is not known

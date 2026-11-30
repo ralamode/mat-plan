@@ -67,12 +67,59 @@ describe('DayScreen: a section of the day page', () => {
       show(plan);
       // A finished workout arrives as one line (12c-iii): opened, its headings are as before.
       openFolded();
-      const workouts = screen.queryAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-      expect(workouts).toEqual(plan.workouts.map((w) => w.name));
+      const headings = screen.queryAllByRole('heading', { level: 3 });
+      expect(headings).toHaveLength(plan.workouts.length);
+      plan.workouts.forEach((w, i) => {
+        // The heading is named by the parts it shows, in order: the label, the program on a
+        // two-program day (as `DayScreen` computes it), the name (td-day-section-bands, A1).
+        const program =
+          plan.programs.length > 1
+            ? (plan.programs.find((p) => p.programPublicId === w.programPublicId)?.name ?? null)
+            : null;
+        const name = [w.label, program, w.name].filter(Boolean).join(', ');
+        expect(screen.getAllByRole('heading', { level: 3, name })).toContain(headings[i]);
+        // The region keeps the bare name: it is labelled by the name's own span.
+        const region = headings[i]!.closest('section')!;
+        const label = document.getElementById(region.getAttribute('aria-labelledby')!);
+        expect(label?.textContent).toBe(w.name);
+        expect(label?.closest('h3')).toBe(headings[i]);
+        // Nothing above the heading row: the slot line moved into the heading.
+        expect(region.firstElementChild?.contains(headings[i]!)).toBe(true);
+      });
       const items = plan.workouts.reduce((sum, w) => sum + w.items.length, 0);
       expect(screen.queryAllByRole('heading', { level: 4 })).toHaveLength(items);
     },
   );
+
+  it("a two-program day names each workout's program in its heading", () => {
+    show(todayTwoPrograms);
+    openFolded();
+    const names = screen
+      .getAllByRole('heading', { level: 3 })
+      .map((h) => h.getAttribute('aria-label'));
+    // Not vacuous: the fixture has two programs, so every heading has three or two parts.
+    expect(todayTwoPrograms.programs.length).toBeGreaterThan(1);
+    for (const [i, w] of todayTwoPrograms.workouts.entries()) {
+      const program = todayTwoPrograms.programs.find(
+        (p) => p.programPublicId === w.programPublicId,
+      )!.name;
+      expect(names[i]).toBe([w.label, program, w.name].filter(Boolean).join(', '));
+    }
+  });
+
+  it('item cards are the page colour on the band; a logged card is tinted instead', () => {
+    show(yesterdayHalfDone);
+    openFolded();
+    const cards = screen
+      .getAllByRole('listitem')
+      .filter((li) => li.classList.contains('rounded-xl'));
+    const logged = cards.filter((li) => li.classList.contains(TINT_CLASS));
+    const plain = cards.filter((li) => !li.classList.contains(TINT_CLASS));
+    expect(logged.length).toBeGreaterThan(0);
+    expect(plain.length).toBeGreaterThan(0);
+    for (const li of logged) expect(li.classList.contains('bg-background')).toBe(false);
+    for (const li of plain) expect(li.classList.contains('bg-background')).toBe(true);
+  });
 });
 
 describe('the workout card', () => {
@@ -395,7 +442,9 @@ describe('a ✓ that fails', () => {
     );
     // "Couldn't save" does not say the number is wrong.
     expect(field(vest).getAttribute('aria-invalid')).toBeNull();
-    expect(within(workout('Morning habits')).getByText(DAY_COPY.notSaved(1))).toBeTruthy();
+    const notSaved = within(workout('Morning habits')).getByText(DAY_COPY.notSaved(1));
+    // On a chip of the page's colour: `destructive` is under AA on the light band (band-tokens.test.ts).
+    expect(notSaved.classList.contains('bg-background')).toBe(true);
     expect(status()).toBe(DAY_COPY.announce.failed('Vest weight', failed));
 
     await press(tick(vest));

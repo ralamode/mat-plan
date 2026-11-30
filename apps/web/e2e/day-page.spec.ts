@@ -17,7 +17,7 @@ import {
 import { LIFE_ACTIVITIES } from '../lib/life/life-activities';
 
 import { expectNoAxeViolations, expectNoOverflowWithin, expectTapTargets } from './a11y-checks';
-import { expectNoHorizontalOverflow, NARROW_VIEWPORT } from './contexts';
+import { expectNoHorizontalOverflow, NARROW_VIEWPORT, TABLET_VIEWPORT } from './contexts';
 
 import {
   addAthlete,
@@ -409,11 +409,13 @@ test.describe('Change on real data', () => {
 // week, so the run passes whatever day it is. Spends one of the household's athlete slots a run, as
 // the builder's own journey does (`program-builder.spec.ts`).
 
-/** The workout headings in the order the day page lists them. */
-const workoutHeadings = (page: Page) =>
-  page
-    .getByRole('region', { name: DAY_COPY.heading, exact: true })
-    .getByRole('heading', { level: 3 });
+/**
+ * The workouts in the order the day page lists them: their regions, each named by the workout's
+ * bare name. Not their headings' text, which also holds the slot's label and, on a two-program
+ * day, the program (td-day-section-bands).
+ */
+const workoutRegions = (page: Page) =>
+  page.getByRole('region', { name: DAY_COPY.heading, exact: true }).getByRole('region');
 /**
  * The programs line ("Programs:" then "A ›", "B ›"), whose names are links to their program pages
  * (D49): the label's container, which holds the list of links.
@@ -508,9 +510,21 @@ test.describe('Program order on real data', () => {
         );
         await expect(links.nth(index)).toHaveAttribute('href', program.path);
       }
-      await expect(workoutHeadings(page), `${when}: the workouts`).toHaveText(
-        moved.map((p) => p.workout),
-      );
+      const regions = workoutRegions(page);
+      await expect(regions, `${when}: the workouts`).toHaveCount(moved.length);
+      for (const [index, program] of moved.entries()) {
+        await expect(regions.nth(index), `${when}: workout ${index + 1}`).toHaveAccessibleName(
+          program.workout,
+        );
+        // A two-program day: the heading names the program between the slot's label (if the
+        // copy has one) and the workout, in Chromium too.
+        await expect(
+          regions.nth(index).getByRole('heading', { level: 3 }),
+          `${when}: workout ${index + 1}'s heading`,
+        ).toHaveAccessibleName(
+          new RegExp(`^(?:.+, )?${escapeRegExp(program.name)}, ${escapeRegExp(program.workout)}$`),
+        );
+      }
     };
     await expectOrder('after the move');
     // At 360px nothing on the line runs past the screen. Only the ordinary wrap: this run's names
@@ -536,6 +550,52 @@ test.describe('Program order on real data', () => {
 //
 // On this run's own athlete and program, as Program order's journey is: finishing a workout changes
 // what every later visit to that day shows, so it never touches a seeded athlete.
+
+/** One of the band's computed styles (`border-top-width` and the like). */
+const styleOf = (el: Locator, prop: string) =>
+  el.evaluate((node, p) => getComputedStyle(node).getPropertyValue(p), prop);
+
+/**
+ * The workout's band (td-day-section-bands, A8 and A9), measured on an open workout at 360px and
+ * back: full-bleed with the slot on its own line on a phone; inset, rounded and the slot beside the
+ * heading at 820px; under forced colours (confirmed by `matchMedia`, so an emulation that did not
+ * apply cannot pass) a heavier top and bottom border than without.
+ */
+async function expectBand(page: Page, region: Locator, heading: Locator, collapse: Locator) {
+  const box = async (el: Locator) => (await el.boundingBox())!;
+  const band = await box(region);
+  expect(band.x, 'the band bleeds to the left edge at 360px').toBe(0);
+  expect(band.width, 'and spans the viewport').toBe(NARROW_VIEWPORT.width);
+  await expectNoHorizontalOverflow(page, 'a workout band, 360px');
+  const below = (await box(heading)).y + (await box(heading)).height;
+  expect(
+    (await box(collapse)).y,
+    'Collapse on its own line under the heading',
+  ).toBeGreaterThanOrEqual(below - 1);
+
+  await page.emulateMedia({ forcedColors: 'active' });
+  expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
+  for (const side of ['border-top', 'border-bottom']) {
+    expect(await styleOf(region, `${side}-style`), `${side}, forced colours`).toBe('solid');
+    expect(await styleOf(region, `${side}-width`), `${side}, forced colours`).toBe('2px');
+  }
+  await page.emulateMedia({ forcedColors: 'none' });
+  expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(false);
+  for (const side of ['border-top', 'border-bottom']) {
+    expect(await styleOf(region, `${side}-width`), side).toBe('1px');
+  }
+
+  await page.setViewportSize(TABLET_VIEWPORT);
+  const workouts = page.getByRole('region', { name: DAY_COPY.heading, exact: true });
+  expect((await box(region)).x, 'inset at 820px, inside the gutter').toBe((await box(workouts)).x);
+  expect(await styleOf(region, 'border-top-left-radius')).not.toBe('0px');
+  expect(await styleOf(region, 'border-left-width')).toBe('1px');
+  const headingBottom = (await box(heading)).y + (await box(heading)).height;
+  expect((await box(collapse)).y, 'Collapse beside the heading at 820px').toBeLessThan(
+    headingBottom,
+  );
+  await page.setViewportSize(NARROW_VIEWPORT);
+}
 
 test.describe('A finished workout on real data', () => {
   test.use({ viewport: NARROW_VIEWPORT });
@@ -585,6 +645,14 @@ test.describe('A finished workout on real data', () => {
     await expect(region.getByRole('heading').getByRole('button', { expanded: false })).toHaveCount(
       0,
     );
+
+    // 2b. The workout is a band (td-day-section-bands). Its heading is named by what it shows, in
+    // Chromium too: the copy's slot label, if any, then the name (one program, so no program).
+    const heading = region.getByRole('heading', { level: 3 });
+    await expect(heading).toHaveAccessibleName(
+      new RegExp(`^(?:.+, )?${escapeRegExp(daily.name)}$`),
+    );
+    await expectBand(page, region, heading, collapse);
 
     // 3. Coming back (a reload): one line, the region still named for the workout, at 360px.
     await page.reload();
