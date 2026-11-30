@@ -13,7 +13,7 @@ import {
   type RowValues,
   type Unit,
 } from '@mat-plan/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { useDay } from './day-context';
 import { DAY_COPY, refusalCopy, TYPED_PROBLEM_COPY } from './day-copy';
@@ -143,7 +143,22 @@ export function rowIsIn(workoutKey: string, rowKey: string): boolean {
   return rowKey.startsWith(`${workoutKey}/`);
 }
 
-export function useRow(workout: DayWorkout, workoutKey: string, item: DayItem, row: DayRow) {
+/**
+ * A set row's report to its set table of what it shows (`true`: logged), so the card's "all done"
+ * look follows its rows (PERF-3 1a); `undefined` when the row leaves. Read only by `SetItem`'s
+ * `allDone` (day-page.md invariant 26).
+ */
+export type ShownReport = (set: number, shown: boolean | undefined) => void;
+
+type Pending = { write: 'tick'; shown: RowValues } | { write: 'untick' } | { write: 'amend' };
+
+export function useRow(
+  workout: DayWorkout,
+  workoutKey: string,
+  item: DayItem,
+  row: DayRow,
+  onShown?: ShownReport,
+) {
   const day = useDay();
   const rowKey = rowKeyOf(workoutKey, item, row);
 
@@ -159,9 +174,7 @@ export function useRow(workout: DayWorkout, workoutKey: string, item: DayItem, r
     setTextState((was) => ({ ...was, quantity: '' }));
   }
   const [error, setError] = useState<RowError | null>(null);
-  const [pending, setPending] = useState<
-    { write: 'tick'; shown: RowValues } | { write: 'untick' } | { write: 'amend' } | null
-  >(null);
+  const [pending, setPending] = useState<Pending | null>(null);
   const [override, setOverride] = useState<Override | null>(null);
   const [attempt, setAttempt] = useState<{ clientId: string; values: RowValues } | null>(null);
 
@@ -235,6 +248,51 @@ export function useRow(workout: DayWorkout, workoutKey: string, item: DayItem, r
   /** The entry a Change edits: only once it is stored, so never during a ✓ or an un-tick. */
   const entry: Logged | null =
     pending?.write === 'tick' || pending?.write === 'untick' ? null : settled;
+
+  /**
+   * PERF-3 1a: what this row shows, told to its set table (`onShown`), so the card's tint changes in
+   * the same paint as the row. A ✓ or un-tick reports in the batch that starts it (`start`), a
+   * refusal in the batch that puts the row back (`fail`); the layout effect below reports anything
+   * else that changes what the row shows (the page's data moving during a write) before the paint.
+   * `live` is false once the row has left: a write that settles after that reports nothing.
+   */
+  const showsLogged = logged !== null;
+  const report = useRef<{ live: boolean; shown: boolean | undefined }>({
+    live: false,
+    shown: undefined,
+  });
+  function reportShown(next: boolean) {
+    if (!onShown || !report.current.live) return;
+    report.current.shown = next;
+    onShown(row.set, next);
+  }
+  const { set } = row;
+  useLayoutEffect(() => {
+    if (!onShown) return;
+    const was = report.current;
+    was.live = true;
+    // A row that leaves stops counting: a later row with its set number reads its own prop.
+    return () => {
+      was.live = false;
+      was.shown = undefined;
+      onShown(set, undefined);
+    };
+  }, [onShown, set]);
+  const propLogged = row.logged !== null;
+  useLayoutEffect(() => {
+    const was = report.current;
+    if (!onShown || !was.live) return;
+    // Not reported yet, the card reads the row's prop.
+    if ((was.shown ?? propLogged) === showsLogged) return;
+    was.shown = showsLogged;
+    onShown(set, showsLogged);
+  });
+
+  /** A ✓ or an un-tick begins: the row and its set card change in this one batch. */
+  function start(next: Pending & { write: 'tick' | 'untick' }) {
+    setPending(next);
+    reportShown(next.write === 'tick');
+  }
 
   const { canWrite, canLog } = rowAccess(day.readOnly, workout, item);
   const hasField = canLog && fieldsOf(item).length > 0;
@@ -330,6 +388,8 @@ export function useRow(workout: DayWorkout, workoutKey: string, item: DayItem, r
   }
 
   function fail(reason: RowRefusal, write: RowWriteKind) {
+    // A refused ✓ or un-tick puts the row back as it was before the press, and its card with it.
+    if (write !== 'amend') reportShown(write === 'untick');
     if (reason === ROW_REFUSAL.closed_day) return closeDay();
     const copy = refusalCopy(reason, write);
     showError({
@@ -360,7 +420,7 @@ export function useRow(workout: DayWorkout, workoutKey: string, item: DayItem, r
     if (!workout.workoutPublicId || !item.prescriptionPublicId) return;
     const clientId = attempt && sameValues(attempt.values, values) ? attempt.clientId : newId();
     setAttempt({ clientId, values });
-    setPending({ write: 'tick', shown });
+    start({ write: 'tick', shown });
     const result = await settle(() =>
       day.actions.logRow({
         clientId,
@@ -385,7 +445,7 @@ export function useRow(workout: DayWorkout, workoutKey: string, item: DayItem, r
   }
 
   async function retick(token: Override & { kind: 'unticked' }, hiddenAt: string) {
-    setPending({ write: 'tick', shown: token.values });
+    start({ write: 'tick', shown: token.values });
     const result = await settle(() =>
       day.actions.retickRow({
         profilePublicId: day.profilePublicId,
@@ -409,7 +469,7 @@ export function useRow(workout: DayWorkout, workoutKey: string, item: DayItem, r
   }
 
   async function untick(entry: Logged) {
-    setPending({ write: 'untick' });
+    start({ write: 'untick' });
     const result = await settle(() =>
       day.actions.untickRow({
         profilePublicId: day.profilePublicId,

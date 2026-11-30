@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import {
   MAX_SETS_PER_MOVEMENT,
+  newId,
   quantityText,
   ROW_REFUSAL,
   supersetLabels,
   SUPERVISION_LABELS,
   type DayPlan,
+  type RowRefusal,
+  type RowResult,
 } from '@mat-plan/shared';
 import {
   closedDayLoggedOnly,
@@ -26,6 +29,7 @@ import { DAY_COPY, refusalCopy, TYPED_PROBLEM_COPY } from './day-copy';
 import {
   card,
   describedTexts,
+  held,
   isTick,
   lb,
   makeMount,
@@ -370,6 +374,167 @@ describe('set rows, PREVIOUS and Add set, per set', () => {
         name: DAY_COPY.addSetTo('Push-ups'),
       }),
     ).toBeNull();
+  });
+});
+
+describe('a set card follows its rows at the tap, not the page (PERF-3 1a)', () => {
+  /**
+   * The screen over the fake, with each row write held in flight while `gate` is set, and answered
+   * `refuse` instead of by the fake while that is set (read when the write is answered).
+   */
+  function mountHeld(plan: DayPlan) {
+    const hold: { gate: ReturnType<typeof held> | null; refuse: RowRefusal | null } = {
+      gate: null,
+      refuse: null,
+    };
+    const through =
+      <I,>(write: (input: I) => Promise<RowResult>) =>
+      (input: I) => {
+        const answer = (): Promise<RowResult> =>
+          hold.refuse ? Promise.resolve({ ok: false, reason: hold.refuse }) : write(input);
+        return hold.gate ? hold.gate.after(answer) : answer();
+      };
+    const control = mount(plan, {
+      wrap: (a) => ({
+        logRow: through(a.logRow),
+        untickRow: through(a.untickRow),
+        retickRow: through(a.retickRow),
+      }),
+    });
+    return { control, hold };
+  }
+  const tinted = (el: HTMLElement) => el.classList.contains(TINT_CLASS);
+  const looksDone = (el: HTMLElement) => el.classList.contains(LOGGED_CARD_CLASS);
+  const pushUps = () => card('Morning habits', 'Push-ups');
+  const pushUpSets = item(todayTwoPrograms, 'Morning habits', 'Push-ups').rows.map((r) => r.set);
+  const lastSet = pushUpSets[pushUpSets.length - 1]!;
+  /** Ticks every Push-ups set but the last, each answered: the card is one ✓ from done. */
+  async function allButLast() {
+    for (const set of pushUpSets.slice(0, -1)) await press(setTick(pushUps(), 'Push-ups', set));
+    expect(tinted(pushUps())).toBe(false);
+  }
+
+  it('the last set ticked tints the card while its write is still in flight', async () => {
+    const { hold } = mountHeld(todayTwoPrograms);
+    await allButLast();
+    const gate = (hold.gate = held());
+    await press(setTick(pushUps(), 'Push-ups', lastSet));
+    expect(setTick(pushUps(), 'Push-ups', lastSet).getAttribute('aria-busy')).toBe('true');
+    expect(looksDone(pushUps())).toBe(true);
+    expect(tinted(pushUps())).toBe(true);
+    await gate.resolve();
+    expect(tinted(pushUps())).toBe(true);
+  });
+
+  it('un-ticking a set of a done card un-tints it while its write is still in flight', async () => {
+    const { hold } = mountHeld(yesterdayHalfDone);
+    openFolded();
+    const neck = () => card('Morning habits', 'Neck bridge');
+    expect(tinted(neck())).toBe(true);
+    const gate = (hold.gate = held());
+    await press(setTick(neck(), 'Neck bridge', 1));
+    expect(setTick(neck(), 'Neck bridge', 1).getAttribute('aria-busy')).toBe('true');
+    expect(looksDone(neck())).toBe(false);
+    expect(tinted(neck())).toBe(false);
+    await gate.resolve();
+    expect(tinted(neck())).toBe(false);
+  });
+
+  it('a refused ✓ takes the tint back with the row', async () => {
+    const { hold } = mountHeld(todayTwoPrograms);
+    await allButLast();
+    const gate = (hold.gate = held());
+    hold.refuse = ROW_REFUSAL.retry;
+    await press(setTick(pushUps(), 'Push-ups', lastSet));
+    expect(tinted(pushUps())).toBe(true);
+    await gate.resolve();
+    expect(setTick(pushUps(), 'Push-ups', lastSet).getAttribute('aria-pressed')).toBe('false');
+    // Not done, not merely untinted for the message: the refused set is not counted as logged.
+    expect(looksDone(pushUps())).toBe(false);
+    expect(tinted(pushUps())).toBe(false);
+  });
+
+  it('a ✓ refused as a closed day leaves no tint, with no message to hide it', async () => {
+    const { hold } = mountHeld(todayTwoPrograms);
+    await allButLast();
+    const gate = (hold.gate = held());
+    hold.refuse = ROW_REFUSAL.closed_day;
+    await press(setTick(pushUps(), 'Push-ups', lastSet));
+    await gate.resolve();
+    expect(within(pushUps()).queryByRole('button', { name: isTick })).toBeNull();
+    expect(looksDone(pushUps())).toBe(false);
+    expect(tinted(pushUps())).toBe(false);
+  });
+
+  it('a row that leaves stops counting, and its write settling later reports nothing', async () => {
+    const { control, hold } = mountHeld(todayTwoPrograms);
+    await allButLast();
+    const gate = (hold.gate = held());
+    hold.refuse = ROW_REFUSAL.retry;
+    await press(setTick(pushUps(), 'Push-ups', lastSet));
+    expect(tinted(pushUps())).toBe(true);
+    // The program cuts the set (never logged in the page's data, so not kept), then puts it back.
+    const before = structuredClone(control.plan);
+    const cut = structuredClone(before);
+    const cutItem = item(cut, 'Morning habits', 'Push-ups');
+    cutItem.rows = cutItem.rows.filter((r) => r.set !== lastSet);
+    await act(async () => control.setPlan(cut));
+    expect(bodyRows(pushUps())).toHaveLength(pushUpSets.length - 1);
+    await act(async () => control.setPlan(before));
+    // A new row for the set, which reads the page's data: not logged, so the card is not done.
+    expect(setTick(pushUps(), 'Push-ups', lastSet).getAttribute('aria-pressed')).toBe('false');
+    expect(tinted(pushUps())).toBe(false);
+    // Another phone logs the set; then the old row's held ✓ is refused. That row has left, so its
+    // refusal must not un-tint a card whose rows all show logged.
+    const elsewhere = structuredClone(before);
+    const elsewhereItem = item(elsewhere, 'Morning habits', 'Push-ups');
+    const first = elsewhereItem.rows[0]!.logged!;
+    elsewhereItem.rows = elsewhereItem.rows.map((r) =>
+      r.set === lastSet ? { ...r, logged: { ...first, entryPublicId: newId() } } : r,
+    );
+    await act(async () => control.setPlan(elsewhere));
+    expect(tinted(pushUps())).toBe(true);
+    await gate.resolve();
+    expect(tinted(pushUps())).toBe(true);
+  });
+
+  it('a card agrees with a row the page’s data changed during its write', async () => {
+    const { control, hold } = mountHeld(todayTwoPrograms);
+    await allButLast();
+    const gate = (hold.gate = held());
+    hold.refuse = ROW_REFUSAL.retry;
+    await press(setTick(pushUps(), 'Push-ups', lastSet));
+    // Another phone logs the set while this phone's ✓ is in flight; then this one is refused.
+    const elsewhere = structuredClone(control.plan);
+    const elsewhereItem = item(elsewhere, 'Morning habits', 'Push-ups');
+    const first = elsewhereItem.rows[0]!.logged!;
+    elsewhereItem.rows = elsewhereItem.rows.map((r) =>
+      r.set === lastSet ? { ...r, logged: { ...first, entryPublicId: newId() } } : r,
+    );
+    await act(async () => control.setPlan(elsewhere));
+    await gate.resolve();
+    // The row shows the other phone's set as logged, so the card looks done with it.
+    expect(setTick(pushUps(), 'Push-ups', lastSet).getAttribute('aria-pressed')).toBe('true');
+    expect(looksDone(pushUps())).toBe(true);
+  });
+
+  it('a row showing a message still keeps the tint off a card whose rows all show logged', async () => {
+    const { hold } = mountHeld(todayTwoPrograms);
+    await allButLast();
+    // A refused un-tick: set 1 still shows logged, with its message.
+    hold.refuse = ROW_REFUSAL.retry;
+    await press(setTick(pushUps(), 'Push-ups', 1));
+    expect(
+      within(pushUps()).getByText(refusalCopy(ROW_REFUSAL.retry, 'untick').message),
+    ).toBeTruthy();
+    hold.refuse = null;
+    const gate = (hold.gate = held());
+    await press(setTick(pushUps(), 'Push-ups', lastSet));
+    expect(looksDone(pushUps())).toBe(true);
+    expect(tinted(pushUps())).toBe(false);
+    await gate.resolve();
+    expect(looksDone(pushUps())).toBe(true);
+    expect(tinted(pushUps())).toBe(false);
   });
 });
 
