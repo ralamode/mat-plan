@@ -115,15 +115,19 @@ describe('the action registry is one kind of entry or the other', () => {
     // the array onto one. Both sides are sorted, so the order modules are scanned in is not pinned.
     expect(household.sort()).toEqual([
       'addAthleteAction', // PROF-1 a-1w, `app/p/profile-actions.ts`
+      'amendRowAction', // PERF-3 2a, `row-actions.ts`: the day DAL checks the athlete
       'copyWorkoutAction', // FAM-1 7a-ii, `app/programs/actions.ts`
       'createProgramAction', // FAM-1 7a-i, `app/programs/actions.ts`
+      'logRowAction', // PERF-3 2a, `row-actions.ts`: the day DAL checks the athlete
       'newItemAction', // FAM-1 7a-ii, `app/programs/actions.ts`
       'putOnAction', // FAM-1 15, `app/programs/actions.ts`
       'renameProgramAction', // FAM-1 7a-i, `app/programs/actions.ts`
       'reorderProgramsAction', // FAM-1 15c, `row-actions.ts`
+      'retickRowAction', // PERF-3 2a, `row-actions.ts`: the day DAL checks the athlete
       'saveWeekAction', // FAM-1 7a-ii, `app/programs/actions.ts`
       'saveWorkoutAction', // FAM-1 7a-i, `app/programs/actions.ts`
       'takeOffAction', // FAM-1 15, `app/programs/actions.ts`
+      'untickRowAction', // PERF-3 2a, `row-actions.ts`: the day DAL checks the athlete
     ]);
   });
 });

@@ -158,8 +158,15 @@ export type ProfileWithRoutineDTO = ProfileDTO & {
 
 /**
  * Resolve a single profile by its public id (the id `/p/[profileId]` ever carries). **This is the
- * gate**: all 7 Server Actions, both profile pages and the export handler resolve through it
- * *first*, so scoping this one function fails every one of them closed in one place. Everything
+ * gate** for the profile pages, the export handler and the profile-addressed Server Actions: they
+ * resolve through it *first*, so scoping this one function fails every one of them closed in one
+ * place. ⚠️ The day page's four row writes do not, since PERF-3 2a: their DAL checks the athlete
+ * with the same `isLiveProfile` inside its one scope resolve (`lib/dal/day/row-scope.ts`).
+ *
+ * ⚠️ **Its `cache()` shares a result within one page RENDER, never inside a Server Action** (no
+ * render is running there, so React calls straight through; `docs/lessons.md` → Next.js 16). An
+ * action that calls this and then a DAL function that resolves the scope again pays for `auth()`
+ * and the membership lookup twice; those actions are a `docs/tech-debt.md` row. Everything
  * deeper in the DAL is defence in depth, which `write-path.md` invariant 3 demands anyway (*"a guard
  * that exists only in the DAL is a guard no proof covers"*).
  *
@@ -346,10 +353,12 @@ export type AthleteWriteResult =
 /**
  * Archive one athlete. **Owner only** — and the ORDER is the point.
  *
- * 1. Resolve the id through the ownership seam (`getProfileByPublicId`, which is `cache()`d — a
- *    security lens found this comment claiming that before it was true, and the fix was to make it
- *    true rather than to weaken the claim, since the duplicate resolve in the action rests on it). A miss is `not_found`, which the action renders
- *    byte-identically to the no-session refusal (ADR 0006 → 404, never 403).
+ * 1. Resolve the id through the ownership seam (`getProfileByPublicId`). ⚠️ It is `cache()`d, but
+ *    that does NOT make the action's own resolve of the same id free: inside a Server Action
+ *    `cache()` memoises nothing, so the two resolves are two queries (`docs/lessons.md` → Next.js 16;
+ *    the `docs/tech-debt.md` row). Correct either way, since both answer the same. A miss is
+ *    `not_found`, which the action renders byte-identically to the no-session refusal (ADR 0006 →
+ *    404, never 403).
  * 2. **Then** narrow to an `OwnerScope`. A member reaches here with a real athlete, so the refusal is
  *    `not_owner` — a distinct message ADR 0006:348 permits precisely because the id is *inside the
  *    caller's own household*: they can already see that athlete on `/settings`, so naming the reason

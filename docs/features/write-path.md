@@ -351,7 +351,9 @@ The shapes those lanes agree on, the fakes and the preview route are
    wrong-household matrix can make foreign; `household` means it resolves none itself, so a household
    matrix drives a DAL scope miss instead. A body may carry an athlete's id and still be
    household-addressed when the writer makes the one check of that athlete inside the scope (Put on,
-   Take off, Program order: FAM-1 15 and 15c); such an action owes invariant 13's foreign-id row. Because the
+   Take off, Program order: FAM-1 15 and 15c), or when the action's one DAL call checks it inside
+   the one scope it resolves (the day page's four row writes since PERF-3 2a,
+   `lib/dal/day/row-scope.ts`); such an action owes invariant 13's foreign-id row. Because the
    two members are exclusive — **which required `excluded?: never` on one and `scope?: never` on the
    other; WP-1 claimed exclusivity without them and it was not true, since TypeScript's
    excess-property check on a non-discriminated union only needs each property to exist in SOME
@@ -400,6 +402,15 @@ The shapes those lanes agree on, the fakes and the preview route are
      signatures carry no scope — invariant 8 already makes `lib/dal` the one layer allowed ambient
      server state, and a threading mistake one layer up is a leak the compiler cannot see (the
      parameter is present, just wrong).
+   - ⚠️ **Each resolve in a Server Action is paid for: `cache()` does not share there** (PERF-3 2a,
+     `docs/lessons.md` → Next.js 16). React memoises within a render; an action's body runs before
+     one, so an action that calls `getProfileByPublicId` and then a DAL write resolves the scope
+     twice (two `auth()` calls, two membership lookups). The fix keeps the rule above: the action's
+     ONE DAL call resolves the scope once and hands it to helpers in the same layer
+     (`lib/dal/day/row-scope.ts` for the four row writes: 3 `auth()` and 2 lookups per ✓ became 2
+     and 1, pinned by `row-actions.statements.test.ts`). Never by passing a scope down from the
+     action: two panels rejected that (`scope.test.ts` guard 5). The actions that still resolve
+     twice are a `tech-debt.md` row.
    - **`ScopeMissEvent.actor` is `'clerk_session'` from 1c-3b** — a constant, never the id. The
      requester's Clerk id in a third-party store is the same cross-tenant linkage the owning
      household id is forbidden for, and a new personal-data flow besides.
@@ -691,6 +702,13 @@ The shapes those lanes agree on, the fakes and the preview route are
     (`reorderProgramsAction`, FAM-1 15c, in `app/p/[profileId]/row-actions.ts`: lane P's
     `lockAthletes` is the one check, so it is `household` and its test hands it another household's
     athlete id).
+    And for the day page's four row writes (✓, un-✓, re-✓, Change) since PERF-3 2a: they no
+    longer call `getProfileByPublicId`, so they moved from `profile` to `household`. Their
+    `scopeMiss` makes the day DAL answer `not_found`; `row-actions.test.ts` hands each another
+    household's athlete id (the id reaches the DAL unchanged, the no-session bytes come back); the
+    DAL's refusal with no writer call is `lib/dal/day/day.test.ts` and
+    `row-actions.statements.test.ts`; the scoped read and its `resolve_profile` report are
+    `lib/dal/day/row-scope.test.ts`; `isLiveProfile` against two households is `db:verify`'s.
 
 14. ✅ **Retired with the legacy session resolver (LEGACY-1 C2b).** It held `PICK-1` PR 2's rules
     for that resolver: the id decides and the name is a label, every id resolved before any typed

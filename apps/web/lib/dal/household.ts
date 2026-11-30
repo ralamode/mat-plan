@@ -63,11 +63,18 @@ import { getCurrentUser } from './session';
  *
  * ## Why `cache()`
  *
- * `catalog.ts` is the established precedent for request-memoised reference reads in this repo, and it
- * is already exercised from Server Actions. One page request fans out to ~11 DAL calls (the Today
- * page alone makes three in one `Promise.all`); without `cache()` that is 11 identical 2-row queries.
+ * `catalog.ts` is the established precedent for render-memoised reference reads in this repo. One
+ * page render fans out to ~11 DAL calls (the Today page alone makes three in one `Promise.all`);
+ * without `cache()` that is 11 identical 2-row queries.
  *
- * **And `cache()` is safe even where it does not memoise** (the export Route Handler, say): the
+ * ⚠️ **It memoises within a RENDER only.** Inside a Server Action or a Route Handler there is no
+ * render, and React's `cache()` calls straight through: every call is a fresh `auth()` and a fresh
+ * membership lookup (`docs/lessons.md` → Next.js 16). This said `catalog.ts`'s precedent was
+ * "already exercised from Server Actions", which read as sharing there; it never did. So an action
+ * resolves the scope once per DAL call that asks, and should ask once (PERF-3 2a made the four row
+ * writes do that; the actions that still ask twice are a `docs/tech-debt.md` row).
+ *
+ * **And `cache()` is safe where it does not memoise** (every action, the export Route Handler): the
  * function is deterministic for the request, so a miss costs **one extra 2-row query and never a
  * different answer**. `cache()` here is a performance device, not a correctness device — which is
  * precisely why it is acceptable on the *resolution* half while the *propagation* half is
@@ -577,9 +584,11 @@ type ScopeMissEvent = Required<{
  *
  * ## The five constraints that make this an event rather than noise or a leak
  *
- * 1. **It is emitted from ONE site per kind of id.** For a profile that is `getProfileByPublicId`
- *    in `lib/dal/profiles.ts`, the single
- *    resolve point all 11 profile-addressed entry points funnel through. Not from the predicate
+ * 1. **It is emitted from ONE site per kind of id on any one request.** For a profile that is
+ *    `getProfileByPublicId` in `lib/dal/profiles.ts`, the resolve point the pages, the export and
+ *    the profile-addressed actions funnel through; the four day-page row writes, which no longer
+ *    call it (PERF-3 2a), report from `lib/dal/day/row-scope.ts` instead, and lane P's program
+ *    writes from `lib/dal/program/report-miss.ts`. No request reaches two of them. Not from the predicate
  *    (which lives in `packages/db` and must do no IO and hold no request context), and not by
  *    re-resolving at 11 call sites. On a miss every entry point returns before resolving a second
  *    time — including the export route, which 404s before `buildExportEntries` re-resolves — so

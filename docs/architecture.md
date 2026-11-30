@@ -187,9 +187,10 @@ children joins) and now simply 404s, and `/privacy/` 308s to `/privacy` before t
 
 The picker at `/p` lists profiles; a tile routes to `/p/[profileId]` (the profile's UUIDv7 `public_id`). The
 selection lives entirely in the URL — no client state. The `profileId` rides the log forms as a hidden
-field, and every Server Action **re-validates it server-side** via `getProfileByPublicId`. Profile
-tiles are a **UX switch, not a security boundary**; an unknown/malformed id resolves to `notFound()`
-(404), never a 500.
+field, and every Server Action **re-validates it server-side**: via `getProfileByPublicId`, or, for
+the day page's four row writes since PERF-3 2a, inside the one DAL call's own scope resolve
+(`lib/dal/day/row-scope.ts`, the same `isLiveProfile`; §2i). Profile tiles are a **UX switch, not a
+security boundary**; an unknown/malformed id resolves to `notFound()` (404), never a 500.
 
 **The household scope is where that re-validation now happens, and it is ONE point (TEN-1).**
 [ADR 0006](./decisions/0006-household-addressing.md) decided the address stays `/p/<profileId>` with
@@ -469,9 +470,14 @@ flowchart LR
 sequenceDiagram
   autonumber
   participant A as Server Action (12b)
+  participant D as Day DAL (one scope resolve, PERF-3 2a)
   participant W as logRow (packages/db)
   participant DB as Postgres (one transaction)
-  A->>W: scope, today, workout_item id, RowWrite
+  Note over A: session, limiter, parse, today (no athlete read, no scope)
+  A->>D: RowWrite, today
+  D->>DB: membership → scope · athlete in scope (isLiveProfile), before the transaction
+  Note over D: no scope or no athlete → not_found, resolve_profile reported, no writer call
+  D->>W: scope, today, workout_item id, RowWrite
   W->>DB: profile in scope (isLiveProfile); archived?
   Note over W: outside the window (today, yesterday) → closed_day
   W->>DB: who holds clientId? (unguarded, pinned)
@@ -493,7 +499,8 @@ sequenceDiagram
   else inserted
     W->>DB: INSERT entry_sets + entry_set_quantities
   end
-  W-->>A: RowResult (a refusal after an insert rolls back by RowRefused)
+  W-->>D: RowResult (a refusal after an insert rolls back by RowRefused)
+  D-->>A: RowResult (a not_found reports which id missed: reportRowMiss)
 ```
 
 🔴 **The order is the contract**, and every step has a `db:verify` proof with its own mutation

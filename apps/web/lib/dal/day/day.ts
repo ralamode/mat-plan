@@ -1,6 +1,13 @@
 import 'server-only';
 
-import { amendRow, logRow, resolveDayPlan, retickRow, untickRow } from '@mat-plan/db';
+import {
+  amendRow,
+  logRow,
+  resolveDayPlan,
+  retickRow,
+  untickRow,
+  type HouseholdScope,
+} from '@mat-plan/db';
 import {
   ACTIVITY_TYPE_KEYS,
   ROW_REFUSAL,
@@ -21,6 +28,7 @@ import { getHouseholdScope } from '../household';
 import { listProfiles } from '../profiles';
 import { quietDbErrors } from '../quiet-db-errors';
 import { reportRowMiss } from './report-miss';
+import { rowScope } from './row-scope';
 
 /**
  * The day page's data access (FAM-1 steps 12b and 12d; [guide](../../../../../docs/features/day-page.md)):
@@ -29,8 +37,13 @@ import { reportRowMiss } from './report-miss';
  * - 🔴 **`today` is an argument, never read here.** The action (or, at 12c, the page) reads the
  *   time zone and passes its active-zone day. Nothing at or below this file reads a cookie or a
  *   clock, so a test passes fixed days.
- * - **The scope is the caller's**, from `getHouseholdScope()`. None means `not_found` (a write) or
- *   `null` (the read), and lane E's writer or resolver is never called.
+ * - **The scope is resolved here, once per call**, from `getHouseholdScope()`. None means
+ *   `not_found` (a write) or `null` (the read), and lane E's writer or resolver is never called.
+ * - 🔴 **A row write resolves the household once** (PERF-3 2a): `rowScope` reads the scope and
+ *   the athlete the input names in it, and the scope goes on to the writer and `reportRowMiss`.
+ *   The action no longer pre-reads the athlete, so an athlete outside the household is refused
+ *   HERE, as `not_found`, reported once (`resolve_profile`), with no writer call. Nothing above
+ *   `lib/dal` holds the scope (`write-path.md` invariant 2).
  * - **Lane E's writers and resolver are the authority** on every id the input carries: the window,
  *   an archived athlete, the schedule and the slot are all theirs (`packages/db/src/writers/day/`,
  *   `queries/day/`). A writer's answer is passed through as it is.
@@ -39,6 +52,10 @@ import { reportRowMiss } from './report-miss';
  */
 
 const NOT_FOUND = { ok: false, reason: ROW_REFUSAL.not_found } as const;
+
+// Each row write below names its scope's type, `HouseholdScope`, where it takes it from `rowScope`:
+// that is how `lib/dal/scoped.test.ts` (a source scan) sees a declaration handed a scope by this
+// layer, as it sees `await getHouseholdScope()` in one that resolves its own.
 
 /**
  * The athlete's day, with `athletes` added: the household's live athletes, not archived, for the
@@ -66,7 +83,7 @@ export async function getDayPlan(args: {
 
 /** ✓ on a row. `write` is the parsed `RowWrite`; `today` is the athlete's, from the action. */
 export async function logDayRow(write: RowWrite, today: string): Promise<RowResult> {
-  const scope = await getHouseholdScope();
+  const scope: HouseholdScope | null = await rowScope(write.profilePublicId);
   if (!scope) return NOT_FOUND;
   const activityTypeId = await getActivityTypeIdByKey(ACTIVITY_TYPE_KEYS.workout_item);
   const result = await quietDbErrors('logRow', () =>
@@ -78,29 +95,31 @@ export async function logDayRow(write: RowWrite, today: string): Promise<RowResu
 }
 
 /**
- * Un-tick a row. It carries only an entry id, and an entry is not a kind `reportScopeMiss` reports,
- * so a `not_found` here is answered and not reported (plan row 12b).
+ * Un-tick a row. It carries only an entry id past the athlete, and an entry is not a kind
+ * `reportScopeMiss` reports, so a writer's `not_found` here is answered and not reported (plan row
+ * 12b). An athlete outside the household is reported by `rowScope`, before the writer.
  */
 export async function untickDayRow(input: RowUntick, today: string): Promise<RowResult> {
-  const scope = await getHouseholdScope();
+  const scope: HouseholdScope | null = await rowScope(input.profilePublicId);
   if (!scope) return NOT_FOUND;
   return quietDbErrors('untickRow', () => untickRow(db, { scope, today, input }));
 }
 
 /**
  * Change a logged row's numbers (FAM-1 12d; lane E's writer, 11c-i). Like un-tick it carries only an
- * entry id, so a `not_found` is answered and not reported. The writer checks the entry in the scope,
- * its day against `today`'s window, and the numbers in the unit the row was logged in (C28).
+ * entry id past the athlete, so a writer's `not_found` is answered and not reported. The writer
+ * checks the entry in the scope, its day against `today`'s window, and the numbers in the unit the
+ * row was logged in (C28).
  */
 export async function amendDayRow(input: RowAmend, today: string): Promise<RowResult> {
-  const scope = await getHouseholdScope();
+  const scope: HouseholdScope | null = await rowScope(input.profilePublicId);
   if (!scope) return NOT_FOUND;
   return quietDbErrors('amendRow', () => amendRow(db, { scope, today, input }));
 }
 
-/** Re-tick a row un-ticked in this page visit. Reported as un-tick is: not at all. */
+/** Re-tick a row un-ticked in this page visit. A writer's `not_found` is reported as un-tick's is. */
 export async function retickDayRow(input: RowRetick, today: string): Promise<RowResult> {
-  const scope = await getHouseholdScope();
+  const scope: HouseholdScope | null = await rowScope(input.profilePublicId);
   if (!scope) return NOT_FOUND;
   return quietDbErrors('retickRow', () => retickRow(db, { scope, today, input }));
 }
