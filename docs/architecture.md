@@ -569,7 +569,7 @@ flowchart LR
   A["Log action<br/>(maybe offline)"] --> B[("IndexedDB outbox<br/>append, per-event UUIDv7")]
   B --> C{"Online?"}
   C -- no --> B
-  C -- yes --> D["POST /api/sync<br/>batch = whole session graph"]
+  C -- yes --> D["POST /api/sync<br/>batch, per-item results"]
   D --> E["DAL: authz + zod"]
   E --> F[("Neon: upsert ON CONFLICT client_id<br/>LWW = client-supplied timestamp — v1.5 TARGET, not today")]
   F --> G["per-item results"]
