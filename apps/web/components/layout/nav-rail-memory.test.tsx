@@ -193,6 +193,14 @@ describe('focus: the landed rail takes it back after a keyboard switch, and only
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'elsewhere' }));
   });
 
+  it('focus already on another rail link is never moved when a writer mounts', async () => {
+    // Only the `activeElement !== body` guard protects this: the flag IS set (focus is in the rail).
+    render(page(ATHLETES[0]));
+    linkFor(ATHLETES[1]).focus();
+    render(<RememberRail athletes={ATHLETES} />);
+    expect(document.activeElement).toBe(linkFor(ATHLETES[1]));
+  });
+
   it('focus that moved out of the rail before the page went is not pulled back', async () => {
     // An input in the page itself: its `focusin` clears the flag, then the page (and it) goes.
     await leaveFromRail(
