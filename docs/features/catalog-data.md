@@ -44,6 +44,7 @@ it is approved, one batch PR at a time.
 | 13    | Bodyweight skills: handstands, levers, planche, L-sit, muscle-ups, rolls             | 24      |
 | 14    | Gap-fill: movements the family batches left out                                      | 22      |
 | 15    | Program additions: splits and active flexibility, stance holds, grip, core steps     | 39      |
+| 16    | Correction: "BSS" alias on Bulgarian split squat, 1 edit of a shipped entry          | 0 new   |
 
 ## How a batch arrives
 

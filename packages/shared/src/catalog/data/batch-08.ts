@@ -416,7 +416,7 @@ export const CATALOG_BATCH_08: readonly CatalogMovement[] = [
   {
     slug: 'bulgarian_split_squat',
     name: 'Bulgarian split squat',
-    aliases: ['Rear-foot-elevated split squat'],
+    aliases: ['Rear-foot-elevated split squat', 'BSS'],
     modality: 'strength',
     pattern: 'lunge',
     trackingType: 'reps',
