@@ -141,7 +141,8 @@ const SCOPE_RESOLVERS = ['getHouseholdScope', 'rowScope'] as const;
  * One more spelling of "resolves one itself": a resolver as the FIRST element of an awaited
  * `Promise.all([…])` (PERF-3 2b: a ✓ reads its scope and the activity type together, as
  * `const [scope, …] = await Promise.all([rowScope(id), …])`). Only the first position, so the scope
- * is the destructured first value; a resolver later in the array is not recognised.
+ * is the destructured first value; a resolver later in the array is not recognised. Like the plain
+ * `await <resolver>(` form, it does not check that the value is then used (a text-scan limit).
  */
 const RESOLVER_CALL = `(?:${SCOPE_RESOLVERS.join('|')})\\(`;
 const CARRIES_SCOPE = new RegExp(
