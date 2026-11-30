@@ -1,7 +1,12 @@
 import { localWeekday, ROW_REFUSAL, type DayPlan, type RowRefusal } from '@mat-plan/shared';
 
 import { BUILDER_COPY, weekdayName } from '@/components/program-builder/builder-text';
-import { NOT_SAVED_RELOAD, UNDO_LABEL, VALUE_JOINER } from '@/lib/constants';
+import {
+  ATHLETE_SWITCHER_LABEL,
+  NOT_SAVED_RELOAD,
+  UNDO_LABEL,
+  VALUE_JOINER,
+} from '@/lib/constants';
 import { onDayText } from '@/lib/date';
 import { formatList, plural } from '@/lib/i18n/plural';
 
@@ -190,7 +195,7 @@ export const PROGRAM_COPY = {
    */
   orderOpenFailed: 'Couldn’t open. Try again.',
   done: DAY_COPY.done,
-  switcher: 'Switch athlete',
+  switcher: ATHLETE_SWITCHER_LABEL,
   /**
    * No CURRENT program (`never`): "yet" was false for an athlete taken off their last program, and
    * no fourth state is added for one word (D46; maintainer, 2026-11-19). The key keeps its name.

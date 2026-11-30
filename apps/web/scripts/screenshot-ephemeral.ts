@@ -33,6 +33,7 @@ import { eq, isNull, sql } from 'drizzle-orm';
 
 import {
   AMEND_COPY,
+  ATHLETE_SWITCHER_LABEL,
   APP_HOME_PATH,
   ATHLETE_FORM_COPY,
   BODYWEIGHT_COPY,
@@ -332,6 +333,10 @@ const STATES = {
   // A switch between athletes from the nav rail, held mid-load: the rail drawn from tab memory
   // (td-nav-rail-memory). Below `lg` there is no rail, so the page is captured as it is.
   'rail-switch-held': null,
+  // The same switch from the athlete switcher below `lg`, held mid-load: the skeleton's switcher row
+  // drawn from tab memory (td-skeleton-switcher). From `lg` the switcher is hidden, so the page is
+  // captured as it is.
+  'switcher-switch-held': null,
   'practice-save-gap': null,
   'day-nav-bound-focus': null,
   // V1-24 3b-page — a logged practice: the Life row with its minutes, after a real tap. Interaction-only.
@@ -753,6 +758,23 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
         el?.getAttribute('aria-pressed') === 'false' && el.getAttribute('aria-busy') === 'true',
       await last.elementHandle(),
     );
+  },
+  'switcher-switch-held': async (page) => {
+    const switcher = page.locator(`nav[aria-label="${ATHLETE_SWITCHER_LABEL}"]`);
+    if (!(await switcher.isVisible())) return;
+    const target = switcher.locator('a:not([aria-current])').first();
+    const href = (await target.getAttribute('href'))!;
+    // Held, never answered: the navigation's own RSC request (not a prefetch), so the fallback stays.
+    await page.route('**/*', (route) => {
+      const req = route.request();
+      const h = req.headers();
+      return new URL(req.url()).pathname === href && h['rsc'] && !h['next-router-prefetch']
+        ? undefined
+        : route.continue();
+    });
+    await target.click();
+    await page.locator('main[aria-busy="true"]').waitFor();
+    await switcher.locator(`a[aria-current="page"][href="${href}"]`).waitFor();
   },
   'rail-switch-held': async (page) => {
     const rail = page.locator(`nav[aria-label="${NAV_RAIL_COPY.label}"]`);
