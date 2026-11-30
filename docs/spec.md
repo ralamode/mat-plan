@@ -213,7 +213,7 @@ are split from events. "Feed a new routine" = write _definition rows_, not code.
 
 Local-first: installable PWA. Every log writes to an IndexedDB (Dexie) **append-outbox** with a
 per-event UUID (server unique-constraint = idempotency). Reads render from TanStack Query cache +
-outbox. Background flush sends the whole session graph atomically to `POST /api/sync`; server rows
+outbox. Background flush sends batches to `POST /api/sync`, answered per item ([ADR 0010](./decisions/0010-api-transports.md)); server rows
 are **mutable, last-writer-wins** (comparing the client timestamp). Designed for: IndexedDB eviction
 (treat the outbox as a buffer, `navigator.storage.persist()`, unsynced badge), service-worker
 stale-cache (skipWaiting + update prompt + payload version check), multi-device semantic dupes

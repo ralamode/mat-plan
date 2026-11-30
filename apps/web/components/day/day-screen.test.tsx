@@ -35,6 +35,7 @@ import {
   lb,
   press,
   status,
+  taps,
   tick,
   makeMount,
   workout,
@@ -122,7 +123,7 @@ describe('a single row: ✓, un-tick and re-tick', () => {
     expect(status()).toBe(DAY_COPY.announce.logged('Splits stretch'));
   });
 
-  it('the ✓ is optimistic: ticked while the write is in flight, and a second press sends nothing', async () => {
+  it('the ✓ is optimistic: ticked while the write is in flight, and a double tap sends nothing more', async () => {
     const gate = held();
     const control = mount(todayTwoPrograms, {
       wrap: (a) => ({ logRow: (input) => gate.after(() => a.logRow(input)) }),
@@ -130,13 +131,16 @@ describe('a single row: ✓, un-tick and re-tick', () => {
     const splits = card('Morning habits', 'Splits stretch');
     await press(tick(splits));
     expect(tick(splits).getAttribute('aria-pressed')).toBe('true');
-    expect(tick(splits).getAttribute('aria-disabled')).toBe('true');
+    // PERF-3 PR 3 (U4): never dimmed during a ✓, since a tap then is kept (`kept-tap.test.tsx`).
+    expect(tick(splits).getAttribute('aria-disabled')).toBeNull();
     expect(within(splits).getAllByText('5 min')).toHaveLength(2);
-    await press(tick(splits));
+    // A second press 100 ms after is a double tap (within `TICK_DOUBLE_TAP_MS`): ignored, not kept.
+    await press(tick(splits), taps.after(100));
+    expect(tick(splits).getAttribute('aria-pressed')).toBe('true');
+    await gate.resolve();
     expect(control.actions.logRow).toHaveBeenCalledTimes(1);
     expect(control.actions.untickRow).not.toHaveBeenCalled();
-    await gate.resolve();
-    expect(tick(splits).getAttribute('aria-disabled')).toBeNull();
+    expect(tick(splits).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('a ✓ after midnight pins the day in the URL BEFORE it is sent, and a closed_day reload pins too (12c)', async () => {

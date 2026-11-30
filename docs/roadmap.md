@@ -94,7 +94,7 @@ Each is the item that would start if that pillar got the next session.
 | Authoring & Scheduling | `FAM-1` step 16 — the week of use and its findings note. Beta 1's plan waits on it (maintainer, 2026-11-20).                                  |
 | Insight                | `V1-16` (Beta 1).                                                                                                                             |
 | Platform               | The `OSS-1` ref scan · `PRIV-3` 2b → 3 → 3b · a plan for `OPS-3` · `LEGACY-1` ✅ (closed) · `DX-5(a)` (repo-admin) · `SEC-5b` · `PERF-1` (a). |
-| Product & Spec         | Beta 1's plan, after Beta 0's sign-off.                                                                                                       |
+| Product & Spec         | Beta 1 gate 1: [spec](./specs/beta-1-g1-first-invited-family.md), signed off 2026-11-30.                                                      |
 
 ⚠️ **This table is the membership test, and it has already failed once.** `AI-1`, `PRIV-1` and `DX-1`
 sat in `plan.md` for weeks while belonging to **no** pillar — so this file claimed to be the

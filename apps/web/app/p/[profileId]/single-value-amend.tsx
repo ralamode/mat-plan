@@ -56,9 +56,23 @@ const NOT_SUBMITTED: AmendOutcome = { ok: true };
  *
  * ## Escape cancels, from anywhere in the editor, but never mid-save
  *
- * The form catches it, so it works from the field and from either button. While a save is in flight
- * it does nothing: the write would still land behind a closed editor (the ✕ hides for the same
- * reason).
+ * The form catches it, so it works from the field and from either button. While a save is in flight,
+ * or held (below), it does nothing: the write would still land behind a closed editor (the ✕ hides
+ * for the same reason).
+ *
+ * ## A Save holds the editor until the saved value shows
+ *
+ * The number on the row is server-rendered; this editor owns only Change's name. So a successful
+ * Save keeps the editor open in its saving look (`holding`: the field read-only, the ✓ busy) until
+ * `logged.value` changes, then closes onto a Change that names the new value. Closing at once left
+ * Change naming the OLD value for the seconds the revalidated tree takes on a slow phone, and
+ * reopening there seeded the old number, whose re-save was refused as stale (tech debt rows 85/86).
+ * - **A Save of the value already stored closes at once** (Change, then ✓ with nothing edited, or
+ *   `84,5` against 84.5): the prop will not change, so a hold would never end.
+ * - **Any prop change ends the hold**, another device's edit included.
+ * - **No timer**, like a clear's "Cleared": if the tree never arrives, the page is broken anyway.
+ * - **The field is `readOnly`, never `disabled`, while pending or held**: typing in the gap was
+ *   silently dropped when the result landed, and `disabled` would drop focus and grey the number.
  */
 export function SingleValueAmend({
   logged,
@@ -92,6 +106,13 @@ export function SingleValueAmend({
    * non-interactive "Cleared" in its place, so nothing can be typed into a row that no longer exists.
    */
   const [cleared, setCleared] = useState(false);
+  /**
+   * A Save that landed, waiting for the saved value to arrive (the docblock's "holds"): the value the
+   * row held WHEN the save was sent, or `null`. Compared on every render, never only on a prop
+   * change: a Server Action's response can render the refreshed tree before its result resolves,
+   * and a hold that waited for a change it had already seen would never end.
+   */
+  const [holdingFrom, setHoldingFrom] = useState<number | null>(null);
   const [state, formAction, pending] = useActionState(
     async (_prev: AmendOutcome, formData: FormData): Promise<AmendOutcome> => {
       const result = await submit(formData);
@@ -104,7 +125,11 @@ export function SingleValueAmend({
           setCleared(true);
           live.report({ message: copy.announcedCleared(shown), tone: 'status', focus: [] });
         } else {
-          setEditing(false);
+          // Hold until the saved value arrives, unless it is already the stored one (the docblock).
+          const saved = parse(String(submitted));
+          // `logged.value` here is the row's value when the save was sent (this closure's render).
+          if (saved === null || saved === logged.value) setEditing(false);
+          else setHoldingFrom(logged.value);
           live.report({
             message: copy.announcedChanged(
               formatValueUnit(parse(String(submitted)) ?? logged.value, logged.unit),
@@ -157,6 +182,16 @@ export function SingleValueAmend({
     setSeenProp(logged.value);
     setValue(String(logged.value));
   }
+  // The row no longer holds what it held when the save was sent: the saved value (or another
+  // device's) has arrived, before or after the result. Close onto a Change that names it; the claim
+  // made at success lands there.
+  if (holdingFrom !== null && logged.value !== holdingFrom) {
+    setHoldingFrom(null);
+    setEditing(false);
+  }
+  const holding = holdingFrom !== null;
+  /** In flight, or landed and waiting for the saved value: the field takes no typing, ✓ ✕ Escape no taps. */
+  const busy = pending || holding;
 
   // Opening SELECTS the value, once, so the first digit typed replaces it and a correction never
   // passes through an empty field (which would read Clear). In a layout effect, not `onFocus`, which
@@ -177,7 +212,7 @@ export function SingleValueAmend({
   const cancel = () => {
     // Never mid-save: the write would still land behind a closed editor, and a refusal under the
     // field would have nowhere to show. One guard for the ✕ and Escape.
-    if (pending) return;
+    if (busy) return;
     setEditing(false);
     live.dismiss();
     // The editor is about to unmount; hand focus back to the Change that opened it.
@@ -268,6 +303,7 @@ export function SingleValueAmend({
             setValue(e.target.value);
             setBlankRefused(false);
           }}
+          readOnly={busy}
           aria-invalid={valueErr ? true : undefined}
           aria-describedby={describedBy}
           className={`${INPUT_CLASS} min-w-0 flex-1`}
@@ -279,7 +315,7 @@ export function SingleValueAmend({
           confirm={{ label: saveLabel }}
           cancelLabel={copy.cancelLabel}
           onCancel={cancel}
-          pending={pending}
+          pending={busy}
         />
       </div>
 
