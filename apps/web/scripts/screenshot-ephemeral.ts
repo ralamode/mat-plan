@@ -33,6 +33,7 @@ import {
 import { eq, isNull, sql } from 'drizzle-orm';
 
 import {
+  AMEND_COPY,
   APP_HOME_PATH,
   ATHLETE_FORM_COPY,
   BODYWEIGHT_COPY,
@@ -324,6 +325,8 @@ const STATES = {
   'practice-hours': null,
   'practice-clear-armed': null,
   'practice-cleared': null,
+  // The gap after a clear, before the refreshed page arrives: "Cleared" in the editor's place (#835).
+  'practice-clear-gap': null,
   // V1-24 3b-page — a logged practice: the Life row with its minutes, after a real tap. Interaction-only.
   'practice-logged': null,
   'bodyweight-closed-empty': seedClosedDays,
@@ -814,6 +817,26 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
       await life.getByRole('button', { name: PRACTICE_COPY.clearLabel }).click();
     }
     await life.getByLabel(PRACTICE_COPY.fieldLabel, { exact: true }).waitFor();
+  },
+  // #835: a slow phone between the clear's answer and the refreshed page. The download is throttled
+  // (CDP) before the clear, so the shot lands while the new page is still streaming. Retry-safe: each
+  // width logs the practice again if an earlier width cleared it.
+  'practice-clear-gap': async (page) => {
+    const life = practiceSection(page);
+    const change = life.getByRole('button', { name: PRACTICE_CHANGE });
+    if ((await change.count()) === 0) await logPracticeOnce(page);
+    await change.click();
+    await life.getByLabel(PRACTICE_COPY.fieldLabel).fill('');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: 0,
+      downloadThroughput: 1000,
+      uploadThroughput: -1,
+    });
+    await life.getByRole('button', { name: PRACTICE_COPY.clearLabel }).click();
+    await life.getByText(AMEND_COPY.cleared, { exact: true }).waitFor({ timeout: 30_000 });
   },
   // V1-24 3b-life-b: the typed row, ready (a value waits: the ✓ fills), and an hours-shaped value
   // refused in the browser.
