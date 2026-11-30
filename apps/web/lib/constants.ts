@@ -1034,6 +1034,18 @@ export const CLOSED_DAY_NOTICE = 'Past days are locked. Today and yesterday stay
 export const SAVING_LABEL = 'Saving…';
 
 /**
+ * A day-page ✓ tapped again this soon after the tap accepted before it is a double tap and is
+ * ignored, whether or not that tap's save has landed (PERF-3 PR 3, decided 2; "Always, as
+ * decided", maintainer, 2026-11-30): a fast double tap never un-logs a set, and a deliberate
+ * un-tick inside it is the accepted cost. A tap after it is sent, or kept while a save is going.
+ * Compared on the taps' `event.timeStamp`s. Read by `use-row.ts` and by the e2e that waits it
+ * out. Not the program builder's
+ * `DOUBLE_TAP_MS` (500 ms, `use-attempt.ts`), which guards a control that moved under the thumb;
+ * this one is a toggle the maintainer set at ≈ 300 ms, so a deliberate second tap is not lost.
+ */
+export const TICK_DOUBLE_TAP_MS = 300;
+
+/**
  * AUTH-1 1c-3b — the sign-out control's copy.
  *
  * The consequence line is **disclosure at the decision point, not a confirmation dialog**. A confirm

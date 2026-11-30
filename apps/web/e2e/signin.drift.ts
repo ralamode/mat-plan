@@ -48,7 +48,11 @@ const VENDOR_LINK_EXCEPTIONS: readonly LinkTargetException[] = [
   },
 ];
 
-/** The one known violation on every page: zod's JIT probe, from OUR bundle on the target's origin. */
+/**
+ * The one known violation on every page: zod's JIT probe, from OUR bundle. ⚠️ The origin is the
+ * LOADED page's (`page.url()`, below), not the configured target: the apex redirects to `www`, so
+ * matching the target would miss our own bundle and report it as drift.
+ */
 const isZodEvalProbeFrom = (origin: string) => {
   const bundle = new RegExp(
     `^script-src(-elem)? eval @${origin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/_next/static/`,
@@ -63,11 +67,53 @@ const isZodEvalProbeFrom = (origin: string) => {
  * one-off manual check owed before the first invite (`runbooks.md` → "The sign-up consent step under
  * Clerk's protect script"). Matched EXACTLY, by directive, probe host, the five recorded ports and
  * the bootstrap script, so any other violation still fails. Printed, never silent.
+ *
+ * Two probe paths, both seen on production: `/ins_<id>/probe`, and since 2026-11-30 (run
+ * 46516664352, intermittent, from `bootstrap.js:198`) `/ins_<id>/c/<id>/probe`. The host stays
+ * anchored to `*.client.protect.clerk.com`; `PROTECT_PROBE_SELF_CHECKS` below pins both shapes and
+ * the hosts that must NOT match.
  */
 const isKnownProtectProbe = (v: string) =>
-  /^connect-src https:\/\/[a-z0-9-]+\.client\.protect\.clerk\.com(:(8443|18443|2082|992))?\/ins_[A-Za-z0-9]+\/probe @https:\/\/cdn\.protect\.clerk\.com\/ins_[A-Za-z0-9]+\/c\/[a-z0-9-]+\/bootstrap\.js:\d+ /.test(
+  /^connect-src https:\/\/[a-z0-9-]+\.client\.protect\.clerk\.com(:(8443|18443|2082|992))?\/ins_[A-Za-z0-9]+(\/c\/[a-z0-9-]+)?\/probe @https:\/\/cdn\.protect\.clerk\.com\/ins_[A-Za-z0-9]+\/c\/[a-z0-9-]+\/bootstrap\.js:\d+ /.test(
     v,
   );
+
+/** Planted lines: what the filter must accept, and what it must still report as drift. */
+const PROBE = 'https://1-ab12-cd34-p.client.protect.clerk.com';
+const BOOT = '@https://cdn.protect.clerk.com/ins_3Abc/c/1-ab12-cd34/bootstrap.js:198 ';
+const PROTECT_PROBE_SELF_CHECKS: readonly { line: string; known: boolean; why: string }[] = [
+  { line: `connect-src ${PROBE}/ins_3Abc/probe ${BOOT}`, known: true, why: 'the first shape' },
+  {
+    line: `connect-src ${PROBE}/ins_3Abc/c/1-ab12-cd34/probe ${BOOT}`,
+    known: true,
+    why: 'the /c/<id>/ shape (2026-11-30)',
+  },
+  {
+    line: `connect-src ${PROBE}:8443/ins_3Abc/c/1-ab12-cd34/probe ${BOOT}`,
+    known: true,
+    why: 'a recorded port',
+  },
+  {
+    line: `connect-src https://evil.example/ins_3Abc/c/1-ab12-cd34/probe ${BOOT}`,
+    known: false,
+    why: 'a foreign host',
+  },
+  {
+    line: `connect-src https://x.client.protect.clerk.com.evil.example/ins_3Abc/c/1-ab12-cd34/probe ${BOOT}`,
+    known: false,
+    why: 'the Clerk host as a prefix of a foreign one',
+  },
+  {
+    line: `connect-src ${PROBE}/ins_3Abc/c/1-ab12-cd34/other ${BOOT}`,
+    known: false,
+    why: 'a path that is not the probe',
+  },
+  {
+    line: `script-src ${PROBE}/ins_3Abc/c/1-ab12-cd34/probe ${BOOT}`,
+    known: false,
+    why: 'another directive',
+  },
+];
 
 const googleButton = (page: Page) => page.getByRole('button', { name: /google/i });
 
@@ -158,6 +204,13 @@ test('the lit card renders, keeps its styles, and meets the a11y bar under the p
   await expectLinkTargets(page.getByRole('main'), 'sign-in drift', EXPECTED_LINKS, {
     exceptions: VENDOR_LINK_EXCEPTIONS,
   });
+});
+
+test('the protect-probe filter accepts only the recorded shapes', () => {
+  // No page: this pins the filter itself, so widening it can never quietly swallow a foreign host.
+  for (const { line, known, why } of PROTECT_PROBE_SELF_CHECKS) {
+    expect.soft(isKnownProtectProbe(line), why).toBe(known);
+  }
 });
 
 test('the lit card passes the axe A/AA scan', async ({ page }) => {

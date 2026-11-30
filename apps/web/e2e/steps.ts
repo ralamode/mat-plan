@@ -35,6 +35,7 @@ import {
   PRACTICE_COPY,
   SETTINGS_COPY,
   SETTINGS_PATH,
+  TICK_DOUBLE_TAP_MS,
 } from '../lib/constants';
 import { localDayIso } from '../lib/date';
 import { formatValueUnit } from '../lib/entries/format-value-unit';
@@ -276,10 +277,16 @@ export const programRowCard = (page: Page, workout: string, item: string) =>
 export const programRowTick = (page: Page, workout: string, item: string) =>
   programRowCard(page, workout, item).getByRole('button', { name: DAY_COPY.logLabel(item) });
 
-/** A ✓ has settled: pressed or not, and no longer saving. */
+/**
+ * A ✓ has settled: pressed or not, and no longer saving. It then waits out the double-tap window
+ * (`TICK_DOUBLE_TAP_MS`, PERF-3 PR 3): a ✓ ignores a tap that soon after the one before it even
+ * once its save has landed, and a local save can land inside it, so the next tap on this ✓ would
+ * otherwise be dropped as a double tap.
+ */
 export async function settled(button: Locator, pressed: boolean) {
   await expect(button).toHaveAttribute('aria-pressed', String(pressed));
   await expect(button).not.toHaveAttribute('aria-busy', 'true');
+  await button.page().waitForTimeout(TICK_DOUBLE_TAP_MS);
 }
 
 /** Text for a `RegExp`, with its special characters escaped (a name can hold `(`, `+`, `.`). */

@@ -8,6 +8,7 @@ import {
   athleteRoutinePath,
   BODYWEIGHT_COPY,
   CLOSED_DAY_NOTICE,
+  TICK_DOUBLE_TAP_MS,
   LIFE_COPY,
   LOOK_AHEAD_DAYS,
   MIN_TAP_TARGET_PX,
@@ -161,6 +162,49 @@ test.describe('Morning habits rows', () => {
     await page.waitForURL((u) => u.pathname === SEED_PROFILE_2_ROUTE);
     await page.goto(routeFor(logDay()));
     await expect(tick(page, ROWS.check)).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('a tap during an un-tick’s save is kept, sent when it lands, and stored after a reload', async ({
+    page,
+  }) => {
+    // PERF-3 PR 3: the un-tick's POST is held in the browser, so the second tap lands mid-save.
+    await page.goto(routeFor(logDay()));
+    const row = tick(page, ROWS.check);
+    if ((await row.getAttribute('aria-pressed')) !== 'true') {
+      await row.click();
+      await settled(row, true);
+    }
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const posts: string[] = [];
+    await page.route('**/*', async (route) => {
+      const request = route.request();
+      if (request.method() !== 'POST' || !request.headers()['next-action']) {
+        return route.continue();
+      }
+      posts.push(request.url());
+      await gate;
+      return route.continue();
+    });
+    await row.click();
+    await expect(row).toHaveAttribute('aria-pressed', 'false');
+    await expect(row).toHaveAttribute('aria-busy', 'true');
+    // Past the double-tap guard, so this is a second tap, not a double tap.
+    await page.waitForTimeout(TICK_DOUBLE_TAP_MS + 100);
+    await row.click();
+    // The ✓ follows the tap at once, still saving; nothing more is sent while the un-tick is held.
+    await expect(row).toHaveAttribute('aria-pressed', 'true');
+    await expect(row).toHaveAttribute('aria-busy', 'true');
+    expect(posts).toHaveLength(1);
+    release();
+    await settled(row, true);
+    expect(posts, 'the un-tick, then the kept ✓').toHaveLength(2);
+    await page.unroute('**/*');
+    await page.reload();
+    await expect(tick(page, ROWS.check), 'the kept ✓ was stored').toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 });
 

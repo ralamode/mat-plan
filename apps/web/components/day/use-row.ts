@@ -13,7 +13,9 @@ import {
   type RowValues,
   type Unit,
 } from '@mat-plan/shared';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+
+import { TICK_DOUBLE_TAP_MS } from '@/lib/constants';
 
 import { useDay } from './day-context';
 import { DAY_COPY, refusalCopy, TYPED_PROBLEM_COPY } from './day-copy';
@@ -51,6 +53,13 @@ import {
  *
  * **A rejected promise is a `retry`.** The contract's actions never throw for a refusal, but a
  * dropped connection rejects, and a row left ticked by it would claim a save that never happened.
+ *
+ * **A tap during a ✓ or un-tick is kept** (PERF-3 PR 3; day-page.md invariant 22): one slot per
+ * row, in this hook's state, the last tap winning and a tap that undoes it clearing it. It is sent
+ * from an effect once the save lands, through `send`, so it reads the row as it is then (a ✓ that
+ * re-ticks only when nothing new was typed, invariant 11), never from the settling closure. Until
+ * the row is quiet it shows the last tap, holds the dashed ✓ and shows its numbers as text, so no
+ * field comes and goes under a thumb and nothing can be typed while a write may still overwrite it.
  */
 
 type Logged = { entryPublicId: string; values: RowValues };
@@ -150,7 +159,16 @@ export function rowIsIn(workoutKey: string, rowKey: string): boolean {
  */
 export type ShownReport = (set: number, shown: boolean | undefined) => void;
 
-type Pending = { write: 'tick'; shown: RowValues } | { write: 'untick' } | { write: 'amend' };
+/** A write in flight. An un-tick keeps the numbers it removes, shown as text until the row is quiet. */
+type Pending =
+  { write: 'tick'; shown: RowValues } | { write: 'untick'; values: RowValues } | { write: 'amend' };
+
+/**
+ * A tap kept while a ✓ or un-tick saves (PERF-3 PR 3): what the person asked the row to show, not
+ * a toggle, so a row that already shows it when the save lands (another phone's ✓ of the same set)
+ * sends nothing, and never hides that phone's entry. A refused save drops it (`fail`).
+ */
+type KeptTap = { want: 'logged' | 'unlogged' };
 
 export function useRow(
   workout: DayWorkout,
@@ -177,6 +195,29 @@ export function useRow(
   const [pending, setPending] = useState<Pending | null>(null);
   const [override, setOverride] = useState<Override | null>(null);
   const [attempt, setAttempt] = useState<{ clientId: string; values: RowValues } | null>(null);
+  /**
+   * The tap kept during a ✓ or un-tick (PERF-3 PR 3). This row's only, never Clear's or a notice's.
+   * The state is read by what the row shows and by `busy` (which `amend` and `press` check). The
+   * SLOT is read as it is now, through `keptNow` (its mirror, written only by `keep`), because a tap
+   * can land after a write starts or lands and before the next render: by `press` (a tap clears it
+   * or keeps one), the effect that hands it to `send`, and `fail`, in the settling closure. What a
+   * tap TOGGLES is what is on screen: the committed render's `logged` (#845, F1). `send(kept)`
+   * compares `want` with what is stored, which decides WHETHER a write is sent, never its numbers
+   * (`send` reads those from the row). `fail` drops it with `keep(null)` in the batch that shows the
+   * refusal: a tap kept behind a write asks for what that write's refusal leaves the row showing,
+   * so it must not stay kept, or the row would look busy under its refusal and the kept tap would
+   * reach the effect (#845, F2).
+   */
+  const [keptTap, setKeptTap] = useState<KeptTap | null>(null);
+  const keptNow = useRef<KeptTap | null>(null);
+  function keep(next: KeptTap | null) {
+    keptNow.current = next;
+    setKeptTap(next);
+  }
+  /** What a write that landed says, held until the row is quiet: one sentence per quiet row. */
+  const [toSay, setToSay] = useState<{ text: string } | null>(null);
+  /** When the last tap was accepted (its `event.timeStamp`): a double tap is ignored (decided 2). */
+  const lastTap = useRef(Number.NEGATIVE_INFINITY);
 
   const fromPlan = row.logged;
   // When the page's data changes this row (a reload, another phone), an old message no longer
@@ -239,15 +280,33 @@ export function useRow(
     : override?.kind === 'logged' || override?.kind === 'amended'
       ? override
       : fromPlan;
-  const logged: RowValues | null =
+  /** A tap is kept, to be sent (or let go, if the row already shows it) once the save lands. */
+  const tapKept = keptTap !== null;
+  /** Not quiet: a write in flight, or a tap kept behind one. */
+  const busy = pending !== null || tapKept;
+  /** What the row holds through a ✓ or un-tick and the tap kept behind it. */
+  const through: RowValues | null =
+    pending?.write === 'tick'
+      ? pending.shown
+      : pending?.write === 'untick'
+        ? pending.values
+        : (settled?.values ?? unticked?.values ?? null);
+  /** What the row shows once the write in flight lands (or now, when none is). */
+  const saved: RowValues | null =
     pending?.write === 'tick'
       ? pending.shown
       : pending?.write === 'untick'
         ? null
         : (settled?.values ?? null);
-  /** The entry a Change edits: only once it is stored, so never during a ✓ or an un-tick. */
+  /** Shown logged or not as the last tap left it. */
+  const logged: RowValues | null = keptTap
+    ? keptTap.want === 'logged'
+      ? (saved ?? through)
+      : null
+    : saved;
+  /** The entry a Change edits: only once stored, so never during a ✓, an un-tick or a kept tap. */
   const entry: Logged | null =
-    pending?.write === 'tick' || pending?.write === 'untick' ? null : settled;
+    pending?.write === 'tick' || pending?.write === 'untick' || tapKept ? null : settled;
 
   /**
    * PERF-3: what this row shows (logged or not), told to its set table (`onShown`, 1a: the card's
@@ -302,6 +361,8 @@ export function useRow(
    */
   function start(next: Pending & { write: 'tick' | 'untick' }) {
     setPending(next);
+    // A write a kept tap follows says nothing: this write's own answer will (one sentence when quiet).
+    setToSay(null);
     setRowPending(rowKey, next.write);
     reportShown(next.write === 'tick');
   }
@@ -334,7 +395,10 @@ export function useRow(
   // A write in flight warns before the page is left (FAM-1 12c, maintainer 2026-11-17): Server
   // Actions are sent one at a time, so ✓s tapped in a burst wait their turn and would be lost.
   // A ✓ or un-tick also holds its workout's "Done ✓" (PERF-3 1b); `start` reports it in the tap's
-  // batch, and this effect is what clears it.
+  // batch, and this effect is what clears it. A kept tap counts too (PERF-3 PR 3) with nothing
+  // added here: when a save lands with a tap kept, this effect's cleanup and the kept tap's `start`
+  // run in one flush of effects, so the day never sees the row out of flight between them
+  // (`kept-tap.test.tsx`: "Done ✓" and the leave warning hold until the row is quiet).
   const inFlight = pending?.write ?? null;
   useEffect(() => {
     if (!inFlight) return;
@@ -352,6 +416,8 @@ export function useRow(
 
   function showError(next: RowError) {
     setError(next);
+    // The refusal is what is said; a landed write's sentence waiting for the row to go quiet is not.
+    setToSay(null);
     day.announce(DAY_COPY.announce.failed(rowName(item, row), next.message));
   }
 
@@ -362,7 +428,7 @@ export function useRow(
   async function amend(values: RowValues): Promise<RowResult> {
     const target = entry;
     const write = day.actions.amendRow;
-    if (!target || !write || pending) return RETRY;
+    if (!target || !write || busy) return RETRY;
     setPending({ write: 'amend' });
     const result = await settle(() =>
       write({ profilePublicId: day.profilePublicId, entryPublicId: target.entryPublicId, values }),
@@ -406,20 +472,45 @@ export function useRow(
     // (`SetRow` reports that from a layout effect too): reported here, it would tint the card for
     // one commit with the message on screen (day-page.md invariant 26).
     if (write === 'tick') reportShown(false);
+    // A tap kept behind a refused save is dropped, never sent (PERF-3 PR 3, U5, review P1-1 and
+    // P2-1). The row then shows what that tap asked for, so it does not count as "not saved" and
+    // does not ask to try again, which would log what the person had just undone; a save whose
+    // answer was lost says it could not be confirmed and offers Reload. The page is never reloaded
+    // for them: offline, a refresh becomes a browser navigation and loses every row's typing.
+    const dropped = keptNow.current !== null;
+    keep(null);
     if (reason === ROW_REFUSAL.closed_day) return closeDay();
-    const copy = refusalCopy(reason, write);
-    showError({
-      message: copy.message,
-      reload: copy.reload,
-      counts: write === 'tick',
-      invalid: false,
-    });
+    const shown = refusalShown(reason, write, dropped);
+    refused.current = { reason, write, shown };
+    showError(shown);
   }
 
+  /**
+   * A refusal as the row shows it. `dropped`: a tap was kept behind the refused write, so the row
+   * already shows what the person last asked for; it does not count as "not saved", never says
+   * "try again", says "Couldn't confirm this saved." when the answer was lost, and offers Reload
+   * (day-page.md invariant 22). One rule for `fail` and for a tap that lands after the refusal's
+   * answer but before its render (`send`).
+   */
+  function refusalShown(reason: RowRefusal, write: RowWriteKind, dropped: boolean): RowError {
+    const copy = refusalCopy(reason, write);
+    const unconfirmed =
+      dropped && (reason === ROW_REFUSAL.retry || reason === ROW_REFUSAL.own_hidden);
+    return {
+      message: unconfirmed ? DAY_COPY.notConfirmed : copy.message,
+      reload: dropped || copy.reload,
+      counts: !dropped && write === 'tick',
+      invalid: false,
+    };
+  }
+  /** The last refusal `fail` showed, so a tap landing just after it can recast it (`send`). */
+  const refused = useRef<{ reason: RowRefusal; write: RowWriteKind; shown: RowError } | null>(null);
+
+  /** Said by the effect below once the row is quiet: a write a kept tap follows says nothing. */
   function succeed(next: Override, message: string) {
     setOverride(next);
     setError(null);
-    day.announce(message);
+    setToSay({ text: message });
   }
 
   /** What a ✓ or re-tick stored, held until the page's data shows it. */
@@ -485,7 +576,7 @@ export function useRow(
   }
 
   async function untick(entry: Logged) {
-    start({ write: 'untick' });
+    start({ write: 'untick', values: entry.values });
     const result = await settle(() =>
       day.actions.untickRow({
         profilePublicId: day.profilePublicId,
@@ -519,7 +610,9 @@ export function useRow(
    * H9 (12d-ii): the load this visit un-ticked, when it was logged in another unit than the item's
    * now ("25 lb"). Such a load is never filled from the prescription: it must be typed again.
    */
-  const retypeFrom = !logged && unticked ? otherUnitLoad(item, unticked.values) : null;
+  // What is stored, not what is shown: a kept ✓ shows the row logged before its write is sent, and
+  // the H9 guard must still hold for that write (review P2-2).
+  const retypeFrom = !saved && unticked ? otherUnitLoad(item, unticked.values) : null;
   /**
    * 12d-iii (D44): the row holds a quantity logged in another unit than the item's now, logged or
    * un-ticked this visit, so its line can say why the load is text (`OtherUnitLine`). Kept while an
@@ -531,9 +624,7 @@ export function useRow(
    * asked for (plan U1.2): typing a kg load is left to whoever knows it, and H9 guards the field.
    * Hidden while H9's refused ✓ shows (`otherUnit` on the error): that message names both units.
    */
-  const held =
-    logged ??
-    (unticked ? unticked.values : pending?.write === 'untick' ? (settled?.values ?? null) : null);
+  const held = logged ?? (busy ? through : (unticked?.values ?? null));
   const heldUnit = held ? otherUnitOf(item, held) : null;
   const heldQuantity = held && heldUnit ? slotQuantity(item, held.quantities) : undefined;
   /** What the row held, in words ("27.5 pounds"): the line's, and a refused ✓'s (H9). */
@@ -553,15 +644,94 @@ export function useRow(
         }
       : null;
 
-  async function press() {
-    if (pending || !canWrite) return;
+  /**
+   * A tap on the ✓ (or Enter in the row's last field). A tap within `TICK_DOUBLE_TAP_MS` of the one
+   * accepted before it is a double tap and is ignored, whether or not that one's save has landed,
+   * so a fast double tap never un-logs a set (decided 2; "Always, as decided", maintainer,
+   * 2026-11-30). While the row is quiet a tap is sent at once. During a ✓ or un-tick it is kept
+   * (PERF-3 PR 3): one slot, so a second tap that undoes it clears it. During a Change's save it is
+   * dropped, keyboard included. `at` is the tap's own `event.timeStamp` (a stamp from before the
+   * last accepted one, which a browser never sends, is never a double tap).
+   */
+  async function press(at: number) {
+    if (!canWrite) return;
+    if (pending?.write === 'amend') return;
+    const since = at - lastTap.current;
+    if (since >= 0 && since < TICK_DOUBLE_TAP_MS) return;
+    lastTap.current = at;
+    if (busy) {
+      // 🔴 The last tap wins. The SLOT is read as it is now (`keptNow`): after the effect has sent
+      // a kept tap and before the next render, the closure still shows that tap kept, and a tap
+      // then must keep a new one behind the write in flight, not clear one that is gone (#845,
+      // P-e). What the tap TOGGLES is what is on screen, this committed render's `logged`: never
+      // `report`, which `fail` moves before the commit, so a tap on a ✓ still shown ticked after
+      // its save was refused would ask for it logged and send it again (#845, F1).
+      const shownNow = logged !== null;
+      keep(keptNow.current ? null : { want: shownNow ? 'unlogged' : 'logged' });
+      // Every tap flips the ✓ at once: the card and the count in the same batch (day-page.md 26).
+      reportShown(!shownNow);
+      return;
+    }
+    return send();
+  }
+
+  const sendKeptTap = useEffectEvent((kept: KeptTap) => send(kept));
+  const say = useEffectEvent((text: string) => day.announce(text));
+  /** The last sentence said, so each is said once. */
+  const said = useRef<{ text: string } | null>(null);
+  // A write a kept tap follows says nothing: the next write's `start` drops its sentence. When the
+  // kept tap sends nothing, the sentence is still said once the row is quiet.
+  useEffect(() => {
+    if (pending) return;
+    if (keptTap) {
+      // 🔴 The kept tap as it is NOW (`keptNow`), not as this render committed it: a tap that
+      // cancels it can land between the save's commit and this effect, and the cancelled tap,
+      // a re-tick of the old load among them, must not be sent (#845 review, RACE2).
+      if (keptNow.current) void sendKeptTap(keptNow.current);
+      return;
+    }
+    if (toSay === null || said.current === toSay) return;
+    said.current = toSay;
+    say(toSay.text);
+  }, [pending, keptTap, toSay]);
+
+  /**
+   * The write a tap makes, read from the row as it is now. It takes the kept tap's slot, if any, in
+   * the same batch as the write it starts (or the refusal it shows), so the slot is never sent twice.
+   *
+   * `kept`: the tap kept behind a save that has landed, sent from the effect above and so from this
+   * render's state, never from the settling closure, so a ✓ after an un-tick re-ticks only when the
+   * row still holds what the un-tick left (invariant 11). A row that already shows what it asked for
+   * (another phone wrote it, review P1-2) sends nothing and says what it shows.
+   */
+  async function send(kept?: KeptTap) {
+    keep(null);
+    if (kept && (saved !== null) === (kept.want === 'logged')) {
+      // A tap that landed after a refusal's answer and before its render (#845, P1-1): `fail` could
+      // not see it, so the row shows a plain failure for a state the person has just asked for.
+      // It is recast as a dropped tap's refusal, with no new sentence (the refusal's was said).
+      const last = refused.current;
+      if (error !== null && last !== null && error === last.shown) {
+        setError(refusalShown(last.reason, last.write, true));
+        return;
+      }
+      // Otherwise what the row shows now, said once: never over another message the row shows,
+      // and never on a day that has locked (`closed_day` already said what happened, P2-1).
+      if (!error && canWrite) {
+        setToSay({
+          text: (saved ? DAY_COPY.announce.logged : DAY_COPY.announce.unticked)(rowName(item, row)),
+        });
+      }
+      return;
+    }
+    if (!canWrite) return;
     if (settled) return untick(settled);
 
     if (unticked?.hiddenAt) {
       // Re-tick when nothing new was typed: no field (a Check, a removed prescription), the field
       // untouched since the un-tick, or the same number typed again in the same unit.
-      const kept = textOf(item, unticked.values);
-      const untouched = !hasField || sameText(text, kept);
+      const left = textOf(item, unticked.values);
+      const untouched = !hasField || sameText(text, left);
       const read = hasField ? readTyped(item, text) : null;
       const same = read?.ok && !read.empty && sameValues(read.values, unticked.values);
       if (untouched || same) return retick(unticked, unticked.hiddenAt);
@@ -599,9 +769,15 @@ export function useRow(
     otherUnit,
     error: shownError,
     logged,
-    /** An un-ticked row with no field (a Check, a removed prescription) still shows what it held. */
-    kept: !hasField && !logged && unticked ? unticked.values : null,
-    pending: pending !== null,
+    /**
+     * Shown as muted text, not logged: an un-ticked row with no field (a Check, a removed
+     * prescription), and any row not yet quiet (PERF-3 PR 3), so its field comes back once, filled.
+     */
+    kept: logged ? null : busy ? through : !hasField && unticked ? unticked.values : null,
+    /** Not quiet: a write in flight or a tap kept behind one (the dashed ✓, "Saving…"). */
+    pending: busy,
+    /** A Change is saving: the one write whose ✓ is `aria-disabled` (a tap then is dropped). */
+    amending: pending?.write === 'amend',
     /** The stored entry, for Change; `null` while a ✓ or un-tick is in flight. */
     entry,
     amend,

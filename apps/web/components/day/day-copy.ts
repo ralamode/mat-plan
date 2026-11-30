@@ -86,6 +86,11 @@ export const DAY_COPY = {
    * `CLOSED_DAY_NOTICE` ("today and yesterday stay open") would be false for an archived athlete.
    */
   closed: 'Not saved. This day is locked now.',
+  /**
+   * PERF-3 PR 3 (review P2-1): a save whose answer was lost while a second tap was kept. The row
+   * shows what that tap asked for, so "try again" would undo it; Reload shows what is stored.
+   */
+  notConfirmed: 'Couldn’t confirm this saved.',
   progress: (done: number, total: number) => `${done} of ${total}`,
   notSaved: (count: number) => `${count} not saved`,
   logLabel: (name: string) => `Log ${name}`,
