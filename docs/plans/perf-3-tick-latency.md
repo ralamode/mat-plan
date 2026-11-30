@@ -64,6 +64,8 @@ belongs to the performance track.
 
 ## The order, and why
 
+⚠️ Superseded 2026-11-29 for steps 2 and 3 — see `perf-3b-page-rerender.md` § Amendment (measured: the dashed look is the write; the maintainer re-ordered the rest).
+
 | Step                                       | What changes                                                                                                                                                                                  | Removes                               | Risk                                                             |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------- |
 | **1 — this PR**                            | The four row actions call Next's `refresh()` instead of `revalidatePath`. The ✓ still answers with the fresh page, so every count, "Done ✓" and Collapse update as today.                     | the ≈ 16-request prefetch burst       | low: one call per action, same response shape                    |
