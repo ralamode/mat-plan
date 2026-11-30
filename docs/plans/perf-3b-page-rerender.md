@@ -4,6 +4,83 @@
 > (step 1, #821). Milestone: Beta 0. Tags: `FAM-1`, `tech-debt`. **Plan only; reshaped by a seven-lens
 > panel. The maintainer picked A then C (2026-11-26).**
 
+## Amendment (2026-11-29): measured, and re-ordered by the maintainer
+
+⚠️ This block supersedes "A cheaper step that keeps today's behaviour", the order in "Decision for
+the maintainer", and "If A is chosen: acceptance". They stay below as the record. Built by the Tech
+Debt lane (the board handed it over, 2026-11-28).
+
+### What the measurement found
+
+A local production build, a throwaway database, a delay injected before every query (5 and 10 ms,
+for Neon's round trip), 12 taps per run, with and without LTE plus a 4× slower CPU; the method is
+step 1's. The maintainer's iPhone recording of production (2026-11-26) shows the same picture.
+
+| A ✓ at 5 ms per query          | Queries / sequential round trips | ms                       |
+| ------------------------------ | -------------------------------- | ------------------------ |
+| (a) the write                  | 12–23 / all serial               | ✓ 149, re-✓ 101, un-✓ 79 |
+| (b) the page re-render         | 15–17 / 14–16                    | 96–118                   |
+| the row settles (tap → answer) | —                                | ≈ (a) + 8                |
+| the page is applied            | —                                | ≈ (a) + (b) + 7–20       |
+
+1. **The dashed look lasts as long as the write, not the re-render.** Next resolves the action's
+   result and streams it before the page (`server-action-reducer.js:258`, then `:298-316`), so the
+   row settles at (a). Running the page's reads together (the old step 2) would not shorten the
+   dashed look; it would only shorten the catch-up below. In production, (a) also carries Clerk
+   (≈ 130 ms a call) and Upstash (≈ 20 ms), which are blank locally.
+2. **The card's flash is the card trailing its rows.** A set-table card's "all done" tint
+   (`set-table.tsx:115`) and the workout's "N of 10" (`workout-card.tsx:56`) are read from the
+   server's rows, so they change at (a) + (b): ≈ 110 ms after the row on a ✓, ≈ 200 ms on an un-✓.
+   A single-row card tints from the row's own state (`item-card.tsx:107`), at the tap. So the two
+   kinds of card disagree, and a set-card repaints twice when a quick ✓ and un-✓ cross "all done".
+   No layout moves: the measured layout shift is 0, with no long tasks.
+3. **A tap on a row that is saving is dropped.** `press()` returns while a write is pending
+   (`use-row.ts:480`), so a quick undo is lost; another row's ✓ waits for the first to be sent
+   (Next sends one action at a time). No row reverted on its own in 15 timed sequences.
+
+### The order (maintainer, 2026-11-28: "card first, then the save"; "queue the last tap")
+
+| PR    | What                                                                                                                                                                                                                                | Why first                                                                 |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| **1** | **The card follows its rows at the tap.** Each row reports its shown state to the day, beside `setRowBusy`, and the set-card's "all done" and the workout's count read the rows' shown states over the server's. Client only.       | The flash the maintainer sees; small; no server change                    |
+| **2** | **A faster write.** The action reads the household scope once and passes it down (`cache()` does not de-duplicate inside an action), stops re-reading the athlete, runs its independent reads together, and counts its Clerk calls. | The dashed look's length; step 3 of the parent plan                       |
+| **3** | **The last tap during a save is kept.** A press while the row is saving records the state the person asked for; when the save settles, the row sends it if it differs. The last tap wins.                                           | The lost undo; after 2 the window is shorter, so its UX is easier to read |
+| **4** | **The page's reads run together.** The old step 2, now the smallest win: it shortens only the catch-up of counts that PR 1 already shows at the tap.                                                                                | Last                                                                      |
+
+PR 1 and PR 3 change what a person sees, so each gets the UX panel before code (AGENTS.md → UI PR
+rules). PR 2 and PR 4 change nothing on screen.
+
+### PR 1's design
+
+- **What a row reports.** `setRowShown(rowKey, logged | null)` on the day context, beside
+  `setRowBusy`. `null` means "agree with the page". A row reports `true` or `false` only while its
+  shown state differs from its prop (a pending ✓, a pending un-✓, or its own settled answer the page
+  has not caught up with), and goes back to `null` when the page agrees, so nothing is counted twice.
+- **What reads it.** `SetTable`'s `allDone` and the workout's `done` overlay the reported states on
+  the server rows. A row that refuses (an error) reports `null` at once, so the tint and the count
+  never claim a set the server refused.
+- **What does not change.** The single-row card (already shown at the tap), Collapse (held while
+  busy, as today), the "Done ✓" wording, and the server's answer, which still corrects everything when
+  it lands.
+
+### PR 3's design (the UX panel decides the open question)
+
+- **Where the extra tap goes.** A `queued` intent in `useRow`: a press while `pending` records the
+  opposite of the state being saved, and a second press clears it; the last one wins. On settle, if
+  `queued` differs from the settled state, the row presses once more.
+- **Open:** does the row show the queued state at once (the ✓ empties while the first save is still
+  in flight) or keep the dashed look until both are done? And what does a screen reader hear?
+
+### Acceptance
+
+- PR 1: the set-card tint and the count change in the same commit as the row (React profiler), on
+  both ✓ and un-✓, and a refused ✓ never tints. Unit tests over the overlay, and an e2e that times
+  the tint against the row.
+- PR 2: fewer sequential queries in the write, recorded before and after with the counting wrapper,
+  and the number of Clerk calls per ✓. Every boundary test, `db:verify` and mutation proof unchanged.
+- PR 3: ✓ then a quick un-✓ ends un-✓'d, a third tap ends ✓'d, and no tap is lost (e2e with timed taps).
+- All: the maintainer's phone, re-measured after deploy (with the maintainer's go).
+
 ## Where this sits
 
 - **Pillar:** the day page (FAM-1). Step 1 (#821) stopped the ≈ 16 prefetches after each ✓. What is
