@@ -758,6 +758,18 @@ HEAD)"` before opening a PR — the bare form takes a different path and may pas
 
 ## Next.js 16
 
+- **A server component that imports a non-component value from a `'use client'` module gets a
+  client reference, not the value, and nothing complains.** `day-nav.tsx` (server) spread
+  `{ [DAY_ARROW_ATTR]: direction }` with `DAY_ARROW_ATTR` imported from the `'use client'`
+  `day-nav-live.tsx`. The arrows rendered with no `data-day-arrow` at all, so the bound-focus fix
+  found nothing and focus stayed on `<body>`. Typecheck, lint and 28 jsdom tests were green, because
+  jsdom renders both modules as plain client code and never crosses the RSC boundary; only
+  `e2e:local` caught it (2026-11-30, the route-announcer fix). **Fix:** a constant or type that a
+  server component and a client island share lives in a plain module beside them
+  (`app/p/[profileId]/day-arrow.ts`), never in the island. **Diagnose:** in the real build, read the
+  rendered attribute (`document.querySelector(...).getAttribute(...)`) rather than trusting a jsdom
+  render of the same tree.
+
 - **React's `cache()` does not share inside a Server Action, though four DAL docblocks (`session.ts`,
   `household.ts`, `profiles.ts`, `catalog.ts`) and a comment in `profile-actions.ts` said it did.** → `cache()` keeps its entries on the render that is running. Outside one, React calls the
   function straight through: `getCacheForType` finds no request and returns a new `Map` each call

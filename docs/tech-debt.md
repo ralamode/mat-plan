@@ -553,7 +553,18 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
   changes the add or rename form.
 - **Severity:** low (a refusal path, a slow phone, nothing written).
 
-### The route announcer sometimes says the athlete, not the day (added 2026-11-21)
+### The route announcer sometimes says the athlete, not the day (added 2026-11-21) — 🟡 SHIPPED, DEVICE CHECK OWED
+
+> **Shipped 2026-11-30, open until heard** _(maintainer, 2026-11-30)_. The day nav now says the
+> day itself: `app/p/[profileId]/day-nav-live.tsx` writes `dayTitle` to a polite region 200 ms after
+> a page turn, and keeps focus on the arrow pressed into a date bound. Plan:
+> [td-day-route-announcer.md](./plans/td-day-route-announcer.md). **Owed:** a device check on
+> VoiceOver (and TalkBack if a device exists), normal network and Slow 3G: one ordinary turn, one
+> bound turn with the focus move, three quick turns, whether VoiceOver re-reads the relabelled
+> arrow, whether a focus ring shows after a plain tap, whether "dimmed" / "unavailable" is heard at
+> a bound (Next's assertive alert lands milliseconds after the focus speech and may cut it off), what
+> a second press on the bound arrow says (expected: nothing), and how "Sat" and "·" are read. Close this
+> entry when it is recorded. The text below is the original record.
 
 - **What & why it's debt:** #798 titled the day page with its day so Next's route announcer would
   say it on arrival and on paging. Next's announcer (`app-router-announcer.js`, Next 16.4) reads

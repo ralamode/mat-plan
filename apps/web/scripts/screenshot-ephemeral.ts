@@ -333,6 +333,7 @@ const STATES = {
   // (td-nav-rail-memory). Below `lg` there is no rail, so the page is captured as it is.
   'rail-switch-held': null,
   'practice-save-gap': null,
+  'day-nav-bound-focus': null,
   // V1-24 3b-page — a logged practice: the Life row with its minutes, after a real tap. Interaction-only.
   'practice-logged': null,
   'bodyweight-closed-empty': seedClosedDays,
@@ -914,6 +915,18 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     // the in-flight part is most of what a slow phone shows; waiting for the success announcement
     // timed out at desktop width, where the page payload is largest.
     await life.locator('input[name="value"][readonly]').waitFor({ timeout: 30_000 });
+  },
+  // Tech debt "The route announcer sometimes says the athlete": by keyboard, ‹ from Today reaches
+  // Yesterday, the seed athlete's floor, so ‹ becomes the bound's aria-disabled button and keeps
+  // focus (its ring is the visible part of the fix; the spoken day is not capturable).
+  'day-nav-bound-focus': async (page) => {
+    const nav = page.getByRole('navigation', { name: DAY_NAV_LABEL });
+    await nav.getByRole('link', { name: /^Previous day/ }).focus();
+    await page.keyboard.press('Enter');
+    await page.waitForURL((u) => u.searchParams.has('d'));
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute('data-day-arrow') === 'prev',
+    );
   },
   // V1-24 3b-life-b: the typed row, ready (a value waits: the ✓ fills), and an hours-shaped value
   // refused in the browser.
