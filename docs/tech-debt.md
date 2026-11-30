@@ -81,6 +81,18 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Impact:** low. **Proposed fix:** `readOnly` while pending, with the ✓'s pending look already
   shown. Owner: lane S. **Severity:** low.
 
+### The TEN-2c membership assertion is scoped to resolver-touched rows; the table-wide form may now hold (added 2026-11-30, from #844's review)
+
+- **What & why it's debt:** `db:verify`'s TEN-2c END-STATE MEMBERSHIP (`verify.ts`, "4/4") asserts
+  only that every GLOBAL row the resolver returned is a seed or test-library row. The table-wide form
+  ("every global row is one") was false while V1-1b's backfill simulation left a raw-SQL global row
+  behind. Since #844 that simulation deletes its row once its proofs have run, so the table-wide form
+  may now hold. Nobody has probed it.
+- **Proposed fix, to weigh:** probe by listing the global rows that are neither library nor seed
+  after the membership block. If none, add the table-wide assertion beside the scoped one, with a
+  `db:mutations` patch that plants a stray global.
+- **Severity:** low (a stronger proof, not a defect; the CHECK and the scoped assertion stand).
+
 ### The seed's session timeouts are fired, not awaited, so its first query races them (added 2026-11-21, from CAT-3 A2-ii's rehearsal)
 
 - **What & why it's debt:** `packages/db/scripts/seed.ts` sets `lock_timeout` and
