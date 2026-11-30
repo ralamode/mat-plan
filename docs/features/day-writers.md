@@ -238,6 +238,11 @@ flowchart LR
     and plants a hidden check-in, a bodyweight metric under another activity and a weigh-in naming a
     movement, then asserts each live entry is in exactly one export file (the read is `write-path.md`'s;
     mutations 368–371, 376–379).
+29. **`prescribedSets` is `setsOf`'s own count** (PERF-3 1b): `prescribedSetsOf(prescription,
+trackingType)` gives the prescribed sets for a set-row type and `null` for a one-row type, and
+    `setsOf` builds rows 1..N from the same function, so the rows a writable day shows and the
+    number a screen compares a row's `set` to cannot disagree. An item whose prescription was
+    removed carries `null`.
 
 ## Fake parity
 

@@ -328,6 +328,8 @@ function dayWorkout(
       ...supervisionOf(world, item.iid),
       prescribedText: heading,
       target: prescribedTarget(draft.targetReps, draft.quantities),
+      // The resolver's rule (`prescribedSetsOf`): the prescribed count, `null` for a one-row type.
+      prescribedSets: hasSets ? prescribed : null,
       notes: draft.notes,
       unit: unitOf(world, item),
       superset: draft.superset,
@@ -353,6 +355,7 @@ function dayWorkout(
       ...supervisionOf(world, key),
       prescribedText: first.text,
       target: { reps: null, quantities: [] },
+      prescribedSets: null,
       notes: null,
       unit: first.unit,
       superset: null,

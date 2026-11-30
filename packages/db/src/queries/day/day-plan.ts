@@ -593,12 +593,23 @@ function setsOf(
   rows: readonly LoggedRow[],
 ): number[] {
   if (!hasSetRows(trackingType)) return [1];
-  const prescribed = prescription.sets ?? 1;
+  const prescribed = prescribedSetsOf(prescription, trackingType)!;
   const extra = rows
     .filter((r) => r.prescriptionId === prescription.id && r.set! > prescribed)
     .map((r) => r.set!)
     .sort((a, b) => a - b);
   return [...Array.from({ length: prescribed }, (_, i) => i + 1), ...extra];
+}
+
+/**
+ * The item's `prescribedSets`: the sets 1..N `setsOf` always shows, or `null` for a one-row type.
+ * ONE count, so the rows the page shows and the number a screen compares a row's set to agree.
+ */
+function prescribedSetsOf(
+  prescription: LivePrescription,
+  trackingType: TrackingType,
+): number | null {
+  return hasSetRows(trackingType) ? (prescription.sets ?? 1) : null;
 }
 
 /** The first-logged of some rows: the lowest set where `bySet`, else the earliest; `created_at`, then id. */
@@ -683,6 +694,7 @@ function dayWorkout(
       // Where only logged rows show, the heading is what the first-logged row was logged against.
       prescribedText: showing === 'logged' ? snapshotOf(firstOf(mine)!) : terms.text,
       target: terms.target,
+      prescribedSets: prescribedSetsOf(prescription, movement.trackingType),
       notes: prescription.notes,
       unit: terms.unit,
       superset:
@@ -711,6 +723,8 @@ function dayWorkout(
       ...supervisionOf(movement),
       prescribedText: snapshotOf(first),
       target: { reps: null, quantities: [] },
+      // No live prescription: every row is logged and none is prescribed.
+      prescribedSets: null,
       notes: null,
       unit:
         TRACKING_TYPE_FIELDS[movement.trackingType].slot === null
