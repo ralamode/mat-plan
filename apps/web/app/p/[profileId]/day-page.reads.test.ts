@@ -1,0 +1,309 @@
+import { HOUSEHOLD_ROLE } from '@mat-plan/shared';
+import { createDb } from '@mat-plan/db';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/**
+ * 🔴 **How many round trips the day page waits for** (PERF-3 PR 4,
+ * [plan](../../../../../docs/plans/perf-3b-page-rerender.md) → "The split and order", row 4). A ✓'s
+ * `refresh()` re-renders this page inside its response, so this is also the read half of every ✓.
+ *
+ * ## How it counts
+ *
+ * The real page (`TodayPage`), the real DAL and lane E's real resolver run over a **gated** pool:
+ * every statement is held when it is sent. The harness lets everything that can start, start (two
+ * macrotask turns; every other await here is already resolved), records what is in flight as one
+ * round trip, answers all of it, and repeats until the page returns. So a round is one level of the
+ * reads' dependency graph: the number of rounds is the critical path in sequential round trips, and
+ * the widest round is the most statements one render holds connections for at once (the pool ceiling,
+ * `docs/features/day-page.md` invariant 8). Each statement is named by `READS`, so a failure says
+ * which read moved.
+ *
+ * ⚠️ **React's `cache()` is modelled, not real.** Outside a render it calls straight through
+ * (`docs/lessons.md` → Next.js 16), which would add a membership lookup per DAL call and read the
+ * athlete list twice, neither of which a render sends. Here it memoises by arguments, cleared before
+ * each render, as React's does for one request.
+ *
+ * ## The world
+ *
+ * One athlete on one program, viewing today: one prescription of one set, ✓'d today, with a
+ * Previous on an earlier day, and nothing weighed in. Every read the page can make on a writable day,
+ * it makes. Before PR 4 the same 19 statements took 18 round trips, one at a time (this file run
+ * against `main` at 49e235d0; the plan's as-built note for PR 4).
+ */
+
+const PROFILE_ID = '019826b4-0000-7000-8000-000000000001';
+const PROGRAM_ID = '019826b4-0000-7000-8000-0000000000a1';
+const WORKOUT_ID = '019826b4-0000-7000-8000-0000000000b1';
+const PRESCRIPTION_ID = '019826b4-0000-7000-8000-0000000000d1';
+const MOVEMENT_ID = '019826b4-0000-7000-8000-0000000000f1';
+const ENTRY_ID = '019826b4-0000-7000-8000-0000000000e1';
+const SET_ID = '019826b4-0000-7000-8000-0000000000c1';
+const HOUSEHOLD_ID = 4242;
+/** Internal ids, as the rows carry them. */
+const ID = { profile: 7, block: 100, workout: 10, prescription: 20, movement: 30, session: 50 };
+const ENTRY = { today: 40, previous: 41 } as const;
+const TODAY = '2031-03-04';
+const TOMORROW = '2031-03-05';
+/** The day after tomorrow: bound only when the page asks about tomorrow (its `onNextDay`). */
+const AFTER_TOMORROW = '2031-03-06';
+
+/** Every statement the page sends, by what it reads. The first match names it. */
+const READS = {
+  scope: /^select "household_members"\."household_id"/,
+  athlete: /^select "public_id", "name", "kind", "avatar", "routine_config"/,
+  athletes: /^select "public_id", "name", "kind", "avatar", "archived_at"/,
+  'plan: athlete': /^select "id", "archived_at" from "profiles"/,
+  'plan: assignments': /^select "program_assignments"\."id"/,
+  'plan: week slots': /^select "block_day_workouts"\."block_id"/,
+  'plan: logged rows':
+    /^select "entries"\."id", "entries"\."public_id", "entries"\."prescription_set"/,
+  'plan: prescriptions': /^select "prescriptions"\."id"/,
+  'plan: movements': /^select "id", "public_id", "name", "tracking_type"/,
+  'plan: previous': /^select distinct on/,
+  entries: /^select "entries"\."id", "entries"\."public_id", "entries"\."kind"/,
+  clears: /^select to_char\("entries"\."deleted_at"/,
+  'last bodyweight':
+    /^select "entries"\."value_num", "entries"\."unit", "entries"\."activity_date"/,
+  sets: /^select "id", "entry_id", "public_id", "idx", "reps"/,
+  quantities: /^select "entry_set_id", "slot", "dimension", "unit", "value_num"/,
+} as const;
+type Read = keyof typeof READS;
+
+function nameOf(text: string): Read {
+  const name = (Object.keys(READS) as Read[]).find((n) => READS[n].test(text));
+  if (!name) throw new Error(`a statement no read names:\n${text}`);
+  return name;
+}
+
+/** `n` columns the reads leave empty (notes, labels, joined rows that did not match). */
+const nulls = (n: number): null[] => Array.from({ length: n }, () => null);
+
+/**
+ * The world's answer to each statement. Rows are ARRAYS in the `.select({…})`'s order
+ * (`lib/dal/recording-db.ts` says why). Unlisted reads answer no rows.
+ */
+function rowsFor(name: Read, values: unknown[]): unknown[][] {
+  const tomorrow = values.includes(TOMORROW);
+  switch (name) {
+    case 'scope':
+      return [[HOUSEHOLD_ID, HOUSEHOLD_ROLE.owner]];
+    case 'athlete':
+      return [[PROFILE_ID, 'Athlete', 'kid', null, null, '2026-01-01T00:00:00.000Z', null, true]];
+    case 'athletes':
+      return [[PROFILE_ID, 'Athlete', 'kid', null, null, true]];
+    case 'plan: athlete':
+      return [[ID.profile, null]];
+    case 'plan: assignments': {
+      // On the program today; asked about tomorrow (its next day bound), on it no longer, so
+      // look-ahead falls back to today.
+      const onDay = !values.includes(AFTER_TOMORROW);
+      return [[1, ID.block, PROGRAM_ID, 'Program', 0, '2026-01-01', null, onDay, true, onDay]];
+    }
+    case 'plan: week slots':
+      return [[ID.block, 0, 'A', ID.workout, WORKOUT_ID, 'Workout', null]];
+    case 'plan: logged rows':
+      // Today, the one set's ✓; nothing on tomorrow.
+      return tomorrow
+        ? []
+        : [
+            [
+              ...[ENTRY.today, ENTRY_ID, 1, '2031-03-04T18:00:00.000Z', '1 × 5', null, 'Squat'],
+              ...[ID.movement, ID.session, 'Workout', ID.workout, WORKOUT_ID, null, true],
+              ...[ID.block, PROGRAM_ID, true, ID.prescription, PRESCRIPTION_ID],
+            ],
+          ];
+    case 'plan: prescriptions':
+      return [[ID.prescription, PRESCRIPTION_ID, ID.workout, ID.movement, 0, 1, '5', ...nulls(8)]];
+    case 'plan: movements':
+      return [[ID.movement, MOVEMENT_ID, 'Squat', 'reps', 'squat', null]];
+    case 'plan: previous':
+      return [[ENTRY.previous, ID.movement, 1]];
+    case 'entries':
+      // The same ✓, as the page's own entries read sees it: it carries a movement, so its sets are
+      // read too.
+      return tomorrow
+        ? []
+        : [[ENTRY.today, ENTRY_ID, null, 'reps', 'Squat', ID.movement, null, 'done', ...nulls(11)]];
+    case 'sets':
+      // One live set, five reps, for each entry asked about (`readLiveSets`).
+      return values
+        .filter((v): v is number => typeof v === 'number')
+        .map((entryId) => [1000 + entryId, entryId, SET_ID, 0, 5, false, false, 'done']);
+    default:
+      return [];
+  }
+}
+
+type Held = { name: Read; values: unknown[]; release: () => void };
+
+const { gate, renderCache } = vi.hoisted(() => {
+  const gate = { held: [] as Held[] };
+  /** React's per-request `cache()`, by arguments, cleared before each render. */
+  const memos = new Set<Map<string, unknown>>();
+  const renderCache = Object.assign(
+    <A extends unknown[], R>(fn: (...args: A) => R) => {
+      const memo = new Map<string, R>();
+      memos.add(memo as Map<string, unknown>);
+      return (...args: A): R => {
+        const key = JSON.stringify(args);
+        if (!memo.has(key)) memo.set(key, fn(...args));
+        return memo.get(key)!;
+      };
+    },
+    { clear: () => memos.forEach((m) => m.clear()) },
+  );
+  return { gate, renderCache };
+});
+
+vi.mock('react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react')>()),
+  cache: renderCache,
+}));
+vi.mock('@/lib/dal/db', () => {
+  // node-postgres is called as query(config) or query(config, params), as `recording-db.ts` records.
+  const pool = {
+    query: (q: { text: string; values?: unknown[] }, params?: unknown[]) =>
+      new Promise((resolve) => {
+        const name = nameOf(q.text);
+        const values = params ?? q.values ?? [];
+        gate.held.push({
+          name,
+          values,
+          release: () => {
+            const rows = rowsFor(name, values);
+            resolve({ rows, rowCount: rows.length, fields: [] });
+          },
+        });
+      }),
+  };
+  return { db: createDb(pool as unknown as Parameters<typeof createDb>[0]) };
+});
+vi.mock('@clerk/nextjs/server', () => ({ auth: async () => ({ userId: 'user_dayPageReads' }) }));
+vi.mock('@/lib/clerk', () => ({ clerkIsConfigured: () => true }));
+vi.mock('@/lib/env', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/env')>()),
+  sessionBypassUserId: () => null,
+}));
+vi.mock('@/lib/active-timezone', () => ({ getActiveTimeZone: async () => 'UTC' }));
+
+import TodayPage from './page';
+
+/** Let everything that can start, start: every await here that is not a held statement settles. */
+const settle = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+};
+
+type Round = { name: Read; values: unknown[] }[];
+
+/**
+ * Render the page once over the gate, answering what is in flight a round at a time until it
+ * returns. Each round is the statements that were in flight together.
+ */
+async function roundsOf(d?: string): Promise<Round[]> {
+  const page = TodayPage({
+    params: Promise.resolve({ profileId: PROFILE_ID }),
+    searchParams: Promise.resolve(d === undefined ? {} : { d }),
+  });
+  // Observed now, awaited below: a rejection is never left unobserved while the rounds run.
+  page.catch(() => {});
+  const rounds: Round[] = [];
+  for (;;) {
+    await settle();
+    if (gate.held.length === 0) break;
+    const round = gate.held.splice(0);
+    rounds.push(round.map(({ name, values }) => ({ name, values })));
+    for (const q of round) q.release();
+  }
+  await page;
+  return rounds;
+}
+
+const namesOf = (rounds: Round[]) => rounds.map((r) => r.map((q) => q.name).sort());
+
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(`${TODAY}T12:00:00Z`));
+});
+afterAll(() => vi.useRealTimers());
+beforeEach(() => {
+  renderCache.clear();
+  gate.held.length = 0;
+});
+
+describe('the day page reads what it needs at the same time (PERF-3 PR 4)', () => {
+  it('today: the same 19 statements in 10 round trips (18 before), at most 4 in flight', async () => {
+    const rounds = await roundsOf();
+    // The same statements as before PR 4, by read; each one's SQL and values are unchanged.
+    expect(
+      rounds
+        .flat()
+        .map((q) => q.name)
+        .sort(),
+      'the statements one render sends',
+    ).toEqual(
+      (
+        [
+          'scope',
+          'athlete',
+          'plan: athlete',
+          'plan: assignments',
+          'plan: week slots',
+          'plan: logged rows',
+          'sets', // the logged rows' values
+          'quantities',
+          'plan: prescriptions',
+          'plan: movements',
+          'plan: previous',
+          'sets', // Previous's values
+          'quantities',
+          'athletes',
+          'entries',
+          'clears',
+          'sets', // the entries' sets
+          'quantities',
+          'last bodyweight',
+        ] satisfies Read[]
+      ).sort(),
+    );
+    // The dependency graph, one level per round trip.
+    expect(namesOf(rounds), 'what is in flight together, round by round').toEqual([
+      ['scope'],
+      ['athlete'],
+      // The plan's athlete, beside the athlete list and the day's records: none needs another.
+      ['athletes', 'clears', 'entries', 'plan: athlete'],
+      // The resolver's two anchors, and the entries' sets.
+      ['plan: assignments', 'plan: logged rows', 'sets'],
+      ['plan: week slots', 'quantities', 'sets'],
+      ['last bodyweight', 'plan: prescriptions', 'quantities'],
+      ['plan: movements'],
+      ['plan: previous'],
+      ['sets'],
+      ['quantities'],
+    ]);
+    expect(Math.max(...rounds.map((r) => r.length)), 'the widest round').toBe(4);
+  });
+
+  it('a future day that falls back to today reads its records for today only, after the plan', async () => {
+    const rounds = await roundsOf(TOMORROW);
+    const bound = (name: Read) =>
+      rounds
+        .flat()
+        .filter((q) => q.name === name)
+        .map((q) => q.values);
+    // Tomorrow's plan is read first and falls back; the records are read once, for today.
+    expect(bound('plan: athlete')).toHaveLength(2);
+    for (const name of ['entries', 'clears', 'last bodyweight'] as const) {
+      expect(bound(name), name).toHaveLength(1);
+      expect(bound(name)[0], name).toContain(TODAY);
+      expect(bound(name)[0], name).not.toContain(TOMORROW);
+    }
+    // Nothing of the day's records is in flight before the first plan has answered.
+    const firstPlan = namesOf(rounds).findIndex((r) => r.includes('plan: athlete'));
+    expect(
+      namesOf(rounds)
+        .slice(0, firstPlan + 1)
+        .flat(),
+    ).not.toContain('entries');
+  });
+});

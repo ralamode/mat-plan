@@ -33,7 +33,7 @@ import {
 } from './prescription-terms';
 import { previousKey, type PreviousKey, previousRows } from './previous';
 import { byFirstLogged, programItemKey, programRowOf } from './program-rows';
-import { type DayAssignment, dayAssignments, weekSlotsOn } from './scheduled';
+import { type DayAssignment, dayAssignments, type WeekSlot, weekSlotsOn } from './scheduled';
 import { readRowValues } from './stored-row-values';
 
 /**
@@ -123,48 +123,54 @@ export async function resolveDayPlan(
       ? 'preview'
       : 'all';
 
-  // ── The live branch: assignments, then the day's week slots ─────────────────────────────────────
-  const assignments = await dayAssignments(exec, scope, profile.id, { day, today });
-  const current = currentPrograms(assignments, today);
-  const orderOf = new Map(current.map((p, i) => [p.blockId, i]));
-  const onDay = programsOnDay(assignments, orderOf);
-  const programRank = new Map(onDay.map((p, i) => [p.blockId, i]));
-  const slots = (
-    await weekSlotsOn(
+  /**
+   * The live prescriptions of the day's workouts, then their movements: what needs BOTH anchors.
+   * The workouts whose live items show: every scheduled one, and a live workout that left the week.
+   */
+  const itemsOf = async (slots: readonly WeekSlot[], logged: readonly LoggedRow[]) => {
+    const scheduledIds = new Set(slots.map((s) => s.workoutId));
+    const liveWorkoutIds = new Set([
+      ...scheduledIds,
+      ...logged.filter((r) => r.workoutId !== null && r.workoutLive).map((r) => r.workoutId!),
+    ]);
+    const prescriptions = await livePrescriptions(exec, [...liveWorkoutIds]);
+
+    // E2: one movement read, under `movementIsAvailableTo`, for the live items and the logged rows.
+    const movements = await availableMovements(
       exec,
-      onDay.map((p) => p.blockId),
-      day,
-    )
-  ).sort((x, y) => programRank.get(x.blockId)! - programRank.get(y.blockId)! || x.idx - y.idx);
+      scope,
+      [
+        ...prescriptions.map((p) => p.movementId),
+        ...logged.flatMap((r) => (r.movementId === null ? [] : [r.movementId])),
+      ],
+      supervisionBySlug(args.catalog),
+    );
+    return { prescriptions, movements };
+  };
+
+  // ── The reads after the athlete: two branches, started together (PERF-3 PR 4) ──────────────────
+  // The live branch (assignments, then the day's week slots) and the logged branch (the day's logged
+  // rows, then their values) each need only the athlete and the day. The prescriptions wait for both
+  // anchors, the movements for the prescriptions; the values run beside them. Every read is the query
+  // it was, with the same arguments: only when it starts moved (day-writers.md invariant 42). The
+  // logged rows' promise is read by both of its readers inside the one awaited `Promise.all`, so a
+  // failure on either side rejects this call and nothing is left to reject unobserved.
+  const loggedRead = loggedRows(exec, scope, profile.id, day);
+  const [anchors, values] = await Promise.all([
+    Promise.all([liveAnchor(exec, scope, profile.id, { day, today }), loggedRead]).then(
+      async ([live, logged]) => ({ ...live, logged, ...(await itemsOf(live.slots, logged)) }),
+    ),
+    loggedRead.then((logged) =>
+      readRowValues(
+        exec,
+        logged.map((r) => r.id),
+      ),
+    ),
+  ]);
+  const { assignments, current, onDay, slots, logged, prescriptions, movements } = anchors;
   const programOfBlock = new Map(onDay.map((p) => [p.blockId, p.programPublicId]));
 
-  // ── The logged branch ───────────────────────────────────────────────────────────────────────────
-  const logged = await loggedRows(exec, scope, profile.id, day);
-
-  // The workouts whose live items show: every scheduled one, and a live workout that left the week.
-  const scheduledIds = new Set(slots.map((s) => s.workoutId));
-  const liveWorkoutIds = new Set([
-    ...scheduledIds,
-    ...logged.filter((r) => r.workoutId !== null && r.workoutLive).map((r) => r.workoutId!),
-  ]);
-  const prescriptions = await livePrescriptions(exec, [...liveWorkoutIds]);
-
-  // E2: one movement read, under `movementIsAvailableTo`, for the live items and the logged rows.
-  const movements = await availableMovements(
-    exec,
-    scope,
-    [
-      ...prescriptions.map((p) => p.movementId),
-      ...logged.flatMap((r) => (r.movementId === null ? [] : [r.movementId])),
-    ],
-    supervisionBySlug(args.catalog),
-  );
-
   // E3: a live entry with no live set is a broken row.
-  const values = await readRowValues(
-    exec,
-    logged.map((r) => r.id),
-  );
   for (const row of logged) {
     if (!values.has(row.id)) throw new Error(`program row entry ${row.id} has no live set`);
   }
@@ -361,6 +367,33 @@ function programsOnDay(
 }
 
 // ── The reads ─────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * **The live anchor** (E1): the athlete's assignments, the programs they place, and the day's week
+ * slots of the programs on the day, in `(program order, idx)` order. Two reads in a row, since the
+ * slots are read for the blocks the assignments put on the day. The resolver starts it beside the
+ * logged rows (PERF-3 PR 4).
+ */
+async function liveAnchor(
+  exec: Executor,
+  scope: HouseholdScope,
+  profileId: number,
+  dates: { day: string; today: string },
+) {
+  const assignments = await dayAssignments(exec, scope, profileId, dates);
+  const current = currentPrograms(assignments, dates.today);
+  const orderOf = new Map(current.map((p, i) => [p.blockId, i]));
+  const onDay = programsOnDay(assignments, orderOf);
+  const programRank = new Map(onDay.map((p, i) => [p.blockId, i]));
+  const slots = (
+    await weekSlotsOn(
+      exec,
+      onDay.map((p) => p.blockId),
+      dates.day,
+    )
+  ).sort((x, y) => programRank.get(x.blockId)! - programRank.get(y.blockId)! || x.idx - y.idx);
+  return { assignments, current, onDay, slots };
+}
 
 /**
  * **The day's logged program rows** (E1's logged anchor, E3, E4), in the order they were logged
