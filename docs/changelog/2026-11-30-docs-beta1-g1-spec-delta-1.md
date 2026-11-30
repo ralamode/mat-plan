@@ -25,3 +25,6 @@
   for real. A screen that is still pending is mounted only on the fixture preview route. Chunk 0
   becomes 0a–0f; chunk 1 holds eleven migrations, one letter each (thirteen if a non-overlap EXCLUDE
   passes its probe); G1a is about 43 to 59 PRs.
+- After a narrow external re-review: an undone change keeps a 48-hour marker, so a late replay answers
+  `undone` instead of re-applying it; Undo re-validates its whole inverse; and the new weekday key is
+  spelled out on local columns.
