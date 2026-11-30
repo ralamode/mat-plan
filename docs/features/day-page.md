@@ -334,7 +334,11 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     arriving are USUALLY announced ("Tomorrow · Sat, Nov 21"). ⚠️ **Best-effort, not guaranteed:**
     the title streams in after the tree commits, and when it is late the announcer reads the
     `<h1>`, the athlete's name, or (title still stale) says nothing (tech-debt "The route announcer
-    sometimes says the athlete"). Two
+    sometimes says the athlete"). **So the day nav says the day itself:** `day-nav-live.tsx` writes
+    `dayTitle` to a polite region `DAY_ANNOUNCE_DELAY_MS` after a page turn (never on arrival), and
+    keeps focus on an arrow pressed into a date bound (an `aria-disabled` button since 2026-11-30).
+    A double announcement when Next is right is accepted; whether the two are heard in order is the
+    device check that entry still owes. Two
     athletes on one day share a title, so switching between them is silent (accepted, 2026-11-20).
     The page and `generateMetadata` share one `cache()`d `resolveDayView`, so the title names the
     day shown after the look-ahead fallback. `e2e/day-page.spec.ts` asserts the TITLE, never the
