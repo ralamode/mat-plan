@@ -6,7 +6,7 @@ import {
   type DayRow,
   type DayWorkout,
 } from '@mat-plan/shared';
-import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -273,7 +273,11 @@ function SetRow({
   const hasMessage = r.error !== null;
   const status = hasRowStatus(r, change);
   const { set } = row;
-  useEffect(() => {
+  // A layout effect, so the card drops its tint before the paint: the row's "logged again" after a
+  // refused un-tick reaches the card from a layout effect too (`use-row.ts`), and both land in one
+  // render, so the card never shows its tint with a message on screen. (jsdom does not paint, so
+  // the tests read the card's class at every commit instead.)
+  useLayoutEffect(() => {
     if (!hasMessage) return;
     onMessage(set, true);
     return () => onMessage(set, undefined);

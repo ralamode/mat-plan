@@ -382,7 +382,7 @@ describe('a set card follows its rows at the tap, not the page (PERF-3 1a)', () 
    * The screen over the fake, with each row write held in flight while `gate` is set, and answered
    * `refuse` instead of by the fake while that is set (read when the write is answered).
    */
-  function mountHeld(plan: DayPlan) {
+  function mountHeld(plan: DayPlan, onCommit?: () => void) {
     const hold: { gate: ReturnType<typeof held> | null; refuse: RowRefusal | null } = {
       gate: null,
       refuse: null,
@@ -400,9 +400,13 @@ describe('a set card follows its rows at the tap, not the page (PERF-3 1a)', () 
         untickRow: through(a.untickRow),
         retickRow: through(a.retickRow),
       }),
+      onCommit,
     });
     return { control, hold };
   }
+  /** Whether a class list carries every class of the tint. */
+  const hasTint = (classes: string) =>
+    TINT_CLASS.split(' ').every((c) => classes.split(/\s+/).includes(c));
   const tinted = (el: HTMLElement) => el.classList.contains(TINT_CLASS);
   const looksDone = (el: HTMLElement) => el.classList.contains(LOGGED_CARD_CLASS);
   const pushUps = () => card('Morning habits', 'Push-ups');
@@ -516,6 +520,69 @@ describe('a set card follows its rows at the tap, not the page (PERF-3 1a)', () 
     // The row shows the other phone's set as logged, so the card looks done with it.
     expect(setTick(pushUps(), 'Push-ups', lastSet).getAttribute('aria-pressed')).toBe('true');
     expect(looksDone(pushUps())).toBe(true);
+  });
+
+  it('a refused un-tick on a done card changes the card once, never tinting it under the message', async () => {
+    const { hold } = mountHeld(yesterdayHalfDone);
+    openFolded();
+    const neck = () => card('Morning habits', 'Neck bridge');
+    const gate = (hold.gate = held());
+    hold.refuse = ROW_REFUSAL.retry;
+    await press(setTick(neck(), 'Neck bridge', 1));
+    expect(tinted(neck())).toBe(false);
+    // Every class the card holds across the answer, including any React writes and replaces
+    // before the paint (jsdom does not paint, so each DOM write stands for a frame that might).
+    const el = neck();
+    const records: MutationRecord[] = [];
+    const observer = new MutationObserver((batch) => records.push(...batch));
+    observer.observe(el, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+    await gate.resolve();
+    records.push(...observer.takeRecords());
+    observer.disconnect();
+    expect(within(neck()).getByText(refusalCopy(ROW_REFUSAL.retry, 'untick').message)).toBeTruthy();
+    const classes = [...records.map((r) => r.oldValue ?? ''), el.className];
+    expect(classes.filter(hasTint)).toEqual([]);
+    expect(records.length).toBeLessThanOrEqual(1);
+    expect(looksDone(el)).toBe(true);
+  });
+
+  it('a ✓ commits the card’s tint in the same render as the row’s dashed ✓, not one after', async () => {
+    // Pins `start`'s report: without it the layout effect still tints the card before the paint,
+    // but one commit later, which a commit-time read sees.
+    const out = { check: null as (() => void) | null, busyCommits: 0, behind: 0 };
+    const { hold } = mountHeld(todayTwoPrograms, () => out.check?.());
+    await allButLast();
+    hold.gate = held();
+    out.check = () => {
+      const tick = setTick(pushUps(), 'Push-ups', lastSet);
+      if (tick.getAttribute('aria-busy') !== 'true') return;
+      out.busyCommits++;
+      if (!tinted(pushUps())) out.behind++;
+    };
+    await press(setTick(pushUps(), 'Push-ups', lastSet));
+    out.check = null;
+    expect(out.busyCommits).toBeGreaterThan(0);
+    expect(out.behind).toBe(0);
+    await hold.gate.resolve();
+  });
+
+  it('a refused ✓ commits the card’s untint in the same render as the row’s empty ✓', async () => {
+    // Pins `fail`'s report, as the test above pins `start`'s.
+    const out = { check: null as (() => void) | null, emptyCommits: 0, behind: 0 };
+    const { hold } = mountHeld(todayTwoPrograms, () => out.check?.());
+    await allButLast();
+    const gate = (hold.gate = held());
+    hold.refuse = ROW_REFUSAL.retry;
+    await press(setTick(pushUps(), 'Push-ups', lastSet));
+    out.check = () => {
+      if (setTick(pushUps(), 'Push-ups', lastSet).getAttribute('aria-pressed') !== 'false') return;
+      out.emptyCommits++;
+      if (looksDone(pushUps())) out.behind++;
+    };
+    await gate.resolve();
+    out.check = null;
+    expect(out.emptyCommits).toBeGreaterThan(0);
+    expect(out.behind).toBe(0);
   });
 
   it('a row showing a message still keeps the tint off a card whose rows all show logged', async () => {

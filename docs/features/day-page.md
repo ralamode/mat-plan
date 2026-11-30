@@ -276,12 +276,16 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     day shown after the look-ahead fallback. `e2e/day-page.spec.ts` asserts the TITLE, never the
     announcer's text, which is racy.
 26. 🔴 **A set card's "all done" look follows what its rows show, at the tap** (PERF-3 1a;
-    [plan](../plans/perf-3b-page-rerender.md) → Amendment). Each `SetRow` reports to its `SetItem`
-    whether it shows logged (`onShown`, a sibling of `onMessage`): in the batch that starts a ✓ or
-    un-tick (`start` in `use-row.ts`), in the batch that puts a refused one back (`fail`), and from
-    a layout effect, before the paint, for anything else that changes what the row shows (the
-    page's data moving during a write). `allDone` reads each report, or the row's prop where there
-    is none; a row that leaves drops its report, and its write settling after that reports nothing.
+    [plan](../plans/perf-3b-page-rerender.md) → Amendment, PR 1). Each `SetRow` reports to its
+    `SetItem` whether it shows logged (`onShown`, a sibling of `onMessage`). **What makes it
+    correct is a layout effect in `use-row.ts`**: after every commit it reports what the row shows
+    when that differs from the last report, before the paint. `start` (a ✓ or un-tick begins) and
+    `fail` (a refused ✓) also report in the batch that changes the row; that only saves a render
+    pass (the Profiler tests in `set-rows.test.tsx` pin it). A refused un-tick is left to the layout
+    effect on purpose: its "logged again" then lands in the same render as the row's message, which
+    `SetRow` also reports from a layout effect, so the card is never tinted under a message.
+    `allDone` reads each report, or the row's prop where there is none; a row that leaves drops its
+    report, and its write settling after that reports nothing.
     No tint while a row shows a message, as before. A single row's card already tinted from its own
     state (`item-card.tsx`). The workout's count, "Done ✓" and Collapse still read the page's data
     (PERF-3 1b), and the server's answer still corrects everything when it lands.

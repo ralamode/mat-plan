@@ -59,11 +59,19 @@ iPhone recording of production (2026-11-26) shows the same.
 
 ### PR 1 (1a, 1b): what the card reads
 
-- **1a, the tint, is `SetItem`-local.** Each `SetRow` reports its shown state through the existing
-  `onMessage`/`withMessage` channel (`set-table.tsx:77-89`), widened; `allDone` reads each row's
-  shown state. No day-level state. The report is made in `press()` in the same batch as `setPending`
-  (effect cleanup kept for unmount), so the row and the card change in one paint, on a tap, a settle
-  and a refusal.
+- **1a, the tint, is `SetItem`-local.** _As built (2026-11-29, #837):_ each `SetRow` reports
+  whether it shows logged through a sibling channel, `onShown`, kept beside `onMessage` by one
+  per-set state helper (`usePerSet` in `set-table.tsx`); `allDone` reads each report, or the row's
+  prop where there is none. No day-level state. **What makes it correct** is a layout effect in
+  `use-row.ts` that, after every commit, reports what the row shows when it differs from the last
+  report, before the paint. `start` (a ✓ or un-tick begins) and `fail` (a refused ✓) also report
+  in the batch that changes the row, which only saves the second render pass; a refused un-tick is
+  left to the layout effect, so its "logged again" lands with the row's message (also reported
+  from a layout effect) and the card is never tinted under it. A row that leaves drops its report,
+  and a write that settles after it left reports nothing. Replaced: _"Each `SetRow` reports its
+  shown state through the existing `onMessage`/`withMessage` channel (`set-table.tsx:77-89`),
+  widened; … The report is made in `press()` in the same batch as `setPending` (effect cleanup kept
+  for unmount), so the row and the card change in one paint, on a tap, a settle and a refusal."_
 - **1b, the count, is one pure function**, `shownProgress(workout, shown)` in `components/day/`,
   fed by a day-level map in `DayBody` state (only its stable setter on the context, so a tap
   re-renders its row, its card and its workout heading only) and passed to the memoised

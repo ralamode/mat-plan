@@ -251,10 +251,12 @@ export function useRow(
 
   /**
    * PERF-3 1a: what this row shows, told to its set table (`onShown`), so the card's tint changes in
-   * the same paint as the row. A ✓ or un-tick reports in the batch that starts it (`start`), a
-   * refusal in the batch that puts the row back (`fail`); the layout effect below reports anything
-   * else that changes what the row shows (the page's data moving during a write) before the paint.
-   * `live` is false once the row has left: a write that settles after that reports nothing.
+   * the same paint as the row. **The layout effect below is what makes it correct**: after every
+   * commit it reports what the row shows if that differs from the last report, before the paint.
+   * `start` (a ✓ or un-tick begins) and `fail` (a refused ✓) also report in the batch that changes
+   * the row; that only saves the second render pass (pinned by the Profiler tests in
+   * `set-rows.test.tsx`). `live` is false once the row has left: a write that settles after that
+   * reports nothing.
    */
   const showsLogged = logged !== null;
   const report = useRef<{ live: boolean; shown: boolean | undefined }>({
@@ -388,8 +390,11 @@ export function useRow(
   }
 
   function fail(reason: RowRefusal, write: RowWriteKind) {
-    // A refused ✓ or un-tick puts the row back as it was before the press, and its card with it.
-    if (write !== 'amend') reportShown(write === 'untick');
+    // A refused ✓ puts the row back unticked, and its card with it. A refused un-tick's "logged
+    // again" is left to the layout effect, so it lands in the same render as the row's message
+    // (`SetRow` reports that from a layout effect too): reported here, it would tint the card for
+    // one commit with the message on screen (day-page.md invariant 26).
+    if (write === 'tick') reportShown(false);
     if (reason === ROW_REFUSAL.closed_day) return closeDay();
     const copy = refusalCopy(reason, write);
     showError({
