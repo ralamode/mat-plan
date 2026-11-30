@@ -41,7 +41,7 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   the focused link with the page, and Next 16.4.6 leaves focus on `<body>`. #851 restores focus after
   a switch, but only for the nav rail: its flag is set by focus inside the `<nav>` named
   `NAV_RAIL_COPY.label` (`components/layout/nav-rail-memory.tsx`). The switcher row is now drawn from
-  the same memory during the switch (`components/day/remembered-switcher.tsx`), so there is a marked
+  the same memory during the switch (`RememberedSwitcher` in `nav-rail-memory.tsx`), so there is a marked
   link to restore to; nothing restores to it.
 - **Impact:** low. A keyboard user on a phone or tablet (a hardware keyboard, or switch access)
   starts again from the top of the page after a switch, as before #851. One who presses Tab while
@@ -343,7 +343,7 @@ client is already executing a query is deprecated and will be removed in pg@9.0`
 
 - **What & why it's debt:** since 2026-11-30 `apps/web/app/p/[profileId]/loading.tsx` draws the
   athlete switcher row below `lg` from the nav rail's tab memory
-  (`apps/web/components/day/remembered-switcher.tsx`): the same pills the page renders, or no row for
+  (`apps/web/components/layout/nav-rail-memory.tsx`): the same pills the page renders, or no row for
   a household of one. It falls back to the old 44px bar wherever the memory does not hold the
   athlete being opened: a hard load (empty memory), an archived athlete's day, an athlete just added
   on another device, and an athlete just restored in this tab (`app/p/new/add-athlete-form.tsx`

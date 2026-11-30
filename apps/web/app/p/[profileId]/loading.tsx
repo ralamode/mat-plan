@@ -1,4 +1,4 @@
-import { RememberedSwitcher } from '@/components/day/remembered-switcher';
+import { RememberedSwitcher } from '@/components/layout/nav-rail-memory';
 import { AppShell } from '@/components/layout/app-shell';
 import { Skeleton } from '@/components/ui/skeleton';
 

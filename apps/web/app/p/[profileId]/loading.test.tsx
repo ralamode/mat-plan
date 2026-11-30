@@ -20,7 +20,7 @@ import Loading from './loading';
 
 /**
  * The day page's loading skeleton draws the athlete switcher row from the rail's memory
- * (`remembered-switcher.tsx`), so a switch between athletes does not move the day nav at 390px.
+ * (`RememberedSwitcher`), so a switch between athletes does not move the day nav at 390px.
  *
  * jsdom has no layout, so this tier proves the DOM: the row is there, the same row the page renders,
  * or the 44px placeholder exactly where memory cannot be trusted. The geometry (the row's box and

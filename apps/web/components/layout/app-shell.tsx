@@ -33,7 +33,7 @@ import { cn } from '@/lib/utils';
  * >
  * > _Also (2026-11-30, td-skeleton-switcher):_ the same memory has a second reader, OUTSIDE the
  * > shell: the day page's loading state draws the athlete switcher from it
- * > (`components/day/remembered-switcher.tsx`). It adds no client boundary to the shell.
+ * > (`RememberedSwitcher` in `nav-rail-memory.tsx`). It adds no client boundary to the shell.
  *
  * 🔴 **2. The region is wide; the CONTENT keeps its measure.** `PAGE_CONTENT_CLASS` caps the page at
  * `max-w-2xl` inside a wide cell. Measured at 1280 with the rail, an uncapped region gives the log

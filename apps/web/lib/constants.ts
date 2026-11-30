@@ -1448,7 +1448,7 @@ export const PROGRAMS_LABEL = 'Programs';
 /**
  * The day page's athlete switcher, its `<nav>`'s accessible name (`PROGRAM_COPY.switcher` reuses
  * it). Here for the same reason as {@link PROGRAMS_LABEL}: the switcher is also drawn in the browser
- * from the rail's memory during a switch (`remembered-switcher.tsx`), and `day-copy.ts` would bring
+ * from the rail's memory during a switch (`RememberedSwitcher`), and `day-copy.ts` would bring
  * `BUILDER_COPY`, `lib/date` and the plural helpers with it.
  */
 export const ATHLETE_SWITCHER_LABEL = 'Switch athlete';

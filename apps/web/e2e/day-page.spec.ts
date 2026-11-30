@@ -217,7 +217,7 @@ test.describe('Morning habits rows', () => {
  * 🔴 **A switch between athletes keeps the switcher row's height** (td: the day skeleton's switcher
  * row). The skeleton used to reserve one 44px bar for the row, so at 390px the day nav jumped 52px
  * on every switch in the seed household, whose pills wrap to two rows. It now draws the row from the
- * rail's memory (`remembered-switcher.tsx`). A timing race cannot prove that, so the navigation's
+ * rail's memory (`RememberedSwitcher`). A timing race cannot prove that, so the navigation's
  * RSC request is HELD, as `a11y.spec.ts` holds the rail's switch: the fallback is on screen for as
  * long as the test wants. A prefetch (`next-router-prefetch`) passes; only the navigation is held.
  *

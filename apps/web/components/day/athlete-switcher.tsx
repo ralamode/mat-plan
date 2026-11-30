@@ -37,7 +37,7 @@ export function switcherLabels(athletes: readonly SwitcherAthlete[]): string[] {
  * pass a function for `hrefFor`. Hidden when no one else is listed (a household of one).
  *
  * A one-line adapter over {@link AthleteSwitcherLinks}, which the day page's loading skeleton also
- * draws from the rail's memory (`remembered-switcher.tsx`), so the two cannot render different rows.
+ * draws from the rail's memory (`RememberedSwitcher`), so the two cannot render different rows.
  */
 export function AthleteSwitcher({
   plan,

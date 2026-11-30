@@ -340,7 +340,7 @@ flowchart TD
 > athletes through a switch between athletes.
 > [td-nav-rail-memory](./plans/td-nav-rail-memory.md). _Also (2026-11-30):_ the same memory
 > has a second reader outside the shell, the day page's loading state, which draws the athlete
-> switcher from it (`components/day/remembered-switcher.tsx`); no new client boundary in the shell. The memory is written only in an effect,
+> switcher from it (`RememberedSwitcher` in `nav-rail-memory.tsx`); no new client boundary in the shell. The memory is written only in an effect,
 > holds a rail row's three values, is never persisted or sent, and is forgotten at sign-out and on
 > the sign-in page; the picker (`/p`, no rail) writes it too.
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useParams } from 'next/navigation';
+import { useParams, usePathname } from 'next/navigation';
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 
 import {
@@ -9,7 +9,8 @@ import {
   type NavRailAthlete,
   type NavRailCurrent,
 } from '@/components/layout/nav-rail';
-import { NAV_RAIL_COPY } from '@/lib/constants';
+import { AthleteSwitcherLinks } from '@/components/day/athlete-switcher';
+import { athletePath, NAV_RAIL_COPY } from '@/lib/constants';
 
 /**
  * The nav rail's memory: the rail keeps its athletes through a switch between athletes.
@@ -20,7 +21,7 @@ import { NAV_RAIL_COPY } from '@/lib/constants';
  * switch (226 ms unthrottled, ~2 s on a slow link) and keyboard focus fell to `<body>`.
  *
  * **Two readers, one rule.** `RememberedRail` draws the rail; `RememberedSwitcher`
- * (`components/day/remembered-switcher.tsx`) draws the day page's athlete switcher row in
+ * (`RememberedSwitcher` in `nav-rail-memory.tsx`) draws the day page's athlete switcher row in
  * `[profileId]/loading.tsx` below `lg`, so the row keeps its height and pills through the same
  * switch. Both trust the memory only through `useRememberedAthletes()`, and the switcher reads the
  * same rows (id and name): nothing new reaches the browser.
@@ -74,7 +75,7 @@ import { NAV_RAIL_COPY } from '@/lib/constants';
  * is free today; under `cacheComponents` a dynamic param not covered by `generateStaticParams`
  * suspends, and this fallback would escalate to `app/p/loading.tsx` (no rail). It is on
  * `docs/features/write-path.md`'s "turning on PPR or `cacheComponents`" re-check list.
- * The switcher row's `usePathname()` (`remembered-switcher.tsx`) rests on the same premise.
+ * The switcher row's `usePathname()` (`RememberedSwitcher`) rests on the same premise.
  */
 
 let remembered: readonly NavRailAthlete[] | null = null;
@@ -204,7 +205,7 @@ export function RememberedRail({
 
 /**
  * 🔴 **The one trust rule, for every reader** (the rail above, and the day page's switcher row,
- * `components/day/remembered-switcher.tsx`): the remembered athletes, or `null` when there is
+ * `RememberedSwitcher` in `nav-rail-memory.tsx`): the remembered athletes, or `null` when there is
  * nothing trustworthy to draw.
  *
  * `null` when the memory is empty (a first load, after `forgetRail()`) or a remembered EMPTY list,
@@ -232,4 +233,45 @@ export function ForgetRail() {
     forgetRail();
   }, []);
   return null;
+}
+
+/**
+ * The day page's athlete switcher row, drawn from the rail's memory while `[profileId]/loading.tsx`
+ * stands in for the page, or `placeholder` (the 44px guess) when it cannot be.
+ *
+ * Before this, the skeleton reserved one 44px bar for the row: at 390px the day nav jumped 52px on
+ * every switch, down where the pills wrap to two rows and up for a household of one (no row at all).
+ * The memory already holds the household's athletes for the rail, so the row is drawn from the same
+ * rows, through the same trust rule (`useRememberedAthletes()`), with the same component the page
+ * renders (`AthleteSwitcherLinks`): the pills, their wrapping and `aria-current` on the athlete being
+ * opened match the page that lands. A tap on that marked pill does nothing while the page loads
+ * (`inertCurrent`): it would only start the same request again.
+ *
+ * 🔴 **Only on the day page itself.** That `loading.tsx` is also the fallback for `/edit` and
+ * `/routine`, which have no switcher row, so the row is drawn only when the pathname is the
+ * athlete's day page; anywhere else it is the placeholder, as before. Off the `[profileId]` segment
+ * there is no athlete to mark, so that is the placeholder too.
+ *
+ * 🔴 **Here, in the rail's module, not a sibling file.** As a sibling it was a second client
+ * reference from `loading.tsx`, and the build gave that fallback its own chunk, duplicating this
+ * module, the rail's markup and Next's link runtime: +13.7 KiB first load on `/p/[profileId]`,
+ * `/edit` and `/routine` (CI's bundle gate). In this module it rides the chunk every shell route
+ * already loads. The server snapshot is `null`, so a server render (a hard load) is always the
+ * placeholder.
+ */
+export function RememberedSwitcher({ placeholder }: { placeholder: ReactNode }) {
+  const memory = useRememberedAthletes();
+  const pathname = usePathname();
+  if (memory?.profileId === undefined || pathname !== athletePath(memory.profileId)) {
+    return placeholder;
+  }
+  return (
+    <AthleteSwitcherLinks
+      athletes={memory.athletes.map((a) => ({ profilePublicId: a.id, name: a.name }))}
+      currentId={memory.profileId}
+      hrefFor={athletePath}
+      className="lg:hidden"
+      inertCurrent
+    />
+  );
 }
