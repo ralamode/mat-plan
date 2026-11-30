@@ -84,11 +84,6 @@ export const MOVEMENT_PICKER_COPY = {
    */
   allMovements: 'All movements',
   /**
-   * ⏳ The old built-ins with no library entry, after the kinds (spec K24). Not "Other movements",
-   * which reads as a fifth kind beside them. TODO(CAT-3 chunk R): goes with `BuiltInWithoutLibrary`.
-   */
-  notSorted: 'Not sorted yet',
-  /**
    * The one separator: a row's second line and its tag, and a heading and its count, visibly
    * ("Strength · 12"; hidden from a screen reader there).
    */
@@ -186,30 +181,12 @@ export const MOVEMENT_PICKER_COPY = {
     }),
   /**
    * The line after the results under a query with filters on (P10), whole. `outside` is every row
-   * the filters hid (`outsideFilters`); `bare` is those with no library data (`outsideWithoutData`,
-   * ⏳ until CAT-3 chunk R): no filter can judge them, so they are never "not in your filters"
-   * (board call after a UX lens, 2026-11-18; the words are the lens's, and never start "No
-   * equipment"). `shown` is whether any row passed.
+   * the filters hid (`outsideFilters`); `shown` is whether any row passed.
    */
-  outsideLine: (outside: number, bare: number, query: string, shown: boolean): string => {
-    const judged = outside - bare;
-    const hidden = (also: boolean) =>
-      plural(bare, {
-        one: `Your filters ${also ? 'also ' : ''}hide 1 more: its equipment and muscles aren’t known yet.`,
-        other: `Your filters ${also ? 'also ' : ''}hide ${bare} more: their equipment and muscles aren’t known yet.`,
-      });
-    if (judged === 0) {
-      if (shown) return hidden(false);
-      return plural(bare, {
-        one: `Your filters hide 1 movement for ${quote(query)}: its equipment and muscles aren’t known yet.`,
-        other: `Your filters hide ${bare} movements for ${quote(query)}: their equipment and muscles aren’t known yet.`,
-      });
-    }
-    const first = shown
-      ? MOVEMENT_PICKER_COPY.outsideMore(judged)
-      : MOVEMENT_PICKER_COPY.outsideAll(judged, query);
-    return bare > 0 ? `${first} ${hidden(true)}` : first;
-  },
+  outsideLine: (outside: number, query: string, shown: boolean): string =>
+    shown
+      ? MOVEMENT_PICKER_COPY.outsideMore(outside)
+      : MOVEMENT_PICKER_COPY.outsideAll(outside, query),
   /** Browsing with nothing that fits (P10). */
   noneFit: 'No movements fit your filters.',
   /** "All movements" under a filter (P12): the same tree, over the rows that fit. */
@@ -219,13 +196,6 @@ export const MOVEMENT_PICKER_COPY = {
   /** After a headingless hit (panel row 15): the hit is a match too. */
   moreMatches: 'More matches',
   tagNotInFilters: 'not in your filters',
-  /**
-   * ⏳ The same place, for an old built-in the library has no data for yet: no filter can judge it,
-   * so "not in your filters" would claim its equipment is known and does not fit. Never starts
-   * "No equipment", which is a library row's equipment line (7a-ii / B2-ii UX lens; board call,
-   * 2026-11-17). TODO(CAT-3 chunk R): goes with `BuiltInWithoutLibrary`.
-   */
-  tagNoLibraryData: 'equipment and muscles not known yet',
   /** The create hint (multi mode) when the filters hide the similar name (row 9). */
   similarOutside: similarHidden,
   /** Single mode's footer hint in the same case: that, then the warning. */
@@ -282,9 +252,6 @@ export const MOVEMENT_PICKER_COPY = {
   /** The same, for a hit the filters would hide (P8; the prototype's words). */
   statusAlreadyListedOutside: (name: string) =>
     `Already in the list as ${name}, which is not in your filters.`,
-  /** ⏳ The same, for a built-in with no library data yet (see `tagNoLibraryData`). */
-  statusAlreadyListedNoData: (name: string) =>
-    `Already in the list as ${name}, whose equipment and muscles aren’t known yet.`,
 
   // ── The footer ──────────────────────────────────────────────────────────────────────────────────
   /**

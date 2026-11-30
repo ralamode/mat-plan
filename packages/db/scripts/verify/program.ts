@@ -20,8 +20,8 @@ import {
   COPY_NAME_SUFFIX,
   copyName,
   MAX_REPS_PER_SET,
+  MODALITY,
   MOVEMENT_PATTERNS,
-  MOVEMENT_PICKER_ENTRIES,
   MOVEMENT_SEED_ROWS,
   movementSlug,
   newId,
@@ -1844,7 +1844,7 @@ async function verifyCatalogTaxonomyFromTables({ A_SCOPE }: VerifyContext): Prom
 
 /**
  * CAT-3 P11-ii-a (plan `docs/plans/cat-3-p11-ii-option-taxonomy.md`, (a1)–(a9)): the option read lists
- * every library row through `catalogArmOption`, the old built-ins unchanged at the DTO, nothing another
+ * every library row through `catalogArmOption`, nothing another
  * household holds, and `newItem` matches over the same aliases (K23). Library rows are written by A2-i's
  * `seedCatalog`, inside `rolledBack`, so the shared database never holds one.
  */
@@ -1890,8 +1890,8 @@ async function verifyCatalogRowsListed({ A_SCOPE, B_SCOPE }: VerifyContext): Pro
       .orderBy(asc(schema.movements.slug));
   /**
    * The option the plan describes, written here from `catalogOptionOf` and the row (not through
-   * `catalogArmOption`, the function under test): the row's identity, the const's aliases then the
-   * library's, the library's taxonomy, supervision and `hasInstructions`, and the const's group.
+   * `catalogArmOption`, the function under test): the row's identity, the library's aliases, the
+   * entry's taxonomy (which `seedCatalog` wrote to the tables), supervision and `hasInstructions`.
    */
   const expectedOption = (
     identity: {
@@ -1902,32 +1902,28 @@ async function verifyCatalogRowsListed({ A_SCOPE, B_SCOPE }: VerifyContext): Pro
       isBodyweight: boolean;
       trackingType: string;
     },
-    picker: { group: string; aliases?: readonly string[] } | undefined,
-    entry: (typeof CATALOG_MOVEMENTS)[number] | undefined,
+    entry: (typeof CATALOG_MOVEMENTS)[number],
   ) => {
-    const o = entry && catalogOptionOf(entry, identity.publicId);
+    const o = catalogOptionOf(entry, identity.publicId);
     return {
       ...identity,
       owner: 'catalog',
-      ...(picker ? { group: picker.group } : {}),
       // Written out here, not `joinAliases` (the module under test): each alias once by the picker's
-      // name key, the const's spelling first.
-      aliases: [...(picker?.aliases ?? []), ...(o?.aliases ?? [])].filter(
+      // name key, the first spelling kept.
+      aliases: o.aliases.filter(
         (alias, i, all) =>
           movementNameKey(alias) !== '' &&
           all.findIndex((x) => movementNameKey(x) === movementNameKey(alias)) === i,
       ),
-      taxonomy: o
-        ? {
-            modality: o.modality,
-            pattern: o.pattern,
-            equipment: o.equipment,
-            primaryMuscle: o.primaryMuscle,
-            secondaryMuscles: o.secondaryMuscles,
-          }
-        : null,
-      supervision: o?.supervision ?? null,
-      hasInstructions: o?.hasInstructions ?? false,
+      taxonomy: {
+        modality: o.modality,
+        pattern: o.pattern,
+        equipment: o.equipment,
+        primaryMuscle: o.primaryMuscle,
+        secondaryMuscles: o.secondaryMuscles,
+      },
+      supervision: o.supervision,
+      hasInstructions: o.hasInstructions,
     };
   };
 
@@ -1945,7 +1941,7 @@ async function verifyCatalogRowsListed({ A_SCOPE, B_SCOPE }: VerifyContext): Pro
     for (const r of libraryRows) {
       assert.deepEqual(
         options.find((o) => o.publicId === r.publicId),
-        expectedOption(r, undefined, libraryEntry(r.slug)),
+        expectedOption(r, libraryEntry(r.slug)),
         `CAT-3 P11-ii-a (a1): the library row ${r.slug} is listed through catalogArmOption`,
       );
     }
@@ -1989,8 +1985,7 @@ async function verifyCatalogRowsListed({ A_SCOPE, B_SCOPE }: VerifyContext): Pro
     // Pinned literally, so a divergence in WHICH row is picked shows. "OHP" and "Strict press" are the
     // library row's aliases. "Dips" and "Dip" share one name key (the fold drops a plural s), so
     // "Dips" matches the library's "Dip". The picker's search does the same, which is K23. (CAT-3
-    // F1-i: the old built-ins that shared these names and aliases are on no database any more; the
-    // trap-bar deadlift case below plants its built-in.)
+    // F1-i: the old built-ins that shared these names and aliases are on no test database any more.)
     const expectedSlug: Record<string, string> = {
       OHP: OHP.slug,
       'Strict press': OHP.slug,
@@ -2020,32 +2015,9 @@ async function verifyCatalogRowsListed({ A_SCOPE, B_SCOPE }: VerifyContext): Pro
         `CAT-3 P11-ii-a (a6): "${typed}" selects ${slug}`,
       );
     }
-    // An alias only an old built-in's library entry has selects that built-in: the read's picker-slug
-    // branch stays until CAT-3 PR 2. CAT-3 F1-i: `trap-bar_deadlift` is planted, in a savepoint of its
-    // own, since no database holds an old built-in.
-    await rolledBack(async (sp) => {
-      await plantLegacyGlobals(sp, ['trap-bar_deadlift']);
-      const trapBar = (await listedOn(sp, A_SCOPE)).find(
-        (o) => o.owner === 'catalog' && o.slug === 'trap-bar_deadlift',
-      );
-      const hexBar = await newItem(
-        asTx(sp),
-        A_SCOPE,
-        {
-          name: 'Hex-bar deadlift',
-          trackingType: TRACKING_TYPE.check,
-        },
-        CATALOG_MOVEMENTS,
-      );
-      assert.deepEqual(
-        hexBar.ok && hexBar.itemPublicId,
-        trapBar?.publicId,
-        'CAT-3 P11-ii-a (a6): an alias only the library entry of an old built-in has selects that built-in',
-      );
-    }, tx);
     // …and a household item NAMED like a library alias wins: an exact name beats an alias, on both
     // sides (bestFirst). CAT-3 F1-i: the alias is the library row's "Strict press" (it was "Hex-bar
-    // deadlift", the alias of an old built-in no database holds now).
+    // deadlift", the alias of an old built-in no test database holds now).
     const ownHex = newId();
     await insertMovementOwnedBy(asTx(tx), A_SCOPE, {
       publicId: ownHex,
@@ -2222,6 +2194,23 @@ async function verifyMovementOptionsAndNewItem({ A_SCOPE, B_SCOPE }: VerifyConte
     const catalog = options.filter((o) => o.owner === 'catalog');
     // CAT-3 A2-ii: the shared database is a fixtures database, so the catalog arm is the test
     // library's rows (P11-ii-a lists every library row). Since F1-i it holds no old built-in.
+    // CAT-3 PR 2: the arm is `movementIsCatalog()` alone, so an old built-in (a global row with no
+    // modality) is not listed, and its null modality never reaches the taxonomy's parse. Planted in a
+    // savepoint of its own (the database the app reads holds none once the preview is reset), and
+    // BEFORE the count below: that count catches a widened arm only through a modality-less global
+    // the verify database happens to hold (today V1-1b's simulated backfill rows, `verify.ts`), so this
+    // planted row is the proof that names the rule (mutation 636).
+    await rolledBack(async (sp) => {
+      await plantLegacyGlobals(sp, ['box_jump']);
+      const listed = await movementOptions(asTx(sp), A_SCOPE, CATALOG_MOVEMENTS).catch(
+        (e: unknown) => (e instanceof Error ? e : new Error(String(e))),
+      );
+      assert.ok(
+        !(listed instanceof Error) &&
+          !listed.some((o) => o.owner === 'catalog' && o.slug === 'box_jump'),
+        `CAT-3 PR 2: a global row with no modality (an old built-in) is not a catalog option, and the read still answers${listed instanceof Error ? ` (it threw: ${listed.message})` : ''}`,
+      );
+    }, tx);
     const libraryRows = await tx
       .select({ id: schema.movements.id })
       .from(schema.movements)
@@ -2260,7 +2249,6 @@ async function verifyMovementOptionsAndNewItem({ A_SCOPE, B_SCOPE }: VerifyConte
             isBodyweight: press.isBodyweight,
             trackingType: press.trackingType,
           },
-          undefined,
           CATALOG_MOVEMENTS.find((e) => e.slug === press.slug),
           {
             modality: pressTables.modality,
@@ -2273,27 +2261,6 @@ async function verifyMovementOptionsAndNewItem({ A_SCOPE, B_SCOPE }: VerifyConte
       ),
       "FAM-1 6a-iii-a: a catalog option carries its row's declaration, the library's aliases and labels by slug, and the tables' taxonomy, through catalogArmOption (CAT-3 F1-i: a test-library row, no picker-map group)",
     );
-    // The read's picker-slug branch stays until CAT-3 PR 2, so its pin does too. CAT-3 F1-i: no
-    // database holds an old built-in, so `box_jump` is planted, in a savepoint of its own, and the
-    // read is taken again over it.
-    await rolledBack(async (sp) => {
-      await plantLegacyGlobals(sp, ['box_jump']);
-      const boxJump = MOVEMENT_SEED_ROWS.find((r) => r.slug === 'box_jump')!;
-      const boxListed = (await movementOptions(asTx(sp), A_SCOPE, CATALOG_MOVEMENTS)).find(
-        (o) => o.owner === 'catalog' && o.name === boxJump.name,
-      );
-      assert.deepEqual(
-        boxListed?.owner === 'catalog' && [boxListed.group, boxListed.aliases],
-        [
-          MOVEMENT_PICKER_ENTRIES.box_jump.group,
-          [
-            ...(MOVEMENT_PICKER_ENTRIES.box_jump.aliases ?? []),
-            ...(CATALOG_MOVEMENTS.find((e) => e.slug === 'box_jump')?.aliases ?? []),
-          ],
-        ],
-        "FAM-1 6a-iii-a: the old built-in keeps the picker map's group, and its aliases are the map's then the library's",
-      );
-    }, tx);
     assert.ok(ids.includes(hop), 'FAM-1 6a-iii-a: an unused household item is listed');
     assert.ok(
       options.every((o) => (o.owner === 'catalog') === 'slug' in o),
@@ -2331,8 +2298,22 @@ async function verifyMovementOptionsAndNewItem({ A_SCOPE, B_SCOPE }: VerifyConte
     );
 
     // ── newItem selects what the list already names ──
+    // A test-library row that is bodyweight AND has a unit, so the matched-option answer's flag and
+    // unit are read from the option, never left at the column defaults (mutation 638).
+    const weighted = CATALOG_FIXTURE.find((e) => e.isBodyweight && e.unitDefault !== null)!;
+    const weightedOption = catalog.find((o) => o.name === weighted.name);
+    assert.ok(
+      weightedOption?.isBodyweight === true && weightedOption.unitDefault !== null,
+      'CAT-3 PR 2 (Q6): the test library has a listed bodyweight row with a unit',
+    );
     const selects: Array<[string, string, string, string]> = [
       ['an alias', 'ohp', ohp.publicId, ohp.name],
+      [
+        'a bodyweight catalog row with a unit',
+        weighted.name.toLowerCase(),
+        weightedOption.publicId,
+        weighted.name,
+      ],
       [
         "the household's own item named like a catalog alias (C30)",
         'single-leg rdl',
@@ -2377,6 +2358,12 @@ async function verifyMovementOptionsAndNewItem({ A_SCOPE, B_SCOPE }: VerifyConte
         },
         `FAM-1 6a-iii-a: newItem with ${what} selects the item and returns its stored name and own type`,
       );
+      const option = options.find((o) => o.publicId === publicId)!;
+      assert.deepEqual(
+        { owner: answer.owner, unitDefault: answer.unitDefault, isBodyweight: answer.isBodyweight },
+        { owner: option.owner, unitDefault: option.unitDefault, isBodyweight: option.isBodyweight },
+        `CAT-3 PR 2 (Q6): newItem with ${what} answers the item's owner, unit and bodyweight flag`,
+      );
       assert.equal(await rows(), before, `FAM-1 6a-iii-a: newItem with ${what} adds no row`);
     }
     const typed = await newItem(
@@ -2393,17 +2380,22 @@ async function verifyMovementOptionsAndNewItem({ A_SCOPE, B_SCOPE }: VerifyConte
       'FAM-1 6a-iii-a: a selected item keeps its own type, whatever was asked',
     );
 
-    // ── a catalog row the picker does not list is still the item its slug names ──
+    // ── a catalog row the typed name reaches only by its slug is still the item it names ──
+    // Since CAT-3 PR 2 every live catalog row is listed, so the slug step reaches one only through a
+    // name its slug holds and its stored name does not (a library row reworded after its slug was set).
     // A household row under the same slug, made before the catalog row existed: the slug step reads
-    // global first, as the resolver does, so the catalog row is the answer.
+    // global first, as the resolver does, so the catalog row is the answer. Its unit and bodyweight
+    // flag are not the column defaults, so the answer's are read from the row (mutation 637).
     await own(A_SCOPE, 'Unlisted Drill');
     const unlisted = newId();
     await tx.insert(schema.movements).values({
       publicId: unlisted,
       slug: movementSlug('Unlisted Drill'),
-      name: 'Unlisted Drill',
+      name: 'Reworded Library Drill',
       pattern: MOVEMENT_PATTERNS[0],
-      isBodyweight: false,
+      modality: MODALITY.strength,
+      unitDefault: 'kg',
+      isBodyweight: true,
     });
     const before = await rows();
     const viaSlug = await newItem(
@@ -2422,10 +2414,42 @@ async function verifyMovementOptionsAndNewItem({ A_SCOPE, B_SCOPE }: VerifyConte
         name: viaSlug.name,
         trackingType: viaSlug.trackingType,
       },
-      { id: unlisted, existed: true, name: 'Unlisted Drill', trackingType: DEFAULT_TRACKING_TYPE },
+      {
+        id: unlisted,
+        existed: true,
+        name: 'Reworded Library Drill',
+        trackingType: DEFAULT_TRACKING_TYPE,
+      },
       'FAM-1 6a-iii-a: a catalog row the picker does not list answers its own name, and is not duplicated',
     );
+    assert.deepEqual(
+      viaSlug.ok && {
+        owner: viaSlug.owner,
+        unitDefault: viaSlug.unitDefault,
+        isBodyweight: viaSlug.isBodyweight,
+      },
+      { owner: 'catalog', unitDefault: 'kg', isBodyweight: true },
+      "CAT-3 PR 2 (Q6): the slug step answers the catalog row's owner, unit and bodyweight flag",
+    );
     assert.equal(await rows(), before, 'FAM-1 6a-iii-a: …and adds no row');
+    // CAT-3 PR 2: an old built-in the slug step selects is answered by the read's rule
+    // (`movementIsCatalog()`), not as a catalog item, though it is global (mutation 639). Planted in a
+    // savepoint, as above; the persistent preview holds such rows until its reset.
+    await rolledBack(async (sp) => {
+      await plantLegacyGlobals(sp, ['box_jump']);
+      const legacy = MOVEMENT_SEED_ROWS.find((r) => r.slug === 'box_jump')!;
+      const answer = await newItem(
+        asTx(sp),
+        A_SCOPE,
+        { name: legacy.name, trackingType: TRACKING_TYPE.check },
+        CATALOG_MOVEMENTS,
+      );
+      assert.deepEqual(
+        answer.ok && { id: answer.itemPublicId, existed: answer.existed, owner: answer.owner },
+        { id: legacy.publicId, existed: true, owner: 'household' },
+        'CAT-3 PR 2: newItem selects an old built-in by its slug, and does not answer it as a catalog item',
+      );
+    }, tx);
 
     // ── a new name makes one household item, typed as asked; asking again selects it ──
     const fresh = await newItem(
@@ -2438,6 +2462,15 @@ async function verifyMovementOptionsAndNewItem({ A_SCOPE, B_SCOPE }: VerifyConte
       CATALOG_MOVEMENTS,
     );
     assert.ok(fresh.ok && !fresh.existed, 'FAM-1 6a-iii-a: a new name makes a new item');
+    assert.deepEqual(
+      fresh.ok && {
+        owner: fresh.owner,
+        unitDefault: fresh.unitDefault,
+        isBodyweight: fresh.isBodyweight,
+      },
+      { owner: 'household', unitDefault: null, isBodyweight: false },
+      "CAT-3 PR 2 (Q6): a new item answers the household's own, with no unit and not bodyweight",
+    );
     assert.equal(fresh.trackingType, TRACKING_TYPE.distance, 'FAM-1 6a-iii-a: …typed as asked');
     // Ownership through the scope's own predicate: only `ownership.ts` unwraps a scope (scope.test.ts).
     const [made] = await tx

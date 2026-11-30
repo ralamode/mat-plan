@@ -7,9 +7,11 @@ import {
   newItemSchema,
   PROGRAM_REFUSAL,
   trackingTypeSchema,
+  unitSchema,
   type ProgramResult,
   type CatalogMovement,
   type TrackingType,
+  type Unit,
 } from '@mat-plan/shared';
 
 import { schema } from '../../client';
@@ -18,7 +20,12 @@ import { movementOptions } from '../../queries/program/movement-options';
 import type { HouseholdScope } from '../../scope';
 import { setLocalLockTimeout, type Executor } from '../executor';
 import { findOrCreateTypedMovement } from '../movement-catalog';
-import { householdRowIs, movementIsAvailableTo, movementIsGlobal } from '../ownership';
+import {
+  householdRowIs,
+  movementIsAvailableTo,
+  movementIsCatalog,
+  movementIsGlobal,
+} from '../ownership';
 import { ADVISORY_LOCK } from '../locks';
 import { refuse } from './refuse';
 
@@ -27,6 +34,9 @@ type NewItemResult = ProgramResult<{
   name: string;
   trackingType: TrackingType;
   existed: boolean;
+  owner: 'catalog' | 'household';
+  unitDefault: Unit | null;
+  isBodyweight: boolean;
 }>;
 
 /**
@@ -108,6 +118,9 @@ async function addOrSelect(
       name: hit.name,
       trackingType: hit.trackingType,
       existed: true,
+      owner: hit.owner,
+      unitDefault: hit.unitDefault,
+      isBodyweight: hit.isBodyweight,
     };
   }
 
@@ -115,7 +128,27 @@ async function addOrSelect(
     publicId: schema.movements.publicId,
     name: schema.movements.name,
     trackingType: schema.movements.trackingType,
+    // 🔴 **The owner is the read's own predicate, selected, never re-derived** (`movementIsCatalog()`,
+    // the arm `movementOptions` lists): "global" alone would also call an old built-in (a global row
+    // with no modality, which the read does not list) a catalog item. The slug step below cannot
+    // filter those rows out instead: `findOrCreateTypedMovement` is global-first, so a name an old
+    // built-in holds would still reach that row, answered `existed: false`. So the slug step still
+    // selects such a row (truthfully `existed: true`) and answers it by the read's rule: not catalog.
+    // The persistent preview holds old built-ins until its reset; no other database the app reads does.
+    isCatalog: sql<boolean>`${movementIsCatalog()}`,
+    unitDefault: schema.movements.unitDefault,
+    isBodyweight: schema.movements.isBodyweight,
   };
+  /** The three fields every answer carries (CAT-3 PR 2, Q6), from a selected row. */
+  const shown = (row: {
+    isCatalog: boolean;
+    unitDefault: string | null;
+    isBodyweight: boolean;
+  }) => ({
+    owner: row.isCatalog ? ('catalog' as const) : ('household' as const),
+    unitDefault: row.unitDefault === null ? null : unitSchema.parse(row.unitDefault),
+    isBodyweight: row.isBodyweight,
+  });
   const [sameSlug] = await exec
     .select(columns)
     .from(schema.movements)
@@ -130,6 +163,7 @@ async function addOrSelect(
       name: sameSlug.name,
       trackingType: trackingTypeSchema.parse(sameSlug.trackingType),
       existed: true,
+      ...shown(sameSlug),
     };
   }
 
@@ -149,5 +183,6 @@ async function addOrSelect(
     name: row.name,
     trackingType: made.trackingType,
     existed: false,
+    ...shown(row),
   };
 }

@@ -746,6 +746,9 @@ describe('the actions interfaces', () => {
         name: 'Grip',
         trackingType: TRACKING_TYPE.check,
         existed: true,
+        owner: 'household',
+        unitDefault: null,
+        isBodyweight: false,
       }),
     } satisfies ProgramActions;
     const programActions: ProgramActions = program;

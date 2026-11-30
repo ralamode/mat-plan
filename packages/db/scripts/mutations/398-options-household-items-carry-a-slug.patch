@@ -1,9 +1,9 @@
 diff --git a/packages/db/src/queries/program/movement-options.ts b/packages/db/src/queries/program/movement-options.ts
-index d6f4ce49..4a06371b 100644
+index 854ed26e..c66c1e01 100644
 --- a/packages/db/src/queries/program/movement-options.ts
 +++ b/packages/db/src/queries/program/movement-options.ts
-@@ -158,7 +158,7 @@ export async function movementOptions(
-           tables.get(row.id),
+@@ -151,7 +151,7 @@ export async function movementOptions(
+           taxonomyOf(row.id),
          ),
        ),
 -    ...[...own].sort(byName).map((row) => ({ ...declared(row), owner: 'household' as const })),

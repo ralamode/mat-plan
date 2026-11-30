@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/program/new-item.ts b/packages/db/src/writers/program/new-item.ts
+index ca3daa2d..f6e31ef7 100644
+--- a/packages/db/src/writers/program/new-item.ts
++++ b/packages/db/src/writers/program/new-item.ts
+@@ -146,7 +146,7 @@ async function addOrSelect(
+     isBodyweight: boolean;
+   }) => ({
+     owner: row.isCatalog ? ('catalog' as const) : ('household' as const),
+-    unitDefault: row.unitDefault === null ? null : unitSchema.parse(row.unitDefault),
++    unitDefault: null,
+     isBodyweight: row.isBodyweight,
+   });
+   const [sameSlug] = await exec

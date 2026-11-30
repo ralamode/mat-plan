@@ -265,7 +265,7 @@ function supervisionOf(option: MovementOptionDTO) {
 export function rowMeta(option: MovementOptionDTO): string {
   const tracking = TRACKING_TYPE_LABELS[option.trackingType];
   if (option.owner === 'household') return COPY.rowMeta(tracking, COPY.customItem);
-  // ⏳ An old built-in with no library entry (until the fresh start) has no equipment to show, and
+  // An unread library row (`UnreadLibraryRow`) has no equipment to show until the next read, and
   // saying "No equipment" would be a claim nobody made: just how it is logged.
   if (!hasLibraryData(option)) return tracking;
   const needs = requiresNoEquipment(option)
@@ -316,9 +316,17 @@ export function MovementPicker({
   // ── Which browse groups are open (CAT-3 B3; `browse-view.ts` holds the rules) ───────────────────
   // ONE model, here, so it survives the filter panel, the item form's takeover, a no-match query
   // and clearing the search. Reset when the sheet opens, below. `seededFor` is the selection whose
-  // groups have been opened, so a NEW tick or current row is noticed during render.
+  // groups have been opened, so a NEW tick or current row is noticed during render. Each entry is
+  // the row's id AND whether it was read whole (`seedKeyOf`): an unread row the next read lists
+  // whole has new ancestors (its kind and family), so it is seeded again (CAT-3 PR 2, UX review).
   const [browseOpen, setBrowseOpen] = useState<BrowseOpenState>(CLOSED_BROWSE);
   const [seededFor, setSeededFor] = useState<ReadonlySet<string>>(() => new Set());
+  /**
+   * A row that moved in the tree under focus (unread → read): focus follows it after the commit.
+   * Numbered, so the effect below handles each request once without setting state itself.
+   */
+  const [refocus, setRefocus] = useState<{ readonly id: string; readonly n: number } | null>(null);
+  const refocusHandled = useRef(0);
   /** Whether Today's program held a ticked row at the last render: its rise is seeded, below. */
   const [programHeldTicked, setProgramHeldTicked] = useState(false);
   /** The `reveal` revision whose groups have been opened. Not reset on open: a reveal is one-off. */
@@ -340,6 +348,16 @@ export function MovementPicker({
     if (target === 'heading') panelHeadingRef.current?.focus();
     if (target === 'filters') filtersButtonRef.current?.focus();
   });
+  // The row that moved under focus: its old element unmounted, so focus fell to the page or the
+  // sheet. Put it back on the row, and only then: a person who moved focus elsewhere keeps it.
+  useEffect(() => {
+    if (refocus === null || refocus.n === refocusHandled.current) return;
+    refocusHandled.current = refocus.n;
+    const active = document.activeElement;
+    const lost = !active || active === document.body || active.getAttribute('role') === 'dialog';
+    if (!lost) return;
+    document.querySelector<HTMLElement>(`[${OPTION_ID_ATTR}="${refocus.id}"]`)?.focus();
+  }, [refocus]);
   /** The panel's own state, as a close and a reopen both leave it. */
   const resetPanel = () => {
     setPanelOpen(false);
@@ -526,9 +544,9 @@ export function MovementPicker({
     [filtersOn, matchableOptions, deferredTrimmed, result],
   );
   /**
-   * Whether any row has the library's data, so a filter can judge it. A taxonomy-less built-in
-   * (`BuiltInWithoutLibrary`, until CAT-3 chunk R) is a catalog row that every filter empties, so
-   * it does not count: a list of only those gets no filter panel (7a-ii review).
+   * Whether any row has the library's data, so a filter can judge it. An unread library row
+   * (`UnreadLibraryRow`) is a catalog row that every filter empties, so it does not count: a list
+   * of only those gets no filter panel (7a-ii review).
    */
   const hasLibrary = useMemo(() => data.options.some(hasLibraryData), [data.options]);
   /** The panel's numbers (P7), only while it is open. */
@@ -563,7 +581,8 @@ export function MovementPicker({
     if (alreadyIn?.ids.has(option.publicId)) return COPY.tagAlreadyIn(alreadyIn.label);
     // An exact hit the filters would hide is listed anyway, and says why it is there (P8).
     if (hitsOutside.has(option.publicId)) {
-      return hasLibraryData(option) ? COPY.tagNotInFilters : COPY.tagNoLibraryData;
+      // An unread row's taxonomy is not known here, so "not in your filters" could be false: no tag.
+      return hasLibraryData(option) ? COPY.tagNotInFilters : null;
     }
     // `also called` fires ONLY for a row the search found through another name, naming that alias:
     // an exact alias, part of one, or a near miss of one (C30's `foundByAlias`), never for every
@@ -677,10 +696,9 @@ export function MovementPicker({
             ? COPY.statusOutsideOnly(result.outsideFilters)
             : COPY.statusNone(0, 0);
     const reason = listed
-      ? hitsOutside.has(listed.publicId)
-        ? hasLibraryData(listed)
-          ? COPY.statusAlreadyListedOutside(listed.name)
-          : COPY.statusAlreadyListedNoData(listed.name)
+      ? // An unread row's taxonomy is not known here, so it is never said to be outside the filters.
+        hitsOutside.has(listed.publicId) && hasLibraryData(listed)
+        ? COPY.statusAlreadyListedOutside(listed.name)
         : COPY.statusAlreadyListed(listed.name)
       : typedNameIssue;
     return reason ? `${count} ${reason}` : count;
@@ -733,9 +751,13 @@ export function MovementPicker({
     ...new Set([...selectedSet, ...(currentId === undefined ? [] : [currentId])]),
   ].filter((id) => byId.has(id));
   if (!reopening) {
-    const fresh = wanted.filter((id) => !seededFor.has(id));
+    const seedKeyOf = (id: string) => `${id}|${hasLibraryData(byId.get(id)!) ? 'read' : 'unread'}`;
+    const fresh = wanted.filter((id) => !seededFor.has(seedKeyOf(id)));
     if (fresh.length > 0 || seededFor.size !== wanted.length) {
-      setSeededFor(new Set(wanted));
+      setSeededFor(new Set(wanted.map(seedKeyOf)));
+      // An unread row now listed whole: its element moves into its kind, so focus follows it.
+      const moved = fresh.find((id) => seededFor.has(`${id}|unread`));
+      if (moved !== undefined) setRefocus((last) => ({ id: moved, n: (last?.n ?? 0) + 1 }));
       if (fresh.length > 0)
         setBrowseOpen((state) =>
           seedBrowse(
@@ -795,12 +817,17 @@ export function MovementPicker({
       </Group>
     ) : null;
 
-  // Browsing with a filter on (P9, P10, P12): the household's items folded first, then "Movements
-  // that fit your filters", the same tree; or, when nothing fits, the line with Clear filters.
-  // Recent and Today's program are not shown. Also the list beneath a query that matched nothing.
+  // Browsing with a filter on (P9, P10, P12): the household's items folded first, then any unread
+  // library row (a filter cannot judge it, and the item just made must stay reachable: it is drawn
+  // outside the counted group, and above "none fit" when nothing does), then "Movements that fit
+  // your filters", the same tree; or, when nothing fits, the line with Clear filters. Recent and
+  // Today's program are not shown. Also the list beneath a query that matched nothing.
   const filteredBrowse = (
     <>
       {customGroup}
+      {view.filtered && view.unread.length > 0 ? (
+        <OptionList rows={rowsFrom(view.unread)} mode={mode} scope={`${headingId}-unread`} />
+      ) : null}
       {view.total > 0 ? browse : <ListLine text={COPY.noneFit} />}
     </>
   );
@@ -1084,12 +1111,7 @@ export function MovementPicker({
               />
               {result.outsideFilters > 0 ? (
                 <ListLine
-                  text={COPY.outsideLine(
-                    result.outsideFilters,
-                    result.outsideWithoutData,
-                    deferredTrimmed,
-                    shown > 0,
-                  )}
+                  text={COPY.outsideLine(result.outsideFilters, deferredTrimmed, shown > 0)}
                 >
                   {/* Its own Clear filters: after a scroll, the line at the top is out of reach. */}
                   <Button
@@ -1554,7 +1576,7 @@ function Section({
 
 /**
  * One group of the list that a person opens and closes (CAT-3 B3): "Your custom items", Today's
- * program, All movements (or what fits the filters), a kind, a family, and K24's "Not sorted yet".
+ * program, All movements (or what fits the filters), a kind and a family.
  * The picker's one disclosure. **The APG disclosure: a button inside
  * its heading, not `<details>`.** React controls it fully, so the open state is the picker's one
  * model and never a DOM attribute React and the browser disagree on (a `toggle` event also fires on
@@ -1562,7 +1584,7 @@ function Section({
  *
  * - **A closed group renders nothing**: Tab walks kind, family, then rows, never hundreds of rows.
  * - **`landmark`** for the top sections only: a region per kind and family floods a screen
- *   reader's landmark list. A kind, a family and "Not sorted yet" are a plain `div`.
+ *   reader's landmark list. A kind and a family are a plain `div`.
  * - **The indent is the button's.** Rows step in `ml-3` only from 400px (`min-[400px]:ml-3`): at
  *   360px the name column keeps 194px in multi mode with "How to", and every pixel of indent is
  *   taken from it (at 200% text, or on a page zoomed to 195 CSS px, the row stacks "How to" under
@@ -1660,13 +1682,14 @@ function Group({
 
 /**
  * "All movements" (CAT-3 P12): the kinds in `BROWSE_KINDS`' order, each with its families (biggest
- * first) or, for a kind in `BROWSE_FLAT_KINDS`, its rows by name; then K24's "Not sorted yet".
- * Under a filter it is "Movements that fit your filters", the same tree over the rows that fit
- * (P12): `browseTree` drops an empty kind or family, and "Not sorted yet" is empty, since no row
- * without library data passes a filter. It draws `browseView`'s tree and decides nothing about
- * it. Module scope, as `Section` is.
+ * first) or, for a kind in `BROWSE_FLAT_KINDS`, its rows by name. Any `unread` library row comes
+ * first, unheaded, before the kinds, and is counted. Under a filter it is "Movements that fit your
+ * filters", the same tree over the rows that fit (P12): `browseTree` drops an empty kind or family,
+ * and an `unread` row is drawn OUTSIDE this group (`filteredBrowse`), since a filter cannot judge it
+ * and the group's count is what fits. It draws `browseView`'s tree and decides nothing about it.
+ * Module scope, as `Section` is.
  *
- * Headings: All movements `h3`, a kind and "Not sorted yet" `h4`, a family `h5`, so no level is
+ * Headings: All movements `h3`, a kind `h4`, a family `h5`, so no level is
  * skipped and a screen reader can jump between kinds and between families.
  */
 function Browse({
@@ -1685,7 +1708,6 @@ function Browse({
   mode: RowMode;
 }) {
   if (view.total === 0) return null;
-  const notSortedId = `${headingId}-${BROWSE_KEY.notSorted}`;
   return (
     <Group
       id={`${headingId}-${BROWSE_KEY.all}`}
@@ -1696,6 +1718,18 @@ function Browse({
       open={isOpen(BROWSE_KEY.all)}
       onToggle={() => onToggle(BROWSE_KEY.all)}
     >
+      {/* Library rows this screen has not read whole (`UnreadLibraryRow`) have no kind: they sit
+          first in All movements, before any kind's heading, so they never read as part of one and
+          every listed row is reachable by browsing (invariant 11) until the next read files them. */}
+      {view.unread.length > 0 && !view.filtered ? (
+        <OptionList
+          rows={rowsFrom(view.unread)}
+          mode={mode}
+          scope={`${headingId}-${BROWSE_KEY.all}`}
+          howToLevel={4}
+          className="min-[400px]:ml-3"
+        />
+      ) : null}
       {view.tree.map(({ kind, count, families }) => {
         const key = kindKey(kind);
         const id = `${headingId}-${kind}`;
@@ -1750,27 +1784,6 @@ function Browse({
           </Group>
         );
       })}
-      {/* ⏳ K24: the old built-ins with no library entry, which have no kind. One sibling block, so
-          the post-R2 cleanup deletes it whole. TODO(CAT-3 chunk R): goes with `BuiltInWithoutLibrary`. */}
-      {view.bare.length > 0 ? (
-        <Group
-          id={notSortedId}
-          level={4}
-          indent="kind"
-          label={COPY.notSorted}
-          count={view.bare.length}
-          open={isOpen(BROWSE_KEY.notSorted)}
-          onToggle={() => onToggle(BROWSE_KEY.notSorted)}
-        >
-          <OptionList
-            rows={rowsFrom(view.bare)}
-            mode={mode}
-            scope={notSortedId}
-            howToLevel={5}
-            className="min-[400px]:ml-3"
-          />
-        </Group>
-      ) : null}
     </Group>
   );
 }

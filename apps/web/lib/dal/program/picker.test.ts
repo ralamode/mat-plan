@@ -1,9 +1,6 @@
 import {
   catalogHowToOf,
   catalogOptionOf,
-  MOVEMENT_SEED_ROWS,
-  movementNameKey,
-  pickerEntryOf,
   TRACKING_TYPE,
   type CatalogOptionTaxonomy,
   type Unit,
@@ -40,8 +37,8 @@ import { getHowTo, getItemPickerData, pickerOptionOf } from './picker';
 
 /**
  * The item picker's data (FAM-1 7a-ii; CAT-3 P11-i): which rows are listed, and what a listed
- * built-in is made of. The library entries are the real const's, so a test on "Sled push" is a test
- * on the entry that disagrees with its row today.
+ * catalog row is made of. The library entries are the real const's, so a test on "Sled push" is a
+ * test on an entry that disagrees with the row it is given.
  */
 
 const SCOPE = { householdId: 7 } as never;
@@ -53,7 +50,7 @@ const entry = (slug: string) => {
   return found;
 };
 
-/** The library's taxonomy of one entry, as the read attaches it (`catalogArmOption`, P11-ii-a). */
+/** One entry's taxonomy, as the tables hold it for its row (`catalogArmOption`, P11-ii-a/b). */
 const taxonomyOf = (slug: string) => {
   const e = entry(slug);
   return {
@@ -66,11 +63,11 @@ const taxonomyOf = (slug: string) => {
 };
 
 /**
- * An old built-in as lane P's read gives it since P11-ii-a: the database row's identity, the picker
- * map's group and the joined aliases, and the library's taxonomy by slug (`catalogArmOption` builds
- * it; its own test covers the mapping). This file tests only that the DAL copies it.
+ * A catalog row as lane P's read gives it since P11-ii-a: the database row's identity, the library's
+ * aliases and labels by slug, and the tables' taxonomy (`catalogArmOption` builds it; its own test
+ * covers the mapping). This file tests only that the DAL copies it.
  */
-const builtIn = (over: Partial<Extract<MovementOption, { owner: 'catalog' }>>) =>
+const catalogRow = (over: Partial<Extract<MovementOption, { owner: 'catalog' }>>) =>
   ({
     publicId: '019826b4-0000-7000-8000-00000000e001',
     owner: 'catalog',
@@ -79,7 +76,6 @@ const builtIn = (over: Partial<Extract<MovementOption, { owner: 'catalog' }>>) =
     trackingType: TRACKING_TYPE.weight_reps,
     unitDefault: LB,
     isBodyweight: false,
-    group: 'legs',
     aliases: [],
     taxonomy: taxonomyOf('sled_push'),
     supervision: entry('sled_push').supervision ?? null,
@@ -98,7 +94,6 @@ const own = {
 const CATALOG_KEYS = [
   'aliases',
   'equipment',
-  'group',
   'hasInstructions',
   'isBodyweight',
   'modality',
@@ -119,10 +114,14 @@ beforeEach(() => {
   library.entries = CATALOG_MOVEMENTS;
 });
 
-describe('which rows the picker lists (maintainer, 2026-11-17: "Show all 35 until reset")', () => {
-  it('⏳ every built-in and the household’s own items, until the fresh start (CAT-3 chunk R)', async () => {
-    const listed = builtIn({ slug: 'pull-up', name: 'Pull-Up', trackingType: TRACKING_TYPE.reps });
-    const hidden = builtIn({ slug: 'back_squat', name: 'Back Squat' });
+describe('which rows the picker lists', () => {
+  it('every catalog row the read lists and the household’s own items, in the read’s order', async () => {
+    const listed = catalogRow({
+      slug: 'pull-up',
+      name: 'Pull-Up',
+      trackingType: TRACKING_TYPE.reps,
+    });
+    const hidden = catalogRow({ slug: 'back_squat', name: 'Back Squat' });
     vi.mocked(movementOptions).mockResolvedValueOnce([listed, hidden, own]);
     const data = await getItemPickerData();
     expect(data?.options.map((o) => o.name)).toEqual(['Pull-Up', 'Back Squat', 'Garage Circuit']);
@@ -142,11 +141,11 @@ describe('which rows the picker lists (maintainer, 2026-11-17: "Show all 35 unti
   });
 });
 
-describe('a listed built-in: the library’s taxonomy on the database row’s identity (board, 2026-11-17)', () => {
+describe('a listed catalog row: the library’s metadata on the database row’s identity (board, 2026-11-17)', () => {
   it('🔴 a tracking type the library disagrees with shows the ROW’s, and so does the card built from it', () => {
     const library = entry('sled_push');
     expect(library.trackingType).not.toBe(TRACKING_TYPE.weight_reps); // the disagreement is real
-    const option = pickerOptionOf(builtIn({}))!;
+    const option = pickerOptionOf(catalogRow({}))!;
     expect(option).toMatchObject({
       name: 'Sled Push',
       trackingType: TRACKING_TYPE.weight_reps,
@@ -160,21 +159,19 @@ describe('a listed built-in: the library’s taxonomy on the database row’s id
 
   it('the taxonomy, supervision and instructions are copied from the read, field by field', () => {
     // A supervised row, so a DAL that dropped the label fails here.
-    const row = builtIn({ supervision: 'coach', hasInstructions: true });
+    const row = catalogRow({ supervision: 'coach', hasInstructions: true });
     const option = pickerOptionOf(row)!;
     expect(option.owner).toBe('catalog');
-    if (row.taxonomy === null) throw new Error('fixture: the row has no taxonomy');
     expect(option).toMatchObject({
       ...row.taxonomy,
       supervision: row.supervision,
       hasInstructions: row.hasInstructions,
-      group: 'legs',
     });
   });
 
   it('the aliases are the read’s (the join is `catalogArmOption`’s, so `newItem` sees the same ones)', () => {
     const option = pickerOptionOf(
-      builtIn({ aliases: ['Anti-rotation press', 'Cable Pallof press'] }),
+      catalogRow({ aliases: ['Anti-rotation press', 'Cable Pallof press'] }),
     )!;
     expect(option.owner === 'catalog' && option.aliases).toEqual([
       'Anti-rotation press',
@@ -182,37 +179,24 @@ describe('a listed built-in: the library’s taxonomy on the database row’s id
     ]);
   });
 
-  it('⏳ a row with no library entry (taxonomy null): NO taxonomy, never a placeholder one', () => {
+  it('🔴 a row with no join rows keeps its empty equipment: "No equipment", copied, never dropped', () => {
     const option = pickerOptionOf(
-      builtIn({
-        slug: 'calf_raises',
-        name: 'Calf Raises',
-        aliases: ['Heel raise'],
-        taxonomy: null,
-        supervision: null,
-        hasInstructions: false,
+      catalogRow({
+        taxonomy: {
+          modality: 'mobility',
+          pattern: null,
+          equipment: [],
+          primaryMuscle: null,
+          secondaryMuscles: [],
+        },
       }),
-    );
-    expect(option).toEqual({
-      publicId: '019826b4-0000-7000-8000-00000000e001',
-      owner: 'catalog',
-      name: 'Calf Raises',
-      trackingType: TRACKING_TYPE.weight_reps,
-      unitDefault: LB,
-      isBodyweight: false,
-      group: 'legs',
-      aliases: ['Heel raise'],
-    });
-  });
-
-  it('a library row with no legacy group carries no `group` key', () => {
-    const { group: _drop, ...row } = builtIn({ slug: 'hang_power_clean' });
-    void _drop;
-    expect('group' in pickerOptionOf(row)!).toBe(false);
+    )!;
+    expect(option).toMatchObject({ equipment: [], primaryMuscle: null, secondaryMuscles: [] });
+    expect('group' in option).toBe(false);
   });
 
   it('🔴 the slug stops at the DAL: a listed option carries exactly these keys', () => {
-    expect(Object.keys(pickerOptionOf(builtIn({}))!).sort()).toEqual(CATALOG_KEYS);
+    expect(Object.keys(pickerOptionOf(catalogRow({}))!).sort()).toEqual(CATALOG_KEYS);
     expect(Object.keys(pickerOptionOf(own)!).sort()).toEqual([
       'isBodyweight',
       'name',
@@ -226,10 +210,11 @@ describe('a listed built-in: the library’s taxonomy on the database row’s id
 
 /**
  * Type pins (CAT-3 P11-i; lane P's owed line on `MovementOption` and `MovementOptionDTO`): a
- * household row IS an option as it stands; a built-in is one with the library's whole taxonomy,
- * or, until the fresh start, with none of it; never with part of it.
+ * household row IS an option as it stands; a catalog row is one with the library's whole taxonomy,
+ * never with part of it. (CAT-3 PR 2: the read builds no option without a taxonomy, so the pin that
+ * a bare built-in is an option went with that arm.)
  */
-/** Equipment without the rest of the taxonomy: neither a library option nor a bare built-in. */
+/** Equipment without the rest of the taxonomy: never an option. */
 type CatalogDTOBase = Omit<
   Extract<MovementOption, { owner: 'catalog' }>,
   'slug' | 'taxonomy' | 'supervision' | 'hasInstructions'
@@ -237,18 +222,14 @@ type CatalogDTOBase = Omit<
 type HalfFilled = CatalogDTOBase & {
   equipment: CatalogOptionTaxonomy['equipment'];
 };
-it('the option types: a whole taxonomy or none, never half (compile-time pins)', () => {
+it('the option types: a whole taxonomy, never half (compile-time pins)', () => {
   const own = (x: Extract<MovementOption, { owner: 'household' }>): MovementOptionDTO => x;
   const withTaxonomy = (x: CatalogDTOBase & CatalogOptionTaxonomy): MovementOptionDTO => x;
-  // ⏳ Until the fresh start, a built-in with no library entry is an option with NO taxonomy.
-  const withoutTaxonomy = (x: CatalogDTOBase): MovementOptionDTO => x;
   const halfFilled = (x: HalfFilled): MovementOptionDTO =>
     // Justified: a NEGATIVE type pin. The test IS that this does not compile; if it ever does, tsc fails here.
     // @ts-expect-error never a HALF-filled taxonomy
     x;
-  expect(
-    [own, withTaxonomy, withoutTaxonomy, halfFilled].every((f) => typeof f === 'function'),
-  ).toBe(true);
+  expect([own, withTaxonomy, halfFilled].every((f) => typeof f === 'function')).toBe(true);
 });
 
 describe('getHowTo: one option’s steps, resolved among the caller’s own options (FAM-1 7b)', () => {
@@ -264,19 +245,19 @@ describe('getHowTo: one option’s steps, resolved among the caller’s own opti
   it('CAT-3 K29: on a fixtures database the steps come from the test library', async () => {
     const fixtureWithSteps = CATALOG_FIXTURE.find((e) => e.instructions !== undefined)!;
     library.entries = CATALOG_FIXTURE;
-    vi.mocked(movementOptions).mockResolvedValueOnce([builtIn({ slug: fixtureWithSteps.slug })]);
+    vi.mocked(movementOptions).mockResolvedValueOnce([catalogRow({ slug: fixtureWithSteps.slug })]);
     expect(await getHowTo(ID)).toEqual(catalogHowToOf(CATALOG_FIXTURE, fixtureWithSteps.slug));
   });
 
   it('a library row with steps: its name, steps and label, nothing else (the strict schema)', async () => {
-    vi.mocked(movementOptions).mockResolvedValueOnce([builtIn({ slug: WITH_STEPS.slug })]);
+    vi.mocked(movementOptions).mockResolvedValueOnce([catalogRow({ slug: WITH_STEPS.slug })]);
     const howTo = await getHowTo(ID);
     expect(howTo).toEqual(catalogHowToOf(CATALOG_MOVEMENTS, WITH_STEPS.slug));
     expect(Object.keys(howTo!).sort()).toEqual(['instructions', 'name', 'supervision']);
   });
 
   it('an id in capitals is the same option (ids compare lower-case)', async () => {
-    vi.mocked(movementOptions).mockResolvedValueOnce([builtIn({ slug: WITH_STEPS.slug })]);
+    vi.mocked(movementOptions).mockResolvedValueOnce([catalogRow({ slug: WITH_STEPS.slug })]);
     expect(await getHowTo(ID.toUpperCase())).not.toBeNull();
   });
 
@@ -287,15 +268,15 @@ describe('getHowTo: one option’s steps, resolved among the caller’s own opti
     expect(await getHowTo(ID)).toBeNull();
   });
 
-  it('a built-in with no library entry (K22) is null', async () => {
+  it('a catalog row with no library entry (K22) is null', async () => {
     vi.mocked(movementOptions).mockResolvedValueOnce([
-      builtIn({ slug: 'no_such_entry', taxonomy: null, supervision: null, hasInstructions: false }),
+      catalogRow({ slug: 'no_such_entry', supervision: null, hasInstructions: false }),
     ]);
     expect(await getHowTo(ID)).toBeNull();
   });
 
   it('🔴 an id that is not among the caller’s options is null: another household’s id looks unknown', async () => {
-    vi.mocked(movementOptions).mockResolvedValueOnce([builtIn({ slug: WITH_STEPS.slug })]);
+    vi.mocked(movementOptions).mockResolvedValueOnce([catalogRow({ slug: WITH_STEPS.slug })]);
     expect(await getHowTo('019826b4-0000-7000-8000-0000000000ff')).toBeNull();
   });
 
@@ -307,16 +288,15 @@ describe('getHowTo: one option’s steps, resolved among the caller’s own opti
   });
 
   it('the option list still carries no instructions (rule 11, P16)', async () => {
-    vi.mocked(movementOptions).mockResolvedValueOnce([builtIn({ slug: WITH_STEPS.slug })]);
+    vi.mocked(movementOptions).mockResolvedValueOnce([catalogRow({ slug: WITH_STEPS.slug })]);
     const data = await getItemPickerData();
     expect(data!.options.every((o) => !('instructions' in o))).toBe(true);
   });
 });
 
 /**
- * CAT-3 P11-ii-b (b5): the size of what the picker is handed, measured over the real library plus the
- * 35 old built-ins (the read's shape, built here from `catalogOptionOf`), and at 1,000 options, above
- * today's list. JSON
+ * CAT-3 P11-ii-b (b5): the size of what the picker is handed, measured over the real library (the
+ * read's shape, built here from `catalogOptionOf`), and at 1,000 options, above today's list. JSON
  * length stands in for the RSC payload; household item names are free text, so this is never measured
  * on production. The figures go in the PR body; the ceilings are what a regression would cross.
  */
@@ -343,49 +323,20 @@ describe('(b5) the picker payload, measured', () => {
       hasInstructions: o.hasInstructions,
     } satisfies MovementOption;
   };
-  // An old built-in as the read gives it: the row's identity, and where the library has its slug
-  // (12 of them), the library's aliases, taxonomy and flags too. Those 12 are ONE row each, so the
-  // library entries on old slugs are not listed again below.
-  const oldSlugs = new Set<string>(MOVEMENT_SEED_ROWS.map((r) => r.slug));
-  const oldRows = MOVEMENT_SEED_ROWS.map((r) => {
-    const e = CATALOG_MOVEMENTS.find((x) => x.slug === r.slug);
-    const lib = e && asRead(0, e);
-    return {
-      publicId: r.publicId,
-      owner: 'catalog',
-      slug: r.slug,
-      name: r.name,
-      trackingType: r.trackingType,
-      unitDefault: r.unitDefault,
-      isBodyweight: r.isBodyweight,
-      group: pickerEntryOf(r.slug)!.group,
-      // Each alias once by the picker's name key, the const's first: `joinAliases`' rule.
-      aliases: [...(pickerEntryOf(r.slug)?.aliases ?? []), ...(lib?.aliases ?? [])].filter(
-        (alias, i, all) =>
-          all.findIndex((x) => movementNameKey(x) === movementNameKey(alias)) === i,
-      ),
-      taxonomy: lib?.taxonomy ?? null,
-      supervision: lib?.supervision ?? null,
-      hasInstructions: lib?.hasInstructions ?? false,
-    } satisfies MovementOption;
-  });
   const bytesOf = async (options: MovementOption[]) => {
     vi.mocked(movementOptions).mockResolvedValueOnce(options);
     return Buffer.byteLength(JSON.stringify(await getItemPickerData()), 'utf8');
   };
 
-  it('the real library plus the 35 old built-ins, and 1,000 options', async () => {
-    const library = CATALOG_MOVEMENTS.filter((e) => !oldSlugs.has(e.slug));
-    const real = [...library.map((e, i) => asRead(i, e)), ...oldRows];
+  it('the real library, and 1,000 options', async () => {
+    const real = CATALOG_MOVEMENTS.map((e, i) => asRead(i, e));
     const thousand = Array.from({ length: 1000 }, (_, i) =>
       asRead(i, CATALOG_MOVEMENTS[i % CATALOG_MOVEMENTS.length]!),
     );
-    // Measured 2026-11-20: 610 options, 208,098 bytes; 1,000 options, 347,404 (about 347 each). The
-    // ceilings leave about 15%: carrying each option's steps (rule 11, P16) would cross them many times.
-    // The 12 library slugs that are also old built-in slugs (back_squat … walking_lunge) list once.
-    expect(CATALOG_MOVEMENTS.length - library.length).toBe(12);
-    expect(real.length).toBe(library.length + MOVEMENT_SEED_ROWS.length);
-    expect(await bytesOf(real), 'the real library and the old built-ins').toBeLessThan(240_000);
+    // Measured 2026-11-28 (CAT-3 PR 2, the old built-ins gone): 626 options, 217,557 bytes; 1,000
+    // options, 348,829 (about 349 each). Carrying each option's steps (rule 11, P16) would cross the
+    // ceilings many times.
+    expect(await bytesOf(real), 'the real library').toBeLessThan(240_000);
     expect(await bytesOf(thousand), '1,000 library options').toBeLessThan(400_000);
   });
 });

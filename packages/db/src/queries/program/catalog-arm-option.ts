@@ -9,18 +9,17 @@ import {
   musclesInOrder,
   type CatalogMovement,
   type CatalogOptionTaxonomy,
-  type MovementPickerEntry,
-  type MovementPickerGroup,
   type TrackingType,
   type Unit,
 } from '@mat-plan/shared';
 
 /**
- * The taxonomy on a catalog-arm option (CAT-3 P11). **A catalog row's comes from the tables**
- * (P11-ii-b: `modality` and `pattern` from `movements`, the rest from `movement_equipment` and
- * `movement_muscles`, assembled by `catalogTaxonomyOf`). **An old built-in's comes from the library
- * entry on its slug**, or it has none. `null` means none, never a placeholder: an empty `equipment`
- * MEANS "No equipment" (`apps/web/lib/movements/movement-option.ts`'s 🔴).
+ * The taxonomy on a catalog-arm option (CAT-3 P11). **It comes from the tables** (P11-ii-b: `modality`
+ * and `pattern` from `movements`, the rest from `movement_equipment` and `movement_muscles`, assembled
+ * by `catalogTaxonomyOf`), so every catalog row has one (CAT-3 PR 2: the old built-ins, which had none,
+ * are not catalog rows and never reach here; production holds none since the fresh start, the
+ * persistent preview none once it is reset). An empty `equipment` MEANS "No equipment" (`apps/web/lib/movements/
+ * movement-option.ts`'s 🔴), which is what a row with no equipment join row holds.
  */
 export type CatalogArmTaxonomy = Pick<
   CatalogOptionTaxonomy,
@@ -40,17 +39,15 @@ export type CatalogArmRow = {
 /** One catalog-arm option, as the read returns it (the DAL copies it field by field). */
 export type CatalogArmOption = CatalogArmRow & {
   readonly owner: 'catalog';
-  /** The legacy browse group: only an old built-in (one `MOVEMENT_PICKER_ENTRIES` names) has one. */
-  readonly group?: MovementPickerGroup;
-  /** The const's aliases joined with the library entry's, by the picker's name key, the const's first. */
+  /** The library entry's aliases, each once by the picker's name key (`joinAliases`). */
   readonly aliases: readonly string[];
-  readonly taxonomy: CatalogArmTaxonomy | null;
+  readonly taxonomy: CatalogArmTaxonomy;
 } & Pick<CatalogOptionTaxonomy, 'supervision' | 'hasInstructions'>;
 
 /** Every alias once, by the picker's "same name" key, the first spelling kept. */
-export function joinAliases(...lists: readonly (readonly string[])[]): string[] {
+export function joinAliases(aliases: readonly string[]): string[] {
   const seen = new Set<string>();
-  return lists.flat().filter((alias) => {
+  return aliases.filter((alias) => {
     const key = movementNameKey(alias);
     if (key === '' || seen.has(key)) return false;
     seen.add(key);
@@ -138,18 +135,16 @@ export function catalogTaxonomyOf(
 
 /**
  * 🔴 **The one mapping from a catalog-arm row to its option** (CAT-3 P11-ii-a; plan
- * `docs/plans/cat-3-p11-ii-option-taxonomy.md`, Amendment 1, A1.2). Pure, so its four cases are tested
+ * `docs/plans/cat-3-p11-ii-option-taxonomy.md`, Amendment 1, A1.2). Pure, so its two cases are tested
  * without a database:
  *
- * | Row | Library entry | Option |
- * | --- | --- | --- |
- * | old built-in | yes | the row's identity; the const's aliases joined with the entry's; the entry's taxonomy, supervision and `hasInstructions`; the const's `group` |
- * | old built-in | no | the row's identity; the const's aliases; no taxonomy (K22); the const's `group` |
- * | catalog row | yes | `catalogOptionOf(entry)` with the row's identity written over it, and **the tables' taxonomy**; no `group` |
- * | catalog row | no | the row's identity; no aliases, no supervision, no instructions; **the tables' taxonomy**; listed, never dropped (K22) |
+ * | Library entry | Option |
+ * | --- | --- |
+ * | yes | `catalogOptionOf(entry)` with the row's identity written over it, and **the tables' taxonomy** |
+ * | no | the row's identity; no aliases, no supervision, no instructions; **the tables' taxonomy**; listed, never dropped (K22) |
  *
- * **Which rows are catalog rows is the read's call** (`movementIsCatalog()`, selected as a column): it
- * passes `tables` for exactly those, so an old built-in is never given the tables' (empty) answer.
+ * **Every row the read passes is a catalog row** (its arm is `movementIsCatalog()`, CAT-3 PR 2), so
+ * `tables` is required: `catalogTaxonomyOf` answers every listed row, one with no join rows included.
  *
  * **The row's identity always wins** (name, tracking type, unit, bodyweight flag): the row is what a
  * save, a log and `newItem` use, so the picker must never promise a type the save then reads
@@ -158,10 +153,9 @@ export function catalogTaxonomyOf(
  */
 export function catalogArmOption(
   row: CatalogArmRow,
-  pickerEntry: MovementPickerEntry | undefined,
   libraryEntry: CatalogMovement | undefined,
-  /** A catalog row's taxonomy from the tables (`catalogTaxonomyOf`); `undefined` for an old built-in. */
-  tables?: CatalogArmTaxonomy,
+  /** The row's taxonomy from the tables (`catalogTaxonomyOf`). */
+  tables: CatalogArmTaxonomy,
 ): CatalogArmOption {
   const fromLibrary = libraryEntry && catalogOptionOf(libraryEntry, row.publicId);
   return {
@@ -172,19 +166,8 @@ export function catalogArmOption(
     isBodyweight: row.isBodyweight,
     trackingType: row.trackingType,
     owner: 'catalog',
-    ...(pickerEntry ? { group: pickerEntry.group } : {}),
-    aliases: joinAliases(pickerEntry?.aliases ?? [], fromLibrary?.aliases ?? []),
-    taxonomy:
-      tables ??
-      (fromLibrary
-        ? {
-            modality: fromLibrary.modality,
-            pattern: fromLibrary.pattern,
-            equipment: fromLibrary.equipment,
-            primaryMuscle: fromLibrary.primaryMuscle,
-            secondaryMuscles: fromLibrary.secondaryMuscles,
-          }
-        : null),
+    aliases: joinAliases(fromLibrary?.aliases ?? []),
+    taxonomy: tables,
     supervision: fromLibrary?.supervision ?? null,
     hasInstructions: fromLibrary?.hasInstructions ?? false,
   };

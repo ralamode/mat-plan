@@ -1,12 +1,8 @@
 import {
   catalogHowToOf,
   catalogOptionOf,
-  MODALITY,
-  movementFamilyOf,
   movementNameKey,
   type CatalogHowTo,
-  type MovementFamily,
-  type MovementPickerGroup,
 } from '@mat-plan/shared';
 import { CATALOG_FIXTURE, CATALOG_FIXTURE_IDS } from '@mat-plan/shared/catalog/fixture';
 import { FIXTURE_ITEMS } from '@mat-plan/shared/program/fixtures';
@@ -43,37 +39,6 @@ import type { MovementOptionDTO } from '@/lib/movements/movement-option';
  */
 const itemByNameKey = new Map(FIXTURE_ITEMS.map((item) => [movementNameKey(item.name), item]));
 
-/**
- * The picker's old browse group for a library row. ⚠️ **Interim.** Today's picker still reads
- * `group` (its browse sections and the group tag in search results), so on the preview this
- * mapping decides which old section a library row sits under: a rowing machine under Legs, a
- * biceps curl under Pull. That is a stand-in, not a claim about the movement. The picker lane's
- * chunks make the field optional and then delete it with the old sections (CAT-3 spec P12); the
- * `satisfies` below stops this file compiling the day it is gone, and this function goes then.
- */
-function interimGroupOf(option: Parameters<typeof movementFamilyOf>[0]): MovementPickerGroup {
-  if (option.modality === MODALITY.skill) return 'wrestling';
-  const byFamily: Record<MovementFamily, MovementPickerGroup> = {
-    horizontal_push: 'push',
-    vertical_push: 'push',
-    horizontal_pull: 'pull',
-    vertical_pull: 'pull',
-    squat: 'legs',
-    hinge: 'legs',
-    lunge: 'legs',
-    jump: 'legs',
-    carry: 'core',
-    core: 'core',
-    isolation: 'pull',
-    neck_shoulders: 'push',
-    chest_arms: 'push',
-    back: 'pull',
-    hips_legs: 'legs',
-    whole_body: 'legs',
-  };
-  return byFamily[movementFamilyOf(option)];
-}
-
 const libraryRows = CATALOG_FIXTURE.flatMap((entry) => {
   const twin = itemByNameKey.get(movementNameKey(entry.name));
   // A pair that logged differently could not be seeded: see above, and `catalog/fixture.ts`.
@@ -84,9 +49,8 @@ const libraryRows = CATALOG_FIXTURE.flatMap((entry) => {
   }
   const publicId = twin?.itemPublicId ?? CATALOG_FIXTURE_IDS[entry.slug];
   if (publicId === undefined) throw new Error(`picker-options: no fixture id for ${entry.slug}`);
-  const option = catalogOptionOf(entry, publicId);
-  const row = { ...option, group: interimGroupOf(option) } satisfies MovementOptionDTO;
-  return [{ slug: entry.slug, option: row }];
+  const option: MovementOptionDTO = catalogOptionOf(entry, publicId);
+  return [{ slug: entry.slug, option }];
 });
 
 /** The test library's movements, as the picker's library rows. */

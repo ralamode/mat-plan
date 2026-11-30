@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { MOVEMENT_SEED_ROWS } from './catalog-movements';
-import { MOVEMENT_PICKER_ALIASES } from './movement-picker-catalog';
 import {
   foldMovementQuery,
   matchMovementOptions,
@@ -10,12 +9,16 @@ import {
   type MatchableMovement,
 } from './movement-search';
 
-/** Every seeded movement as the picker would offer it, with its aliases attached. */
+/**
+ * Every seeded movement as a catalog option. The legacy picker's aliases went in CAT-3 PR 2; the one
+ * alias these vectors need to exercise alias matching (Decision 4) is declared here, on its own.
+ */
+const TEST_ALIASES: Readonly<Record<string, readonly string[]>> = { 'Romanian Deadlift': ['RDL'] };
 const SEEDED: readonly (MatchableMovement & { slug: string })[] = MOVEMENT_SEED_ROWS.map((row) => ({
   slug: row.slug,
   name: row.name,
   isCatalog: true,
-  aliases: MOVEMENT_PICKER_ALIASES.filter((a) => a.slug === row.slug).map((a) => a.alias),
+  aliases: [...(TEST_ALIASES[row.name] ?? [])],
 }));
 
 const named = (name: string) => SEEDED.find((o) => o.name === name)!;

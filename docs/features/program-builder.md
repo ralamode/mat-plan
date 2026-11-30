@@ -434,21 +434,21 @@ flowchart LR
       among the caller's own options (one cached `householdMovementRows` read, shared with the
       picker's data), or `null`; served by `app/programs/how-to/[optionId]/route.ts`.
     - **The item picker's data** (`lib/dal/program/picker.ts`, CAT-3 P11-i): the household's own
-      items and, ⏳ **until the clean-up (CAT-3 PR 2), every old built-in** (none on a test
-      database since F1-i, and none in production since the fresh start)
-      (maintainer, 2026-11-17: "Show all 35 until reset", which suspends "only ones with library
-      data": hidden built-ins made search say a movement did not exist that `newItem` then
-      selected), and since CAT-3 P11-ii-a every library row. Lane P's read builds each one
-      (`catalogArmOption`): the taxonomy on the DATABASE ROW's name, tracking type, unit and
-      bodyweight flag (a library row's from `movement_equipment` and `movement_muscles` since P11-ii-b,
-      an old built-in's from its library entry), since the row is what a save and a log use (board, 2026-11-17), and its aliases
-      joined with the library's, so `newItem` matches over exactly the aliases the picker shows (K23).
-      `pickerOptionOf` only copies the option field by field. One without an entry is `BuiltInWithoutLibrary`
-      (`lib/movements/movement-option.ts`): the row with no taxonomy at all, so no filter passes it
-      and it has no "How to". The slug never leaves the DAL (a keys test). TODO at chunk R: list only
-      rows the library has, and drop that arm.
+      items and every library row (since CAT-3 PR 2 the catalog arm is `movementIsCatalog()` alone;
+      production holds no old built-in since the
+      fresh start, and the persistent preview none once it is reset). Lane P's read builds each one
+      (`catalogArmOption`): the taxonomy from `movement_equipment` and `movement_muscles`, on the
+      DATABASE ROW's name, tracking type, unit and bodyweight flag, since the row is what a save and
+      a log use (board, 2026-11-17), and the library entry's aliases, so `newItem` matches over
+      exactly the aliases the picker shows. `pickerOptionOf` only copies the option field by field
+      and returns a `ListedOption`, so the read cannot send an `UnreadLibraryRow`. The slug never
+      leaves the DAL (a keys test).
 
 ## Traps
+
+- **`newItemAction` answers `owner`, `unitDefault` and `isBodyweight` too** (CAT-3 PR 2, Q6), copied
+  field by field from the writer; `actions.test.ts` gives the existed case different values from
+  the new one, so an action that wrote any of the three itself fails.
 
 - **The DAL tests set the movement library explicitly** (`CAT-3` K29). Under vitest `DATABASE_URL` is
   local, so the real `lib/env.ts` would pick the test library: `picker.test.ts` and

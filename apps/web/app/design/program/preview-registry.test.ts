@@ -172,15 +172,12 @@ describe('the picker-options fixture', () => {
     );
   });
 
-  it('🔴 a library row is exactly what `catalogOptionOf` makes of its entry, plus the old group', () => {
+  it('🔴 a library row is exactly what `catalogOptionOf` makes of its entry', () => {
     for (const entry of library) {
       const row = catalogPickerOptions.find((option) => option.name === entry.name);
       if (!row || row.owner !== 'catalog') throw new Error(`no library row for ${entry.slug}`);
-      // `group` is the one field added here, while the picker's type still has it.
-      const { group, ...rest } = row;
-      expect(['push', 'pull', 'legs', 'core', 'wrestling'], entry.slug).toContain(group);
       // Exactly: a row that also carried the steps, or the slug, would fail here (spec rule 11).
-      expect(rest, entry.slug).toEqual(catalogOptionOf(entry, row.publicId));
+      expect(row, entry.slug).toEqual(catalogOptionOf(entry, row.publicId));
       expect(JSON.stringify(row), entry.slug).not.toContain('instructions"');
     }
     // Rows a screenshot needs: a supervised one with steps, and rows with and without steps.

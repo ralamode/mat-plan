@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { keyBySelf } from '../enums';
 import type { TrackingType } from '../movements';
+import type { Unit } from '../units';
 import type { RowAmend, RowRefusal, RowResult, RowRetick, RowUntick, RowWrite } from './day-shapes';
 import type {
   AssignDraft,
@@ -116,6 +117,13 @@ export interface ProgramActions {
       name: string;
       trackingType: TrackingType;
       existed: boolean;
+      /**
+       * CAT-3 PR 2 (Q6): whose item it is (the option's own two-word owner, never an id), its unit and
+       * whether it is bodyweight, so a caller can show an item the page did not list without a read.
+       */
+      owner: 'catalog' | 'household';
+      unitDefault: Unit | null;
+      isBodyweight: boolean;
     }>
   >;
   putOn?(draft: AssignDraft): Promise<ProgramResult>;

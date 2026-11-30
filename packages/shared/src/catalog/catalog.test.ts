@@ -5,7 +5,6 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { MOVEMENT_SEED_ROWS } from '../catalog-movements';
-import { MOVEMENT_PICKER_ALIASES } from '../movement-picker-catalog';
 import { movementNameKey } from '../movement-search';
 import { MOVEMENT_NAME_MAX, MOVEMENT_PATTERNS, movementSlug, TRACKING_TYPES } from '../movements';
 import { code, reachedFrom, specifiersOf, SRC } from '../test-support/source-graph';
@@ -446,17 +445,6 @@ describe('CATALOG_FIXTURE covers what it says it covers', () => {
     expect(
       CATALOG_FIXTURE.flatMap((e) => [e.name, ...e.aliases]).filter((name) =>
         legacyKeys.has(movementNameKey(name)),
-      ),
-    ).toEqual([]);
-  });
-
-  it('🔴 shares no alias key with the legacy picker either', () => {
-    // A query that alias-hit one movement in each list would have no one answer.
-    const legacy = new Set(MOVEMENT_PICKER_ALIASES.map(({ alias }) => movementNameKey(alias)));
-    expect(legacy.has(movementNameKey('RDL'))).toBe(true);
-    expect(
-      CATALOG_FIXTURE.flatMap((e) => [e.name, ...e.aliases]).filter((name) =>
-        legacy.has(movementNameKey(name)),
       ),
     ).toEqual([]);
   });

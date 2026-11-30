@@ -1,12 +1,13 @@
 diff --git a/packages/db/src/queries/program/movement-options.ts b/packages/db/src/queries/program/movement-options.ts
-index ebd554ca..7efb6050 100644
+index 854ed26e..783be1b8 100644
 --- a/packages/db/src/queries/program/movement-options.ts
 +++ b/packages/db/src/queries/program/movement-options.ts
-@@ -84,7 +84,6 @@ export async function movementOptions(
-       // a household row on a picker slug never enters this arm (P11-ii's plan, panel P1-1).
-       and(
-         movementIsGlobal(),
--        isNull(schema.movements.deletedAt),
-         or(inArray(schema.movements.slug, PICKER_SLUGS), movementIsCatalog()),
-       ),
+@@ -85,7 +85,7 @@ export async function movementOptions(
+       // Every live library row (spec rule 2). `movementIsCatalog()` carries the global conjunct, so a
+       // household row never enters this arm (P11-ii's plan, panel P1-1), and a global row with no
+       // modality (an old built-in) is not a catalog row.
+-      and(isNull(schema.movements.deletedAt), movementIsCatalog()),
++      and(movementIsCatalog()),
      )
+     .orderBy(asc(schema.movements.id));
+ 

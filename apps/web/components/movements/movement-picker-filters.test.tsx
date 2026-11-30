@@ -31,7 +31,7 @@ import {
   pickerTrigger,
   stubSheetHistory,
   TEST_TAXONOMY,
-  withoutLibraryData,
+  unreadRow,
 } from '@/test/movement-picker-fixtures';
 
 import { MovementPicker } from './movement-picker';
@@ -170,9 +170,8 @@ describe('the Filters control (P15)', () => {
     expect(screen.queryByRole('button', { name: /^Filters, / })).toBeNull();
   });
 
-  it('⏳ is not shown over built-ins with no library data either: a filter can judge none of them', () => {
-    // Until CAT-3 chunk R every old built-in is listed, most with no taxonomy (7a-ii).
-    const bare = withoutLibraryData(FRONT);
+  it('is not shown over unread library rows either: a filter can judge none of them', () => {
+    const bare = unreadRow(FRONT);
     render(<Harness options={[bare, CIRCUIT]} />);
     open();
     expect(screen.queryByRole('button', { name: /^Filters, / })).toBeNull();
@@ -298,6 +297,27 @@ describe('the panel (P7; panel rows 11 to 13, 17)', () => {
     back();
     expect(screen.getByText(COPY.noneFit)).toBeTruthy();
     expect(fitRegion()).toBeNull();
+  });
+
+  it('nothing fits, and an unread library row is still listed above the line (CAT-3 PR 2 review)', () => {
+    // A filter cannot judge a row with no taxonomy; the item just made must not vanish with the tree.
+    const bare = unreadRow(FRONT);
+    render(<Harness options={OPTIONS.map((o) => (o === FRONT ? bare : o))} />);
+    open();
+    openPanel();
+    tick(muscle(MUSCLE_LABELS.lats));
+    tick(muscle(MUSCLE_LABELS.chest));
+    tick(radio(COPY.emptyEquipment));
+    tick(muscle(MUSCLE_LABELS.chest));
+    back();
+    expect(screen.getByText(COPY.noneFit)).toBeTruthy();
+    const row = screen.getByRole('button', { name: /^Front Squat,/ });
+    // Outside the counted group, and above the line.
+    expect(fitRegion()).toBeNull();
+    expect(
+      row.compareDocumentPosition(screen.getByText(COPY.noneFit)) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('the radio hints are described, not crammed into the name', () => {
@@ -462,12 +482,11 @@ describe('the list with a filter on (P8 to P10; panel rows 9, 10, 15, 16)', () =
     hasLibraryData(o) && o.primaryMuscle === MUSCLE.quadriceps;
 
   it("is the tree of what fits: browseTree's kinds and families over those rows, with their counts", () => {
-    // ⏳ With a row that has no library data, so "Not sorted yet" is there before the filter.
-    render(<Harness options={[withoutLibraryData(FRONT), ...LIBRARY_OPTIONS]} />);
+    // With an unread library row: a filter cannot judge it, so it stays listed under one.
+    render(<Harness options={[unreadRow(FRONT), ...LIBRARY_OPTIONS]} />);
     open();
-    const notSorted = () =>
-      screen.queryByRole('heading', { level: 4, name: (n) => n.startsWith(COPY.notSorted) });
-    expect(notSorted()).toBeTruthy();
+    const unread = () => screen.queryByRole('button', { name: /^Front Squat,/ });
+    expect(unread()).toBeTruthy();
     withMuscles(MUSCLE_LABELS.quadriceps);
     const fitting = LIBRARY_OPTIONS.filter(QUADS);
     const tree = browseTree(fitting);
@@ -487,8 +506,8 @@ describe('the list with a filter on (P8 to P10; panel rows 9, 10, 15, 16)', () =
     // Non-vacuity: the filter dropped kinds the whole library has, and left more than one family.
     expect(tree.length).toBeLessThan(browseTree(LIBRARY_OPTIONS.filter(hasLibraryData)).length);
     expect(screen.queryAllByRole('heading', { level: 5 }).length).toBeGreaterThan(1);
-    // No "Not sorted yet": no row without library data passes a filter.
-    expect(notSorted()).toBeNull();
+    // Still listed, as custom items are (P9), and not in the filtered count above.
+    expect(unread()).toBeTruthy();
   });
 
   it(`opens itself on the FILTERED tree's rows: at most ${BROWSE_OPEN_AT_MOST} that fit (K26)`, () => {
@@ -597,16 +616,16 @@ describe('the list with a filter on (P8 to P10; panel rows 9, 10, 15, 16)', () =
     expect(hit.textContent).not.toContain(COPY.tagNotInFilters);
   });
 
-  it('⏳ an exact hit with no library data says its equipment is not known, never "not in your filters"', () => {
-    const bare = withoutLibraryData(FRONT);
+  it('an unread exact hit is never said to be "not in your filters": no tag, the plain status (CAT-3 PR 2)', () => {
+    // Its taxonomy is not known here, so a filter's verdict on it could be false.
+    const bare = unreadRow(FRONT);
     render(<Harness options={OPTIONS.map((o) => (o === FRONT ? bare : o))} />);
     open();
     withLats();
     type('front squat');
     const hit = screen.getByRole('button', { name: /^Front Squat/ });
-    expect(hit.textContent).toContain(COPY.tagNoLibraryData);
     expect(hit.textContent).not.toContain(COPY.tagNotInFilters);
-    expect(status()).toContain(COPY.statusAlreadyListedNoData(FRONT.name));
+    expect(status()).toContain(COPY.statusAlreadyListed(FRONT.name));
     expect(status()).not.toContain(COPY.statusAlreadyListedOutside(FRONT.name));
   });
 
@@ -663,27 +682,6 @@ describe('the list with a filter on (P8 to P10; panel rows 9, 10, 15, 16)', () =
     expect(custom().getAttribute('aria-expanded')).toBe('false');
     tick(within(fitRegion()!).getAllByRole('checkbox')[0]!);
     expect(custom().getAttribute('aria-expanded')).toBe('false');
-  });
-
-  it('⏳ a search that only finds rows with no library data says why the filters hide them', () => {
-    const bare = withoutLibraryData(FRONT);
-    render(<Harness options={OPTIONS.map((o) => (o === FRONT ? bare : o))} />);
-    open();
-    withLats();
-    type('squat');
-    expect(screen.getByText(COPY.outsideLine(1, 1, 'squat', false), { exact: true })).toBeTruthy();
-    expect(screen.queryByText(COPY.outsideAll(1, 'squat'), { exact: true })).toBeNull();
-  });
-
-  it('⏳ both kinds hidden: the judged count first, then the bare one, never swapped', () => {
-    const bare = withoutLibraryData(FRONT);
-    const BACK = catalogOption('Back Squat', { primaryMuscle: MUSCLE.quadriceps });
-    render(<Harness options={[...OPTIONS.map((o) => (o === FRONT ? bare : o)), BACK]} />);
-    open();
-    withLats();
-    type('squat');
-    // 2 hidden, 1 of them bare: "1 movement … is not in your filters. Your filters also hide 1 more: …"
-    expect(screen.getByText(COPY.outsideLine(2, 1, 'squat', false), { exact: true })).toBeTruthy();
   });
 
   it('after a hit the rest are "More matches" (row 15)', () => {

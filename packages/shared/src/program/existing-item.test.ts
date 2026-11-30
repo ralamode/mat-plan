@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MOVEMENT_PICKER_ALIASES } from '../movement-picker-catalog';
+import { CATALOG_MOVEMENTS } from '../catalog/data';
 import { matchMovementOptions, searchMovementOptions } from '../movement-search';
 
 import { existingItem } from './pieces';
@@ -142,14 +142,17 @@ describe('existingItem: the item a typed name already names', () => {
   it('honours every alias the catalog declares', () => {
     // Each alias reaches its own item when the options carry it, so the writer has only to pass the
     // catalog's aliases through.
-    const catalog = MOVEMENT_PICKER_ALIASES.map(({ alias, slug }) => ({
-      id: slug,
-      name: `the movement ${slug}`,
+    const catalog = CATALOG_MOVEMENTS.map((entry) => ({
+      id: entry.slug,
+      name: entry.name,
       isCatalog: true,
-      aliases: [alias],
+      aliases: entry.aliases,
     }));
-    expect(catalog.length).toBeGreaterThan(0);
-    for (const { alias, slug } of MOVEMENT_PICKER_ALIASES) {
+    const aliases = CATALOG_MOVEMENTS.flatMap((entry) =>
+      entry.aliases.map((alias) => ({ alias, slug: entry.slug })),
+    );
+    expect(aliases.length).toBeGreaterThan(0);
+    for (const { alias, slug } of aliases) {
       expect(existingItem(catalog, alias)?.id, alias).toBe(slug);
     }
   });

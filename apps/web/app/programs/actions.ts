@@ -166,6 +166,9 @@ export async function newItemAction(input: unknown): Promise<ProgramAnswer<'newI
         name: result.name,
         trackingType: result.trackingType,
         existed: result.existed,
+        owner: result.owner,
+        unitDefault: result.unitDefault,
+        isBodyweight: result.isBodyweight,
       };
     },
   );
