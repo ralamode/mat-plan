@@ -77,6 +77,12 @@ describe('rowScope (PERF-3 2a)', () => {
     expect(vi.mocked(reportScopeMiss).mock.calls).toEqual(RESOLVE_PROFILE_MISS);
   });
 
+  it('an id that is not a uuid: null, nothing read and nothing reported, as getProfileByPublicId does', async () => {
+    expect(await rowScope('not-a-uuid')).toBeNull();
+    expect(recording.queries).toEqual([]);
+    expect(reportScopeMiss).not.toHaveBeenCalled();
+  });
+
   it('no household for the caller: null, no athlete read, reported once as resolve_profile', async () => {
     athlete.household = false;
     expect(await rowScope(PROFILE_ID)).toBeNull();

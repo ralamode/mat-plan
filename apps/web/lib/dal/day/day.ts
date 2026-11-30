@@ -1,13 +1,6 @@
 import 'server-only';
 
-import {
-  amendRow,
-  logRow,
-  resolveDayPlan,
-  retickRow,
-  untickRow,
-  type HouseholdScope,
-} from '@mat-plan/db';
+import { amendRow, logRow, resolveDayPlan, retickRow, untickRow } from '@mat-plan/db';
 import {
   ACTIVITY_TYPE_KEYS,
   ROW_REFUSAL,
@@ -53,10 +46,6 @@ import { rowScope } from './row-scope';
 
 const NOT_FOUND = { ok: false, reason: ROW_REFUSAL.not_found } as const;
 
-// Each row write below names its scope's type, `HouseholdScope`, where it takes it from `rowScope`:
-// that is how `lib/dal/scoped.test.ts` (a source scan) sees a declaration handed a scope by this
-// layer, as it sees `await getHouseholdScope()` in one that resolves its own.
-
 /**
  * The athlete's day, with `athletes` added: the household's live athletes, not archived, for the
  * switcher. `writable`, `future` and `canGoForward` are the resolver's (contract change C17).
@@ -83,7 +72,7 @@ export async function getDayPlan(args: {
 
 /** ✓ on a row. `write` is the parsed `RowWrite`; `today` is the athlete's, from the action. */
 export async function logDayRow(write: RowWrite, today: string): Promise<RowResult> {
-  const scope: HouseholdScope | null = await rowScope(write.profilePublicId);
+  const scope = await rowScope(write.profilePublicId);
   if (!scope) return NOT_FOUND;
   const activityTypeId = await getActivityTypeIdByKey(ACTIVITY_TYPE_KEYS.workout_item);
   const result = await quietDbErrors('logRow', () =>
@@ -100,7 +89,7 @@ export async function logDayRow(write: RowWrite, today: string): Promise<RowResu
  * 12b). An athlete outside the household is reported by `rowScope`, before the writer.
  */
 export async function untickDayRow(input: RowUntick, today: string): Promise<RowResult> {
-  const scope: HouseholdScope | null = await rowScope(input.profilePublicId);
+  const scope = await rowScope(input.profilePublicId);
   if (!scope) return NOT_FOUND;
   return quietDbErrors('untickRow', () => untickRow(db, { scope, today, input }));
 }
@@ -112,14 +101,17 @@ export async function untickDayRow(input: RowUntick, today: string): Promise<Row
  * row was logged in (C28).
  */
 export async function amendDayRow(input: RowAmend, today: string): Promise<RowResult> {
-  const scope: HouseholdScope | null = await rowScope(input.profilePublicId);
+  const scope = await rowScope(input.profilePublicId);
   if (!scope) return NOT_FOUND;
   return quietDbErrors('amendRow', () => amendRow(db, { scope, today, input }));
 }
 
-/** Re-tick a row un-ticked in this page visit. A writer's `not_found` is reported as un-tick's is. */
+/**
+ * Re-tick a row un-ticked in this page visit. A writer's `not_found` is answered and not reported,
+ * as un-tick's is.
+ */
 export async function retickDayRow(input: RowRetick, today: string): Promise<RowResult> {
-  const scope: HouseholdScope | null = await rowScope(input.profilePublicId);
+  const scope = await rowScope(input.profilePublicId);
   if (!scope) return NOT_FOUND;
   return quietDbErrors('retickRow', () => retickRow(db, { scope, today, input }));
 }

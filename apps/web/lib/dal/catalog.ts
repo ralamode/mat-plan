@@ -9,7 +9,9 @@ import { db } from './db';
 /**
  * Catalog lookups for the generalized entry write path (V1-1b). The catalog rows
  * (activity_types / metric_definitions) are stable reference data, so the read
- * helpers are request-`cache()`d (one query per key per request).
+ * helpers are render-`cache()`d: one query per key per page render. ⚠️ Inside a Server Action
+ * each call queries (no render is running, so `cache()` calls straight through;
+ * `docs/lessons.md` → Next.js 16): a ✓'s `getActivityTypeIdByKey` is one query per write.
  *
  * ✅ **As of PICK-1 PR 2 there is NO write path in this module.** `movements` used to be one — the
  * v0 form submitted a free-text name and `findOrCreateMovementId` found-or-created by slug, the

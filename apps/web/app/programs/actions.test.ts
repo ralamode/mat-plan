@@ -21,7 +21,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * copy). Here: the action hands the DAL exactly the client's ids and answers with the
  * DAL's result, so a replay reaches the writer as one and is answered as one.
  */
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), refresh: vi.fn() }));
 // Throws like Next's, so a redirect misplaced inside a try cannot pass silently.
 vi.mock('next/navigation', () => ({
   redirect: vi.fn(() => {
@@ -37,7 +37,7 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/rate-limit')>()),
   checkMutationLimit: vi.fn(async () => ({ allowed: true, reason: 'ok' })),
 }));
-// One of the five boundaries the matrices drive. These actions never resolve a profile: a call
+// One of the six boundaries the matrices drive. These actions never resolve a profile: a call
 // would be a finding, and the household matrix rows read it to prove they did not.
 vi.mock('@/lib/dal/profiles', () => ({ getProfileByPublicId: vi.fn(async () => null) }));
 vi.mock('@/lib/dal/program/writes', () => ({

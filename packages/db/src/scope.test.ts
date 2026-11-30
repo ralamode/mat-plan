@@ -44,11 +44,14 @@ import { householdScopeForScript } from './writers/household-scope-script';
 
 const REPO = resolve(fileURLToPath(new URL('.', import.meta.url)), '../../..');
 
+/** Comments out, strings kept — matching identifiers and calls in source text. */
+function stripComments(text: string): string {
+  return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+}
+
 /** Comments out, strings kept — matching identifiers and calls in this repo's source. */
 function code(file: string): string {
-  return readFileSync(file, 'utf8')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+  return stripComments(readFileSync(file, 'utf8'));
 }
 
 const sources = (pattern: string) =>
@@ -88,6 +91,32 @@ const NAMES_ROLE: Readonly<Record<string, string>> = {
     'THE owner predicate, which turns the role into a conjunct. Already the one module allowed to ' +
     'unwrap `scope.householdId`, so the authority and the tenancy seam stay in one place.',
 };
+
+/**
+ * 🔴 **The `lib/dal` functions that hand a caller a `HouseholdScope` for this request** — the
+ * household RESOLVERS guard 5 keeps below `lib/dal` (write-path.md invariant 2).
+ *
+ * `getHouseholdScope()` derives the scope (the one module that does is `DERIVES_SCOPE`). Any other
+ * `lib/dal` function that RETURNS that scope is a second door to the same capability, and a guard
+ * keyed on `getHouseholdScope` alone stays green while `app/` calls it: PERF-3 2a's `rowScope` (the
+ * day page's row writes: the scope and the athlete in it) was exactly that, found by its security
+ * review. 🔴 **A new resolver joins this list in the PR that adds it**, or nothing stops a page
+ * holding a scope. The dead-entry check below fails if an entry stops being exported from `lib/dal`.
+ *
+ * Exported for one reader, `apps/web/lib/dal/scoped.test.ts`, which keeps a copy (a test file
+ * imported by another registers its tests twice) and fails if the two lists differ.
+ */
+export const SCOPE_RESOLVERS = ['getHouseholdScope', 'rowScope'] as const;
+
+/** Any resolver's NAME, not only its call: an import is how a caller above `lib/dal` starts. */
+const NAMES_A_RESOLVER = new RegExp(`\\b(?:${SCOPE_RESOLVERS.join('|')})\\b`);
+
+/** The layer allowed to name a resolver: the DAL that owns them, at any depth. */
+const DAL_LAYER = 'apps/web/lib/dal/';
+
+/** Guard 5's predicate, for one file and its text (the planted fixtures below call it directly). */
+const asksForAScopeAboveTheDal = (file: string, text: string) =>
+  !file.startsWith(DAL_LAYER) && NAMES_A_RESOLVER.test(stripComments(text));
 
 /** The request-serving tree: routes, DAL, components. No fixture script lives here. */
 const WEB_REQUEST_TREE = /^apps\/web\/(app|lib|components)\//;
@@ -322,7 +351,7 @@ describe('the scope seam is structurally contained (TEN-1 1b)', () => {
     ).toEqual([]);
   });
 
-  it('nothing above lib/dal CALLS getHouseholdScope() (write-path invariant 2)', () => {
+  it('nothing above lib/dal names a household resolver (write-path invariant 2)', () => {
     // AUTH-1 1c-2. The guards above contain who may MINT or UNWRAP a scope; this one contains who
     // may ASK FOR one. Without it the guide's newest red-flagged invariant is prose: a page could
     // `const scope = await getHouseholdScope(); if (!scope) …` and every existing gate stays green,
@@ -334,15 +363,54 @@ describe('the scope seam is structurally contained (TEN-1 1b)', () => {
     // `lib/dal` holds a scope", and a `'use server'` module under `lib/` (not `lib/dal/`) is above it
     // too — 1b-bis exists precisely because such modules are easy to forget. Only the DAL that owns
     // the resolver may name it.
-    const offenders = WEB_SOURCES.filter(
-      (f) =>
-        !relative('', f).startsWith('apps/web/lib/dal/') &&
-        /\bgetHouseholdScope\b/.test(code(join(REPO, f))),
+    //
+    // ⚠️ **Every resolver, not only `getHouseholdScope`** (PERF-3 2a's review): `SCOPE_RESOLVERS`
+    // above. Matched on the NAME, so an import is caught as well as a call.
+    const offenders = WEB_SOURCES.filter((f) =>
+      asksForAScopeAboveTheDal(relative('', f), code(join(REPO, f))),
     );
     expect(
       offenders.map((f) => relative('', f)).sort(),
       'write-path.md inv. 2: a caller above lib/dal branches on householdState(), never on the scope itself',
     ).toEqual([]);
+  });
+
+  it('guard 5 sees each resolver above lib/dal, and none inside it or in a comment (planted)', () => {
+    // The guard above is only as good as its predicate, and the tree has no offender to show it
+    // working, so it is run on planted text. `rowScope` outside lib/dal is the case its first form
+    // missed.
+    const planted = (file: string, text: string) => asksForAScopeAboveTheDal(file, text);
+    // The review's own fixture, spelled out rather than built from the list, so dropping `rowScope`
+    // from SCOPE_RESOLVERS is red here and not only in `scoped.test.ts`'s copy check.
+    const rowScopeProbe =
+      "import { rowScope } from '@/lib/dal/day/row-scope';\nexport const p = () => rowScope('x');";
+    expect(planted('apps/web/app/zz-probe.ts', rowScopeProbe), 'rowScope in app/').toBe(true);
+    for (const name of SCOPE_RESOLVERS) {
+      const call = `import { ${name} } from '@/lib/dal/x';\nexport const p = () => ${name}('x');`;
+      expect(planted('apps/web/app/zz-probe.ts', call), `${name} in app/`).toBe(true);
+      expect(planted('apps/web/components/x.tsx', call), `${name} in components/`).toBe(true);
+      expect(planted('apps/web/lib/x-actions.ts', call), `${name} in lib/, above dal`).toBe(true);
+      expect(planted('apps/web/lib/dal/day/x.ts', call), `${name} inside lib/dal`).toBe(false);
+      expect(planted('apps/web/app/x.ts', `// see ${name}()\n/* ${name} */`), 'a comment').toBe(
+        false,
+      );
+    }
+    expect(planted('apps/web/app/x.ts', 'export const rowScopes = 1;'), 'a longer name').toBe(
+      false,
+    );
+  });
+
+  it('SCOPE_RESOLVERS carries no dead entry (each is still exported from lib/dal)', () => {
+    const dal = WEB_SOURCES.filter(
+      (f) => relative('', f).startsWith(DAL_LAYER) && !f.endsWith('.test.ts'),
+    ).map((f) => code(join(REPO, f)));
+    for (const name of SCOPE_RESOLVERS) {
+      const declared = new RegExp(`export\\s+(?:async\\s+function|const)\\s+${name}\\b`);
+      expect(
+        dal.some((src) => declared.test(src)),
+        `${name} is exported from lib/dal`,
+      ).toBe(true);
+    }
   });
 
   /**

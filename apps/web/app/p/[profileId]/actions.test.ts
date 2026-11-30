@@ -24,7 +24,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // the action runs as a plain async fn (AGENTS.md gotcha: Server Actions aren't
 // HTTP routes — test the function, mock the DAL + cache). Real-DB coverage of the
 // same write path lives in the Playwright smoke E2E (the `e2e` CI job, V0-11).
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), refresh: vi.fn() }));
 /**
  * 🔴 **`redirect` THROWS, exactly as Next's does, and that is not cosmetic.** A `vi.fn()` returning
  * `undefined` lets an action fall off the end and return `undefined` — so a `redirect` accidentally

@@ -210,7 +210,7 @@ async function runAthleteStateAction(
   // ⚠️ It costs a query: `getProfileByPublicId` is `cache()`d, but `cache()` memoises within a page
   // render only, never inside a Server Action, so the DAL's own resolve a moment later runs again
   // (`docs/lessons.md` → Next.js 16; `docs/tech-debt.md`, "Ten Server Actions resolve the household
-  // two or three times per call"). This said it cost none. The DAL still owns the ORDER (resolve →
+  // two to four times per call"). This said it cost none. The DAL still owns the ORDER (resolve →
   // narrow → write) for every OTHER caller, which is `write-path.md` invariant 3 — a guard that
   // exists only in the action is one a second caller can skip.
   const profile = await getProfileByPublicId(parsed.data.profileId);

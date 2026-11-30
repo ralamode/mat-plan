@@ -758,8 +758,8 @@ HEAD)"` before opening a PR — the bare form takes a different path and may pas
 
 ## Next.js 16
 
-- **React's `cache()` does not share inside a Server Action, though three DAL docblocks said it
-  did.** → `cache()` keeps its entries on the render that is running. Outside one, React calls the
+- **React's `cache()` does not share inside a Server Action, though four DAL docblocks (`session.ts`,
+  `household.ts`, `profiles.ts`, `catalog.ts`) and a comment in `profile-actions.ts` said it did.** → `cache()` keeps its entries on the render that is running. Outside one, React calls the
   function straight through: `getCacheForType` finds no request and returns a new `Map` each call
   (next@16.4.6, `compiled/react-server-dom-webpack/cjs/react-server-dom-webpack-server.node.production.js:727`,
   `resolveRequest()`). An action's body runs before any render, so every `cache()`d DAL read it

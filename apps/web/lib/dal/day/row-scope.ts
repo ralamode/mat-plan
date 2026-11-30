@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { isLiveProfile, schema, type HouseholdScope } from '@mat-plan/db';
+import { uuidSchema } from '@mat-plan/shared';
 
 import { db } from '../db';
 import { getHouseholdScope, reportScopeMiss, SCOPE_MISS_ACTION } from '../household';
@@ -15,8 +16,11 @@ import { getHouseholdScope, reportScopeMiss, SCOPE_MISS_ACTION } from '../househ
  * Action, so every write paid for Clerk's `auth()` and the membership lookup twice
  * (`docs/lessons.md` → Next.js 16).
  *
- * - **The scope never leaves `lib/dal`** (`write-path.md` invariant 2; `packages/db/src/scope.test.ts`).
- *   The action hands the parsed input down; nothing above this file holds a scope.
+ * - 🔴 **It is a household RESOLVER, so it never leaves `lib/dal`** (`write-path.md` invariant 2).
+ *   It hands back a `HouseholdScope`, exactly as `getHouseholdScope()` does, so it is listed in
+ *   `packages/db/src/scope.test.ts` → `SCOPE_RESOLVERS`: guard 5 fails a file outside `lib/dal` that
+ *   names it (an import or a call), and `lib/dal/scoped.test.ts` counts `await rowScope(…)` as a
+ *   resolved scope. The action hands the parsed input down; nothing above `lib/dal` holds a scope.
  * - **An athlete not in the scope means no writer call.** One read, `isLiveProfile(id, scope)`, the
  *   predicate `getProfileByPublicId` and the writer's `openProfile` both use: unknown, deleted and
  *   another household's athlete all answer `null`, and the caller answers `not_found`, the bytes it
@@ -29,6 +33,11 @@ import { getHouseholdScope, reportScopeMiss, SCOPE_MISS_ACTION } from '../househ
  *   "has history") is the page's, and no write read it.
  */
 export async function rowScope(profilePublicId: string): Promise<HouseholdScope | null> {
+  // As `getProfileByPublicId` does: an id that is not a uuid is `null` with no query and NO report
+  // (it probes no id, so it is not a scope miss). The row schemas already refuse one
+  // (`lowerCaseUuidSchema`), so this is for a caller that has not parsed: without it Postgres
+  // throws 22P02 on the `uuid` comparison, and the write reaches `error.tsx` unreported.
+  if (!uuidSchema.safeParse(profilePublicId).success) return null;
   const scope = await getHouseholdScope();
   if (scope) {
     const [athlete] = await db
