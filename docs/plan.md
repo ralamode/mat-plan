@@ -1382,7 +1382,14 @@ parked** off P0 pending [PICK-1](#pick-1) usage data. Kept for provenance.
   Ladders get their **own typed tables** rather than reusing `prescriptions`, whose verbatim-text
   invariant a machine-checkable standard would break. **The model drafts ladder definitions for coach
   sign-off; it never places, advances or regresses an athlete.** Needs an ADR before any plan, and sits
-  behind Beta 0 and ideally SCHED-1.
+  behind Beta 0 and ideally SCHED-1. _2026-11-28 (maintainer):_ **a candidate first ladder set.** The
+  household's 24-week core plan ("Bulletproof Core v2.0") already has this shape: six movement
+  families (rollout, side plank, Pallof press, trunk flexion, Copenhagen adduction, rotation), each
+  with ordered rungs P0 to P3 and an adult extension, a week-0 placement screen, and the same rule of
+  two clean exposures before changing one variable. Two children and an adult run it at different
+  rungs, with youth set caps and review weeks, so it would exercise placement, per-athlete steps and
+  the caps at once. Until this ships it runs as fixed workouts with each slot's ladder in the item's
+  instructions, and a rung is changed by editing the item.
 
 - **PUB-1 — a public household page, with per-field visibility.** _(captured 2026-10-07, not scoped.)_
   ⚠️ **Bodyweight has a rule already** ([`ID-1`](#id-1), the maintainer, 2026-11-19): it never
