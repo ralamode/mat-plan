@@ -7,7 +7,7 @@ import {
 } from '@mat-plan/shared';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { StrictMode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 vi.mock('./actions', () => ({
   logLifeActivitiesAction: vi.fn(async () => ({ ok: true, error: null })),
@@ -481,5 +481,114 @@ describe('LifeSection — every item logged folds it to one line (FAM-1 12c-iii)
     expect(document.activeElement).toBe(document.body);
     fireEvent.click(line()!);
     expect(document.activeElement).toBe(collapse());
+  });
+});
+
+/**
+ * Tech debt rows 85/86: a Save holds the editor (field read-only, ✓ busy) until the saved value
+ * arrives, then closes onto a Change that names it. ⚠️ Every rerender here reuses practice(90)'s
+ * entryId: a new id is a new key, which remounts the row closed and makes a hold test pass vacuously.
+ */
+describe('LifeSection — a save holds the editor until the saved value shows', () => {
+  const ID = practice(90).entryId;
+  const changeOf = (value: number) =>
+    screen.queryByRole('button', {
+      name: changeLabel(PRACTICE_COPY.changeSubject, minutes(value)),
+    });
+  const fieldOrNull = () => screen.queryByLabelText(PRACTICE_COPY.fieldLabel);
+  const saveButton = () => screen.getByRole('button', { name: PRACTICE_SAVE });
+  const collapse = () =>
+    screen.queryByRole('button', { name: DAY_COPY.collapseLabel(LIFE_COPY.heading) });
+
+  it('in the gap: the field is read-only, the ✓ busy, and no Change names the old value', async () => {
+    const { rerender } = render(section({ logged: [practice(90)] }));
+    open(90);
+    fireEvent.change(field(), { target: { value: '45' } });
+    await submit(PRACTICE_SAVE);
+    expect(field().readOnly).toBe(true);
+    expect(saveButton().getAttribute('aria-busy')).toBe('true');
+    expect((saveButton() as HTMLButtonElement).disabled).toBe(true);
+    expect(changeOf(90)).toBeNull();
+    // The saved value arrives: the editor closes onto Change(45), which takes focus.
+    rerender(section({ logged: [practice(45, ID)] }));
+    expect(fieldOrNull()).toBeNull();
+    expect(document.activeElement).toBe(changeOf(45));
+  });
+
+  it('Escape during the hold does nothing: the write has landed, the editor stays', async () => {
+    render(section({ logged: [practice(90)] }));
+    open(90);
+    fireEvent.change(field(), { target: { value: '45' } });
+    await submit(PRACTICE_SAVE);
+    fireEvent.keyDown(field(), { key: 'Escape' });
+    expect(fieldOrNull()).not.toBeNull();
+  });
+
+  it('the field takes no typing while the request is in flight (row 86)', async () => {
+    let finish: (v: { ok: true }) => void = () => {};
+    vi.mocked(editPracticeAction).mockImplementationOnce(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    // Settled whatever happens below: an action left pending holds later action transitions, and
+    // the next test would then fail for the wrong reason.
+    onTestFinished(() => finish({ ok: true }));
+    render(section({ logged: [practice(90)] }));
+    open(90);
+    fireEvent.change(field(), { target: { value: '45' } });
+    await act(async () => {
+      fireEvent.click(saveButton());
+    });
+    expect(field().readOnly).toBe(true);
+    await act(async () => finish({ ok: true }));
+  });
+
+  it('a save holds Collapse until the saved value arrives', async () => {
+    const { rerender } = render(section({ logged: [practice(90)] }));
+    open(90);
+    fireEvent.change(field(), { target: { value: '45' } });
+    await submit(PRACTICE_SAVE);
+    expect(collapse()).toBeNull();
+    rerender(section({ logged: [practice(45, ID)] }));
+    expect(collapse()).not.toBeNull();
+  });
+
+  it('a Save of the value already stored closes at once, onto Change', async () => {
+    render(section({ logged: [practice(90)] }));
+    open(90);
+    await submit(PRACTICE_SAVE); // nothing edited: the prop will not change, so no hold
+    expect(fieldOrNull()).toBeNull();
+    expect(document.activeElement).toBe(changeOf(90));
+  });
+
+  it('the saved value arriving BEFORE the request resolves still closes the editor', async () => {
+    // A Server Action's response can carry the refreshed tree with its result, so the new value can
+    // render while the save is still pending. The hold must not wait for a change it already saw.
+    let finish: (v: { ok: true }) => void = () => {};
+    vi.mocked(editPracticeAction).mockImplementationOnce(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    // Settled whatever happens below: an action left pending holds later action transitions, and
+    // the next test would then fail for the wrong reason.
+    onTestFinished(() => finish({ ok: true }));
+    const { rerender } = render(section({ logged: [practice(90)] }));
+    open(90);
+    fireEvent.change(field(), { target: { value: '45' } });
+    await act(async () => {
+      fireEvent.click(saveButton());
+    });
+    rerender(section({ logged: [practice(45, ID)] }));
+    await act(async () => finish({ ok: true }));
+    expect(fieldOrNull()).toBeNull();
+    expect(changeOf(45)).not.toBeNull();
+  });
+
+  it("another device's value arriving during the hold closes it, onto that value", async () => {
+    const { rerender } = render(section({ logged: [practice(90)] }));
+    open(90);
+    fireEvent.change(field(), { target: { value: '45' } });
+    await submit(PRACTICE_SAVE);
+    rerender(section({ logged: [practice(60, ID)] }));
+    expect(fieldOrNull()).toBeNull();
+    expect(document.activeElement).toBe(changeOf(60));
   });
 });

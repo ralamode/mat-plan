@@ -323,6 +323,13 @@ describe('BodyweightSection — Change, Save and Clear (plan W5, W6)', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: SAVE }));
     });
+    // The gap before the saved value arrives (tech debt rows 85/86): the editor holds, read-only,
+    // its ✓ busy, and no Change names the old weight. Same entry id, so the row is not remounted.
+    expect(amendInput()!.readOnly).toBe(true);
+    expect(screen.getByRole('button', { name: SAVE }).getAttribute('aria-busy')).toBe('true');
+    expect(
+      screen.queryByRole('button', { name: changeLabel(BODYWEIGHT_COPY.changeSubject, shown(W)) }),
+    ).toBeNull();
     const after = weight(85.2, 'entry-a');
     rerender(section({ logged: [after] }));
     expect(amendInput()).toBeNull();

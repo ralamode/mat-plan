@@ -430,7 +430,7 @@ Nothing in Beta 0 should assume there will never be a consent table.
 PWA manifest+SW → Dexie append-outbox → TanStack Query offline reads → per-event-UUID `POST /api/sync`
 (LWW comparing client timestamp) → sync-status badge → **Clerk household login** (`pin_hash` column
 seeded, no PIN UI) → offline E2E (log a day offline, sync, assert no dupes across two devices). Each a PR.
-⚠️ **Owed by `/api/sync`:** `writeCheckinEntries` throws on a repeated or non-hyphenated `client_id`
+⚠️ **Owed by `/api/sync`** (rules: [ADR 0010](./decisions/0010-api-transports.md) §5–§6): `writeCheckinEntries` throws on a repeated or non-hyphenated `client_id`
 (a precondition, [plan](./plans/v1-9b-checkin-distinct-ids.md)), so the handler collapses identical
 replays and refuses different items sharing an id per item before calling it, with a test for each.
 
@@ -1955,6 +1955,14 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
 ## BETA — share with other families ([milestone](./milestones/beta-1.md))
 
 Rows the beta milestone needs that had no home. Order and exit criteria live in the milestone file.
+
+<a id="beta1-g1"></a>
+
+- **BETA1-G1 — the first invited family.** _(maintainer, 2026-11-30.)_ The engineering spec is
+  [docs/specs/beta-1-g1-first-invited-family.md](./specs/beta-1-g1-first-invited-family.md): the
+  data contract, acceptance criteria and chunk order for gate 1, split into G1a (the invite) and G1b
+  (the weight work, right after). It covers parts of `ASSIGN-1`, `ONB-2`, `OPS-3`, `MOV-1`, `V1-32`
+  and `CAT-3` A3, and sets the move reasons `MOT-1` will excuse with.
 
 <a id="invite-1"></a>
 

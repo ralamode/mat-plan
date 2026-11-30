@@ -2198,8 +2198,8 @@ async function verifyMovementOptionsAndNewItem({ A_SCOPE, B_SCOPE }: VerifyConte
     // modality) is not listed, and its null modality never reaches the taxonomy's parse. Planted in a
     // savepoint of its own (the database the app reads holds none once the preview is reset), and
     // BEFORE the count below: that count catches a widened arm only through a modality-less global
-    // the verify database happens to hold (today V1-1b's simulated backfill rows, `verify.ts`), so this
-    // planted row is the proof that names the rule (mutation 636).
+    // the verify database happens to hold (since 2026-11-30, none: V1-1b's simulated backfill row is
+    // deleted again), so this planted row is the proof that names the rule (mutation 636).
     await rolledBack(async (sp) => {
       await plantLegacyGlobals(sp, ['box_jump']);
       const listed = await movementOptions(asTx(sp), A_SCOPE, CATALOG_MOVEMENTS).catch(
