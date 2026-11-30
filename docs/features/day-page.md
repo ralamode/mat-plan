@@ -306,9 +306,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     its kind), so the heading never reads "Done ✓" for a commit while the save that made it done is
     going; `saving` (a ✓ or un-tick, never a Change) is separate from `busy`. No new live region and
     no new sentence. The server's answer still corrects everything when it lands.
-    ⚠️ **The preview's fake** does not read `prescribedSets` yet (program-contract.md invariant 13):
-    un-ticking a set a fixture already had past the prescription keeps its row there, so on the
-    preview route that count dips by one in `total` while the un-tick saves and comes back after.
+    **The preview's fake** reads `prescribedSets` too (program-contract.md invariant 13): an
+    un-ticked set past the prescription drops its row there as the real read does, so the preview's
+    count agrees with the page's.
     **What the shown state is not:** booleans, one per row, in React state inside `SetItem` and
     `DayBody`, never module-level, and never in the day context value (only its stable setter is);
     written only by a row's report and read only by `SetItem`'s `allDone` and `shownProgress`; never
