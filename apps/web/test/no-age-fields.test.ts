@@ -1,5 +1,5 @@
 import { globSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
@@ -13,20 +13,29 @@ import { appSources, WEB_DIR } from './source-scan';
  * name `birthdate`, `age` or `dob`."_ No child's age is asked (spec D18), and `ID-1`'s keep-open item
  * 5 forbids age-based permission logic; this is the guard that keeps both true as the lanes build.
  *
- * **It reads names, not copy.** It walks each file's TypeScript AST and checks what a schema or a
- * form can be keyed by: every identifier, every JSX attribute name, and **every key-shaped string or
- * template literal** (one word or identifier, no spaces). That last rule catches a key however it is
- * written: `name="dob"`, `name={'dob'}`, `{ ['age']: … }`, `const { 'age': a } = x`, `fd.get('dob')`,
- * `fd.set('dob', v)`, `register('age')`, `z.enum(['age'])`, `const FIELD = 'dob'`. JSX text and
- * sentence-shaped strings are prose and are not checked: the privacy notice says, truthfully, that a
- * birthdate is never asked (`lib/privacy/notice-content.ts`).
+ * **It reads names, not copy.** It walks each file's TypeScript AST and checks:
+ *
+ * - every identifier and every JSX attribute name;
+ * - every **key-shaped** static string or template literal (one word or identifier, no spaces), so
+ *   `const FIELD = 'dob'`, `register('age')` and `z.enum(['age'])` are caught;
+ * - **any** static string, spaces, dots and brackets included, in a position that is a key: an
+ *   object or binding property name (computed ones too), a JSX `name`, `id` or `htmlFor` value, an
+ *   element access, or the first argument of a FormData-style `get`, `getAll`, `has`, `set`,
+ *   `append` or `delete`. So `name="athlete[dob]"`, `fd.set('athlete.age', v)` and
+ *   `{ 'date of birth': … }` are caught.
+ *
+ * JSX text and sentence-shaped strings elsewhere are prose and are not checked: the privacy notice
+ * says, truthfully, that a birthdate is never asked (`lib/privacy/notice-content.ts`). A template
+ * with `${…}` in it is not resolved.
  *
  * **A name is split into words** on camelCase, PascalCase, snake_case, kebab-case and UPPER_CASE,
  * so `athleteAge`, `AGE_GROUP` and `date-of-birth` are all caught, and `page`, `message` or `stage`
  * are not (a word is matched whole).
  *
- * **Out of scope, as the spec allows:** `packages/db`, where the `birthdate` column and the erasure
- * and ownership code that list every column live. Test files are skipped.
+ * **Where it looks:** every source file under `apps/web` (`appSources()`, so a new directory is
+ * covered the day it appears), `packages/shared/src` and `packages/db/src`. Test files are skipped.
+ * The spec's exception, the existing `birthdate` column, is a file-scoped exception below: any other
+ * age column, or a writer that names `birthdate`, fails.
  *
  * Plan: `docs/plans/beta1-g1-5a-onboarding-and-ops.md` → § O-4.
  */
@@ -35,28 +44,43 @@ import { appSources, WEB_DIR } from './source-scan';
 const FORBIDDEN: readonly (readonly string[])[] = [
   ['age'],
   ['ages'],
-  ['yob'],
-  ['dob'],
+  ['born'],
+  ['birth'],
   ['birthdate'],
   ['birthday'],
-  ['birth', 'date'],
+  ['birthyear'],
+  ['dateofbirth'],
+  ['yearofbirth'],
+  ['dob'],
+  ['yob'],
+  ['do', 'b'], // athleteDoB splits as athlete, Do, B
+  ['yo', 'b'],
   ['date', 'of', 'birth'],
-  ['birth', 'year'],
-  ['year', 'of', 'birth'],
 ];
 
-/** Names whose letters alone, ignoring case and separators, are a forbidden abbreviation (`DoB`). */
+/** Names whose letters alone, ignoring case and separators, are a forbidden abbreviation (`D.O.B.`). */
 const FORBIDDEN_LETTERS = new Set(['dob', 'yob']);
 
 /**
  * Word sequences that contain a forbidden one but name something else, each with its reason.
  * Matched before {@link FORBIDDEN}: an `age` inside one of these is not an age.
  */
-const EXCEPTIONS: readonly { words: readonly string[]; reason: string }[] = [
+const EXCEPTIONS: readonly { name: string; files: readonly string[]; reason: string }[] = [
   {
-    words: ['cookie', 'max', 'age'],
+    name: 'COOKIE_MAX_AGE',
+    files: [
+      'apps/web/lib/constants.ts',
+      'apps/web/components/layout/tz-sync.tsx',
+      'apps/web/scripts/capture.ts',
+    ],
     reason:
-      "A cookie's Max-Age (the timezone cookie, `COOKIE_MAX_AGE` in `lib/constants.ts`), not a person's. Only that name: a bare `maxAge` is an age band and is caught",
+      "A cookie's Max-Age (the timezone cookie), not a person's. Exactly this name, in these files: a bare maxAge elsewhere is an age band and is caught",
+  },
+  {
+    name: 'birthdate',
+    files: ['packages/db/src/schema.ts'],
+    reason:
+      'The spec O3 exception: the existing profiles.birthdate column, declared once. No writer, reader or form may name it',
   },
 ];
 
@@ -72,26 +96,50 @@ function indexOfSequence(haystack: readonly string[], needle: readonly string[],
   return -1;
 }
 
-/** Whether a name contains a forbidden word sequence that no exception covers. */
+/** Whether a name contains a forbidden word sequence. */
 function namesAnAge(name: string): boolean {
   if (FORBIDDEN_LETTERS.has(name.toLowerCase().replace(/[^a-z]/g, ''))) return true;
   const ws = words(name);
-  const excused = new Set<number>();
-  for (const { words: ex } of EXCEPTIONS) {
-    for (let i = indexOfSequence(ws, ex); i !== -1; i = indexOfSequence(ws, ex, i + 1)) {
-      for (let k = 0; k < ex.length; k++) excused.add(i + k);
-    }
-  }
-  return FORBIDDEN.some((seq) => {
-    for (let i = indexOfSequence(ws, seq); i !== -1; i = indexOfSequence(ws, seq, i + 1)) {
-      if (!seq.some((_, k) => excused.has(i + k))) return true;
-    }
-    return false;
-  });
+  return FORBIDDEN.some((seq) => indexOfSequence(ws, seq) !== -1);
+}
+
+/** Whether a hit is one of the named, file-scoped exceptions. */
+function excepted(name: string, repoPath: string): boolean {
+  return EXCEPTIONS.some((ex) => ex.name === name && ex.files.includes(repoPath));
 }
 
 /** One word or identifier, no spaces: a string that can be a key, as opposed to a sentence. */
 const KEY_SHAPED = /^[A-Za-z][\w-]*$/;
+const KEYED_ATTRIBUTES = new Set(['name', 'id', 'htmlFor']);
+const KEYED_CALLS = new Set(['get', 'getAll', 'has', 'set', 'append', 'delete']);
+
+const isStatic = (n: ts.Node): n is ts.StringLiteral | ts.NoSubstitutionTemplateLiteral =>
+  ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n);
+
+/** Whether a static string sits where a key goes, so any spelling of it is checked. */
+function inKeyPosition(node: ts.Node, sf: ts.SourceFile): boolean {
+  const parent = node.parent;
+  if (!parent) return false;
+  if (ts.isComputedPropertyName(parent)) return true;
+  if (
+    (ts.isPropertyAssignment(parent) ||
+      ts.isPropertySignature(parent) ||
+      ts.isPropertyDeclaration(parent) ||
+      ts.isMethodDeclaration(parent)) &&
+    parent.name === node
+  )
+    return true;
+  if (ts.isBindingElement(parent) && parent.propertyName === node) return true;
+  if (ts.isElementAccessExpression(parent) && parent.argumentExpression === node) return true;
+  const attr = ts.isJsxExpression(parent) ? parent.parent : parent;
+  if (attr && ts.isJsxAttribute(attr) && KEYED_ATTRIBUTES.has(attr.name.getText(sf))) return true;
+  return (
+    ts.isCallExpression(parent) &&
+    parent.arguments[0] === node &&
+    ts.isPropertyAccessExpression(parent.expression) &&
+    KEYED_CALLS.has(parent.expression.name.text)
+  );
+}
 
 /** Every name in one source text that a schema or a form could be keyed by, with its line. */
 function namesIn(text: string, fileName = 'source.tsx'): { name: string; line: number }[] {
@@ -104,10 +152,7 @@ function namesIn(text: string, fileName = 'source.tsx'): { name: string; line: n
   const visit = (node: ts.Node): void => {
     if (ts.isIdentifier(node) || ts.isPrivateIdentifier(node)) add(node.text, node);
     else if (ts.isJsxAttribute(node)) add(node.name.getText(sf), node.name);
-    else if (
-      (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
-      KEY_SHAPED.test(node.text)
-    )
+    else if (isStatic(node) && (KEY_SHAPED.test(node.text) || inKeyPosition(node, sf)))
       add(node.text, node);
     ts.forEachChild(node, visit);
   };
@@ -120,28 +165,44 @@ function ageNamesIn(text: string, fileName?: string): { name: string; line: numb
   return namesIn(text, fileName).filter(({ name }) => namesAnAge(name));
 }
 
-/** `apps/web/{app,components,lib}` and `packages/shared/src`, test files excepted. */
+const REPO = resolve(WEB_DIR, '../..');
+const DB_SRC = join(REPO, 'packages/db/src');
+const SOURCE = '**/*.{ts,tsx,js,jsx,mjs,cjs}';
+const NOT_A_TEST = (f: string) => !/\.test\.[cm]?[jt]sx?$/.test(f);
+
+/** Every source file under `apps/web`, `packages/shared/src` and `packages/db/src`, tests excepted. */
 function scannedFiles(): string[] {
-  const web = appSources().filter((f) => /^(app|components|lib)\//.test(relative(WEB_DIR, f)));
-  const shared = globSync('**/*.{ts,tsx}', { cwd: SHARED_SRC })
-    .filter((f) => !/\.test\.tsx?$/.test(f))
-    .map((f) => join(SHARED_SRC, f));
-  return [...web, ...shared].sort();
+  const under = (dir: string) =>
+    globSync(SOURCE, { cwd: dir })
+      .filter(NOT_A_TEST)
+      .map((f) => join(dir, f));
+  return [...appSources(), ...under(SHARED_SRC), ...under(DB_SRC)].sort();
 }
 
 describe('O3: no schema or form names an age (BETA1-G1)', () => {
-  it('scans a real number of files from both trees (a guard over nothing passes)', () => {
-    const files = scannedFiles();
-    expect(files.some((f) => f.startsWith(SHARED_SRC))).toBe(true);
-    expect(files.some((f) => f.startsWith(join(WEB_DIR, 'components')))).toBe(true);
-    expect(files.length).toBeGreaterThan(200);
+  it('scans every source tree it names, and any new directory in them', () => {
+    const files = scannedFiles().map((f) => relative(REPO, f));
+    for (const tree of [
+      'apps/web/app/',
+      'apps/web/components/',
+      'apps/web/lib/',
+      'apps/web/scripts/', // outside app, components and lib: appSources() is not narrowed
+      'packages/shared/src/',
+      'packages/db/src/',
+    ])
+      expect(
+        files.some((f) => f.startsWith(tree)),
+        tree,
+      ).toBe(true);
+    expect(files).toContain('packages/db/src/schema.ts');
+    expect(files.length).toBeGreaterThan(300);
   });
 
   it('finds no name for an age, a birthdate or a date of birth', () => {
     const hits = scannedFiles().flatMap((file) =>
-      ageNamesIn(readFileSync(file, 'utf8'), file).map(
-        ({ name, line }) => `${relative(join(WEB_DIR, '../..'), file)}:${line} ${name}`,
-      ),
+      ageNamesIn(readFileSync(file, 'utf8'), file)
+        .filter(({ name }) => !excepted(name, relative(REPO, file)))
+        .map(({ name, line }) => `${relative(REPO, file)}:${line} ${name}`),
     );
     expect(hits).toEqual([]);
   });
@@ -164,6 +225,17 @@ describe('O3: no schema or form names an age (BETA1-G1)', () => {
       ['a bare age band', 'const s = z.object({ maxAge: z.number() });'],
       ['an abbreviation', 'const DoB = 1;'],
       ['year of birth', 'const yearOfBirth = 2015;'],
+      ['a static template constant', 'const FIELD = `dob`;'],
+      ['a static template key', 'fd.set(`age`, v);'],
+      ['a dotted form name', 'export const F = () => <input name="athlete.age" />;'],
+      ['a bracketed form name', 'export const F = () => <input name="athlete[dob]" />;'],
+      ['a spaced zod key', "const s = z.object({ 'date of birth': z.string() });"],
+      ['a dotted FormData key', "fd.set('athlete.age', v);"],
+      ['born', 'const dateBorn = 1;'],
+      ['a birth month', 'const birthMonth = 3;'],
+      ['a compact date of birth', 'const dateofbirth = 1;'],
+      ['an embedded DoB', 'const athleteDoB = 1;'],
+      ['a max-age outside its file', 'const COOKIE_MAX_AGE_X = 1;'],
     ])('catches %s', (_, source) => {
       expect(ageNamesIn(source)).not.toEqual([]);
     });
@@ -172,15 +244,28 @@ describe('O3: no schema or form names an age (BETA1-G1)', () => {
       ['a string of copy', "const copy = 'Any age is welcome';"],
       ['a comment', '// age is never asked\nconst x = 1;'],
       ['JSX text', 'export const F = () => <p>Your age</p>;'],
-      ['the cookie max-age template', 'const c = `tz=x; max-age=${COOKIE_MAX_AGE}`;'],
-      ['the cookie constant', 'export const COOKIE_MAX_AGE = 1;'],
+      ['a cookie max-age string', 'const c = `tz=x; max-age=31536000`;'],
       ['words that contain the letters', 'const page = usage + message + stage + image;'],
     ])('passes %s', (_, source) => {
       expect(ageNamesIn(source)).toEqual([]);
     });
 
-    it('every exception carries its reason', () => {
-      for (const ex of EXCEPTIONS) expect(ex.reason.length).toBeGreaterThan(20);
+    it('an exception holds only for its own name, in its own files', () => {
+      expect(excepted('COOKIE_MAX_AGE', 'apps/web/lib/constants.ts')).toBe(true);
+      expect(excepted('COOKIE_MAX_AGE', 'apps/web/components/day/day-screen.tsx')).toBe(false);
+      expect(excepted('maxAge', 'apps/web/lib/constants.ts')).toBe(false);
+      expect(excepted('birthdate', 'packages/db/src/writers/ownership.ts')).toBe(false);
+    });
+
+    it('every exception is still needed: its name occurs in each of its files', () => {
+      for (const ex of EXCEPTIONS)
+        for (const file of ex.files)
+          expect(
+            ageNamesIn(readFileSync(join(REPO, file), 'utf8'), file).some(
+              (h) => h.name === ex.name,
+            ),
+            `${ex.name} in ${file}`,
+          ).toBe(true);
     });
   });
 });
