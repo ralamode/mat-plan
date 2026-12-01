@@ -145,15 +145,16 @@ one-letter-per-migration list governs, and those two would ship as four PRs.
   - ⚠️ **That contradicts AGENTS.md's deploy order** ("expand/additive migrations run BEFORE the new
     app deploys"), which a window only narrows. In practice `migrate.yml` finishes in 30–45 s (its
     last six runs) and the Production environment has no approval wait, so the migration normally
-    applies before a Vercel build is served. But nothing guarantees it. **Pending the maintainer's
-    decision** (sent through the board):
-    - **(A), recommended: a promotion gate.** For (a), (b) and (e), the maintainer turns off
-      automatic production promotion before the merge. The build is promoted only once M10 confirms
-      the apply. Three manual promotions in total, and the rule holds.
-    - **(B):** a recorded exception to the deploy-order rule for these three letters. The window,
-      the 30–45 s evidence and the rollback below together bound it.
+    applies before a Vercel build is served. But nothing guarantees it. **Decided (maintainer,
+    2026-12-01): a manual promotion gate.** Each of (a), (b) and (e) carries this in its merge
+    checklist, as a board prompt to the maintainer:
+    1. Before the merge, the maintainer turns off Vercel's automatic production promotion.
+    2. The PR merges, and `migrate.yml` and `migrate-preview.yml` run.
+    3. Lane A confirms the apply: both runs green, and M10's catalog read.
+    4. The maintainer promotes the build.
+    5. The maintainer turns automatic promotion back on.
 
-    Until it is decided, (a), (b) and (e) don't open.
+    The rule holds: the migration applies before the app that names its columns serves.
 
   - **(f), (h)–(i), (j) and (l)–(m)** take `ACCESS EXCLUSIVE` on a table the dated ✓ and resolver
     read, or that logging writes.
@@ -225,6 +226,9 @@ ALTER TABLE entry_set_quantities ADD COLUMN no_copy boolean;
   applied. The two run from the same push, in parallel. So the merge is outside logging hours, and
   M10 confirms the apply. If the apply fails, run the Vercel rollback and re-dispatch runbook (§ The
   queue).
+- **Merge checklist:** the promotion gate (§ The queue, decided 2026-12-01). The board prompts the
+  maintainer to turn off auto-promotion before the merge, and to promote after lane A confirms the
+  apply.
 - **Schema:** the CHECK lists are written from `VALUE_ORIGINS` in `schema.ts`, never retyped.
 - **Proofs (`verify/schema.ts`):** `columnsOf` for each column; `assertCheckCoversConst` for both
   CHECKs against `VALUE_ORIGINS`, both ways; `expectRejectedBy` for `'unknown'` (which reads as an
@@ -377,7 +381,8 @@ a.active_from) <= day AND (w.effective_to IS NULL OR w.effective_to >= day)`, an
 - **The privacy re-read** that `schema.ts` owes for a child's weekly schedule happens here, and the
   inventory line for each athlete's own training days is added (O4).
 - **The `42703` window:** `program_assignment_weekdays` gains four columns, and `putOn`'s insert names
-  them, so (b) merges outside logging hours (§ The queue).
+  them, so (b) merges outside logging hours (§ The queue). **Merge checklist:** the promotion gate,
+  as for (a).
 - **Proofs (`verify/schema.ts`), bound to the committed SQL.** Migrations run before fixtures
   (`verify.ts:193`), so a fixture can't show the backfill ran. Each file is found by its slug, never
   its number (the precedent is `verify/single-values.ts:419-429`).
@@ -529,7 +534,8 @@ CREATE UNIQUE INDEX uq_program_blocks_household_starter ON program_blocks (house
 - **Locks:** `ACCESS EXCLUSIVE`, taken by the `ADD COLUMN` and held through the CHECK, the index build
   and the commit, on 6 rows. The index build's own `SHARE` adds nothing under it.
 - **The `42703` window:** `program_blocks` gains a column, and the program writers' inserts name it.
-  So it merges outside logging hours, as (a) does.
+  So it merges outside logging hours, as (a) does. **Merge checklist:** the promotion gate, as for
+  (a).
 - **Inventory:** not personal, so it goes in O4's named list, with its reason.
 - **Proofs:** a second live copy is refused; a soft-deleted copy plus a new one is accepted; a NULL
   slug never collides; a slug outside `STARTER_SLUGS` is refused; `assertCheckCoversConst` pins the
@@ -587,8 +593,7 @@ effective_to < active_from`. The backfill would give such a row a reversed range
     deployment's `*.vercel.app` URL is _unverified_; M4 records it.
   - **What is left is a refused write, never a wrong row.** A request that still reaches an old
     `putOn` after (f) is refused with `23514`, reaches Sentry and the error page, and a reload
-    recovers it. **Accepting that as an operational exception is the maintainer's decision**, sent
-    through the board (recommended: accept).
+    recovers it. **Accepted as an operational exception (maintainer, 2026-12-01).**
 - **M1 is cut, and M3 re-run, before (f) merges.**
 - **Proofs:**
   - a NULL insert is refused;
@@ -887,19 +892,19 @@ re-creating it would fail. Recovery is fix-forward only.
 > below). It found no claim that relies on the unwired Neon-branch gate. Checked line by line, one
 > Opus pass.
 
-| #    | Finding (short)                                                           | Verdict                           | Resolution                                                                                                                                                                                                              |
-| ---- | ------------------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F-1  | M4 shows a cutover, not writer retirement; old deployments stay reachable | **accepted; maintainer decision** | Renamed a cutover. M4 adds Skew Protection and its maximum age, plus whether an old URL can authenticate (unverified). The remaining refused write is an operational exception for the maintainer (recommended: accept) |
-| F-2  | The `42703` window contradicts AGENTS.md's deploy order                   | **accepted; maintainer decision** | (A) a promotion gate (recommended) or (B) a recorded exception. (a), (b) and (e) don't open until it is decided                                                                                                         |
-| F-3  | The merged letters contradict the still-merged spec                       | **accepted**                      | The grouping holds only once the Delta 5 spec PR merges, before (h)–(i) or (l)–(m) opens. Until then they ship as four PRs                                                                                              |
-| F-4  | The serial gate covers production, not preview                            | **accepted**                      | "Seen applied" also needs `migrate-preview.yml` green on the SHA                                                                                                                                                        |
-| F-5  | A permanently failing migration can't be fixed forward                    | **accepted**                      | Retryable and permanent failures told apart. A permanent failure freezes the queue for a board- and maintainer-approved recovery PR                                                                                     |
-| F-6  | M8's 2 s is not an enforced bound                                         | **accepted**                      | Called a rehearsal criterion. M8 is re-run if M3 grows by more than half or the SQL changes                                                                                                                             |
-| F-7  | M9 assumes away the failure it checks for, and double-counts NULLs        | **accepted**                      | Nonzero counts are unexplained until reconciled; `incorrect_dates` counts non-NULL rows only                                                                                                                            |
-| F-8  | (e) repeats the lock-lifetime error                                       | **accepted**                      | `ACCESS EXCLUSIVE` held through the index build to commit, in the SQL comment and the Locks bullet                                                                                                                      |
-| F-9  | (a) puts `no_copy` in the non-personal list, against A9                   | **accepted**                      | (a) now matches A9                                                                                                                                                                                                      |
-| F-10 | D1's prerequisite is circular: the CI probe can't precede the PR          | **accepted**                      | (l)–(m)'s row splits what is needed to open from what is needed to merge. Embedded Postgres "ships the files" until an `e2e:local` run exercises them                                                                   |
-| F-11 | The `.expect` rule forbids the structural proofs (g) and (k) need         | **accepted**                      | A structural assertion is allowed where the property is catalog state or parity; a definition-text expectation still isn't                                                                                              |
+| #    | Finding (short)                                                           | Verdict                                        | Resolution                                                                                                                                                                                                                 |
+| ---- | ------------------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F-1  | M4 shows a cutover, not writer retirement; old deployments stay reachable | **accepted; decided** (maintainer, 2026-12-01) | Renamed a cutover. M4 adds Skew Protection and its maximum age, plus whether an old URL can authenticate (unverified). The remaining refused write is accepted as an operational exception: `23514`, and a reload recovers |
+| F-2  | The `42703` window contradicts AGENTS.md's deploy order                   | **accepted; decided** (maintainer, 2026-12-01) | The manual promotion gate: auto-promotion off before the merge, promoted after the confirmed apply, in each of (a), (b) and (e)'s merge checklist as a board prompt                                                        |
+| F-3  | The merged letters contradict the still-merged spec                       | **accepted**                                   | The grouping holds only once the Delta 5 spec PR merges, before (h)–(i) or (l)–(m) opens. Until then they ship as four PRs                                                                                                 |
+| F-4  | The serial gate covers production, not preview                            | **accepted**                                   | "Seen applied" also needs `migrate-preview.yml` green on the SHA                                                                                                                                                           |
+| F-5  | A permanently failing migration can't be fixed forward                    | **accepted**                                   | Retryable and permanent failures told apart. A permanent failure freezes the queue for a board- and maintainer-approved recovery PR                                                                                        |
+| F-6  | M8's 2 s is not an enforced bound                                         | **accepted**                                   | Called a rehearsal criterion. M8 is re-run if M3 grows by more than half or the SQL changes                                                                                                                                |
+| F-7  | M9 assumes away the failure it checks for, and double-counts NULLs        | **accepted**                                   | Nonzero counts are unexplained until reconciled; `incorrect_dates` counts non-NULL rows only                                                                                                                               |
+| F-8  | (e) repeats the lock-lifetime error                                       | **accepted**                                   | `ACCESS EXCLUSIVE` held through the index build to commit, in the SQL comment and the Locks bullet                                                                                                                         |
+| F-9  | (a) puts `no_copy` in the non-personal list, against A9                   | **accepted**                                   | (a) now matches A9                                                                                                                                                                                                         |
+| F-10 | D1's prerequisite is circular: the CI probe can't precede the PR          | **accepted**                                   | (l)–(m)'s row splits what is needed to open from what is needed to merge. Embedded Postgres "ships the files" until an `e2e:local` run exercises them                                                                      |
+| F-11 | The `.expect` rule forbids the structural proofs (g) and (k) need         | **accepted**                                   | A structural assertion is allowed where the property is catalog state or parity; a definition-text expectation still isn't                                                                                                 |
 
 ### `ID-1`'s six keep-open items
 
