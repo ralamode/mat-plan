@@ -397,7 +397,7 @@ export const PROGRAM_NAME_LINK_CLASS =
  * the row; inside it, the full-opacity ring stays whole.
  */
 export const NAV_ROW_CLASS =
-  'focus-visible:ring-ring hover:bg-accent flex min-h-11 flex-col justify-center rounded-lg border px-4 py-3 outline-none focus-visible:ring-3 focus-visible:ring-inset';
+  'focus-visible:ring-ring hover:bg-accent flex min-h-11 flex-col justify-center rounded-lg border px-4 py-3 outline-none focus-visible:ring-3 focus-visible:ring-inset [--forced-focus-offset:-3px]';
 
 /**
  * An underlined, tap-target-sized link with no colour or size of its own: `QUIET_LINK_CLASS` builds on
