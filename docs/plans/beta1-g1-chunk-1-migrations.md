@@ -114,21 +114,21 @@ it doesn't make "one starter per household" the model (K11).
 
 **What waits for what:**
 
-| Letter | Waits for                                                                                                                                                                                            |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| (a)    | Gate A; O4's test on `main`                                                                                                                                                                          |
-| (d)    | (a) seen applied. ⚠️ It also edits `docs/runbooks.md` (the household-delete step table gains `admissions`), so it waits for lane O's O5 runbook PR as (c) does. **A question for the board** (below) |
-| (b)    | (d) seen applied; a Neon restore branch cut (M1); M3's counts                                                                                                                                        |
-| (c)    | (b) seen applied; lane O's O5 runbook PR merged; chunk 0's `MOVE_REASONS` on `main` (PR 5)                                                                                                           |
-| (e)    | (c) seen applied                                                                                                                                                                                     |
-| (f)    | (e) seen applied; the dated weekday writer live in production, with M4 showing no new NULL                                                                                                           |
-| (g)    | (f) seen applied; M5 shows zero violators                                                                                                                                                            |
-| (h)    | (g) seen applied                                                                                                                                                                                     |
-| (i)    | (h) seen applied; nothing reads or targets the old key (grep, below)                                                                                                                                 |
-| (j)    | (i) seen applied; every writer that stores a value live in production, which fixes the cutoff                                                                                                        |
-| (k)    | (j) seen applied; M6 shows zero violators                                                                                                                                                            |
-| (l)    | (k) seen applied; M2 passed                                                                                                                                                                          |
-| (m)    | (l) seen applied; M7 shows zero overlaps                                                                                                                                                             |
+| Letter | Waits for                                                                                                                                                                           |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| (a)    | Gate A; O4's test on `main`                                                                                                                                                         |
+| (d)    | (a) seen applied. ⚠️ It also edits `docs/runbooks.md` (the household-delete step table gains `admissions`), so it waits for lane O's O5 runbook PR, as (c) does (board, 2026-12-01) |
+| (b)    | (d) seen applied; a Neon restore branch cut (M1); M3's counts                                                                                                                       |
+| (c)    | (b) seen applied; lane O's O5 runbook PR merged; chunk 0's `MOVE_REASONS` on `main` (PR 5)                                                                                          |
+| (e)    | (c) seen applied                                                                                                                                                                    |
+| (f)    | (e) seen applied; the dated weekday writer live in production, with M4 showing no new NULL                                                                                          |
+| (g)    | (f) seen applied; M5 shows zero violators                                                                                                                                           |
+| (h)    | (g) seen applied                                                                                                                                                                    |
+| (i)    | (h) seen applied; nothing reads or targets the old key (grep, below)                                                                                                                |
+| (j)    | (i) seen applied; every writer that stores a value live in production, which fixes the cutoff                                                                                       |
+| (k)    | (j) seen applied; M6 shows zero violators                                                                                                                                           |
+| (l)    | (k) seen applied; M2 passed                                                                                                                                                         |
+| (m)    | (l) seen applied; M7 shows zero overlaps                                                                                                                                            |
 
 ## The letters
 
@@ -532,9 +532,10 @@ its constraint.
 
 ## Open questions
 
-1. **For the board:** (d) edits `docs/runbooks.md` (the household-delete step table) and comes before
-   (c). Does (d) also wait for lane O's O5 runbook PR? The alternative is for lane O's PR to land
-   after (d), and both rules allow only one open PR on that file. As written, (d) waits.
+1. ~~**For the board:** does (d), which edits `docs/runbooks.md`, also wait for lane O's O5 runbook
+   PR?~~ **Answered (board, 2026-12-01): yes, as (c) does.** Lane O's PR is docs only and expected on
+   `main` well before (d)'s slot. The chart's (d) bar gains `o5m` at the contract owner's next chart
+   edit.
 2. **For the panel:** is 10,000 the right batching threshold for (b)? Is a `starter_slug` member
    CHECK worth a later NOT VALID and VALIDATE pair?
 
