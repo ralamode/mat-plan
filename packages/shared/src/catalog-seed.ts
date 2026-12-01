@@ -1,5 +1,5 @@
-import type { ActivityCategory } from './activity-categories';
-import type { ActivityInputShape } from './activity-shapes';
+import type { ActivityTypeSeedRow } from './catalog-activity-types';
+import { keyBySelf } from './key-by-self';
 import type { MetricAggregation, MetricValueType } from './metrics';
 import type { Unit } from './units';
 
@@ -45,15 +45,6 @@ export const SEED_METRIC_KEYS = {
   bodyweight: 'bodyweight',
 } as const;
 
-type CatalogActivityTypeSeed = {
-  publicId: string;
-  key: string;
-  label: string;
-  category: ActivityCategory;
-  inputShape: ActivityInputShape;
-  defaultUnit: Unit | null;
-};
-
 type CatalogMetricDefinitionSeed = {
   publicId: string;
   key: string;
@@ -81,7 +72,7 @@ export const CATALOG_ACTIVITY_TYPE_SEED_ROWS = [
     inputShape: 'set_list',
     defaultUnit: null,
   },
-] as const satisfies readonly CatalogActivityTypeSeed[];
+] as const satisfies readonly ActivityTypeSeedRow[];
 
 /** The one metric the v0 bodyweight write path maps onto. */
 export const CATALOG_METRIC_DEFINITION_SEED_ROWS = [
@@ -94,3 +85,114 @@ export const CATALOG_METRIC_DEFINITION_SEED_ROWS = [
     aggregation: 'last',
   },
 ] as const satisfies readonly CatalogMetricDefinitionSeed[];
+
+/**
+ * Full `activity_types` catalog (spec.md §4/§4a) — the single source seeded at V1-2 and
+ * validated by the coverage test. What makes the logger portable: every activity (wake,
+ * weigh_in, wrestling_practice, calisthenics, sc_lift, …) is a ROW, not code.
+ *
+ * The first two rows are SPREAD from `CATALOG_ACTIVITY_TYPE_SEED_ROWS` above (V1-1b's `weigh_in` /
+ * `sc_lift`), so they keep ONE definition + their fixed public_ids (`…020` / `…021`); the seed's
+ * `ON CONFLICT (key) DO NOTHING` makes re-declaring them a safe no-op. `category`,
+ * `inputShape`, and `defaultUnit` are `as const satisfies` the shared enums, so a bad
+ * value fails typecheck (not just at runtime). public_ids follow the shared seed
+ * namespace (`seedPublicId('02x')`).
+ *
+ * **Here, in a zod-free module**, so `ACTIVITY_TYPE_KEYS` reaches a client component through
+ * `@mat-plan/shared/values` without loading zod. The row type is `import type`d from
+ * `./catalog-activity-types`, which holds its zod schema and re-exports these; the compiler erases
+ * that cycle. The DB seed (`packages/db/src/seed.ts`) and `db:verify` read these same rows.
+ */
+export const ACTIVITY_TYPE_SEED_ROWS = [
+  // Reused from V1-1b (fixed public_ids …020 / …021) — single source, spread not redefined.
+  ...CATALOG_ACTIVITY_TYPE_SEED_ROWS,
+  {
+    publicId: seedPublicId('022'),
+    key: 'wake',
+    label: 'Wake',
+    category: 'routine',
+    inputShape: 'timing',
+    defaultUnit: 'timing',
+  },
+  {
+    publicId: seedPublicId('023'),
+    key: 'rice_bucket',
+    label: 'Rice bucket',
+    category: 'habit',
+    inputShape: 'boolean',
+    defaultUnit: 'bool',
+  },
+  {
+    publicId: seedPublicId('024'),
+    key: 'wrestling_practice',
+    label: 'Wrestling practice',
+    category: 'skill',
+    inputShape: 'single_metric',
+    defaultUnit: 'min',
+  },
+  {
+    publicId: seedPublicId('025'),
+    key: 'calisthenics',
+    label: 'Calisthenics',
+    category: 'conditioning',
+    inputShape: 'single_metric',
+    defaultUnit: 'count',
+  },
+  {
+    publicId: seedPublicId('026'),
+    key: 'brush_teeth',
+    label: 'Brush teeth',
+    category: 'skill',
+    inputShape: 'single_metric',
+    defaultUnit: null,
+  },
+  {
+    publicId: seedPublicId('027'),
+    key: 'brain_rep',
+    label: 'Brain rep',
+    category: 'habit',
+    inputShape: 'boolean',
+    defaultUnit: 'bool',
+  },
+  {
+    publicId: seedPublicId('028'),
+    key: 'splits',
+    label: 'Splits',
+    category: 'habit',
+    inputShape: 'boolean',
+    defaultUnit: 'bool',
+  },
+  {
+    publicId: seedPublicId('029'),
+    key: 'shots',
+    label: 'Shots',
+    category: 'skill',
+    inputShape: 'single_metric',
+    defaultUnit: 'count',
+  },
+  {
+    // Added from a 2nd real training day (Tue 2026-07-21 = a Conditioning session).
+    publicId: seedPublicId('02a'),
+    key: 'conditioning',
+    label: 'Conditioning',
+    category: 'conditioning',
+    inputShape: 'single_metric',
+    defaultUnit: 'min',
+  },
+  {
+    // FAM-1 step 3 (plan §2): the activity of every row logged against a template workout's item.
+    // One type for all seven tracking types: the code branches on `movements.tracking_type`, and the
+    // row's unit rides on the entry. `set_list` because an item's rows are its set rows.
+    publicId: seedPublicId('02b'),
+    key: 'workout_item',
+    label: 'Workout item',
+    category: 'strength',
+    inputShape: 'set_list',
+    defaultUnit: null,
+  },
+] as const satisfies readonly ActivityTypeSeedRow[];
+
+/** Every activity_type key (keyed-by-self) — the typed key set for ACTIVITY_METRIC_MAP. */
+export const ACTIVITY_TYPE_KEYS = keyBySelf(ACTIVITY_TYPE_SEED_ROWS.map((r) => r.key));
+
+export type ActivityTypeKey = (typeof ACTIVITY_TYPE_SEED_ROWS)[number]['key'];
