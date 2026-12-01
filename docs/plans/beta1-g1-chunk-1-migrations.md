@@ -816,6 +816,20 @@ re-creating it would fail. Recovery is fix-forward only.
 | P2-04 | `22000` in the spec vs `23514`                                                                                | **accepted** | The proof pins `23514` and the constraint name. The erratum is reported to the contract owner, who owns the spec                                                                |
 | §7    | A post-apply check, counts only                                                                               | **accepted** | M9, explicitly a check at the apply, never a standing invariant                                                                                                                 |
 
+### Re-check (Fable, one pass, at `cdb2514f`)
+
+> Nine of twelve checks landed and three were partial. No lock or ordering regression in the
+> reworked (a), (b), (f) and (j). Fixed at the next head, with no re-panel (the sequencing thread).
+
+| #   | Finding                                                                                      | Verdict      | Resolution                                                                                              |
+| --- | -------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------- |
+| R1  | P1: pre-flight letter `h` is taken (`preflight.ts:40`, an aborting check)                    | **accepted** | The moves' guard is `i`, and (c) names every place it touches                                           |
+| R2  | The PR count is stated nowhere; the changelog says "each migration as its own PR" and "four" | **accepted** | "10 PRs, or 11 with the EXCLUDE" in § The queue; the fragment says merged letters and five environments |
+| R3  | M4's row lacks the NULL-start-closed-early count                                             | **accepted** | Added to the row the maintainer runs                                                                    |
+| R4  | M3's row still said every PR re-runs it                                                      | **accepted** | Only (b), (f) and (l)–(m)                                                                               |
+| R5  | `766`, `778` and `784` also break the byte-equality check, which could go red first          | **accepted** | The equality assertion runs after the behavioural proofs                                                |
+| R6  | `adding-exclusion-constraint` is an unverified Squawk rule name                              | **accepted** | Marked unverified; (l)–(m) confirms it against CI's Squawk output                                       |
+
 ### `ID-1`'s six keep-open items
 
 | #   | Item                                                 | Verdict                                                                                                                                                                                                                                                                                                                       |
