@@ -3,13 +3,14 @@
 - [data-inventory.md](../privacy/data-inventory.md) §1a now lists every column of the twenty-one
   household tables in its "Personal columns" cell, except two kinds held not personal and named
   below the table: a table's `id`, and a foreign key that only says which listed row a row belongs
-  to. 106 columns were added, and `profiles.public_id`, which only an aside named, is an entry of its
+  to. 109 columns were added, and `profiles.public_id`, which only an aside named, is an entry of its
   own:
   - row timing (`created_at`, `updated_at`, `deleted_at`);
   - the UUIDv7 ids that carry a creation time (`public_id`, `client_id`);
   - the codes that say what was recorded (`kind`, `unit`, `metric_key`, `status`);
-  - the foreign keys that say which athlete and which movement or workout (`profile_id`,
-    `movement_id`, `workout_id`);
+  - the foreign keys that say which athlete, and which movement, workout or prescribed item
+    (`profile_id`, `movement_id`, `workout_id`, `entries.prescription_id`), which workout a week slot
+    holds and which workout a copy came from;
   - `sessions.workout_name`, `supersets.prescription_group`, `entries.hide_reason`;
   - the household's own movement's attributes, and `households.synthetic`.
 - `household_members`' row was outside the table, separated by a blank line; it is inside it now.
