@@ -20,26 +20,27 @@ screen changes.
 
 ## The baseline reset (bytes, first-load uncompressed JS)
 
-`Baseline` is #862's file. `main` is main before this PR; its drift is #865 alone (CI run
-46589028457, whose "after" column is byte-identical to `main` here). #871 moved no row. `This PR` is
-measured on the same build CI runs and is now the baseline.
+`Baseline` is #862's file. `main` is main before this PR (`5143bf90`). Its drift is #865 on every
+row (CI run 46589028457) plus #875's +132 B on `/p/[profileId]` and `/design/program` (run
+46668657484); #871 moved no row. `This PR` is CI run 46672910171, built on that main, and is now the
+baseline. A local build of the same tree matched it to the byte.
 
-| Route                                                                               | Baseline (#862) |      main | Drift (#865) |  This PR |            | New baseline |
-| ----------------------------------------------------------------------------------- | --------------: | --------: | -----------: | -------: | ---------: | -----------: |
-| `/settings`                                                                         |         895,218 |   897,177 |       +1,959 | −162,386 | −158.6 KiB |      734,791 |
-| `/p/[profileId]/routine`                                                            |         907,855 |   909,858 |       +2,003 |  −48,967 |  −47.8 KiB |      860,891 |
-| `/p/[profileId]/edit`                                                               |         908,037 |   910,043 |       +2,006 |  −46,855 |  −45.8 KiB |      863,188 |
-| `/programs/[programId]`                                                             |         995,285 |   997,365 |       +2,080 |  −22,610 |  −22.1 KiB |      974,755 |
-| `/programs`                                                                         |         923,459 |   925,495 |       +2,036 |  −22,566 |  −22.0 KiB |      902,929 |
-| `/p/new`                                                                            |         925,374 |   927,399 |       +2,025 |  −22,544 |  −22.0 KiB |      904,855 |
-| `/programs/[programId]/workouts/[workoutId]` · `/programs/[programId]/workouts/new` |       1,020,378 | 1,022,470 |       +2,092 |  −18,553 |  −18.1 KiB |    1,003,917 |
-| `/design/program`                                                                   |       1,133,625 | 1,136,671 |       +3,046 |  −16,074 |  −15.7 KiB |    1,120,597 |
-| `/p/[profileId]`                                                                    |       1,037,069 | 1,039,306 |       +2,237 |  −14,116 |  −13.8 KiB |    1,025,190 |
-| `/design/tokens`                                                                    |         767,687 |   768,725 |       +1,038 |   −1,256 |   −1.2 KiB |      767,469 |
-| `/sign-in/[[...rest]]`                                                              |         722,363 |   723,383 |       +1,020 |   −1,120 |   −1.1 KiB |      722,263 |
-| `/p`                                                                                |         744,554 |   745,642 |       +1,088 |   −1,070 |   −1.0 KiB |      744,572 |
-| `/` · `/_not-found` · `/privacy`                                                    |         529,094 |   529,833 |         +739 |     −957 |   −0.9 KiB |      528,876 |
-| `(lazy client chunks)`                                                              |          24,490 |    24,590 |         +100 |     −130 |   −0.1 KiB |       24,460 |
+| Route                                                                               | Baseline (#862) |      main | Drift (#865, #875) |  This PR |            | New baseline |
+| ----------------------------------------------------------------------------------- | --------------: | --------: | -----------------: | -------: | ---------: | -----------: |
+| `/settings`                                                                         |         895,218 |   897,177 |             +1,959 | −162,386 | −158.6 KiB |      734,791 |
+| `/p/[profileId]/routine`                                                            |         907,855 |   909,858 |             +2,003 |  −48,967 |  −47.8 KiB |      860,891 |
+| `/p/[profileId]/edit`                                                               |         908,037 |   910,043 |             +2,006 |  −46,855 |  −45.8 KiB |      863,188 |
+| `/programs/[programId]`                                                             |         995,285 |   997,365 |             +2,080 |  −22,610 |  −22.1 KiB |      974,755 |
+| `/programs`                                                                         |         923,459 |   925,495 |             +2,036 |  −22,566 |  −22.0 KiB |      902,929 |
+| `/p/new`                                                                            |         925,374 |   927,399 |             +2,025 |  −22,544 |  −22.0 KiB |      904,855 |
+| `/programs/[programId]/workouts/[workoutId]` · `/programs/[programId]/workouts/new` |       1,020,378 | 1,022,470 |             +2,092 |  −18,553 |  −18.1 KiB |    1,003,917 |
+| `/design/program`                                                                   |       1,133,625 | 1,136,803 |             +3,178 |  −16,074 |  −15.7 KiB |    1,120,729 |
+| `/p/[profileId]`                                                                    |       1,037,069 | 1,039,438 |             +2,369 |  −14,116 |  −13.8 KiB |    1,025,322 |
+| `/design/tokens`                                                                    |         767,687 |   768,725 |             +1,038 |   −1,256 |   −1.2 KiB |      767,469 |
+| `/sign-in/[[...rest]]`                                                              |         722,363 |   723,383 |             +1,020 |   −1,120 |   −1.1 KiB |      722,263 |
+| `/p`                                                                                |         744,554 |   745,642 |             +1,088 |   −1,070 |   −1.0 KiB |      744,572 |
+| `/` · `/_not-found` · `/privacy`                                                    |         529,094 |   529,833 |               +739 |     −957 |   −0.9 KiB |      528,876 |
+| `(lazy client chunks)`                                                              |          24,490 |    24,590 |               +100 |     −130 |   −0.1 KiB |       24,460 |
 
 ## Where the bytes went (`next build --analyze`, before and after)
 
