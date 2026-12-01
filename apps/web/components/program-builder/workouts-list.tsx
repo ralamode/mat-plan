@@ -76,7 +76,7 @@ export function WorkoutsList({
                   type="button"
                   variant="ghost"
                   // The row's full height, its ring inside the list's clipped corners.
-                  className="h-auto shrink-0 self-stretch rounded-none border-l focus-visible:ring-inset"
+                  className="h-auto shrink-0 self-stretch rounded-none border-l focus-visible:ring-inset [--forced-focus-offset:-3px]"
                   aria-label={copyToLabel(workout.name)}
                   aria-haspopup="dialog"
                   onClick={(event) => {
