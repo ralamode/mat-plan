@@ -205,7 +205,9 @@ export const CHOOSE_KIND_MESSAGE = 'Choose Child or Adult.';
  * `checkMutationLimit` fails open. The lock above is what bounds it now.)
  *
  * In `packages/shared` because three consumers must agree: the writer enforces it, the DAL maps the
- * refusal, and the copy says what the limit is.
+ * refusal, and the copy says what the limit is. ⚠️ The writer enforces the cap it is PASSED, which
+ * defaults to this; the app passes `householdAthleteCap()`, which is this unless the test session
+ * bypass is armed (`E2E_HOUSEHOLD_ATHLETES`, `docs/plans/td-e2e-athlete-slots.md`).
  */
 export const MAX_HOUSEHOLD_ATHLETES = 25;
 

@@ -20,7 +20,6 @@ import {
   DEFAULT_BODYWEIGHT_UNIT,
   E2E_SESSION_BYPASS_USER,
   ENTRY_STATUS,
-  MAX_HOUSEHOLD_ATHLETES,
   METRIC_KEYS,
   newId,
   PROFILE_KIND,
@@ -47,6 +46,8 @@ import {
   PRACTICE_COPY,
   NAV_RAIL_COPY,
   SETTINGS_PATH,
+  E2E_HOUSEHOLD_ATHLETES,
+  HOUSEHOLD_FULL,
 } from '../lib/constants';
 import { isIanaTimeZone, localDayIso } from '../lib/date';
 import {
@@ -712,7 +713,12 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
   // The archived athlete is a Child (`seedArchivedAthlete` archives the third seeded profile), so
   // choosing Adult is what makes the kinds differ.
   'duplicate-kinds-differ': warnOnDuplicate(SEED_PROFILE_3_NAME, PROFILE_KIND.adult),
-  'duplicate-at-cap': warnOnDuplicate(SEED_PROFILE_NAME, PROFILE_KIND.kid),
+  // Waits for the at-cap sentence too: a fixture that missed the LIVE cap (raised while the bypass
+  // is armed, as it is here) would capture the ordinary warning with "Add another" showing.
+  'duplicate-at-cap': async (page: Page) => {
+    await warnOnDuplicate(SEED_PROFILE_NAME, PROFILE_KIND.kid)(page);
+    await page.getByText(HOUSEHOLD_FULL).waitFor();
+  },
   'bodyweight-closed': gotoDaysAgo(CLOSED_DAY_WITH_WEIGHT),
   // Retry-safe: the three widths share one database, and only the first finds the button.
   'practice-logged': (page) => logPractice(page),
@@ -1106,8 +1112,10 @@ async function seedArchivedAthlete(dbUrl: string): Promise<void> {
 }
 
 /**
- * PROF-1 a-1d — fill the household to `MAX_HOUSEHOLD_ATHLETES` so the duplicate warning renders in
- * its at-cap form. Written through the schema rather than `createProfile`, because `createProfile`
+ * PROF-1 a-1d — fill the household to its cap so the duplicate warning renders in its at-cap form.
+ * ⚠️ **The cap live in THIS process is `E2E_HOUSEHOLD_ATHLETES`**, not `MAX_HOUSEHOLD_ATHLETES`: this
+ * harness arms the test session bypass, and the bypass raises the cap (`householdAthleteCap()`,
+ * `docs/plans/td-e2e-athlete-slots.md`). So about 100 rows, which the rail lists and scrolls. Written through the schema rather than `createProfile`, because `createProfile`
  * is the thing under test: it would refuse at 25 and the fixture could never reach the cap.
  *
  * ⚠️ `client_id` is left NULL, exactly as `db:seed` leaves it — which is also the population that
@@ -1115,6 +1123,8 @@ async function seedArchivedAthlete(dbUrl: string): Promise<void> {
  * a capture against keyed fixtures only would hide that class of defect from a reviewer's eye too.
  */
 async function seedHouseholdAtCap(dbUrl: string): Promise<void> {
+  // Its own locality check: it writes ~100 rows, and was safe only by call order.
+  assertDbTargetAllowed(dbUrl, false);
   const pool = createDbPool(dbUrl);
   const db = createDb(pool);
   try {
@@ -1135,7 +1145,7 @@ async function seedHouseholdAtCap(dbUrl: string): Promise<void> {
       .from(schema.profiles)
       .where(eq(schema.profiles.householdId, householdId));
 
-    const toAdd = MAX_HOUSEHOLD_ATHLETES - Number(live);
+    const toAdd = E2E_HOUSEHOLD_ATHLETES - Number(live);
     if (toAdd <= 0) return;
     await db.insert(schema.profiles).values(
       Array.from({ length: toAdd }, (_, i) => ({

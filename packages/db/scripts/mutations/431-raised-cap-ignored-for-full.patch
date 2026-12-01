@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/profile.ts b/packages/db/src/writers/profile.ts
+index 2eae5c26..853afc1f 100644
+--- a/packages/db/src/writers/profile.ts
++++ b/packages/db/src/writers/profile.ts
+@@ -401,7 +401,7 @@ async function addProfile(
+     }
+   }
+ 
+-  if ((await countProfilesIn(exec, scope)) >= athleteCap) {
++  if ((await countProfilesIn(exec, scope)) >= MAX_HOUSEHOLD_ATHLETES) {
+     return { ok: false, reason: 'full' };
+   }
+ 
