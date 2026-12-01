@@ -29,6 +29,8 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   more chunks. It is experimental and trades bytes for requests, so it wants a field measurement (LCP
   and INP on a phone) before it is set.
 - **Severity:** low. Bytes already cached after the first visit; no correctness risk.
+- **Context:** found by the bundle-drift attribution in
+  [the zod-free client plan](./plans/td-bundle-zod-free-client.md).
 
 ### No focus indicator under forced colours, app-wide (added 2026-11-30, the day-section bands plan's UX lens)
 

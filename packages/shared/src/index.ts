@@ -1,6 +1,7 @@
 // @mat-plan/shared — zod schemas, shared TS types, and golden test vectors (the contract).
 // The canonical home for domain enums/constants (AGENTS.md constants convention):
 // define a value once here, import it in the app, engine, and DB seed.
+// Values a client imports: `@mat-plan/shared/values`; scope and rule in `./values.ts`'s header.
 export * from './db-environment';
 // PRIV-3 RC: the one Clerk user-id shape (the two account corrections and `apps/web/lib/env.ts`).
 export * from './clerk';

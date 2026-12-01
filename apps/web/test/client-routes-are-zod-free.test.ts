@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { globSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -26,9 +26,10 @@ import {
  * come from `@mat-plan/shared/values`, whose modules import no zod. This guard keeps it that way.
  *
  * - **Roots:** the server files of `/`, `/privacy`, `/_not-found`, `/design/tokens`, `/p` and
- *   `/sign-in` (each layout in the chain, `page`, `loading`, `error`, `not-found`), plus the shell
- *   (`components/layout/app-shell.tsx`). The routes past the picker load zod on purpose, for their
- *   forms, so they are not roots.
+ *   `/sign-in` (each Next special file in each route's directory chain: `layout`, `page`, `loading`,
+ *   `error`, `not-found`, …), plus the shell (`components/layout/app-shell.tsx`). The list is checked
+ *   against the disk, so a new `loading.tsx` on one of these routes fails until it is listed. The
+ *   routes past the picker load zod on purpose, for their forms, so they are not roots.
  * - **The walk** (`runtimeClosure`, `./import-graph`): every runtime edge (`static`, `re-export`,
  *   `star`, `require`). From the first `'use client'` module on, everything reached is client code,
  *   `packages/shared` included. It stops at a `'use server'` module, which a client imports as
@@ -58,6 +59,55 @@ const ROOTS = [
   'components/layout/app-shell.tsx',
 ].map((f) => `${WEB}${f}`);
 
+/** The six routes. `/_not-found` is Next's own: it renders from `app/` (its `layout`, `not-found`). */
+const ROUTES = ['/', '/privacy', '/_not-found', '/design/tokens', '/p', '/sign-in/[[...rest]]'];
+/** The files Next renders for a route from each directory in its chain. */
+const SPECIAL_FILE =
+  /^(?:layout|template|page|loading|error|not-found|global-error|default)\.(?:ts|tsx|js|jsx)$/;
+const ROUTE_GROUP = /^\(.+\)$/;
+
+/**
+ * The directory under `app/` (relative, `''` for `app/` itself) whose segments, route groups dropped,
+ * are `route`'s, and which holds a `page` file. Throws when none or several match, so a moved route
+ * fails here rather than walking nothing.
+ */
+function routeDir(route: string): string {
+  if (route === '/_not-found') return '';
+  const want = route.split('/').filter(Boolean);
+  const path = want.join('/');
+  const found: string[] = [];
+  const visit = (dir: string[]) => {
+    const entries = readdirSync(join(REPO_DIR, WEB, 'app', ...dir), { withFileTypes: true });
+    const segs = dir.filter((d) => !ROUTE_GROUP.test(d));
+    if (
+      segs.join('/') === path &&
+      entries.some((e) => e.isFile() && /^page\.(?:ts|tsx|js|jsx)$/.test(e.name))
+    )
+      found.push(dir.join('/'));
+    for (const e of entries)
+      if (e.isDirectory() && (ROUTE_GROUP.test(e.name) || e.name === want[segs.length]))
+        visit([...dir, e.name]);
+  };
+  visit([]);
+  if (found.length !== 1) throw new Error(`${route}: ${found.length} directories hold its page`);
+  return found[0]!;
+}
+
+/** Every special file in each route's chain (`app/` down to its directory), plus the shell. */
+function rootsOnDisk(): string[] {
+  const out = new Set([`${WEB}components/layout/app-shell.tsx`]);
+  for (const route of ROUTES) {
+    const dir = routeDir(route).split('/').filter(Boolean);
+    for (let i = 0; i <= dir.length; i++) {
+      const at = ['app', ...dir.slice(0, i)].join('/');
+      // `cwd`, not the pattern, carries the path: `[[...rest]]` would be read as a glob class.
+      for (const f of globSync('*', { cwd: join(REPO_DIR, WEB, at) }))
+        if (SPECIAL_FILE.test(f)) out.add(`${WEB}${at}/${f}`);
+    }
+  }
+  return [...out].sort();
+}
+
 const THIRD_PARTY = /(?:^|\/)node_modules\//;
 const ZOD_SPEC = /^zod(?:\/|$)/;
 /** zod's own files, however installed: `node_modules/zod/…` or pnpm's `.pnpm/zod@x/node_modules/zod/…`. */
@@ -74,6 +124,8 @@ type Side = 'server' | 'client';
 /** The client graph under `roots`, and every way it breaks the rule. `texts`: fixture file texts. */
 function clientGraph(roots: readonly string[], texts: Readonly<Record<string, string>> = {}) {
   const violations: string[] = [];
+  /** Each file an import was followed from: `reached` keeps only the first chain to a file. */
+  const followedFrom = new Set<string>();
   const { reached, blind } = runtimeClosure<Side>(roots, {
     initial: 'server',
     texts,
@@ -88,14 +140,20 @@ function clientGraph(roots: readonly string[], texts: Readonly<Record<string, st
       }
       const r = i.resolved;
       if (r === null || THIRD_PARTY.test(r) || !CODE_EXT.test(r)) return 'skip';
+      followedFrom.add(from.file);
       return 'follow';
     },
   });
   const client = reached.filter((r) => r.state === 'client');
   /** Where the client graph begins: each client module reached from a server one, or a root. */
   const seeds = client.filter((r) => r.via === null || r.via.state === 'server');
-  return { violations, blind, client: new Set(client.map((r) => r.file)), seeds, reached };
+  const clientFiles = new Set(client.map((r) => r.file));
+  return { violations, blind, client: clientFiles, seeds, reached, followedFrom };
 }
+
+/** The roots the walk followed no edge from: a root with no first-party runtime import checks nothing. */
+const rootsWithoutEdges = (g: ReturnType<typeof clientGraph>, roots: readonly string[]) =>
+  roots.filter((root) => !g.followedFrom.has(root));
 
 let walked: ReturnType<typeof clientGraph> | undefined;
 /** The real routes' client graph, walked once and only by a test that runs. */
@@ -111,16 +169,17 @@ describe('the six light routes load no zod in the client (td bundle zod-free cli
     expect(real().blind).toEqual([]);
   });
 
-  it('every root exists and is walked (anti-vacuity)', () => {
-    for (const root of ROOTS)
-      expect(readFileSync(join(REPO_DIR, root), 'utf8').length).toBeGreaterThan(0);
+  it('ROOTS is every special file of the six routes on disk, plus the shell', () => {
     expect(
-      new Set(
-        real()
-          .reached.filter((r) => r.via === null)
-          .map((r) => r.file),
-      ),
-    ).toEqual(new Set(ROOTS));
+      [...ROOTS].sort(),
+      'a route file was added or removed under one of the six routes: list it in ROOTS (or drop it), so the guard walks what Next renders',
+    ).toEqual(rootsOnDisk());
+  });
+
+  it('every root follows at least one first-party import (anti-vacuity)', () => {
+    // Each root renders the shell, a layout or a shared component today. A root with no edge walks
+    // nothing, so a guard rooted at it is vacuous; if one ever has none, that is worth a look.
+    expect(rootsWithoutEdges(real(), ROOTS)).toEqual([]);
   });
 
   it('the client graph starts where every route loads the shared values (anti-vacuity)', () => {
@@ -206,6 +265,11 @@ describe('what the walk catches (fixtures)', () => {
     ]);
   });
 
+  it('a root whose text has no import follows no edge (the roots check can fail)', () => {
+    const root = `${WEB}app/p/loading.tsx`;
+    expect(rootsWithoutEdges(clientGraph(ROOTS, { [root]: '' }), ROOTS)).toEqual([root]);
+  });
+
   it('the server side may load the barrel; a `use server` module stops the walk', () => {
     const found = clientGraph([SERVER], {
       [SERVER]:
@@ -223,42 +287,42 @@ describe('what the walk catches (fixtures)', () => {
  * 🔴 **Each value a client imports through `@mat-plan/shared/values` is defined once, in a zod-free
  * module** (plan § The change 4). The barrel re-exports them through their domain modules; a
  * re-declaration in a zod module (a second `PROFILE_KINDS` in `enums.ts`) keeps every `toBe` test
- * green, so this traces each name the barrel publishes to the file that defines it.
+ * green, so this traces each name the subpath publishes, and the barrel's name of the same spelling,
+ * to the file that defines it. The names are read from `values.ts`, not listed here.
  */
 describe('the shared values have one definition, in a zod-free module', () => {
-  const BARREL = 'packages/shared/src/index.ts';
-  const ORIGINS: Record<string, string> = {
-    MAX_HOUSEHOLD_ATHLETES: 'values.ts',
-    PRACTICE_MINUTES_MIN: 'values.ts',
-    PRACTICE_MINUTES_MAX: 'values.ts',
-    PROFILE_KINDS: 'profile-kinds.ts',
-    PROFILE_KIND: 'profile-kinds.ts',
-    PROFILE_KIND_LABELS: 'profile-kinds.ts',
-    ProfileKind: 'profile-kinds.ts',
-    ACTIVITY_TYPE_KEYS: 'catalog-seed.ts',
-    ActivityTypeKey: 'catalog-seed.ts',
-  };
   const SHARED = 'packages/shared/src/';
+  const BARREL = `${SHARED}index.ts`;
+  const VALUES = `${SHARED}values.ts`;
   const memo = new Map();
-
-  it.each(Object.entries(ORIGINS))('%s, from the barrel and the subpath alike', (name, file) => {
-    const want = { file: `${SHARED}${file}`, name };
-    expect(originsOf(BARREL, {}, SHARED, memo).get(name), `the barrel's ${name}`).toEqual(want);
-    expect(
-      originsOf(`${SHARED}values.ts`, {}, SHARED, memo).get(name),
-      `@mat-plan/shared/values' ${name}`,
-    ).toEqual(want);
-  });
-
-  it('the modules that define them import no zod, even through their own imports', () => {
-    const files = [...new Set(Object.values(ORIGINS))].map((f) => `packages/shared/src/${f}`);
-    const zod = runtimeClosure(files, {
+  const published = [...originsOf(VALUES, {}, SHARED, memo)];
+  /** Each zod edge `files` reach at run time, through their own imports too. */
+  const zodEdges = (files: readonly string[]) =>
+    runtimeClosure(files, {
       edge: (i) => {
         if (!isRuntimeEdge(i)) return 'skip';
         return isZod(i) ? { blind: `zod ('${i.spec}')` } : 'follow';
       },
-    });
-    expect(zod.blind).toEqual([]);
+    }).blind;
+
+  it('the subpath publishes the values it was made for (anti-vacuity)', () => {
+    expect(published.length).toBeGreaterThanOrEqual(9);
+    expect(published.map(([name]) => name)).toEqual(
+      expect.arrayContaining(['MAX_HOUSEHOLD_ATHLETES', 'PROFILE_KINDS', 'ACTIVITY_TYPE_KEYS']),
+    );
+  });
+
+  it.each(published)('%s, from the barrel and the subpath alike', (name, origin) => {
+    expect(origin, `@mat-plan/shared/values' ${name}: its origin cannot be traced`).not.toBeNull();
+    expect(
+      originsOf(BARREL, {}, SHARED, memo).get(name),
+      `the barrel's ${name}: defined somewhere else than the subpath's`,
+    ).toEqual(origin);
+    expect(zodEdges([origin!.file]), `${name} is defined in a module that loads zod`).toEqual([]);
+  });
+
+  it('the subpath imports no zod, even through the imports of the modules it loads', () => {
+    expect(zodEdges([VALUES])).toEqual([]);
     expect(importsOf(join(REPO_DIR, 'packages/shared/src/catalog-seed.ts')).imports).toContainEqual(
       expect.objectContaining({ spec: './catalog-activity-types', typeOnly: true }),
     );

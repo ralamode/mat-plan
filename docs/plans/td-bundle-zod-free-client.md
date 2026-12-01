@@ -109,6 +109,10 @@ within 7 B. For `/p/[profileId]` (+8,018 B):
    that each of `MAX_HOUSEHOLD_ATHLETES`, `PRACTICE_MINUTES_MIN`/`MAX`, `PROFILE_KINDS`,
    `PROFILE_KIND_LABELS`, `ProfileKind`, `ACTIVITY_TYPE_KEYS` and `ActivityTypeKey` originates in its
    zod-free module. A re-declaration in a zod module, which a `toBe` test cannot see, then fails.
+   _(As built: it lives in `apps/web/test/client-routes-are-zod-free.test.ts`, since `originsOf` is the
+   web tests' helper, and reads the names from `originsOf` on `values.ts` rather than listing them:
+   each name the subpath publishes has the same origin through the barrel, in a module that loads no
+   zod.)_
 5. **The baseline refresh, in two pushes:**
    1. The code push. The Bundle step goes red on the six shrinking rows ("re-baseline").
    2. Paste that run's `<details>` JSON into `.github/bundle-baseline.json` verbatim and push. It goes
@@ -126,7 +130,8 @@ within 7 B. For `/p/[profileId]` (+8,018 B):
 
 6. **AGENTS.md → Constants** gains one clause: a value a client component imports by value lives in a
    zod-free `packages/shared` module, is imported from `@mat-plan/shared/values`, and is re-exported by
-   its domain module.
+   its domain module. _(As built: AGENTS.md carries a one-line pointer to `values.ts`'s header, which
+   holds the rule and its scope; the barrel's header carries the same pointer.)_
 
 ## Acceptance
 
