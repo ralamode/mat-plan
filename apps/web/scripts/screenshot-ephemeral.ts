@@ -46,6 +46,7 @@ import {
   PRACTICE_COPY,
   NAV_RAIL_COPY,
   SETTINGS_PATH,
+  THEME_COPY,
   E2E_HOUSEHOLD_ATHLETES,
   HOUSEHOLD_FULL,
 } from '../lib/constants';
@@ -340,6 +341,7 @@ const STATES = {
   'practice-save-gap': null,
   'day-nav-bound-focus': null,
   'forced-colors-focus': null,
+  'forced-colors-theme-focus': null,
   // V1-24 3b-page — a logged practice: the Life row with its minutes, after a real tap. Interaction-only.
   'practice-logged': null,
   'bodyweight-closed-empty': seedClosedDays,
@@ -942,6 +944,15 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
   // Tech debt "The route announcer sometimes says the athlete": by keyboard, ‹ from Today reaches
   // Yesterday, the seed athlete's floor, so ‹ becomes the bound's aria-disabled button and keeps
   // focus (its ring is the visible part of the fix; the spoken day is not capturable).
+  'day-nav-bound-focus': async (page) => {
+    const nav = page.getByRole('navigation', { name: DAY_NAV_LABEL });
+    await nav.getByRole('link', { name: /^Previous day/ }).focus();
+    await page.keyboard.press('Enter');
+    await page.waitForURL((u) => u.searchParams.has('d'));
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute('data-day-arrow') === 'prev',
+    );
+  },
   // Tech debt "No focus indicator under forced colours": forced colours on, keyboard focus on the
   // Weight field (a ring-only control before globals.css's rule). Its outline is the change.
   'forced-colors-focus': async (page) => {
@@ -955,14 +966,15 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
       if (!el.matches(':focus-visible')) throw new Error('the Weight field is not focus-visible');
     });
   },
-  'day-nav-bound-focus': async (page) => {
-    const nav = page.getByRole('navigation', { name: DAY_NAV_LABEL });
-    await nav.getByRole('link', { name: /^Previous day/ }).focus();
-    await page.keyboard.press('Enter');
-    await page.waitForURL((u) => u.searchParams.has('d'));
-    await page.waitForFunction(
-      () => document.activeElement?.getAttribute('data-day-arrow') === 'prev',
-    );
+  // The same on /settings: the theme toggle's radio is `sr-only`, so its LABEL draws the outline.
+  'forced-colors-theme-focus': async (page) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.keyboard.press('Tab');
+    const light = page.getByRole('radio', { name: THEME_COPY.option('light'), exact: true });
+    await light.focus();
+    await light.evaluate((el) => {
+      if (!el.matches(':focus-visible')) throw new Error('the Light radio is not focus-visible');
+    });
   },
   // V1-24 3b-life-b: the typed row, ready (a value waits: the ✓ fills), and an hours-shaped value
   // refused in the browser.

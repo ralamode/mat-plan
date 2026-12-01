@@ -101,7 +101,8 @@ in both themes:
   edge.
 - **Under forced colours, focus belongs to one rule in `globals.css`**, not to any component: every
   `:focus-visible` gets a 3px `Highlight` outline, because forced colours drop the box-shadow rings
-  the app draws focus with. The rule is unlayered, so **no utility can override it**: a
+  the app draws focus with. An `sr-only` input's outline is clipped with it, so the element holding
+  a focused `sr-only` child (the theme toggle's label) draws the outline instead. The rule is unlayered, so **no utility can override it**: a
   `forced-colors:` focus class silently does nothing. The only lever is `--forced-focus-offset`
   (default 2px, not inherited): a row whose outline would be clipped by its container sets it to
   `-3px` (`NAV_ROW_CLASS`, the workout list's Copy, the picker's group toggles); the day page's

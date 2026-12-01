@@ -192,6 +192,9 @@
  * clipped corners) sets it negative, a pair of fields 4px apart sets it smaller. It does not inherit,
  * so a value set on a container never reaches the controls inside it. Outside forced colours this
  * changes nothing.
+ *
+ * The second selector is for a control whose input is `sr-only` (the theme toggle's radios): the
+ * input's own outline is clipped away with it, so the label it sits in draws the outline instead.
  */
 @property --forced-focus-offset {
   syntax: '<length>';
@@ -200,7 +203,8 @@
 }
 
 @media (forced-colors: active) {
-  :focus-visible {
+  :focus-visible,
+  :has(> .sr-only:focus-visible) {
     outline: 3px solid Highlight;
     outline-offset: var(--forced-focus-offset);
   }

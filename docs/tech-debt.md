@@ -59,7 +59,8 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
 > **Closed (lane S).** Measured first: under `forcedColors: 'active'`, 153 of 236 focus stops on
 > `/p`, the day page, `/programs` and `/settings` (390 and 1280px) had no outline. One unlayered rule
 > in `globals.css` now gives every `:focus-visible` a 3px `Highlight` outline under forced colours,
-> offset by `--forced-focus-offset` (rows that clip it set `-3px`). `e2e/forced-colors-focus.spec.ts`
+> and the label of an `sr-only` input (the theme toggle) the same, offset by `--forced-focus-offset`
+> (rows that clip it set `-3px`). `e2e/forced-colors-focus.spec.ts`
 > pins both halves: an outline under forced colours, and none outside them. The per-class fix
 > proposed below was superseded: `focus-visible:ring-*` is hand-typed at 23 sites. The text below is
 > the original record.
