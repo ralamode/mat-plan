@@ -803,6 +803,12 @@ describe('🔴 the last tap wins, wherever it lands (#845 review: an interleavin
     expect(end.notSaved).toBe(plain && first === 'tick');
     expect(end.notConfirmed).toBe(dropped && answer === ROW_REFUSAL.retry);
     expect(end.reloads).toBe(dropped || (plain && answer === ROW_REFUSAL.bad_value) ? 1 : 0);
+    // And what a screen reader hears says the same: a dropped tap's refusal is never heard as "try
+    // again", not even before a tap that landed on its answer is recast (tech debt, 2026-12-01).
+    if (dropped && answer === ROW_REFUSAL.retry) {
+      expect(end.said.join('\n')).not.toContain(refusalCopy(answer, first).message);
+      expect(end.said.at(-1)).toContain(DAY_COPY.notConfirmed);
+    }
   });
 
   it('closed_day, and a tap before its render: nothing more is written or said', async () => {
@@ -823,6 +829,7 @@ describe('🔴 the last tap wins, wherever it lands (#845 review: an interleavin
         wrap: () => ({ logRow: async () => (await gate, { ok: false, reason } as RowResult) }),
       });
       await press(tick(SPLITS()));
+      const watch = sentences();
       await act(async () => {
         release();
         await new Promise((resolve) => setTimeout(resolve, 0));
@@ -835,6 +842,11 @@ describe('🔴 the last tap wins, wherever it lands (#845 review: an interleavin
       if (reason === ROW_REFUSAL.retry)
         expect(SPLITS().textContent).toContain(DAY_COPY.notConfirmed);
       expect(within(SPLITS()).queryAllByRole('button', { name: DAY_COPY.reload })).toHaveLength(1);
+      // One sentence, the recast's: the plain failure is never said first (tech debt, 2026-12-01).
+      // A refusal whose message the recast keeps (`bad_value`) is said once, in its own words.
+      const heard =
+        reason === ROW_REFUSAL.retry ? DAY_COPY.notConfirmed : refusalCopy(reason, 'tick').message;
+      expect(watch.stop()).toEqual([DAY_COPY.announce.failed('Splits stretch', heard)]);
     });
   }
 
