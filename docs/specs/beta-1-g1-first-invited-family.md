@@ -1497,7 +1497,7 @@ run). Chunk 0 sets per-lane id ranges and a test-athlete budget.
 | Risk                                                             | Mitigation                                                                                                           |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | A copied number is stored as typed, and a later engine trusts it | K4: the server recomputes every origin but `typed`; L3's mutation patch                                              |
-| An uninvited or removed account creates a household              | K13: a server-checked admission, in one transaction; O1's six refusals                                               |
+| An uninvited or removed account creates a household              | K13: a server-checked admission, in one transaction; O1's five refusals                                              |
 | Per-athlete days change "due" for the maintainer's household     | K7: the resolver and the ✓ move together; weekday changes apply from today; P1's past-day check                      |
 | The retype misreads logged values                                | K1: `weight_time` keeps time in `primary`, so no value moves; the guarded correction; an inverse correction is ready |
 | Two parents move one workout twice, or past the cap              | K14's occurrence key and the profile lock (§ Delta 1); P3's concurrent case                                          |
