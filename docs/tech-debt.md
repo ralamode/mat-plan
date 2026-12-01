@@ -15,6 +15,23 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### Modules under a `loading.tsx` are copied into a second first-load chunk (added 2026-11-30, bundle-drift attribution)
+
+- **What & why it's debt:** Turbopack gives each `loading.tsx`'s client references their own merged
+  chunk (the default `minChunkSize`, 50 KB), so a module a route's page and its loading file both reach
+  is shipped twice in that route's first load. Measured with `next build --analyze` at #857's merge:
+  the rail tree (#851, #857) is copied twice on `/p`, `/p/new`, `/p/[profileId]` (+ `/edit`,
+  `/routine`) and `/programs*`, as are the footer and link code that were already there (31.8 KB on
+  `/edit` before #851, 36.6 KB after #857).
+- **The option, for a maintainer call:** `experimental.turbopackChunking.minChunkSize` in
+  `next.config.ts`. At 5000 it measured −33.5 KB on shell routes and −7 KB on `/`, but `/edit` went
+  from 18 chunks to 28. At 20000 it measured −12.7 KB on shell routes, +0.3–0.5 KB elsewhere, and 3
+  more chunks. It is experimental and trades bytes for requests, so it wants a field measurement (LCP
+  and INP on a phone) before it is set.
+- **Severity:** low. Bytes already cached after the first visit; no correctness risk.
+- **Context:** found by the bundle-drift attribution in
+  [the zod-free client plan](./plans/td-bundle-zod-free-client.md).
+
 ### No focus indicator under forced colours, app-wide (added 2026-11-30, the day-section bands plan's UX lens)
 
 - **What & why it's debt:** the app draws focus as a box-shadow ring on an `outline-none` element:

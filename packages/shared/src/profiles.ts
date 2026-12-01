@@ -180,36 +180,10 @@ export type AthleteActionInput = z.infer<typeof athleteActionSchema>;
 export const CHOOSE_KIND_MESSAGE = 'Choose Child or Adult.';
 
 /**
- * How many athletes one household may hold _(maintainer, 2026-11-09: **25**)_.
- *
- * 🔴 **A create with no in-app delete needs a quota, and the mutation limiter is not one.**
- * `MUTATION_RATE_LIMIT` is 120 attempts / 5 min **per principal** and `checkMutationLimit`
- * **fails open** when Upstash is unconfigured or erroring — so one invited member can mint ~34,500
- * profiles a day, or an unbounded number with Redis down. The rows are not stolen data (the names are
- * the caller's own); what makes them a problem is that **nothing in the app can remove one**
- * (archive is owner-only and hides rather than deletes), and that `householdProfileRows` has no
- * `LIMIT` and runs one `EXISTS` per row on the single Neon project every household shares.
- *
- * ⚠️ **Revisit condition, recorded beside the number because that is where it will be read**
- * _(maintainer, 2026-11-09: "we can revisit if we ever surface a delete")_: 25 is sized for a world
- * where a wrong row is permanent without the operator. Whichever chunk ships an in-app per-profile
- * delete (`A3` / `V1-9b`) changes that arithmetic and re-opens this number.
- *
- * ✅ **It holds under a concurrent burst.** `createProfile` counts and inserts under a per-household
- * `pg_advisory_xact_lock` (`ADVISORY_LOCK.householdAthletes`, `packages/db/src/writers/locks.ts`), as
- * `newItem` does for items, so N adds at once are serialized and the Nth past 25 is refused `full`.
- * Until 2026-11-19 it was a count-then-insert that a burst overshot; the fix needed no `Executor`
- * change after all (plan: docs/plans/td-athlete-cap-lock.md).
- *
- * (History: an earlier draft claimed the burst "is bounded by the limiter". It never was:
- * `checkMutationLimit` fails open. The lock above is what bounds it now.)
- *
- * In `packages/shared` because three consumers must agree: the writer enforces it, the DAL maps the
- * refusal, and the copy says what the limit is. ⚠️ The writer enforces the cap it is PASSED, which
- * defaults to this; the app passes `householdAthleteCap()`, which is this unless the test session
- * bypass is armed (`E2E_HOUSEHOLD_ATHLETES`, `docs/plans/td-e2e-athlete-slots.md`).
+ * How many athletes one household may hold: defined, with the reasoning behind the number, in the
+ * zod-free `./values` (the copy on a client screen states it).
  */
-export const MAX_HOUSEHOLD_ATHLETES = 25;
+export { MAX_HOUSEHOLD_ATHLETES } from './values';
 
 /**
  * The add-an-athlete body (PROF-1 a-1).

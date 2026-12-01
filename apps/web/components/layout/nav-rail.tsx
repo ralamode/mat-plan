@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-import { PROFILE_KIND_LABELS } from '@mat-plan/shared';
+import { PROFILE_KIND_LABELS } from '@mat-plan/shared/values';
 
 import { PROGRAMS_PATH } from '@/components/program-builder/routes';
 import type { ProfileDTO } from '@/lib/dal/profiles';

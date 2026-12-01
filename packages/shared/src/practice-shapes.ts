@@ -7,6 +7,7 @@ import { uuidSchema } from './id';
 import { TRANSPORT_REFUSALS } from './program/actions';
 import { isBlankEntry } from './text';
 import { isWholeNumber } from './units';
+import { PRACTICE_MINUTES_MAX, PRACTICE_MINUTES_MIN } from './values';
 
 /**
  * Wrestling practice minutes: the day page's second single value (V1-24 3b-life), the twin of
@@ -16,13 +17,10 @@ import { isWholeNumber } from './units';
  */
 
 /**
- * The plausible range, a typo guard and not a unit cap (`MAX_QUANTITY_BY_UNIT.min` is 1440).
- * The floor catches a number meant as hours ("2" for two hours) _(maintainer, 2026-11-16)_; the
- * ceiling, a slipped digit ("900" for 90). `practice-shapes.test.ts` pins both, and that both are
- * inclusive.
+ * The plausible range: defined, with what each bound catches, in the zod-free `./values` (the field's
+ * copy on a client screen states it); this module's checks read it.
  */
-export const PRACTICE_MINUTES_MIN = 10;
-export const PRACTICE_MINUTES_MAX = 300;
+export { PRACTICE_MINUTES_MAX, PRACTICE_MINUTES_MIN };
 
 /**
  * The practice metric's unit, READ from the seed row that defines it, never re-typed: both writers pin

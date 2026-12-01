@@ -89,7 +89,8 @@ between two files. Enforced by review.
   - **Cross-boundary / domain values** (units, `activity_type` categories, statuses, every enum) →
     **`packages/shared`** as an `as const` array + a zod enum + a `z.infer` type. That one definition
     feeds runtime validation, compile-time types **and** the DB reference-table seed, so app, engine
-    and DB can't drift. The canonical home for enums.
+    and DB can't drift. The canonical home for enums. Values a client imports:
+    `@mat-plan/shared/values`; scope and rule in `packages/shared/src/values.ts`'s header.
   - **App-only values** (cookie names, route paths, cache tags, form limits) → the feature's `lib`
     module, or `lib/constants.ts` when cross-feature. Never re-typed in a component.
   - **Engine values** → `packages/engine`. Never redefine a value in two packages — import across the

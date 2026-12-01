@@ -129,6 +129,8 @@ export type FileImports = {
   unfollowable: { line: number; detail: string }[];
   /** The directive prologue holds `'use client'`. */
   client: boolean;
+  /** The directive prologue holds `'use server'`: a client imports it as references to actions. */
+  server: boolean;
   sf: ts.SourceFile;
 };
 
@@ -369,8 +371,89 @@ function parseImports(
     ),
     unfollowable: [...found.values()],
     client: prologue.includes('use client'),
+    server: prologue.includes('use server'),
     sf,
   };
+}
+
+/** An edge that exists at run time: not `import type`, `export type … from` or `typeof import`. */
+export const isRuntimeEdge = (i: ImportRef) => !i.typeOnly && i.kind !== 'type';
+
+/**
+ * A file {@link runtimeClosure} reached: in which state, through which import of which file (`null`
+ * for a root). {@link pathTo} reads the chain back.
+ */
+export type Reached<S> = { file: string; state: S; via: Reached<S> | null; ref: ImportRef | null };
+
+/** What a walk does with one import: follow it (a runtime edge only), skip it, or refuse it as blind. */
+export type EdgeStep = 'follow' | 'skip' | { blind: string };
+
+/** What {@link runtimeClosure}'s `enter` returns to stop at a file: reached, its imports not read. */
+export const STOP = Symbol('stop');
+
+/**
+ * The runtime import closure of `roots` (repo-relative): the one walker for the guards that ask what
+ * a file reaches at run time (`program-imports.test.ts`'s `dbClosure`,
+ * `client-routes-are-zod-free.test.ts`). Breadth-first, so the first time a file is reached in a
+ * state is by a shortest chain.
+ *
+ * - **`edge`** sees every import of a walked file, type-only ones included (a guard may refuse those
+ *   too), and decides. `'follow'` follows only a runtime edge ({@link isRuntimeEdge}) that resolves;
+ *   on any other it is a skip.
+ * - **`enter`** gives the state a file is walked in from the state it was reached in (`initial` for
+ *   a root): a client boundary is a state change. {@link STOP} stops there: the file is reached,
+ *   its imports are not read.
+ * - **`blind`** holds, as `file:line rule: detail`, every {@link blindSpots} entry of a walked file
+ *   and every `{ blind }` an `edge` returned. A guard fails closed on it.
+ *
+ * `texts` reads a file's text from a fixture, as {@link importsOf} does.
+ */
+export function runtimeClosure<S = null>(
+  roots: readonly string[],
+  opts: {
+    edge: (ref: ImportRef, from: Reached<S>) => EdgeStep;
+    enter?: (state: S, graph: FileImports, file: string) => S | typeof STOP;
+    initial?: S;
+    texts?: Readonly<Record<string, string>>;
+  },
+): { reached: Reached<S>[]; blind: string[] } {
+  const { edge, enter = (state) => state, initial = null as S, texts = {} } = opts;
+  const seen = new Set<string>();
+  const reached: Reached<S>[] = [];
+  const blind: string[] = [];
+  const queue: { file: string; state: S; via: Reached<S> | null; ref: ImportRef | null }[] =
+    roots.map((file) => ({ file, state: initial, via: null, ref: null }));
+  for (let next = queue.shift(); next; next = queue.shift()) {
+    const graph = importsOf(join(REPO_DIR, next.file), texts[next.file]);
+    const entered = enter(next.state, graph, next.file);
+    const state = entered === STOP ? next.state : entered;
+    const key = `${next.file}\0${String(state)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const here: Reached<S> = { ...next, state };
+    reached.push(here);
+    if (entered === STOP) continue;
+    blind.push(...blindSpots(graph).map((b) => `${next.file}:${b.line} ${b.rule}: ${b.detail}`));
+    for (const ref of graph.imports) {
+      const step = edge(ref, here);
+      if (typeof step === 'object') blind.push(`${next.file}:${ref.line} ${step.blind}`);
+      else if (step === 'follow' && isRuntimeEdge(ref) && ref.resolved !== null)
+        queue.push({ file: ref.resolved, state, via: here, ref });
+    }
+  }
+  return { reached, blind };
+}
+
+/** The chain that reached `r`, from its root: `root:line → file:line → … → r`, each at its import. */
+export function pathTo<S>(r: Reached<S>): string {
+  const chain: Reached<S>[] = [];
+  for (let at: Reached<S> | null = r; at; at = at.via) chain.unshift(at);
+  return chain
+    .map((at, i) => {
+      const ref = chain[i + 1]?.ref;
+      return ref ? `${at.file}:${ref.line}` : at.file;
+    })
+    .join(' → ');
 }
 
 /**
