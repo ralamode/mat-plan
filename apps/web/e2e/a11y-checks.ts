@@ -45,7 +45,14 @@ export async function expectActuallyDark(page: Page, context: string): Promise<v
 /** Scan with the WCAG 2.0/2.1 A + AA rule sets. Zero tolerance — no allowlist (nothing to grandfather
  *  on a first scan), and the dependency is EXACTLY pinned so a rule-set bump can't redden an unrelated PR. */
 export async function expectNoAxeViolations(page: Page, context: string): Promise<void> {
+  await watchTitle(page);
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+  if (violations.some((v) => v.id === 'document-title')) {
+    // JSON, so a line of page text can never be read by the CI runner as a workflow command.
+    console.log(
+      `${context}: document-title diagnostics ${JSON.stringify(await titleDiagnostics(page))}`,
+    );
+  }
   expect(
     violations.map((v) => `${v.id} (${v.nodes.length}): ${v.help}`),
     `${context}: axe violations`,
@@ -241,4 +248,76 @@ export async function expectNoOverflowWithin(container: Locator, context: string
       ),
   );
   expect(overflowing, `${context}: wider than its box`).toEqual([]);
+}
+
+/**
+ * **A diagnostic, never a check** (tech debt: "The page's `<title>` briefly disappears after a Server
+ * Action's re-render"). That defect was seen once on CI (run 45895755653) and has not been reproduced
+ * since, so the next time axe reports `document-title`, the run prints where every `<title>` sat and
+ * the recent `<title>`/`<meta>`/`<link>` changes, and the cause can be read off the log.
+ *
+ * - `watchTitle` records those changes in the page, from the FIRST scan on that document onward (a
+ *   full navigation starts a new document and a new record). It is idempotent and bounded.
+ * - 🔴 **Neither can turn a run red.** Both swallow their own errors (a page that is closing, a
+ *   navigation mid-call), assert nothing, and the observer only reads the DOM. The scan's own
+ *   assertion is unchanged; this only adds a line to a failure that already happened.
+ */
+export const TITLE_LOG_MAX = 40;
+
+export async function watchTitle(page: Page): Promise<void> {
+  try {
+    await page.evaluate((max) => {
+      const w = window as unknown as { __mpTitleLog?: string[] };
+      if (w.__mpTitleLog) return;
+      const log: string[] = [];
+      w.__mpTitleLog = log;
+      const watched = (n: Node) =>
+        n instanceof Element &&
+        (['TITLE', 'META', 'LINK'].includes(n.tagName) || n.querySelector('title') !== null);
+      const label = (n: Node) =>
+        n instanceof Element
+          ? n.tagName === 'TITLE'
+            ? `TITLE="${n.textContent}"`
+            : n.tagName
+          : '';
+      const where = (n: Node) => (n instanceof Element ? n.tagName : '?');
+      new MutationObserver((records) => {
+        const at = Math.round(performance.now());
+        for (const r of records) {
+          for (const n of r.removedNodes)
+            if (watched(n)) log.push(`${at}ms - ${label(n)} from ${where(r.target)}`);
+          for (const n of r.addedNodes)
+            if (watched(n)) log.push(`${at}ms + ${label(n)} into ${where(r.target)}`);
+        }
+        log.splice(0, Math.max(0, log.length - max));
+      }).observe(document.documentElement, { childList: true, subtree: true });
+    }, TITLE_LOG_MAX);
+  } catch {
+    // A diagnostic: a page that cannot take it is not a failure.
+  }
+}
+
+/** Where each `<title>` sits now, what `document.title` reads, and the recorded changes. */
+export async function titleDiagnostics(page: Page): Promise<{
+  documentTitle: string;
+  titles: string[];
+  changes: string[];
+}> {
+  try {
+    return await page.evaluate(() => ({
+      documentTitle: document.title,
+      titles: [...document.querySelectorAll('title')].map(
+        (t) => `${t.parentElement?.tagName ?? 'detached'}: "${t.textContent}"`,
+      ),
+      changes: (window as unknown as { __mpTitleLog?: string[] }).__mpTitleLog ?? [
+        'no record: this document had no scan before this one',
+      ],
+    }));
+  } catch (error) {
+    return {
+      documentTitle: '?',
+      titles: [],
+      changes: [`diagnostics unavailable: ${String(error)}`],
+    };
+  }
 }
