@@ -214,6 +214,18 @@ movement'`), which `architecture.md:99` already does and which renders. ⚠️ *
     you are about to use. `\"` appears **zero** times in `architecture.md`; quoted edge labels,
     `{"…"}` rhombuses, apostrophes and `→` all appear there repeatedly. If a construct is in no
     rendering diagram in the repo, that is the warning. (PICK-1 PR 3, #374)
+  - 🔴 **Two more, both found on GitHub's render rather than locally:**
+    - **A `;` inside a sequence-diagram message** ends the statement there, so
+      `W->>DB: profile in scope (x); archived?` leaves `archived?` as a new statement and the block
+      fails at the next line (`Parse error on line 12 … Note over W`). GitHub reports only the first
+      failure in a block, so a second `;` in the same block hides behind it. → **No `;` in sequence
+      messages**; use a comma or `·`. Inside a quoted flowchart or ER label, `;` is fine.
+      (`docs/architecture.md`, two diagrams broken on `main` until 2026-12-01.)
+    - **A Mermaid keyword inside a Gantt task name** (`Gantt (this) and the ledger : …`) is read as
+      the keyword: `Parse error … got 'gantt'`. → **Keep `gantt`, `section`, `title` and the like
+      out of task names.** (#863, 2026-12-01)
+    - The check that caught both: open the file on GitHub after pushing and look for the pink
+      "Unable to render rich display" box.
 
 - **A red "Build Failed" on Vercel for a branch that contains no app — `The specified Root Directory
 "apps/web" does not exist`.** → Vercel builds **every pushed branch** by default, and the

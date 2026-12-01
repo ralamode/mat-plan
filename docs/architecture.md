@@ -426,7 +426,7 @@ sequenceDiagram
     W-->>P: ok · 0 restored · 0 kept hidden
   else
     W->>DB: restoreHidden(ids, token) — the per-item loop above
-    W-->>P: ok · restored and kept-hidden counts (the DAL counts; no held value)
+    W-->>P: ok · restored and kept-hidden counts (the DAL counts, no held value)
   end
 ```
 
@@ -492,7 +492,7 @@ sequenceDiagram
   D->>DB: membership → scope · athlete in scope (isLiveProfile), before the transaction
   Note over D: no scope or no athlete → not_found, resolve_profile reported, no writer call
   D->>W: scope, today, workout_item id, RowWrite
-  W->>DB: profile in scope (isLiveProfile); archived?
+  W->>DB: profile in scope (isLiveProfile), archived?
   Note over W: outside the window (today, yesterday) → closed_day
   W->>DB: who holds clientId? (unguarded, pinned)
   alt held by this write
@@ -509,7 +509,7 @@ sequenceDiagram
   W->>DB: INSERT superset (if grouped) → re-select exactly one
   W->>DB: INSERT entry ON CONFLICT DO NOTHING (client_id, row arbiter)
   alt not inserted
-    W->>DB: classify the holder again; else a live row on the set → slot_taken
+    W->>DB: classify the holder again, else a live row on the set → slot_taken
   else inserted
     W->>DB: INSERT entry_sets + entry_set_quantities
   end
