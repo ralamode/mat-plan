@@ -308,7 +308,10 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     `fail` showed as a dropped tap's (one rule, `refusalShown`); after a `closed_day` nothing more
     is said at all (#845 review, P1-1 and P2-1). **A refusal is said only once the row is quiet**
     (`fail` sets `toSay`, never `day.announce`), so the recast is heard and the plain "try again"
-    never is: one sentence, the recast's when its message differs, else the refusal's own. 🔴 **The page is never
+    never is: one sentence, the recast's when its message differs, else the refusal's own. Like any
+    sentence waiting for quiet, it is not said when a kept tap sends a new write first (that write's
+    answer is the one sentence; `kept-tap.test.tsx`, #875 review P2-1), nor when the row unmounts
+    before its effect runs. 🔴 **The page is never
     reloaded for it by itself:** offline, Next turns a failed refresh into a browser navigation,
     the browser's offline page replaces the screen and every row's typing is lost (review P1-1). A
     `closed_day` reloads as it always has. The recorded gap above is narrower for it: a tap no

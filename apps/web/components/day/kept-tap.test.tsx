@@ -811,6 +811,18 @@ describe('🔴 the last tap wins, wherever it lands (#845 review: an interleavin
     }
   });
 
+  it('refused ✓ with a tap held, then a tap on its answer: the new ✓ is sent, and only its sentence is said', async () => {
+    // #875 review P2-1: `fail` drops the held tap, so the tap on the answer is kept anew and asks
+    // for a ✓ again. That write's `start` drops the refusal's sentence before the row is quiet:
+    // the row says one sentence, the final state's, never the refusal's "try again".
+    const end = await interleave('tick', ['held', 'answered'], ROW_REFUSAL.retry);
+    expect(end.unfired).toEqual([]);
+    expect(end.calls).toEqual(['logRow', 'logRow']);
+    expect(end.stored).toBe(true);
+    expect(end.pressed).toBe(true);
+    expect(end.said).toEqual([DAY_COPY.announce.logged('Splits stretch')]);
+  });
+
   it('closed_day, and a tap before its render: nothing more is written or said', async () => {
     // P2-1: the page has locked; `closed_day` says what happened by its own notice.
     const end = await interleave('tick', ['answered'], ROW_REFUSAL.closed_day);
