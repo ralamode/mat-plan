@@ -569,7 +569,7 @@ stored time zone; the outcome of the probe in point 1.
 
 **Signature.** Not signed yet. The maintainer signs by filling in this line:
 
-_Signed: (maintainer, date)_
+_Signed: the maintainer, 2026-12-01 (by merging PR #866)._
 
 ### Signature
 
