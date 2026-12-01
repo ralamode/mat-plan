@@ -482,7 +482,12 @@ export function useRow(
     if (reason === ROW_REFUSAL.closed_day) return closeDay();
     const shown = refusalShown(reason, write, dropped);
     refused.current = { reason, write, shown };
-    showError(shown);
+    // Said by the quiet-row effect, not here: a tap can still land after this answer and before
+    // its render, and `send` then recasts the message. Said here, "Couldn't save. Try again." would
+    // reach the live region before the recast, and a screen reader would read the instruction the
+    // dropped tap's refusal never gives (invariant 22).
+    setError(shown);
+    setToSay({ text: DAY_COPY.announce.failed(rowName(item, row), shown.message) });
   }
 
   /**
@@ -709,10 +714,19 @@ export function useRow(
     if (kept && (saved !== null) === (kept.want === 'logged')) {
       // A tap that landed after a refusal's answer and before its render (#845, P1-1): `fail` could
       // not see it, so the row shows a plain failure for a state the person has just asked for.
-      // It is recast as a dropped tap's refusal, with no new sentence (the refusal's was said).
+      // It is recast as a dropped tap's refusal. Nothing has been said yet (`fail` leaves its
+      // sentence to the quiet-row effect, which waited for this tap), so the row says one
+      // sentence: the recast's when its message differs (a `retry` or `own_hidden` becomes "Couldn't
+      // confirm this saved."), else the refusal's own, still waiting in `toSay`.
+      // The identity check is `fail`'s own object: no path reaches here with another message in
+      // `error` today, and a Change's or H9's message (a new object) is never recast.
       const last = refused.current;
       if (error !== null && last !== null && error === last.shown) {
-        setError(refusalShown(last.reason, last.write, true));
+        const recast = refusalShown(last.reason, last.write, true);
+        setError(recast);
+        if (recast.message !== last.shown.message) {
+          setToSay({ text: DAY_COPY.announce.failed(rowName(item, row), recast.message) });
+        }
         return;
       }
       // Otherwise what the row shows now, said once: never over another message the row shows,

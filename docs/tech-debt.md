@@ -110,7 +110,30 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   header, as `[profileId]/loading.tsx` mirrors the day page's.
 - **Severity:** low.
 
-### A screen reader can hear "Couldn't save. Try again." for a tap the row then recasts as unconfirmed (added 2026-11-30, PERF-3 PR 3 review)
+### A row's Reload is named only "Reload", and the failure sentence never mentions it (added 2026-12-01, the recast-announcement fix's UX lens)
+
+- **What & why it's debt:** every row's Reload button (`components/day/row-parts.tsx`) is named
+  `DAY_COPY.reload` alone, so a screen reader's list of buttons shows several identical "Reload"s
+  with no row named. And the sentence a refusal says (`DAY_COPY.announce.failed`) names the row and
+  the message but not the button, so a VoiceOver user hears "Couldn't confirm this saved." and must
+  swipe through the row to find the one way to recover.
+- **Impact:** low. The button sits directly under the message it belongs to; a sighted person sees
+  which row it is.
+- **Proposed fix, to weigh:** name the button for its row (`aria-describedby` the row's message, or
+  "Reload, <row>"), and an announce-only suffix when the refusal offers Reload ("… Reload to
+  check."). Both change copy every refusal says, so they want a UX read of their own.
+- **Severity:** low.
+
+### A screen reader can hear "Couldn't save. Try again." for a tap the row then recasts as unconfirmed (added 2026-11-30, PERF-3 PR 3 review) — ✅ CLOSED 2026-12-01
+
+> **Closed (Tech Debt lane).** `fail` no longer announces in the refusal's own render: it hands its
+> sentence to the row's quiet-row effect (`toSay`), which already waits for a kept tap. A tap that
+> lands on the answer is recast first, so the row says one sentence: "Couldn't confirm this saved."
+> for a `retry` or `own_hidden`, the refusal's own words otherwise. The UX lens chose this over
+> announcing the recast after the fact, which a screen reader would read as a second sentence after
+> the wrong one. `kept-tap.test.tsx` pins it (the matrix's `answered` + `retry` cells and the P1-1
+> probe fail on the old code). The comment on the recast's identity check now says no path reaches
+> it with another message. The text below is the original record.
 
 - **What & why it's debt:** a tap that lands after a refused ✓'s answer but before its render is
   recast by `send` (`use-row.ts`) as a dropped tap's refusal: no "not saved", Reload, and
