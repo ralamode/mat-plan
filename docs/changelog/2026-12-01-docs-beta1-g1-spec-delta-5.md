@@ -7,8 +7,10 @@
     first add-back;
   - the extension and the EXCLUDE are one migration, (l)–(m), because an EXCLUDE has no NOT VALID step;
   - (f) adds its NOT VALID CHECK before re-running the backfill, in one transaction;
-  - deploy windows are stated for (a), (b), (e), and with a 2 s lock timeout for (f), (h)–(i), (j)
-    and (l)–(m).
+  - (a), (b) and (e) deploy behind a manual Vercel promotion gate, so a build is never served
+    before its migration applies; (f), (h)–(i), (j) and (l)–(m) merge in a window with a 2 s lock
+    timeout; after (f), an old deployment's write is refused, an accepted exception (maintainer,
+    2026-12-01).
 - **Corrections:** a reversed weekday range is refused with `23514`, not `22000`; ADR 0010 §5's
   last-write-wins rule does not apply to moves or admissions; the household-delete runbook's
   admissions row moves from (d) to (c). G1a is now about 43 to 55 PRs.
