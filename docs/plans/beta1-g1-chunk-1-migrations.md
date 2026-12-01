@@ -118,10 +118,10 @@ it doesn't make "one starter per household" the model (K11).
 | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | (a)    | Gate A; O4's test on `main`                                                                                                                                                         |
 | (d)    | (a) seen applied. ⚠️ It also edits `docs/runbooks.md` (the household-delete step table gains `admissions`), so it waits for lane O's O5 runbook PR, as (c) does (board, 2026-12-01) |
-| (b)    | (d) seen applied; a Neon restore branch cut (M1); M3's counts                                                                                                                       |
+| (b)    | (d) seen applied; M1 cut; M3 re-run; M8's rehearsal under 2 s                                                                                                                       |
 | (c)    | (b) seen applied; lane O's O5 runbook PR merged; chunk 0's `MOVE_REASONS` on `main` (PR 5)                                                                                          |
 | (e)    | (c) seen applied                                                                                                                                                                    |
-| (f)    | (e) seen applied; the dated weekday writer live in production, with M4 showing no new NULL                                                                                          |
+| (f)    | (e) seen applied; M4's positive cutover; M1 cut; M8 repeated for (f)                                                                                                                |
 | (g)    | (f) seen applied; M5 shows zero violators                                                                                                                                           |
 | (h)    | (g) seen applied                                                                                                                                                                    |
 | (i)    | (h) seen applied; nothing reads or targets the old key (grep, below)                                                                                                                |
@@ -224,47 +224,101 @@ ALTER TABLE program_assignment_weekdays ADD COLUMN opened_by_change_id uuid;
 ALTER TABLE program_assignment_weekdays ADD COLUMN closed_by_change_id uuid;
 ALTER TABLE program_assignment_weekdays ADD CONSTRAINT program_assignment_weekdays_effective_range_check
   CHECK (effective_to IS NULL OR effective_from IS NULL OR effective_to >= effective_from);
+DO $$ BEGIN
+  IF (SELECT count(*) FROM program_assignment_weekdays WHERE effective_from IS NULL) > 1000 THEN
+    RAISE EXCEPTION 'weekday backfill exceeds its approved bound of 1000 rows';
+  END IF;
+END $$;
+-- backfill:weekday-effective-from:begin
 UPDATE program_assignment_weekdays w SET effective_from = a.active_from
   FROM program_assignments a
   WHERE a.id = w.assignment_id AND w.effective_from IS NULL;
+-- backfill:weekday-effective-from:end
 ```
 
 - **The backfill is one `UPDATE`, not filtered on `deleted_at`** (spec). Soft-deleted weekday rows,
   and rows of soft-deleted assignments, get their date too, so (g)'s VALIDATE has no exception.
-  **Rows touched: 63** (M3, 2026-12-01), none soft-deleted. That is exactly 7 × the 9 assignments,
-  because `putOn` writes all seven (`writers/program/assign.ts:242`) and no app write updates or
-  deletes a weekday row today. The PR re-runs M3 before merge and states the count it applies to.
-  There is no batching: one statement is one batch at this size. If the re-run shows more than
-  10,000 rows, the PR splits the backfill into batches of 5,000 by `id` range before it opens. The
-  10,000 threshold is the panel's to challenge.
-- **Locks:** `ACCESS EXCLUSIVE` on `program_assignment_weekdays` for the four `ADD COLUMN`s and the
-  CHECK, which scans a table whose `effective_to` is NULL on every row. The `UPDATE` then holds row
-  locks. Nothing contends with it: the only writer is `putOn`'s insert, and no app query reads
-  weekday rows today (fact: `assignmentDueOn`'s only callers are `db:verify`).
-- **The `ADD CONSTRAINT` without `NOT VALID`** carries `-- squawk-ignore constraint-missing-not-valid`,
-  with the reason: the new column is NULL on every row, so validation can't fail, and the scan
-  covers M3's row count.
-- **Before merge:** cut a Neon restore branch, held 7 days (M1;
-  [runbooks.md](../runbooks.md) → "Cut a Neon RESTORE branch").
-- **The inverse,** for the record and never run unasked: `UPDATE program_assignment_weekdays SET
-effective_from = NULL`. The columns themselves roll back by omission.
+- **Its bound is enforced inside the migration, not observed beforehand.** The guard runs in the
+  same transaction, after the `ALTER`s have taken the lock, so the count it reads is the count the
+  `UPDATE` meets. Above 1,000 rows the whole migration rolls back, and the queue returns to the board.
+  - **Why 1,000:** M3 counted 63 rows (none soft-deleted) on 2026-12-01, so 1,000 leaves room for
+    about fifteen times today's use. M8's timed rehearsal is the evidence that 63 is fast. The PR
+    re-runs M3 before merge and states both numbers.
+  - **"7 × the assignments" is an expectation, not a bound.** It holds today because `putOn` writes
+    seven rows (`writers/program/assign.ts:242`) and is the only app writer that inserts them. But
+    the live-only unique key doesn't bound soft-deleted rows, so the guard is what bounds the work.
+  - **There is no in-migration batching.** Batches inside drizzle's one transaction would keep the
+    lock and only shorten each statement. If the guard ever trips, the fix is a separate plan:
+    batches that commit on their own, after the columns have committed.
+- **Locks.** `ACCESS EXCLUSIVE` on `program_assignment_weekdays` is taken by the first `ALTER` and
+  **held until the migration commits,** through the guard and the `UPDATE`. A breakpoint is not a
+  commit.
+  - **Who waits:** `putOn`'s insert waits for the commit, and so does anything queued behind it. No
+    day-page read touches the table (`scheduled.ts:72-103` uses `assignmentOnDay`). An erasure or a
+    program write that reaches weekday rows waits too.
+  - **What the timeouts bound:** `lock_timeout = '5s'` bounds the wait to acquire the lock, and
+    `statement_timeout = '60s'` bounds each statement. Neither bounds how long the lock is held. The
+    guard and M8's measured time bound that.
+  - **The abort criterion:** if M8 measures more than 2 s from the first `ALTER` to the commit, (b)
+    doesn't open, and the plan returns to the board.
+- **The `ADD CONSTRAINT` without `NOT VALID`** carries `-- squawk-ignore constraint-missing-not-valid`.
+  The reason, above it: the new `effective_to` is NULL on every row, so validation can't reject one.
+  The scan still runs under the lock, and M8's time includes it.
+- **Before merge:** M1, a restore branch cut as close to the apply as practicable, and M8, the
+  rehearsal on a separate branch. **After the apply:** M9, which checks that the backfill holds.
+- **Rollback, by phase.** The 7-day restore branch is a recovery source, not leave to run an
+  inverse:
+
+  | Phase                                                      | What is allowed                                                                                                                                                                                    |
+  | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | (b) fails before commit                                    | Nothing to undo: the transaction rolls back. Investigate, then retry                                                                                                                               |
+  | (b) applied, only the old `putOn` deployed                 | Leave the columns. `UPDATE … SET effective_from = NULL` is a valid inverse **only in this phase**, because NULL then means the assignment's start. It needs a guarded correction, never a hand-run |
+  | The dated writer is deployed                               | Fix forward only, preserving the dated periods it wrote. The `SET NULL` inverse would erase them                                                                                                   |
+  | (f) applied                                                | The CHECK holds. Removing it is a forward migration the board approves                                                                                                                             |
+  | (i) applied and more than one period written for a weekday | The old key can't be re-created (§ Risks). There is no rollback, only fix forward                                                                                                                  |
+
+  Restoring production from the restore branch would lose every later write. That is an incident
+  decision (spec, § Launch and rollback), not a rollback step.
+
 - **Between (b) and (f),** the deployed `putOn` still inserts `effective_from` NULL, and NULL means
-  "from `active_from`" (K7). Reads treat it that way until (f). That rule is the writer queue's,
-  stated here so that neither queue forgets it.
+  "from `active_from`" (K7). The writer queue's dated reader reads `coalesce(w.effective_from,
+a.active_from) <= day AND (w.effective_to IS NULL OR w.effective_to >= day)`, and proves the NULL
+  fallback and the inclusive bounds. It is stated here so that neither queue forgets it.
 - **No index on the change ids.** A `changeDays` replay knows its assignment, so it is served by
   `idx_program_assignment_weekdays_assignment` and a filter. A change opens several rows, so no
   unique key fits either.
 - **The privacy re-read** that `schema.ts` owes for a child's weekly schedule happens here, and the
   inventory line for each athlete's own training days is added (O4).
-- **Proofs (`verify/schema.ts`):** the range CHECK rejects a reversed range (`23514`, which the spec
-  calls `22000`; the PR states which one Postgres raises), and accepts a single day; the backfill
-  fills a soft-deleted row and a row of a soft-deleted assignment (a fixture inserted with NULL
-  before the migration's `UPDATE` would not exercise that, so the proof re-runs the same `UPDATE`
-  text, held in one exported constant, against rows it inserts with NULL).
-- **Mutations:** `765` drops the range CHECK; `766` adds `AND w.deleted_at IS NULL` to the backfill
-  (the soft-deleted proof goes red).
-- **A second opinion (ChatGPT, through the sequencing thread)** reads this section before (b) opens:
-  the statement, the lock, the count, the restore branch and the inverse.
+- **Proofs (`verify/schema.ts`), bound to the committed SQL.** Migrations run before fixtures
+  (`verify.ts:193`), so a fixture can't show the backfill ran.
+  - **The source of truth:** the proof reads (b)'s `.sql` file and takes the text between the
+    `backfill:weekday-effective-from` markers. It asserts the block occurs exactly once, then runs
+    that text against rows it inserts with NULL. No TypeScript copy of the statement exists.
+  - **The fixture matrix:** each of these uses a different assignment `active_from`, so the proof
+    shows the join is right, not merely that a date was written.
+
+    | Rows                                  | Expected                             |
+    | ------------------------------------- | ------------------------------------ |
+    | Live weekday, live assignment         | That assignment's `active_from`      |
+    | Soft-deleted weekday, live assignment | That assignment's `active_from`      |
+    | Live weekday, soft-deleted assignment | That assignment's `active_from`      |
+    | Both soft-deleted                     | That assignment's `active_from`      |
+    | `effective_from` already set          | Unchanged                            |
+    | A second run of the block             | Changes no row                       |
+    | A single-day range                    | Accepted                             |
+    | A reversed range                      | Refused, `23514`, by constraint name |
+
+  - **The guard:** the proof also extracts the `DO` block. It asserts that the block raises on 1,001
+    NULL rows and passes on 1,000.
+- **Mutations:**
+  - `765` drops the range CHECK;
+  - `766` adds `AND w.deleted_at IS NULL` **to the migration file's** backfill block, which turns
+    the soft-deleted rows red;
+  - `778` drops `AND w.effective_from IS NULL`, which turns the already-set row red;
+  - `779` raises the guard's bound to 1,000,000, which turns the guard proof red.
+- **A spec erratum, reported to the contract owner:** K7 says a reversed range "raises `22000`". A
+  CHECK violation raises `23514`. `22000` is what the `daterange` constructor raises for a reversed
+  range, which no G1 writer calls. The proof pins `23514` and the constraint's name.
 
 ### (c) `beta1_g1_1c_workout_moves` — the moves table (K6, K14)
 
@@ -372,18 +426,41 @@ Generated with `--custom` (no schema change Drizzle can express beyond the CHECK
 also gains).
 
 ```sql
+LOCK TABLE program_assignment_weekdays IN ACCESS EXCLUSIVE MODE;
+DO $$ BEGIN /* (b)'s guard, the same bound */ END $$;
+-- backfill:weekday-effective-from:begin
 UPDATE program_assignment_weekdays w SET effective_from = a.active_from
-  FROM program_assignments a WHERE a.id = w.assignment_id AND w.effective_from IS NULL;
+  FROM program_assignments a
+  WHERE a.id = w.assignment_id AND w.effective_from IS NULL;
+-- backfill:weekday-effective-from:end
 ALTER TABLE program_assignment_weekdays ADD CONSTRAINT program_assignment_weekdays_effective_from_not_null
   CHECK (effective_from IS NOT NULL) NOT VALID;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM program_assignment_weekdays WHERE effective_from IS NULL) THEN
+    RAISE EXCEPTION 'weekday rows without effective_from remain after the catch-up';
+  END IF;
+END $$;
 ```
 
-- **Opens only once the dated writer is live in production** and M4 shows no row with
-  `effective_from IS NULL AND created_at > <the dated writer's deploy time>`. An old function instance
-  that still inserts NULL after this merges would then fail with `23514`, so the check comes first.
-- **The `UPDATE` re-runs (b)'s statement,** from the same exported constant, catching rows the old
-  `putOn` wrote between (b) and the writer's deploy. A restore branch is cut first, as for (b) (M1).
-- **Proof:** a NULL `effective_from` insert is refused. **Mutation:** `773` drops the CHECK.
+- **The lock comes first, so nothing can race the catch-up.** Without it, an old `putOn` could insert
+  a NULL between the `UPDATE`'s snapshot and the `ADD CONSTRAINT`. `NOT VALID` would then commit
+  over that row and leave (g) to fail. With the lock, no insert lands until the commit. The closing
+  `DO` block asserts there is no NULL left, or rolls everything back. The lock is held to commit,
+  as in (b), so M8's rehearsal and its 2 s criterion apply here too.
+- **The block between the markers is (b)'s, byte for byte.** The proof extracts both and asserts
+  they are equal.
+- **Opens only on a positive cutover, not on the absence of a NULL.** M4 records each of these:
+  - **The insert paths.** `git grep -n "insert(schema.programAssignmentWeekdays)"` lists only the
+    dated writers. Today the one app path is `putOn` (`writers/program/assign.ts:242`); the rest are
+    `db:verify` and mutation patches.
+  - **The deployment.** Production's current deployment is a build that contains the dated `putOn`.
+  - **No NULL since then.** No row with `effective_from IS NULL` was created after that deploy.
+- **What M4 can't rule out is a request to an old deployment's own URL.** Vercel keeps those
+  reachable. After (f), such a request's `putOn` is refused with `23514` and reaches Sentry. That is
+  a refused write, never a wrong row, and the fix is to use the current URL.
+- **M1 is cut before (f) merges, as for (b).**
+- **Proofs:** a NULL `effective_from` insert is refused; the closing assertion raises when a NULL
+  remains. **Mutation:** `773` drops the CHECK.
 
 ### (g) `beta1_g1_1g_validate_effective_from` — its VALIDATE
 
@@ -476,7 +553,7 @@ EXCLUSIVE`, on a table of M3's size. **Before merge:** M7 is zero, or `migrate.y
 - **Mutations:** `776` makes the bounds `'[)'` (a shared last day is accepted, and the proof goes
   red); `777` drops the `deleted_at` predicate (the soft-deleted proof goes red).
 
-**Spare numbers:** `778`, `779`.
+**Spare numbers:** none. `778` and `779` went to (b)'s proofs (ChatGPT, P1-04).
 
 ## Maintainer steps (routed through the board)
 
@@ -487,15 +564,17 @@ in git beyond the number.
 assignments, 279 entry sets, 173 quantities, 6 program blocks, 25 workouts, 2 household members.
 Every lock estimate above is against these sizes. Each migration PR re-runs M3 before merge.
 
-| Id  | When                        | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| --- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M1  | Before (b) and (f) merge    | Cut a Neon restore branch with no compute, held 7 days, and record it in the ledger ([runbooks.md](../runbooks.md))                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| M2  | In M1's session, before (b) | `SELECT name, default_version, installed_version FROM pg_available_extensions WHERE name = 'btree_gist';` and `SELECT current_user, rolsuper, rolcreatedb FROM pg_roles WHERE rolname = current_user;` run as the role `migrate.yml` uses. Then, **on a Neon branch, never production:** `CREATE EXTENSION IF NOT EXISTS btree_gist;` as that role. All three must pass, or D1 drops (l) and (m)                                                                                                                                                                              |
-| M3  | Now, for this plan's counts | `SELECT (SELECT count(*) FROM program_assignment_weekdays) AS weekday_rows, (SELECT count(*) FROM program_assignment_weekdays WHERE deleted_at IS NOT NULL) AS weekday_rows_deleted, (SELECT count(*) FROM program_assignments) AS assignments, (SELECT count(*) FROM entry_sets) AS entry_sets, (SELECT count(*) FROM entry_set_quantities) AS quantities, (SELECT count(*) FROM program_blocks) AS blocks, (SELECT count(*) FROM workouts) AS workouts, (SELECT count(*) FROM household_members) AS members;` Each PR restates the counts it relies on, re-run before merge |
-| M4  | Before (f) opens            | `SELECT count(*) FROM program_assignment_weekdays WHERE effective_from IS NULL AND created_at > '<dated writer deploy>';`, which must be 0                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| M5  | Before (g) merges           | `SELECT count(*) FROM program_assignment_weekdays WHERE effective_from IS NULL;`, which must be 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| M6  | Before (k) merges           | The two CHECK predicates negated, counted per table, each 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| M7  | Before (m) merges           | `SELECT count(*) FROM program_assignment_weekdays a JOIN program_assignment_weekdays b ON a.id < b.id AND a.assignment_id = b.assignment_id AND a.weekday = b.weekday AND a.deleted_at IS NULL AND b.deleted_at IS NULL AND daterange(a.effective_from, a.effective_to, '[]') && daterange(b.effective_from, b.effective_to, '[]');`, which must be 0 (this needs no extension)                                                                                                                                                                                               |
+| Id  | When                                                           | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| --- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1  | Before (b) and (f) merge, as close to the apply as practicable | Cut a Neon restore branch with no compute, held 7 days. Record its id, source branch, creation time, expiry and the `migrate.yml` run it precedes in the ledger, never in git ([runbooks.md](../runbooks.md)). It is a recovery and comparison source. Restoring production from it is an incident decision that loses later writes                                                                                                                                                                                                                                           |
+| M2  | In M1's session, before (b)                                    | `SELECT name, default_version, installed_version FROM pg_available_extensions WHERE name = 'btree_gist';` and `SELECT current_user, rolsuper, rolcreatedb FROM pg_roles WHERE rolname = current_user;` run as the role `migrate.yml` uses. Then, **on a Neon branch, never production:** `CREATE EXTENSION IF NOT EXISTS btree_gist;` as that role. All three must pass, or D1 drops (l) and (m)                                                                                                                                                                              |
+| M3  | Now, for this plan's counts                                    | `SELECT (SELECT count(*) FROM program_assignment_weekdays) AS weekday_rows, (SELECT count(*) FROM program_assignment_weekdays WHERE deleted_at IS NOT NULL) AS weekday_rows_deleted, (SELECT count(*) FROM program_assignments) AS assignments, (SELECT count(*) FROM entry_sets) AS entry_sets, (SELECT count(*) FROM entry_set_quantities) AS quantities, (SELECT count(*) FROM program_blocks) AS blocks, (SELECT count(*) FROM workouts) AS workouts, (SELECT count(*) FROM household_members) AS members;` Each PR restates the counts it relies on, re-run before merge |
+| M4  | Before (f) opens                                               | A positive cutover (§ (f)): the insert-path grep lists only dated writers, production's deployment contains the dated `putOn`, and `SELECT count(*) FROM program_assignment_weekdays WHERE effective_from IS NULL AND created_at > '<that deploy>';` is 0                                                                                                                                                                                                                                                                                                                     |
+| M5  | Before (g) merges                                              | `SELECT count(*) FROM program_assignment_weekdays WHERE effective_from IS NULL;`, which must be 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| M6  | Before (k) merges                                              | The two CHECK predicates negated, counted per table, each 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| M7  | Before (m) merges                                              | `SELECT count(*) FROM program_assignment_weekdays a JOIN program_assignment_weekdays b ON a.id < b.id AND a.assignment_id = b.assignment_id AND a.weekday = b.weekday AND a.deleted_at IS NULL AND b.deleted_at IS NULL AND daterange(a.effective_from, a.effective_to, '[]') && daterange(b.effective_from, b.effective_to, '[]');`, which must be 0 (this needs no extension)                                                                                                                                                                                               |
+| M8  | In M2's Neon session, before (b) opens                         | On a **separate** branch of production, never the M1 restore branch, apply (b)'s SQL as the `migrate.yml` role and time it from the first `ALTER` to the commit. Over 2 s, (b) doesn't open. The same rehearsal is repeated for (f) before it opens                                                                                                                                                                                                                                                                                                                           |
+| M9  | Right after `migrate.yml` applies (b)                          | `SELECT count(*) AS total_rows, count(*) FILTER (WHERE w.effective_from IS NULL) AS missing_dates, count(*) FILTER (WHERE w.effective_from IS DISTINCT FROM a.active_from) AS incorrect_dates FROM program_assignment_weekdays w JOIN program_assignments a ON a.id = w.assignment_id;`, expecting 0 and 0. Counts only. It holds only until the dated writer deploys, so it is a check at the apply, never a standing invariant. A nonzero `missing_dates` can only be an old `putOn` after the apply, which `created_at` shows                                              |
 
 ## Test plan
 
@@ -509,21 +588,23 @@ Every lock estimate above is against these sizes. Each migration PR re-runs M3 b
 
 ## Risks / rollback
 
-| Risk                                                                                       | Mitigation                                                                                                                                  |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Two letters apply together, and a NOT VALID shares a transaction with its VALIDATE         | The queue: one unapplied on `main`, and each merge cleared by the board after the last apply's run SHA is seen                              |
-| (b)'s backfill writes a wrong date                                                         | It writes only `active_from`, which is what NULL already meant (K7). The restore branch is for diffing. The inverse is `SET NULL`           |
-| (f) merges while an old instance still inserts NULL, so logging fails                      | M4 first. The failure would be a refused `putOn` (`23514`, to Sentry), not lost data, and the fix is a forward migration dropping the CHECK |
-| (i) drops a key that something still targets with `ON CONFLICT` (`42P10` at runtime)       | The grep gate, and the writer queue's cases on real Postgres                                                                                |
-| (m) fails in `migrate.yml` on an overlap and blocks the queue                              | M7 first. Recovery is a forward migration or a correction to the overlapping rows. An applied migration is never edited                     |
-| (l)'s extension can't be created by the migrator's role, and the whole pending batch fails | M2 on a Neon branch with that role. If it fails, (l) and (m) don't exist                                                                    |
-| A migration from another queue lands between letters                                       | Only lane A writes migrations for Beta 1 (milestone). Each letter regenerates on top of `main`                                              |
-| Lock waits on a logging table, for (a) and (e)                                             | Deploy windows; `lock_timeout = 5s` fails fast rather than queueing logging writes behind it                                                |
+| Risk                                                                                       | Mitigation                                                                                                                                                                                                           |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Two letters apply together, and a NOT VALID shares a transaction with its VALIDATE         | The queue: one unapplied on `main`, and each merge cleared by the board after the last apply's run SHA is seen                                                                                                       |
+| (b)'s backfill writes a wrong date, or runs long under its lock                            | The date written is `active_from`, which is what NULL already meant (K7). The in-migration guard (1,000 rows), M8's timed rehearsal (2 s criterion) and M9's check after the apply. Rollback is phase-scoped (§ (b)) |
+| (f) races an old `putOn`, or an old deployment's URL still writes NULL                     | (f) locks first and asserts no NULL before commit. M4 is a positive cutover. A write to an old URL after (f) is refused (`23514`, to Sentry), never stored wrong                                                     |
+| (i) drops a key that something still targets with `ON CONFLICT` (`42P10` at runtime)       | The grep gate, and the writer queue's cases on real Postgres                                                                                                                                                         |
+| (m) fails in `migrate.yml` on an overlap and blocks the queue                              | M7 first. Recovery is a forward migration or a correction to the overlapping rows. An applied migration is never edited                                                                                              |
+| (l)'s extension can't be created by the migrator's role, and the whole pending batch fails | M2 on a Neon branch with that role. If it fails, (l) and (m) don't exist                                                                                                                                             |
+| A migration from another queue lands between letters                                       | Only lane A writes migrations for Beta 1 (milestone). Each letter regenerates on top of `main`                                                                                                                       |
+| Lock waits on a logging table, for (a) and (e)                                             | Deploy windows; `lock_timeout = 5s` fails fast rather than queueing logging writes behind it                                                                                                                         |
 
 **Rollback:** every expand letter, (a)–(e) and (l), is undone by omission, because no deployed code
 needs to stop reading it. The contract letters are undone by a forward migration: (f)/(g) and (j)/(k)
-drop their CHECK, (i) re-creates the old key (it can't fail while the new key holds), and (m) drops
-its constraint.
+drop their CHECK, and (m) drops its constraint. **(i) has no rollback once a weekday holds two
+periods** (an added-back day): the old key forbids exactly the rows Change days writes, so re-creating
+it would fail. Rolling back (i) needs a compatibility check and a decision by the board.
+(b)'s rollback is phase-scoped (§ (b)).
 
 ## Out of scope
 
@@ -541,15 +622,37 @@ its constraint.
    PR?~~ **Answered (board, 2026-12-01): yes, as (c) does.** Lane O's PR is docs only and expected on
    `main` well before (d)'s slot. The chart's (d) bar gains `o5m` at the contract owner's next chart
    edit.
-2. **For the panel:** is 10,000 the right batching threshold for (b)? Is a `starter_slug` member
-   CHECK worth a later NOT VALID and VALIDATE pair?
+2. **For the panel:** is (b)'s guard bound (1,000 rows) and M8's 2 s criterion right? (The
+   10,000-row batching threshold is gone; ChatGPT P1-02.) Is a `starter_slug` member CHECK worth a
+   later NOT VALID and VALIDATE pair?
 
 ## Review-response log (adversarial panel)
 
 > Panel cost: _pending (run by the Beta 1 sequencing thread, on Fable)._ Models: high-stakes schema
 > and migrations · correctness, architecture, db-safety, scope: fable.
 
+### Engineering panel (round 1)
+
 _Pending._
+
+### Second opinion on (b) (ChatGPT, via the board, at `23d761a3`)
+
+> Verdict: REVISE, 0 P0, 5 P1, 4 P2. It was read before M3's count was in. It endorsed the single
+> `UPDATE`, including soft-deleted rows, and the expand–contract order. Every finding was checked
+> against the code before its verdict.
+
+| #     | Finding (short)                                                                                               | Verdict      | Resolution                                                                                                                                                                      |
+| ----- | ------------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1-01 | `ACCESS EXCLUSIVE` is held until commit, through the `UPDATE`; "nothing contends" was wrong (`putOn` inserts) | **accepted** | (b)'s Locks bullet rewritten: held to commit, who waits, what the timeouts do and don't bound. M8 times it; over 2 s, (b) doesn't open                                          |
+| P1-02 | M3 is an observation, not a bound; in-transaction batches don't batch                                         | **accepted** | A `DO` guard inside the migration, after the lock, at 1,000 rows (63 today). Same-transaction batching removed; a trip goes back to the board                                   |
+| P1-03 | (f) races an old `putOn` between the `UPDATE` and `NOT VALID`; M4 proves only an absence                      | **accepted** | (f) takes the lock first, re-uses (b)'s guard and asserts no NULL before commit. M4 becomes a positive cutover. A write to an old deployment URL is refused, never stored wrong |
+| P1-04 | The proof ran a TS constant, not the committed SQL                                                            | **accepted** | The proof extracts the marked block from (b)'s `.sql`, asserts it occurs once, and runs the eight-row matrix. `766` patches the migration file. `778` and `779` were added      |
+| P1-05 | `SET NULL` is not a rollback after the dated writer; "(i) re-creates the old key" is backwards                | **accepted** | Phase-scoped rollback table in (b). (i) is marked as having no rollback once a weekday holds two periods                                                                        |
+| P2-01 | The validation scan runs under the exclusive lock                                                             | **accepted** | Stated in the Squawk reason; M8's time includes it. No extra migration                                                                                                          |
+| P2-02 | Tie M1 to the apply; rehearse on a separate branch; restoring loses writes                                    | **accepted** | M1 is cut close to the apply and recorded with its run in the ledger. M8 runs on a separate branch                                                                              |
+| P2-03 | "7 × assignments" is not a database invariant                                                                 | **accepted** | Reworded as an expectation; the guard is the bound                                                                                                                              |
+| P2-04 | `22000` in the spec vs `23514`                                                                                | **accepted** | The proof pins `23514` and the constraint name. The erratum is reported to the contract owner, who owns the spec                                                                |
+| §7    | A post-apply check, counts only                                                                               | **accepted** | M9, explicitly a check at the apply, never a standing invariant                                                                                                                 |
 
 ### `ID-1`'s six keep-open items
 
