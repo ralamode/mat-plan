@@ -196,9 +196,9 @@ Deletion: [runbooks.md](./docs/runbooks.md) → "Delete a household and everyone
 
 ## Git & branch workflow
 
-- **Trunk-based.** `main` is always deployable; all work goes via PR, **by convention** — the "Protect
-  Main" ruleset blocks only branch deletion and force-pushes (verified via the API, 2026-09-30). Don't
-  push to `main`.
+- **Trunk-based.** `main` is always deployable; all work goes via PR, **enforced** since DX-5(a)
+  (maintainer, 2026-12-01): the "Protect Main" ruleset requires a pull request (0 approvals) and the
+  `quality` and `gitleaks` checks, and blocks branch deletion and force-pushes. Don't push to `main`.
 - One short-lived branch = one PR = one backlog item / one concern. Target <400 lines.
 - **Every task runs in its own git worktree, cut from a freshly-fetched `main`** — the default, not
   only for parallel work:
@@ -352,8 +352,10 @@ movement picker.
   `embedded-postgres`, migrates + seeds exactly as CI does, runs `playwright test` against it, and
   deletes the cluster on exit — never touching Neon or the `pnpm dev` sandbox. Extra args pass
   through. Bare `pnpm --filter web e2e` provisions no database — use `e2e:local`.
-- **CI checks** (⚠️ **none is a required status check**, so a red PR can still be merged; the
-  `review-pr` shipit bar, "CI green", holds the line): typecheck · lint · `prettier --check` · tests ·
+- **CI checks** (⚠️ **only `quality` and `gitleaks` are required status checks** (DX-5(a),
+  2026-12-01); every other check, `e2e` and the mutation shards included, can still be red at merge,
+  so the `review-pr` shipit bar, "CI green", holds the line for them. A required check must pass on
+  the PR's latest commit, so merging `main` into a branch means a fresh `quality` run before merge): typecheck · lint · `prettier --check` · tests ·
   `next build` · bundle size (CI-only; the guard's header) · gitleaks (on `main`, its own per-commit workflow) · (DB) `snapshots:check` (every event) + `db:check` + drift check + `db:verify` · `audit:check` · `skills:check` ·
   `guards:test` · `status:check` · **mutation proof** (`mutations`, sharded) · **forward-only** + **Squawk** on new migrations · **action pins**
   ([SECURITY.md](./.github/SECURITY.md) → Supply chain). CI re-runs everything regardless of hooks.
