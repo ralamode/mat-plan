@@ -1995,13 +1995,19 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
 
 <a id="onb-2"></a>
 
-- **ONB-2 — a default program for new households: The Daily Five.** _(Filed by Ray 2026-09-28; doses
-  drafted by a model session, pending confirmation.)_ **Status: model-drafted definition, not yet
-  confirmed — Ray (or a qualified coach) signs off each dose before it is seeded; the seed PR cites the
-  sign-off.** Full definition, movement table, catalog additions and how-to copy:
-  [programs/daily-five-default.md](./programs/daily-five-default.md). _(Beta 0.)_ ⚠️ _Re-stated
-  2026-11-14 (maintainer): **Beta 1**, with the first invite — see
+- **ONB-2 — a default program for new households: The Daily Five.** _(Filed by the maintainer
+  2026-09-28; doses drafted by a model session, pending confirmation.)_ **Status: model-drafted
+  definition, not yet confirmed — the maintainer (or a qualified coach) signs off each dose before
+  it is seeded; the seed PR cites the sign-off.** Full definition, movement table, catalog additions
+  and how-to copy: [programs/daily-five-default.md](./programs/daily-five-default.md). _(Beta 0.)_
+  ⚠️ _Re-stated 2026-11-14 (maintainer): **Beta 1**, with the first invite — see
   [beta-1 → Beta 0](./milestones/beta-1.md#beta-0--one-invited-family). Was "(Beta 0.)"._
+  ⚠️ _Re-stated 2026-11-30, from the [BETA1-G1 spec](./specs/beta-1-g1-first-invited-family.md)
+  (D16, K11, O2, O5): at Beta 1's first gate The Daily Five is **a starter a household copies and
+  can edit**, and there is no default program. **Still not confirmed.** The confirmation is the
+  maintainer's, and it gates the PR that commits the starter (chunk 2w's `copyStarter`), the
+  starter's first-run line and the invite. Where the text below says "seeded" or "written at
+  household creation", read it with this._
 
   ⚠️ _2026-11-28 (maintainer): a candidate **adult** starter_ for the re-scoped ONB-2 (2–3 curated
   starters, tried as an editable copy; [beta-1](./milestones/beta-1.md) item 3). **ROOM-3**, from
@@ -2023,12 +2029,12 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
 
   ROOM-6, the same program's six-day track (106 sets a week), is not a starter.
 
-  ONB-0 establishes that a brand-new household's first screen is **Ray's family's routine**. That is one
+  ONB-0 establishes that a brand-new household's first screen is **the maintainer's family's routine**. That is one
   of two shapes: `routine_config` is an ordered list of activity keys; a **program** is
   `program_blocks → prescriptions → prescription_targets`. A stranger needs a neutral default of
-  **both**, or their first screen is still Ray's family's day. **ONB-2 is the program half.** It is
+  **both**, or their first screen is still the maintainer's family's day. **ONB-2 is the program half.** It is
   derived from a research pass (youth resistance-training guidance, injury epidemiology,
-  distributed-practice literature) rather than from Ray's household — that provenance is the point.
+  distributed-practice literature) rather than from the maintainer's household — that provenance is the point.
 
   **Why it seeds clean: prescriptions with NO `prescription_targets`.** Per-athlete loads live in
   targets (`prescriptions` has no load column); a neutral default has none to write because it does not
@@ -2045,13 +2051,13 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   catalog additions, and `hollow-body_hold`'s shared unit default changes to `sec` (a guarded
   correction or migration, since the seed never updates an existing row).
 
-  **Scheduling — decided: the A/B stopgap** _(Ray, 2026-09-30)_. No `daily` role exists and Today's
+  **Scheduling — decided: the A/B stopgap** _(maintainer, 2026-09-30)_. No `daily` role exists and Today's
   role is global A/B parity, so the same rows are seeded under **both `strength_a` and `strength_b`**.
   No new role, no CHECK migration, **no SCHED-1 dependency** — ONB-2 stays in Beta 0. Accepted
   consequences: CSV `session_type` alternates `strength-a` / `strength-b` by day (no `daily-five`
   value); the program runs every day (under parity there is no program rest day); the real
   per-household daily role is deferred to SCHED-1 (Beta 1), which can migrate these rows later.
-  **Constraints:** never add it to `PROGRAM_SEED` under Ray's household (it would replace YDP on both
+  **Constraints:** never add it to `PROGRAM_SEED` under the maintainer's household (it would replace YDP on both
   roles); the A and B copies drift under a one-sided V1-22 edit; a later single-role block alternates
   with it; programs on other roles never reach Today. **The rows are written at household creation**
   (TEN-1/AUTH-1 or ONB-0's first run), not by `seed.ts`.
@@ -2062,13 +2068,13 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   Too hard), the ramp and its ceilings — computed deterministically (`packages/engine`, golden
   vectors), never by an LLM. No max testing anywhere.
 
-  **`sprawl-to-stance` is held back** _(Ray, 2026-09-28)_ — the sixth movement of the full Daily Six
+  **`sprawl-to-stance` is held back** _(maintainer, 2026-09-28)_ — the sixth movement of the full Daily Six
   and the first graduation unlock; the cost (competency coverage 8/8 → 6/8, the only item that raises
   heart rate) is recorded in the program doc.
 
   **CSV:** strength-log only today, since prescribed push-ups and pull-ups are movement entries; routing
   them to `calisthenics-log` is an open decision (it needs a calisthenics export and a per-program
-  rule, because Ray's household already writes `pull-up` to strength-log). Contract:
+  rule, because the maintainer's household already writes `pull-up` to strength-log). Contract:
   [csv-export-contract.md](./csv-export-contract.md).
 
   **Dependencies:** ONB-0 is **done** and shipped the first-run surface — but ⚠️ **it did NOT ship "a
@@ -2083,7 +2089,7 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   change; the dose sign-off; a UX panel before implementation (the first-run copy). No GAP-3 unit work
   is needed: everything is `BW` or seconds.
 
-  **Open questions for Ray:** audience — tuned for **youth wrestlers ~8–14** with a parent present; if
+  **Open questions for the maintainer:** audience — tuned for **youth wrestlers ~8–14** with a parent present; if
   mat-plan will serve high-school and open wrestlers, onboarding needs an age gate. **One rule stays
   hard at every tier:** never substitute a loaded wrestler's bridge for the neck isometrics.
   The finisher is stored as the routine's `shot` check-in but reaches **no CSV** until the
