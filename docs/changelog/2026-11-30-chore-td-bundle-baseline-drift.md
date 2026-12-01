@@ -19,5 +19,26 @@ Tech debt ([plan](../plans/td-bundle-zod-free-client.md)). Nothing on the screen
 - The bundle baseline (`.github/bundle-baseline.json`) is reset from this PR's CI measurement, and
   `check-bundle-size.mjs`'s header records how to refresh it with its history.
 
-<!-- TODO(td-bundle-zod-free-client): the per-route, per-PR attribution table and this PR's measured
-shrink, filled in by the spawning session after CI measures. -->
+## The baseline reset, attributed (bytes, first-load uncompressed JS)
+
+`Baseline` is #805's file; `main` is main before this PR (CI run 46542246570, `4b147a4b`); `this PR`
+is CI run 46568535926, now the baseline. The drift column sums the per-PR deltas from each merged
+PR's own CI "Bundle size" step, against main at that run's base (to within 7 B).
+
+| Route                            |  Baseline |      main | Drift since #805, by PR                                                                                                                                                                                                                  |  This PR | New baseline |
+| -------------------------------- | --------: | --------: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------: | -----------: |
+| `/p/[profileId]`                 | 1,028,574 | 1,036,592 | +8,018: #851 +6,305, #857 +3,496, #855 +1,902, #845 +1,367, #839 +750, #837 +568, #849 +428, #835 +284, #795 +164, and +563 more (#818 +177, #812 +170, #850 +159, #798 +46, #807 +11, 7 B noise); #828 −5,078, #819 −1,431, #833 −1,300 |     +477 |    1,037,069 |
+| `/p/[profileId]/edit`            |   904,022 |   907,560 | +3,538: #851, #857 (≈ +6.2 and +3.4 KiB), #795 +883; #828, #819, #833                                                                                                                                                                    |     +477 |      908,037 |
+| `/settings`                      |   896,677 |   894,741 | −1,936: #851 +3.1 KiB, #857 +1.8 KiB; #828, #819, #833                                                                                                                                                                                   |     +477 |      895,218 |
+| `/` · `/privacy` · `/_not-found` |   695,714 |   688,929 | −6,785: #828 −5,078, #833 −1,300, #819 −1,051; #795 +164, #851 +104, #812 +70, smaller                                                                                                                                                   | −159,835 |      529,094 |
+| `/design/tokens`                 |   934,385 |   927,522 | −6,863 (as `/`)                                                                                                                                                                                                                          | −159,835 |      767,687 |
+| `/p`                             |   901,655 |   904,389 | +2,734: #851, #857; #828, #819, #833                                                                                                                                                                                                     | −159,835 |      744,554 |
+| `/sign-in/[[...rest]]`           |   884,246 |   882,198 | −2,048: #851 +3.1 KiB, #857 +1.7 KiB; #828, #819, #833                                                                                                                                                                                   | −159,835 |      722,363 |
+
+- **This PR's +477 B** on the routes that still load the barrel was explained from
+  `next build --analyze` before the paste: the new zod-free modules' wrappers (`values.ts` +238,
+  `profile-kinds.ts` +261, `key-by-self.ts` +82), partly offset by the barrel (−193) and `enums.ts` (−86),
+  and ±140 B of minifier mangling in zod. It is not a duplicated module.
+- The remaining rows (`/routine`, `/p/new`, `/programs*`, `/design/program`, the lazy chunks) are in
+  the baseline file; their drift follows the same PRs.
+- The baseline was 164 B stale when #805 merged: #795 landed between its run and its merge.

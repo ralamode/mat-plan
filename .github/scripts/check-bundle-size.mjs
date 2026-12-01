@@ -59,7 +59,9 @@
  *   A row that moves by more than NOISE_BYTES without a reason in the PR is explained from
  *   `next build --analyze` before the paste, never absorbed by it.
  * Last refresh (dated summary, three lines; points at its commit):
- *   TODO(td-bundle-zod-free-client): filled in after CI measures this PR.
+ *   2026-11-30 (td-bundle-zod-free-client, CI run 46568535926): drift since #805 summed per PR to
+ *   main's (largest: #851 +6,305, #857 +3,496, #855 +1,902; shrinks #828 −5,078, #833 −1,300), then
+ *   six light routes −156 KiB (zod off the client); per-route table in that commit and its fragment.
  *
  * Usage (CI only; there is no local script, and a local build's bytes differ from CI's):
  *   node .github/scripts/check-bundle-size.mjs [--next-dir apps/web/.next] [--summary <path>]
