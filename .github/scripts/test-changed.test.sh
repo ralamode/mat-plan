@@ -23,7 +23,7 @@ put() { mkdir -p "$(dirname "$repo/$1")" && printf '%s\n' "$2" >"$repo/$1"; }
 # The required scanners, each reading the filesystem as the real ones do.
 for f in apps/web/app/pages-need-a-session.test.ts apps/web/app/tenancy-is-not-cached.test.ts \
   apps/web/test/bypass-is-contained.test.ts packages/db/src/writers/no-bare-unhide.test.ts \
-  apps/web/lib/privacy/notice-content.test.ts; do
+  apps/web/lib/privacy/notice-content.test.ts apps/web/test/client-routes-are-zod-free.test.ts; do
   put "$f" "import { globSync, readFileSync } from 'node:fs';"
 done
 # The import-pins guard: a scanner, scoped by changed-scopes.mjs's importPinsInScope.

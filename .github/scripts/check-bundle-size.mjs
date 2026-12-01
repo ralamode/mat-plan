@@ -45,6 +45,22 @@
  * only way to update it is to paste the measured JSON from the step summary's <details> block.
  * On a push (`BASE_SHA` empty) the base comparison is skipped.
  *
+ * REFRESHING THE BASELINE, with its history. A refresh says which PRs moved which rows, so the next
+ * one starts from known numbers rather than a bare paste:
+ *   1. Attribute: for each PR merged since the last refresh, take its CI run's "Bundle size" step
+ *      and the delta of each row against main at that run's base (a PR run builds the merge ref).
+ *      The deltas, summed, must come to main's drift within NOISE_BYTES; a gap means a PR is
+ *      missing or a run is stale. Cite each run id. The per-route, per-PR table goes in the commit
+ *      body and the changelog fragment, not here.
+ *   2. Push the code. The step goes red on the rows that moved ("re-baseline").
+ *   3. Paste that run's <details> JSON into `.github/bundle-baseline.json` verbatim and push; green.
+ *   4. Re-run CI immediately before merge. If main moved, re-paste: a stale paste is how #805
+ *      shipped 164 B stale (#795 landed between its run and its merge).
+ *   A row that moves by more than NOISE_BYTES without a reason in the PR is explained from
+ *   `next build --analyze` before the paste, never absorbed by it.
+ * Last refresh (dated summary, three lines; points at its commit):
+ *   TODO(td-bundle-zod-free-client): filled in after CI measures this PR.
+ *
  * Usage (CI only; there is no local script, and a local build's bytes differ from CI's):
  *   node .github/scripts/check-bundle-size.mjs [--next-dir apps/web/.next] [--summary <path>]
  *   env: BUILD_OUTCOME (steps.build.outcome), BASE_SHA (steps.base.outputs.sha), GITHUB_ACTIONS
