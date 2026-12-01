@@ -12,7 +12,8 @@ Contract only: nothing is stored and no screen changes.
   or un-ticked, never both.
 - **A never-copy mark** (`noCopy`) on a logged weight is in the shape, `true` or absent. Nothing sets
   it yet.
-- **Reading a later build's day.** `tolerantDayPlanSchema` reads a day from a newer server: a weight
+- **Reading a later build's day.** `tolerantDayPlanSchema` (on its own subpath,
+  `@mat-plan/shared/program/tolerant`, so no screen ships it) reads a day from a newer server: a weight
   in a slot this build does not know is left out, and an origin it does not know reads `unknown`.
   The strict `dayPlanSchema` still refuses both, so this build's own producers are held to it. A
   fixture of such a day, and how it must read, prove it.

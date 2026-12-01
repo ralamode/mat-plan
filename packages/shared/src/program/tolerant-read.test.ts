@@ -2,17 +2,19 @@ import { describe, expect, it } from 'vitest';
 
 import { QUANTITY_SLOT, QUANTITY_SLOT_CODES } from '../quantity-slots';
 
-import { dayPlanSchema, type DayPlan, tolerantDayPlanSchema } from './day-shapes';
+import { dayPlanSchema, type DayPlan } from './day-shapes';
 import {
   fixtureIds,
   LATER_BUILD_DAY_WIRE,
   laterBuildDayAsRead,
   yesterdayHalfDone,
 } from './fixtures';
+import { tolerantDayPlanSchema } from './tolerant';
 import { READ_VALUE_ORIGINS, type ReadValueOrigin, VALUE_ORIGIN } from './value-origins';
 
 /**
- * Reading another build's day (Beta 1 spec K5; chunk 0 plan, PR 1, tests 5 and 6). The strict
+ * Reading another build's day (Beta 1 spec K5; chunk 0 plan, PR 1, tests 5 and 6;
+ * `@mat-plan/shared/program/tolerant`, off the root barrel). The strict
  * schema refuses a later build's members; the tolerant one reads them as this build can, on a copy.
  */
 

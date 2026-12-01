@@ -13,7 +13,6 @@ import {
   showsOnlyLogged,
   slotQuantity,
   supersetLabels,
-  tolerantDayPlanSchema,
   TRACKING_TYPE,
   type DayItem,
   type DayPlan,
@@ -40,6 +39,9 @@ import {
   todayThreeProgramsOneEnding,
   DAY_PLAN_FIXTURE_SOURCES,
 } from '@mat-plan/shared/program/fixtures';
+// Its own subpath, never the root barrel: no screen reads another build's day yet, and the barrel
+// is client JavaScript on every route that imports it.
+import { tolerantDayPlanSchema } from '@mat-plan/shared/program/tolerant';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 /**
