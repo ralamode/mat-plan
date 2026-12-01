@@ -116,7 +116,7 @@ is under 400 (AGENTS.md). A PR that is expected to reach it is flagged, with whe
 | 4   | **0b-i**      | ADR 0007 Amendment 6, ADR 0010's Delta, the fold's diagram, and the personal name removed (docs only)                                  | 0      | —       |                                                                                                         |
 | 5   | **0b-ii**     | The move and Change days shapes, results and constants (K6, K7, K14). No rule                                                          | ~160   | 2, 4    | A file table before code                                                                                |
 | 6   | **0c-i**      | The real runner on PGlite (the spike), the case type, the write case and the first parity case                                         | ~380   | —       | **At the target.** A file table before code; cut: the bootstrap and the seeder first                    |
-| 7   | **0d-i**      | The G1a fixtures in paired pending maps, by the inventory in its section; one shared dueness-and-fold function                         | ~420   | 5       | **Likely over,** by the inventory's result values. Cut: the function and the builder's move to it first |
+| 7   | **0d-i**      | The G1a fixtures in paired pending maps, by the inventory in its section; one shared dueness-and-fold function                         | ~420   | 3, 5    | **Likely over,** by the inventory's result values. Cut: the function and the builder's move to it first |
 | 8   | **0d-ii**     | The new members of the actions objects, their fakes, and `decideMove` with the fake as its first caller                                | ~450   | 7       | **Knowingly over.** 8a: `decideMove` and the program fake's move. 8b: the rest                          |
 | 9   | **0d-iii**    | The G1a copy, in the modules that hold copy today; L17's word list; the copy guard                                                     | ~250   | 2       |                                                                                                         |
 | 10  | **0e-ii**     | The board, the per-lane ranges, the pending-screen pins, and the RG register                                                           | ~360   | 6, 7, 8 | ~300 of it is 37 one-entry files                                                                        |
@@ -142,6 +142,7 @@ flowchart LR
   B1 --> B2
   C1["6 · 0c-i (spike)"]
   B2 --> D1["7 · 0d-i"] --> D2["8 · 0d-ii"]
+  A3 --> D1
   A2 --> D3["9 · 0d-iii"]
   C1 --> E2["10 · 0e-ii"]
   D2 --> E2
@@ -859,9 +860,12 @@ The spec decided where copy lives: in the per-feature modules that hold it today
     PR 8's members and fakes leave every capability pending.
   - **Only a writer PR flips a capability, and it does so atomically.** The chunk 2 or 2w PR that
     makes the real behaviour sets the capability to `implemented`, writes the steps of **every**
-    case that requires it, and sets each to `active`. The guard is one equality: a case is `active`
-    exactly when its capability is `implemented` and it has steps. A capability flipped with a case
-    left behind fails, and so does a case activated early.
+    case that requires it, and sets each to `active`. The guard is two independent assertions, because
+    one equality lets a flipped capability with a case left stepless pass:
+    `expect(isActive).toBe(isImplemented)`, and, when `isImplemented`, `expect(hasSteps).toBe(true)`.
+    A capability flipped with a case left behind fails, and so does a case activated early.
+    Component-layer cases (RG06) are activated by their implementing UI PR the same way; RG34, a
+    contract example that never executes, is excluded by name.
   - **An existing action with new behaviour is keyed the same way.** RG07 and RG20 are `untickRow`
     and `logRow`, which exist today. They wait on `stored-value-origins`, not on a member.
   - **RG06 is a component-layer case,** owned by lane L: it is about a tap inside `LATE_GRACE_MS`,
@@ -1104,6 +1108,8 @@ answered by the maintainer (11).
 | X11 | P2-4: the copy guard misses new strings in existing files                                                                                | **accepted as a stated limit** | PR 9 states the limit and what holds the rule for an existing file. **The extension was weighed and not taken:** a baseline is one more file every lane edits, and a pattern scan of added lines is wrong in both directions                                                                                                                                         |
 | X12 | P2-5: a `Proxy` control proves access, not what was persisted                                                                            | **accepted**                   | PR 6's write case asserts the exact values read back, and the hidden state at exactly the answer's `hiddenAt`                                                                                                                                                                                                                                                        |
 | X13 | P2-6: stale references to questions #859 has answered                                                                                    | **accepted**                   | The status, the gating, the mermaid chart, § What #859 carries, § Open questions, Risks, A10 and A11. **Found while syncing:** "never typed twice" needs `LOOK_AHEAD_DAYS` in `packages/shared`, since the app holds it today; PR 5 moves it. PR 4 also gains the no-op replay bound (RG46) and the settle rule's snapshot clause, which the final spec asks of 0b-i |
+| X14 | Re-check at `4db8b0a1`: the capability guard's one equality passes a flipped capability whose case has no steps                          | **accepted**                   | Two independent assertions (active ⇔ implemented; implemented ⇒ steps); RG06 activated by its UI PR; RG34 excluded by name                                                                                                                                                                                                                                           |
+| X15 | Re-check: PR 7's fixtures need PR 3's `SetupResult`, but PR 7 depended on PR 5 only                                                      | **accepted**                   | PR 7 depends on 3 and 5; the diagram gains `A3 --> D1`                                                                                                                                                                                                                                                                                                               |
 
 ### ID-1's six keep-open items
 
