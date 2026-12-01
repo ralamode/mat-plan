@@ -576,6 +576,47 @@ fixtures with ids mapped exactly.
 > live fallback; the legacy snapshot writer (§2f) that also read it is deleted (LEGACY-1). Its history
 > is in [ADR 0007](./decisions/0007-scheduling-model.md).
 
+## 2j. The fold: where a moved workout is due (BETA1-G1)
+
+**Decided, not built.** The rule is [ADR 0007](./decisions/0007-scheduling-model.md) Amendment 6,
+point 3, and the two must agree. The `workout_moves` table arrives with BETA1-G1 chunk 1 and its
+writers with chunk 2w ([spec](./specs/beta-1-g1-first-invited-family.md#workout-occurrences-k14)).
+
+A workout occurrence is `(profile, assignment, workout, first_due_day)`, and **home** is that first
+due day. Each move of the occurrence is a row, and the rows are a chain. The fold reads the chain
+and answers one question: which day is this occurrence due on?
+
+```mermaid
+stateDiagram-v2
+    [*] --> Home: the occurrence is first due
+    Home --> MovedActive: a move inserts one row (its from_day is home)
+    MovedActive --> Superseded: a second move, not to home (it inserts the next active row)
+    MovedActive --> Cleared: a move home
+    Superseded --> Cleared: the same move home (the row had no marker yet)
+    Cleared --> Home: the occurrence is due at home again
+    Cleared --> [*]: purged after 48 hours
+```
+
+**`Home` is the occurrence's state; the other three are a row's.**
+
+| State         | What is stored                                                             | What the fold answers                                                    |
+| ------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Home          | No row, or only cleared rows                                               | Due on its first due day, by the regular schedule                        |
+| Moved, active | One row with `superseded_at` and `cleared_at` both NULL                    | Due on that row's `to_day`. The source day reads "Moved to …"            |
+| Superseded    | `superseded_at` and `superseded_by_change_id`: the change that replaced it | Nothing by itself. It keeps its own reason, and a replay still finds it  |
+| Cleared       | `cleared_at` and `cleared_by_client_id`: a move home's marker              | Nothing. It takes no occurrence off a day, and the cap does not count it |
+
+- **At most one row of an occurrence is active.** The key is unique on the occurrence among rows
+  that are neither superseded nor cleared.
+- **A move home clears every row that carries no marker yet,** active and superseded alike, in one
+  write. That is why both arrows into `Cleared` are the same move home. A row that already has a
+  marker keeps it, so an earlier move home is still recognised by its own id.
+- **A logged set on the destination, live or un-ticked, freezes the chain.** Neither arrow out of
+  `MovedActive` is taken then: a further move or a move home answers `started`.
+- **A move to the day the occurrence is already on** changes no state and writes nothing.
+- **The purge** is the athlete's next schedule write, which hard-deletes cleared rows older than
+  48 hours.
+
 ## 3. Offline outbox → sync
 
 ```mermaid

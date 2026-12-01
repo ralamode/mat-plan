@@ -1,7 +1,7 @@
 # ADR 0007 — The scheduling model
 
-**Status:** **Accepted** with Amendments 1 and 2, signed by the maintainer by merging PR #402 (2026-11-14); **Amendment 3** proposed by the FAM-1 plan (d2) and signed by merging it; **Amendment 4** signed by the maintainer on 2026-11-16 ·
-**Date:** 2026-10-07, amended 2026-11-13, 2026-11-14, 2026-11-15 and 2026-11-16 · **Scope:** Beta 0's last milestone (FAM-1) and later ·
+**Status:** **Accepted** with Amendments 1 and 2, signed by the maintainer by merging PR #402 (2026-11-14); **Amendment 3** proposed by the FAM-1 plan (d2) and signed by merging it; **Amendment 4** signed by the maintainer on 2026-11-16; **Amendment 6** proposed by BETA1-G1 chunk 0 and not signed until its signature line is filled in ·
+**Date:** 2026-10-07, amended 2026-11-13, 2026-11-14, 2026-11-15, 2026-11-16, 2026-11-18 and 2026-11-30 · **Scope:** Beta 0's last milestone (FAM-1) and later ·
 **Continues:** [ADR 0005](./0005-programming-model.md), whose "What this does not settle" is this
 document's charter · **Relates:** [ADR 0002](./0002-calisthenics-ramp-targets.md) (the one
 materialized-plan table this repo already has)
@@ -351,6 +351,212 @@ frees the `idx` on the program's last day, so Today orders by `(idx, id)`".
   counts only the movable ones for "N of M", and shows the Reorder button only when two or more stay.
   `ProgramOrder` stays a permutation of `currentPrograms`, and the writer keeps taking it.
 
+### Amendment 6 (2026-11-30): an athlete's weekdays are dated, and a move is a stored fact
+
+Proposed by [BETA1-G1](../plan.md#beta1-g1) chunk 0, as step 0b-i of
+[its plan](../plans/beta1-g1-chunk-0-contract.md). It records as rules of this model what the
+signed-off spec decides in
+[§ Workout occurrences](../specs/beta-1-g1-first-invited-family.md#workout-occurrences-k14) and
+[§ The way back](../specs/beta-1-g1-first-invited-family.md#the-way-back-server-side-undo-left-g1),
+with the dated weekday rows of its K7, and it says nothing they do not. The spec keeps the detail:
+each constant's value, the order a move checks its refusals in, and the cases (`RG…`). Nothing is
+stored by this amendment. The migrations are BETA1-G1 chunk 1's, each with its own plan.
+
+It changes **decision 1**, where a weekday row held for the whole assignment and a workout was due
+only on its weekday, and **decision 5**, on when a verdict is final. Each carries a ⚠️ pointer here.
+Below, W is one workout of a program an athlete is on, D is a day, and **home** is the day an
+occurrence was first due.
+
+**1. An athlete's weekday rows are dated.** A row of `program_assignment_weekdays` says the athlete
+is on the program on that weekday **for a period**. So a past day's list never changes when the
+days do.
+
+- **The period** is `effective_from`, the first day the row holds for, and `effective_to`, the
+  last: inclusive, and NULL while the row is open. Both are declared local dates. A CHECK keeps
+  `effective_to >= effective_from`.
+- **Change days applies from today,** unless a set of that program is already logged today for that
+  athlete, when it applies from tomorrow. That day is the change's effective day.
+- **Adding a weekday opens a new row from the effective day.** It never revives a closed or
+  soft-deleted row, so the change that closed a row keeps its stamp on it (point 7).
+- **Dropping a weekday closes its row on the day before the effective day.** A row that has not
+  started by then, whose `effective_from` is on or after the effective day, is soft-deleted and
+  never closed, because a row cannot end before it starts. That covers a weekday added and dropped
+  on one day.
+- **The key** is `(assignment_id, weekday, effective_from)` among live rows
+  (`uq_program_assignment_weekdays_period`), on the table's own columns only.
+- **No two live rows of one assignment and weekday cover the same day.** Adjacent periods are
+  accepted, and a soft-deleted row is exempt. What holds the rule in the database depends on a probe
+  that chunk 1's plan runs: whether `btree_gist` loads in `db:verify`'s PGlite, in `e2e:local` and
+  in the CI service.
+  - **If the probe passes,** an EXCLUDE constraint holds it. The extension gets a migration of its
+    own and the constraint another, writers map `23P01`, and a `db:verify` proof reads the
+    constraint's definition, because `schema.ts` and the drift guard cannot hold it.
+  - **If it does not,** the unique key above refuses two rows with one start, and a `db:verify`
+    overlap invariant with a concurrent case on a real Postgres covers the rest.
+
+  The rule is the same either way.
+
+- **`assignmentDueOn` stays weekday-only.** The resolver and the ✓ check move to it together, so
+  the page and the ✓ agree.
+
+**2. A move is a stored fact, keyed by its occurrence.**
+
+- **A workout occurrence** is `(profile, assignment, workout, first_due_day)`.
+- **A move** is a row of a new household-scoped table, `workout_moves`. It holds the occurrence,
+  the day it moved from (`from_day`), the day it moved to (`to_day`), an optional reason, who moved
+  it and when. A move is not a weekday change, and it rewrites nothing on the schedule.
+- **A reason is optional on every move.** It is a label on the old day until `MOT-1` reads it.
+- **The key** is unique on `(profile, assignment, workout, first_due_day) WHERE superseded_at IS
+NULL AND cleared_at IS NULL`, and every `ON CONFLICT` repeats the predicate. A `db:verify`
+  invariant checks that a move's profile is its assignment's profile.
+
+**3. The fold: one occurrence has at most one active destination.** The rows of one occurrence are
+a chain. At most one is active (`superseded_at IS NULL AND cleared_at IS NULL`). Every other row
+names the change that superseded it, or carries a move home's marker.
+[architecture.md §2j](../architecture.md#2j-the-fold-where-a-moved-workout-is-due-beta1-g1) draws
+the states.
+
+- **A first move** inserts one active row. Its `from_day` is home.
+- **A second move,** to a day that is not home, supersedes the active row (`superseded_at`,
+  `superseded_by_change_id`) and inserts a new active one, whose `from_day` is the old destination.
+  Each row keeps its own reason, and the source day shows the active row's.
+- **A move home** marks every row of the occurrence that carries no marker yet: `cleared_at`, and
+  the move home's `clientId` as `cleared_by_client_id`. It clears each one's reason and `moved_by`.
+  It never overwrites a marker a row already has, so an earlier move home is still recognised by
+  its own id. The occurrence is due at home again.
+- **A cleared row counts for nothing.** It takes no occurrence away from its source day, no day
+  reads "Moved to …" from it, and the cap does not count it.
+- **A move to the day the occurrence is already on** writes nothing and answers success.
+  `already_on_day` is for a day that holds the workout as another occurrence.
+- **Home may be a past day only for a move home,** and only inside `MISSED_MOVE_WINDOW_DAYS` of
+  today, counted from the first due day. It restores the day the occurrence was missed on and
+  changes nothing else there. Past the window it answers `out_of_window`. Any other move to a past
+  day is `past_day`.
+- **A move home never leaves W due on no day.** Home must still be regularly due for W: the
+  assignment covers the day, W is live, the athlete's weekday period covers the day, and the week
+  layout has W on that weekday. That is home's regular schedule, ignoring W's own displacement. It
+  is not the full `workoutDueOn` (point 4), which is false at home until the chain is cleared.
+  Otherwise the move home answers `not_scheduled` and writes nothing.
+- **The cap,** `MAX_MOVED_ONTO_DAY`, counts active moved destinations per athlete, across programs,
+  as they stand after the write. A move home adds none, so it is never `limit_reached`.
+- **A logged set on the destination, live or un-ticked, freezes the chain.** A further move or a
+  move home answers `started`.
+- **Two concurrent moves of one occurrence** are serialized by the profile lock (point 6), and the
+  later one supersedes the earlier.
+
+**4. Due is decided per workout, at read time,** so no move is ever cancelled eagerly.
+**`workoutDueOn(profile, W, D)`** is true when the assignment is on D (its period covers D), and W
+is live in the program, and either:
+
+- **the regular branch:** the athlete's weekday period covers D, the program's week has W on D's
+  weekday, and no active move has taken this occurrence away from D (a cleared row takes nothing
+  away); **or**
+- **the move branch:** an active move of W lands on D.
+
+**Both branches carry the live-parent conjuncts.** The move branch reads only the move, the
+assignment's period and whether W is live. It reads neither the week layout nor the athlete's
+weekdays.
+
+- **A source day keeps "Moved to …" for as long as its move stands.** Only a move home removes a
+  move, and it needs an unlogged destination.
+- A workout removed from the program, or an assignment taken off, stops an **unlogged** moved
+  occurrence being due. Nothing is rewritten.
+- **If W becomes regularly due on D while a move already lands it there:** Change days refuses that
+  one change (`already_on_day`); a program edit (`saveWeek`) is not refused, and D lists W once.
+- **Who calls it:** the resolver, the ✓, un-tick and amend checks, and `isScheduledOn`, which gains
+  the profile. A re-tick is checked as a ✓ is, because it puts a logged set back on that day.
+
+**5. A later edit never invalidates a logged destination.** Once a set is logged on a move's
+destination:
+
+- **the move stands:** it cannot be superseded or moved home (`started`);
+- **the day stays due:** a program edit or Change days cannot turn it `not_scheduled`, because the
+  move branch reads neither. Take off ends the period on today or later, so a logged destination
+  stays inside it;
+- **its sets stay readable:** the resolver lists a logged workout whatever happened to its plan
+  since;
+- **its sets stay amendable as on any due day:** un-tick and Change are accepted inside the
+  writable window.
+
+`db:verify` proves that no move was superseded or cleared while its destination held a logged set,
+live or hidden.
+
+**6. One lock domain, the athlete's profile row, taken in two modes.**
+
+- **A schedule write** (Put on, Take off, Change days, Move day) takes it exclusively, with
+  `lockAthletes` (`FOR NO KEY UPDATE` today, which a `FOR SHARE` waits on), then the assignment, in
+  that order.
+- **A logging write** (✓, un-tick, re-tick, Change) takes it `FOR SHARE` first, then calls
+  `workoutDueOn`, then takes its entry locks as today. Two ✓s do not wait on each other.
+- **So a ✓ and a schedule write for one athlete never interleave.** A ✓ cannot land on a
+  destination a move is taking away, and a move's `started` check sees every ✓ that committed
+  before it.
+- **A program edit is outside the domain,** because it belongs to no one athlete. Point 5 is what
+  makes that safe: a set that landed stays valid.
+
+**7. The way back is the same write, sent again. No schedule change has an Undo.**
+
+- **From a move: Move day again.** Move back is a plain move to that move's `from_day`, with a
+  `clientId` of its own, and it faces every rule a move faces. When `from_day` is home it is a move
+  home, and the chain is cleared. Otherwise it is one more move, which supersedes.
+- **From Change days: Change days again,** an ordinary change with its own `clientId` and its own
+  effective day.
+- **Put on and Take off** keep the same-day inverses of Amendment 4. They add no new state.
+- **Each schedule write carries a client UUIDv7 `change_id`, its `clientId`, stamped on the rows it
+  writes:** `opened_by_change_id` and `closed_by_change_id` on weekday rows; `change_id` and
+  `superseded_by_change_id` on moves; a move home's as `cleared_by_client_id`.
+- **A stamp is an idempotency key and nothing else.** No rule reads the time inside one or compares
+  two for order, so there is no "latest change" and no expiry, and a device's clock cannot change
+  an answer. It is validated as any new `clientId` is, it is a plain UUID column with no foreign
+  key, and a later change never erases it. What a replay answers from it is
+  [ADR 0010](./0010-api-transports.md)'s Delta of the same date.
+- **The purge.** The next schedule write for that athlete hard-deletes cleared moves and
+  soft-deleted weekday rows older than 48 hours.
+
+**8. When a verdict is final (decision 5).** Decision 5 freezes a verdict once it is written. A
+day's due set can now change after the day has closed, so this amendment records **one invariant,
+and no mechanism:**
+
+> No verdict is final while any schedule write the window still allows could change that day's due
+> set.
+
+- **It runs both ways:** a move away from the day, and a move home onto it.
+- **The snapshot is told apart from the final verdict.** The snapshot of a day's due set is taken
+  at close, or before an edit, as decision 5 has it. The final verdict is the judgement that no
+  longer changes. Decision 5's frozen-verdict rule is superseded only as far as the invariant needs.
+- **An excused day still requires a reason.** Decision 5's rule is kept, for actual excusals, until
+  `MOT-1` amends it. Whether a move with no reason excuses its day is `MOT-1`'s question.
+- **Left to `MOT-1`, with the streak policy:** when a day's due set is snapshotted, and whether the
+  outcome is settled later, or settled and then replaced, keeping a trace.
+- **Why no number is fixed here:** settling every day late would leave its due set open to a
+  program edit for that whole time, because a program's week layout is undated, and decision 5
+  settles a closed day before an edit to stop exactly that.
+- G1 stores no verdict, so no G1 code depends on the choice.
+
+**9. Across G2's first day.** G2's streaks count from the day G2 ships, and no past day is
+reconstructed _(maintainer, 2026-11-30)_. An occurrence first due before that day can be moved onto
+it, or onto a later day, and completed there.
+
+- **What is kept:** the move row keeps `first_due_day`, `from_day` and `to_day`, and the occurrence
+  keeps its key. Nothing is rewritten when G2 ships.
+- **The completion counts as activity on its destination day,** the declared local date of its
+  session.
+- **No verdict is made up for a day before G2's first day.** The source day gets none, so it is
+  neither a miss nor an excuse, and the athlete is not penalized for it.
+- **How that completion counts toward a schedule-based streak is `MOT-1`'s decision.** G1 only
+  keeps the facts it needs.
+- **Declared local dates are authoritative:** a session's `activity_date`, a move's days and the
+  effective days. G2 never recomputes them from a newly stored zone.
+
+**What this amendment does not decide:** `MOT-1`'s settle mechanism, and how it reads a move's
+reason; whether moves join the export (they stay out of G1's, and that is decided under `MOT-1`
+before streaks ship); the rules a later out-of-order transport needs, which are ADR 0010's; a
+stored time zone; the outcome of the probe in point 1.
+
+**Signature.** Not signed yet. The maintainer signs by filling in this line:
+
+_Signed: (maintainer, date)_
+
 ### Signature
 
 **Signed by the maintainer by merging PR #402**, with Amendments 1 and 2. FAM-1 steps 4a, 4b and 5
@@ -358,6 +564,8 @@ may now be planned and built against them.
 
 **Amendment 4 was signed by the maintainer on 2026-11-16**, having read its three points as written
 above.
+
+**Amendment 6 carries its own signature line,** at its end.
 
 > **This is the second draft.** The first decided the same five questions and then **authorized five
 > new tables and a `DROP COLUMN` on live data** on the strength of them. A five-lens panel found that
@@ -428,6 +636,10 @@ Four measured facts bound every option below.
 ## Decisions
 
 ### 1. Recurrence is a weekday SET, as rows. Not RRULE, and `daily` is not a kind
+
+⚠️ **Amended by Amendment 6:** each weekday row carries the period it holds for, so dueness by
+weekday also reads that period; and one occurrence of a workout can be moved, as a stored fact, to a
+day its weekday does not name.
 
 A schedule says **which days of the week** a program is due, as rows on the assignment row of
 decision 4. Dueness is `EXISTS (… WHERE weekday = localWeekday(day))`: a lookup, which is the
@@ -671,6 +883,12 @@ drifting answer to one question.
 
 ### 5. Dueness is DERIVED. The verdict is RECORDED, and it SNAPSHOTS what it judged
 
+⚠️ **Amended by Amendment 6 (point 8):** the snapshot of a day's due set is told apart from the final
+verdict, and no verdict is final while a schedule write the window still allows could change that
+day's due set. The frozen-verdict rule below is superseded only that far. Dueness is also decided per
+workout (`workoutDueOn`, point 4), because a move can make one due on a day its weekday does not
+name.
+
 **A scheduled-but-not-yet-logged session gets no row.** Not today, not tomorrow, not for any future
 date. The plan is a function of (assignment, schedule, date) and stays one.
 
@@ -788,6 +1006,8 @@ table and column below ships with MOT-1 (Beta 1), and adding them then is cheap.
   is checked; extra rows are allowed, never required. **Counting** is a per-workout switch, on by
   default. **Practice** keeps the streak only when nothing counting is due. **A swap:** someone
   else's workout replaces a due counting workout the athlete picks.
+- ⚠️ _Amendment 6 keeps "a reason is required" for an excused day until `MOT-1` amends it. A move's
+  reason is optional, and whether a move with no reason excuses its day is `MOT-1`'s question._
 - **Excused days:** their own table; a reason is required; no cap; neutral; an adult excuses their
   own day and a parent a child's. **The reason can be health information about a child**, so the
   **recommended** default is that anyone else (a coach, a club, a public profile) sees **that** a day was excused,

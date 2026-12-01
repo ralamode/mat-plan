@@ -6,7 +6,7 @@ owns: []
 # Kids S&C Foundation — archived reference
 
 > **Not seeded any more.** Replaced in the database by the youth daily A/B program
-> (2026-09-24, Ray) so the kids can log the program they are actually running.
+> (maintainer, 2026-09-24) so the kids can log the program they are actually running.
 > Kept here so the block's **structure** is not lost and it can be re-seeded when the S&C block returns.
 
 - **slug:** `kids_s&c_foundation`

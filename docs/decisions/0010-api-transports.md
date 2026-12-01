@@ -7,6 +7,135 @@ plan. **Backlog id:** `API-1`. **Relates:** [ADR 0006](./0006-household-addressi
 403), [plan.md → SCALE-1](../plan.md#scale-1), [plan.md → v1.5](../plan.md) (the sync route),
 [SECURITY.md](../../.github/SECURITY.md) → "API shape" and "Tokens / secrets" (amended with this ADR).
 
+## Delta 2026-11-30
+
+**Source.** [BETA1-G1](../plan.md#beta1-g1) finalizes a contract, so it is checked against §1 to §6
+as § Keeping this current asks (step 0b-i of
+[chunk 0's plan](../plans/beta1-g1-chunk-0-contract.md)). This block records what that check
+settled, from the spec's
+[§ ADR 0010](../specs/beta-1-g1-first-invited-family.md#adr-0010-847) and
+[§ Replay contract](../specs/beta-1-g1-first-invited-family.md#replay-contract-chunk-0b-a-freeze-blocker).
+Where it and the sections below disagree, this block wins.
+
+**Two kinds of line.** The §1 placement and the replay table are **G1's contract**: the G1 writers
+are built to them. The three rules under §5 are for **a later out-of-order transport**. They are
+text only: G1 builds no outbox, no offline path and no new field for them, and no G1 shape
+forecloses them.
+
+### §1: where the new actions sit
+
+| Action                                     | Kind of call    | So                                                              |
+| ------------------------------------------ | --------------- | --------------------------------------------------------------- |
+| `addExtra`, `removeExtra`, `restoreExtra`  | Logging writes  | A Server Action at G1; the sync route once v1.5 adds the outbox |
+| `moveWorkout`, `changeDays`, `copyStarter` | Planning writes | Online only                                                     |
+| `setupHousehold`                           | Household admin | Web only                                                        |
+
+- **Every schedule write is a planning write, online only:** a move, Change days, Put on and
+  Take off.
+- **Logging writes stay online at G1.** The outbox is v1.5's, so the server filling an untouched
+  value when a ✓ arrives is G1's rule.
+- **The refusal words G1 adds are domain words.** They are additive under §2 and answer 409 under
+  §6, so they need no amendment.
+
+### §5 and §6: what a replay answers at G1
+
+§5 and §6 ask that a replay has one effect and the first call's answer. **That holds when nothing
+has changed since. Where something has, each row states the actual answer,** and names the stored
+fact the answer rests on. Nothing here calls convergence an identical result. A row that cannot be
+answered from a stored fact changes the contract before it is frozen, not after.
+
+| Action                  | Recognised by                                                                                                                                                                                                                                                                                                                                   | A replay answers                                                                                                                                                                                                | Case             |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| ✓ (`logRow`)            | The entry's `client_id` (UNIQUE), read before any program check, as today                                                                                                                                                                                                                                                                       | Unchanged since: the stored row as first written. Amended since: `{ ok: true, applied: false }`, with the current row as the answer's `values`. **Nothing is refilled** from a set or target that changed since | RG20             |
+| Un-tick, re-tick        | State, as today: an entry already hidden answers its token; one already live answers its row                                                                                                                                                                                                                                                    | The same result                                                                                                                                                                                                 | Today's          |
+| Change (amend)          | State: a field equal to what is stored is not a change                                                                                                                                                                                                                                                                                          | The stored row. The field keeps the origin and mark the first call gave it                                                                                                                                      | Today's          |
+| `addExtra`              | Its entry's `client_id` (UNIQUE)                                                                                                                                                                                                                                                                                                                | The stored entry                                                                                                                                                                                                | L11's            |
+| `removeExtra`           | State, as un-tick                                                                                                                                                                                                                                                                                                                               | The same result                                                                                                                                                                                                 | L11's            |
+| `restoreExtra`          | State, as re-tick: an extra that is live again answers as it is                                                                                                                                                                                                                                                                                 | The same result                                                                                                                                                                                                 | L11's            |
+| Put on, Take off        | State, as today                                                                                                                                                                                                                                                                                                                                 | The same result                                                                                                                                                                                                 | Today's          |
+| `moveWorkout`           | Its `change_id` on a move row of that athlete and program, live, superseded or cleared. A move home: **first** its own `clientId` in `cleared_by_client_id` on that occurrence's rows (the identical success, whatever has happened since, so a replay never clears a newer move: RG43); only then, the occurrence already on the day asked for | Live or superseded: the same success, and no second row. **Cleared by a move home since: `{ ok: false, reason: 'moved_home' }`, and nothing is written**                                                        | RG22, RG23, RG40 |
+| `changeDays`            | Its `change_id` on a weekday row of that assignment, as `opened_by_change_id` or `closed_by_change_id`. A later change never erases it                                                                                                                                                                                                          | The same success, and no second write                                                                                                                                                                           | RG22             |
+| `copyStarter`           | The program's `client_id` (unique per household, as a new program's). With another `clientId`, the household's live `starter_slug`                                                                                                                                                                                                              | The first result. Another `clientId` answers `{ ok: true, existed: true }` with the copy the household has. It is not a refusal and not a new word                                                              | O2's             |
+| `setupHousehold`        | `admissions.used_client_id`, written with `used_at`, on an admission whose household is among the caller's memberships                                                                                                                                                                                                                          | The four outcomes below                                                                                                                                                                                         | RG10             |
+| A future out-of-order ✓ | Not built at G1                                                                                                                                                                                                                                                                                                                                 | The confirmed value, never the source's newer one (§5's first rule, below)                                                                                                                                      | RG34             |
+
+**Setup's four outcomes.** The same-id check runs first, so a retry never turns into
+`existed: true`.
+
+| Request                                        | Answer                                                                                                                                                        |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The first setup that commits                   | `{ ok: true, existed: false }`, one household made                                                                                                            |
+| A retry with the same `clientId`               | The identical first result (`existed: false`), found by `used_client_id`; nothing is made                                                                     |
+| A member calling again with another `clientId` | `{ ok: true, existed: true }`; nothing is made                                                                                                                |
+| Two concurrent submits                         | One household. Each answers by the rows above once the first has committed, so the same `clientId` gets the identical result and another gets `existed: true` |
+
+- **A state-based success for setup and for the starter is a G1 rule of that action, not the
+  model.** `ID-1` keeps a second membership open, which is why the lookup is worded "an admission
+  whose household is among the caller's memberships" and never "the caller's own membership".
+- **Every replay lookup is scoped to the caller's household** (§5): a move's by its athlete and
+  program, a setup's by the caller's memberships. `db:verify` proves each.
+- **On a row write, §5's `current` is spelled `values`.** A row write's success already promises
+  that `values` is the row as it is now stored, so a losing or replayed write answers
+  `{ ok: true, applied: false }` with that field. A second field holding the same row could disagree
+  with it.
+- **`removeExtra` and `restoreExtra` are recognised by state at G1.** Each already carries a
+  `clientId`, and G1 neither stores it nor looks it up. What §5 still owes them, with un-tick and
+  re-tick, is the kept ids.
+
+**Stated limits.** Each is a bound, not an expected path: a client replays only a request that got
+no answer, within minutes.
+
+- **A schedule write that changes nothing stores nothing,** so it leaves no stamp for a replay to
+  find. There are three:
+  - a move home that found the occurrence already home;
+  - a plain move to the occurrence's current destination;
+  - an unchanged Change days.
+
+  A retry of one after an intervening change is therefore **a new request**: the move can supersede
+  or clear the newer move, and the Change days can apply its old selection again. Each retry
+  writes its own stamp, so a second retry of it is recognised. Logging writes are unaffected,
+  because their replays are state-based. RG46 holds a case for each of the three, with an
+  intervening write.
+
+- **A replay that arrives after its rows were purged is a new write.** The purge takes cleared
+  moves and soft-deleted weekday rows older than 48 hours
+  ([ADR 0007](./0007-scheduling-model.md), Amendment 6).
+- **A `clientId` that a revive replaced is not remembered.** Unchanged at G1; §5 owns it, with the
+  outbox.
+
+### §5: three rules for a later out-of-order transport
+
+An outbox can deliver a ✓ after the set or target it copied from has changed, or after the schedule
+has. Last-writer-wins on the destination row covers neither.
+
+**1. A confirmation keeps the value it showed.**
+
+- **The write carries what it showed:** for each untouched field, the value displayed and a
+  revision of its source. The revision is the source set's `updated_at` for a copy or for last
+  time, or the target's version. A typed field sends its value, as today.
+- **The server stores the confirmed value, never the source's newer one.** It derives the origin
+  itself. If the source it would fill from still has that revision and that value, the value is
+  stored with its derived origin. Otherwise it is stored as `typed`.
+- **No origin is taken from the client.** A wrong revision only costs the write its derived origin.
+- **The example** (RG34): a tap confirms a copy of 10; the source set is amended to 15 before the
+  write is delivered; the stored value is 10, `typed`. Never 15.
+- **Why G1 does not need it:** online, the same race needs two devices inside one page view. G1
+  keeps the fill at arrival there, and the answer's `values` show what was stored.
+- **Why G1 does not foreclose it:** an untouched field stays absent from `values`, so a confirmed
+  block can sit beside `values`, and the day shape can carry a revision beside each logged value and
+  each target as an optional field. Both are additive (§2).
+
+**2. A soft note never becomes a late refusal.** A far-weight note or a weigh-in note asks the
+person before a value is kept. Under an outbox the device raises the note, from the reference it
+showed, before it queues the write, and a queued write that arrives is stored. The server still
+works out the never-copy mark itself, against the reference at arrival. Where that differs from what
+the device showed, only the mark differs.
+
+**3. Work shown as due is not dropped by a later schedule edit.** A ✓ queued for a day the device
+showed the workout due on is not refused `not_scheduled` because a Change days, a Take off or a move
+reached the server first. How it is stored, as shown or as an extra, is `API-1`'s decision. Online,
+G1 keeps the check at arrival.
+
 ## Context
 
 A native client (iOS / Android) cannot call a Server Action and carries no cookie. The goal is that it

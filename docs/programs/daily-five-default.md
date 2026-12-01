@@ -5,19 +5,20 @@ owns: []
 
 # The Daily Five — the default program for newly onboarded users
 
-> **Status: model-drafted definition, not yet confirmed** — Ray (or a qualified coach) signs off each
-> dose before it is seeded; the seed PR cites the sign-off. Drafted by a model session on 2026-09-28
-> rescued in #198 and corrected after review in #199. AGENTS.md: the model may draft _definitions_ a human confirms,
-> never live prescriptions — and no dose here may reach a stranger's child until that sign-off exists.
+> **Status: model-drafted definition, not yet confirmed** — the maintainer (or a qualified coach)
+> signs off each dose before it is seeded; the seed PR cites the sign-off. Drafted by a model
+> session on 2026-09-28 rescued in #198 and corrected after review in #199. AGENTS.md: the model may
+> draft _definitions_ a human confirms, never live prescriptions — and no dose here may reach a
+> stranger's child until that sign-off exists.
 
 The program a brand-new household gets seeded with, before they author anything
 of their own. Neutral by construction: **no athlete names, no loads, no
-household shorthand** — the three things that make Ray's routine unusable as a
+household shorthand** — the three things that make the maintainer's routine unusable as a
 stranger's first screen (see ONB-0).
 
 - **name / slug:** "Daily Five" → `daily_five` (program-block slugs are `movementSlug(name)`)
 - **day_role:** the same rows seeded under **both `strength_a` and `strength_b`** — the A/B stopgap
-  _(Ray, 2026-09-30)_. No `daily` role exists yet; see _Scheduling_.
+  _(maintainer, 2026-09-30)_. No `daily` role exists yet; see _Scheduling_.
 - **duration:** ~8–10 min
 - **notes:** Bodyweight only; a pull-up bar is optional and every item has a
   fallback. **No `prescription_targets` are seeded** — see _Why it seeds clean_.
@@ -99,8 +100,8 @@ unit default).
 ## What was held back, and what it costs
 
 **`sprawl-to-stance` (2 × 8, +3 pogo hops per rep) is deliberately NOT seeded**
-for new users _(Ray, 2026-09-28)_. It is the sixth movement of the full program
-(**The Daily Six**, kept in Ray's private notes — not in this repo) and the first
+for new users _(maintainer, 2026-09-28)_. It is the sixth movement of the full program
+(**The Daily Six**, kept in the maintainer's private notes — not in this repo) and the first
 thing a user should graduate into.
 
 Recording the cost honestly, because it is not zero:
@@ -121,7 +122,7 @@ Recording the cost honestly, because it is not zero:
 
 **Where it comes back:** the first graduation prompt once the feedback loop
 exists and has a week of data, or when the household authors its own program.
-The full Daily Six stays in Ray's private notes, so the sixth movement can arrive
+The full Daily Six stays in the maintainer's private notes, so the sixth movement can arrive
 as an _unlock_, not a rediscovery.
 
 ## The feedback loop — deferred, not in Beta 0
@@ -170,7 +171,7 @@ know who the athlete is. The table's "load" column is descriptive: `BW` comes
 from the movement (`movements.is_bodyweight`) and a duration is carried in
 `target_reps` text with the movement's `unit_default: sec`. Both are properties
 of the _movement_, not of the person.
-That is what makes this seedable for a stranger where Ray's S&C block is not
+That is what makes this seedable for a stranger where the maintainer's S&C block is not
 (`kids-sc-foundation-archived.md` carries a per-athlete column for each child).
 
 Consequence: a fresh household's first program renders entirely from
@@ -184,7 +185,7 @@ is null, and every Daily Five row sets it.)
 routine" — a `routine_config`, an ordered list of activity keys. The Daily Five
 is the neutral default **program** — `program_blocks → prescriptions`. Different
 shape, different table, same first-run problem. A stranger needs both, or their
-first screen is still Ray's family's day.
+first screen is still the maintainer's family's day.
 
 ## Safety stops
 
@@ -224,7 +225,7 @@ once the ramp exists (deferred with the engine, above) an older athlete would si
 bigger numbers faster. The one place age genuinely matters is the neck, and the isometric
 constraint above is written to hold regardless of tier.
 
-## Scheduling — decided: the A/B stopgap _(Ray, 2026-09-30)_
+## Scheduling — decided: the A/B stopgap _(maintainer, 2026-09-30)_
 
 The intent is one block, the same every day. The code has no way to say that
 yet: `DAY_ROLES` and both CHECK constraints (`prescriptions_day_role_check`,
@@ -248,7 +249,7 @@ dependency** and stays in Beta 0. The consequences, accepted:
 **Constraints the stopgap imposes** — `programDayRows` shows the household's
 **newest block that programs the day's role**, so:
 
-- **Never add the Daily Five to `PROGRAM_SEED` under Ray's household**
+- **Never add the Daily Five to `PROGRAM_SEED` under the maintainer's household**
   (`SEED_HOUSEHOLD_PUBLIC_ID`, also the dev/e2e household). It would be newer than
   YDP on both roles and silently replace it on every A and B day.
 - **The A and B copies can drift.** It is 16 rows, 8 per role; a V1-22 edit to one
@@ -259,7 +260,7 @@ dependency** and stays in Beta 0. The consequences, accepted:
 - **Programs on any other role never reach Today**, because parity only ever
   returns `strength_a` or `strength_b`.
 
-**Who writes the rows:** not `seed.ts` (that is Ray's household and the fixtures).
+**Who writes the rows:** not `seed.ts` (that is the maintainer's household and the fixtures).
 The Daily Five is written **when a household is created** — owned by the
 household-creation path (TEN-1/AUTH-1's first sign-in, or ONB-0's first run,
 whichever lands that write).
@@ -284,7 +285,7 @@ lands in **strength-log**.
    alternating by day. Revisit when SCHED-1 adds a real role.
 2. **Push/pull routing** — open. Today they go to strength-log like every other
    movement. Routing them to `calisthenics-log` (the grease-the-groove columns)
-   needs a calisthenics export and a per-program routing rule — Ray's own
+   needs a calisthenics export and a per-program routing rule — the maintainer's own
    household already writes `pull-up` to strength-log, so it cannot be global.
    **Never both.**
 3. **The finisher** — decided: it is the routine's `shot` check-in, stored as a check-in and
