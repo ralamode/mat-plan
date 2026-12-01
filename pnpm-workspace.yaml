@@ -92,9 +92,12 @@ overrides:
   # An in-range lockfile bump would also clear it today, but nothing would stop a later resolve
   # from picking <7.1.0 again; the override is what keeps it out.
   #
-  # KEYED BY VERSION, not bare: it rewrites only a vulnerable cross-spawn (<7.1.0) and leaves any
-  # future 6.x or 8.x dependent alone, so it never drags a major and retires itself once no parent
-  # resolves <7.1.0. The <8 cap keeps a rewrite off the 8.0.0 major published the same day.
+  # KEYED BY VERSION, not bare, and to the 7.x line only (>=7.0.0 <7.1.2): pnpm matches the key
+  # against a dependent's declared range, so `<7.1.0` would also catch a ^6 dependent and drag it
+  # across a major. 7.1.0 and 7.1.1 are inside the key because a follow-up advisory
+  # (GHSA-w3gc-668g-rf8f) affects them, which is why 7.1.2 is the target. A future 6.x or 8.x
+  # dependent is left alone, and the entry stops matching once no parent declares <7.1.2. The <8 cap
+  # keeps a rewrite off the 8.0.0 major published the same day.
   #
   # Adopted 2–3 days after release (7.1.0 on 2026-11-28; security fixes are not held by
   # dependabot.yml's cooldown). Reviewed with `npm diff cross-spawn@7.0.6..7.1.2`: escaping and
@@ -102,4 +105,4 @@ overrides:
   # postinstall script (the new `prepare: husky` never runs for a registry install); the same three
   # runtime dependencies. Tarball integrity sha512-8BPK2r+sKWC8…DEOgPg== (matches pnpm-lock.yaml),
   # gitHead 9bfd202a matches the v7.1.2 tag.
-  'cross-spawn@<7.1.0': '>=7.1.2 <8'
+  'cross-spawn@>=7.0.0 <7.1.2': '>=7.1.2 <8'

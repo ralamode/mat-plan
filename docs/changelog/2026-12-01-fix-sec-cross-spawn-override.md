@@ -4,7 +4,7 @@
   Windows only: an argument could break out of its quoting when the command was a batch file. It
   reached the production tree through `@vercel/functions` › `@vercel/oidc` › `@vercel/cli-exec` ›
   `execa`, and the production audit failed on PRs from 2026-12-01.
-- A pnpm override keyed to vulnerable versions only (`cross-spawn@<7.1.0`) now takes 7.1.2. It leaves
+- A pnpm override keyed to the vulnerable 7.x releases only (`cross-spawn@>=7.0.0 <7.1.2`; 7.1.0 and 7.1.1 carry a follow-up advisory) now takes 7.1.2. It leaves
   any other major alone and retires itself once nothing resolves a vulnerable version.
 - The release was reviewed before adoption. Besides the Windows escaping fixes, it changes one thing
   on every platform: it closes a file descriptor that `readShebang` used to leak. It adds no install
