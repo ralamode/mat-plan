@@ -35,6 +35,49 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Severity:** low. Found while planning the day-section bands
   ([plan](./plans/td-day-section-bands.md) → Out of scope).
 
+### Keyboard focus after a switch from the day page's athlete switcher falls to the page body (added 2026-11-30)
+
+- **What & why it's debt:** Enter on an athlete in the day page's switcher row (below `lg`) removes
+  the focused link with the page, and Next 16.4.6 leaves focus on `<body>`. #851 restores focus after
+  a switch, but only for the nav rail: its flag is set by focus inside the `<nav>` named
+  `NAV_RAIL_COPY.label` (`components/layout/nav-rail-memory.tsx`). The switcher row is now drawn from
+  the same memory during the switch (`RememberedSwitcher` in `nav-rail-memory.tsx`), so there is a marked
+  link to restore to; nothing restores to it.
+- **Impact:** low. A keyboard user on a phone or tablet (a hardware keyboard, or switch access)
+  starts again from the top of the page after a switch, as before #851. One who presses Tab while
+  the loading state is up lands on the remembered row's first pill, and loses that focus to `<body>`
+  too when the page lands and replaces the row.
+- **Proposed fix:** track focus in the switcher's `<nav>` (found by `ATHLETE_SWITCHER_LABEL`) as the
+  rail's is tracked, and restore to its `aria-current` pill when the remembered or landed row mounts.
+- **Severity:** low.
+
+### The athlete page's loading state says "Loading…" to no one (added 2026-11-30, found while drawing the switcher row from memory)
+
+- **What & why it's debt:** `apps/web/app/p/[profileId]/loading.tsx` renders an `sr-only`
+  "Loading…" that mounts with its text already in it. A live region announces a change to content
+  that is already in the page, so a node that arrives with its text is never read, and this one is
+  not a live region at all. In place since the file was added (#380); nothing in this change made it
+  worse.
+- **Impact:** low. A screen-reader user who opens an athlete hears nothing until the page lands,
+  so a slow switch is silent.
+- **Proposed fix:** one announcer that lives in the shell, outside every Suspense boundary, and
+  sets its text when a fallback mounts, so a change is what reaches the screen reader.
+- **Severity:** low.
+
+### The athlete page's loading skeleton is the day page's shape on Rename and Routine (added 2026-11-30)
+
+- **What & why it's debt:** `apps/web/app/p/[profileId]/loading.tsx` is the nearest `loading.tsx`
+  for `/edit` and `/routine` too, which have no `loading.tsx` of their own, so opening either draws
+  the day page's header (back link, name, switcher row, the day nav's two rows) and its sections. The
+  real pages have a back link and a heading, then their form. In place since the file was added
+  (#380); found while drawing the switcher row from memory, which is gated to the day page's path for
+  this reason.
+- **Impact:** low. On a phone, the content moves up by about three rows when Rename or Routine
+  replaces the skeleton.
+- **Proposed fix:** a `loading.tsx` in each of `edit/` and `routine/` that mirrors its own page's
+  header, as `[profileId]/loading.tsx` mirrors the day page's.
+- **Severity:** low.
+
 ### A screen reader can hear "Couldn't save. Try again." for a tap the row then recasts as unconfirmed (added 2026-11-30, PERF-3 PR 3 review)
 
 - **What & why it's debt:** a tap that lands after a refused ✓'s answer but before its render is
@@ -251,7 +294,15 @@ client is already executing a query is deprecated and will be removed in pg@9.0`
   wrapper shape appears.
 - **Severity:** low.
 
-### The e2e suite spends about 22 of its household's 25 athlete slots per run, leaving about 3 for retries (added 2026-11-20, from lane C)
+### The e2e suite spends about 22 of its household's 25 athlete slots per run, leaving about 3 for retries (added 2026-11-20, from lane C) — ✅ CLOSED 2026-11-30
+
+> **Closed (the maintainer's option B, 2026-11-26; plan
+> [td-e2e-athlete-slots.md](./plans/td-e2e-athlete-slots.md)).** While the test session bypass is
+> armed, the household athlete cap is `E2E_HOUSEHOLD_ATHLETES` (100), chosen in
+> `lib/dal/session.ts` and passed to `createProfile` by `createAthlete`. Production's cap is
+> unchanged. ⚠️ Three zod bounds in `packages/shared/src/program/` still assume 25 un-archived
+> athletes on one program, and `HOUSEHOLD_FULL` says 25 under the bypass; both are recorded in the
+> plan's Risks. The text below is the original record.
 
 - **What & why it's debt:** the e2e database is fresh per run and seeds one household, capped at
   `MAX_HOUSEHOLD_ATHLETES` (25). Specs that add an athlete (`athletes.spec.ts`,
@@ -281,18 +332,42 @@ client is already executing a query is deprecated and will be removed in pg@9.0`
   memory, keeping `currentPrograms`' order rule unchanged (the Programs list shares the read).
 - **Severity:** low.
 
-### The day page's loading skeleton keeps a switcher row a one-athlete household never shows (added 2026-11-17, FAM-1 12c)
+### The rail's focus restore is unverified with iOS VoiceOver on a tablet (added 2026-11-30, from #851)
 
-- **What & why it's debt:** `apps/web/app/p/[profileId]/loading.tsx` reserves the athlete
-  switcher's 44px row below `lg`, but `AthleteSwitcher` renders nothing when the household has no
-  other athlete (`apps/web/components/day/athlete-switcher.tsx`). A Suspense fallback has no data, so
-  it cannot know the count; 12c chose to reserve the row for the common case, a household of several.
-- **Impact:** in a one-athlete household, on a phone or tablet, the content below the header moves
-  up by one row when the page replaces the skeleton. This is a layout shift on that path only. Nothing
-  has measured it against the CLS budget.
-- **The fix:** keep a row of that height in the real header too, for example the athlete's name as
-  static text when there is no one to switch to, so the skeleton and the page agree. Alternatively,
-  have the fallback read the household's athlete count from a value it can see without the DAL.
+- **What & why it's debt:** after a switch between athletes from the nav rail, the rail returns focus
+  to the clicked link, but only if focus was in the rail and no pointer was pressed since
+  (`components/layout/nav-rail-memory.tsx`). VoiceOver's double-tap on iOS sends touch and pointer
+  events, and Safari does not focus a link on a tap, so on a tablet wide enough to show the rail
+  (`lg`) the restore may never run. Nothing in CI can see it: jsdom has no VoiceOver and Playwright's
+  WebKit is not installed.
+- **Impact:** low. A VoiceOver user's focus lands where Safari puts it after a navigation, as before
+  #851; nothing is lost.
+- **To settle it:** on an iPad in landscape, VoiceOver on, double-tap another athlete in the rail and
+  note where focus lands. If on `<body>`, consider not expiring the flag on a `pointerdown` whose
+  `pointerType` is `touch` when the target is in the rail.
+- **Severity:** low.
+
+### The day page's loading skeleton still guesses the switcher row when the tab remembers no usable athletes (added 2026-11-17, FAM-1 12c; narrowed 2026-11-30)
+
+- **What & why it's debt:** since 2026-11-30 `apps/web/app/p/[profileId]/loading.tsx` draws the
+  athlete switcher row below `lg` from the nav rail's tab memory
+  (`apps/web/components/layout/nav-rail-memory.tsx`): the same pills the page renders, or no row for
+  a household of one. It falls back to the old 44px bar wherever the memory does not hold the
+  athlete being opened: a hard load (empty memory), an archived athlete's day, an athlete just added
+  on another device, and an athlete just restored in this tab (`app/p/new/add-athlete-form.tsx`
+  opens them with `router.replace`). 44px stays the default: one row, the common case. Memory that
+  does hold that athlete is trusted even when it is stale elsewhere: another athlete added, archived
+  or renamed on another phone draws the row as this tab last saw it, so the row can be wrong on
+  landing. The `<h1>` bar is a guess too: `h-9`, one line, so a name that wraps to two lines on a
+  phone still moves the page on landing.
+- **Impact:** low. On those paths only, the content below the header moves when the page replaces
+  the skeleton: up 52px for a household of one, down where the pills wrap to two rows. Stale memory
+  can be worse than the old bar: from four athletes to three, where the pills stop wrapping, the
+  page moves up 52px where the 44px bar happened to match. Nothing has measured it against the CLS
+  budget.
+- **The fix:** none planned for the memory-less paths, which are rare and are a first paint or a
+  return from an archived athlete. For the `<h1>`, the name is in the memory too, and could size the
+  bar the same way.
 - **Severity:** low. Maintainer, 2026-11-17: "Add to tech-debt".
 
 ### Two shell-wrapper walks (added 2026-11-17, DX-18 1b; narrowed 2026-11-21)
@@ -401,7 +476,14 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
   or delete the script and say the inline check is the gate. One PR either way.
 - **Severity:** low.
 
-### The preview database can skip a migration main later merges (found 2026-11-16, #428 review)
+### The preview database can skip a migration main later merges (found 2026-11-16, #428 review) — ✅ CLOSED 2026-11-30
+
+> **Closed by the documented fix** (the entry's own "Fix"): `migrate-preview.yml`'s comment and
+> [runbooks.md](./runbooks.md) → OPS-1 now say a preview refreshed from a branch is reset from `main`
+> afterwards ("Standing: reset the preview database"), and why; the runbook no longer suggests
+> dispatching the preview workflow from a branch, which the workflow's comment already forbade. The
+> skip itself is how drizzle orders migrations and is not changed; a preview that was never refreshed
+> from a branch is unaffected. The text below is the original record.
 
 - **What & why it's debt:** `.github/workflows/migrate-preview.yml` documents refreshing the
   preview database from a branch by running `packages/db/scripts/migrate.ts` locally against the

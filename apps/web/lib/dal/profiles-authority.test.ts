@@ -69,9 +69,13 @@ const { state, recording, captureMessage } = await vi.hoisted(async () => {
 
 vi.mock('./db', () => ({ db: recording.db }));
 vi.mock('@sentry/nextjs', () => ({ captureMessage }));
-vi.mock('./session', () => ({
-  getCurrentUser: async () => ({ userId: state.principal }),
-}));
+vi.mock('./session', async () => {
+  const { MAX_HOUSEHOLD_ATHLETES } = await import('@mat-plan/shared');
+  return {
+    getCurrentUser: async () => ({ userId: state.principal }),
+    householdAthleteCap: () => MAX_HOUSEHOLD_ATHLETES,
+  };
+});
 
 /**
  * ⚠️ **`captureMessage` is shared with `reportScopeMiss`**, which `getProfileByPublicId` calls on

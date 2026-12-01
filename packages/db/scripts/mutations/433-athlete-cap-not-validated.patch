@@ -1,0 +1,14 @@
+diff --git a/packages/db/src/writers/profile.ts b/packages/db/src/writers/profile.ts
+index 4edfc006..5e34866d 100644
+--- a/packages/db/src/writers/profile.ts
++++ b/packages/db/src/writers/profile.ts
+@@ -446,9 +446,6 @@ export async function createProfile(
+   input: Parameters<typeof addProfile>[2],
+   { athleteCap = MAX_HOUSEHOLD_ATHLETES }: { athleteCap?: number } = {},
+ ): Promise<CreateProfileResult> {
+-  if (!Number.isSafeInteger(athleteCap) || athleteCap < 1) {
+-    throw new Error(`createProfile: athleteCap must be a whole number of at least 1`);
+-  }
+   return exec.transaction(async (tx) => lockedCreate(tx, scope, input, athleteCap));
+ }
+ 

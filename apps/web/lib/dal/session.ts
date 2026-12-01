@@ -7,12 +7,15 @@ import { redirect, unstable_rethrow } from 'next/navigation';
 
 import * as Sentry from '@sentry/nextjs';
 
+import { MAX_HOUSEHOLD_ATHLETES } from '@mat-plan/shared';
+
 import { clerkIsConfigured } from '@/lib/clerk';
 import { sessionBypassUserId } from '@/lib/env';
-import { SIGN_IN_PATH } from '@/lib/constants';
+import { E2E_HOUSEHOLD_ATHLETES, SIGN_IN_PATH } from '@/lib/constants';
 
 /**
- * THE principal for this request, and the two refusals built on it (AUTH-1 1c-1).
+ * THE principal for this request, and the two refusals built on it (AUTH-1 1c-1); plus
+ * `householdAthleteCap()`, the one other thing the test session bypass decides (below).
  *
  * Landed dark and alone in `1c-1`, so the fail-closed contract below could be reviewed and tested on
  * its own rather than inside the diff that moved the boundary. **Live since `1c-3b`**, which switched
@@ -64,6 +67,20 @@ import { SIGN_IN_PATH } from '@/lib/constants';
  * cross-request cache either: AGENTS.md forbids caching per-user data across users, and
  * `app/tenancy-is-not-cached.test.ts` is the standing guard on that.
  */
+/**
+ * The household athlete cap for this process: `MAX_HOUSEHOLD_ATHLETES`, or `E2E_HOUSEHOLD_ATHLETES`
+ * while the test session bypass is armed, so the e2e household has room for retries (plan
+ * `docs/plans/td-e2e-athlete-slots.md`).
+ *
+ * 🔴 **Here because the bypass predicate may be named in this module alone**
+ * (`test/bypass-is-contained.test.ts`). The bypass arms only against a local database (`lib/env.ts`'s
+ * boot refusal), so the raised cap cannot reach a real deployment by this path. Its one caller is
+ * `createAthlete`, pinned by the same test, which also fails a literal cap at that call.
+ */
+export function householdAthleteCap(): number {
+  return sessionBypassUserId() ? E2E_HOUSEHOLD_ATHLETES : MAX_HOUSEHOLD_ATHLETES;
+}
+
 /** Module-level: the capture below fires once per process, not once per probe. */
 let authUnavailableReported = false;
 

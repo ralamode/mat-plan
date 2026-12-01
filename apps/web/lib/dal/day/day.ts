@@ -62,12 +62,21 @@ export async function getDayPlan(args: {
     return null;
   const scope = await getHouseholdScope();
   if (!scope) return null;
-  // C32: the library a day item's coach label is read from, by slug: the library in effect, the one
-  // the picker and `newItem` read (`catalog-library.ts`), so the three cannot disagree after K29.
-  const plan = await resolveDayPlan(db, { scope, ...args, catalog: CATALOG_LIBRARY });
+  // The day and the athlete list read together (PERF-3 PR 4): the list needs only the scope. Both are
+  // awaited by the one `Promise.all`, so neither is left to reject unobserved. For an athlete the
+  // resolver does not find, the list is read and discarded (the household's own live athletes, which
+  // this caller may already see on the picker), and the answer is still `null`.
+  const [plan, athletes] = await Promise.all([
+    // C32: the library a day item's coach label is read from, by slug: the library in effect, the
+    // one the picker and `newItem` read (`catalog-library.ts`), so the three cannot disagree after K29.
+    resolveDayPlan(db, { scope, ...args, catalog: CATALOG_LIBRARY }),
+    listProfiles(),
+  ]);
   if (!plan) return null;
-  const athletes = (await listProfiles()).map((a) => ({ profilePublicId: a.id, name: a.name }));
-  return { ...plan, athletes };
+  return {
+    ...plan,
+    athletes: athletes.map((a) => ({ profilePublicId: a.id, name: a.name })),
+  };
 }
 
 /**

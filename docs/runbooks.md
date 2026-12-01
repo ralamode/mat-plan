@@ -927,8 +927,13 @@ or after creating the `PROD_DATABASE_URL_UNPOOLED` secret). Since `migrate.yml` 
 → Run. Since OPS-1 the job is guarded with `if: github.ref == 'refs/heads/main'`, so a dispatch from
 any other branch is a no-op rather than applying that branch's unmerged migrations to production —
 the instruction to pick `main` is now enforced, not just written down. To refresh the **preview**
-database from a branch, run `db:migrate` locally against the preview string (OPS-1 step 3), or
-dispatch **"Migrate + seed (preview database)"**, which holds no production credential. Check the "Apply migrations + idempotent seed" step is green (since `OPS-2` PR 1 a missing
+database from a branch, run `db:migrate` locally against the preview string (OPS-1 step 3), and
+**reset it from `main` once you are done** ("Standing: reset the preview database"): drizzle applies
+a migration only when its journal `when` is newer than the newest one the database records, so a
+migration from `main` with an older `when` that merges later is otherwise skipped on the preview with
+no error, and a branch migration regenerated before it merges applies a second time. Dispatch
+**"Migrate + seed (preview database)"** only from `main` (it holds no production credential, and a
+dispatch from a branch has the same skip problem). Check the "Apply migrations + idempotent seed" step is green (since `OPS-2` PR 1 a missing
 `PROD_DATABASE_URL_UNPOOLED` fails it rather than skipping) and printed `✓ seed complete (reference
 data only)`. ⚠️ **Never "Re-run jobs" on an old run**, and hand-run a seed only from a freshly fetched
 `origin/main`: older seed code wrote households and athletes.

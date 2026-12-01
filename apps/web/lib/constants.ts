@@ -1173,6 +1173,19 @@ export const NO_ATHLETE_ADD = 'Couldn’t add this athlete.';
 export const HOUSEHOLD_FULL = `A household can hold ${MAX_HOUSEHOLD_ATHLETES} athletes. Write to us if you need more.`;
 
 /**
+ * The household athlete cap **while the test session bypass is armed**, in place of
+ * `MAX_HOUSEHOLD_ATHLETES` (tech debt: "The e2e suite spends about 22 of its household's 25 athlete
+ * slots"; plan `docs/plans/td-e2e-athlete-slots.md`). Chosen ONLY by `householdAthleteCap()` in
+ * `lib/dal/session.ts`, and pinned there by `test/bypass-is-contained.test.ts`.
+ *
+ * Why 100: 4 seeded athletes plus about 22 added per run, doubled for one retry of every spec, is
+ * about 48; 100 leaves room for specs not yet written. ⚠️ `HOUSEHOLD_FULL` above still says 25, and
+ * three zod bounds in `packages/shared/src/program/` assume 25 un-archived athletes on one program;
+ * the plan's Risks list both.
+ */
+export const E2E_HOUSEHOLD_ATHLETES = 100;
+
+/**
  * The athlete form's copy (PROF-1 a-r; a-1's add form reuses it).
  *
  * `legend`/`heading` are deliberately absent: the edit screen's `<h1>` already names the athlete
@@ -1444,6 +1457,14 @@ export const ANNOUNCE_AFTER_FOCUS_MS = 60;
  * there would ship all of it (37 KB that cannot be tree-shaken by key) to every shell route.
  */
 export const PROGRAMS_LABEL = 'Programs';
+
+/**
+ * The day page's athlete switcher, its `<nav>`'s accessible name (`PROGRAM_COPY.switcher` reuses
+ * it). Here for the same reason as {@link PROGRAMS_LABEL}: the switcher is also drawn in the browser
+ * from the rail's memory during a switch (`RememberedSwitcher`), and `day-copy.ts` would bring
+ * `BUILDER_COPY`, `lib/date` and the plural helpers with it.
+ */
+export const ATHLETE_SWITCHER_LABEL = 'Switch athlete';
 
 /**
  * The app shell's nav rail (`UI-5`).

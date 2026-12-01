@@ -26,7 +26,14 @@ vi.mock('./db', () => ({ db: recording.db }));
 // Clerk stack (`@clerk/nextjs`, `@/lib/clerk`, `@/lib/env`): `getCurrentUser`'s own contract is
 // covered by `session.test.ts`, and this suite is not testing auth.
 const FIXTURE_PRINCIPAL = 'user_recordingDbFixturePrincipal';
-vi.mock('./session', () => ({ getCurrentUser: async () => ({ userId: FIXTURE_PRINCIPAL }) }));
+vi.mock('./session', async () => {
+  const { MAX_HOUSEHOLD_ATHLETES } = await import('@mat-plan/shared');
+  return {
+    getCurrentUser: async () => ({ userId: FIXTURE_PRINCIPAL }),
+    // Production's cap: this suite drives the real writer, so it proves the default path.
+    householdAthleteCap: () => MAX_HOUSEHOLD_ATHLETES,
+  };
+});
 
 import { LOCK_TIMEOUT } from '@mat-plan/db';
 import { PROFILE_KIND } from '@mat-plan/shared';

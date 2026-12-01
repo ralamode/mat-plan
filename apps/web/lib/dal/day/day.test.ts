@@ -40,6 +40,7 @@ import { amendRow, logRow, resolveDayPlan, retickRow, untickRow } from '@mat-pla
 import { getActivityTypeIdByKey } from '../catalog';
 import { db } from '../db';
 import { getHouseholdScope } from '../household';
+import { listProfiles } from '../profiles';
 import { DbWriteError } from '../quiet-db-errors';
 import { amendDayRow, getDayPlan, logDayRow, retickDayRow, untickDayRow } from './day';
 import { reportRowMiss } from './report-miss';
@@ -150,6 +151,19 @@ describe('getDayPlan (FAM-1 12b)', () => {
       await getDayPlan({ profilePublicId: PROFILE_ID, day: YESTERDAY, today: 'tomorrow' }),
     ).toBeNull();
     expect(resolveDayPlan).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the athlete list while the resolver is still answering (PERF-3 PR 4)', async () => {
+    let answer!: (plan: typeof RESOLVED) => void;
+    vi.mocked(resolveDayPlan).mockReturnValueOnce(
+      new Promise((resolve) => (answer = resolve)) as never,
+    );
+    const plan = getDayPlan({ profilePublicId: PROFILE_ID, day: YESTERDAY, today: TODAY });
+    await vi.waitFor(() => expect(resolveDayPlan).toHaveBeenCalled());
+    // Asked for before the day has answered: the two reads overlap, not one after the other.
+    expect(listProfiles).toHaveBeenCalledTimes(1);
+    answer(RESOLVED);
+    expect((await plan)?.athletes).toHaveLength(ATHLETES.length);
   });
 });
 
