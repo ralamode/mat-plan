@@ -22,9 +22,11 @@ The principle is [Fast is a feature](./principles.md#5--fast-is-a-feature); this
      a commit message.
    - **A network is a kind and a setting:** wifi or cellular, home or the gym. Never a network's
      name, an address or a place more exact than that.
-   - **Measurements are taken on a test household,** on the preview deployment or on production,
-     never on an invited family's household. The entries below predate this rule: they were taken on
-     the maintainer's own household, and hold no id.
+   - **Measurements are taken in a test household or in the maintainer's own household,** on the
+     preview deployment or on production, and never in an invited family's. Which household it was
+     does not matter to this rule. What is written down does: timings, the device, the network and
+     the method, and never an id, a name or a URL that carries one. _(maintainer, 2026-12-01; the
+     first wording allowed a test household only.)_
    - **A screen recording or a raw trace stays private.** It is never committed here and never
      attached to a PR. Only the numbers in the table are.
    - **Anything that sends measurements to a third party waits for its privacy review.** Real-user
@@ -36,8 +38,10 @@ The principle is [Fast is a feature](./principles.md#5--fast-is-a-feature); this
      goes to the maintainer.
 4. **A phone is what counts.** A desktop or lab number shows where the time goes. It does not show
    what a person on a gym floor waits for, so it is context and never the standing.
-5. **Production is measured only with the maintainer's go.** A measured ✓ is a real write, on the
-   test household, and the row is left as it was found.
+5. **Production is measured only with the maintainer's go.** A measured ✓ is a real write, in
+   whichever of those two households. In the maintainer's own, time the logging that was going to
+   happen anyway, or an entry made for the purpose and removed after. Never un-tick, change or
+   re-enter a real past set to collect a timing.
 6. **A new entry goes at the top of § Measurements,** in the PR that took it. Measurements are few
    (a release, a `PERF-*` step, the maintainer's own re-measure), so one file holds them. If lanes
    start adding them in every PR, they move to one file each, as the changelog did.
@@ -129,9 +133,8 @@ for one.
 1. **The gym re-measure** (`PERF-3`): the reference setup, at the gym, on production, with the
    maintainer's go. The ✓, shown and saved, and opening the day page. It is the first entry that can
    meet rule 2, and it decides whether the ✓'s saved budget stands or tightens, or opens a new
-   `PERF` row. ⚠️ Rule 3 asks for a test household, and the roadmap records no test athletes in the
-   live app since the fresh start (2026-11-26). Making one there is the maintainer's call, and comes
-   first.
+   `PERF` row. It can be taken in the maintainer's own household. A test household on production
+   is asked of `OPS-3`'s checklist, and no measurement waits for it.
 2. **Core Web Vitals from the field:** `PERF-1` (a), after its privacy review (rule 3).
 3. **Move day and Change days:** first measured in the G1 spec's invite week (chunk 6), once their
    writers are live. Proposed here; the spec does not ask for it.
