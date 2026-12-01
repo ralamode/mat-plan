@@ -9,7 +9,7 @@ covered the shared focus class, the `Button` base and the ringed card links.
 One rule in `apps/web/app/globals.css` now gives every `:focus-visible` a 3px outline in the theme's
 `Highlight` colour, under forced colours only. It is unlayered, so it outranks Tailwind's
 `outline-none`, and it changes nothing outside forced colours. A control whose input is `sr-only`
-(the theme toggle on `/settings`) clips that outline away with the input, so the rule also outlines
+(the theme toggle on the profile picker, `/p`) clips that outline away with the input, so the rule also outlines
 the element holding a focused `sr-only` child: the toggle's label.
 
 Its offset comes from `--forced-focus-offset`, a registered, non-inheriting variable (default 2px).

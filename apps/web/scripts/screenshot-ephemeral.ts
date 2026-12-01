@@ -966,7 +966,7 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
       if (!el.matches(':focus-visible')) throw new Error('the Weight field is not focus-visible');
     });
   },
-  // The same on /settings: the theme toggle's radio is `sr-only`, so its LABEL draws the outline.
+  // The same on the profile picker (/p): the theme toggle's radio is `sr-only`, so its LABEL draws the outline.
   'forced-colors-theme-focus': async (page) => {
     await page.emulateMedia({ forcedColors: 'active' });
     await page.keyboard.press('Tab');

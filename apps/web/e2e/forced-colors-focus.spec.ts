@@ -3,9 +3,9 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PROGRAMS_PATH } from '../components/program-builder/routes';
 import {
   ADD_ATHLETE_PATH,
+  APP_HOME_PATH,
   ATHLETE_FORM_COPY,
   NAV_RAIL_COPY,
-  SETTINGS_PATH,
   THEME_COPY,
 } from '../lib/constants';
 
@@ -79,8 +79,9 @@ test.describe('forced colours', () => {
       .first();
     expect(await focusOf(page, railRow)).toEqual({ ...OUTLINED, offset: '-3px' });
 
-    // The theme toggle's radio is `sr-only`, clipped with its own outline: the label draws it.
-    await page.goto(SETTINGS_PATH, { waitUntil: 'networkidle' });
+    // The theme toggle (on the profile picker) has an `sr-only` radio, clipped with its own
+    // outline: the label draws it.
+    await page.goto(APP_HOME_PATH, { waitUntil: 'networkidle' });
     const light = page.getByRole('radio', { name: THEME_COPY.option('light'), exact: true });
     expect(await focusOf(page, light, 'label')).toEqual({ ...OUTLINED, offset: '2px' });
   });
@@ -96,7 +97,7 @@ test('outside forced colours the rule changes nothing: the ring-only controls ke
   expect((await focusOf(page, name)).style).toBe('none');
   const add = page.getByRole('button', { name: ATHLETE_FORM_COPY.add, exact: true });
   expect((await focusOf(page, add)).style).toBe('none');
-  await page.goto(SETTINGS_PATH, { waitUntil: 'networkidle' });
+  await page.goto(APP_HOME_PATH, { waitUntil: 'networkidle' });
   const light = page.getByRole('radio', { name: THEME_COPY.option('light'), exact: true });
   expect((await focusOf(page, light, 'label')).style).toBe('none');
 });
