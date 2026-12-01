@@ -75,6 +75,11 @@ from the lockfile.
    yet". The second case above is why. An unverified primary can sit beside a verified secondary
    address, and matching on "any verified address" would admit an email the adult has not proved
    is theirs as their primary.
+   **Where the read sits relative to the transaction.** A Clerk call cannot run inside a database
+   transaction, so the DAL reads the verified primary email first, then opens setup's transaction
+   and applies the one shared eligibility predicate (a create admission for that email: unused,
+   unexpired, `household_id IS NULL`; and no membership) inside it. The screen resolver applies the
+   same predicate, so a join admission never reaches setup (spec § Delta 4).
 2. **The cost rule: read Clerk only when a signed-in adult has no membership.** Each read is one
    Backend API call. Most requests come from members, and the resolver answers those from
    `household_members` without calling Clerk. So the read happens on the setup and not-linked
@@ -163,10 +168,11 @@ because migration (a) waits on it and (c) comes three letters later.
 
 ### O-2 · O4's inventory test
 
-| Path                                        | Change                                                        | What & why                                                                                                                                                                                                                              |
-| ------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/db/src/privacy-inventory.test.ts` | NEW                                                           | The test. It sits beside `schema.ts`, not inside `erasure/` (the contract owner's directory), and imports `HOUSEHOLD_GRAPH` relatively. `apps/web`'s Vitest already runs `packages/*/src/**/*.test.ts` (`apps/web/vitest.config.ts:24`) |
-| `docs/privacy/data-inventory.md`            | EDIT, only if the first run finds a personal column §1a omits | Lists it in §1a. `docs/privacy/` belongs to no lane, so this edit goes to the sequencing thread first (§ Open questions, Q2). A column that is not personal goes in the test's list instead                                             |
+| Path                                        | Change | What & why                                                                                                                                                                                                                              |
+| ------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/db/src/privacy-inventory.test.ts` | NEW    | The test. It sits beside `schema.ts`, not inside `erasure/` (the contract owner's directory), and imports `HOUSEHOLD_GRAPH` relatively. `apps/web`'s Vitest already runs `packages/*/src/**/*.test.ts` (`apps/web/vitest.config.ts:24`) |
+
+**O-2 never edits `docs/privacy/data-inventory.md`** (the contract owner's and the migration queue's; Q2). If the first run finds a personal column §1a omits, lane O raises it with the board, the contract owner lands a one-line inventory fix PR first (a pre-existing privacy defect, never a ride-along), and O-2 then merges green. **The test never merges with a `NON_PERSONAL` entry hiding a personal column.** O4's lines with no column (the signed form as a processor, an invitee's email at Clerk, the waitlist's retention) ride with migration (d), as the slicing says.
 
 **The test's shape:**
 
@@ -217,7 +223,7 @@ and what is not, and a ledger line where something is erased.
 | **A family withdraws consent** (Fable)        | Verifies the requester through the invitation channel (Precondition 1 of "Delete a household", reused by link). Then: the household is erased by that runbook; the signed form is deleted from Google Drive; any unused admission and pending Clerk invitation for that email are removed; the waitlist entry, if any, is removed. The ledger line. What is not erased and why: backups inside Neon's restore window, and Sentry events, which carry no email or id. It cites `data-inventory.md` §5 and §8 for both |
 | **A movement is withdrawn**                   | A library movement that has to go: the `CAT-3` route (hidden, never deleted) and what a household's logged rows keep (their stored name). Links to "Remove one program, workout or typed item on request" for a household's own movement                                                                                                                                                                                                                                                                             |
 | **Waitlist retention**                        | One stated sentence: what Clerk's waitlist holds, for how long, and when the maintainer clears it. It is checked against `notice.md` and `data-inventory.md` §7 and §8; if they disagree, the sequencing thread hears about it before this lands                                                                                                                                                                                                                                                                     |
-| **The feedback link**                         | Where it is shown (settings, O-6) and what it is: a `mailto:` to the project address `notice.md` already publishes, never the public repo's issues. The address itself stays in `notice.md`, which this links to                                                                                                                                                                                                                                                                                                     |
+| **The feedback route**                        | What a tester does to report something: **reply to the invitation email**, which reaches the maintainer with no address in the repo. Never the public repo's issues. No `mailto:` and no address in any tracked file (PRIV-1 kept the contact route prose; Q6). If the maintainer chooses a role address instead, this line changes then                                                                                                                                                                             |
 
 **Walked once:** each runbook is walked against the **preview** database, never production, and the
 PR body records each walk: the commands run and what each printed, with no personal data. Consent
@@ -242,9 +248,10 @@ That stops at Precondition 2 by design, and the walk records that it stopped the
 
 | Path                              | Change | What & why                                                                                                                                                                                                                                                                                                                                                                                                      |
 | --------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `docs/beta/tester-guide.md`       | NEW    | For the invited adult: what the app is for, how sign-in works (the invited Google address), what setup asks and why, how to add an athlete, how to log a day, what to do when something looks wrong (the feedback link), what is held about them (a link to `notice.md`), and how to leave (consent withdrawal, by email). Plain words, no repo jargon, no internal ids                                         |
+| `docs/beta/tester-guide.md`       | NEW    | For the invited adult: what the app is for, how sign-in works (the invited Google address), what setup asks and why, how to add an athlete, how to log a day, what to do when something looks wrong (reply to the invitation email), what is held about them (a link to `notice.md`), and how to leave (consent withdrawal, by email). Plain words, no repo jargon, no internal ids                             |
+| `docs/beta/README.md`             | NEW    | One paragraph: this directory holds the beta programme's operator and tester material only, and it retires or moves at the Pilot. Nothing else grows here (Q3)                                                                                                                                                                                                                                                  |
 | `docs/beta/incident-procedure.md` | NEW    | One page. What counts as an incident: wrong data shown to the wrong household, data that should not exist, an outage, a leaked secret. For each, the first three steps and the runbook that follows. Who is told, and within how long. What is written down afterwards: the ledger line, and a `lessons.md` entry when one is owed. It links `SECURITY.md` for anything security-shaped instead of restating it |
-| `AGENTS.md`                       | EDIT   | One word in "File organization": `docs/` lists `beta/`. Placement is Q3 below                                                                                                                                                                                                                                                                                                                                   |
+| `AGENTS.md`                       | EDIT   | One word in "File organization": `docs/` lists `beta/` (approved, Q3)                                                                                                                                                                                                                                                                                                                                           |
 
 ### O-6 · the setup and "not linked yet" screens (preview route only)
 
@@ -260,7 +267,7 @@ integration PR navigates to on success. Lane O does not build a second athlete f
 | `apps/web/components/onboarding/no-household-state.tsx`                                             | EDIT, docblock only | It is already the "not linked yet" screen (`NO_HOUSEHOLD_COPY`, cause-free on purpose). The docblock gains the sixth cause, the join admission (RG48), and says why the copy already holds for it                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `apps/web/components/onboarding/no-household-state.test.tsx`                                        | EDIT                | **RG48, pinned:** the rendered text contains none of `not invited`, `no invitation`, `nobody` or `haven't been invited`, and the component takes no props, so it cannot be handed a household's name                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `apps/web/components/onboarding/onboarding-copy.ts` or wherever chunk 0 PR 9 puts `ONBOARDING_COPY` | EDIT                | The setup strings, keyed (below). PR 9's guard holds new files, so these strings are keyed from the start                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `apps/web/app/settings/page.tsx`                                                                    | EDIT                | The feedback link (O5): one `<a href="mailto:…">` row in the household section. The address comes from one constant: the one `notice.md`'s contact line uses, if the app already has it, or a new `FEEDBACK_ADDRESS` in `lib/constants.ts`. That is a shared file, so the one line goes past the sequencing thread first                                                                                                                                                                                                                                                                                                                             |
+| `apps/web/app/settings/page.tsx`                                                                    | EDIT                | **On hold (Q6).** One line of text in the household section telling a tester how to send feedback. Its wording waits for the maintainer's answer on the address; the default is "reply to your invitation email", with no address and no `mailto:`                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 **Results, by K13's table** (`setup-shapes.ts`, chunk 0 PR 3):
 
@@ -271,7 +278,8 @@ integration PR navigates to on success. Lane O does not build a second athlete f
 | `{ ok: false, reason: 'not_linked' }` | Replaces the form with `<NoHouseholdState />` under the not-linked heading. The internal reason never reaches the client (`SETUP_PUBLIC_REFUSALS`) |
 | `{ ok: false, reason: 'invalid' }`    | An inline error on the name field, linked by `aria-describedby`, with focus moved to the field                                                     |
 | `{ ok: false, reason: 'retry' }`      | A callout, "That didn't go through. Try again.", with the name kept and the same `clientId`                                                        |
-| `{ ok: false, reason: 'not_found' }`  | Handled as `not_linked`. Q4 asks whether setup can ever answer it                                                                                  |
+
+`not_found` is not handled: setup takes no resource id from the client, so it can never answer it, and the word leaves `SETUP_PUBLIC_REFUSALS` (Q4; the contract owner's edit to `setup-shapes.ts`, not lane O's).
 
 **Copy (`ONBOARDING_COPY.setup`), a first draft for the UX panel:**
 
@@ -286,15 +294,16 @@ integration PR navigates to on success. Lane O does not build a second athlete f
 - submit: _"Create household"_
 
 **Where each screen is mounted until its Gate B:** the fixture preview route only (spec § Lanes:
-two gates). `preview-registry.ts` gains `setup` and `starter` entries, but that file is the
-contract owner's (Q1).
+two gates). Lane O builds the screen files in its own directories and asks the board for the
+`setup` and `starter` entries in `preview-registry.ts`, which chunk 0 PR 10 registers. Lane O never
+edits that file (Q1).
 
 ### O-7 · lane O's e2e over the live screen
 
-| Path                                                                 | Change | What & why                                                                                                                                                                                                                                                 |
-| -------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web/e2e/onboarding.spec.ts`                                    | NEW    | Lane O's own e2e file (spec § Delta 3: the lane that proves a live screen owns the file). It covers the two flows below. Fixture ordinals come from 22000–22999 and test athletes from `a40`–`a49`                                                         |
-| `apps/web/e2e/onboarding.ts` (helper), if the fixture seam needs one | NEW    | Seeds an admission through whatever seam chunk 2w's correction exposes for tests. It never calls Clerk: the e2e runs with the session bypass and no Clerk keys, so the verified email comes from the bypass's fake. That seam is the contract owner's (Q5) |
+| Path                                                                 | Change | What & why                                                                                                                                                                                                                                                                                                                                                                         |
+| -------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/e2e/onboarding.spec.ts`                                    | NEW    | Lane O's own e2e file (spec § Delta 3: the lane that proves a live screen owns the file). It covers the two flows below. Fixture ordinals come from 22000–22999 and test athletes from `a40`–`a49`                                                                                                                                                                                 |
+| `apps/web/e2e/onboarding.ts` (helper), if the fixture seam needs one | NEW    | Seeds an admission through whatever seam chunk 2w's correction exposes for tests. It never calls Clerk: the e2e runs with the session bypass and no Clerk keys, so the verified email comes from the bypass's fake. That seam is the contract owner's, beside the admit correction, test-only, with Clerk faked as in RG49 and RG50. The spec calls it; it does not define it (Q5) |
 
 **Two flows:**
 
@@ -341,15 +350,15 @@ not here.
 
 ## Risks / rollback
 
-| Risk                                                                      | Mitigation                                                                                                                                                     |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The live read returns something other than `verified` for a Google email  | Every non-`verified` answer refuses ("not linked yet"). The failure is a refusal, never an admission. The maintainer's live check settles it before the invite |
-| The resolver reads Clerk on every request                                 | The cost rule, stated in § The A3 probe for the contract owner's DAL. Lane O's screens never call Clerk                                                        |
-| The "not linked yet" copy says, or implies, that nobody invited the adult | The RG48 pin in O-6, plus a reviewer reading the copy against the six causes                                                                                   |
-| O4's first run finds a personal column §1a never listed                   | That is the test working. The fix is an inventory line, sent to the sequencing thread first (Q2), never an entry in the non-personal list                      |
-| O-3 merges after migration (c) opens                                      | O-3 is second in the queue, and the chart's `o5m` milestone gates (c). If O-3 slips, (c) waits; (c) never absorbs the runbook text                             |
-| The consent-withdrawal runbook misses a store                             | It is written from `data-inventory.md` §7 (processors) and §8 (retention), store by store, and the privacy lens (Fable) reads it for a missed store            |
-| A screen reaches the app before its Gate B                                | The pending-screen import guard (chunk 0 PR 10) fails the build                                                                                                |
+| Risk                                                                      | Mitigation                                                                                                                                                                             |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The live read returns something other than `verified` for a Google email  | Every non-`verified` answer refuses ("not linked yet"). The failure is a refusal, never an admission. The maintainer's live check settles it before the invite                         |
+| The resolver reads Clerk on every request                                 | The cost rule, stated in § The A3 probe for the contract owner's DAL. Lane O's screens never call Clerk                                                                                |
+| The "not linked yet" copy says, or implies, that nobody invited the adult | The RG48 pin in O-6, plus a reviewer reading the copy against the six causes                                                                                                           |
+| O4's first run finds a personal column §1a never listed                   | That is the test working. The board hears it; the contract owner lands the inventory line in its own PR first, and O-2 then merges green. Never an entry in the non-personal list (Q2) |
+| O-3 merges after migration (c) opens                                      | O-3 is second in the queue, and the chart's `o5m` milestone gates (c). If O-3 slips, (c) waits; (c) never absorbs the runbook text                                                     |
+| The consent-withdrawal runbook misses a store                             | It is written from `data-inventory.md` §7 (processors) and §8 (retention), store by store, and the privacy lens (Fable) reads it for a missed store                                    |
+| A screen reaches the app before its Gate B                                | The pending-screen import guard (chunk 0 PR 10) fails the build                                                                                                                        |
 
 **Rollback:** every lane O PR is additive and app-dark until its Gate B. Reverting one removes a
 screen from the preview route, or removes a test or a document. Nothing lane O ships writes data.
@@ -363,24 +372,23 @@ screen from the preview route, or removes a test or a document. Nothing lane O s
 - In-app consent withdrawal. That is a runbook at G1 (D18).
 - PRIV-3 2b, 3 and 3b, and the OSS-1 reference scan. They stay on lane O's list behind this queue.
 
-## Open questions (for the sequencing thread)
+## Open questions
 
-1. **Q1. Preview registry entries.** `apps/web/app/design/program/preview-registry.ts` is the
-   contract owner's. Does chunk 0 (PR 7 or 10) add the `setup` and `starter` entries with their
-   fixtures, or does lane O's O-6 add them? The second would be a one-line exception like the chart's.
-2. **Q2. Inventory edits from O-2.** If O4's first run finds a personal column §1a omits, the fix
-   is in `docs/privacy/`, which no lane owns. Proposal: O-2 adds the line, and the contract owner
-   reviews it.
-3. **Q3. Placement of the tester guide and the incident page.** Proposal: a new `docs/beta/`
-   directory, with AGENTS.md's file list updated in O-5. The alternative is two files at `docs/`'s
-   top level.
-4. **Q4. `not_found` in `SETUP_PUBLIC_REFUSALS`.** When does setup answer it? If it never can,
-   the screen's `not_linked` fallback is dead code, and the contract could drop the word.
-5. **Q5. The e2e seam for an admission.** O-7 needs a way to give the bypass session's fake email a
-   create admission in the e2e database. Whose seam is it? Proposal: the contract owner's, beside
-   the admit correction, test-only, held by `bypass-is-contained.test.ts`'s rule.
-6. **Q6. The feedback address.** Is there already one constant for the project address `notice.md`
-   publishes? If not, O-6 adds `FEEDBACK_ADDRESS` to `lib/constants.ts`, a shared file.
+None left for the sequencing thread. Its answers (2026-12-01), each applied above:
+
+1. **Q1. Preview registry:** the contract owner's file; chunk 0 PR 10 registers every pending
+   screen. Lane O asks the board for the entries and never edits it.
+2. **Q2. Inventory gaps:** the contract owner's fix PR first, then O-2 merges green. No allowlist
+   entry hides a gap. The no-column lines ride with migration (d).
+3. **Q3. `docs/beta/`:** approved, scoped to operator and tester material, with a README saying it
+   retires or moves at the Pilot.
+4. **Q4. `not_found`:** dropped from `SETUP_PUBLIC_REFUSALS` by the contract owner; the screen
+   does not handle it.
+5. **Q5. The e2e admission seam:** the contract owner's, beside the admit correction, with Clerk
+   faked.
+6. **Q6. The feedback address:** no address in any tracked file. The default is "reply to your
+   invitation email". A role address would be the maintainer's decision, asked through the
+   Orchestrator; O-6's settings line waits for it.
 
 ## Review-response log (adversarial panel)
 
