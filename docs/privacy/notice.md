@@ -1,6 +1,6 @@
 # Privacy notice — mat-plan
 
-**Last updated: 2026-11-26. This is a beta.**
+**Last updated: 2026-12-01. This is a beta.**
 
 mat-plan is a training log for young athletes. It records what a child did in a session — the
 movements, the sets and reps, the weight lifted, and their bodyweight when they weigh in. That is
@@ -16,7 +16,8 @@ says so rather than leaving you to find out.
 
 ## What we store
 
-Everything here is entered by you or by your athlete. Nothing is bought, imported or inferred.
+Everything here is entered by you or by your athlete, except the technical bits below, which the app
+records itself. Nothing is bought, imported or inferred.
 
 ### About the people in your household
 
@@ -78,7 +79,8 @@ and nothing else typed into the program builder does.
 **Technical bits**: a sign-in cookie, a cookie holding your timezone, your theme choice in the
 browser, and an identifier each device generates per logged item, per athlete added, and, in the
 program builder, per program, per workout, per copy and per exercise in a workout, so the same thing
-is not saved twice. Each is a random-looking code that also shows when it was made.
+is not saved twice. Each is a random-looking code that also shows when it was made. The database also keeps the time each
+thing was saved, last changed and hidden.
 
 **What we never ask for**: no phone number, no address, no payment details, no location, and no date
 of birth. **This app never asks you to type an email address, and no athlete's record contains one.**
@@ -306,7 +308,7 @@ readiness, the targets set for them, and which programs they were on and when ar
 from the database**. The household owner asks; or an adult athlete may ask about their own profile, in
 which case the owner is told first but **cannot cancel it**: only the adult can, because it is their
 data. The same confirmation, 7-day pause and restore point as a household deletion apply (an adult is
-confirmed on their own invitation channel, and their full copy goes to them), and "What remains
+confirmed through their own email, the same way as below, and their full copy goes to them), and "What remains
 afterwards" below applies too. What stays is the household's: the programs you built, any name typed into a program, workout or
 movement, including copies of that text kept on other athletes' logs, and every sign-in account; an
 adult athlete can ask for their own account to be deleted as well. Before anything is removed we ask
@@ -335,8 +337,8 @@ sign-in accounts are deleted too.
 
 Because this cannot be undone, both of the steps below stay in place:
 
-- **We will confirm the request through the channel your invitation came through** — not simply by
-  replying to whatever message arrives. This is to stop someone else having your family's data deleted.
+- **We will confirm the request through the address under "Asking for anything", or the email your
+  consent form came from** — not simply by replying to whatever message arrives. This is to stop someone else having your family's data deleted.
 - **There is a 7-day pause** between confirming and deleting, so you can cancel. Nothing is removed
   during that window. A restore point is cut immediately **before** the deletion and held for **7 days
   after** it — see "What remains afterwards".
@@ -458,7 +460,7 @@ limitation you should hear before you start, not at the door.
 ## Asking for anything
 
 To get a full copy of your data, delete your household, correct something, or ask a question:
-**write to matplandev@gmail.com.** If you were invited, the channel your invitation came through
+**write to matplandev@gmail.com.** If you were invited, the email your consent form came from
 works too. Please **do not**
 post a request publicly — not in a GitHub issue or anywhere else on the open internet — because it
 would put your household's details on a permanently archived, searchable page.
@@ -485,6 +487,12 @@ of movement names, and the athletes and household that are no longer an exceptio
 read and approved it)_.
 **Signed off for Beta 0 by the maintainer (the household operator), 2026-11-26**, after
 the fresh start, covering every re-review above.
+**2026-12-01:** "Technical bits" now says the database keeps the time each thing was saved, last
+changed and hidden _(the maintainer approved it)_. A request is confirmed through the address under
+"Asking for anything" or the email your consent form came from, not "the channel your invitation came
+through": invitations now come from the sign-in provider, and replies to them are not known to reach
+anyone. "Everything here is entered by you" now excepts the technical bits _(awaiting the maintainer's
+review)_.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out

@@ -10,8 +10,8 @@ only way a notice about minors' health data is worth anything.
 > 🔴 **§1a / §2 re-read 2026-12-01 for `BETA1-G1`** (lane O's O4 test): every column of the
 > household tables is now named in §1a, or is an `id` or a content-free foreign key. No column,
 > processor, reader, export or retention changed; the description caught up with what was stored.
-> One question raised, not settled here: whether the notice owes a sentence on stored save, change and
-> hide times (below the §1a table).
+> The notice's "Technical bits" then gained a sentence on stored save, change and
+> hide times (approved by the maintainer), and §9 a residual for the ids and row times a correction keeps.
 > 🔴 **§4 / §8 re-read 2026-11-30 for the nav rail's memory** ([plan](../plans/td-nav-rail-memory.md)):
 > the rail's athlete list (public id, name, kind) is now also held in the browser tab's memory, so the
 > rail can be drawn during a switch between athletes. Same audience as the rendered rail, which already
@@ -601,10 +601,7 @@ row belongs to.
 Every column is erased with its row: all twenty-one tables are in `HOUSEHOLD_GRAPH`. None of the
 newly named ones is exported except `sessions.workout_name`, an entry's and a set's `status` (which
 the strength log renders as a skipped or failed set), and an entry's activity, metric and unit in the
-check-ins file; the rest come only with the full copy on request, as the notice says. ⚠️ **The notice
-does not yet say that the database keeps when each thing was saved, last changed and hidden:** its
-"Technical bits" sentence covers only the creation time a device-made id carries. Whether it owes a
-sentence is the maintainer's decision, raised on `BETA1-G1`'s inventory PR (2026-12-01).
+check-ins file; the rest come only with the full copy on request, as the notice says. ✅ **The notice says so since 2026-12-01:** its "Technical bits" names the time each thing was saved, last changed and hidden _(the maintainer approved it)_.
 
 ### 1b. Reference data (no personal content)
 
@@ -1323,6 +1320,14 @@ program builder or a test seed; its numbers are still an instruction, not testim
    production's seed writes no profile at all (it was `onConflictDoNothing` on `public_id` before, so
    it never renamed a live row either). The fresh start's step 3 hard-deleted the seeded household
    with its profiles (2026-11-26); only its 7-day restore branch still holds them (§8).
+
+6. ⚠️ **A correction keeps the ids and save times of an athlete's erased weigh-ins.** The bodyweight
+   de-dup in `packages/db/scripts/corrections/registry.ts` (`KEEPER` and `LOSERS`, lines 292–300, #200)
+   commits three weigh-in rows' `public_id`s and their `updated_at` tokens to the microsecond: which
+   rows they were, and when each was saved. §1a has declared both personal since `BETA1-G1`
+   (2026-12-01). The rows themselves were hard-deleted at the fresh start (2026-11-26), so the values
+   point at nothing in production. They stay in the working tree, as the correction's own guard, and
+   in history (residual 1). Noted, not acted on.
 
 **Status:** `OSS-1`'s rename is **done**; the Beta 0 blocker it held is cleared.
 
