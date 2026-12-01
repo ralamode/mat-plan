@@ -15,6 +15,23 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### Modules under a `loading.tsx` are copied into a second first-load chunk (added 2026-11-30, bundle-drift attribution)
+
+- **What & why it's debt:** Turbopack gives each `loading.tsx`'s client references their own merged
+  chunk (the default `minChunkSize`, 50 KB), so a module a route's page and its loading file both reach
+  is shipped twice in that route's first load. Measured with `next build --analyze` at #857's merge:
+  the rail tree (#851, #857) is copied twice on `/p`, `/p/new`, `/p/[profileId]` (+ `/edit`,
+  `/routine`) and `/programs*`, as are the footer and link code that were already there (31.8 KB on
+  `/edit` before #851, 36.6 KB after #857).
+- **The option, for a maintainer call:** `experimental.turbopackChunking.minChunkSize` in
+  `next.config.ts`. At 5000 it measured −33.5 KB on shell routes and −7 KB on `/`, but `/edit` went
+  from 18 chunks to 28. At 20000 it measured −12.7 KB on shell routes, +0.3–0.5 KB elsewhere, and 3
+  more chunks. It is experimental and trades bytes for requests, so it wants a field measurement (LCP
+  and INP on a phone) before it is set.
+- **Severity:** low. Bytes already cached after the first visit; no correctness risk.
+- **Context:** found by the bundle-drift attribution in
+  [the zod-free client plan](./plans/td-bundle-zod-free-client.md).
+
 ### No focus indicator under forced colours, app-wide (added 2026-11-30, the day-section bands plan's UX lens)
 
 - **What & why it's debt:** the app draws focus as a box-shadow ring on an `outline-none` element:
@@ -157,16 +174,29 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ### The page's `<title>` briefly disappears after a Server Action's re-render (added 2026-11-26, from #830's e2e retry)
 
-- **What & why it's debt:** in #830's retry trace (run 45895755653), the `<title>`, a `<meta>` and a
-  `<link>` were gone from `<head>` for about 370 ms after the Change action's response, then came
-  back. No request was in flight in that gap. A screen reader or an axe scan in that window finds no
-  title; `log-bodyweight.spec.ts` failed `document-title` at its 360px scan this way. The mechanism
-  is **not verified**: where Next holds the streamed metadata while it applies an action's tree.
-  Related to "The route announcer sometimes says the athlete, not the day" below, but not the same:
-  that one is a late title on arrival, this one is the title removed after a write.
-- **Impact:** low. The title is right again within a moment; the spec waits for it before its scan.
-- **Proposed fix:** find why the action's tree drops the metadata (a Suspense boundary around it is
-  the first guess), and keep the old title until the new one arrives.
+- **What & why it's debt:** in #830's retry (run 45895755653), axe reported `document-title` at the
+  `log-bodyweight.spec.ts` scan "the logged practice row at 360px", right after a practice Change.
+  axe reads `document.title`, so the page really had no title at that moment. **Not reproduced
+  since** (investigated 2026-11-30, lane S), and the mechanism is still unknown.
+- **What is known:**
+  - **Where the title lives.** On first load the day page's title is streamed into `<body>` (Next's
+    streaming metadata). The first Server Action re-render moves it into `<head>`.
+  - **Eight local probes saw no gap.** A `MutationObserver` on the whole document saw the old title
+    leave and the new one arrive in the same commit every time. The conditions: a normal run; a slow
+    download (3 KB/s); the CPU throttled 20×; `generateMetadata` delayed 1.5 s; and an
+    **unrecognized Server Action**. That last one is what the same CI run's server logged ("Failed to
+    find Server Action"). It shows `error.tsx`, but the title stays.
+  - **Seen once in 200 CI runs** (2026-11-25 to 2026-11-30), with the same Next (16.4.6) and React
+    (19.3.1) as today.
+  - ⚠️ **The trace overstated it.** Playwright's trace snapshots never show a `<title>` that sits in
+    `<body>`. So the trace shows no title until it reaches `<head>`, about 370 to 425 ms after the
+    action, and the "gap" read from the trace was partly that artifact. The axe failure was not.
+- **What would catch the cause:** `expectNoAxeViolations` (`e2e/a11y-checks.ts`) now prints a
+  diagnostic when axe reports `document-title`: where each `<title>` sits, what `document.title`
+  reads, and the `<title>`/`<meta>`/`<link>` changes since that document's first scan. It asserts
+  nothing and swallows its own errors (`e2e/a11y-title-diagnostics.spec.ts`). **The next occurrence's
+  CI log names the cause; fix it then.**
+- **Impact:** low. The spec waits for the title before its scan.
 - **Severity:** low.
 
 ### After Clear on the Life row, the old editor stays on screen until the new form arrives (added 2026-11-26, from #830's e2e diagnosis) — ✅ CLOSED 2026-11-29

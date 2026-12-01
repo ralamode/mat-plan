@@ -14,14 +14,15 @@ import {
   compilerOptionsOf,
   importsOf,
   isReference,
+  isRuntimeEdge,
   lineOf,
   originsOf,
   REPO_DIR,
+  runtimeClosure,
   type FileImports,
   type GraphRefusal,
   type Origin,
   type ImportKind,
-  type ImportRef,
 } from './import-graph';
 
 /**
@@ -399,9 +400,6 @@ function packageViolations(file: string, text?: string): string[] {
   return out;
 }
 
-/** An edge that exists at run time: not `import type`, `export type … from` or `typeof import`. */
-const isRuntimeEdge = (i: ImportRef) => !i.typeOnly && i.kind !== 'type';
-
 /**
  * 🔴 **The backstop to the origin walk: who inside `packages/db/src` imports restricted code.** The
  * walk (`originsOf`) traces the forms it knows; a file can still hand a writer on through one it does
@@ -506,32 +504,22 @@ const DB_IMPORTERS: Record<string, Record<string, string>> = {
 /**
  * `index.ts`'s import closure inside `packages/db/src/`: what it reaches at run time in `erasure/`,
  * and what it could not follow, which includes any edge out of `packages/db/src/` other than into
- * shared or engine `src/` or third-party code. `overrides` reads a file's text from a fixture.
+ * shared or engine `src/` or third-party code. `overrides` reads a file's text from a fixture. On the
+ * shared walker (`runtimeClosure`, `./import-graph`).
  */
 function dbClosure(overrides: Record<string, string> = {}) {
-  const seen = new Set<string>();
-  const stack = [DB_INDEX];
   const intoErasure: string[] = [];
-  const blind: string[] = [];
-  while (stack.length > 0) {
-    const file = stack.pop()!;
-    if (seen.has(file)) continue;
-    seen.add(file);
-    const graph = importsOf(join(REPO_DIR, file), overrides[file]);
-    blind.push(...blindSpots(graph).map((b) => `${file}:${b.line} ${b.rule}: ${b.detail}`));
-    for (const i of graph.imports) {
+  const { reached, blind } = runtimeClosure([DB_INDEX], {
+    texts: overrides,
+    edge: (i, { file }) => {
       const r = i.resolved;
-      if (r === null || under(r, [THIRD_PARTY, ...SHARED_SOURCES])) continue;
-      if (!r.startsWith(DB_SRC)) {
-        blind.push(`${file}:${i.line} out of packages/db/src: ${r}`);
-        continue;
-      }
-      if (!isRuntimeEdge(i)) continue;
-      if (r.startsWith(ERASURE)) intoErasure.push(`${file}:${i.line} → ${r}`);
-      stack.push(r);
-    }
-  }
-  return { seen, intoErasure, blind };
+      if (r === null || under(r, [THIRD_PARTY, ...SHARED_SOURCES])) return 'skip';
+      if (!r.startsWith(DB_SRC)) return { blind: `out of packages/db/src: ${r}` };
+      if (isRuntimeEdge(i) && r.startsWith(ERASURE)) intoErasure.push(`${file}:${i.line} → ${r}`);
+      return 'follow';
+    },
+  });
+  return { seen: new Set(reached.map((r) => r.file)), intoErasure, blind };
 }
 
 /** Every name `next.config.ts` could configure a bundler alias through, anywhere in its AST (S5). */
