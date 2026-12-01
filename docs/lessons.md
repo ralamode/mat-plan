@@ -641,6 +641,17 @@ same-origin` (`REFERRER_POLICY`); never `serverActions.allowedOrigins: ['null']`
 
 ## Vitest / RTL (component tests)
 
+- **A `fetch` stub installed after importing Clerk's backend SDK is never called, and the request
+  goes out.** → The A3 probe for `BETA1-G1` chunk 5a (2026-12-01) stubbed `globalThis.fetch` and
+  then called `createClerkClient(...).users.getUser(...)`. The import had run first, so the call
+  reached `api.clerk.com` with a made-up key and came back 401. No real key or user data was sent.
+  `@clerk/backend` (3.31.1, under `@clerk/nextjs` 7.10.4) captures `fetch` when its module is
+  evaluated, not when it is called. → **Install the stub before the SDK is imported** (a dynamic
+  `import()` after the stub, or the stub inside `vi.hoisted`), or mock the SDK module itself with
+  `vi.mock`, so no `fetch` is involved at all. **Make the stub
+  throw on any host it does not expect**, so a stub that is bypassed fails loudly instead of quietly
+  calling a real service.
+
 - **Load timeouts that look like failures.** → Several lanes ran `pnpm verify`, `pnpm e2e:local`,
   `db:mutations` and the pre-push suite on one machine at once (2026-11-17, a load average around
   200). Tests failed at vitest's 5s default and Playwright waits expired, across unrelated files,

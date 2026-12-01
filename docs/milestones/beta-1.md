@@ -682,7 +682,7 @@ gantt
   Chunk 1 - migrations (l) and (m), if adopted         :        mlm, after m1b, 1d
   Lane L - the day page, two seats (3a)                :        l3, after c11 lanes, 8d
   Lane P - the programs pages (4a)                     :        p4, after c11 lanes, 8d
-  Lane O - documents and tests that need no contract   :        o0, after lanes, 4d
+  Lane O - documents and tests that need no contract   :active, o0, after lanes, 4d
   Lane O - the starter screen (5a)                     :        o5s, after o5, 4d
   Chunk 6 - the invite week                            :crit,   iw, after w2s mlm l3 p4 o0 o5s s2e, 7d
   Invite family 1                                      :milestone, inv, after iw ops3 d5, 0d
