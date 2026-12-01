@@ -80,11 +80,11 @@ export function valueKeys(value: unknown): Set<string> {
 }
 
 /**
- * Every node of a JSON Schema, at ANY depth, that holds `keyword` (`propertyNames` finds the
- * records), with the path to it. Unlike `schemaPropertyNames` it walks every member, so a record
- * that is nullable (inside an `anyOf`) or a list's member (under `items`) is found too.
+ * Every node of a JSON Schema, at ANY depth, for which `test` holds, with the path to it. Unlike
+ * `schemaPropertyNames` it walks every member, so a node inside a nullable's `anyOf` or a list's
+ * `items` is found too.
  */
-export function schemaNodesWith(schema: unknown, keyword: string): string[] {
+export function schemaNodesWhere(schema: unknown, test: (node: Json) => boolean): string[] {
   const paths: string[] = [];
   const walk = (node: unknown, path: string): void => {
     if (Array.isArray(node)) {
@@ -92,12 +92,24 @@ export function schemaNodesWith(schema: unknown, keyword: string): string[] {
       return;
     }
     if (!isObject(node)) return;
-    if (keyword in node) paths.push(path);
+    if (test(node)) paths.push(path);
     for (const [key, member] of Object.entries(node)) walk(member, `${path}.${key}`);
   };
   walk(schema, '$');
   return paths;
 }
+
+/** Every node that holds `keyword` (`propertyNames` finds the records). */
+export const schemaNodesWith = (schema: unknown, keyword: string) =>
+  schemaNodesWhere(schema, (node) => keyword in node);
+
+/**
+ * **A string a person types**: a `string` node with no `format` (an id, a day), no `pattern` (a
+ * hide token), no `enum` and no `const`. The control-character table holds every input that has one.
+ */
+export const isFreeText = (node: Json) =>
+  node.type === 'string' &&
+  !('format' in node || 'pattern' in node || 'enum' in node || 'const' in node);
 
 /** Whether `value` is a uuid, in either case: the app's one validator (`../id.ts`), never a second. */
 export const isUuid = (value: string) => uuidSchema.safeParse(value).success;

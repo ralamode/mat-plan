@@ -194,6 +194,24 @@ the same card. The rule reads the `trackingType` the draft carries, as the sets 
 writer still checks the item's real type. It looks at the type's own slot only: a quantity in
 another slot, or a second one in the same slot, is the writer's to refuse.
 
+### Where a lane imports a shape from
+
+[Chunk 0 plan § Amendment (2026-12-01)](../plans/beta1-g1-chunk-0-contract.md#amendment-2026-12-01-where-the-write-schemas-live).
+A zod schema in the root barrel is client JavaScript on every route, so:
+
+| What                                                                                                                          | From                                |
+| ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| Every type, a write's input and result included (`AddExtra`, …)                                                               | `@mat-plan/shared`, the root barrel |
+| Read shapes and the pieces they are made of (`dayPlanSchema`, …)                                                              | `@mat-plan/shared`                  |
+| Beta 1's write inputs and results, as schemas (`addExtraSchema`, …; setup's from PR 3, the move's and Change days' from PR 5) | `@mat-plan/shared/program/writes`   |
+| Another build's day (`tolerantDayPlanSchema`)                                                                                 | `@mat-plan/shared/program/tolerant` |
+
+**A client component that really parses on the client may import `/program/writes` explicitly**
+(as `row-values.ts` parses `rowValuesSchema` before a ✓): allowed, and the cost is that route's
+alone. `read-shapes.test.ts` holds the write schemas off the root barrel, not out of `apps/web`. FAM-1's own
+input schemas (`rowWriteSchema`, `saveWorkoutSchema`, …) are still in the barrel; they move only if
+a measurement asks for it.
+
 ### Who may call each write (K12)
 
 At G1 every write may be called by any member of the household, so this is a table, not a
@@ -658,18 +676,21 @@ table with its shapes (PR 3).
     server holds, so a write that sends back what it read must never be taken to delete what it
     left out. Every G1 write names what it changes (a ✓, an amend, an un-tick); a later write that
     sends a whole row owes this rule a check.
-38. 🔴 **A read or a result carries no `movedBy` and no `clientId`** (Beta 1 spec K12, L5; chunk 0
-    plan, PR 2). Who moved a workout is shown to no one, and a request's `clientId` is the caller's,
-    never handed back. `read-shapes.test.ts` holds every read, result and piece **schema** in the
-    registry (`test-support/contract-schemas.ts`) to it at any depth, every fixture too, and fails
-    on a contract export the registry does not list or a `…ResultSchema` not classed a result; so a
-    new shape is held once it is registered. ⚠️ A `ProgramResult<T>` that is a TypeScript type only
-    (`createProgram`, `newItem` and the other FAM-1 program writes) has no schema, so it is not
-    reached; none carries either key today.
-    The same file keeps ADR 0010 §5's `confirmed` and `revision` off every schema, and checks that
-    every `slot` and `origin` in a day is the enum `tolerant.ts` repairs. ⚠️ `workoutDraftSchema` is
-    an input the editor also loads: its `workoutClientId` and `prescriptionClientId` are the
-    editor's own keys (ADR 0007 Amendment 3), not a request's `clientId`.
+38. 🔴 **A read or a result carries no `movedBy` and no `clientId`; no shape at all carries
+    `movedBy`** (Beta 1 spec K6, K12, L5; chunk 0 plan, PR 2). Who moved a workout is shown to no
+    one and is taken from the session, and a request's `clientId` is the caller's, never handed
+    back. `read-shapes.test.ts` holds every schema in the registry
+    (`test-support/contract-schemas.ts`) to `movedBy`, and every read, result and piece to
+    `clientId`, at any depth, every fixture too; it finds no loose object in a read or a result; and
+    it fails on a contract export the registry does not list, a `./program/*` subpath no proof
+    reads, or a `…ResultSchema` not classed a result. The same file keeps ADR 0010 §5's `confirmed`
+    and `revision` off every schema, checks that every `slot` and `origin` in a day is the enum
+    `tolerant.ts` repairs, and keeps every new write's schemas off the root barrel. ⚠️ A
+    `ProgramResult<T>` that is a TypeScript type only (`createProgram`, `newItem` and the other FAM-1
+    program writes) has no schema, so it is not reached; none carries either key today.
+    `workoutDraftSchema` is an input the editor also loads: its `workoutClientId` and
+    `prescriptionClientId` are the editor's own keys (ADR 0007 Amendment 3), not a request's
+    `clientId`.
 
 ## Traps
 
@@ -686,7 +707,8 @@ table with its shapes (PR 3).
   `apps/web` and `packages/db` (`program-imports.test.ts`). **Beta 1's write schemas follow the
   same rule** (`/program/writes`, PR 2): in the barrel, six of them cost every program and day
   route about 3 KiB (CI run 46667906236). A write's types go in the barrel as `export type`, its
-  schemas on the subpath; `program-imports.test.ts` pins them off the barrel.
+  schemas on the subpath; `read-shapes.test.ts` keeps every registered input and result off the
+  root barrel, FAM-1's frozen list aside.
 - **`packages/shared`'s `tsc` project checks its own files and tests** ([AGENTS.md](../../AGENTS.md)
   → "Local hooks vs CI merge-gates"), but **ESLint does not reach it**: `apps/web`'s config lints
   `apps/web` alone, so lint-staged is what formats a shared file on commit.

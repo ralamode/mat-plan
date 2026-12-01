@@ -26,3 +26,9 @@ K12). Contract only: nothing is stored, no action is wired and no screen changes
   result names `movedBy` or `clientId` at any depth, no schema names ADR 0010's reserved
   `confirmed` or `revision`, and every `slot` and `origin` in a day is the enum the tolerant reader
   repairs. The lower-case id table is now built from the registry, so the new inputs are in it.
+- **Where a shape is imported from is written down** in the chunk 0 plan (a dated amendment) and in
+  the contract guide: types and read shapes from the root barrel, a write's schemas from
+  `/program/writes`. A proof fails if a new write's schema lands in the barrel, and the
+  control-character table now finds every input that takes typed text by itself.
+- **An extra's `amount` means one thing per type,** and its `unit` is the amount's own, so a weighted
+  movement's extra of "3 × 10" never reads as 10 lb.

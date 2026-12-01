@@ -1,15 +1,20 @@
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import * as sharedRoot from '../index';
 import { quantitySlotSchema } from '../quantity-slots';
 import { CONTRACT_SCHEMAS, contractSchemasOf } from '../test-support/contract-schemas';
 import {
+  schemaNodesWhere,
   schemaNodesWith,
   schemaPropertiesNamed,
   schemaPropertyNames,
   valueKeys,
 } from '../test-support/deep-keys';
 import * as contract from './index';
+import * as prescribedText from './prescribed-text';
 import {
   DAY_PLAN_FIXTURES,
   laterBuildDayAsRead,
@@ -52,6 +57,7 @@ const namesOf = (schema: z.ZodType) => schemaPropertyNames(jsonOf(schema));
  */
 const CONTRACT_MODULES: Record<string, Record<string, unknown>> = {
   'program/index': contract,
+  'program/prescribed-text': prescribedText,
   'program/tolerant': tolerant,
   'program/writes': writes,
 };
@@ -59,7 +65,7 @@ const CONTRACT_MODULES: Record<string, Record<string, unknown>> = {
 describe('the registry holds the whole contract', () => {
   const contractSchemas = Object.entries(CONTRACT_MODULES).flatMap(([module, exports]) =>
     Object.entries(exports)
-      .filter(([name, value]) => name.endsWith('Schema') && value instanceof z.ZodType)
+      .filter(([, value]) => value instanceof z.ZodType)
       .map(([name, schema]) => ({ module, name, schema })),
   );
 
@@ -78,11 +84,26 @@ describe('the registry holds the whole contract', () => {
     const names = CONTRACT_SCHEMAS.map((entry) => entry.name);
     expect(new Set(names).size).toBe(names.length);
     const exported = new Map(contractSchemas.map(({ name, schema }) => [name, schema]));
+    // 🔴 This is what fails if a module leaves `CONTRACT_MODULES`: its schemas are still registered
+    // and no listed module exports them, so a proof never stops seeing what moved off the barrel.
+    expect(Object.keys(CONTRACT_MODULES)).toContain('program/writes');
     for (const entry of CONTRACT_SCHEMAS) {
       expect(exported.get(entry.name), entry.name).toBe(entry.schema);
       const parsed = entry.schema.safeParse(entry.example);
       expect(parsed.success, `${entry.name}: ${parsed.error?.message}`).toBe(true);
     }
+  });
+
+  it('lists every `./program/*` subpath the package exports, the fixtures aside', () => {
+    // A subpath nobody lists here is one whose schemas no proof sees.
+    const manifest = JSON.parse(
+      readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+    ) as { exports: Record<string, string> };
+    const subpaths = Object.keys(manifest.exports)
+      .filter((key) => key.startsWith('./program/') && key !== './program/fixtures')
+      .map((key) => key.slice(2));
+    expect(subpaths.length).toBeGreaterThan(2);
+    for (const subpath of subpaths) expect(Object.keys(CONTRACT_MODULES)).toContain(subpath);
   });
 
   it('classes every answer schema as a result, so the read proof cannot skip one', () => {
@@ -92,28 +113,90 @@ describe('the registry holds the whole contract', () => {
   });
 });
 
-describe('a read or a result carries no movedBy and no clientId (K12, L5)', () => {
-  // Every class but an input, which names its own `clientId`. A piece is held too: a read or a
-  // result registered as a piece by mistake is still caught.
-  const held = CONTRACT_SCHEMAS.filter((entry) => entry.class !== 'input');
+/**
+ * FAM-1's action schemas, in the root barrel since before chunk 0's amendment (2026-12-01). Frozen:
+ * a NEW write's input and result go on `/program/writes`, and moving these is a tech-debt row of
+ * its own (docs/tech-debt.md), measured before it is done.
+ */
+const FAM1_WRITES_IN_THE_BARREL = new Set([
+  'workoutDraftSchema',
+  'saveWorkoutSchema',
+  'weekDraftSchema',
+  'createProgramSchema',
+  'renameProgramSchema',
+  'newItemSchema',
+  'assignDraftSchema',
+  'takeOffSchema',
+  'programOrderSchema',
+  'copyDraftSchema',
+  'rowWriteSchema',
+  'rowUntickSchema',
+  'rowRetickSchema',
+  'rowAmendSchema',
+  'rowResultSchema',
+]);
 
-  it('holds every read, result and piece schema, at any depth', () => {
+describe('a write’s schemas are not client JavaScript (chunk 0 plan § Amendment, 2026-12-01)', () => {
+  it('keeps every registered input and result out of the root barrel, FAM-1’s aside', () => {
+    const writes = CONTRACT_SCHEMAS.filter(
+      (entry) => entry.class === 'input' || entry.class === 'result',
+    );
+    // The premise: the subpath's six are among them.
+    expect(writes.map((entry) => entry.name)).toEqual(
+      expect.arrayContaining(['addExtraSchema', 'extraResultSchema', 'copyStarterResultSchema']),
+    );
+    for (const { name } of writes) {
+      if (FAM1_WRITES_IN_THE_BARREL.has(name)) continue;
+      // 🔴 `@mat-plan/shared` is what a client component imports: a schema here ships to every route.
+      expect(sharedRoot, `${name} is in the root barrel`).not.toHaveProperty(name);
+    }
+    // The control: the frozen list names schemas that are still there, so it cannot go stale.
+    for (const name of FAM1_WRITES_IN_THE_BARREL) expect(sharedRoot, name).toHaveProperty(name);
+  });
+});
+
+describe('a read or a result carries no movedBy and no clientId (K12, L5)', () => {
+  // `clientId` is an input's own; `movedBy` is no shape's, inputs included (K6: it comes from the
+  // session). A piece is held too, so a read or a result registered as a piece is still caught.
+  const notInputs = CONTRACT_SCHEMAS.filter((entry) => entry.class !== 'input');
+
+  it('holds every schema to movedBy, and every read, result and piece to clientId, at any depth', () => {
     // The premise: the new answers are held.
-    expect(held.map((entry) => entry.name)).toEqual(
+    expect(notInputs.map((entry) => entry.name)).toEqual(
       expect.arrayContaining(['dayPlanSchema', 'extraResultSchema', 'copyStarterResultSchema']),
     );
-    for (const { name, schema } of held) {
+    for (const { name, schema, class: schemaClass } of CONTRACT_SCHEMAS) {
       const names = namesOf(schema);
-      for (const key of NOT_READ) expect(names.has(key), `${name} names ${key}`).toBe(false);
+      expect(names.has('movedBy'), `${name} names movedBy`).toBe(false);
+      if (schemaClass !== 'input')
+        expect(names.has('clientId'), `${name} names clientId`).toBe(false);
     }
   });
 
+  it('finds no loose object in a read or a result: only a record takes keys it does not name', () => {
+    // A `z.looseObject` would pass any key, `movedBy` included, past the name check above.
+    const open = (node: Record<string, unknown>) =>
+      'additionalProperties' in node &&
+      node.additionalProperties !== false &&
+      !('propertyNames' in node);
+    for (const { name, schema } of notInputs) {
+      expect(schemaNodesWhere(jsonOf(schema), open), name).toEqual([]);
+    }
+    // The control: a loose object is found.
+    const loose = z.object({ rows: z.array(z.looseObject({ set: z.number() })) });
+    expect(schemaNodesWhere(jsonOf(loose), open)).toHaveLength(1);
+  });
+
   it('is a walk that reaches depth, through anyOf and oneOf', () => {
-    // `entryPublicId` sits under a nullable object (`logged`) inside three arrays (workouts, items,
-    // rows); a nullable object is an `anyOf` in JSON Schema.
-    const day = namesOf(contract.dayPlanSchema);
-    expect(day.has('entryPublicId')).toBe(true);
-    expect(day.has('prescribedText')).toBe(true);
+    // `logged` is a nullable object: its keys are reached only through its `anyOf`, three arrays
+    // down (workouts, items, rows). A walker that stopped at `anyOf` finds none of them.
+    const day = jsonOf(contract.dayPlanSchema);
+    const [logged] = schemaPropertiesNamed(day, 'logged') as Array<Record<string, unknown>>;
+    expect(logged?.properties).toBeUndefined();
+    expect(Array.isArray(logged?.anyOf)).toBe(true);
+    const inLogged = schemaPropertyNames(logged);
+    expect(inLogged.has('entryPublicId')).toBe(true);
+    expect(inLogged.has('prescribedText')).toBe(true);
     // A result is a discriminated union, so every key of its success is inside a union: the top
     // level declares no properties of its own, and `hiddenAt` is still found.
     const result = jsonOf(contract.rowResultSchema);

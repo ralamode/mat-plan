@@ -638,7 +638,7 @@ gantt
   refine-idea - G2's open questions                    :done,   ri,    2026-12-01, 1d
   Vertical slicing (Fable drafts, ChatGPT reviews)     :done,   slice, 2026-12-01, 4d
   Schedule chart, performance ledger                   :done,   gl,    2026-12-01, 4d
-  Lanes refreshed, models set                          :        lanes, after slice, 1d
+  Lanes refreshed, models set                          :done,   lanes, after slice, 1d
 
   section Chunk 0 - the contract (11 PRs)
   PR 1 0a-i origins and the day shape                  :done,   c01, 2026-12-01, 1d
@@ -665,7 +665,7 @@ gantt
   Lane O - O5's runbook entries, one PR                :        o5r, after lanes, 2d
   O5's runbook entries are on main                     :milestone, o5m, after o5r, 0d
   Chunk 1 - migration (a), seen applied                :        ma, after c11 o4m, 1d
-  Chunk 1 - migration (d), admissions                  :        md, after ma, 1d
+  Chunk 1 - migration (d), admissions                  :        md, after ma o5m, 1d
   Chunk 1 - migration (b)                              :        mb, after md, 1d
   Chunk 1 - migration (c)                              :        mc, after mb o5m, 1d
   Chunk 1 - migration (e)                              :        me, after mc, 1d

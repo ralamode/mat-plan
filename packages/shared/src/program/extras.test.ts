@@ -46,6 +46,9 @@ describe('addExtra', () => {
 
   it('bounds the amount as any stored quantity, and sets as any set number', () => {
     expect(addExtraSchema.safeParse({ ...anExtra, sets: 3, amount: -1 }).success).toBe(false);
+    // Above 0, as the prototype's sheet requires. Whole for reps is the writer's check (the type).
+    expect(addExtraSchema.safeParse({ ...anExtra, sets: 3, amount: 0 }).success).toBe(false);
+    expect(addExtraSchema.safeParse({ ...anExtra, sets: 3, amount: 10.5 }).success).toBe(true);
     expect(addExtraSchema.safeParse({ ...anExtra, sets: 0, amount: 10 }).success).toBe(false);
     expect(addExtraSchema.safeParse({ ...anExtra, sets: 1.5, amount: 10 }).success).toBe(false);
   });

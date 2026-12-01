@@ -4,15 +4,17 @@ import { isoDaySchema } from '../date';
 import { hiddenAtSchema } from '../hide';
 import { programRefusalSchema } from './actions';
 import { dayExtraSchema, rowRefusalSchema, rowUntickSchema, SETS_WITH_AMOUNT } from './day-shapes';
-import { lowerCaseUuidSchema, quantityValueSchema, setNumberSchema } from './pieces';
+import { lowerCaseUuidSchema, setNumberSchema } from './pieces';
 
 /**
  * **Beta 1's write inputs and results** (spec K9, K11; chunk 0 plan, PR 2): the extras' three writes
  * and `copyStarter`. **Their own subpath, `@mat-plan/shared/program/writes`, never the root barrel.**
- * A Server Action, a fake and a later transport parse with them; no screen does. In the barrel they
- * cost every program and day route about 3 KiB of client JavaScript (CI run 46667906236, PERF-1's
- * bundle step), because a zod schema is built at module scope and is not tree-shaken. Their types
- * are in the barrel as `export type`, which costs nothing (`./index.ts`).
+ * A Server Action, a fake and a later transport parse with them. A screen that really parses on
+ * the client may import this subpath explicitly (chunk 0 plan § Amendment, 2026-12-01). In the
+ * barrel they cost every program and day route about 3 KiB of client JavaScript (CI run
+ * 46667906236, PERF-1's bundle step), because a zod schema is built at module scope and is not
+ * tree-shaken. Their types are in the barrel as `export type`, which costs nothing (`./index.ts`).
+ * Setup's write schemas (PR 3) and the move's and Change days' (PR 5) are exported from here too.
  *
  * What a day LISTS (`dayExtraSchema`, `DayPlan.extras`) is a read, and stays in `./day-shapes`.
  */
@@ -22,9 +24,13 @@ import { lowerCaseUuidSchema, quantityValueSchema, setNumberSchema } from './pie
  * becomes the entry's `client_id`: a retry answers with the stored entry.
  *
  * `sets` and `amount` come together or not at all: both is "this many sets of this much", neither
- * is a plain ✓. `amount`'s meaning is the item's type (chunk 0 plan P7); the writer checks it
- * against that type, so a `check` item sent an amount answers `bad_value`. An athlete on no program
- * that day answers `not_scheduled`; a day that is not today, `closed_day`.
+ * is a plain ✓. **What `amount` means, by the item's type, is `dayExtraSchema`'s table**; it sends
+ * no unit, because the type decides it. The writer checks it against that type, so a `check` item
+ * sent an amount, or a `reps` item sent 10.5, answers `bad_value`.
+ *
+ * Refusals (spec K9's table): an athlete not on a program that day answers `not_scheduled`, which
+ * is exactly the day's `onProgram` not being `yes` (a rest day of a program they are on is `yes`,
+ * and takes an extra); a day that is not today, `closed_day`.
  */
 export const addExtraSchema = z
   .object({
@@ -33,7 +39,7 @@ export const addExtraSchema = z
     day: isoDaySchema,
     itemPublicId: lowerCaseUuidSchema,
     sets: setNumberSchema.optional(),
-    amount: quantityValueSchema.optional(),
+    amount: dayExtraSchema.shape.amount.unwrap().optional(),
   })
   .refine(SETS_WITH_AMOUNT.check, { message: SETS_WITH_AMOUNT.message });
 export type AddExtra = z.infer<typeof addExtraSchema>;

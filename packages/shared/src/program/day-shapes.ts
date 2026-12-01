@@ -160,15 +160,31 @@ const dayItemSchema = z.object({
  * **An extra as a day lists it** (Beta 1 spec K9): one item logged on the day outside any program.
  * It carries the item's own display fields, `supervision` included, and what was logged. It has no
  * prescription, so no `target`, no `prescribedText` and no rows. `sets` and `amount` are both
- * `null` for a plain ✓, and both numbers otherwise (`addExtraSchema`). `amount` is reps, seconds
- * or a distance, by the item's type (chunk 0 plan P7), in `unit` where the type has one.
+ * `null` for a plain ✓, and both numbers otherwise (`SETS_WITH_AMOUNT`).
+ *
+ * **`amount` is one number per set, and `unit` is ITS unit, never the unit the item logs in**
+ * (chunk 0 plan P7; the Beta 1 prototype's extra sheet). By the item's type:
+ *
+ * | Type          | `amount`                                        | `unit`              |
+ * | ------------- | ----------------------------------------------- | ------------------- |
+ * | `check`       | none: a plain ✓                                 | `null`              |
+ * | `reps`        | reps, a whole number                            | `null`              |
+ * | `weight_reps` | reps, a whole number; the load is never `amount` | `null`              |
+ * | `time_sets`   | seconds                                         | `sec`               |
+ * | `distance`    | a distance                                      | the item's distance unit |
+ *
+ * A load on a `weight_reps` extra is G1b's own field (K9's `weight?`), so `{ sets: 3, amount: 10 }`
+ * always reads "3 × 10", never "10 lb". ⚠️ **`duration` and `count`** (no sets) are not settled:
+ * the prototype has neither, and `owed.test.ts` holds the question until the writer's PR. `amount`
+ * is above 0: the writer answers `bad_value` for anything this table does not allow.
  */
 const dayExtraFieldsSchema = dayItemSchema
-  .pick({ itemPublicId: true, name: true, trackingType: true, supervision: true, unit: true })
+  .pick({ itemPublicId: true, name: true, trackingType: true, supervision: true })
   .extend({
     entryPublicId: lowerCaseUuidSchema,
     sets: setNumberSchema.nullable(),
-    amount: quantityValueSchema.nullable(),
+    amount: quantityValueSchema.positive().nullable(),
+    unit: unitSchema.nullable(),
   });
 
 /**

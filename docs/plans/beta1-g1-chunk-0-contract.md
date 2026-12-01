@@ -348,6 +348,43 @@ file this PR edits.
 G1b, whose origin and mark are already keyed by slot; a later origin member, which an older reader
 shows as `unknown`; `basis` beside `kind`, which is decided before chunk 7 (b).
 
+## Amendment (2026-12-01): where the write schemas live
+
+_Contract owner, in #876 (PR 2); the sequencing thread raised no objection, on two conditions this
+block and #876 meet. Roadmap alignment: advances `BETA1-G1` chunk 0; changes no shape, only the
+module a shape is exported from._
+
+**What changed.** CI's bundle step on PR 2's first commit (run 46667906236) measured PR 2's six write
+schemas in the root barrel at +3.0 to +3.2 KiB of client JavaScript on every program and day route,
+and +739 B on `/` and `/privacy`. A zod schema is built at module scope and is not tree-shaken, so
+the barrel's cost is paid on every route that imports it; that is the lesson PR 1 took for the
+tolerant reader (#865, ~600 B). So:
+
+- **Types come from the root barrel** (`@mat-plan/shared`), as `export type`, which costs nothing.
+- **A write's input and result schemas come from `@mat-plan/shared/program/writes`**
+  (`packages/shared/src/program/writes.ts`): what a Server Action, a fake or a later transport
+  parses with.
+- **Read shapes stay in the barrel** (`dayPlanSchema`, `dayExtraSchema`, `programViewSchema`, …).
+- **A client component that really parses on the client may import the subpath explicitly**, as
+  `row-values.ts` parses `rowValuesSchema` before a ✓. Allowed, not forbidden; the import pins hold
+  only the barrel to it.
+- **The proofs reach the subpath:** the registry lists its schemas, `read-shapes.test.ts` walks it
+  with the barrel and fails on a `./program/*` subpath it does not list, the id-case table is the
+  registry's, and `control-chars.test.ts` now discovers every registered input that takes text,
+  with a control for a moved write that gains one. `read-shapes.test.ts` also keeps every
+  registered input and result off the root barrel, except a frozen list of FAM-1's
+  ([tech-debt](../tech-debt.md)).
+
+| Superseded passage                                                                                                         | Now                                                                                                                                                                                                 |
+| -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PR 2's file table, row `day-shapes.ts`: "`addExtraSchema`, `removeExtraSchema`, `restoreExtraSchema`, `extraResultSchema`" | Those four are in `program/writes.ts`; `day-shapes.ts` keeps `dayExtraSchema`, `dayPlanSchema.extras` and `rowResultSchema`'s `applied`                                                             |
+| PR 2's file table, row `program-shapes.ts`: "`copyStarterSchema` … and `copyStarterResultSchema`"                          | Both are in `program/writes.ts`                                                                                                                                                                     |
+| PR 2's code block, "`// day-shapes.ts`" and "`// program-shapes.ts`"                                                       | The extras' writes and the starter's are `program/writes.ts`; the shapes themselves are as written                                                                                                  |
+| PR 3's file table, row `setup-shapes.ts` ("`setupHouseholdSchema`; `SETUP_REF…`"), and row `index.ts`: "Two export lines"  | `setupHouseholdSchema` and `setupResultSchema` are exported from `/program/writes`; the barrel takes their types and the plain constants; `householdNameSchema` follows the client-parse rule above |
+| PR 5's "**Inputs:** `moveWorkoutSchema` … and `changeDaysSchema`" and "**Results, as zod schemas.**"                       | All four schemas are exported from `/program/writes`; their types from the barrel                                                                                                                   |
+
+No PR is added, and none changes size.
+
 ## PR 2 · 0a-ii — extras, the starter's input, the refusal words, the read-shape proof (K9, K11, K12)
 
 **Scope.** What `addExtra`, `removeExtra`, `restoreExtra` and `copyStarter` take and answer, each
@@ -371,6 +408,10 @@ registry-wide checks PR 1 could not make without the registry. No member (P5).
 | `apps/web/app/design/program/contract-exports.test.ts`     | EDIT   | The new types import from the root barrel                                                                                                                                                                                                          |
 | `docs/features/program-contract.md`                        | EDIT   | `owns:` gains the two `test-support` files. K12's authority column as a table (P8). The invariant "a read or a result carries no `movedBy` and no `clientId`"                                                                                      |
 | `docs/features/program-builder.md`                         | EDIT   | One line: the pinned list grew (`guides:check` asks for the guide when a file under `components/program-builder/` changes)                                                                                                                         |
+
+⚠️ Superseded 2026-12-01 — see § Amendment (2026-12-01): where the write schemas live. (rows `day-shapes.ts` and `program-shapes.ts`)
+
+⚠️ Superseded 2026-12-01 — see § Amendment (2026-12-01): where the write schemas live.
 
 **The shapes.**
 
@@ -512,6 +553,8 @@ on an extra; a second starter (an optional `starterSlug`); an owner-only action 
 
 ## PR 3 · 0a-iii — household setup's shapes and the soft-note constants (K13, K8)
 
+⚠️ Superseded 2026-12-01 — see § Amendment (2026-12-01): where the write schemas live. (rows `setup-shapes.ts` and `index.ts`)
+
 | Path                                                                         | Change | What and why                                                                                                                                                                                                                                                      |
 | ---------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/shared/src/setup-shapes.ts`                                        | NEW    | `HOUSEHOLD_NAME_MAX = 60`; `householdNameSchema = shortTextSchema(HOUSEHOLD_NAME_MAX)` (K13's rule is `pieces.ts:shortTextSchema`'s); `setupHouseholdSchema`; `SETUP_REFUSALS`; `SETUP_PUBLIC_REFUSALS`; `publicSetupRefusal`; `setupResultSchema`; `SetupResult` |
@@ -629,6 +672,7 @@ Its refresh carries the file table; what it must hold:
   it. So it moves to `packages/shared`, `apps/web/lib/constants.ts` re-exports it under the same
   name, and `MOVE_AHEAD_DAYS = LOOK_AHEAD_DAYS`. One literal `6`, in one file, pinned by the test
   that pins it today (`lib/entries/declared-day.test.ts`).
+- ⚠️ Superseded 2026-12-01 — see § Amendment (2026-12-01): where the write schemas live. (The next two bullets.)
 - **Inputs:** `moveWorkoutSchema` (its `clientId` is the `change_id`; `reason` is optional) and
   `changeDaysSchema`.
 - **Results, as zod schemas.** `moveWorkoutResultSchema` is a **durable receipt:** the day the

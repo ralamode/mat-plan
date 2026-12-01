@@ -58,6 +58,11 @@ import type {
  * - `moved_home`: a replay of a move whose occurrence has since been moved home. Nothing changed
  *   (RG40).
  *
+ * **A move further ahead than the day page opens (`MOVE_AHEAD_DAYS`, PR 5) has no word of its
+ * own:** no screen offers one, so it is a malformed request and answers `invalid`, after the words
+ * above, as an input the schema refuses does. `out_of_window` is only the past side (contract owner,
+ * 2026-12-01; spec P2 lists no word for it).
+ *
  * Held out on purpose (spec Delta 2), and kept out by the pinned list in `shapes.test.ts`:
  * `reason_required`, `undo_expired`, `changed_elsewhere`, `logged_after`.
  */

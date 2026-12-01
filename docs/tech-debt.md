@@ -15,6 +15,23 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### FAM-1's action schemas are still client JavaScript in the root barrel (added 2026-12-01, BETA1-G1 chunk 0 PR 2)
+
+- **What & why it's debt:** fifteen schemas only a Server Action, a fake or a test parses (the four
+  row writes and their result, `createProgramSchema`, `renameProgramSchema`, `saveWorkoutSchema`,
+  `weekDraftSchema`, `copyDraftSchema`, `newItemSchema`, `assignDraftSchema`, `takeOffSchema`,
+  `programOrderSchema`, `workoutDraftSchema`) are exported from `@mat-plan/shared`, which client
+  components import, so each is built on every route. Beta 1's write schemas went to the
+  `@mat-plan/shared/program/writes` subpath instead
+  ([chunk 0 plan § Amendment](./plans/beta1-g1-chunk-0-contract.md#amendment-2026-12-01-where-the-write-schemas-live)),
+  where six of them measured about 3 KiB per program and day route (CI run 46667906236).
+- **Impact:** bytes on every first load; no correctness risk. Some ARE parsed on the client today
+  (`editor-draft.ts`, `item-picker.tsx` parse with input schemas), so those keep a client import.
+- **Proposed fix:** measure first (`next build --analyze`); move the schemas no client parses to
+  `/program/writes` with their types left in the barrel; shrink `FAM1_WRITES_IN_THE_BARREL` in
+  `packages/shared/src/program/read-shapes.test.ts`, which freezes the list until then.
+- **Severity:** low.
+
 ### Modules under a `loading.tsx` are copied into a second first-load chunk (added 2026-11-30, bundle-drift attribution)
 
 - **What & why it's debt:** Turbopack gives each `loading.tsx`'s client references their own merged

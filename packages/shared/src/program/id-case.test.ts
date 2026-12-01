@@ -13,6 +13,7 @@ import { isUuid, uuidsIn } from '../test-support/deep-keys';
 import { dayPlanSchema } from './day-shapes';
 import { everyTypeOnce, familyProgram, fixtureIds, heavyADraft } from './fixtures';
 import { lowerCaseUuidSchema } from './pieces';
+import * as writes from './writes';
 import {
   assignDraftSchema,
   programOrderSchema,
@@ -69,6 +70,15 @@ const READS_AN_ID: Array<[string, z.ZodType, unknown]> = [
 ];
 
 describe('an id has one spelling after the parse (C25)', () => {
+  it('reaches the write schemas on the `/program/writes` subpath, not only the barrel', () => {
+    // The table is the registry's, and the registry lists the subpath; a table built from the
+    // barrel's exports would silently skip what moved off it.
+    const names = READS_AN_ID.map(([name]) => name);
+    for (const name of Object.keys(writes).filter((key) => key.endsWith('Schema'))) {
+      expect(names, name).toContain(name);
+    }
+  });
+
   it('takes a uuid in either case and hands it back in lower case', () => {
     const quiet = lower(A_PROGRAM);
     const shouted = upper(A_PROGRAM);

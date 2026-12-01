@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { TRACKING_TYPE } from '../movements';
+import { CONTRACT_SCHEMAS } from '../test-support/contract-schemas';
+import { isFreeText, schemaNodesWhere } from '../test-support/deep-keys';
 import { heavyADraft } from './fixtures';
 import {
   copyDraftSchema,
@@ -11,6 +14,7 @@ import {
   saveWorkoutSchema,
   weekDraftSchema,
 } from './program-shapes';
+import { addExtraSchema } from './writes';
 
 /**
  * Every text a person types into the program builder, with a control character inside it.
@@ -97,6 +101,45 @@ describe('the write schemas refuse a control character in every typed text', () 
     expect(accepts('Feet flat')).toBe(true);
     expect(accepts(NUL)).toBe(false);
     expect(accepts(ESC)).toBe(false);
+  });
+});
+
+/**
+ * The schemas the table above parses, by their registry names, and the one input whose texts it
+ * holds through another schema. The discovery below requires every input that takes text to be one
+ * of these, so a write added to the contract with a text field, on the barrel or on the
+ * `/program/writes` subpath, fails here until its field is in the table. (A required NAME also
+ * belongs in `visible-names.test.ts`.)
+ */
+const HELD = new Set([
+  'createProgramSchema',
+  'renameProgramSchema',
+  'newItemSchema',
+  'saveWorkoutSchema',
+  'weekDraftSchema',
+  'copyDraftSchema',
+  // What the editor LOADS: its texts are `saveWorkoutSchema`'s, which the table holds.
+  'workoutDraftSchema',
+]);
+const takesText = (schema: z.ZodType) =>
+  schemaNodesWhere(z.toJSONSchema(schema, { io: 'input' }), isFreeText).length > 0;
+
+describe('every registered input that takes text is in this table', () => {
+  it('finds each input with a typed text, the subpath’s included, and holds it', () => {
+    const inputs = CONTRACT_SCHEMAS.filter((entry) => entry.class === 'input');
+    // The premise: the subpath's writes are registered inputs, so the discovery reaches them.
+    expect(inputs.map((entry) => entry.name)).toEqual(
+      expect.arrayContaining(['addExtraSchema', 'removeExtraSchema', 'copyStarterSchema']),
+    );
+    const withText = inputs.filter((entry) => takesText(entry.schema)).map((entry) => entry.name);
+    expect(withText.length).toBeGreaterThan(5);
+    for (const name of withText) expect(HELD.has(name), `${name} takes text`).toBe(true);
+  });
+
+  it('would catch a moved write that gained a text field (control)', () => {
+    // An id, a day, a hide token and a number are not typed text; a note is.
+    expect(takesText(addExtraSchema)).toBe(false);
+    expect(takesText(addExtraSchema.safeExtend({ note: z.string().max(200) }))).toBe(true);
   });
 });
 
