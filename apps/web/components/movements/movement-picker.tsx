@@ -1637,7 +1637,7 @@ function Group({
           aria-controls={open ? bodyId : undefined}
           onClick={onToggle}
           className={cn(
-            'focus-visible:ring-ring hover:bg-muted flex min-h-11 w-full items-center gap-2 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-inset',
+            'focus-visible:ring-ring hover:bg-muted flex min-h-11 w-full items-center gap-2 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-inset [--forced-focus-offset:-3px]',
             indent === 'kind' && 'pl-3',
             indent === 'family' && 'pl-6',
           )}

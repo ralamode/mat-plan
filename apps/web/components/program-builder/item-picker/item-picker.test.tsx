@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  BROWSE_OPEN_AT_MOST,
   MAX_HOUSEHOLD_ITEMS,
   MAX_WORKOUT_ITEMS,
   PROGRAM_REFUSAL,
@@ -21,6 +22,7 @@ const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
 
 import { householdPickerOptions, pickerOptions } from '@/app/design/program/picker-options';
+import { CUSTOM_OPEN_AT_MOST } from '@/lib/movements/browse-view';
 import type { MovementOptionDTO } from '@/lib/movements/movement-option';
 import { MOVEMENT_PICKER_COPY } from '@/lib/movements/movement-picker-copy';
 import { expandBrowse } from '@/test/movement-picker-fixtures';
@@ -60,6 +62,37 @@ beforeEach(() => {
 
 const NEW_ID = '00000000-0000-7000-8000-000000009001';
 
+const pickerOptionNamed = (name: string) => {
+  const option = pickerOptions.find((o) => o.name === name);
+  if (!option) throw new Error(`fixture: picker-options has no item named ${name}`);
+  return option;
+};
+
+/**
+ * A short list of REAL picker-options rows (the same objects), for the tests whose subject is not
+ * the catalog or its tree: picking, creating, the caps, what is announced, failures. Every name
+ * those tests use is here; "Bear crawl" is not, on purpose.
+ *
+ * ⚠️ **Short enough that every browse group starts open:** at most `BROWSE_OPEN_AT_MOST` library
+ * rows, and household items one FEWER than `CUSTOM_OPEN_AT_MOST`, so the one item a test makes
+ * keeps "Your custom items" open. A test about the folded tree (a group that starts closed, a
+ * seed that opens it, the counts) passes `pickerOptions`, the whole preview list.
+ *
+ * Why: rendering the whole list and opening its groups one tap at a time, then naming every row
+ * for each query, cost up to 2 s a test, and the file timed out under load (lessons.md).
+ */
+const shortList: readonly MovementOptionDTO[] = [
+  ...['Goblet squat', 'Chin-up', 'Overhead press', 'Side plank'].map(pickerOptionNamed),
+  ...['Push-ups', 'Sprawls', 'Wall sit', 'Pull-up'].map(pickerOptionNamed),
+];
+const shortListHousehold = shortList.filter((o) => o.owner === 'household').length;
+if (
+  shortList.length - shortListHousehold > BROWSE_OPEN_AT_MOST ||
+  shortListHousehold >= CUSTOM_OPEN_AT_MOST
+) {
+  throw new Error('fixture: shortList is long enough to start with a browse group closed');
+}
+
 function actions(extra: Partial<ProgramActions> = {}): ProgramActions {
   return {
     createProgram: vi.fn(),
@@ -84,12 +117,15 @@ function actions(extra: Partial<ProgramActions> = {}): ProgramActions {
 const editor = (
   extra: Partial<ProgramActions> = {},
   draft: WorkoutDraft = newWorkoutEmpty,
-  options: readonly MovementOptionDTO[] = pickerOptions,
+  options: readonly MovementOptionDTO[] = shortList,
 ) => {
   const all = actions(extra);
   render(<WorkoutEditorScreen draft={draft} picker={{ options }} actions={all} />);
   return all;
 };
+/** The editor over the preview's whole list, for a test about the catalog or its folded tree. */
+const wholeListEditor = (extra: Partial<ProgramActions> = {}, draft = newWorkoutEmpty) =>
+  editor(extra, draft, pickerOptions);
 
 /** The opener, from the DOM: Radix hides the page from role queries while the sheet is open. */
 const opener = () =>
@@ -99,9 +135,10 @@ const opener = () =>
 /** Opens the sheet as a person does: the browse tree's groups as they start. */
 const openSheet = () => fireEvent.click(opener());
 /**
- * Opens the picker with every browse group open (CAT-3 B3): the preview's list is longer than
- * `BROWSE_OPEN_AT_MOST`, so its kinds and families start closed, and most tests here are about the
- * selection, not the tree (movement-picker's own suite covers that).
+ * Opens the picker with every browse group open (CAT-3 B3): most tests here are about the
+ * selection, not the tree (movement-picker's own suite covers that). Over `shortList` every group
+ * starts open and this opens nothing; over the preview's whole list, which is longer than
+ * `BROWSE_OPEN_AT_MOST`, it opens the kinds and families that start closed.
  */
 const openPicker = () => {
   openSheet();
@@ -110,8 +147,34 @@ const openPicker = () => {
   if (dialog) expandBrowse(dialog);
 };
 const sheet = () => screen.getByRole('dialog');
-const row = (name: string) =>
-  within(sheet()).getByRole('checkbox', { name: new RegExp(`^${name}`) });
+/**
+ * The checkbox whose accessible name starts with `name`: the element
+ * `within(sheet()).getByRole('checkbox', { name: /^name/ })` finds, and it throws as that does on
+ * none or several. Cheaper: Testing Library names every checkbox in the sheet before it filters,
+ * and jsdom's name computation over every row was most of this file's run time (lessons.md). Here
+ * only a checkbox whose text holds `name` is named, by the same query, inside its own row.
+ */
+const row = (name: string) => {
+  const accessibleName = new RegExp(`^${name}`);
+  const found = [
+    ...sheet().querySelectorAll<HTMLElement>('[role="checkbox"], input[type="checkbox"]'),
+  ]
+    .filter((box) =>
+      (box instanceof HTMLInputElement
+        ? [...(box.labels ?? [])].map((label) => label.textContent).join(' ')
+        : box.textContent
+      )?.includes(name),
+    )
+    .flatMap((box) =>
+      within(box.parentElement!)
+        .queryAllByRole('checkbox', { name: accessibleName })
+        .filter((match) => match === box),
+    );
+  if (found.length !== 1) {
+    throw new Error(`row: ${found.length} checkboxes in the sheet are named ${accessibleName}`);
+  }
+  return found[0]!;
+};
 const cardNames = () =>
   [...document.querySelectorAll('ol > li h3')].map((heading) => heading.textContent);
 /** The picks so far: the line Add is described by. */
@@ -139,9 +202,11 @@ describe('the item picker (FAM-1 9)', () => {
   });
 
   it('renders picker-options: a checkbox row per item, saying what it tracks', () => {
-    editor();
+    // The whole list: what this test counts. Its row is found by the role query itself, which
+    // `row` stands in for everywhere else.
+    wholeListEditor();
     openPicker();
-    const pushUps = row('Push-ups');
+    const pushUps = within(sheet()).getByRole('checkbox', { name: /^Push-ups/ });
     expect(pushUps.getAttribute('aria-checked')).toBe('false');
     expect(pushUps.textContent).toContain(TRACKING_TYPE_LABELS.reps);
     expect(within(sheet()).getAllByRole('checkbox')).toHaveLength(pickerOptions.length);
@@ -323,7 +388,8 @@ describe('the item picker (FAM-1 9)', () => {
   });
 
   it('with no search, that library row is reachable by browsing, focused, and counted once (CAT-3 PR 2)', async () => {
-    editor({
+    // The whole list: the count is the library's.
+    wholeListEditor({
       newItem: vi.fn().mockResolvedValue({
         ok: true,
         itemPublicId: NEW_ID,
@@ -405,8 +471,9 @@ describe('the item picker (FAM-1 9)', () => {
   });
 
   it('under a filter, that library row is still listed, ticked and focused (CAT-3 PR 2 review)', async () => {
-    // A filter cannot judge a row with no taxonomy, so it must not hide the item just made.
-    editor({
+    // A filter cannot judge a row with no taxonomy, so it must not hide the item just made. The
+    // whole list: the filters count the library's rows.
+    wholeListEditor({
       newItem: vi.fn().mockResolvedValue({
         ok: true,
         itemPublicId: NEW_ID,
@@ -678,7 +745,7 @@ describe('the item picker (FAM-1 9)', () => {
     });
 
     it('after Create, focus is on the item’s row; after Cancel, on the create button', async () => {
-      editor();
+      wholeListEditor();
       // A plain open: the custom section holds more than five, so it starts folded, and only the
       // new selection's seed (CAT-3 B3) can put the row on screen to take focus.
       openSheet();
@@ -765,7 +832,7 @@ describe('the item picker (FAM-1 9)', () => {
       const view = render(
         <WorkoutEditorScreen
           draft={newWorkoutEmpty}
-          picker={{ options: pickerOptions }}
+          picker={{ options: shortList }}
           actions={all}
         />,
       );
@@ -776,7 +843,7 @@ describe('the item picker (FAM-1 9)', () => {
       fireEvent.click(within(sheet()).getByRole('button', { name: ITEM_PICKER_COPY.create }));
       await waitFor(() => expect(row('Bear crawl')).toBeTruthy());
       const withNew: MovementOptionDTO[] = [
-        ...pickerOptions,
+        ...shortList,
         {
           // A household item, as one made in the form is: the first option is a library row now.
           ...householdPickerOptions[0]!,
@@ -852,7 +919,7 @@ describe('the item picker (FAM-1 9)', () => {
         supervision: null,
         hasInstructions: false,
       };
-      const all = editor({}, newWorkoutEmpty, [...pickerOptions, rdl]);
+      const all = editor({}, newWorkoutEmpty, [...shortList, rdl]);
       openPicker();
       fireEvent.click(within(sheet()).getByRole('button', { name: ITEM_PICKER_COPY.newItem }));
       fireEvent.change(within(sheet()).getByLabelText(ITEM_PICKER_COPY.name), {
@@ -1050,7 +1117,8 @@ describe('the item picker (FAM-1 9)', () => {
           prescriptionClientId: `00000000-0000-7000-8000-0000000${String(1000 + i)}`,
         })),
       };
-      editor({}, almost);
+      // The whole list: its custom section holds more than five, so it can start folded.
+      wholeListEditor({}, almost);
       openSheet();
       search('Sprawls');
       fireEvent.click(row('Sprawls'));
@@ -1070,7 +1138,7 @@ describe('the item picker (FAM-1 9)', () => {
     });
 
     it('Enter in the search ticks the one match and says so', async () => {
-      editor();
+      wholeListEditor();
       // A plain open: the cleared search shows the closed tree, and the tick's seed opens its groups.
       openSheet();
       search('Wall sit');
@@ -1312,8 +1380,12 @@ describe('the household’s item cap (FAM-1 7b-ii, plan §Caps)', () => {
     ),
   ];
   const create = () => within(sheet()).getByRole('button', { name: ITEM_PICKER_COPY.create });
+  /**
+   * A plain open: no test here is about the browse tree, and opening every group would draw all
+   * `MAX_HOUSEHOLD_ITEMS` rows of the custom section.
+   */
   const openForm = (typed: string) => {
-    openPicker();
+    openSheet();
     fireEvent.click(within(sheet()).getByRole('button', { name: ITEM_PICKER_COPY.newItem }));
     fireEvent.change(within(sheet()).getByLabelText(ITEM_PICKER_COPY.name), {
       target: { value: typed },
@@ -1327,17 +1399,17 @@ describe('the household’s item cap (FAM-1 7b-ii, plan §Caps)', () => {
 
   it('says the household is full before any typing; one item fewer, nothing', () => {
     editor({}, newWorkoutEmpty, atCap);
-    openPicker();
+    openSheet();
     expect(within(sheet()).getByText(ITEM_PICKER_COPY.householdFull)).toBeTruthy();
     cleanup();
     editor({}, newWorkoutEmpty, atCap.slice(0, -1));
-    openPicker();
+    openSheet();
     expect(within(sheet()).queryByText(ITEM_PICKER_COPY.householdFull)).toBeNull();
   });
 
   it('"+ New item" is described by the full line, and a search with no match names the cap once, not a new item', () => {
     editor({}, newWorkoutEmpty, atCap);
-    openPicker();
+    openSheet();
     const describedBy = (button: HTMLElement) =>
       (button.getAttribute('aria-describedby') ?? '')
         .split(' ')
@@ -1354,7 +1426,7 @@ describe('the household’s item cap (FAM-1 7b-ii, plan §Caps)', () => {
     // One item under the cap: the usual words, and nothing extra on the button.
     cleanup();
     editor({}, newWorkoutEmpty, atCap.slice(0, -1));
-    openPicker();
+    openSheet();
     search('zzzzz');
     expect(within(sheet()).getByText(ITEM_PICKER_COPY.noMatch)).toBeTruthy();
     expect(
