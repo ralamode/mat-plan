@@ -1653,12 +1653,12 @@ Until then it is typed by hand, which is why every guard below is written out ra
 ⚠️ **Updated at `AUTH-1` 1d: Beta 0 now HAS per-person identity** — signing in with your own Google
 account is the only way in. The procedure below does **not** change, because a signed-in session still
 does not prove that the person asking for an irreversible deletion is entitled to ask for it, and
-nothing in the app records who requested what. Confirm the request through **the verified channel**: the address in [notice.md](./privacy/notice.md) →
-"Asking for anything", or the email the maintainer sent the consent form from, the same thread
-— or against a word agreed at invite time. Not a reply to Clerk's automated invitation: those are
-not known to reach anyone _(maintainer, 2026-12-01)_. Writing to the notice's address is how a
-request arrives, not proof of who sent it: match the sender against the address the consent form
-was exchanged with, and confirm on that thread. **Never act on whatever
+nothing in the app records who requested what. Confirm the request through **the verified channel: the email thread the signed consent form was
+exchanged on** _(maintainer, 2026-12-01)_. A request usually **arrives** at the address in
+[notice.md](./privacy/notice.md) → "Asking for anything", but arriving there proves nothing about
+who sent it: confirm on the consent-form thread, every time, and never treat a reply to whatever
+message arrived as confirmation. Not a reply to Clerk's automated invitation either: those are not
+known to reach anyone. **Never act on whatever
 address the request arrived from**: that is how one adult gets another family's data destroyed, and
 how a training log disappears from a dispute it was evidence in.
 
@@ -2208,10 +2208,11 @@ transaction shape and its ledger, and says only what differs.
 1. **Who may ask** _(maintainer, 2026-11-16)_:
    - **the household owner**, confirmed on the verified channel, exactly as the household delete's
      precondition 1; the household may cancel during the pause;
-   - **an adult athlete, about their own profile.** Confirm on **their own** verified channel (the
-     consent-form thread or notice address they wrote from when invited), never on whatever address asked. Nothing in the database
-     links a profile to a person, so the **owner confirms which profile is theirs**, and the profile must
-     be `kind = 'adult'` (step 2). **The owner is told before anything happens, and cannot cancel**:
+   - **an adult athlete, about their own profile.** Nothing in the database links a profile to a
+     person, so the **owner confirms, on the consent-form thread, which profile is theirs**, and the
+     profile must be `kind = 'adult'` (step 2). **The adult confirms from the address they first wrote
+     from, twice:** with the request, and again at the pre-apply re-confirmation _(maintainer,
+     2026-12-01)_. Never on whatever address asked. **The owner is told before anything happens, and cannot cancel**:
      only the adult can _(maintainer, 2026-11-16)_.
 
    Either way: the notice of a date and a way to cancel, the 7-day wait, the re-confirmation, and a
