@@ -46,6 +46,7 @@ import {
   PRACTICE_COPY,
   NAV_RAIL_COPY,
   SETTINGS_PATH,
+  THEME_COPY,
   E2E_HOUSEHOLD_ATHLETES,
   HOUSEHOLD_FULL,
 } from '../lib/constants';
@@ -339,6 +340,8 @@ const STATES = {
   'switcher-switch-held': null,
   'practice-save-gap': null,
   'day-nav-bound-focus': null,
+  'forced-colors-focus': null,
+  'forced-colors-theme-focus': null,
   // V1-24 3b-page — a logged practice: the Life row with its minutes, after a real tap. Interaction-only.
   'practice-logged': null,
   'bodyweight-closed-empty': seedClosedDays,
@@ -949,6 +952,29 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await page.waitForFunction(
       () => document.activeElement?.getAttribute('data-day-arrow') === 'prev',
     );
+  },
+  // Tech debt "No focus indicator under forced colours": forced colours on, keyboard focus on the
+  // Weight field (a ring-only control before globals.css's rule). Its outline is the change.
+  'forced-colors-focus': async (page) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.keyboard.press('Tab');
+    const weight = page
+      .getByRole('region', { name: BODYWEIGHT_COPY.heading, exact: true })
+      .getByLabel('Weight', { exact: true });
+    await weight.focus();
+    await weight.evaluate((el) => {
+      if (!el.matches(':focus-visible')) throw new Error('the Weight field is not focus-visible');
+    });
+  },
+  // The same on the profile picker (/p): the theme toggle's radio is `sr-only`, so its LABEL draws the outline.
+  'forced-colors-theme-focus': async (page) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.keyboard.press('Tab');
+    const light = page.getByRole('radio', { name: THEME_COPY.option('light'), exact: true });
+    await light.focus();
+    await light.evaluate((el) => {
+      if (!el.matches(':focus-visible')) throw new Error('the Light radio is not focus-visible');
+    });
   },
   // V1-24 3b-life-b: the typed row, ready (a value waits: the ✓ fills), and an hours-shaped value
   // refused in the browser.

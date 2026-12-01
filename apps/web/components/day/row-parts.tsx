@@ -56,12 +56,13 @@ export const secondaryText = (onTint: boolean) =>
 /**
  * A field's focus ring: the ✓'s foreground outline, so a field on the tint focuses the way the ✓
  * beside it does (docs/design.md: the offset outline over a `done` fill), with a 1px offset so the
- * ring (4px) stays inside the 4px between two fields.
+ * ring (4px) stays inside the 4px between two fields. Under forced colours `globals.css`'s rule owns
+ * the outline, so `--forced-focus-offset` keeps the same 1px there (its default is 2px).
  */
 const FIELD_FOCUS_CLASS = `focus-visible:ring-0 ${TICK_FOCUS_CLASS.replace(
   'focus-visible:outline-offset-2',
   'focus-visible:outline-offset-1',
-)}`;
+)} [--forced-focus-offset:1px]`;
 
 /**
  * A logged number that Change can edit (13b-ii; maintainer, 2026-11-16): a green-edged field in the
