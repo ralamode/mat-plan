@@ -1,6 +1,6 @@
 'use client';
 
-import { type DayItem } from '@mat-plan/shared';
+import type { DayItem } from '@mat-plan/shared';
 
 import { Button } from '@/components/ui/button';
 import { InlineEditActions } from '@/components/ui/inline-edit-actions';

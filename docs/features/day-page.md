@@ -559,3 +559,8 @@ conditional twin of `openCollapsed`, for state that depends on an earlier spec o
 component test opens one with the same `openFolded()`.
 The device's today (`pinDayBeforeWrite`'s check) is `deviceToday()` from `lib/date.ts`, shared
 with the builder's Put-on dialog since FAM-1 15.
+
+A file here that needs only types from `@mat-plan/shared` imports them with `import type`, so its
+import never reaches the barrel at run time (`change-parts.tsx`; Beta 1 chunk 0, PR 1). A value
+import loads the whole barrel, whose zod schemas are built at module scope and are client
+JavaScript on the day page: PERF-1's bundle guard measures it.
