@@ -1969,6 +1969,8 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   and `CAT-3` A3, and sets the move reasons `MOT-1` will excuse with. Chunk 0's plan:
   [docs/plans/beta1-g1-chunk-0-contract.md](./plans/beta1-g1-chunk-0-contract.md). Chunk 1's plan (the G1a
   migrations): [docs/plans/beta1-g1-chunk-1-migrations.md](./plans/beta1-g1-chunk-1-migrations.md).
+  Chunk 5a's plan (lane O):
+  [docs/plans/beta1-g1-5a-onboarding-and-ops.md](./plans/beta1-g1-5a-onboarding-and-ops.md).
 
 <a id="invite-1"></a>
 

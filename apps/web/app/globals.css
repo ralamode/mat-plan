@@ -177,3 +177,35 @@
     @apply font-sans;
   }
 }
+
+/*
+ * FORCED COLOURS OWNS FOCUS HERE, for every control (tech debt: "No focus indicator under forced
+ * colours, app-wide"). Forced colours drop box-shadows, and most of the app draws focus as a
+ * `ring-*` box-shadow on an `outline-none` element, so 153 of 236 focus stops showed nothing (the
+ * measurement is in the changelog fragment). This one rule gives every `:focus-visible` a real
+ * outline in the theme's attention colour, `Highlight`, so focus never reads as the app's logged
+ * state (a heavier border in the text colour).
+ *
+ * 🔴 It is UNLAYERED on purpose, so it beats Tailwind's `@layer utilities` `outline-none`; which also
+ * means NO utility can override it. A `forced-colors:` focus utility silently does nothing. The one
+ * lever is `--forced-focus-offset`: a row that clips its outline (a scrolling rail, a list with
+ * clipped corners) sets it negative, a pair of fields 4px apart sets it smaller. It does not inherit,
+ * so a value set on a container never reaches the controls inside it. Outside forced colours this
+ * changes nothing.
+ *
+ * The second selector is for a control whose input is `sr-only` (the theme toggle's radios): the
+ * input's own outline is clipped away with it, so the label it sits in draws the outline instead.
+ */
+@property --forced-focus-offset {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 2px;
+}
+
+@media (forced-colors: active) {
+  :focus-visible,
+  :has(> .sr-only:focus-visible) {
+    outline: 3px solid Highlight;
+    outline-offset: var(--forced-focus-offset);
+  }
+}
