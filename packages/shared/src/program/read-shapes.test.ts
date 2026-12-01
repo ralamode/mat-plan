@@ -20,6 +20,7 @@ import {
 } from './fixtures';
 import * as tolerant from './tolerant';
 import { tolerantDayPlanSchema } from './tolerant';
+import * as writes from './writes';
 import { readValueOriginSchema } from './value-origins';
 
 /**
@@ -47,11 +48,12 @@ const namesOf = (schema: z.ZodType) => schemaPropertyNames(jsonOf(schema));
 
 /**
  * **The modules whose schemas are the contract**: the root barrel's `program/`, and each subpath that
- * holds a contract schema. A module added to the contract (PR 3's setup shapes) is added here once.
+ * holds a contract schema (`/program/tolerant`, `/program/writes`). A module added to the contract (PR 3's setup shapes) is added here once.
  */
 const CONTRACT_MODULES: Record<string, Record<string, unknown>> = {
   'program/index': contract,
   'program/tolerant': tolerant,
+  'program/writes': writes,
 };
 
 describe('the registry holds the whole contract', () => {

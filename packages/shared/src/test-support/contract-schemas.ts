@@ -1,16 +1,12 @@
 import type { z } from 'zod';
 
 import {
-  addExtraSchema,
   assignDraftSchema,
   athleteLabelSchema,
   copyDraftSchema,
-  copyStarterResultSchema,
-  copyStarterSchema,
   createProgramSchema,
   dayExtraSchema,
   dayPlanSchema,
-  extraResultSchema,
   lowerCaseUuidSchema,
   newItemSchema,
   nullableNoteSchema,
@@ -29,10 +25,8 @@ import {
   quantityValueSchema,
   READ_VALUE_ORIGIN,
   readValueOriginSchema,
-  removeExtraSchema,
   renameProgramSchema,
   repsSchema,
-  restoreExtraSchema,
   rowAmendSchema,
   ROW_REFUSAL,
   rowRefusalSchema,
@@ -66,6 +60,14 @@ import {
   todayTwoPrograms,
 } from '../program/fixtures';
 import { tolerantDayPlanSchema } from '../program/tolerant';
+import {
+  addExtraSchema,
+  copyStarterResultSchema,
+  copyStarterSchema,
+  extraResultSchema,
+  removeExtraSchema,
+  restoreExtraSchema,
+} from '../program/writes';
 import { TRACKING_TYPE } from '../movements';
 import { QUANTITY_SLOT } from '../quantity-slots';
 

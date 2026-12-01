@@ -5,17 +5,15 @@ import { TRACKING_TYPE } from '../movements';
 import { QUANTITY_SLOT } from '../quantity-slots';
 import { EXAMPLE } from '../test-support/contract-schemas';
 import { PROGRAM_REFUSAL, TRANSPORT_REFUSALS, type TransportRefusal } from './actions';
+import { dayExtraSchema, ROW_REFUSALS, rowResultSchema, rowUntickSchema } from './day-shapes';
 import {
   addExtraSchema,
-  dayExtraSchema,
+  copyStarterResultSchema,
+  copyStarterSchema,
   extraResultSchema,
   removeExtraSchema,
   restoreExtraSchema,
-  ROW_REFUSALS,
-  rowResultSchema,
-  rowUntickSchema,
-} from './day-shapes';
-import { copyStarterResultSchema, copyStarterSchema } from './program-shapes';
+} from './writes';
 
 /** The extras' writes (Beta 1 spec K9) and the starter's (K11): chunk 0 plan, PR 2. */
 

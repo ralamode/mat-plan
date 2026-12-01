@@ -8,7 +8,6 @@ import { MAX_HOUSEHOLD_ATHLETES } from '../profiles';
 import { MAX_WORKOUT_ITEMS } from '../programming';
 import { MAX_SETS_PER_MOVEMENT } from '../strength-session';
 import { hasControlChar } from '../text';
-import { programRefusalSchema } from './actions';
 import {
   athleteLabelSchema,
   fillRowValues,
@@ -576,24 +575,3 @@ export const copyDraftSchema = z.object({
   label: slotLabelSchema,
 });
 export type CopyDraft = z.infer<typeof copyDraftSchema>;
-
-/**
- * **Copy the starter program into the household** (Beta 1 spec K11). `clientId` is the new
- * program's `client_id`: a retry answers with the copy it made. G1 has one starter, so the input
- * names none; a slug arrives with the starter's constant in chunk 2w, as an optional key, if a
- * second starter is ever offered.
- */
-export const copyStarterSchema = z.object({ clientId: lowerCaseUuidSchema });
-export type CopyStarter = z.infer<typeof copyStarterSchema>;
-
-/**
- * What `copyStarter` answers. **`existed: true` means the household already had a live copy, made
- * by another attempt** (a second tap, another device), and `programPublicId` is that copy: no
- * second copy is made and it is not a refusal (chunk 0 plan P12, the `newItem` precedent). One
- * live starter copy per household is a G1 rule of this action, not of the model.
- */
-export const copyStarterResultSchema = z.discriminatedUnion('ok', [
-  z.object({ ok: z.literal(true), programPublicId: lowerCaseUuidSchema, existed: z.boolean() }),
-  z.object({ ok: z.literal(false), reason: programRefusalSchema }),
-]);
-export type CopyStarterResult = z.infer<typeof copyStarterResultSchema>;

@@ -176,7 +176,7 @@ const dayExtraFieldsSchema = dayItemSchema
  * or neither, a plain ✓. One rule for what `addExtra` sends, what a day lists and what a write
  * answers (absent and `null` both read as "not given").
  */
-const SETS_WITH_AMOUNT = {
+export const SETS_WITH_AMOUNT = {
   check: (extra: { sets?: number | null; amount?: number | null }) =>
     (extra.sets == null) === (extra.amount == null),
   message: 'an extra has both sets and an amount, or neither',
@@ -525,57 +525,3 @@ export const rowResultSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(false), reason: rowRefusalSchema }),
 ]);
 export type RowResult = z.infer<typeof rowResultSchema>;
-
-/**
- * **Log one item to today, outside any program** (Beta 1 spec K9). `clientId` is one attempt and
- * becomes the entry's `client_id`: a retry answers with the stored entry.
- *
- * `sets` and `amount` come together or not at all: both is "this many sets of this much", neither
- * is a plain ✓. `amount`'s meaning is the item's type (chunk 0 plan P7); the writer checks it
- * against that type, so a `check` item sent an amount answers `bad_value`. An athlete on no program
- * that day answers `not_scheduled`; a day that is not today, `closed_day`.
- */
-export const addExtraSchema = z
-  .object({
-    clientId: lowerCaseUuidSchema,
-    profilePublicId: lowerCaseUuidSchema,
-    day: isoDaySchema,
-    itemPublicId: lowerCaseUuidSchema,
-    sets: setNumberSchema.optional(),
-    amount: quantityValueSchema.optional(),
-  })
-  .refine(SETS_WITH_AMOUNT.check, { message: SETS_WITH_AMOUNT.message });
-export type AddExtra = z.infer<typeof addExtraSchema>;
-
-/**
- * **Remove an extra:** un-tick's three fields, and a `clientId` (K9, K12: each new write carries
- * one). Recognised by state, as un-tick is: the answer carries the `hiddenAt` the entry was hidden
- * at, and a repeat answers the same token. G1 neither stores the `clientId` nor looks it up (ADR
- * 0010 §5 owes its kept ids, as it owes un-tick's).
- *
- * Its own write, not `untickRow`: the row writers find an entry through a program row's predicate,
- * which an extra does not match (chunk 0 plan, PR 2).
- */
-export const removeExtraSchema = rowUntickSchema.extend({ clientId: lowerCaseUuidSchema });
-export type RemoveExtra = z.infer<typeof removeExtraSchema>;
-
-/**
- * **Undo of a Remove:** the same four fields. Recognised by state, as a re-tick is: an extra that
- * is live again answers with the entry as it is. Bounded to the writable window, as Remove is.
- */
-export const restoreExtraSchema = rowUntickSchema.extend({ clientId: lowerCaseUuidSchema });
-export type RestoreExtra = z.infer<typeof restoreExtraSchema>;
-
-/**
- * **What all three extra writes answer.** Its own schema, because an extra has no `RowValues`: a
- * row's result cannot stand in for it (it lacks `sets`, `amount` and `unit`). `hiddenAt` is set by
- * a Remove. Refusals are row words; `ROW_REFUSALS` gains none.
- */
-export const extraResultSchema = z.discriminatedUnion('ok', [
-  dayExtraFieldsSchema
-    .pick({ entryPublicId: true, sets: true, amount: true, unit: true })
-    .extend({ ok: z.literal(true), hiddenAt: hiddenAtSchema.optional() })
-    .refine(SETS_WITH_AMOUNT.check, { message: SETS_WITH_AMOUNT.message }),
-  z.object({ ok: z.literal(false), reason: rowRefusalSchema }),
-]);
-export type ExtraResult = z.infer<typeof extraResultSchema>;

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import * as sharedRoot from '@mat-plan/shared';
 import * as tolerantSubpath from '@mat-plan/shared/program/tolerant';
+import * as writesSubpath from '@mat-plan/shared/program/writes';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
@@ -1411,6 +1412,25 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
           importsOf(join(REPO_DIR, f)).imports.some((i) => i.resolved === row),
         );
         expect(importers).toEqual([DAY_PAGE]);
+      });
+    });
+
+    describe('Beta 1’s write schemas (chunk 0, PR 2)', () => {
+      it('are not in the root barrel, which client components import; their types are', () => {
+        // In the barrel they cost every program and day route about 3 KiB (CI run 46667906236).
+        const WRITE_SCHEMAS = [
+          'addExtraSchema',
+          'removeExtraSchema',
+          'restoreExtraSchema',
+          'extraResultSchema',
+          'copyStarterSchema',
+          'copyStarterResultSchema',
+        ];
+        for (const name of WRITE_SCHEMAS) {
+          expect(sharedRoot, name).not.toHaveProperty(name);
+          // The control: the subpath is where each is.
+          expect(writesSubpath, name).toHaveProperty(name);
+        }
       });
     });
 

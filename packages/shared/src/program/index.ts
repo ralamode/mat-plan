@@ -18,3 +18,12 @@ export * from './day-shapes';
 export * from './value-origins';
 export * from './actions';
 export * from './quantity-text';
+// Beta 1's write schemas are the `/program/writes` subpath (see its header); only their types are here.
+export type {
+  AddExtra,
+  CopyStarter,
+  CopyStarterResult,
+  ExtraResult,
+  RemoveExtra,
+  RestoreExtra,
+} from './writes';
