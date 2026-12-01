@@ -652,6 +652,19 @@ same-origin` (`REFERRER_POLICY`); never `serverActions.allowedOrigins: ['null']`
   throw on any host it does not expect**, so a stub that is bypassed fails loudly instead of quietly
   calling a real service.
 
+- **One file times out at 5s under load, a different test each run, and passes alone.** →
+  `item-picker.test.tsx` (2026-12-01, load 60–112) blocked three pushes. Its cost was per test:
+  every test rendered the preview's whole option list, opened the folded browse groups one click
+  (one re-render) at a time, and found rows with `getByRole('checkbox', { name })`, which makes
+  jsdom compute the accessible name of EVERY checkbox before filtering; the cap tests drew 500
+  rows. Run alone at a load of 23–53: 11–26s for 61 tests, the worst test 1–3s. → Give a test only
+  the rows its subject needs (a short list of real rows, under the open-by-default thresholds, so
+  no group needs a click), keep the whole list for tests about the list itself, open no group a
+  test does not use, and narrow a by-name role query to the candidates whose text holds the name
+  before naming them. Never pad the timeout. **Spot it:** time the file alone with
+  `vitest run <file> --reporter=json --outputFile=<out>.json` and sort `assertionResults` by
+  `duration`; tests at 1–2s alone are the ones load pushes past 5s.
+
 - **Load timeouts that look like failures.** → Several lanes ran `pnpm verify`, `pnpm e2e:local`,
   `db:mutations` and the pre-push suite on one machine at once (2026-11-17, a load average around
   200). Tests failed at vitest's 5s default and Playwright waits expired, across unrelated files,
