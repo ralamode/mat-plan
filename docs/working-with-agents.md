@@ -49,7 +49,7 @@ method's hypotheses: they're written down, and no milestone has tested them yet.
 
 | The flaw                                 | Caught at                                                                | Where it lives                                                             | Status                          |
 | ---------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ------------------------------- |
-| Two tracks disagree about a shared shape | **Chunk 0, a contract PR**: zod schemas, named fixtures, tests to write  | [write-spec](../.claude/skills/write-spec/SKILL.md) → Lanes (DX-14 item 8) | **not yet run**: FAM-1 is first |
+| Two tracks disagree about a shared shape | **Chunk 0, a contract PR**: zod schemas, named fixtures, tests to write  | [write-spec](../.claude/skills/write-spec/SKILL.md) → Lanes (DX-14 item 8) | used: FAM-1, then Beta 1 gate 1 |
 | Two tracks edit the same files or guide  | Before either starts: lanes declared with disjoint paths                 | [parallel-work](./parallel-work.md) gate 1                                 | used; mechanical since #393     |
 | The screen is the wrong thing to build   | A prototype and the UX panel, before implementation                      | AGENTS.md → "UI PR rules"                                                  | used                            |
 | The plan is wrong                        | An adversarial panel on the plan, before code                            | [plan-with-panel](../.claude/skills/plan-with-panel/SKILL.md)              | used                            |
@@ -85,12 +85,14 @@ words and format ([DX-14](./plan.md)):
 | Specs state assumptions, handle change and plan the launch                | `write-spec` (item 6)                                                                 | A delta spec for a shipped spec; launch and rollback for milestone specs           |
 | Split work so agents can run in parallel                                  | `write-spec` → Lanes; `guides:check` (item 8, #393)                                   | Lanes are disjoint paths **and** disjoint feature guides, checked by a guard       |
 | Smaller habits: unverified claims, error drills, review wording, handoffs | `start-task`, `plan-with-panel`, `add-server-action`, `review-pr`, `ship-pr` (item 7) | Folded into existing skills, not new ones                                          |
+| A performance ledger whose budgets only tighten                           | [performance-ledger.md](./performance-ledger.md) (Beta 1, 2026-11-30)                 | Taken once real use gave a number to protect; each entry names device and network  |
 
 **Considered and not taken**, so nobody evaluates them again: context engineering (AGENTS.md, the
 feature guides and the SessionStart hook cover it); frontend UI guidance (the design doc, the UX lens,
 `ui-screenshot` and the 360px rule cover it); CI, git workflow, security, API design, deprecation,
-ADRs and simplification (stronger repo rules exist); performance ledgers and constraint ratchets
-(they wait until there's a number to protect).
+ADRs and simplification (stronger repo rules exist); constraint ratchets as a general practice (the
+performance ledger's budgets and the bundle-size budget are the two that exist). The ledger itself was on this list until
+2026-11-30, waiting for a number to protect.
 
 ## Five cases from the record
 

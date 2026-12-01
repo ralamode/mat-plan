@@ -174,16 +174,29 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ### The page's `<title>` briefly disappears after a Server Action's re-render (added 2026-11-26, from #830's e2e retry)
 
-- **What & why it's debt:** in #830's retry trace (run 45895755653), the `<title>`, a `<meta>` and a
-  `<link>` were gone from `<head>` for about 370 ms after the Change action's response, then came
-  back. No request was in flight in that gap. A screen reader or an axe scan in that window finds no
-  title; `log-bodyweight.spec.ts` failed `document-title` at its 360px scan this way. The mechanism
-  is **not verified**: where Next holds the streamed metadata while it applies an action's tree.
-  Related to "The route announcer sometimes says the athlete, not the day" below, but not the same:
-  that one is a late title on arrival, this one is the title removed after a write.
-- **Impact:** low. The title is right again within a moment; the spec waits for it before its scan.
-- **Proposed fix:** find why the action's tree drops the metadata (a Suspense boundary around it is
-  the first guess), and keep the old title until the new one arrives.
+- **What & why it's debt:** in #830's retry (run 45895755653), axe reported `document-title` at the
+  `log-bodyweight.spec.ts` scan "the logged practice row at 360px", right after a practice Change.
+  axe reads `document.title`, so the page really had no title at that moment. **Not reproduced
+  since** (investigated 2026-11-30, lane S), and the mechanism is still unknown.
+- **What is known:**
+  - **Where the title lives.** On first load the day page's title is streamed into `<body>` (Next's
+    streaming metadata). The first Server Action re-render moves it into `<head>`.
+  - **Eight local probes saw no gap.** A `MutationObserver` on the whole document saw the old title
+    leave and the new one arrive in the same commit every time. The conditions: a normal run; a slow
+    download (3 KB/s); the CPU throttled 20×; `generateMetadata` delayed 1.5 s; and an
+    **unrecognized Server Action**. That last one is what the same CI run's server logged ("Failed to
+    find Server Action"). It shows `error.tsx`, but the title stays.
+  - **Seen once in 200 CI runs** (2026-11-25 to 2026-11-30), with the same Next (16.4.6) and React
+    (19.3.1) as today.
+  - ⚠️ **The trace overstated it.** Playwright's trace snapshots never show a `<title>` that sits in
+    `<body>`. So the trace shows no title until it reaches `<head>`, about 370 to 425 ms after the
+    action, and the "gap" read from the trace was partly that artifact. The axe failure was not.
+- **What would catch the cause:** `expectNoAxeViolations` (`e2e/a11y-checks.ts`) now prints a
+  diagnostic when axe reports `document-title`: where each `<title>` sits, what `document.title`
+  reads, and the `<title>`/`<meta>`/`<link>` changes since that document's first scan. It asserts
+  nothing and swallows its own errors (`e2e/a11y-title-diagnostics.spec.ts`). **The next occurrence's
+  CI log names the cause; fix it then.**
+- **Impact:** low. The spec waits for the title before its scan.
 - **Severity:** low.
 
 ### After Clear on the Life row, the old editor stays on screen until the new form arrives (added 2026-11-26, from #830's e2e diagnosis) — ✅ CLOSED 2026-11-29
@@ -493,7 +506,14 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
   or delete the script and say the inline check is the gate. One PR either way.
 - **Severity:** low.
 
-### The preview database can skip a migration main later merges (found 2026-11-16, #428 review)
+### The preview database can skip a migration main later merges (found 2026-11-16, #428 review) — ✅ CLOSED 2026-11-30
+
+> **Closed by the documented fix** (the entry's own "Fix"): `migrate-preview.yml`'s comment and
+> [runbooks.md](./runbooks.md) → OPS-1 now say a preview refreshed from a branch is reset from `main`
+> afterwards ("Standing: reset the preview database"), and why; the runbook no longer suggests
+> dispatching the preview workflow from a branch, which the workflow's comment already forbade. The
+> skip itself is how drizzle orders migrations and is not changed; a preview that was never refreshed
+> from a branch is unaffected. The text below is the original record.
 
 - **What & why it's debt:** `.github/workflows/migrate-preview.yml` documents refreshing the
   preview database from a branch by running `packages/db/scripts/migrate.ts` locally against the
