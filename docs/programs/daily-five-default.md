@@ -5,8 +5,12 @@ owns: []
 
 # The Daily Five — the default program for newly onboarded users
 
-> **Status: model-drafted definition, not yet confirmed** — the maintainer (or a qualified coach)
-> signs off each dose before it is seeded; the seed PR cites the sign-off. Drafted by a model
+> **Status: CONFIRMED by the maintainer, 2026-12-01** — all eight items and the finisher, with one
+> change: the neck isometric is front and back only (4 × 10 s, was 8 × 10 s with the sides). The PR
+> that commits the starter (chunk 2w's `copyStarter`) cites this sign-off.
+>
+> _Before the sign-off:_ model-drafted, with the maintainer (or a qualified coach) to sign off each
+> dose before any household could copy it. Drafted by a model
 > session on 2026-09-28 rescued in #198 and corrected after review in #199. AGENTS.md: the model may
 > draft _definitions_ a human confirms, never live prescriptions — and no dose here may reach a
 > stranger's child until that sign-off exists.
@@ -17,6 +21,12 @@ owns: []
 > ([spec](../specs/beta-1-g1-first-invited-family.md): D16, K11, O2). Read "seeded", "the seed PR"
 > and "written when a household is created" below as that copy. The definition, the doses and the
 > one rule are unchanged, and the sign-off still comes first.
+>
+> **Library names (2026-12-01).** Five slugs below predate the movement library's fresh start. The
+> starter constant maps them to the library's current slugs: `neck_isometric` → `neck_isometric_hold`,
+> `push-ups` → `push-up`, `deep-squat_hold` → `deep_squat_hold`, `inverted_rows` → `inverted_row`,
+> `hollow-body_hold` → `hollow_hold`. `pull-up`, `bodyweight_squat`, `cossack_squat`, `side_plank`
+> and `dead_hang` already match.
 
 The program a brand-new household gets seeded with, before they author anything
 of their own. Neutral by construction: **no athlete names, no loads, no
@@ -53,7 +63,7 @@ deferred with the engine.
 
 | idx | movement           | sets | target_reps | load | How to do it                                                                                                                                                                                                                                                              |
 | --- | ------------------ | ---- | ----------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0   | `neck_isometric`   | 8    | 10s         | BW   | 8 holds = 4 directions × 2 rounds. Palm on forehead, push head into hand — no movement, just tension. Repeat behind head, then each side; then the round again. Head stays **neutral**, never cranked back.                                                               |
+| 0   | `neck_isometric`   | 4    | 10s         | BW   | 4 holds = front and back × 2 rounds (no side holds; maintainer, 2026-12-01). Palm on forehead, push head into hand — no movement, just tension. Repeat behind head; then the round again. Head stays **neutral**, never cranked back.                                     |
 | 1   | `pull-up`          | 3    | 2           | BW   | Stop well short of a grind. Finish the last set with a 15s dead hang. **No pull-up yet:** 3 × 15s dead hang instead (negatives are optional, a few a week, not daily — they are near-maximal eccentric work for a child). **No bar:** 3 × 8 table rows (`inverted_rows`). |
 | 2   | `push-ups`         | 2    | 8           | BW   | Hands under shoulders, ribs down, body one line, full lockout. Stop 5+ reps short of failure. **If form breaks:** hands on a couch or counter — incline before knees.                                                                                                     |
 | 3   | `bodyweight_squat` | 1    | 15          | BW   | Slow, full depth, heels down. Flows straight into idx 4.                                                                                                                                                                                                                  |
@@ -307,15 +317,15 @@ lands in **strength-log**.
 Sample, for a `strength_a` day with push/pull left in strength-log (the
 next day's rows read `strength-b`). Timed holds follow the
 contract: **duration in `load`, `reps` = 1**; per-side lives in `prescribed`.
-The neck block is prescribed as 8 sets of `10s` (2 rounds × 4 directions), so
-`prescribed` is `8x10s`, exactly what the export builds from `sets` and `target_reps`.
+The neck block is prescribed as 4 sets of `10s` (2 rounds × front and back), so
+`prescribed` is `4x10s`, exactly what the export builds from `sets` and `target_reps`.
 
 `notes` is whatever the athlete typed on the entry, so a fresh user's rows have it empty; the
 how-to cues live in the program, not the export.
 
 ```
 date,session_type,movement,sets,reps,load,prescribed,notes
-2026-09-28,strength-a,neck-isometric,8,1,10s,8x10s,
+2026-09-28,strength-a,neck-isometric,4,1,10s,4x10s,
 2026-09-28,strength-a,pull-up,3,2,BW,3x2,
 2026-09-28,strength-a,push-ups,2,8,BW,2x8,
 2026-09-28,strength-a,bodyweight-squat,1,15,BW,1x15,
