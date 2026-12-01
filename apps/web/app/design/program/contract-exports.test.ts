@@ -4,13 +4,16 @@ import {
   hasStarted,
   isPlainDecimal,
   MONDAY_FIRST,
+  originOf,
   PLAIN_DECIMAL,
   programsByStay,
   QUANTITY_SLOT,
   quantityText,
+  READ_VALUE_ORIGIN,
   showsOnlyLogged,
   slotQuantity,
   supersetLabels,
+  tolerantDayPlanSchema,
   TRACKING_TYPE,
   type DayItem,
   type DayPlan,
@@ -19,9 +22,11 @@ import {
   type ProgramList,
   type ProgramListEntry,
   type ProgramView,
+  type ReadValueOrigin,
   type RowValues,
   type Superset,
   type TrackingType,
+  type ValueOrigins,
   type WeekDraft,
   type Weekday,
 } from '@mat-plan/shared';
@@ -60,6 +65,24 @@ describe('the day’s row types', () => {
     const row: DayRow | undefined = item.rows[0];
     expect(workout.items).toContain(item);
     expect(row === undefined || item.rows.includes(row)).toBe(true);
+  });
+
+  it('lets a logged row carry its origins, read through originOf (Beta 1 K4, K5)', () => {
+    type Logged = NonNullable<DayRow['logged']>;
+    expectTypeOf<Logged['origins']>().toEqualTypeOf<ValueOrigins | undefined>();
+    expectTypeOf<NonNullable<DayRow['unticked']>['origins']>().toEqualTypeOf<
+      ValueOrigins | undefined
+    >();
+    expectTypeOf(originOf).returns.toEqualTypeOf<ReadValueOrigin>();
+    // A FAM-1 row has no origins, and reads `unknown`.
+    const logged: Logged | null | undefined = everyTypeOnce.workouts[0].items[0].rows[0]?.logged;
+    expect(originOf(logged?.origins, 'reps')).toBe(READ_VALUE_ORIGIN.unknown);
+  });
+
+  it('reads another build’s day as a DayPlan (chunk 0 plan, assumption A4)', () => {
+    expectTypeOf(tolerantDayPlanSchema.parse).returns.toEqualTypeOf<DayPlan>();
+    const day: DayPlan = tolerantDayPlanSchema.parse(everyTypeOnce);
+    expect(day).toEqual(everyTypeOnce);
   });
 });
 

@@ -4,6 +4,7 @@ import { emptyWeek, MAX_DAY_SLOTS } from '../program-shapes';
 import type { ProgramList, ProgramView, WorkoutDraft } from '../program-shapes';
 import {
   dayPlan,
+  deepFreeze,
   edit,
   normalizeSupersets,
   programList,
@@ -56,13 +57,9 @@ export type {
   ProtoWorld,
 } from './world';
 
-function deepFreeze<T>(value: T): T {
-  if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
-    Object.freeze(value);
-    Object.values(value).forEach(deepFreeze);
-  }
-  return value;
-}
+// A day as a LATER build serves it, and as this build reads it (Beta 1 chunk 0, PR 1). Never in
+// `DAY_PLAN_FIXTURES`: no producer of this build ever makes it, so it is never pending either.
+export { LATER_BUILD_DAY_WIRE, laterBuildDayAsRead } from './later-build';
 
 const YESTERDAY = '2026-11-13';
 const seeded = stamped(seedWorld());

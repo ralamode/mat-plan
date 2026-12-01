@@ -191,8 +191,11 @@ export const prescribedQuantitySchema = z.object({
   value: quantityValueSchema.nullable(),
 });
 
-/** At most one quantity per slot; the writers refuse a repeated slot. */
-const MAX_QUANTITIES = QUANTITY_SLOT_CODES.length;
+/**
+ * At most one quantity per slot; the writers refuse a repeated slot. A row's origins have one entry
+ * per quantity, so `valueOriginsSchema` takes the same bound.
+ */
+export const MAX_QUANTITIES = QUANTITY_SLOT_CODES.length;
 export const prescribedQuantitiesSchema = z.array(prescribedQuantitySchema).max(MAX_QUANTITIES);
 
 /**

@@ -26,6 +26,12 @@ describe('DayPlan: owed by its consumers', () => {
   it.todo('0c: the normalizer round-trips a fixture');
 });
 
+// Beta 1 G1, chunk 0 PR 1 (docs/plans/beta1-g1-chunk-0-contract.md): owed by chunk 1's migration
+// (a), the step tagged here. The writers' and the resolver's lines are in their own owed file.
+describe('Value origins: owed by the schema chain', () => {
+  it.todo('1a: the origin member CHECK is pinned to VALUE_ORIGINS, both ways');
+});
+
 // The constants' columns are all bounded and proved now: 4a-i's (workouts' and week slots' text
 // CHECKs) and 4b's (the prescription columns, a template row's reps and sets, the superset place),
 // each pinned to its const in `packages/db/scripts/verify/schema.ts`. `program_blocks.name` is

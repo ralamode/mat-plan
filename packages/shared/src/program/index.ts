@@ -15,5 +15,6 @@
 export * from './pieces';
 export * from './program-shapes';
 export * from './day-shapes';
+export * from './value-origins';
 export * from './actions';
 export * from './quantity-text';

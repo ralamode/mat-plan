@@ -550,6 +550,19 @@ export function normalizeSupersets(items: ProtoItem[]): void {
   }
 }
 
+/**
+ * Freezes a fixture all the way down: one object is shared by every test in a process. Here, not
+ * in `index.ts`, so a fixture module that `index.ts` re-exports (`later-build.ts`) can use it
+ * without an import cycle.
+ */
+export function deepFreeze<T>(value: T): T {
+  if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    Object.values(value).forEach(deepFreeze);
+  }
+  return value;
+}
+
 /** A copy of the world to edit, with the same stamps: an edit never rewrites what was logged. */
 export function edit(world: World, change: (draft: World) => void): World {
   const draft = structuredClone(world);
