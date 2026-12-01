@@ -61,10 +61,35 @@ import {
 export const runtime = 'nodejs';
 
 /**
- * The athlete, today and the VIEWED day with its plan, resolved once per request (React `cache()`,
- * per-request only: ADR 0006's guard forbids a cross-request cache here). The page and
+ * The day's own records beside its plan: entries and clears together, then "Last time" (V1-24
+ * 3b-bw), read only when the ✓ row renders (nothing weighed in, a writable day). `day` rides along so
+ * the reader can check the records are for the day the page settled on.
+ */
+async function readDayRecords(profileId: string, day: string, writable: boolean) {
+  // Independent reads → one round-trip (hot page, INP/LCP budget). The weekly ramp read left with the
+  // "This week" card (FAM-1 12f PR 4, D21).
+  const [entries, clears] = await Promise.all([
+    listEntriesForDay(profileId, day),
+    // V1-9b B2: the day's clears, newest first, for the banner and the notice's cleared sentence.
+    dayClearEvents(profileId, day),
+  ]);
+  // V1-24 PR 1a: every bodyweight row on the day (usually zero or one) — what makes the weigh-in
+  // surface render the RECEIPT instead of an empty input. Derived from the entries (no extra query).
+  const bodyweight = loggedBodyweight(entries);
+  const lastWeight =
+    bodyweight.length === 0 && writable ? await lastBodyweight(profileId, day) : null;
+  return { day, entries, clears, bodyweight, lastWeight };
+}
+
+/**
+ * The athlete, today and the VIEWED day with its plan and records, resolved once per request (React
+ * `cache()`, per-request only: ADR 0006's guard forbids a cross-request cache here). The page and
  * `generateMetadata` both read it, so the title names the day the page shows, look-ahead fallback
  * included.
+ *
+ * 🔴 **Reads that do not depend on each other run together** (PERF-3 PR 4,
+ * [day-page.md](../../../../../docs/features/day-page.md) invariant 8): the session, then the
+ * athlete, then the plan beside the day's records. `day-page.reads.test.ts` counts the round trips.
  */
 const resolveDayView = cache(async (profileId: string, d: string | undefined) => {
   // 🔴 **BOTH, in-process. The gate is deleted at 1d, and 1c-4 is what made that safe.**
@@ -76,37 +101,64 @@ const resolveDayView = cache(async (profileId: string, d: string | undefined) =>
   // matcher-driven layer a boundary (CVE-2025-29927), and SEC-1's own scar was a prefetch header
   // skipping the matcher entirely. `app/pages-need-a-session.test.ts` is what keeps this call here
   // (PR C renames that file to `pages-need-a-session.test.ts`; its contents already moved here).
+  // ⚠️ FIRST and alone: a read started beside it would reach the scope resolver without a session
+  // and report a scope miss for a signed-out visitor.
   await requireSession();
   // Re-validate the URL-supplied public id server-side (the V1-3 ownership seam;
   // profile tiles are a UX switch, not a security boundary). Unknown → 404.
   const profile = await getProfileByPublicId(profileId);
   if (!profile) notFound();
-  // The export control's capability (FAM-1 export follow-up). `getHouseholdScope` is `cache()`d, so
-  // this is no second scope query.
-  const { canExportAthletes } = await householdState();
-
-  // "Today" is the LOCAL calendar date in the request's active tz (V1-6c) — the client
-  // reports its zone via the `tz` cookie (see TimeZoneSync); the RSC validates + uses it,
-  // falling back to DEFAULT_TIME_ZONE on first paint. The header weekday derives from this
-  // same `day`, so date & weekday can't disagree.
-  const timeZone = await getActiveTimeZone();
+  // The export control's capability (FAM-1 export follow-up), and "today" as the LOCAL calendar date
+  // in the request's active tz (V1-6c): the client reports its zone via the `tz` cookie (see
+  // TimeZoneSync); the RSC validates + uses it, falling back to DEFAULT_TIME_ZONE on first paint.
+  // Neither sends a query (`getHouseholdScope` is `cache()`d, the zone is a cookie). The header
+  // weekday derives from this same `day`, so date & weekday can't disagree.
+  const [{ canExportAthletes }, timeZone] = await Promise.all([
+    householdState(),
+    getActiveTimeZone(),
+  ]);
   const today = localDayIso(timeZone);
   // V1-15: the VIEWED day — today, or a validated `?d=`. Floored at the profile's first day; a
   // malformed value renders today rather than 404ing, because every date is a legal day and a stale
   // URL should land somewhere usable.
   let day = resolveViewedDay(d, today, profile.firstDay);
+  const writableOn = (on: string) => dayPageFlags(on, today, profile.archived).writable;
   // FAM-1 12c: the athlete's programs on that day, which the day screen and its placed parts read.
   // `today` is read here, never below (day-page invariant 17).
-  let plan = await getDayPlan({ profilePublicId: profile.id, day, today });
+  // PERF-3 PR 4: a day up to today is final here, because only a future day can fall back
+  // (`lookAheadFallsBack` needs `plan.future`, the resolver's `day > today`). So its records read
+  // beside its plan; a future day's wait for the plan, since the day may still move.
+  let [plan, records] = await Promise.all([
+    getDayPlan({ profilePublicId: profile.id, day, today }),
+    day > today ? null : readDayRecords(profile.id, day, writableOn(day)),
+  ]);
   // Look-ahead goes forward only while the athlete is on a program (plan §9): any other future day
   // renders today, as every future day did before 12c.
+  // Today is final, so today's plan and records read together.
   if (plan && lookAheadFallsBack(plan)) {
     day = today;
-    plan = await getDayPlan({ profilePublicId: profile.id, day, today });
+    [plan, records] = await Promise.all([
+      getDayPlan({ profilePublicId: profile.id, day, today }),
+      readDayRecords(profile.id, day, writableOn(day)),
+    ]);
   }
   // The athlete resolved above, so the plan can only be missing if the household did meanwhile.
   if (!plan) notFound();
-  return { profile, canExportAthletes, timeZone, today, day, plan };
+  // Read for the day the page shows, never another: a record read for a day that moved is read again.
+  if (records?.day !== day) records = await readDayRecords(profile.id, day, writableOn(day));
+  const { entries, clears, bodyweight, lastWeight } = records;
+  return {
+    profile,
+    canExportAthletes,
+    timeZone,
+    today,
+    day,
+    plan,
+    entries,
+    clears,
+    bodyweight,
+    lastWeight,
+  };
 });
 
 /**
@@ -134,10 +186,19 @@ type DayPageProps = {
 
 export default async function TodayPage({ params, searchParams }: DayPageProps) {
   const { profileId } = await params;
-  const { profile, canExportAthletes, timeZone, today, day, plan } = await resolveDayView(
-    profileId,
-    viewedDayParam(await searchParams),
-  );
+  // The day's entries, clears, weigh-ins and "Last time" come with the view (read beside its plan).
+  const {
+    profile,
+    canExportAthletes,
+    timeZone,
+    today,
+    day,
+    plan,
+    entries,
+    clears,
+    bodyweight,
+    lastWeight,
+  } = await resolveDayView(profileId, viewedDayParam(await searchParams));
   // 🔴 **THREE reasons a day is read-only, and they must not be conflated** — the day (before
   // yesterday, or after today) and archive. `dayPageFlags` keeps them apart and is unit-tested; see
   // its docblock.
@@ -146,27 +207,12 @@ export default async function TodayPage({ params, searchParams }: DayPageProps) 
     today,
     profile.archived,
   );
-  // Independent reads → one round-trip (hot page, INP/LCP budget). The weekly ramp read left with the
-  // "This week" card (FAM-1 12f PR 4, D21).
-  const [entries, clears] = await Promise.all([
-    listEntriesForDay(profile.id, day),
-    // V1-9b B2: the day's clears, newest first, for the banner and the notice's cleared sentence.
-    dayClearEvents(profile.id, day),
-  ]);
   // V1-9b B2: Clear this day is offered on today only, for a live athlete (`clearDayOpenFor`, the
   // action's own rule); its dialog's summary is derived from the two reads above, no query.
   const clearable = clearDayOpenFor(profile, day, today);
   const clearSummary = clearable && entries.length > 0 ? clearDaySummary(plan, entries) : null;
   const deadline = restoreDeadline(day, today);
   const clearedTotal = clears.reduce((sum, c) => sum + c.count, 0);
-
-  // V1-24 PR 1a: every bodyweight row on the day (usually zero or one) — what makes the weigh-in
-  // surface render the RECEIPT instead of an empty input. Derived from the entries already fetched
-  // above (no extra query).
-  const bodyweight = loggedBodyweight(entries);
-  // V1-24 3b-bw: "Last time", read only when the ✓ row renders (nothing logged, a writable day).
-  const lastWeight =
-    bodyweight.length === 0 && writable ? await lastBodyweight(profile.id, day) : null;
 
   // V1-24 3b-page: the routine still chooses the Life activities (`profile.routine`, resolved by the
   // DAL). Since FAM-1 12f PR 5 its catalog is `strength` and Wrestling practice; `strength` renders
