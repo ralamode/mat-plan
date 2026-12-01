@@ -636,8 +636,8 @@ gantt
   section Planning
   Alignment pass, Delta 2, chunk 0 plan (PRs 859, 860)  :done,   plan0, 2026-11-30, 2d
   refine-idea - G2's open questions                    :active, ri,    2026-12-01, 2d
-  Vertical slicing (Fable drafts, ChatGPT reviews)     :active, slice, 2026-12-01, 4d
-  Schedule chart, performance ledger                   :active, gl,    2026-12-01, 4d
+  Vertical slicing (Fable drafts, ChatGPT reviews)     :done,   slice, 2026-12-01, 4d
+  Schedule chart, performance ledger                   :done,   gl,    2026-12-01, 4d
   Lanes refreshed, models set                          :        lanes, after slice, 1d
 
   section Chunk 0 - the contract (11 PRs)
@@ -665,20 +665,25 @@ gantt
   Lane O - O5's runbook entries, one PR                :        o5r, after lanes, 2d
   O5's runbook entries are on main                     :milestone, o5m, after o5r, 0d
   Chunk 1 - migration (a), seen applied                :        ma, after c11 o4m, 1d
-  Chunk 1 - migration (b)                              :        mb, after ma, 1d
+  Chunk 1 - migration (d), admissions                  :        md, after ma, 1d
+  Chunk 1 - migration (b)                              :        mb, after md, 1d
   Chunk 1 - migration (c)                              :        mc, after mb o5m, 1d
-  Chunk 1 - migrations (d) and (e)                     :        mde, after mc, 1d
+  Chunk 1 - migration (e)                              :        me, after mc, 1d
   Chunk 2 - the thin slice (slice 1)                   :        ts, after ma, 2d
-  Chunk 2w - days writers (slice 2)                    :        w2d, after ts mc, 2d
-  Chunk 2w - extras and the weigh-in note (slice 3)    :        w2x, after w2d, 1d
-  Chunk 2w - setup and starter writers (slice 4)       :        w2s, after w2x mde d5, 2d
-  Chunk 1 - migrations (f) to (k), behind the writers  :        m1b, after w2d w2x mde, 3d
+  Chunk 2w - household setup writer (slice 2)          :crit,   w2h, after ts md, 1d
+  Lane O - setup and not-linked-yet screens (5a)       :crit,   o5, after c11 lanes, 4d
+  Slice 2 goes live - integration, then lane O's e2e   :crit,   s2l, after w2h o5, 1d
+  Signing in with an invite creates a household        :milestone, hh, after s2l, 0d
+  Chunk 2w - days writers (slice 3)                    :        w2d, after w2h mc, 2d
+  Chunk 2w - extras and the weigh-in note (slice 4)    :        w2x, after w2d, 1d
+  Chunk 2w - starter writer (slice 5)                  :        w2s, after w2x me d5, 1d
+  Chunk 1 - migrations (f) to (k), behind the writers  :        m1b, after w2d w2x me, 3d
   Chunk 1 - migrations (l) and (m), if adopted         :        mlm, after m1b, 1d
   Lane L - the day page, two seats (3a)                :        l3, after c11 lanes, 8d
   Lane P - the programs pages (4a)                     :        p4, after c11 lanes, 8d
   Lane O - documents and tests that need no contract   :        o0, after lanes, 4d
-  Lane O - setup and starter screens (5a)              :        o5, after c11 lanes, 8d
-  Chunk 6 - the invite week                            :crit,   iw, after w2s mlm l3 p4 o0 o5, 7d
+  Lane O - the starter screen (5a)                     :        o5s, after o5, 4d
+  Chunk 6 - the invite week                            :crit,   iw, after w2s mlm l3 p4 o0 o5s s2l, 7d
   Invite family 1                                      :milestone, inv, after iw ops3 d5, 0d
 
   section G1b - the weight work
@@ -704,20 +709,25 @@ gantt
   - `crit`: on the critical path, or a gate held by the maintainer.
 - **Dependencies are `after`,** so moving one bar's dates moves everything behind it. Every `after`
   names a bar above it. Chunk 0's are its plan's table (§ The PRs), edge for edge.
-- **The migration queue is one serial queue, drawn as six bars and then chunk 7,** because its
-  letters wait on different things. (a) waits for O4's test, which every later migration PR edits.
+- **The migration queue is one serial queue, drawn as seven bars and then chunk 7,** because its
+  letters wait on different things. Its order is (a), (d), (b), (c), (e): (d) moved up so that
+  household setup can be slice 2. (a) waits for O4's test, which every later migration PR edits.
   (c) waits for lane O's runbook entries, because it edits the same file. The thin slice waits for
   (a) alone, and each writer bar for its own letters. Letters (f) to (k) wait for the writers.
   Chunk 7 follows the last G1a letter, so the queue never runs two at once.
+- **"Signing in with an invite creates a household" is slice 2 closed.** Its writer waits for the
+  thin slice and for (d), and for nothing of the starter's. Lane O's setup screen goes live at its
+  Gate B: the integration PR, then lane O's e2e. The one thing the chart does not draw is the A3
+  probe, which lane O's plan answers before Gate A.
 - **(l) and (m) are drawn as adopted.** If chunk 1's plan adopts the EXCLUDE, they are part of
-  slice 2 and the invite week waits for them. If it does not, they do not exist: the bar is deleted,
+  slice 3 and the invite week waits for them. If it does not, they do not exist: the bar is deleted,
   and what named it names (f) to (k).
 - **The writer bars are one builder's queue,** drawn in the order
   [§ Lanes for Beta 1](#lanes-for-beta-1-vertical-slicing) proposes.
 - **The lane bars are that section's.** L, P and O stay. A lane's screens start at the spec's Gate
   A, once the lanes are refreshed.
-- **The slices are not drawn.** Each one closes at its own Gate B, inside these bars, so there is no
-  integration bar at the end.
+- **Only slice 2's going live is drawn,** because a milestone hangs on it. Every slice closes the
+  same way, at its own Gate B, inside these bars, so there is no integration bar at the end.
 - **The invite waits for every gate it has:** the writers, the migrations, all three lanes and lane
   O's documents, then the invite week, the `OPS-3` drill and The Daily Five.
 - **G1b and G2 hold nothing of each other's** (spec § Delta 2). No G2 bar waits for a G1b bar, and
@@ -800,12 +810,17 @@ lane then proves it there.
 
 #### The slices
 
-| Slice                                                            | Criteria                              | Chunk 1's letters                              | Contract owner (chunks 2, 2w)                                                                             | Lane L                                                                                          | Lane P                                                                                                     | Lane O                                                                  | Also needs, to close                      |
-| ---------------------------------------------------------------- | ------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------- |
-| **1 · A set keeps where its numbers came from** (the thin slice) | L3, L4, L5                            | (a)                                            | Origins recomputed; the un-ticked read                                                                    | A set row that shows origins and holds an un-ticked set's numbers                               | —                                                                                                          | —                                                                       | Chunk 2 green on both runners             |
-| **2 · Each athlete's own days, and moving one**                  | P1 to P4                              | (b), (c); then (f) to (i); (l), (m) if adopted | Dated weekdays in the resolver and the ✓ check; `changeDays`; `moveWorkout`                               | The two "Moved" lines, Move back on a day, the card's Move day control, the missed-workout link | Put on with chosen days; the Move day, Change days and missed-workout sheets; Move back after a move there | —                                                                       | Crossing 1 live on both surfaces          |
-| **3 · Extras, the weigh-in and the rest of the day**             | L6, L7, L11, L12 (Simple), L13 to L17 | none after (a)                                 | The extras' three writes; the 8% note's action                                                            | Extras; Previous; focus and announcements. Second seat: the weigh-in and the day nav            | P8, the picker's View, which needs no writer                                                               | —                                                                       | Nothing more                              |
-| **4 · Invite and setup**                                         | O1 to O5                              | (d), (e)                                       | `setupHousehold`, the admission correction and its purge; `copyStarter`, once The Daily Five is confirmed | "Try the starter" on the not-on-a-program page                                                  | —                                                                                                          | Setup, not linked yet, the starter; O3's and O4's tests; O5's documents | Crossing 2 live; O5 checked. Then chunk 6 |
+**Household setup is slice 2, decoupled from the starter** (maintainer, 2026-12-01: the household
+has to work as early as it can). The earlier draft had one last slice, "Invite and setup", which
+held both and so waited for The Daily Five.
+
+| Slice                                                                  | Criteria                              | Chunk 1's letters                              | Contract owner (chunks 2, 2w)                                               | Lane L                                                                                          | Lane P                                                                                                     | Lane O                                        | Also needs, to close                      |
+| ---------------------------------------------------------------------- | ------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------- |
+| **1 · A set keeps where its numbers came from** (the thin slice)       | L3, L4, L5                            | (a)                                            | Origins recomputed; the un-ticked read                                      | A set row that shows origins and holds an un-ticked set's numbers                               | —                                                                                                          | —                                             | Chunk 2 green on both runners             |
+| **2 · Household setup:** signing in with an invite creates a household | O1; O3 and O4 as they touch setup     | (d)                                            | `setupHousehold`; the admission correction and its purge                    | —                                                                                               | —                                                                                                          | Setup and not linked yet; O3's and O4's tests | The A3 probe has answered yes             |
+| **3 · Each athlete's own days, and moving one**                        | P1 to P4                              | (b), (c); then (f) to (i); (l), (m) if adopted | Dated weekdays in the resolver and the ✓ check; `changeDays`; `moveWorkout` | The two "Moved" lines, Move back on a day, the card's Move day control, the missed-workout link | Put on with chosen days; the Move day, Change days and missed-workout sheets; Move back after a move there | —                                             | Crossing 1 live on both surfaces          |
+| **4 · Extras, the weigh-in and the rest of the day**                   | L6, L7, L11, L12 (Simple), L13 to L17 | none after (a)                                 | The extras' three writes; the 8% note's action                              | Extras; Previous; focus and announcements. Second seat: the weigh-in and the day nav            | P8, the picker's View, which needs no writer                                                               | —                                             | Nothing more                              |
+| **5 · The starter**                                                    | O2; O5, checked before the invite     | (e)                                            | `copyStarter`, once The Daily Five is confirmed                             | "Try the starter" on the not-on-a-program page                                                  | —                                                                                                          | The starter screen; O5's documents            | Crossing 2 live; O5 checked. Then chunk 6 |
 
 **One rule closes a slice: every shape in it has passed Gate B, and its screen is live and proved.**
 For each shape, in this order:
@@ -821,21 +836,32 @@ which is the drift Beta 0 had. The table's last column is what a slice needs bey
 instead of it. **Slice 1 closes on its thin path.** Migrations (j) and (k), the origin CHECK and its
 VALIDATE, wait for every writer that stores a value. They are tracked on the migration queue and
 close no slice. **(l) and (m) follow chunk 1's plan:** if it adopts the EXCLUDE, they are part of
-slice 2, which does not close without them. If it does not, they do not exist.
+slice 3, which does not close without them. If it does not, they do not exist.
 
 **Why this order.** The board's order book (the plan's PR 10) is the live record, and this is its
 first entry.
 
 - **Slice 1 is the spec's.** The contract is proved on one real path before anything widens it.
-- **Slice 2 goes second because its tail is the longest.** Change days' Gate B waits for migration
-  (i). Letters (f) to (i) each wait for the dated writer to be live, and then for the letter before
-  to be seen applied. Starting that writer second starts the longest wait first.
-- **Slice 3 needs no migration after (a).** Its writers and screens fill the time slice 2's letters
+- **Slice 2 is household setup, because everything a family does starts there** (maintainer,
+  2026-12-01). It is also the cheapest slice to put second: one new table, one writer, two screens,
+  and no wait on The Daily Five.
+- **Slice 3 has the longest tail, and it now starts one slot later.** Change days' Gate B waits for
+  migration (i). Letters (f) to (i) each wait for the dated writer to be live, and then for the
+  letter before to be seen applied. That tail moves back by the day (d) takes. It is the cost of
+  slice 2.
+- **Slice 4 needs no migration after (a).** Its writers and screens fill the time slice 3's letters
   spend applying.
-- **Slice 4 is built last and started first.** `copyStarter` waits for The Daily Five, and (d) and
-  (e) are the last letters that need no writer. But what gates the invite without being on the path
-  starts now: lane O's documents, the `OPS-3` drill, and the check of the spec's assumption A3 need
-  no contract ([parallel-work](../parallel-work.md) → "Start the hidden gates early").
+- **Slice 5 is last because it alone waits for the maintainer:** `copyStarter` and the starter's
+  first line wait for The Daily Five's confirmation.
+- **What gates the invite without being on the path starts now:** lane O's documents, the `OPS-3`
+  drill, and the check of the spec's assumption A3 need no contract
+  ([parallel-work](../parallel-work.md) → "Start the hidden gates early").
+
+**The migration queue's order is (a), (d), (b), (c), (e), then (f) to (k).** The letters keep the
+names the spec gives them; only the queue's order changes. **(d) can take any slot after (a):** it
+is a new table that no other letter reads or alters, with no backfill and no deploy window, and the
+spec's chunk 1 row ties it to O1 alone. (a) stays first because the thin slice waits for it, and
+every slice's Gate B waits for the thin slice.
 
 #### The lanes
 
@@ -888,18 +914,18 @@ queues are named, because two of them run at once.
 **Shared files and seams, each with one owner.** A lane never edits these. It asks, and builds
 against its fixture until the answer lands.
 
-| File or concern                                                                                                                      | Owner                                                    | How lanes are kept off it                                                                                                                                                                                                                               |
-| ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Composing pages: `app/p/[profileId]/page.tsx`, `app/p/page.tsx`                                                                      | Contract owner, integration                              | A lane builds in its own files; integration mounts them                                                                                                                                                                                                 |
-| Live action wiring: `PROGRAM_ACTIONS` in `app/programs/actions.contract.ts`; the `dayActions` object the day's composing page builds | Contract owner, the writer's own PR                      | A route file in lane P's list passes the whole actions object, so wiring a member needs no route edit. If one does, it is an integration step, ordered with lane P                                                                                      |
-| The preview registry and the pending-screen list, under `app/design/program/`                                                        | Contract owner                                           | ⚠️ A lane PR that added its screen here would owe `program-contract.md`, and all three lanes would. So the plan's PR 10 registers every G1a screen by path before the lanes start, from the dry run's lists. A screen found later is a contract request |
-| `docs/privacy/` (the inventory and the notice)                                                                                       | Contract owner, the migration queue                      | Each line rides with the migration that adds its column. O4's lines that have no column (the signed form as a processor, an invitee's email at the sign-in provider, the waitlist's retention) ride with migration (d)                                  |
-| O4's test                                                                                                                            | Lane O builds it; then the migration queue owns the file | It is a file of its own, merged before migration (a) opens, because every later migration PR edits its list. If it has to sit in `verify/erasure.ts`, the migration queue builds it instead                                                             |
-| `docs/runbooks.md`                                                                                                                   | Contract owner, the migration queue                      | One open PR at a time. Lane O's O5 sections merge first, in one PR, before migration (c) opens. After that only the migration queue edits it. A lane O section that misses that slot waits for (d) to merge                                             |
-| `day-page.reads.test.ts`                                                                                                             | Contract owner                                           | It pins the resolver's round trips, so a writer PR changes it. The plan's PR 11 leaves it in `day-page.md`; its refresh moves it to `day-writers.md` with the rest                                                                                      |
-| e2e: `day-page.spec.ts`; the two `program-builder*` specs                                                                            | Lane L; lane P (spec § Delta 3)                          | The contract owner's real-only cases go in spec files of their own                                                                                                                                                                                      |
-| Shared UI: `components/ui/`, `components/movements/`, `components/undo-line.tsx`, `lib/constants.ts`, `lib/a11y/`                    | Contract owner, integration                              | New G1a strings go to the three lane modules (the plan's PR 9). A change to one of these files is asked for                                                                                                                                             |
-| This file's chart                                                                                                                    | Contract owner                                           | The chart's own rule, above                                                                                                                                                                                                                             |
+| File or concern                                                                                                                      | Owner                                                    | How lanes are kept off it                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Composing pages: `app/p/[profileId]/page.tsx`, `app/p/page.tsx`                                                                      | Contract owner, integration                              | A lane builds in its own files; integration mounts them                                                                                                                                                                                                                                                           |
+| Live action wiring: `PROGRAM_ACTIONS` in `app/programs/actions.contract.ts`; the `dayActions` object the day's composing page builds | Contract owner, the writer's own PR                      | A route file in lane P's list passes the whole actions object, so wiring a member needs no route edit. If one does, it is an integration step, ordered with lane P                                                                                                                                                |
+| The preview registry and the pending-screen list, under `app/design/program/`                                                        | Contract owner                                           | ⚠️ A lane PR that added its screen here would owe `program-contract.md`, and all three lanes would. So the plan's PR 10 registers every G1a screen by path before the lanes start, from the dry run's lists. A screen found later is a contract request                                                           |
+| `docs/privacy/` (the inventory and the notice)                                                                                       | Contract owner, the migration queue                      | Each line rides with the migration that adds its column. O4's lines that have no column (the signed form as a processor, an invitee's email at the sign-in provider, the waitlist's retention) ride with migration (d)                                                                                            |
+| O4's test                                                                                                                            | Lane O builds it; then the migration queue owns the file | It is a file of its own, merged before migration (a) opens, because every later migration PR edits its list. If it has to sit in `verify/erasure.ts`, the migration queue builds it instead                                                                                                                       |
+| `docs/runbooks.md`                                                                                                                   | Contract owner, the migration queue                      | One open PR at a time. Lane O's O5 sections merge first, in one PR, before migration (c) opens. After that only the migration queue edits it. A lane O section that misses that slot waits for (c) to merge. The admission correction's weekly-purge line is the contract owner's own edit, ordered with the rest |
+| `day-page.reads.test.ts`                                                                                                             | Contract owner                                           | It pins the resolver's round trips, so a writer PR changes it. The plan's PR 11 leaves it in `day-page.md`; its refresh moves it to `day-writers.md` with the rest                                                                                                                                                |
+| e2e: `day-page.spec.ts`; the two `program-builder*` specs                                                                            | Lane L; lane P (spec § Delta 3)                          | The contract owner's real-only cases go in spec files of their own                                                                                                                                                                                                                                                |
+| Shared UI: `components/ui/`, `components/movements/`, `components/undo-line.tsx`, `lib/constants.ts`, `lib/a11y/`                    | Contract owner, integration                              | New G1a strings go to the three lane modules (the plan's PR 9). A change to one of these files is asked for                                                                                                                                                                                                       |
+| This file's chart                                                                                                                    | Contract owner                                           | The chart's own rule, above                                                                                                                                                                                                                                                                                       |
 
 #### Where a feature crosses lanes: the handoffs
 
@@ -1053,6 +1079,10 @@ Each was a question this slicing put, recommendation first. All five are answere
 5. **The plan's PR 11 drops its second chart.** It had said this file "gains gate 1's step chart";
    the schedule chart above is the one chart.
 
+A sixth, made after the slicing merged (maintainer, 2026-12-01): **household setup is slice 2,
+decoupled from the starter.** Migration (d) runs right after (a), and the starter is the last
+slice, the only one that waits for The Daily Five.
+
 #### Review-response log
 
 **An architecture lens** (Opus) read the first draft before its commit. Its four blocking findings
@@ -1062,26 +1092,27 @@ that did not wait for migrations, and seven ids the old list named that the poin
 **An external adversarial review** (ChatGPT) of #868 at `a394e526`: revise, with no P0, eight P1
 and seven P2. Y1 to Y8 are its P1s and Y9 to Y15 its P2s.
 
-| Id  | Finding                                                                                                  | Verdict       | Resolution                                                                                                                                                                                                                         |
-| --- | -------------------------------------------------------------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Y1  | Gate 1 was shown for the three declared lanes, not for every builder                                     | **Accepted**  | § Every builder: nine builders, each with a file list and a guide rule. The rubric's gate 1 is re-run against all nine, with what stays manual said                                                                                |
-| Y2  | The documents and the integration seams had no owner; `docs/runbooks.md` waited for two conflicts        | **Accepted**  | The shared-files table: one owner each. The runbook is ordered now. The e2e files join their lanes' lists (spec § Delta 3)                                                                                                         |
-| Y3  | A slice's "closed when" was three different things, none of them Gate B                                  | **Accepted**  | One rule: Gate B, then the integration PR, then the lane's e2e on the live screen. Slice 1 closes on its thin path; (j) and (k) close no slice                                                                                     |
-| Y4  | The chart dropped dependencies the plan has, among them PR 7 on PRs 3 and 5                              | **Accepted**  | Chunk 0's edges are the plan's table. The migration queue is six bars, the writers three, and the invite waits for every gate. Every `after` points upward                                                                         |
-| Y5  | A lane could not act on a crossing: lane L would import lane P's pending screen                          | **Accepted**  | § The handoffs: four steps with an owner each, and no lane imports another's pending screen. Lane O's and the second seat's first tasks, the A3 probe, O3's test and the preview registration are named                            |
-| Y6  | G1b and G2 were both given the day page, the programs pages and settings                                 | **Accepted**  | One queue for each surface, sequenced, with the reason a split was not taken. G1b's fixture handoff is a bar of its own                                                                                                            |
-| Y7  | The ledger had no privacy boundary                                                                       | **Accepted**  | Its rule 3: route templates only, no ids or names, a test household, raw recordings never committed, and nothing to a third party before its privacy review                                                                        |
-| Y8  | The budgets could not be tested the same way twice                                                       | **Accepted**  | Its protocol: a start and a stop event for each metric, the device and network, twenty taps, and the p75 computed. The two standings that claimed more than was measured are corrected                                             |
-| Y9  | Lane P's paths were shorthand; K14 was missing                                                           | **Accepted**  | The lanes table lists the spec's paths and adds K14                                                                                                                                                                                |
-| Y10 | A PR count is not a critical-path saving                                                                 | **Accepted**  | The contract owner's load is given before and after, with what the saving is                                                                                                                                                       |
-| Y11 | The seat choices should be provisional until the maintainer answers                                      | **Overtaken** | The maintainer answered on 2026-12-01; § Decided records it                                                                                                                                                                        |
-| Y12 | The high-stakes policy should override the per-seat models                                               | **Accepted**  | Said above the models table                                                                                                                                                                                                        |
-| Y13 | The chart is a file every lane would edit                                                                | **Accepted**  | The chart has one owner and a narrow exception                                                                                                                                                                                     |
-| Y14 | Provisional and ratified budgets were not told apart                                                     | **Accepted**  | The ledger's Status column, and its rule 1                                                                                                                                                                                         |
-| Y15 | `working-with-agents.md` still said the contract-first approach had not been run                         | **Accepted**  | That row now says FAM-1 ran it                                                                                                                                                                                                     |
-| Y16 | Re-check at `e46d1019`: the ownership rules imply dependencies the chart did not draw                    | **Accepted**  | O4's test and lane O's runbook entries are bars with a milestone each; (a) waits for the first and (c) for the second. Chunk 7 follows the last G1a letter. (l) and (m) are stated once: part of slice 2 if adopted, absent if not |
-| Y17 | Re-check: the chart made chunk 9 a prerequisite of G2's later screens and of the widening                | **Accepted**  | No G2 bar waits for a G1b bar, nor the reverse. The order on a shared surface is a forecast in prose; the one rule is that the two never edit a surface at once                                                                    |
-| —   | The review found marking the slicing `done` in the file correct, under the chart's rule as it then stood | **Not taken** | The bar is `active` until this PR is on `main`: `done` on an open branch reads as merged work. The chart's rule now says so for every bar                                                                                          |
+| Id  | Finding                                                                                                  | Verdict       | Resolution                                                                                                                                                                                                                                          |
+| --- | -------------------------------------------------------------------------------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Y1  | Gate 1 was shown for the three declared lanes, not for every builder                                     | **Accepted**  | § Every builder: nine builders, each with a file list and a guide rule. The rubric's gate 1 is re-run against all nine, with what stays manual said                                                                                                 |
+| Y2  | The documents and the integration seams had no owner; `docs/runbooks.md` waited for two conflicts        | **Accepted**  | The shared-files table: one owner each. The runbook is ordered now. The e2e files join their lanes' lists (spec § Delta 3)                                                                                                                          |
+| Y3  | A slice's "closed when" was three different things, none of them Gate B                                  | **Accepted**  | One rule: Gate B, then the integration PR, then the lane's e2e on the live screen. Slice 1 closes on its thin path; (j) and (k) close no slice                                                                                                      |
+| Y4  | The chart dropped dependencies the plan has, among them PR 7 on PRs 3 and 5                              | **Accepted**  | Chunk 0's edges are the plan's table. The migration queue is six bars, the writers three, and the invite waits for every gate. Every `after` points upward                                                                                          |
+| Y5  | A lane could not act on a crossing: lane L would import lane P's pending screen                          | **Accepted**  | § The handoffs: four steps with an owner each, and no lane imports another's pending screen. Lane O's and the second seat's first tasks, the A3 probe, O3's test and the preview registration are named                                             |
+| Y6  | G1b and G2 were both given the day page, the programs pages and settings                                 | **Accepted**  | One queue for each surface, sequenced, with the reason a split was not taken. G1b's fixture handoff is a bar of its own                                                                                                                             |
+| Y7  | The ledger had no privacy boundary                                                                       | **Accepted**  | Its rule 3: route templates only, no ids or names, a test household, raw recordings never committed, and nothing to a third party before its privacy review                                                                                         |
+| Y8  | The budgets could not be tested the same way twice                                                       | **Accepted**  | Its protocol: a start and a stop event for each metric, the device and network, twenty taps, and the p75 computed. The two standings that claimed more than was measured are corrected                                                              |
+| Y9  | Lane P's paths were shorthand; K14 was missing                                                           | **Accepted**  | The lanes table lists the spec's paths and adds K14                                                                                                                                                                                                 |
+| Y10 | A PR count is not a critical-path saving                                                                 | **Accepted**  | The contract owner's load is given before and after, with what the saving is                                                                                                                                                                        |
+| Y11 | The seat choices should be provisional until the maintainer answers                                      | **Overtaken** | The maintainer answered on 2026-12-01; § Decided records it                                                                                                                                                                                         |
+| Y12 | The high-stakes policy should override the per-seat models                                               | **Accepted**  | Said above the models table                                                                                                                                                                                                                         |
+| Y13 | The chart is a file every lane would edit                                                                | **Accepted**  | The chart has one owner and a narrow exception                                                                                                                                                                                                      |
+| Y14 | Provisional and ratified budgets were not told apart                                                     | **Accepted**  | The ledger's Status column, and its rule 1                                                                                                                                                                                                          |
+| Y15 | `working-with-agents.md` still said the contract-first approach had not been run                         | **Accepted**  | That row now says FAM-1 ran it                                                                                                                                                                                                                      |
+| Y16 | Re-check at `e46d1019`: the ownership rules imply dependencies the chart did not draw                    | **Accepted**  | O4's test and lane O's runbook entries are bars with a milestone each; (a) waits for the first and (c) for the second. Chunk 7 follows the last G1a letter. (l) and (m) are stated once: part of the days slice if adopted, absent if not           |
+| Y17 | Re-check: the chart made chunk 9 a prerequisite of G2's later screens and of the widening                | **Accepted**  | No G2 bar waits for a G1b bar, nor the reverse. The order on a shared surface is a forecast in prose; the one rule is that the two never edit a surface at once                                                                                     |
+| —   | The review found marking the slicing `done` in the file correct, under the chart's rule as it then stood | **Not taken** | The bar is `active` until this PR is on `main`: `done` on an open branch reads as merged work. The chart's rule now says so for every bar                                                                                                           |
+| —   | After the merge (maintainer, 2026-12-01): household setup is slice 2, decoupled from the starter         | **Decided**   | Five slices. Migration (d) runs right after (a). `setupHousehold` waits for the thin slice and (d), not for The Daily Five. The chart has a milestone for it. Y16's and Y17's rules are unchanged. The ledger allows the maintainer's own household |
 
 ### Beta 1 exit criteria
 
