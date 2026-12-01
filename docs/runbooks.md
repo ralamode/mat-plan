@@ -1648,13 +1648,15 @@ Until then it is typed by hand, which is why every guard below is written out ra
 > ⚠️ **This is the most destructive procedure in the repo and it is irreversible by design.** Read
 > both preconditions before you open a SQL editor.
 
-### ⛔ Precondition 1 — verify the requester through the invitation channel
+### ⛔ Precondition 1 — verify the requester through the verified channel
 
 ⚠️ **Updated at `AUTH-1` 1d: Beta 0 now HAS per-person identity** — signing in with your own Google
 account is the only way in. The procedure below does **not** change, because a signed-in session still
 does not prove that the person asking for an irreversible deletion is entitled to ask for it, and
-nothing in the app records who requested what. Confirm the request through **the channel the invitation went out
-on** — the same thread or address — or against a word agreed at invite time. **Never act on whatever
+nothing in the app records who requested what. Confirm the request through **the verified channel**: the address in [notice.md](./privacy/notice.md) →
+"Asking for anything", or the email the maintainer sent the consent form from, the same thread
+— or against a word agreed at invite time. Not a reply to Clerk's automated invitation: those are
+not known to reach anyone _(maintainer, 2026-12-01)_. **Never act on whatever
 address the request arrived from**: that is how one adult gets another family's data destroyed, and
 how a training log disappears from a dispute it was evidence in.
 
@@ -2195,10 +2197,10 @@ transaction shape and its ledger, and says only what differs.
 ### ⛔ Preconditions
 
 1. **Who may ask** _(maintainer, 2026-11-16)_:
-   - **the household owner**, confirmed on the invitation channel, exactly as the household delete's
+   - **the household owner**, confirmed on the verified channel, exactly as the household delete's
      precondition 1; the household may cancel during the pause;
-   - **an adult athlete, about their own profile.** Confirm on **their own** invitation channel (the
-     one their membership was invited on), never on whatever address asked. Nothing in the database
+   - **an adult athlete, about their own profile.** Confirm on **their own** verified channel (the
+     consent-form thread or notice address they wrote from when invited), never on whatever address asked. Nothing in the database
      links a profile to a person, so the **owner confirms which profile is theirs**, and the profile must
      be `kind = 'adult'` (step 2). **The owner is told before anything happens, and cannot cancel**:
      only the adult can _(maintainer, 2026-11-16)_.
@@ -2417,7 +2419,7 @@ principle that also binds any later in-app removal:
 > unless they are ok with changing the data and tell them who it affects. In the end, I would not want
 > this to hurt eventual reporting"_ _(maintainer, 2026-11-18)_
 
-1. **Who may ask:** the household owner, confirmed on the invitation channel, and re-confirmed once
+1. **Who may ask:** the household owner, confirmed on the verified channel, and re-confirmed once
    they have been told who is affected (step 3). **No pause** (Q8): the removal runs right after that
    confirmation, except where an adult athlete's copy is owed first (Q11, step 3). A Neon restore branch is cut immediately before it and **held 3 days**, then deleted.
    An adult athlete asking about a program written for them asks the owner, or asks for their own
@@ -2825,7 +2827,7 @@ what changed, so point them at the control before reaching for the database:
 
 **When the app cannot fix it**, it is a correction, never a hand-typed `UPDATE`:
 
-1. **Verify the request on the invitation channel**, as for every change to a household's data
+1. **Verify the request on the verified channel**, as for every change to a household's data
    ([Delete a household](#delete-a-household-and-everyone-in-it-priv-1), Precondition 1).
 2. **Ask for the athlete, the day and the right value.** Never ask for a screenshot of another
    athlete's page.
@@ -2846,8 +2848,8 @@ unique across households.
 reached setup.
 
 The screen is cause-free on purpose (`NO_HOUSEHOLD_COPY` in `apps/web/lib/constants.ts` holds the
-list of causes), so only the operator can tell them apart. ⛔ **Talk to the person on the invitation
-channel only,** never on whatever address the message came from: "let me in" from the wrong person is
+list of causes), so only the operator can tell them apart. ⛔ **Talk to the person on the verified
+channel only** (Delete a household → Precondition 1), never on whatever address the message came from: "let me in" from the wrong person is
 how a stranger joins a family's household. Work through the causes in order:
 
 1. **The wrong Google account,** the likeliest on a phone. Ask whether they signed in with the
@@ -2856,16 +2858,16 @@ how a stranger joins a family's household. Work through the causes in order:
 2. **An admission that is missing, expired or used.** 🚧 _Owed by the admit correction's PR (chunk
    2w), which fills this step in and walks it._ The shape: the correction's dry run, with the address
    taken from the environment as that correction does, prints the admission's state and never the
-   address. A missing or expired one is re-issued only after re-confirming on the invitation
+   address. A missing or expired one is re-issued only after re-confirming on the verified
    channel. A **used** one has had its email cleared, so it is found through `household_members` and
    the Clerk dashboard instead: a household was made with it, and this is step 4.
 3. **A join admission** (one issued with a household already set). G1 does not build joining, so the
    person sees the same screen by design. Tell them it is expected; nothing to do until `INVITE-1` or
    G2's invites ship.
 4. **A second adult in the same family.** Their login has no membership yet. Bind it with the
-   `household-claim-2026-10-25` correction after the household's owner confirms on the invitation
+   `household-claim-2026-10-25` correction after the household's owner confirms on the verified
    channel.
-5. **A removed member.** Not re-added from here. The household's owner asks on the invitation
+5. **A removed member.** Not re-added from here. The household's owner asks on the verified
    channel, and it is handled as step 4.
 6. **Lost access to the Google account itself.** Clerk cannot recover a Google account. A new
    address is a new adult: admit it (step 2), then bind it (step 4) once the owner confirms. Removing
@@ -2896,8 +2898,8 @@ only what those two do not reach.
 
 ### ⛔ Preconditions
 
-1. **Verify the requester** exactly as Delete a household → Precondition 1: on the channel the
-   invitation went out on. Its scheduled date, 7-day pause, re-confirmation and held restore branch
+1. **Verify the requester** exactly as Delete a household → Precondition 1: on the verified channel (the notice's
+   address, or the email the consent form was sent from). Its scheduled date, 7-day pause, re-confirmation and held restore branch
    all apply. A withdrawal does not shorten them.
 2. **The requester is an owner of that household.** Any owner may withdraw for a child _(maintainer,
    2026-12-01)_. Anyone else: stop, and take it to the maintainer.
@@ -2983,7 +2985,7 @@ stop using it.
   (`packages/db/src/seed.ts:470`, `:509`);
 - nothing may set `movements.deleted_at` (`packages/db/src/schema.ts:872`).
 
-**The interim** _(maintainer, 2026-12-01)_: tell each household, on its invitation channel, not to
+**The interim** _(maintainer, 2026-12-01)_: tell each household, on the verified channel, not to
 use the movement, and name the replacement if there is one. A household's own programs that use it
 keep working; nothing is changed for them.
 
