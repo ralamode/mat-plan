@@ -21,7 +21,7 @@ overrides:
   vite: '>=8.1.6'
   ip-address: '>=10.7.1'
   '@vercel/cli-config>zod': '>=4.6.6'
-  cross-spawn: '>=7.1.2 <8'
+  cross-spawn@<7.1.0: '>=7.1.2 <8'
 
 importers:
 

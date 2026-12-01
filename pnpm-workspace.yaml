@@ -82,19 +82,24 @@ overrides:
   # The gate is deliberately blunt about the --prod tree, and that is right: "low exposure" is an
   # argument for calm, not for an exception. Drop this once cli-config's pin clears 4.6.6.
   '@vercel/cli-config>zod': '>=4.6.6'
-  # GHSA-ghv9-86vm-4v8m (CRITICAL) — command injection when an argument reaches cmd.exe: CR/LF and
-  # %VAR% expansion were not neutralised (Windows only). Patched in 7.1.0; 7.1.2 is taken.
+  # GHSA-ghv9-86vm-4v8m (CRITICAL) — on Windows, an argument could break out of its quoting when the
+  # command is a batch file outside node_modules/.bin, so cmd.exe ran injected text. Patched in
+  # 7.1.0. 7.1.2 also neutralises %VAR% expansion and CR/LF, and fixes a file-descriptor leak in
+  # readShebang.js (the one change that runs on every platform).
   #
   # Reached the PRODUCTION tree through @vercel/functions > @vercel/oidc > @vercel/cli-exec > execa,
-  # the same path as the zod entry above. A critical is never exceptable (SECURITY.md → Supply
-  # chain), so the override is the only route to a green gate.
+  # the same path as the zod entry above. A critical is never exceptable (SECURITY.md → Supply chain).
+  # An in-range lockfile bump would also clear it today, but nothing would stop a later resolve
+  # from picking <7.1.0 again; the override is what keeps it out.
   #
-  # BARE, like vite: the lockfile holds exactly one cross-spawn (7.0.6, every parent on ^7), so no
-  # second major is dragged. ⚠️ CAPPED at <8 on purpose: a bare floor takes the newest release,
-  # which is 8.0.0, a new major published the same day.
+  # KEYED BY VERSION, not bare: it rewrites only a vulnerable cross-spawn (<7.1.0) and leaves any
+  # future 6.x or 8.x dependent alone, so it never drags a major and retires itself once no parent
+  # resolves <7.1.0. The <8 cap keeps a rewrite off the 8.0.0 major published the same day.
   #
-  # The patched releases were 2–3 days old when this was taken (7.1.0 on 2026-11-28). Reviewed
-  # before adoption with `npm diff 7.0.6..7.1.2`: the escaping code (Windows-only paths), no
-  # install or postinstall script (the new `prepare: husky` never runs for a registry install),
-  # and the same runtime dependencies. Drop this once @vercel/cli-exec's execa resolves >=7.1.0.
-  cross-spawn: '>=7.1.2 <8'
+  # Adopted 2–3 days after release (7.1.0 on 2026-11-28; security fixes are not held by
+  # dependabot.yml's cooldown). Reviewed with `npm diff cross-spawn@7.0.6..7.1.2`: escaping and
+  # batch-file detection, an fd close, PATHEXT lookup; no new requires, no network, no install or
+  # postinstall script (the new `prepare: husky` never runs for a registry install); the same three
+  # runtime dependencies. Tarball integrity sha512-8BPK2r+sKWC8…DEOgPg== (matches pnpm-lock.yaml),
+  # gitHead 9bfd202a matches the v7.1.2 tag.
+  'cross-spawn@<7.1.0': '>=7.1.2 <8'

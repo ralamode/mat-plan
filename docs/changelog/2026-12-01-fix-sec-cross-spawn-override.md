@@ -1,10 +1,13 @@
 # A critical advisory in the production dependency tree is patched
 
-- `cross-spawn` 7.0.6 had a critical command-injection advisory (GHSA-ghv9-86vm-4v8m, Windows `cmd.exe`
-  only). It reached the production tree through `@vercel/functions` › `@vercel/oidc` ›
-  `@vercel/cli-exec` › `execa`, and it failed every PR's and `main`'s production audit from
-  2026-12-01.
-- A pnpm override now takes 7.1.2, capped below 8 so the new major isn't pulled in. The release was
-  reviewed before adoption: the change is the escaping code only, with no install script and no new
-  dependency.
-- Nothing in the app changes. The production audit is green again.
+- `cross-spawn` 7.0.6 had a critical command-injection advisory (GHSA-ghv9-86vm-4v8m). It applies on
+  Windows only: an argument could break out of its quoting when the command was a batch file. It
+  reached the production tree through `@vercel/functions` › `@vercel/oidc` › `@vercel/cli-exec` ›
+  `execa`, and the production audit failed on PRs from 2026-12-01.
+- A pnpm override keyed to vulnerable versions only (`cross-spawn@<7.1.0`) now takes 7.1.2. It leaves
+  any other major alone and retires itself once nothing resolves a vulnerable version.
+- The release was reviewed before adoption. Besides the Windows escaping fixes, it changes one thing
+  on every platform: it closes a file descriptor that `readShebang` used to leak. It adds no install
+  script and no new dependency. The review's tarball integrity is recorded in the override's
+  comment.
+- Nothing in the app changes.
