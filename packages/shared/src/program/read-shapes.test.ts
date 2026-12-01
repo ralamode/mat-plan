@@ -3,7 +3,12 @@ import { z } from 'zod';
 
 import { quantitySlotSchema } from '../quantity-slots';
 import { CONTRACT_SCHEMAS, contractSchemasOf } from '../test-support/contract-schemas';
-import { schemaPropertiesNamed, schemaPropertyNames, valueKeys } from '../test-support/deep-keys';
+import {
+  schemaNodesWith,
+  schemaPropertiesNamed,
+  schemaPropertyNames,
+  valueKeys,
+} from '../test-support/deep-keys';
 import * as contract from './index';
 import {
   DAY_PLAN_FIXTURES,
@@ -13,6 +18,7 @@ import {
   todayTwoPrograms,
   WORKOUT_DRAFT_FIXTURES,
 } from './fixtures';
+import * as tolerant from './tolerant';
 import { tolerantDayPlanSchema } from './tolerant';
 import { readValueOriginSchema } from './value-origins';
 
@@ -39,46 +45,62 @@ const jsonOf = (schema: z.ZodType) => {
 };
 const namesOf = (schema: z.ZodType) => schemaPropertyNames(jsonOf(schema));
 
+/**
+ * **The modules whose schemas are the contract**: the root barrel's `program/`, and each subpath that
+ * holds a contract schema. A module added to the contract (PR 3's setup shapes) is added here once.
+ */
+const CONTRACT_MODULES: Record<string, Record<string, unknown>> = {
+  'program/index': contract,
+  'program/tolerant': tolerant,
+};
+
 describe('the registry holds the whole contract', () => {
-  const contractSchemas = Object.entries(contract).filter(
-    ([name, value]) => name.endsWith('Schema') && value instanceof z.ZodType,
+  const contractSchemas = Object.entries(CONTRACT_MODULES).flatMap(([module, exports]) =>
+    Object.entries(exports)
+      .filter(([name, value]) => name.endsWith('Schema') && value instanceof z.ZodType)
+      .map(([name, schema]) => ({ module, name, schema })),
   );
 
   it('lists every schema the contract exports, as a read, an input, a result or a piece', () => {
-    // The premise: the barrel has schemas, and its two schema factories are not among them.
+    // The premise: the modules have schemas, and the barrel's two schema factories are not among them.
     expect(contractSchemas.length).toBeGreaterThan(40);
-    expect(contractSchemas.map(([name]) => name)).not.toContain('shortTextSchema');
+    expect(contractSchemas.map(({ name }) => name)).not.toContain('shortTextSchema');
     const registered = new Map(CONTRACT_SCHEMAS.map((entry) => [entry.name, entry.schema]));
-    for (const [name, schema] of contractSchemas) {
+    for (const { module, name, schema } of contractSchemas) {
       // 🔴 An export in no class fails here: register it in `contract-schemas.ts`.
-      expect(registered.get(name), `${name} is not in the registry`).toBe(schema);
+      expect(registered.get(name), `${module}: ${name} is not in the registry`).toBe(schema);
     }
   });
 
   it('names each schema once, by its export, and each example parses', () => {
     const names = CONTRACT_SCHEMAS.map((entry) => entry.name);
     expect(new Set(names).size).toBe(names.length);
-    const exported = new Map(contractSchemas);
+    const exported = new Map(contractSchemas.map(({ name, schema }) => [name, schema]));
     for (const entry of CONTRACT_SCHEMAS) {
-      // The one entry that is not in the barrel is the tolerant reader, on its own subpath.
-      const own =
-        entry.name === 'tolerantDayPlanSchema' ? tolerantDayPlanSchema : exported.get(entry.name);
-      expect(own, entry.name).toBe(entry.schema);
+      expect(exported.get(entry.name), entry.name).toBe(entry.schema);
       const parsed = entry.schema.safeParse(entry.example);
       expect(parsed.success, `${entry.name}: ${parsed.error?.message}`).toBe(true);
     }
   });
+
+  it('classes every answer schema as a result, so the read proof cannot skip one', () => {
+    const answers = CONTRACT_SCHEMAS.filter((entry) => entry.name.endsWith('ResultSchema'));
+    expect(answers.length).toBeGreaterThan(2);
+    for (const { name, class: schemaClass } of answers) expect(schemaClass, name).toBe('result');
+  });
 });
 
 describe('a read or a result carries no movedBy and no clientId (K12, L5)', () => {
-  const answers = [...contractSchemasOf('read'), ...contractSchemasOf('result')];
+  // Every class but an input, which names its own `clientId`. A piece is held too: a read or a
+  // result registered as a piece by mistake is still caught.
+  const held = CONTRACT_SCHEMAS.filter((entry) => entry.class !== 'input');
 
-  it('holds every read and every result, at any depth', () => {
-    // The premise: the classes are not empty, and the new answers are in them.
-    expect(answers.map((entry) => entry.name)).toEqual(
+  it('holds every read, result and piece schema, at any depth', () => {
+    // The premise: the new answers are held.
+    expect(held.map((entry) => entry.name)).toEqual(
       expect.arrayContaining(['dayPlanSchema', 'extraResultSchema', 'copyStarterResultSchema']),
     );
-    for (const { name, schema } of answers) {
+    for (const { name, schema } of held) {
       const names = namesOf(schema);
       for (const key of NOT_READ) expect(names.has(key), `${name} names ${key}`).toBe(false);
     }
@@ -175,13 +197,17 @@ describe('the tolerant repair’s key names have one meaning in a day', () => {
     // A record's keys are data, not declared names, so the walk above cannot see a key `slot` or
     // `origin` in one. This lists every record in a day instead: `restAfter` is the only one, keyed
     // by a superset's group, which a person types.
-    const day = jsonOf(contract.dayPlanSchema);
-    const isRecord = (property: unknown) =>
-      typeof property === 'object' && property !== null && 'propertyNames' in property;
-    const records = [...schemaPropertyNames(day)].filter((name) =>
-      schemaPropertiesNamed(day, name).some(isRecord),
-    );
-    expect(records).toEqual(['restAfter']);
+    // Every node that declares `propertyNames` is a record, wherever it sits: under `items`, or
+    // inside a nullable's `anyOf`.
+    const records = schemaNodesWith(jsonOf(contract.dayPlanSchema), 'propertyNames');
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatch(/\.properties\.restAfter$/);
+    // Control: the search finds a record that is nullable, and one inside a list.
+    const hidden = z.object({
+      a: z.record(z.string(), z.string()).nullable(),
+      b: z.array(z.record(z.string(), z.string())),
+    });
+    expect(schemaNodesWith(jsonOf(hidden), 'propertyNames')).toHaveLength(2);
     // So a group named `slot` or `origin` is rest text, and the repair leaves both as they are.
     const [first, ...rest] = todayTwoPrograms.workouts;
     if (!first) throw new Error('today-two-programs has no workout');

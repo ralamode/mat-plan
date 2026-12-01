@@ -1,11 +1,15 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
 import { WEEKDAYS } from '../day';
 import { uuidSchema } from '../id';
-import { CONTRACT_SCHEMAS } from '../test-support/contract-schemas';
+import { CONTRACT_SCHEMAS, EXAMPLE } from '../test-support/contract-schemas';
+import { code } from '../test-support/source-graph';
+import { isUuid, uuidsIn } from '../test-support/deep-keys';
 import { dayPlanSchema } from './day-shapes';
 import { everyTypeOnce, familyProgram, fixtureIds, heavyADraft } from './fixtures';
 import { lowerCaseUuidSchema } from './pieces';
@@ -27,8 +31,6 @@ import {
  * an id refuses the same id written in two cases.
  */
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
  * The fixtures' ids are all digits (`00000000-0000-7000-8000-…`), so upper-casing one changes
  * nothing. These give every id in a value the same six letters in its first group, in one case or
@@ -37,7 +39,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LETTERS = 'abcdef00';
 function spell<T>(value: T, letters: string): T {
   if (typeof value === 'string') {
-    return (UUID.test(value) ? letters + value.slice(letters.length) : value) as T;
+    return (isUuid(value) ? letters + value.slice(letters.length) : value) as T;
   }
   if (Array.isArray(value)) return value.map((v) => spell(v, letters)) as T;
   if (value && typeof value === 'object') {
@@ -48,19 +50,8 @@ function spell<T>(value: T, letters: string): T {
 const lower = <T>(value: T): T => spell(value, LETTERS);
 const upper = <T>(value: T): T => spell(value, LETTERS.toUpperCase());
 
-/** Every uuid in a value, in the order met. */
-function idsIn(value: unknown): string[] {
-  if (typeof value === 'string') return UUID.test(value) ? [value] : [];
-  if (Array.isArray(value)) return value.flatMap(idsIn);
-  if (value && typeof value === 'object') return Object.values(value).flatMap(idsIn);
-  return [];
-}
-
-const A_PROFILE = fixtureIds.athlete('a1');
-const A_PROGRAM = fixtureIds.program('p1');
-const A_WORKOUT = fixtureIds.workout('w2');
+const { profile: A_PROFILE, program: A_PROGRAM, workout: A_WORKOUT, day: A_DAY } = EXAMPLE;
 const week = familyProgram.week;
-const A_DAY = '2026-11-14';
 const [firstCard, secondCard] = heavyADraft.items;
 if (!firstCard || !secondCard) throw new Error('heavy-a-draft needs two cards');
 
@@ -71,7 +62,7 @@ if (!firstCard || !secondCard) throw new Error('heavy-a-draft needs two cards');
  * every tracking type, which reaches ids the registry's day does not.
  */
 const READS_AN_ID: Array<[string, z.ZodType, unknown]> = [
-  ...CONTRACT_SCHEMAS.filter((entry) => idsIn(entry.example).length > 0).map(
+  ...CONTRACT_SCHEMAS.filter((entry) => uuidsIn(entry.example).length > 0).map(
     (entry): [string, z.ZodType, unknown] => [entry.name, entry.schema, entry.example],
   ),
   ['a day with every type', dayPlanSchema, everyTypeOnce],
@@ -96,35 +87,32 @@ describe('an id has one spelling after the parse (C25)', () => {
 
   it.each(READS_AN_ID)('%s: an upper-case id parses to the lower-case one', (_, schema, input) => {
     // The premise: the input holds an id, and the two spellings of it differ.
-    expect(idsIn(input).length).toBeGreaterThan(0);
-    expect(idsIn(upper(input))).not.toEqual(idsIn(lower(input)));
-    expect(idsIn(upper(input)).map((id) => id.toLowerCase())).toEqual(idsIn(lower(input)));
+    expect(uuidsIn(input).length).toBeGreaterThan(0);
+    expect(uuidsIn(upper(input))).not.toEqual(uuidsIn(lower(input)));
+    expect(uuidsIn(upper(input)).map((id) => id.toLowerCase())).toEqual(uuidsIn(lower(input)));
     // 🔴 Every id the parse hands back is lower case, wherever it sits in the shape, and the
     // whole answer is the one the lower-case input gets.
     const parsed = schema.parse(upper(input));
-    expect(idsIn(parsed)).toEqual(idsIn(lower(input)));
+    expect(uuidsIn(parsed)).toEqual(uuidsIn(lower(input)));
     expect(parsed).toEqual(schema.parse(lower(input)));
   });
 
   it("🔴 no shape names an id any way but the contract's", () => {
     // The table above covers the schemas that exist. This covers the next field added: the
-    // contract has one way to say "an id", and it is `lowerCaseUuidSchema`. Every source file of
-    // `program/` is read, so a shape in a new file is held too. `pieces.ts` is the one exception:
-    // it is where `lowerCaseUuidSchema` is made from `uuidSchema`.
-    const directory = new URL('./', import.meta.url);
+    // contract has one way to say "an id", and it is `lowerCaseUuidSchema`, never the app-wide
+    // `uuidSchema` it is made from. Every source file of `program/` is read, comments out, so a
+    // shape in a new file is held too; `pieces.ts` is where the one is made from the other. A
+    // second validator anywhere (`z.uuid()`) is `../id.test.ts`'s scan, not repeated here.
+    const directory = fileURLToPath(new URL('./', import.meta.url));
     const sources = readdirSync(directory).filter(
       (file) => file.endsWith('.ts') && !file.endsWith('.test.ts') && file !== 'pieces.ts',
     );
     expect(sources).toEqual(expect.arrayContaining(['program-shapes.ts', 'day-shapes.ts']));
     for (const file of sources) {
-      const source = readFileSync(new URL(file, directory), 'utf8');
-      expect(source, file).not.toMatch(/\buuidSchema\b/);
-      expect(source, file).not.toMatch(/\.uuid(v\d)?\(/);
+      expect(code(join(directory, file)), file).not.toMatch(/\buuidSchema\b/);
     }
     for (const file of ['program-shapes.ts', 'day-shapes.ts']) {
-      expect(readFileSync(new URL(file, directory), 'utf8'), file).toMatch(
-        /\blowerCaseUuidSchema\b/,
-      );
+      expect(code(join(directory, file)), file).toMatch(/\blowerCaseUuidSchema\b/);
     }
   });
 });

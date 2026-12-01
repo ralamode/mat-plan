@@ -38,12 +38,14 @@ import type {
  *
  * **Beta 1's words (spec K12; chunk 0 plan, PR 2), appended after `retry`.** This docblock is the one
  * home for what each means; the guide links here and restates none of it. Each is answered by a
- * schedule write, never by a row write, so `ROW_REFUSALS` gains none. The order a move checks them
+ * schedule write, as a program word, so `ROW_REFUSALS` gains none. The order a move checks them
  * in is `decideMove`'s (chunk 0, PR 8), not this list's.
  *
- * - `not_scheduled`: a move home, when the workout is no longer regularly due on its home day (a
- *   program edit or Change days took it off), so a move home never leaves it due on no day (RG45).
- *   The word a ✓ answers in `ROW_REFUSALS` on a day the workout is not due, with the same meaning.
+ * - `not_scheduled`: a move home, when the workout is no longer regularly due on its home day (its
+ *   assignment, its weekday or the workout itself is gone from that day), so a move home never
+ *   leaves it due on no day (RG45). A program word here; the row word of the same name is
+ *   `ROW_REFUSALS`' and has its own rules (a ✓ on a day the workout is not due; `addExtra` on a day
+ *   with no program).
  * - `already_on_day`: the day asked for already holds ANOTHER occurrence of the workout (a move, a
  *   move home, or one change of a Change days). A move to the day the occurrence is on already is
  *   not refused: it writes nothing and succeeds.

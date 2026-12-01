@@ -714,11 +714,12 @@ describe('the row writes', () => {
     expect(rowResultSchema.safeParse({ ok: false }).success).toBe(false);
   });
 
-  it('RowResult says a replayed ✓ changed nothing with applied: false, never applied: true (P11)', () => {
+  it('RowResult carries applied: false when its values are not this write’s effect, never applied: true (P11)', () => {
     const ok = { ok: true, entryPublicId: AN_ENTRY, values: { quantities: [] } };
     const replayed = { ...ok, applied: false };
     expect(rowResultSchema.parse(replayed)).toEqual(replayed);
-    // Absent on a write that changed something; `true` is never sent, so it is refused.
+    // Absent on a write that took effect, and on a replay of an unchanged ✓ (ADR 0010 §5: the
+    // identical first answer); `true` is never sent, so it is refused.
     expect(rowResultSchema.parse(ok)).not.toHaveProperty('applied');
     expect(rowResultSchema.safeParse({ ...ok, applied: true }).success).toBe(false);
   });

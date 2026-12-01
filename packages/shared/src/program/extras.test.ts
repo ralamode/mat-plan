@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { SUPERVISION_KIND } from '../catalog/vocabulary';
 import { TRACKING_TYPE } from '../movements';
 import { QUANTITY_SLOT } from '../quantity-slots';
-import { TRANSPORT_REFUSALS, type TransportRefusal } from './actions';
+import { EXAMPLE } from '../test-support/contract-schemas';
+import { PROGRAM_REFUSAL, TRANSPORT_REFUSALS, type TransportRefusal } from './actions';
 import {
   addExtraSchema,
   dayExtraSchema,
@@ -14,17 +15,19 @@ import {
   rowResultSchema,
   rowUntickSchema,
 } from './day-shapes';
-import { fixtureIds } from './fixtures';
 import { copyStarterResultSchema, copyStarterSchema } from './program-shapes';
 
 /** The extras' writes (Beta 1 spec K9) and the starter's (K11): chunk 0 plan, PR 2. */
 
-const A_PROFILE = fixtureIds.athlete('a1');
-const AN_ITEM = fixtureIds.item('grip');
-const AN_ENTRY = fixtureIds.entry(1);
-const A_CLIENT_ID = fixtureIds.entry(7001);
-const A_PROGRAM = fixtureIds.program('p1');
-const A_DAY = '2026-11-14';
+const {
+  profile: A_PROFILE,
+  item: AN_ITEM,
+  entry: AN_ENTRY,
+  clientId: A_CLIENT_ID,
+  program: A_PROGRAM,
+  day: A_DAY,
+  hideToken: A_HIDE_TOKEN,
+} = EXAMPLE;
 
 const anExtra = {
   clientId: A_CLIENT_ID,
@@ -88,6 +91,22 @@ describe('an extra as a day lists it', () => {
     expect(parsed).toEqual(listed);
     expect(parsed).not.toHaveProperty('target');
   });
+
+  it('lists sets and an amount together, or neither, as addExtra sends them and the write answers', () => {
+    const listed = {
+      ...anExtraSuccess,
+      itemPublicId: AN_ITEM,
+      name: 'Grip',
+      trackingType: TRACKING_TYPE.reps,
+    };
+    const { ok: _, ...asListed } = listed;
+    expect(dayExtraSchema.safeParse(asListed).success).toBe(true);
+    expect(dayExtraSchema.safeParse({ ...asListed, sets: null, amount: null }).success).toBe(true);
+    expect(dayExtraSchema.safeParse({ ...asListed, amount: null }).success).toBe(false);
+    expect(dayExtraSchema.safeParse({ ...asListed, sets: null }).success).toBe(false);
+    expect(extraResultSchema.safeParse({ ...anExtraSuccess, amount: null }).success).toBe(false);
+    expect(extraResultSchema.safeParse({ ...anExtraSuccess, sets: null }).success).toBe(false);
+  });
 });
 
 describe('what an extra write answers', () => {
@@ -95,7 +114,9 @@ describe('what an extra write answers', () => {
     for (const reason of ROW_REFUSALS) {
       expect(extraResultSchema.safeParse({ ok: false, reason }).success).toBe(true);
     }
-    expect(extraResultSchema.safeParse({ ok: false, reason: 'started' }).success).toBe(false);
+    expect(
+      extraResultSchema.safeParse({ ok: false, reason: PROGRAM_REFUSAL.started }).success,
+    ).toBe(false);
   });
 
   it('is its own result: a stray values key is dropped, not kept', () => {
@@ -117,7 +138,7 @@ describe('what an extra write answers', () => {
   });
 
   it('carries the token a Remove hid the extra at', () => {
-    const removed = { ...anExtraSuccess, hiddenAt: '2026-11-14T15:04:05.123456Z' };
+    const removed = { ...anExtraSuccess, hiddenAt: A_HIDE_TOKEN };
     expect(extraResultSchema.parse(removed)).toEqual(removed);
   });
 });

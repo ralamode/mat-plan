@@ -6,15 +6,18 @@ K12). Contract only: nothing is stored, no action is wired and no screen changes
 - **Extras** (one item logged on a day outside any program). `addExtra`, `removeExtra` and
   `restoreExtra` each have an input schema and share a result schema of their own, so a row's result
   cannot stand in for an extra's. A day may list its extras (`DayPlan.extras`, optional until the
-  writers produce it). `addExtra` takes sets and an amount together, or neither.
+  writers produce it). Sets and an amount come together, or neither, in what is sent, listed and
+  answered.
 - **The starter copy.** `copyStarter` takes a `clientId` only, and answers the copy with
   `existed: true` when the household already had one.
 - **Six refusal words** join `PROGRAM_REFUSALS`, after the existing ones: `not_scheduled`,
   `already_on_day`, `past_day`, `started`, `out_of_window` and `moved_home`. Their meanings live in
   one docblock in `actions.ts`. The builder shows its default "Couldn’t save" line for them until
   its own words land.
-- **A replayed ✓ says so.** A row write's success may carry `applied: false`, meaning the write was
-  already stored and nothing changed.
+- **A row write can say its answer is not its own effect.** A row write's success may carry
+  `applied: false`: a losing write, or a replay of a ✓ whose row was amended since, answers the row
+  as it is stored now. A replay of an unchanged ✓ answers exactly as the first call did, as ADR
+  0010 has it.
 - **One registry of the contract's schemas** (`test-support/contract-schemas.ts`) and one deep
   walker. A new proof reads them, and fails if a contract export is missing from the registry: no read or
   result names `movedBy` or `clientId` at any depth, no schema names ADR 0010's reserved

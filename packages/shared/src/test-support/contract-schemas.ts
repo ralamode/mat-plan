@@ -59,6 +59,7 @@ import {
 } from '../program';
 import {
   familyProgram,
+  FIXTURE_TODAY,
   fixtureIds,
   heavyADraft,
   programsList,
@@ -71,21 +72,22 @@ import { QUANTITY_SLOT } from '../quantity-slots';
 /**
  * **The one registry of the contract's schemas** (Beta 1 chunk 0 plan, PR 2). Every schema the
  * contract exports is here once, with its class and an input it accepts. The read-shape proof
- * (`program/read-shapes.test.ts`), the id-case table (`program/id-case.test.ts`) and the strip test
- * read it, so a schema added to the contract is added here, and the proofs reach it without an edit
- * of their own. `read-shapes.test.ts` fails on a contract export that is missing.
+ * (`program/read-shapes.test.ts`) and the id-case table (`program/id-case.test.ts`) read it, so a
+ * schema added to the contract is added here, and both reach it without an edit of their own.
+ * `read-shapes.test.ts` fails on a contract export that is missing, and on a `…ResultSchema`
+ * classed as anything but a result. (`value-origins.test.ts`'s strip test keeps its own two
+ * writes: it needs a payload carrying origins at three depths, not an example.)
  *
  * - `read`: what a screen loads (a day, a program page, the Programs list).
  * - `input`: what an action takes.
  * - `result`: what an action answers.
- * - `piece`: a part the others are built from (a name, a quantity, a refusal word). Its keys reach
- *   the wire only inside a read, an input or a result, so the proofs over those cover it.
+ * - `piece`: a part the others are built from (a name, a quantity, a refusal word). The read
+ *   proof holds pieces too, so a read registered as a piece by mistake is still held.
  *
  * Test support only: nothing in the package's exports imports this file.
  */
 
-export const SCHEMA_CLASSES = ['read', 'input', 'result', 'piece'] as const;
-export type SchemaClass = (typeof SCHEMA_CLASSES)[number];
+export type SchemaClass = 'read' | 'input' | 'result' | 'piece';
 
 export type ContractSchema = {
   /** The export's own name, so a failure names the schema. */
@@ -94,18 +96,30 @@ export type ContractSchema = {
   class: SchemaClass;
   /** A value the schema accepts. Where it holds an id, the id-case table reads it. */
   example: unknown;
-  /** Why an entry is classed as it is, where that is not obvious. */
-  note?: string;
 };
 
-const A_PROFILE = fixtureIds.athlete('a1');
-const A_PROGRAM = fixtureIds.program('p1');
-const A_WORKOUT = fixtureIds.workout('w2');
-const AN_ITEM = fixtureIds.item('grip');
-const AN_ENTRY = fixtureIds.entry(1);
-const A_CLIENT_ID = fixtureIds.entry(7001);
-const A_DAY = '2026-11-14';
-const A_HIDE_TOKEN = '2026-11-14T15:04:05.123456Z';
+/** The example values the registry and the contract's tests share: ids from the fixture world. */
+export const EXAMPLE = {
+  profile: fixtureIds.athlete('a1'),
+  program: fixtureIds.program('p1'),
+  workout: fixtureIds.workout('w2'),
+  item: fixtureIds.item('grip'),
+  entry: fixtureIds.entry(1),
+  clientId: fixtureIds.entry(7001),
+  day: FIXTURE_TODAY,
+  hideToken: '2026-11-14T15:04:05.123456Z',
+} as const;
+
+const {
+  profile: A_PROFILE,
+  program: A_PROGRAM,
+  workout: A_WORKOUT,
+  item: AN_ITEM,
+  entry: AN_ENTRY,
+  clientId: A_CLIENT_ID,
+  day: A_DAY,
+  hideToken: A_HIDE_TOKEN,
+} = EXAMPLE;
 
 const aPrescription = todayTwoPrograms.workouts
   .flatMap((workout) => workout.items)
@@ -131,26 +145,20 @@ const AN_UNTICK = { profilePublicId: A_PROFILE, day: A_DAY, entryPublicId: AN_EN
 export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
   // Reads
   { name: 'dayPlanSchema', schema: dayPlanSchema, class: 'read', example: todayTwoPrograms },
+  // The `/program/tolerant` subpath: another build's day, read as `dayPlanSchema` reads it.
   {
     name: 'tolerantDayPlanSchema',
     schema: tolerantDayPlanSchema,
     class: 'read',
     example: todayTwoPrograms,
-    note: 'The `/program/tolerant` subpath: another build’s day, read as `dayPlanSchema` reads it.',
   },
   { name: 'programListSchema', schema: programListSchema, class: 'read', example: programsList },
   { name: 'programViewSchema', schema: programViewSchema, class: 'read', example: familyProgram },
 
   // Inputs
-  {
-    name: 'workoutDraftSchema',
-    schema: workoutDraftSchema,
-    class: 'input',
-    example: heavyADraft,
-    note:
-      'Also what the workout editor LOADS. Its `workoutClientId` and `prescriptionClientId` are the ' +
-      'editor’s own stable keys (ADR 0007 Amendment 3), not a request’s `clientId`.',
-  },
+  // Also what the workout editor LOADS. Its `workoutClientId` and `prescriptionClientId` are the
+  // editor's own stable keys (ADR 0007 Amendment 3), not a request's `clientId`.
+  { name: 'workoutDraftSchema', schema: workoutDraftSchema, class: 'input', example: heavyADraft },
   { name: 'saveWorkoutSchema', schema: saveWorkoutSchema, class: 'input', example: heavyADraft },
   {
     name: 'weekDraftSchema',

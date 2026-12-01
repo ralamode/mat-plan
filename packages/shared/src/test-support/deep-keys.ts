@@ -1,9 +1,12 @@
 /**
  * **The one deep walker** for the contract's key proofs (Beta 1 chunk 0 plan, PR 2): the property
- * names a JSON Schema declares at any depth, and the keys a value holds at any depth. The read-shape
- * proof, the strip test and any later "no shape names X" check read these, never a walker of their
- * own. Test support only: nothing in the app imports it.
+ * names a JSON Schema declares at any depth, the nodes that hold a keyword, and the keys and ids a
+ * value holds at any depth. `program/read-shapes.test.ts` and `program/id-case.test.ts` read it, and
+ * a later "no shape names X" check reads it too, never a walker of its own. Test support only:
+ * nothing in the app imports it.
  */
+
+import { uuidSchema } from '../id';
 
 type Json = Record<string, unknown>;
 
@@ -74,4 +77,35 @@ export function valueKeys(value: unknown): Set<string> {
   };
   walk(value);
   return keys;
+}
+
+/**
+ * Every node of a JSON Schema, at ANY depth, that holds `keyword` (`propertyNames` finds the
+ * records), with the path to it. Unlike `schemaPropertyNames` it walks every member, so a record
+ * that is nullable (inside an `anyOf`) or a list's member (under `items`) is found too.
+ */
+export function schemaNodesWith(schema: unknown, keyword: string): string[] {
+  const paths: string[] = [];
+  const walk = (node: unknown, path: string): void => {
+    if (Array.isArray(node)) {
+      node.forEach((member, index) => walk(member, `${path}[${index}]`));
+      return;
+    }
+    if (!isObject(node)) return;
+    if (keyword in node) paths.push(path);
+    for (const [key, member] of Object.entries(node)) walk(member, `${path}.${key}`);
+  };
+  walk(schema, '$');
+  return paths;
+}
+
+/** Whether `value` is a uuid, in either case: the app's one validator (`../id.ts`), never a second. */
+export const isUuid = (value: string) => uuidSchema.safeParse(value).success;
+
+/** Every uuid in a value, at any depth, in the order met (either case). */
+export function uuidsIn(value: unknown): string[] {
+  if (typeof value === 'string') return isUuid(value) ? [value] : [];
+  if (Array.isArray(value)) return value.flatMap(uuidsIn);
+  if (isObject(value)) return Object.values(value).flatMap(uuidsIn);
+  return [];
 }

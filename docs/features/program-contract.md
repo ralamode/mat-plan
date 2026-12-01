@@ -195,15 +195,16 @@ another slot, or a second one in the same slot, is the writer's to refuse.
 
 ### Who may call each write (K12)
 
-At G1 every write may be called by anyone in the household, so this is a table, not a constant
-(chunk 0 plan P8): a constant with one value and no reader is ceremony. The column exists so that an
-owner-only write is a visible change here. **What each refusal word means is `PROGRAM_REFUSALS`'
+At G1 every write may be called by any member of the household, so this is a table, not a
+constant (chunk 0 plan P8): a constant with one value and no reader is ceremony. The column exists
+so that an owner-only write is a visible change here. **A write a caller's role does not permit
+answers the transport's `forbidden`** (ADR 0010 §6), never a new word in either refusal list. **What each refusal word means is `PROGRAM_REFUSALS`'
 docblock in `actions.ts`**, the one home; this table does not restate it.
 
-| Write                                                                                                                                                                    | Refusals           | Who may call it |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ | --------------- |
-| `logRow`, `untickRow`, `retickRow`, `amendRow`; `addExtra`, `removeExtra`, `restoreExtra`                                                                                | `ROW_REFUSALS`     | Anyone          |
-| `createProgram`, `renameProgram`, `saveWorkout`, `saveWeek`, `copyWorkout`, `newItem`, `putOn`, `takeOff`, `reorderPrograms`; `moveWorkout`, `changeDays`, `copyStarter` | `PROGRAM_REFUSALS` | Anyone          |
+| Write                                                                                                                                                                    | Refusals           | Who may call it      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ | -------------------- |
+| `logRow`, `untickRow`, `retickRow`, `amendRow`; `addExtra`, `removeExtra`, `restoreExtra`                                                                                | `ROW_REFUSALS`     | Any household member |
+| `createProgram`, `renameProgram`, `saveWorkout`, `saveWeek`, `copyWorkout`, `newItem`, `putOn`, `takeOff`, `reorderPrograms`; `moveWorkout`, `changeDays`, `copyStarter` | `PROGRAM_REFUSALS` | Any household member |
 
 The extras', the move's, Change days' and the starter's members arrive with their fakes (chunk 0,
 PR 8); their inputs and results are here from PR 2. Setup's write and its own refusals join the
@@ -658,9 +659,12 @@ table with its shapes (PR 3).
     sends a whole row owes this rule a check.
 38. 🔴 **A read or a result carries no `movedBy` and no `clientId`** (Beta 1 spec K12, L5; chunk 0
     plan, PR 2). Who moved a workout is shown to no one, and a request's `clientId` is the caller's,
-    never handed back. `read-shapes.test.ts` holds every `read` and `result` in the registry
-    (`test-support/contract-schemas.ts`) to it at any depth, every fixture too, and fails on a
-    contract export the registry does not list; so a new shape is held to it once it is registered.
+    never handed back. `read-shapes.test.ts` holds every read, result and piece **schema** in the
+    registry (`test-support/contract-schemas.ts`) to it at any depth, every fixture too, and fails
+    on a contract export the registry does not list or a `…ResultSchema` not classed a result; so a
+    new shape is held once it is registered. ⚠️ A `ProgramResult<T>` that is a TypeScript type only
+    (`createProgram`, `newItem` and the other FAM-1 program writes) has no schema, so it is not
+    reached; none carries either key today.
     The same file keeps ADR 0010 §5's `confirmed` and `revision` off every schema, and checks that
     every `slot` and `origin` in a day is the enum `tolerant.ts` repairs. ⚠️ `workoutDraftSchema` is
     an input the editor also loads: its `workoutClientId` and `prescriptionClientId` are the

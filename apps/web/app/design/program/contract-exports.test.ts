@@ -24,6 +24,7 @@ import {
   type DayWorkout,
   type ExtraResult,
   type ProgramList,
+  type ProgramResult,
   type ProgramListEntry,
   type ProgramView,
   type ReadValueOrigin,
@@ -108,10 +109,15 @@ describe('Beta 1’s extras and starter, from the root barrel (chunk 0 plan, PR 
     expectTypeOf<RemoveExtra>().toEqualTypeOf<RestoreExtra>();
     expectTypeOf<CopyStarter>().toEqualTypeOf<{ clientId: string }>();
     expectTypeOf<Extract<ExtraResult, { ok: true }>>().not.toHaveProperty('values');
+    // The starter's answer is a program write's answer: its schema and `ProgramResult` agree.
+    // Each assignable to the other: `ProgramResult` is an intersection, `z.infer` a flat object.
+    type StarterAnswer = ProgramResult<{ programPublicId: string; existed: boolean }>;
+    expectTypeOf<CopyStarterResult>().toExtend<StarterAnswer>();
+    expectTypeOf<StarterAnswer>().toExtend<CopyStarterResult>();
     expectTypeOf<Extract<CopyStarterResult, { ok: true }>>()
       .toHaveProperty('existed')
       .toEqualTypeOf<boolean>();
-    // A replayed ✓ says so (P11): present and false, or absent.
+    // `applied` is present and false (a losing write, a replay after an amend), or absent (P11).
     expectTypeOf<Extract<RowResult, { ok: true }>['applied']>().toEqualTypeOf<false | undefined>();
     const replayed: RowResult = {
       ok: true,

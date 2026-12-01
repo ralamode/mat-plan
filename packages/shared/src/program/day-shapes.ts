@@ -163,13 +163,28 @@ const dayItemSchema = z.object({
  * `null` for a plain ✓, and both numbers otherwise (`addExtraSchema`). `amount` is reps, seconds
  * or a distance, by the item's type (chunk 0 plan P7), in `unit` where the type has one.
  */
-export const dayExtraSchema = dayItemSchema
+const dayExtraFieldsSchema = dayItemSchema
   .pick({ itemPublicId: true, name: true, trackingType: true, supervision: true, unit: true })
   .extend({
     entryPublicId: lowerCaseUuidSchema,
     sets: setNumberSchema.nullable(),
     amount: quantityValueSchema.nullable(),
   });
+
+/**
+ * **An extra's sets and amount come together, or not at all**: both "this many sets of this much",
+ * or neither, a plain ✓. One rule for what `addExtra` sends, what a day lists and what a write
+ * answers (absent and `null` both read as "not given").
+ */
+const SETS_WITH_AMOUNT = {
+  check: (extra: { sets?: number | null; amount?: number | null }) =>
+    (extra.sets == null) === (extra.amount == null),
+  message: 'an extra has both sets and an amount, or neither',
+};
+
+export const dayExtraSchema = dayExtraFieldsSchema.refine(SETS_WITH_AMOUNT.check, {
+  message: SETS_WITH_AMOUNT.message,
+});
 export type DayExtra = z.infer<typeof dayExtraSchema>;
 
 const dayWorkoutSchema = z.object({
@@ -492,10 +507,12 @@ export const ROW_REFUSAL = keyBySelf(ROW_REFUSALS);
  * What every row write resolves to. `values` is the row as it is now stored, with the prescription's
  * numbers filled in where the write left them out. `hiddenAt` is set by an un-tick.
  *
- * **`applied: false` answers a replayed ✓** (ADR 0010 §5; chunk 0 plan P11): the write found its
- * `clientId` already stored and changed nothing, and `values` is the row as it is stored now. That
- * is ADR 0010's `current`, so there is no second key holding the same row. Absent on a write that
- * changed something. Never `true`: present and false, or absent, as `endsToday` is present and true.
+ * **`applied: false`: the answer is the row as stored, not this write's effect** (ADR 0010 §5, which
+ * this follows; chunk 0 plan P11). A losing write, and a replay of a ✓ whose row has since been
+ * amended, answer it, with `values` as the row is stored now: that is ADR 0010's `current`, so no
+ * second key holds the same row. **A replay of a ✓ whose row is unchanged answers the identical
+ * original success, with no `applied`**, so a lost response's retry gets exactly the first answer.
+ * Never `true`: present and false, or absent, as `endsToday` is present and true.
  */
 export const rowResultSchema = z.discriminatedUnion('ok', [
   z.object({
@@ -527,9 +544,7 @@ export const addExtraSchema = z
     sets: setNumberSchema.optional(),
     amount: quantityValueSchema.optional(),
   })
-  .refine((extra) => (extra.sets === undefined) === (extra.amount === undefined), {
-    message: 'an extra sends both sets and an amount, or neither',
-  });
+  .refine(SETS_WITH_AMOUNT.check, { message: SETS_WITH_AMOUNT.message });
 export type AddExtra = z.infer<typeof addExtraSchema>;
 
 /**
@@ -557,9 +572,10 @@ export type RestoreExtra = z.infer<typeof restoreExtraSchema>;
  * a Remove. Refusals are row words; `ROW_REFUSALS` gains none.
  */
 export const extraResultSchema = z.discriminatedUnion('ok', [
-  dayExtraSchema
+  dayExtraFieldsSchema
     .pick({ entryPublicId: true, sets: true, amount: true, unit: true })
-    .extend({ ok: z.literal(true), hiddenAt: hiddenAtSchema.optional() }),
+    .extend({ ok: z.literal(true), hiddenAt: hiddenAtSchema.optional() })
+    .refine(SETS_WITH_AMOUNT.check, { message: SETS_WITH_AMOUNT.message }),
   z.object({ ok: z.literal(false), reason: rowRefusalSchema }),
 ]);
 export type ExtraResult = z.infer<typeof extraResultSchema>;

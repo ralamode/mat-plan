@@ -447,10 +447,10 @@ flowchart LR
 ## Traps
 
 - **`builder-text.test.ts` pins every `PROGRAM_REFUSALS` word against its line.** A word the
-  contract adds lands in that pin first (F10): Beta 1's six schedule words (`not_scheduled`,
-  `already_on_day`, `past_day`, `started`, `out_of_window`, `moved_home`; chunk 0 PR 2) show the
-  default "Couldn’t save. Try again." until chunk 4a gives each its own words. What each means is
-  `PROGRAM_REFUSALS`' docblock in `packages/shared/src/program/actions.ts`.
+  contract adds lands in that pin first (F10): Beta 1's six schedule words (chunk 0 PR 2) show the
+  default "Couldn’t save. Try again." until chunk 4a gives each its own words. Which words they are,
+  and what each means, is `PROGRAM_REFUSALS` and its docblock in
+  `packages/shared/src/program/actions.ts`.
 
 - **`newItemAction` answers `owner`, `unitDefault` and `isBodyweight` too** (CAT-3 PR 2, Q6), copied
   field by field from the writer; `actions.test.ts` gives the existed case different values from
