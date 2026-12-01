@@ -56,7 +56,11 @@ function laterBuildWire(): unknown {
   };
   wireLogged.origins = {
     reps: { origin: VALUE_ORIGIN.typed },
-    quantities: [{ slot: QUANTITY_SLOT.primary, origin: LATER_ORIGIN }],
+    quantities: [
+      { slot: QUANTITY_SLOT.primary, origin: LATER_ORIGIN },
+      // The unknown slot's quantity has an origin too, as a later build would send it.
+      { slot: LATER_SLOT, origin: VALUE_ORIGIN.typed },
+    ],
   };
   wireLogged.values.quantities.push({ slot: LATER_SLOT, unit: 'lb', value: 5 });
   wireLogged.revision = LATER_REVISION;
@@ -67,7 +71,7 @@ function laterBuildWire(): unknown {
 /**
  * The same day as this build must read it, **written out by hand** from the base day, never taken
  * from the schema under test: the unknown origin reads `unknown`, the quantity in the unknown slot
- * is gone, and neither `revision` is there.
+ * and its origin are gone, and neither `revision` is there.
  */
 function laterBuildAsRead(): DayPlan {
   const day = baseDay();

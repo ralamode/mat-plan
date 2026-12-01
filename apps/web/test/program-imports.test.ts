@@ -2,6 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import * as sharedRoot from '@mat-plan/shared';
+import * as tolerantSubpath from '@mat-plan/shared/program/tolerant';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
@@ -78,6 +80,8 @@ const ENTRIES_DAL = 'apps/web/lib/dal/entries.ts';
 const WEB = 'apps/web/';
 const WEB_TEST = 'apps/web/test/';
 const DAY_PAGE = 'apps/web/app/p/[profileId]/page.tsx';
+/** The tolerant day reader: `@mat-plan/shared/program/tolerant`, never the root barrel. */
+const TOLERANT = 'packages/shared/src/program/tolerant.ts';
 /**
  * The one reviewed landing outside the packages: `apps/web/scripts/` (the local e2e and screenshot
  * runners, never bundled) take the machine-wide heavy-run slot from `.github/scripts/heavy-slot.mjs`
@@ -208,6 +212,12 @@ const MODULES: readonly { files: readonly string[]; may: (file: string) => boole
     files: ['apps/web/app/p/[profileId]/row-actions.ts'],
     // The day page alone, as `importers.test.ts`'s exact importer set held (lane C, #785).
     may: (f) => f === DAY_PAGE,
+  },
+  {
+    // Reading ANOTHER build's day (Beta 1 chunk 0, PR 1): no screen does until a second transport
+    // exists (ADR 0010), and the fakes are producers, proved against the strict `dayPlanSchema`.
+    files: [TOLERANT],
+    may: () => false,
   },
 ];
 
@@ -1401,6 +1411,39 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
           importsOf(join(REPO_DIR, f)).imports.some((i) => i.resolved === row),
         );
         expect(importers).toEqual([DAY_PAGE]);
+      });
+    });
+
+    describe('the tolerant day reader (Beta 1 chunk 0, PR 1)', () => {
+      const IMPORT_IT =
+        "import { tolerantDayPlanSchema } from '@mat-plan/shared/program/tolerant';";
+
+      it('is not in the root barrel, which client components import', () => {
+        expect(sharedRoot).not.toHaveProperty('tolerantDayPlanSchema');
+        // The control: the subpath is where it is.
+        expect(tolerantSubpath).toHaveProperty('tolerantDayPlanSchema');
+      });
+
+      it('nothing in apps/web imports it, the fakes included', () => {
+        const importers = webDomain().filter((f) =>
+          importsOf(join(REPO_DIR, f)).imports.some((i) => i.resolved === TOLERANT),
+        );
+        expect(importers).toEqual([]);
+        // The control: a planted import in the fakes is a `module` violation.
+        const fakes = 'apps/web/app/design/program/fakes.ts';
+        expect(violations(fakes, IMPORT_IT).map((v) => v.rule)).toContain('module');
+      });
+
+      // ⚠️ `packages/db/scripts/` is outside `runImportPins`' scope, so a PR touching only a script
+      // skips this on the PR; every run on `main` still runs it.
+      it('nothing in packages/db imports it: producers are proved against the strict schema', () => {
+        const importers = tracked('packages/db').filter((f) =>
+          importsOf(join(REPO_DIR, f)).imports.some((i) => i.resolved === TOLERANT),
+        );
+        expect(importers).toEqual([]);
+        // The control: a planted import from packages/db resolves to the module.
+        const planted = importsOf(join(REPO_DIR, 'packages/db/src/planted.ts'), IMPORT_IT);
+        expect(planted.imports.map((i) => i.resolved)).toEqual([TOLERANT]);
       });
     });
   },

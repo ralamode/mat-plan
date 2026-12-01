@@ -75,4 +75,51 @@ describe('the repair keeps what this build knows (test 6)', () => {
     const day = dayWith(QUANTITY_SLOT.primary, origin);
     expect(tolerantDayPlanSchema.parse(day)).toEqual(day);
   });
+
+  it('leaves a key named `origin` alone outside an `origins` block: a superset’s rest text', () => {
+    // `restAfter` is keyed by a superset's group, which a person types, so `origin` is a valid key.
+    const day: DayPlan = structuredClone(yesterdayHalfDone);
+    const workout = day.workouts[0];
+    if (!workout) throw new Error('yesterday-half-done has a workout');
+    workout.restAfter = { ...workout.restAfter, origin: 'Rest 90 s' };
+
+    // The control: the strict schema takes it as it is.
+    expect(dayPlanSchema.parse(day)).toEqual(day);
+    expect(tolerantDayPlanSchema.parse(day)).toEqual(day);
+  });
+});
+
+describe('the repair never loosens a rule of this build', () => {
+  /** `yesterday-half-done`, with DB bench press's set 1 changed. */
+  function withSetOne(
+    change: (row: DayPlan['workouts'][number]['items'][number]['rows'][number]) => void,
+  ) {
+    const day: DayPlan = structuredClone(yesterdayHalfDone);
+    const row = day.workouts
+      .flatMap((workout) => workout.items)
+      .find((it) => it.itemPublicId === fixtureIds.item('dbbench'))?.rows[0];
+    if (!row?.logged) throw new Error('yesterday-half-done: DB bench press set 1 is logged');
+    change(row);
+    return day;
+  }
+
+  it('refuses `noCopy: false`, as the strict schema does', () => {
+    const day = withSetOne((row) => {
+      Object.assign(row.logged ?? {}, {
+        origins: {
+          quantities: [{ slot: QUANTITY_SLOT.primary, origin: VALUE_ORIGIN.typed, noCopy: false }],
+        },
+      });
+    });
+    expect(dayPlanSchema.safeParse(day).success).toBe(false);
+    expect(tolerantDayPlanSchema.safeParse(day).success).toBe(false);
+  });
+
+  it('refuses a row that is both logged and un-ticked, as the strict schema does', () => {
+    const day = withSetOne((row) => {
+      row.unticked = { values: { quantities: [] } };
+    });
+    expect(dayPlanSchema.safeParse(day).success).toBe(false);
+    expect(tolerantDayPlanSchema.safeParse(day).success).toBe(false);
+  });
 });

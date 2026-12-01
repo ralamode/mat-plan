@@ -33,6 +33,8 @@ const ids = {
 describe('the origin lists', () => {
   it('pins what a writer may store, and keeps `unknown` to the read list (test 1)', () => {
     expect(VALUE_ORIGINS).toEqual(['typed', 'copied', 'prescribed', 'last']);
+    // The read-only word is on the wire too, so its spelling is pinned once, by literal.
+    expect(READ_VALUE_ORIGIN.unknown).toBe('unknown');
     expect(VALUE_ORIGINS).not.toContain(READ_VALUE_ORIGIN.unknown);
     expect(READ_VALUE_ORIGINS).toEqual([...VALUE_ORIGINS, READ_VALUE_ORIGIN.unknown]);
   });

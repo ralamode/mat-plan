@@ -623,10 +623,13 @@ another slot, or a second one in the same slot, is the writer's to refuse.
 36. **A consumer of another build's day parses it with `tolerantDayPlanSchema`**, never with the
     strict one. It is the `@mat-plan/shared/program/tolerant` subpath, not the root barrel (see
     Traps). It repairs a normalised copy (an unknown slot's quantity left out of its list, an
-    unknown origin read as `unknown`; the input is never mutated) and parses that copy with
+    unknown origin in an `origins` block read as `unknown`; the input is never mutated) and parses
+    that copy with
     `dayPlanSchema`, so there is one set of member rules. `LATER_BUILD_DAY_WIRE` and
     `laterBuildDayAsRead` (`fixtures/later-build.ts`) hold it, the second written out by hand. They
-    never join `DAY_PLAN_FIXTURES`: no producer of this build makes them.
+    never join `DAY_PLAN_FIXTURES`: no producer of this build makes them. ⚠️ **A key can be text
+    a person typed** (`restAfter` is keyed by a superset's group), so the repair rewrites `origin`
+    only beneath an `origins` key: `{ origin: 'Rest 90 s' }` is a rest, and reads as one.
 37. 🔴 **No writer may read absence as removal.** A tolerant reader can be missing a value the
     server holds, so a write that sends back what it read must never be taken to delete what it
     left out. Every G1 write names what it changes (a ✓, an amend, an un-tick); a later write that
@@ -642,8 +645,9 @@ another slot, or a second one in the same slot, is the writer's to refuse.
 - **A schema in the root barrel is client JavaScript on every route that imports the barrel.** A
   zod schema is built at module scope, so it is not tree-shaken. A schema only a server, a test or
   another transport reads goes on a subpath from the start, as `tolerantDayPlanSchema` does
-  (`/program/tolerant`): in the barrel it cost the day page 9 KiB and failed PERF-1's bundle guard
-  (Beta 1 chunk 0, PR 1).
+  (`/program/tolerant`). In the barrel it cost the day page about 600 B (Beta 1 chunk 0, PR 1;
+  CI runs 46570495340 and 46575326291). The import pins hold it off the barrel and out of
+  `apps/web` and `packages/db` (`program-imports.test.ts`).
 - **`packages/shared` has no typecheck project of its own** ([AGENTS.md](../../AGENTS.md) → "Local
   hooks vs CI merge-gates"). Its files are checked through what `apps/web` and `packages/db` import.
 - **The fixtures are deep-frozen.** Clone one before changing it (`structuredClone`); the fakes do.
