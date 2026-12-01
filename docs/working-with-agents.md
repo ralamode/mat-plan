@@ -49,7 +49,7 @@ method's hypotheses: they're written down, and no milestone has tested them yet.
 
 | The flaw                                 | Caught at                                                                | Where it lives                                                             | Status                          |
 | ---------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ------------------------------- |
-| Two tracks disagree about a shared shape | **Chunk 0, a contract PR**: zod schemas, named fixtures, tests to write  | [write-spec](../.claude/skills/write-spec/SKILL.md) → Lanes (DX-14 item 8) | **not yet run**: FAM-1 is first |
+| Two tracks disagree about a shared shape | **Chunk 0, a contract PR**: zod schemas, named fixtures, tests to write  | [write-spec](../.claude/skills/write-spec/SKILL.md) → Lanes (DX-14 item 8) | used: FAM-1, then Beta 1 gate 1 |
 | Two tracks edit the same files or guide  | Before either starts: lanes declared with disjoint paths                 | [parallel-work](./parallel-work.md) gate 1                                 | used; mechanical since #393     |
 | The screen is the wrong thing to build   | A prototype and the UX panel, before implementation                      | AGENTS.md → "UI PR rules"                                                  | used                            |
 | The plan is wrong                        | An adversarial panel on the plan, before code                            | [plan-with-panel](../.claude/skills/plan-with-panel/SKILL.md)              | used                            |

@@ -9,17 +9,26 @@
   refuses.
 - **The work is ordered as four vertical slices** through the migrations, the writers and the
   screens: a set that keeps where its numbers came from; each athlete's own days and moving one;
-  extras and the weigh-in; invite and setup. Each closes at its own gate, so there is no integration
-  step at the end.
-- **The rubric was run, gate by gate.** It found four seams and gave each a rule. One was a gap in
-  the G1 spec's lane lists: the day nav became three files after the spec was written
+  extras and the weigh-in; invite and setup. One rule closes a slice: its shapes pass Gate B, the
+  contract owner's integration PR puts the screen live, and the lane's e2e proves it there.
+- **Every builder has a file list and a guide rule,** not only the three lanes: the contract owner's
+  writer, migration and integration queues, lane L's two seats, lane O's documents, and Tech Debt.
+  Each shared file has one owner, and each place a feature crosses two lanes has a handoff.
+- **The rubric was run against all nine builders.** It passes once four named items are done before
+  the lanes start. One gap is fixed here: the day nav became three files after the G1 spec was
+  written, and the lanes' e2e files were in no list
   ([spec → § Delta 3](../specs/beta-1-g1-first-invited-family.md)).
-- **Today's nine working threads are mapped to Beta 1's seats,** with a models table: Opus builds,
-  Fable plans and reviews high-stakes work, and ChatGPT gives a second opinion at named points.
-- **Gate 2 is laid out provisionally,** a streak number first. It owes a spec.
+- **Decided (maintainer, 2026-12-01):** lane A builds the migrations as a serial queue; lane L's
+  seats are E, then S, and C folds; the contract owner writes gate 2's spec after the contract
+  freezes; chunk 0's last PR adds no second chart.
+- **Gate 1b and gate 2 share three surfaces,** so each surface has one queue. Gate 2 is laid out
+  provisionally, a streak number first. It owes a spec.
+- **The schedule chart** carries chunk 0's dependencies as its plan has them, draws the migration
+  queue as five bars, and has one owner, so it is not a file every lane edits.
 - **The 2026-11-14 ordering list for Beta 1 is replaced** by a pointer to the spec, the chart and
   the lanes, and the exit criteria are regrouped by gate.
 - **A performance ledger starts** (`docs/performance-ledger.md`): budgets for the ✓, opening the day
-  page, Move day and Change days, and the Core Web Vitals. A budget only gets tighter. The latency
-  budgets start as the accepted prototype's placeholders, and the ✓'s is proposed, not yet set. It
-  is seeded with `PERF-3`'s measurements, and records that the re-measure at the gym is still owed.
+  page, Move day and Change days, and the Core Web Vitals. The ✓'s "saved" budget starts at 1 s at
+  p75 (maintainer, 2026-12-01); the other latency budgets are provisional. Each metric has a stated
+  start and stop, and a privacy rule keeps ids, names and raw recordings out of the repo. It is
+  seeded with `PERF-3`'s measurements, and records that the re-measure at the gym is still owed.
