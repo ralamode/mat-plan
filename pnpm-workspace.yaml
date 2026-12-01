@@ -94,8 +94,9 @@ overrides:
   #
   # KEYED BY VERSION, not bare, and to the 7.x line only (>=7.0.0 <7.1.2): pnpm matches the key
   # against a dependent's declared range, so `<7.1.0` would also catch a ^6 dependent and drag it
-  # across a major. 7.1.0 and 7.1.1 are inside the key because a follow-up advisory
-  # (GHSA-w3gc-668g-rf8f) affects them, which is why 7.1.2 is the target. A future 6.x or 8.x
+  # across a major. 7.1.0 and 7.1.1 are inside the key on purpose: a follow-up advisory
+  # (GHSA-w3gc-668g-rf8f) affects 7.1.0 and is fixed in 7.1.1, and 7.1.2 also fixes 7.1.1's
+  # batch-file regression, so 7.1.2 is the target. A future 6.x or 8.x
   # dependent is left alone, and the entry stops matching once no parent declares <7.1.2. The <8 cap
   # keeps a rewrite off the 8.0.0 major published the same day.
   #
