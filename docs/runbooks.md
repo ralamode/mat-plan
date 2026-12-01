@@ -2120,15 +2120,18 @@ database no longer holds: find them from the Clerk users recorded at step 0b. Th
 - permanently delete the household's signed consent form **by its file**: from Drive, then that
   same file from Drive's trash (never empty the whole trash);
 - remove any Clerk waitlist entry for those adults (Clerk dashboard → Waitlist);
-- revoke any pending Clerk invitation for them (Clerk dashboard → Users → Invitations).
+- revoke any pending Clerk invitation for them (Clerk dashboard → Users → Invitations);
+- 🚧 remove any unused admission for those adults' addresses, and only theirs: _owed by the admit
+  correction's PR (chunk 2w), which fills this in and walks it_.
 
 **Read each back** (the file absent from Drive and its trash, the entry absent, the invitation no
-longer usable) and record each as a date in the ledger, never the address. A step that fails is
+longer usable, the admission gone) and record each as a date in the ledger, never the address. A step that fails is
 recorded as pending and retried without re-running step 4. **Step 6 waits until all of 5b reads
 back,** because 5b finds its targets through the Clerk users step 6 deletes.
 
-**6. Delete the Clerk users.** Clerk dashboard → each user id recorded at step 0b → Delete user. The
-database delete does not touch Clerk. Sign-in has been on since `AUTH-1` 1c-3b and the shared gate
+**6. Delete the Clerk users.** Clerk dashboard → each user id recorded at step 0b → Delete user, then
+read back that each is gone (record a failure as pending, as in 5b). The database delete does not
+touch Clerk. Sign-in has been on since `AUTH-1` 1c-3b and the shared gate
 was retired at 1d, so this step is live, and the notice promises the sign-in accounts are deleted.
 
 **7. Close out.** Record completion in the ledger, delete the held restore branch once the 7-day
@@ -2947,16 +2950,17 @@ still honoured, but tell the maintainer first.
    Drive, then that same file in Drive's trash; never empty the whole trash). If the re-signed form
    has not come back, the erasure still runs.
    ⚠️ _The household is then asked not to log for the remaining children until it returns. The app
-   does not enforce this: nothing in it reads the off-app form._ That gap is the maintainer's
-   question (see #885's log); until it is answered, tell the maintainer the same day.
-6. **The mailbox, on the apply day.** Delete, from the maintainer's mailbox (received, sent and
-   trash), every copy of the withdrawn form and any attachment that carries it, and any message that
-   names a withdrawn child or carries their logged values (feedback, an emailed export). For one
-   child, keep what the remaining household still needs. Keep the withdrawal thread itself only until
-   close-out.
+   does not enforce this: nothing in it reads the off-app form._ The pause is
+   request-only, and a backlog row is filed only if it ever matters _(maintainer, 2026-12-01)_.
+6. **The mailbox and the operator's own copies, on the apply day.** Delete every copy of the
+   withdrawn form and every emailed export: in the maintainer's mailbox (received, sent and trash)
+   and any copy downloaded to the operator's machine. Delete any message that names a withdrawn child
+   or carries their logged values. The family's other mail follows the beta rule: kept while they are
+   in the beta, deleted when it ends or they leave _(maintainer, 2026-12-01)_; for one child, that
+   is the remaining household's mail. The withdrawal thread is kept only until close-out.
 7. **Read back** every store outside the database before closing: the form absent from Drive and
-   its trash; the waitlist entry absent; the invitation no longer usable; for a household, the Clerk
-   users gone. A store that failed is recorded as pending in the ledger and retried, without
+   its trash; the waitlist entry absent; the invitation no longer usable; the mailbox and the operator's
+   copies searched again and clear; for a household, the Clerk users gone. A store that failed is recorded as pending in the ledger and retried, without
    re-running the database erasure. The family is not told it is done until every applicable store
    reads back.
 8. **Close out:** record completion in the ledger, delete the held restore branch once its window
@@ -2964,20 +2968,21 @@ still honoured, but tell the maintainer first.
 
 ### Before setup (no household yet)
 
-The form was signed and returned, but no household was ever made. No pause and no ledger entry:
+The form was signed and returned, but no household was made and no athlete exists. An unused
+admission and a pending invitation for the signer's address may exist. No pause and no ledger entry:
 there is nothing in the database to restore.
 
 1. **Verify** that the request comes from the adult who signed the form, on the email thread the
    form was sent on. There is no owner yet, so Precondition 2 does not apply.
-2. **Remove what that adult left:**
-   - the form, by its file, from Drive and that same file in Drive's trash;
-   - 🚧 the unused admission and any pending Clerk invitation for their address, _owed by the admit
-     correction's PR (chunk 2w)_; until it exists, Clerk dashboard → Users → Invitations → revoke;
-   - their waitlist entry, if any;
-   - a Clerk account for their address, if one exists: check that it holds no membership
-     (`household_members`, by its Clerk user id), and only then delete it in the Clerk dashboard;
-   - the mailbox copies, as step 6 above.
-3. **Read back** each, as step 7 above, then tell them it is done.
+2. **Close the way in first,** so setup cannot happen while this runs: revoke any pending Clerk
+   invitation for their address (Clerk dashboard → Users → Invitations), and 🚧 remove the unused
+   admission, _owed by the admit correction's PR (chunk 2w)_.
+3. **Confirm no household was made.** If a Clerk account exists for their address, check that it
+   holds no membership (`household_members`, by its Clerk user id). **If it holds one, stop:** setup
+   happened, and this is the household path above, with its 7-day pause.
+4. **Only then remove** the form (by its file, from Drive and that same file in Drive's trash), their
+   waitlist entry, the Clerk account if one exists, and the mailbox and operator copies, as step 6.
+5. **Read back** each, as step 7, then tell them it is done.
 
 ### Every store, and which step reaches it
 
@@ -2988,7 +2993,7 @@ A checklist, not a second "what remains" list: that list is [notice.md](./privac
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | The database, hidden rows included (inventory §1a, §5)          | Delete a household, step 4                                                                                             | Erase one athlete; its report and confirmations still apply to household-owned programs and typed movements |
 | A used admission (spec K13)                                     | Step 4, once migration (d) adds admissions to the erasure graph                                                        | Stays: it belongs to the household                                                                          |
-| An unused admission and a pending Clerk invitation              | Delete a household step 5b                                                                                             | Not touched                                                                                                 |
+| An unused admission and a pending Clerk invitation              | Delete a household step 5b (the admission is owed by the admit correction's PR)                                        | Not touched                                                                                                 |
 | The signed form, in Drive and Drive's trash                     | Delete a household step 5b                                                                                             | Step 5: the old form; the re-signed one stays                                                               |
 | Clerk accounts and their sessions                               | Delete a household steps 0b and 6 (deleting a user ends its sessions)                                                  | Not touched                                                                                                 |
 | Clerk's own sign-in logs                                        | Not reached: Clerk's retention after a user is deleted is a console read still owed (inventory §8)                     | Not touched                                                                                                 |
