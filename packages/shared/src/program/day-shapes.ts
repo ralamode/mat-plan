@@ -172,11 +172,14 @@ const dayItemSchema = z.object({
  * | `weight_reps` | reps, a whole number; the load is never `amount` | `null`              |
  * | `time_sets`   | seconds                                         | `sec`               |
  * | `distance`    | a distance                                      | the item's distance unit |
+ * | `duration`    | seconds, as one value: `sets` is 1              | `sec`               |
+ * | `count`       | a whole count, as one value: `sets` is 1        | the count's own unit |
  *
  * A load on a `weight_reps` extra is G1b's own field (K9's `weight?`), so `{ sets: 3, amount: 10 }`
- * always reads "3 × 10", never "10 lb". ⚠️ **`duration` and `count`** (no sets) are not settled:
- * the prototype has neither, and `owed.test.ts` holds the question until the writer's PR. `amount`
- * is above 0: the writer answers `bad_value` for anything this table does not allow.
+ * always reads "3 × 10", never "10 lb". `duration` and `count` have no sets of their own, so an
+ * extra of either is one value with `sets: 1` (sequencing thread, 2026-12-01: accepting both costs
+ * less than a picker that filters by type for extras only). `amount` is above 0: the writer answers
+ * `bad_value` for anything this table does not allow.
  */
 const dayExtraFieldsSchema = dayItemSchema
   .pick({ itemPublicId: true, name: true, trackingType: true, supervision: true })

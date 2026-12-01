@@ -36,7 +36,10 @@ describe('Value origins: owed by the schema chain', () => {
 describe('The day shape and the tolerant read: owed by the contract owner', () => {
   it.todo('valueOriginsSchema refuses a slot repeated in `quantities`, as the writers refuse one');
   it.todo(
-    'PR 8 / addExtra’s writer: what a `duration` or a `count` extra (no sets) sends; the sequencing thread decides (dayExtraSchema’s table)',
+    'addExtra’s writer and PR 8’s fake: dayExtraSchema’s table per type, `duration` and `count` as one value with sets 1 (sequencing thread, 2026-12-01)',
+  );
+  it.todo(
+    'PR 8: decideMove refuses a move past MOVE_AHEAD_DAYS `invalid` before `started`; RG47 gains that pair',
   );
   it.todo(
     'tolerantDayPlanSchema answers a payload nested deeper than a DayPlan without a RangeError',

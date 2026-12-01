@@ -194,6 +194,18 @@ the same card. The rule reads the `trackingType` the draft carries, as the sets 
 writer still checks the item's real type. It looks at the type's own slot only: a quantity in
 another slot, or a second one in the same slot, is the writer's to refuse.
 
+### Two rules a screen builds to (sequencing thread, 2026-12-01)
+
+- **A move's refusals come in one order:** a transport's (`not_found`, `retry`), then `invalid`,
+  which includes a day past `MOVE_AHEAD_DAYS`, then `started`, `out_of_window`, `past_day`,
+  `not_scheduled`, `already_on_day`, `limit_reached`. What each word means is `PROGRAM_REFUSALS`'
+  docblock.
+- **An extra's `amount` is one number per set, and its `unit` is the amount's own**, never the
+  item's log unit. Per type: no amount for `check`; whole reps for `reps` and `weight_reps` (the
+  load is G1b's `weight`, never `amount`); seconds for `time_sets`; a distance for `distance`; and
+  one value with `sets: 1` for `duration` (seconds) and `count` (a whole count). The table is
+  `dayExtraSchema`'s docblock (`day-shapes.ts`); "Add an extra" asks for what it says.
+
 ### Where a lane imports a shape from
 
 [Chunk 0 plan § Amendment (2026-12-01)](../plans/beta1-g1-chunk-0-contract.md#amendment-2026-12-01-where-the-write-schemas-live).

@@ -385,6 +385,16 @@ tolerant reader (#865, ~600 B). So:
 
 No PR is added, and none changes size.
 
+## Amendment (2026-12-01): the sequencing thread's rulings on #876
+
+_The sequencing thread, on PR 2's open calls. No list gains a value, so the spec needs no Delta;
+this block is the note against spec P2 and K12, which list no word for the first._
+
+| Superseded or silent passage                                                    | Now                                                                                                                                                                                                                                                           |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PR 8, `decideMove`'s order: "3. Then the refusals, in P2's order: `started`, …" | A move past `MOVE_AHEAD_DAYS` answers `invalid`, checked with the input, before steps 1 to 3: transport, then `invalid`, then `started` … `limit_reached`. RG47 gains `invalid` with `started`                                                                |
+| Spec K9, "`{ …, sets?, amount? }`" (what `amount` means)                        | Per type, in `dayExtraSchema`'s docblock: whole reps for `reps` and `weight_reps` (the load is G1b's `weight`), seconds for `time_sets`, a distance; `duration` (seconds) and `count` (a whole count) as one value with `sets: 1`; `unit` is the amount's own |
+
 ## PR 2 · 0a-ii — extras, the starter's input, the refusal words, the read-shape proof (K9, K11, K12)
 
 **Scope.** What `addExtra`, `removeExtra`, `restoreExtra` and `copyStarter` take and answer, each
@@ -806,6 +816,8 @@ values PR 7's inventory names. The setup fake answers by K13's four-outcome tabl
 **`decideMove(facts, input, today)`** is one pure function in `packages/shared`: the write to make,
 or the refusal. The fake is its first caller; chunk 2w's writer loads the same facts under the
 profile lock and calls it. What it decides, in this order:
+
+⚠️ Superseded 2026-12-01 — see § Amendment (2026-12-01): the sequencing thread's rulings on #876. (`invalid` first.)
 
 1. **Replay first.** A `change_id` already on a move row of that occurrence is answered before any
    refusal is considered: the identical receipt for a live or superseded row, rebuilt from that
