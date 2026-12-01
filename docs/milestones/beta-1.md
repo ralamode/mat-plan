@@ -642,7 +642,7 @@ gantt
 
   section Chunk 0 - the contract (11 PRs)
   PR 1 0a-i origins and the day shape                  :active, c01, 2026-12-01, 1d
-  PR 4 0b-i ADR amendments (docs)                      :active, c04, 2026-12-01, 1d
+  PR 4 0b-i ADR amendments (docs)                      :done,   c04, 2026-12-01, 1d
   PR 6 0c-i real-runner spike                          :active, c06, 2026-12-01, 2d
   PR 2 0a-ii inputs, refusals, read-shape proof        :        c02, after c01, 1d
   PR 3 0a-iii setup shapes and constants               :        c03, after c02, 1d
