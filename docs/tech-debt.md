@@ -24,7 +24,8 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   components import, so each is built on every route. Beta 1's write schemas went to the
   `@mat-plan/shared/program/writes` subpath instead
   ([chunk 0 plan § Amendment](./plans/beta1-g1-chunk-0-contract.md#amendment-2026-12-01-where-the-write-schemas-live)),
-  where six of them measured about 3 KiB per program and day route (CI run 46667906236).
+  where six of them measured 480–612 B per program and day route (the difference between
+  #876's two heads, CI runs 46667906236 and 46676049891).
 - **Impact:** bytes on every first load; no correctness risk. Some ARE parsed on the client today
   (`editor-draft.ts`, `item-picker.tsx` parse with input schemas), so those keep a client import.
 - **Proposed fix:** measure first (`next build --analyze`); move the schemas no client parses to

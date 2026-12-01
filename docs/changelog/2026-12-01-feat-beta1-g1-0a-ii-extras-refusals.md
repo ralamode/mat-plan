@@ -9,7 +9,7 @@ K12). Contract only: nothing is stored, no action is wired and no screen changes
   writers produce it). Sets and an amount come together, or neither, in what is sent, listed and
   answered.
 - **The write schemas are their own subpath,** `@mat-plan/shared/program/writes`, not the root
-  barrel that client screens import: there they added about 3 KiB of JavaScript to every program
+  barrel that client screens import: there they added 480–612 B of JavaScript to every program
   and day page. Their types are still in the barrel, at no cost.
 - **The starter copy.** `copyStarter` takes a `clientId` only, and answers the copy with
   `existed: true` when the household already had one.

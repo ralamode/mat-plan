@@ -354,11 +354,19 @@ _Contract owner, in #876 (PR 2); the sequencing thread raised no objection, on t
 block and #876 meet. Roadmap alignment: advances `BETA1-G1` chunk 0; changes no shape, only the
 module a shape is exported from._
 
-**What changed.** CI's bundle step on PR 2's first commit (run 46667906236) measured PR 2's six write
-schemas in the root barrel at +3.0 to +3.2 KiB of client JavaScript on every program and day route,
-and +739 B on `/` and `/privacy`. A zod schema is built at module scope and is not tree-shaken, so
-the barrel's cost is paid on every route that imports it; that is the lesson PR 1 took for the
-tolerant reader (#865, ~600 B). So:
+**What changed.** PR 2's six write schemas, in the root barrel, cost every program and day route
+480–612 B of client JavaScript: the difference between PR 2's two heads, the first with them in the
+barrel and the last with them on the subpath (CI runs 46667906236 and 46676049891). `/` and
+`/privacy` did not move. Net, PR 2 adds about 0.4 KiB per program and day route on the subpath,
+against about 0.8–1.0 KiB had the schemas stayed in the barrel (each run against #877's, which
+touches no shared code). A zod schema is built at module scope and is not tree-shaken, so the
+barrel's cost is paid on every route that imports it; that is the lesson PR 1 took for the tolerant
+reader (#865, ~600 B). So:
+
+_Corrected 2026-12-01: this block first said "+3.0 to +3.2 KiB on every program and day route, and
++739 B on `/` and `/privacy`". That was the bundle step's delta against `.github/bundle-baseline.json`,
+which lags `main`; a PR that touches no shared code (#877) showed about 2.4 KiB of the same delta.
+The decision stood on the corrected figure (sequencing thread, informed the same day)._
 
 - **Types come from the root barrel** (`@mat-plan/shared`), as `export type`, which costs nothing.
 - **A write's input and result schemas come from `@mat-plan/shared/program/writes`**

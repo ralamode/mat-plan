@@ -11,9 +11,9 @@ import { lowerCaseUuidSchema, setNumberSchema } from './pieces';
  * and `copyStarter`. **Their own subpath, `@mat-plan/shared/program/writes`, never the root barrel.**
  * A Server Action, a fake and a later transport parse with them. A screen that really parses on
  * the client may import this subpath explicitly (chunk 0 plan § Amendment, 2026-12-01). In the
- * barrel they cost every program and day route about 3 KiB of client JavaScript (CI run
- * 46667906236, PERF-1's bundle step), because a zod schema is built at module scope and is not
- * tree-shaken. Their types are in the barrel as `export type`, which costs nothing (`./index.ts`).
+ * barrel they cost every program and day route 480–612 B of client JavaScript (the difference
+ * between #876's two heads, CI runs 46667906236 and 46676049891), because a zod schema is built
+ * at module scope and is not tree-shaken. Their types are in the barrel as `export type`, which costs nothing (`./index.ts`).
  * Setup's write schemas (PR 3) and the move's and Change days' (PR 5) are exported from here too.
  *
  * What a day LISTS (`dayExtraSchema`, `DayPlan.extras`) is a read, and stays in `./day-shapes`.
