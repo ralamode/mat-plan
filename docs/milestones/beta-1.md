@@ -631,7 +631,7 @@ gantt
   Alignment pass, Delta 2, chunk 0 plan (PRs 859, 860)  :done,   plan0, 2026-11-30, 2d
   refine-idea - G2's open questions                    :active, ri,    2026-12-01, 2d
   Vertical slicing (Fable drafts, ChatGPT reviews)     :        slice, after ri, 3d
-  Gantt (this) and the performance ledger              :active, gl,    2026-12-01, 4d
+  Schedule chart (this), performance ledger           :active, gl,    2026-12-01, 4d
   Lanes refreshed, models set                          :        lanes, after slice, 1d
 
   section Chunk 0 - the contract (11 PRs)
