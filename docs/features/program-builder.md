@@ -227,10 +227,12 @@ flowchart LR
       then what it needs; movement-picker invariant 14), so the item picker passes no `describe`.
     - **With no query the list is the movement picker's browse tree** since CAT-3 B3 (movement-picker
       invariant 11): the preview's list is longer than `BROWSE_OPEN_AT_MOST`, so its kinds and
-      families start closed, and `item-picker.test.tsx`'s `openPicker` opens them all first with
-      `expandBrowse` (`test/movement-picker-fixtures.ts`). The create-and-focus test and the Enter
-      test open the sheet plainly (`openSheet`), so only the new selection's seed can open the
-      groups above the row. `closeForm` sets the picker's `reveal` to the row it focuses, so a row
+      families start closed. Most of `item-picker.test.tsx` renders `shortList` instead, real rows
+      few enough that every group starts open; a test about the catalog or the folded tree takes
+      the whole list (`wholeListEditor`), and `openPicker` opens its groups with `expandBrowse`
+      (`test/movement-picker-fixtures.ts`). The create-and-focus test and the Enter test open the
+      sheet plainly (`openSheet`), so only the new selection's seed can open the groups above the
+      row. `closeForm` sets the picker's `reveal` to the row it focuses, so a row
       the selection does not change (already ticked, or made but not ticked at the cap) is on screen
       too; two tests close its group first.
     - **Add** appends a card per item in pick order (`newCard`): a fresh `prescriptionClientId`, **no
