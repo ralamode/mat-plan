@@ -2008,6 +2008,9 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   maintainer's, and it gates the PR that commits the starter (chunk 2w's `copyStarter`), the
   starter's first-run line and the invite. Where the text below says "seeded" or "written at
   household creation", read it with this._
+  ✅ _2026-12-01 (maintainer): **CONFIRMED**, all eight items and the finisher, with the neck
+  isometric front and back only (4 × 10 s). The starter PR cites
+  [the definition](./programs/daily-five-default.md)'s sign-off._
 
   ⚠️ _2026-11-28 (maintainer): a candidate **adult** starter_ for the re-scoped ONB-2 (2–3 curated
   starters, tried as an editable copy; [beta-1](./milestones/beta-1.md) item 3). **ROOM-3**, from
