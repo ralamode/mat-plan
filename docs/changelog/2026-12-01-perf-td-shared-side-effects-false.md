@@ -13,8 +13,9 @@ screen changes.
   movement search, the catalog, the program shapes.
 - A guard, `packages/shared/src/side-effect-free.test.ts`, holds the package to what the flag
   promises. It fails on a module that does something when imported (a bare import, a top-level
-  statement, a static class member, a write to `globalThis` or to zod's registry), and pins the flag
-  itself. A planted `globalThis` write fails it, naming the file and line.
+  statement or `export default` of an expression, a static class member, a write to `globalThis`, a
+  prototype or zod's registry), and pins the flag itself. A planted `globalThis` write fails it,
+  naming the file and line.
 - The bundle baseline is reset from this PR's CI measurement.
 
 ## The baseline reset (bytes, first-load uncompressed JS)

@@ -9,9 +9,10 @@
  * What it checks, per non-test `.ts` file under `src/`:
  *   - no bare `import 'x'` (an import kept only for its effect);
  *   - every top-level statement is an import, an export or a declaration; the one expression allowed
- *     is a type check with no run-time effect (`X satisfies T;`);
- *   - no global or zod-registry write anywhere in the file (`globalThis`, `declare global`,
- *     `.register(`, `.meta(`, `globalRegistry`, `z.config(`): those are effects even inside a `const`.
+ *     is a type check of a bare name (`X satisfies T;`), and `export default` takes only a name;
+ *   - no global, prototype or zod-registry write anywhere in the file (`globalThis`, `declare global`,
+ *     `.prototype`, `Object.defineProperty`, `Object.setPrototypeOf`, `.register(`, `.meta(`,
+ *     `globalRegistry`, `z.config(`): those are effects even inside a `const`.
  * What it does not check: a `const` whose initializer calls a function with a hidden effect. The
  * list above is the known ways that happens here; a new one is added to it, not argued past.
  */
@@ -28,6 +29,8 @@ const PACKAGE_JSON = join(SRC, '..', 'package.json');
 const GLOBAL_WRITES = [
   /\bglobalThis\b/,
   /\bdeclare\s+global\b/,
+  /\.prototype\b/,
+  /\bObject\.(defineProperty|setPrototypeOf)\b/,
   /\.register\s*\(/,
   /\.meta\s*\(/,
   /\bglobalRegistry\b/,
@@ -37,7 +40,6 @@ const GLOBAL_WRITES = [
 const DECLARATION_KINDS = new Set([
   ts.SyntaxKind.ImportDeclaration,
   ts.SyntaxKind.ExportDeclaration,
-  ts.SyntaxKind.ExportAssignment,
   ts.SyntaxKind.VariableStatement,
   ts.SyntaxKind.FunctionDeclaration,
   ts.SyntaxKind.ClassDeclaration,
@@ -62,10 +64,17 @@ function importEffects(text: string): string[] {
     if (ts.isImportDeclaration(statement) && !statement.importClause) {
       found.push(`${at(statement)}: bare import ${statement.moduleSpecifier.getText()}`);
     } else if (ts.isExpressionStatement(statement)) {
-      if (!ts.isSatisfiesExpression(statement.expression)) {
+      const typeCheckOfAName =
+        ts.isSatisfiesExpression(statement.expression) &&
+        ts.isIdentifier(statement.expression.expression);
+      if (!typeCheckOfAName) {
         found.push(
           `${at(statement)}: top-level expression \`${statement.getText().slice(0, 60)}\``,
         );
+      }
+    } else if (ts.isExportAssignment(statement)) {
+      if (!ts.isIdentifier(statement.expression)) {
+        found.push(`${at(statement)}: \`export default\` of an expression runs it on import`);
       }
     } else if (ts.isClassDeclaration(statement)) {
       for (const member of statement.members) {
@@ -116,6 +125,11 @@ describe('@mat-plan/shared is free of import side effects ("sideEffects": false)
     expect(importEffects('const s = z.string().register(z.globalRegistry, {});')).toHaveLength(2);
     expect(importEffects('globalThis.x = 1;')).toHaveLength(2);
     expect(importEffects('z.config({});')).toHaveLength(2);
+    expect(importEffects('f() satisfies unknown;')).toHaveLength(1);
+    expect(importEffects('export default f();')).toHaveLength(1);
+    expect(importEffects('Array.prototype.last = () => 1;')).toHaveLength(2);
+    expect(importEffects('const a = Object.defineProperty({}, "x", {});')).toHaveLength(1);
+    expect(importEffects('const b = Object.setPrototypeOf({}, null);')).toHaveLength(1);
   });
 
   it('allows what has no run-time effect', () => {
@@ -129,6 +143,8 @@ describe('@mat-plan/shared is free of import side effects ("sideEffects": false)
           'export function f() { const m = new Map(); m.set(1, 2); }',
           'export type U = T;',
           'X satisfies Record<string, T>;',
+          'const D = 1;',
+          'export default D;',
           '// a comment naming .meta( and globalThis',
         ].join('\n'),
       ),
