@@ -1,11 +1,10 @@
+import type { DayClearRefusal, PracticeMinutesProblem } from '@mat-plan/shared';
 import {
   ACTIVITY_TYPE_KEYS,
-  type DayClearRefusal,
   MAX_HOUSEHOLD_ATHLETES,
   PRACTICE_MINUTES_MAX,
   PRACTICE_MINUTES_MIN,
-  type PracticeMinutesProblem,
-} from '@mat-plan/shared';
+} from '@mat-plan/shared/values';
 
 import type { RestoreDeadline } from './entries/restore-deadline';
 import { formatList, plural } from './i18n/plural';
@@ -13,9 +12,13 @@ import { LIFE_ACTIVITIES } from './life/life-activities';
 
 /**
  * App-only, cross-feature constants. **No server or IO dependencies** — only pure modules
- * (`@mat-plan/shared`, `./i18n/plural`, `./life/life-activities`) — so it is safe to import from a `'use client'` component, from the Edge proxy, and
- * from `lib/access-gate.ts` (which takes `PRIVACY_PATH` from here) without dragging server code into
- * the client bundle. Named here so a value that must stay in sync across files (a cookie name, the
+ * (`@mat-plan/shared/values`, `./i18n/plural`, `./life/life-activities`) — so it is safe to import
+ * from a `'use client'` component, from the Edge proxy, and from `lib/access-gate.ts` (which takes
+ * `PRIVACY_PATH` from here) without dragging server code into the client bundle. 🔴 **Values from
+ * `packages/shared` come through `@mat-plan/shared/values`, types through `import type`**: every
+ * route's layout loads this file in the client (`theme-provider.tsx`), so a value import from the
+ * `@mat-plan/shared` barrel would put zod in every route's first load.
+ * `test/client-routes-are-zod-free.test.ts` fails if one does. Named here so a value that must stay in sync across files (a cookie name, the
  * tz default, a published URL) can't drift.
  */
 

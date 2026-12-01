@@ -1,9 +1,9 @@
-import { ACTIVITY_TYPE_KEYS } from '@mat-plan/shared';
+import { ACTIVITY_TYPE_KEYS } from '@mat-plan/shared/values';
 
 /**
  * V1-7 life activities: the routine catalog's Life source and their labels. Since FAM-1 12f PR 5 (D28)
  * it holds Wrestling practice alone: Wake left, so the routine catalog no longer offers it and a stored
- * `life:wake` is dropped at read. The `wake` activity type itself stays known (`catalog-activity-types.ts`),
+ * `life:wake` is dropped at read. The `wake` activity type itself stays known (`catalog-seed.ts`),
  * so an old Wake entry still exports as a clock time.
  *
  * The trust boundary for what the day page can LOG is `logPracticeSchema`'s `activityKey` literal
