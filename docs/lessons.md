@@ -641,6 +641,17 @@ same-origin` (`REFERRER_POLICY`); never `serverActions.allowedOrigins: ['null']`
 
 ## Vitest / RTL (component tests)
 
+- **A `fetch` stub installed after importing Clerk's backend SDK is never called, and the request
+  goes out.** → The A3 probe for `BETA1-G1` chunk 5a (2026-12-01) stubbed `globalThis.fetch` and
+  then called `createClerkClient(...).users.getUser(...)`. The import had run first, so the call
+  reached `api.clerk.com` with a made-up key and came back 401. No real key or user data was sent.
+  `@clerk/backend` (3.31.1, under `@clerk/nextjs` 7.10.4) captures `fetch` when its module is
+  evaluated, not when it is called. → **Install the stub before the SDK is imported** (a dynamic
+  `import()` after the stub, or the stub inside `vi.hoisted`), or mock the SDK module itself with
+  `vi.mock`, so no `fetch` is involved at all. **Make the stub
+  throw on any host it does not expect**, so a stub that is bypassed fails loudly instead of quietly
+  calling a real service.
+
 - **One file times out at 5s under load, a different test each run, and passes alone.** →
   `item-picker.test.tsx` (2026-12-01, load 60–112) blocked three pushes. Its cost was per test:
   every test rendered the preview's whole option list, opened the folded browse groups one click
