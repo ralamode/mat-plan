@@ -85,12 +85,14 @@ from the lockfile.
    `household_members` without calling Clerk. So the read happens on the setup and not-linked
    paths only, never on every render.
 
-**What the probe does not prove, and who settles it.** It does not show that production returns
-`status: 'verified'` for an email that arrived through Google sign-in. Clerk documents that strategy
-(`from_oauth_google`) as verified, but only a live read settles it. The maintainer decided how (M1): one sign-in with their own Google account on the development
-instance, then a read that prints the status and never the address. The test Google account stays untouched for O1's first end-to-end test.
-If the live read ever answers anything but `verified`, setup refuses: every non-`verified` answer is
-"not linked yet". So the failure is a refusal, never an admission.
+**The live read: closed, 2026-12-01.** The maintainer signed in once with their own Google account
+on the **development** Clerk instance (M1), and a read-only script listed the most recent sign-in. It
+printed only these fields: `signedInWithGoogle: true`, `primaryExists: true`,
+`primaryStatus: 'verified'`, `primaryStrategy: 'from_oauth_google'`. The sign-in time matched the
+maintainer's sign-in. No email, name or user id was printed, and nothing was written. **The
+maintainer decided that development is enough, and production is not read** (M4). If production
+ever differs, O1's first end-to-end test there fails closed with "not linked yet", because every
+non-`verified` answer refuses.
 
 **A trap the probe hit, recorded in [lessons.md](../lessons.md).** `@clerk/backend` binds `fetch`
 when it is imported. A stub installed after the import is never called, and the request goes to
@@ -402,6 +404,7 @@ three times, one per sub-lens (a new screen and flow)._
 | M1  | The live check of A3                        | The maintainer signs in once with their own Google account on the **development** Clerk instance, and lane O reads the result. The read prints whether a primary email exists and its verification status, never the address. The reserved test Google account stays untouched _(maintainer, 2026-12-01)_ |
 | M2  | Where the tester guide and incident page go | A new `docs/beta/`, with one line added to AGENTS.md's file organization in the same PR _(maintainer, 2026-12-01)_                                                                                                                                                                                        |
 | M3  | How a family sends feedback                 | They reply to their invitation email. No address goes in the repo or the app, so O-6's settings line says that and links nothing _(maintainer, 2026-12-01)_                                                                                                                                               |
+| M4  | Whether the development read closes A3      | Yes. Production is not read; if it differs, O1's first production test fails closed with "not linked yet" _(maintainer, 2026-12-01)_                                                                                                                                                                      |
 
 ### ID-1's six keep-open items
 
