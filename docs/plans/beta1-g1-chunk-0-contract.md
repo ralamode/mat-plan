@@ -871,7 +871,7 @@ is unverified, with the probe that settles it.
 
 **For the maintainer** (recommendation first):
 
-1. **Chunk 0 as 11 to 12 PRs, where the spec says 6 to 8.** Recommended: accept 11. The other
+1. **Chunk 0 as 11 to 12 PRs, where the spec says 6 to 8.** **Answered (maintainer, 2026-11-30): 11.** The other
    choice is the scope lens's 8-PR merge (log row S7), which keeps the same work in fewer, larger
    PRs by merging ones that are already at the 400-line target, at the one place Beta 0's contract
    changed most.
