@@ -1962,7 +1962,8 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   [docs/specs/beta-1-g1-first-invited-family.md](./specs/beta-1-g1-first-invited-family.md): the
   data contract, acceptance criteria and chunk order for gate 1, split into G1a (the invite) and G1b
   (the weight work, right after). It covers parts of `ASSIGN-1`, `ONB-2`, `OPS-3`, `MOV-1`, `V1-32`
-  and `CAT-3` A3, and sets the move reasons `MOT-1` will excuse with.
+  and `CAT-3` A3, and sets the move reasons `MOT-1` will excuse with. Chunk 0's plan:
+  [docs/plans/beta1-g1-chunk-0-contract.md](./plans/beta1-g1-chunk-0-contract.md).
 
 <a id="invite-1"></a>
 
