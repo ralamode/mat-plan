@@ -32,7 +32,37 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Context:** found by the bundle-drift attribution in
   [the zod-free client plan](./plans/td-bundle-zod-free-client.md).
 
-### No focus indicator under forced colours, app-wide (added 2026-11-30, the day-section bands plan's UX lens)
+### The "current" marker disappears under forced colours (added 2026-12-01, from the forced-colours focus review)
+
+- **What & why it's debt:** forced colours repaint fills to `Canvas` and every border to one colour.
+  - **The athlete switcher's current pill** (`components/day/athlete-switcher.tsx`): `bg-primary
+border-primary`, and every pill is `font-medium`, so the current athlete cannot be told apart.
+  - **The week strip's viewed day** (`app/p/[profileId]/day-nav.tsx`): only `font-medium` is left.
+  - **The nav rail's current row** (`components/layout/nav-rail.tsx`): its `border-foreground` looks
+    like every other border; only `font-medium` is left.
+- **Impact:** low. Forced colours exist only on Windows (a laptop or tablet), and the page's `<h1>`
+  and date line still name the athlete and the day.
+- **Proposed fix:** `forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]` on the three
+  current markers. It stays distinct from the `Highlight` focus outline by that outline's 2px gap.
+- **Severity:** low.
+
+### Profile tiles have no edge under forced colours (added 2026-12-01, from the forced-colours focus review)
+
+- **What & why it's debt:** `components/profiles/profile-tile.tsx` draws the tile's boundary with
+  `ring-1`, a box-shadow, which forced colours drop, so on `/p` each tile is bare text.
+- **Impact:** low; the tiles still read as a list of names and links.
+- **Proposed fix:** `forced-colors:border` on the tile.
+- **Severity:** low.
+
+### No focus indicator under forced colours, app-wide (added 2026-11-30, the day-section bands plan's UX lens) — ✅ CLOSED 2026-12-01
+
+> **Closed (lane S).** Measured first: under `forcedColors: 'active'`, 153 of 236 focus stops on
+> `/p`, the day page, `/programs` and `/settings` (390 and 1280px) had no outline. One unlayered rule
+> in `globals.css` now gives every `:focus-visible` a 3px `Highlight` outline under forced colours,
+> offset by `--forced-focus-offset` (rows that clip it set `-3px`). `e2e/forced-colors-focus.spec.ts`
+> pins both halves: an outline under forced colours, and none outside them. The per-class fix
+> proposed below was superseded: `focus-visible:ring-*` is hand-typed at 23 sites. The text below is
+> the original record.
 
 - **What & why it's debt:** the app draws focus as a box-shadow ring on an `outline-none` element:
   `FOCUS_TARGET_CLASS` (`focus-visible:ring-3`, `lib/constants.ts`), used for the focus targets of

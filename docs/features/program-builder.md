@@ -446,6 +446,11 @@ flowchart LR
 
 ## Traps
 
+- ⚠️ **Under forced colours, focus is `globals.css`'s, not this component's.** One unlayered rule
+  gives every `:focus-visible` a 3px `Highlight` outline there (forced colours drop the `ring-*`
+  shadows), and no utility can override it. A row whose container clips an outside outline sets
+  `[--forced-focus-offset:-3px]`, as the workout list's Copy (and `NAV_ROW_CLASS`) does; a `forced-colors:` focus class does nothing
+  (`docs/design.md`, the forced-colours focus rule).
 - **`newItemAction` answers `owner`, `unitDefault` and `isBodyweight` too** (CAT-3 PR 2, Q6), copied
   field by field from the writer; `actions.test.ts` gives the existed case different values from
   the new one, so an action that wrote any of the three itself fails.

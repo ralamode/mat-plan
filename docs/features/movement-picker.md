@@ -361,6 +361,11 @@ path and **creating** the deliberate one.
 
 ## Traps
 
+- ⚠️ **Under forced colours, focus is `globals.css`'s, not this component's.** One unlayered rule
+  gives every `:focus-visible` a 3px `Highlight` outline there (forced colours drop the `ring-*`
+  shadows), and no utility can override it. A row whose container clips an outside outline sets
+  `[--forced-focus-offset:-3px]`, as the group toggle does; a `forced-colors:` focus class does nothing
+  (`docs/design.md`, the forced-colours focus rule).
 - ⚠️ **The sheet's scroll lock needs `StyleNonce` in the root layout.** `RemoveScroll` locks the
   page by injecting a `<style>`, which the production CSP blocks unless it carries the request's nonce;
   `components/layout/style-nonce.tsx`, rendered in `app/layout.tsx`, supplies it. Without it the

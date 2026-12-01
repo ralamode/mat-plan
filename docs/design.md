@@ -99,6 +99,12 @@ in both themes:
   in dark. `ring` now clears 3:1 on the tint too (4.27 light, 5.16 dark), but the ✓ keeps
   `foreground` because the ring sits offset over a `done` fill, where `foreground` is the stronger
   edge.
+- **Under forced colours, focus belongs to one rule in `globals.css`**, not to any component: every
+  `:focus-visible` gets a 3px `Highlight` outline, because forced colours drop the box-shadow rings
+  the app draws focus with. The rule is unlayered, so **no utility can override it**: a
+  `forced-colors:` focus class silently does nothing. The only lever is `--forced-focus-offset`
+  (default 2px, not inherited): a row whose outline would be clipped by its container sets it to
+  `-3px` (`NAV_ROW_CLASS`, the workout list's Copy, the picker's group toggles).
 
 The prototype's light fill was 3.7:1 under white, so the app's is darker. A reskin (UI-3) re-measures
 these pairs, since the candidate sets don't declare them.
