@@ -1656,7 +1656,9 @@ does not prove that the person asking for an irreversible deletion is entitled t
 nothing in the app records who requested what. Confirm the request through **the verified channel**: the address in [notice.md](./privacy/notice.md) →
 "Asking for anything", or the email the maintainer sent the consent form from, the same thread
 — or against a word agreed at invite time. Not a reply to Clerk's automated invitation: those are
-not known to reach anyone _(maintainer, 2026-12-01)_. **Never act on whatever
+not known to reach anyone _(maintainer, 2026-12-01)_. Writing to the notice's address is how a
+request arrives, not proof of who sent it: match the sender against the address the consent form
+was exchanged with, and confirm on that thread. **Never act on whatever
 address the request arrived from**: that is how one adult gets another family's data destroyed, and
 how a training log disappears from a dispute it was evidence in.
 
@@ -2115,11 +2117,15 @@ what pre-flight (e)–(g) catches, since SET NULL would rewrite it silently — 
 Before step 6, because the waitlist entry and a pending invitation are keyed by email, which the
 database no longer holds: find them from the Clerk users recorded at step 0b. Then, on the apply day:
 
-- delete the household's signed consent form from Google Drive, then empty it from Drive's trash;
+- permanently delete the household's signed consent form **by its file**: from Drive, then that
+  same file from Drive's trash (never empty the whole trash);
 - remove any Clerk waitlist entry for those adults (Clerk dashboard → Waitlist);
 - revoke any pending Clerk invitation for them (Clerk dashboard → Users → Invitations).
 
-Record each as a date in the ledger, never the address.
+**Read each back** (the file absent from Drive and its trash, the entry absent, the invitation no
+longer usable) and record each as a date in the ledger, never the address. A step that fails is
+recorded as pending and retried without re-running step 4. **Step 6 waits until all of 5b reads
+back,** because 5b finds its targets through the Clerk users step 6 deletes.
 
 **6. Delete the Clerk users.** Clerk dashboard → each user id recorded at step 0b → Delete user. The
 database delete does not touch Clerk. Sign-in has been on since `AUTH-1` 1c-3b and the shared gate
@@ -2828,16 +2834,20 @@ what changed, so point them at the control before reaching for the database:
 **When the app cannot fix it**, it is a correction, never a hand-typed `UPDATE`:
 
 1. **Verify the request on the verified channel**, as for every change to a household's data
-   ([Delete a household](#delete-a-household-and-everyone-in-it-priv-1), Precondition 1).
-2. **Ask for the athlete, the day and the right value.** Never ask for a screenshot of another
-   athlete's page.
+   ([Delete a household](#delete-a-household-and-everyone-in-it-priv-1), Precondition 1), and
+   that the requester may ask: an owner of the household, or an adult athlete about their own
+   rows.
+2. **Ask for only what finds the row:** the athlete, the day and the right value. Never ask for a
+   screenshot.
 3. **Follow [Correct wrong data in prod](#correct-wrong-data-in-prod-dbcorrect):** an existing
    correction if one fits, else a new guarded one, dry run first. A household name typed wrong needs
    a rename correction, which does not exist yet: write it when first needed, with the
    `data-correction` skill.
 4. **File the cause.** If the app should have let them fix it, that is a backlog row: the correction
-   treats the data, and the bug gets its own PR.
-5. **Tell them on the same channel** that it is fixed, and what the page now shows.
+   treats the data, and the bug gets its own PR. The row describes the defect only: no household,
+   name, value or quote from the request.
+5. **Tell them on the same channel** that the correction is done, and ask them to check the page in
+   the app. No child's name, logged value, screenshot or database output in the message.
 
 **Never** edit through the Neon console, and never match a row by a person's name: names are not
 unique across households.
@@ -2869,10 +2879,13 @@ how a stranger joins a family's household. Work through the causes in order:
    channel.
 5. **A removed member.** Not re-added from here. The household's owner asks on the verified
    channel, and it is handled as step 4.
-6. **Lost access to the Google account itself.** Clerk cannot recover a Google account. A new
-   address is a new adult: admit it (step 2), then bind it (step 4) once the owner confirms. Removing
-   the old login's membership needs a correction that does not exist yet; until then the old
-   membership stays, and the ledger records it.
+6. **Lost access to the Google account itself.** Clerk cannot recover a Google account, and lost
+   access does not prove nobody else holds it. So the old login loses access first: the owner
+   confirms which membership was theirs (`household_members`, by its Clerk user id, never by
+   name), and that Clerk user is deleted in the dashboard, which ends its sessions. Then the new
+   address is a new adult: admit it (step 2), bind it (step 4). The old membership row stays until a
+   correction to remove one exists, but it no longer leads to a working login; the ledger records
+   it.
 
 **Where to look.** The Sentry tag `scope_outcome: no_membership` counts signed-in adults with no
 membership; [A cross-household scope miss](#a-cross-household-scope-miss-the-ten-1-alert) → Triage
@@ -2891,64 +2904,102 @@ for the whole family or for one child. The signed form ([spec](./specs/beta-1-g1
 D18) is what they withdraw. **There is one form per household, covering every child** _(maintainer,
 2026-12-01)_.
 
-**This section chooses; it erases nothing itself.** The database steps, the form, the waitlist and
-the Clerk accounts are in [Delete a household](#delete-a-household-and-everyone-in-it-priv-1) and
-[Erase one athlete](#erase-one-athlete-fam-1-step-5). This section picks which one runs, and covers
-only what those two do not reach.
+**This section chooses and orders; the erasing is done by** [Delete a household](#delete-a-household-and-everyone-in-it-priv-1)
+and [Erase one athlete](#erase-one-athlete-fam-1-step-5). This section picks which one runs, runs it
+up to its verification step, then finishes the stores those two do not reach, and closes out once.
+
+⛔ **Before first use:** the notice and inventory must describe the stores this section touches (the
+signed form in Drive, the maintainer's mailbox, the waitlist rule). Until they do, a withdrawal is
+still honoured, but tell the maintainer first.
 
 ### ⛔ Preconditions
 
-1. **Verify the requester** exactly as Delete a household → Precondition 1: on the verified channel (the notice's
-   address, or the email the consent form was sent from). Its scheduled date, 7-day pause, re-confirmation and held restore branch
-   all apply. A withdrawal does not shorten them.
-2. **The requester is an owner of that household.** Any owner may withdraw for a child _(maintainer,
-   2026-12-01)_. Anyone else: stop, and take it to the maintainer.
-3. **`OPS-3`'s single-household restore has been rehearsed.** Precondition 1 above makes it a
-   precondition of the first outside family's deletion. If it has not run, tell the family the new
-   date, and tell the maintainer.
+1. **Verify the requester** exactly as Delete a household → Precondition 1, on the verified channel.
+   Its scheduled date, 7-day pause, re-confirmation and held restore branch all apply; a withdrawal
+   does not shorten them.
+2. **For a household that exists, the requester is one of its owners.** Any owner may withdraw for a
+   child _(maintainer, 2026-12-01)_. Anyone else: stop, and take it to the maintainer.
+3. **`OPS-3`'s single-household restore has been rehearsed.** Delete a household's Precondition 1
+   makes it a precondition of the first outside family's deletion. If it has not run, tell the
+   family the new date, and tell the maintainer.
 4. **Settle the scope on the verified channel; never infer it.**
 
-   | What the owner asks                                   | Runs                                                                                                                                     |
-   | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-   | Everyone out                                          | Delete a household, whole. Its step 5b deletes the form on the apply day                                                                 |
-   | One child (or each child, named); the household stays | Erase one athlete, once per child. The form is **re-signed without them**, and the old form is deleted on the day the erasure is applied |
-   | A form was signed, but no household was ever set up   | Only step 3 below and the form's deletion. Nothing in the database; no pause; no ledger entry                                            |
+   | What is asked                                         | Runs                                                    |
+   | ----------------------------------------------------- | ------------------------------------------------------- |
+   | Everyone out                                          | Delete a household, then the steps below                |
+   | One child (or each child, named); the household stays | Erase one athlete, once per child, then the steps below |
+   | A form was signed, but no household was ever set up   | [Before setup](#before-setup-no-household-yet) only     |
 
-### Steps
+### Steps (a household exists)
 
-1. **Record the request** in the deletion ledger, as step 0 of the runbook the scope chose.
-2. **Send the first message** (below) the same day, on the verified channel.
-3. **Stop new intake now, with no pause.** Issue no new admission for this family. 🚧 _Removing an
-   unused admission and a pending Clerk invitation is owed by the admit correction's PR (chunk 2w),
-   which fills this step in and walks it._ Until it exists: Clerk dashboard → Users → Invitations →
-   revoke. This destroys nothing the family wrote and can be issued again, which is why it does not
-   wait.
-4. **Run the chosen runbook, whole.** For a household, that includes step 0b (record the Clerk user
-   ids), step 5b (the form, the waitlist and any invitation, found from those users) and step 6
-   (delete the Clerk users).
-5. **One child only:** ask for the re-signed form before the apply date, and delete the old one on
-   the apply day (Drive, then Drive's trash). If the new form has not come back, the erasure still
-   runs; logging for the remaining children waits for it.
-6. **Close out** as the chosen runbook's last step does, and send the last message.
+1. **Record the request** in the deletion ledger, as step 0 of the runbook the scope chose. One
+   ledger entry, one lifecycle: this section's close-out is that entry's close-out.
+2. **Send the first message** (below) the same day. For one child, it asks for the form re-signed
+   without them, so it can come back during the pause.
+3. **Pause new intake, without destroying anything.** Issue no new admission for this household
+   while the request is open. Nothing is revoked or deleted yet: the family can cancel during the
+   pause, and nothing they have changes before the apply day.
+4. **On the apply day, run the chosen runbook up to and including its verification step** (Delete a
+   household step 5, or Erase one athlete's). Do not run its close-out: step 8 here is the close-out.
+   For a household, that includes steps 0b, 5b (the form, the waitlist, any invitation, each read
+   back) and 6 (delete the Clerk users, only after 5b is read back).
+5. **One child only, on the apply day:** permanently delete the **old form file** (by its file, in
+   Drive, then that same file in Drive's trash; never empty the whole trash). If the re-signed form
+   has not come back, the erasure still runs.
+   ⚠️ _The household is then asked not to log for the remaining children until it returns. The app
+   does not enforce this: nothing in it reads the off-app form._ That gap is the maintainer's
+   question (see #885's log); until it is answered, tell the maintainer the same day.
+6. **The mailbox, on the apply day.** Delete, from the maintainer's mailbox (received, sent and
+   trash), every copy of the withdrawn form and any attachment that carries it, and any message that
+   names a withdrawn child or carries their logged values (feedback, an emailed export). For one
+   child, keep what the remaining household still needs. Keep the withdrawal thread itself only until
+   close-out.
+7. **Read back** every store outside the database before closing: the form absent from Drive and
+   its trash; the waitlist entry absent; the invitation no longer usable; for a household, the Clerk
+   users gone. A store that failed is recorded as pending in the ledger and retried, without
+   re-running the database erasure. The family is not told it is done until every applicable store
+   reads back.
+8. **Close out:** record completion in the ledger, delete the held restore branch once its window
+   has passed (the chosen runbook's rule), delete the withdrawal thread, and send the last message.
+
+### Before setup (no household yet)
+
+The form was signed and returned, but no household was ever made. No pause and no ledger entry:
+there is nothing in the database to restore.
+
+1. **Verify** that the request comes from the adult who signed the form, on the email thread the
+   form was sent on. There is no owner yet, so Precondition 2 does not apply.
+2. **Remove what that adult left:**
+   - the form, by its file, from Drive and that same file in Drive's trash;
+   - 🚧 the unused admission and any pending Clerk invitation for their address, _owed by the admit
+     correction's PR (chunk 2w)_; until it exists, Clerk dashboard → Users → Invitations → revoke;
+   - their waitlist entry, if any;
+   - a Clerk account for their address, if one exists: check that it holds no membership
+     (`household_members`, by its Clerk user id), and only then delete it in the Clerk dashboard;
+   - the mailbox copies, as step 6 above.
+3. **Read back** each, as step 7 above, then tell them it is done.
 
 ### Every store, and which step reaches it
 
 A checklist, not a second "what remains" list: that list is [notice.md](./privacy/notice.md) →
 "Deleting your data". Each row cites the inventory, which owns retention.
 
-| Store                                                                    | Reached by                                                                                                                       |
-| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| The database, hidden rows included (inventory §1a, §5)                   | Step 4: Delete a household step 4, or Erase one athlete                                                                          |
-| A used admission (spec K13)                                              | Step 4, once migration (d) puts admissions in the erasure graph and migration (c) adds its row here                              |
-| An unused admission and a pending Clerk invitation                       | Step 3                                                                                                                           |
-| The signed form, in Google Drive, and Drive's trash                      | Delete a household step 5b, or step 5 here                                                                                       |
-| Clerk users, sessions and sign-in logs                                   | Delete a household steps 0b and 6. Not for one child: no account is deleted                                                      |
-| A Clerk waitlist entry                                                   | Delete a household step 5b                                                                                                       |
-| Neon point-in-time history and the held restore branch                   | Expire on their own windows (inventory §8); the branch is deleted at close-out                                                   |
-| The deletion ledger entry                                                | Created here; deleted on the ledger's own rule                                                                                   |
-| Sentry, Vercel logs, Upstash keys                                        | Expire on their own windows (inventory §7, §8). Sentry is not "no id": a scope-miss event carries a refused resource's public id |
-| The maintainer's mailbox (the invitation thread, feedback, this request) | Not yet inventoried; its line rides with migration (d)                                                                           |
-| Exports the family downloaded, and their browsers                        | Theirs (inventory §8)                                                                                                            |
+| Store                                                           | Whole household                                                                                                        | One child                                                                                                   |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| The database, hidden rows included (inventory §1a, §5)          | Delete a household, step 4                                                                                             | Erase one athlete; its report and confirmations still apply to household-owned programs and typed movements |
+| A used admission (spec K13)                                     | Step 4, once migration (d) adds admissions to the erasure graph                                                        | Stays: it belongs to the household                                                                          |
+| An unused admission and a pending Clerk invitation              | Delete a household step 5b                                                                                             | Not touched                                                                                                 |
+| The signed form, in Drive and Drive's trash                     | Delete a household step 5b                                                                                             | Step 5: the old form; the re-signed one stays                                                               |
+| Clerk accounts and their sessions                               | Delete a household steps 0b and 6 (deleting a user ends its sessions)                                                  | Not touched                                                                                                 |
+| Clerk's own sign-in logs                                        | Not reached: Clerk's retention after a user is deleted is a console read still owed (inventory §8)                     | Not touched                                                                                                 |
+| A Clerk waitlist entry                                          | Delete a household step 5b                                                                                             | Not touched                                                                                                 |
+| The maintainer's mailbox                                        | Step 6                                                                                                                 | Step 6, for that child                                                                                      |
+| Neon point-in-time history and the held restore branch          | Their own windows (inventory §8); the branch at close-out                                                              | The same                                                                                                    |
+| The deletion ledger entry                                       | Created here; deleted on the ledger's own rule                                                                         | The same                                                                                                    |
+| Sentry, Vercel logs                                             | Their own windows (inventory §7, §8). Sentry is not "no id": a scope-miss event carries a refused resource's public id | The same                                                                                                    |
+| Upstash keys                                                    | The app's keys expire in minutes; Upstash's own retention is a console read still owed (inventory §8)                  | The same                                                                                                    |
+| A Clerk user id in the scope-capture set (`reportedUnresolved`) | Held in the server process's memory until it restarts (inventory §8)                                                   | The same                                                                                                    |
+| Exports the family downloaded, and their browsers               | Theirs (inventory §8)                                                                                                  | The same                                                                                                    |
 
 ### What the family is told
 
@@ -2957,20 +3008,21 @@ On the verified channel, with no child's name and no logged value in any message
 1. **On verifying:** the request is received, and the scope question.
 2. **Once the scope is confirmed:** what will be erased; the date, 7 days out; that replying cancels
    it; that nothing changes until then; the export offer (Delete a household step 1); for one child,
-   that a re-signed form is needed; and that the form is deleted the same day.
+   the request for the re-signed form, and that logging for the others should wait until it is back.
 3. **Immediately before the apply:** the re-confirmation Precondition 1 requires. No answer is not a
    yes: wait.
-4. **After the apply:** it is done; the date the held restore copy will be deleted; and notice.md →
-   "Deleting your data" for what remains.
+4. **After every store reads back:** it is done; the date the held restore copy will be deleted; and
+   notice.md → "Deleting your data" for what remains.
 
 ### What is proven, and what is not
 
 - The database erasure is proven only as far as each erasure runbook says of itself.
-- Nothing proves the steps outside the database: the form, the waitlist and the invitation are
-  dashboard acts with no readback, and the ledger dates are their only record.
+- The stores outside the database are dashboard acts; step 7's readback is their only evidence, and
+  the ledger records it.
 - Admissions are the spec's, not yet the code's. Neither the table nor the admit correction exists.
-- This section was walked as a dry run of Delete a household on a non-seed preview household, up to
-  Precondition 2, which `PRIV-3` 2b rewrites; the full walk is recorded after 2b lands.
+- This section was walked as a read-only dry run of Delete a household's step 3 on a non-seed
+  preview household; Precondition 2 of that runbook is rewritten by `PRIV-3` 2b, and the full walk is
+  recorded after 2b lands.
 
 ## A library movement is withdrawn (BETA1-G1 O5)
 
@@ -3000,9 +3052,13 @@ every 30 days otherwise. It is stated in inventory §8 and the notice with migra
 
 1. **When you invite someone from the waitlist,** remove their entry the same day: Clerk dashboard →
    the production instance → Waitlist → the entry → remove.
-2. **Every 30 days,** remove every entry older than 30 days the same way, and note the date (no
-   addresses) in the ops notes.
-3. **On request,** remove an entry at once, as `notice.md` promises.
+2. **Every 30 days,** remove **every** remaining entry the same way, and note the date (no
+   addresses) in the ops notes. So no entry outlives one 30-day cycle.
+3. **On request,** remove an entry at once, as `notice.md` promises, once the request is confirmed
+   from the address on the entry. Never say whether some other address is on the waitlist.
+
+⛔ **Before first use,** the notice and inventory §8 state this rule (with migration (d)); until
+then the notice's "ask and you will be told" stays true.
 
 ---
 
