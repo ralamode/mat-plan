@@ -635,15 +635,15 @@ gantt
 
   section Planning
   Alignment pass, Delta 2, chunk 0 plan (PRs 859, 860)  :done,   plan0, 2026-11-30, 2d
-  refine-idea - G2's open questions                    :active, ri,    2026-12-01, 2d
+  refine-idea - G2's open questions                    :done,   ri,    2026-12-01, 1d
   Vertical slicing (Fable drafts, ChatGPT reviews)     :done,   slice, 2026-12-01, 4d
   Schedule chart, performance ledger                   :done,   gl,    2026-12-01, 4d
   Lanes refreshed, models set                          :        lanes, after slice, 1d
 
   section Chunk 0 - the contract (11 PRs)
-  PR 1 0a-i origins and the day shape                  :active, c01, 2026-12-01, 1d
+  PR 1 0a-i origins and the day shape                  :done,   c01, 2026-12-01, 1d
   PR 4 0b-i ADR amendments (docs)                      :done,   c04, 2026-12-01, 1d
-  PR 6 0c-i real-runner spike                          :active, c06, 2026-12-01, 2d
+  PR 6 0c-i real-runner spike                          :        c06, 2026-12-02, 2d
   PR 2 0a-ii inputs, refusals, read-shape proof        :        c02, after c01, 1d
   PR 3 0a-iii setup shapes and constants               :        c03, after c02, 1d
   PR 5 0b-ii move and Change days shapes               :        c05, after c02 c04, 1d
