@@ -39,6 +39,8 @@ lane-o-onboarding-and-ops:
   - apps/web/app/sign-in/
   - apps/web/components/onboarding/
   - apps/web/app/settings/
+  - apps/web/e2e/onboarding.a11y.spec.ts
+  - apps/web/e2e/onboarding.spec.ts
 ---
 
 # Beta 1, gate 1 — the first invited family
@@ -242,6 +244,11 @@ spec has them. It found lane L's list three files short, and the lanes' e2e file
 "§ Delta 3" is this block. _Proposed in the slicing's PR and not yet signed off; the maintainer's
 merge of that PR is its sign-off. It was read with the slicing by one architecture lens and one
 external reviewer, not by a panel._
+
+_Added 2026-12-01:_ `lane-o-onboarding-and-ops` gains `apps/web/e2e/onboarding.spec.ts` and
+`apps/web/e2e/onboarding.a11y.spec.ts`, lane O's e2e over the live setup screen (its plan's O-7, found by an
+overflow review of that plan). The seam that gives its signed-in session an admission stays the
+contract owner's.
 
 **What changed: six paths in the frontmatter, and nothing else.** #855 merged after this spec was
 written, and it split the day nav. `day-nav.tsx`, which is lane L's, now imports `day-nav-live.tsx`
