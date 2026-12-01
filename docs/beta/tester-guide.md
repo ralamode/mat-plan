@@ -1,0 +1,55 @@
+# mat-plan — a guide for invited families
+
+Thank you for trying mat-plan. This page says what it is, how to get started, and how to reach the
+person who runs it. It is short on purpose; the [privacy notice](../privacy/notice.md) is the full
+account of what is kept and who sees it.
+
+## What it is for
+
+mat-plan keeps your family's training in one place: the program each athlete is on, what they did
+each day, and their weigh-ins. Each athlete logs their own day, usually on a phone at the gym.
+
+## Before you start
+
+- **The consent form comes back first.** The maintainer sends you a form to sign. One form covers
+  the whole household. No child is added until it is back.
+- **Your age, or your child's, is never asked.**
+
+## Signing in
+
+Sign in with the **Google account your invitation was sent to**. If you sign in with another
+account, you will see "No household for this account": sign out, and sign in with the invited one.
+
+## Setting up
+
+The first time you sign in, the app shows a short privacy summary and asks for a household name.
+"Home" is filled in; you can keep it. Then you add your first athlete: a child, or yourself.
+
+## What is kept, and who sees it
+
+- What you enter: names, Child or Adult, programs, what was logged, weigh-ins, and the reasons given
+  for moving a workout.
+- Clerk, which runs sign-in, keeps the email you sign in with.
+- Anyone using a phone signed in to your household, children included, can see every athlete's
+  history, each other's weigh-ins too.
+- The person who runs mat-plan can also see everything in the database.
+
+The [privacy notice](../privacy/notice.md) has the rest: who else data passes through, how long it is
+kept, and how to get it out.
+
+## Logging a day
+
+Open the athlete, tick each item as it is done, and type the numbers. A wrong tick can be un-ticked,
+a wrong number changed, and a day logged by mistake cleared and restored.
+
+## Something looks wrong, or you have feedback
+
+**Write to the address in the privacy notice, under "Asking for anything".** That reaches the
+maintainer. Please do not reply to the automated invitation email: replies to it are not known to
+reach anyone. Please do not post about your family in the project's public issues.
+
+## Leaving, or taking a child out
+
+Write to the same address. You can take the whole household out, or one child. Nothing is removed
+for 7 days, and you can cancel in that time; you can take a full copy of your data first. If one
+child leaves and the others stay, the consent form is signed again without them.
