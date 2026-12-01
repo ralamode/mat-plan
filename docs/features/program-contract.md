@@ -74,9 +74,11 @@ flowchart LR
 | `packages/shared/src/program/pieces.ts`           | `RowValues`, `Superset`, the bounded texts, `TRACKING_TYPE_FIELDS` (which fields each tracking type has).                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `packages/shared/src/program/program-shapes.ts`   | The builder's shapes and action inputs: `WorkoutDraft`, `WeekDraft`, `ProgramList`, `ProgramView`, the dialog drafts.                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `packages/shared/src/program/day-shapes.ts`       | `DayPlan`, the row writes, `RowResult` and its refusals.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `packages/shared/src/program/tolerant.ts`         | `tolerantDayPlanSchema`, what a reader of another build's day parses with (invariant 36). Its own subpath, `/program/tolerant`, never the root barrel.                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `packages/shared/src/program/value-origins.ts`    | Beta 1's value origins (K4): `VALUE_ORIGINS` (stored), `READ_VALUE_ORIGINS` (plus `unknown`), `valueOriginsSchema` and `originOf` (invariant 34).                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `packages/shared/src/program/actions.ts`          | `ProgramActions` and `DayActions`: the only way a screen writes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `packages/shared/src/program/prescribed-text.ts`  | One renderer of a prescription as text, for all seven types. Its own subpath, not the root barrel.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `packages/shared/src/program/fixtures/`           | The named fixtures (`@mat-plan/shared/program/fixtures`): the prototype's data, transcribed in `world.ts`.                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `packages/shared/src/program/fixtures/`           | The named fixtures (`@mat-plan/shared/program/fixtures`): the prototype's data, transcribed in `world.ts`. `later-build.ts` holds a day as a later build serves it, and as this build reads it (invariant 36).                                                                                                                                                                                                                                                                                                                                                      |
 | `packages/shared/src/program/owed.test.ts`        | The `it.todo` tests still owed by lane A and the contract owner. Each lane with a guide keeps its own list in its own directory (invariant 9). Lane A has no remaining line: 4a-i and 4b proved the constants' columns in `verify/schema.ts` (a legacy prescription's `target_reps` and `sets` stay unbounded on purpose, as the file says; `program_blocks.name` is bounded on every row (0029, validated by 0031)); step 3 wrote its three (in `units.test.ts` and `verify/schema.ts`), and adjusted `shapes.test.ts`' unit pins for `mi` and `(primary, count)`. |
 | `apps/web/app/design/program/fakes.ts`            | `createFakeProgramActions`, `createFakeDayActions`: the prototype's rules over one fixture, with a `failNext()` switch. The program fake's clock is `ProgramView.today`.                                                                                                                                                                                                                                                                                                                                                                                            |
 | `apps/web/app/design/program/picker-options.ts`   | The `picker-options` fixture: the test library as library rows (`catalogOptionOf` over `CATALOG_FIXTURE`) and the prototype's items as the household's own, one row a name (a name in both is the library's row under the item's id; the two always log alike, and the module throws if a pair differs); and `previewHowTo(publicId)`, the preview's "How to" read. Here because its shape is the web's `MovementOptionDTO`.                                                                                                                                        |
@@ -605,6 +607,33 @@ another slot, or a second one in the same slot, is the writer's to refuse.
     - `today-three-programs-one-ending` holds the dialog's state: `today-two-programs` with a
       third program, second in the athlete's own order, whose last day is today. Two programs
       move and one stays below them. Each of the three has a workout that day.
+34. 🔴 **An origin is never taken from a write** (Beta 1 spec K4;
+    [chunk 0 plan](../plans/beta1-g1-chunk-0-contract.md), PR 1). The server derives each origin.
+    No write schema names one, so zod drops an origin a client sends, at any depth
+    (`value-origins.test.ts` pins it for `rowWriteSchema` and `rowAmendSchema`, with a loose-object
+    control at each depth). That is why a logged row's `origins` sit **beside** its `values`, never
+    inside them: `rowValuesSchema` is also the write input. `VALUE_ORIGINS` is what a writer may
+    store; `READ_VALUE_ORIGINS` adds `unknown`, which is a NULL column and is never stored. Absence
+    at any level reads `unknown`, through `originOf` and nowhere else. `noCopy` is `true` or
+    absent, never `false`. A row is `logged` or `unticked`, never both.
+35. 🔴 **`dayPlanSchema` is strict, and producers are proved against it** (the resolver's proof,
+    the fakes). "Strict" is about members: an origin or a slot outside its list fails the parse. It
+    is not a `z.strictObject`, so a key the schema does not name is still dropped, as everywhere in
+    the contract.
+36. **A consumer of another build's day parses it with `tolerantDayPlanSchema`**, never with the
+    strict one. It is the `@mat-plan/shared/program/tolerant` subpath, not the root barrel (see
+    Traps). It repairs a normalised copy (an unknown slot's quantity left out of its list, an
+    unknown origin in an `origins` block read as `unknown`; the input is never mutated) and parses
+    that copy with
+    `dayPlanSchema`, so there is one set of member rules. `LATER_BUILD_DAY_WIRE` and
+    `laterBuildDayAsRead` (`fixtures/later-build.ts`) hold it, the second written out by hand. They
+    never join `DAY_PLAN_FIXTURES`: no producer of this build makes them. ⚠️ **A key can be text
+    a person typed** (`restAfter` is keyed by a superset's group), so the repair rewrites `origin`
+    only beneath an `origins` key: `{ origin: 'Rest 90 s' }` is a rest, and reads as one.
+37. 🔴 **No writer may read absence as removal.** A tolerant reader can be missing a value the
+    server holds, so a write that sends back what it read must never be taken to delete what it
+    left out. Every G1 write names what it changes (a ✓, an amend, an un-tick); a later write that
+    sends a whole row owes this rule a check.
 
 ## Traps
 
@@ -613,6 +642,12 @@ another slot, or a second one in the same slot, is the writer's to refuse.
   components import the barrel. That is a rule about the barrel: `prescribed-text.ts` is pure, so a
   client component may import its subpath directly for a whole prescription's line. For one
   quantity, `quantityText` is in the barrel.
+- **A schema in the root barrel is client JavaScript on every route that imports the barrel.** A
+  zod schema is built at module scope, so it is not tree-shaken. A schema only a server, a test or
+  another transport reads goes on a subpath from the start, as `tolerantDayPlanSchema` does
+  (`/program/tolerant`). In the barrel it cost the day page about 600 B (Beta 1 chunk 0, PR 1;
+  CI runs 46570495340 and 46575326291). The import pins hold it off the barrel and out of
+  `apps/web` and `packages/db` (`program-imports.test.ts`).
 - **`packages/shared` has no typecheck project of its own** ([AGENTS.md](../../AGENTS.md) → "Local
   hooks vs CI merge-gates"). Its files are checked through what `apps/web` and `packages/db` import.
 - **The fixtures are deep-frozen.** Clone one before changing it (`structuredClone`); the fakes do.

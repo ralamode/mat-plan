@@ -25,6 +25,7 @@ import {
   workoutNameSchema,
 } from './pieces';
 import { programRefSchema } from './program-shapes';
+import { valueOriginsSchema } from './value-origins';
 
 /**
  * The day page's shapes (FAM-1 plan §4): the day's workouts as the page shows them, and the row
@@ -53,34 +54,54 @@ export const onProgramSchema = z.enum(ON_PROGRAM_STATES);
 export const ON_PROGRAM = keyBySelf(ON_PROGRAM_STATES);
 
 /** One row of an item: a set, or the single row of a Check, Count or Duration. */
-const dayRowSchema = z.object({
-  set: setNumberSchema,
-  /**
-   * PREVIOUS: what this athlete last logged for **the same item and the same set number**, on the
-   * most recent day before this one that has such a row. It is the item's history, whichever
-   * workout or program logged it, and it counts only rows logged in a program (rows with a
-   * prescription), never old strength entries.
-   *
-   * **Tie-break:** when that day holds two such rows (one item in two workouts), the row logged
-   * first (the earlier `created_at`, then the lower id).
-   *
-   * **"The same item" is the movement** (`itemPublicId`), not the prescription. So when one
-   * workout holds a movement twice, both items show the same PREVIOUS for a set number. A known
-   * limit: the fixtures key an item by its movement and cannot hold that case.
-   *
-   * `null` when there is none; always `null` on a day that is not writable (the page shows no
-   * "last time" there); and always `null` on a row whose prescription was removed.
-   */
-  previous: rowValuesSchema.nullable(),
-  /** `prescribedText` here is what the row was logged against, frozen (plan D7). */
-  logged: z
-    .object({
-      entryPublicId: lowerCaseUuidSchema,
-      values: rowValuesSchema,
-      prescribedText: prescribedTextSchema,
-    })
-    .nullable(),
-});
+const dayRowSchema = z
+  .object({
+    set: setNumberSchema,
+    /**
+     * PREVIOUS: what this athlete last logged for **the same item and the same set number**, on the
+     * most recent day before this one that has such a row. It is the item's history, whichever
+     * workout or program logged it, and it counts only rows logged in a program (rows with a
+     * prescription), never old strength entries.
+     *
+     * **Tie-break:** when that day holds two such rows (one item in two workouts), the row logged
+     * first (the earlier `created_at`, then the lower id).
+     *
+     * **"The same item" is the movement** (`itemPublicId`), not the prescription. So when one
+     * workout holds a movement twice, both items show the same PREVIOUS for a set number. A known
+     * limit: the fixtures key an item by its movement and cannot hold that case.
+     *
+     * `null` when there is none; always `null` on a day that is not writable (the page shows no
+     * "last time" there); and always `null` on a row whose prescription was removed.
+     */
+    previous: rowValuesSchema.nullable(),
+    /** `prescribedText` here is what the row was logged against, frozen (plan D7). */
+    logged: z
+      .object({
+        entryPublicId: lowerCaseUuidSchema,
+        values: rowValuesSchema,
+        prescribedText: prescribedTextSchema,
+        /**
+         * How each number in `values` was derived (Beta 1 spec K4, K5). **Beside `values`, never
+         * inside it**: `rowValuesSchema` is also the write input, and an origin is never taken from a
+         * write. Absent: nothing stored for this row, or not produced yet. Read it with `originOf`,
+         * which reads absence at any level as `unknown`.
+         */
+        origins: valueOriginsSchema.optional(),
+      })
+      .nullable(),
+    /**
+     * A set that was un-ticked, with what it held (Beta 1 spec K5, L5): only where `logged` is null,
+     * on a writable day. It carries no entry id and no re-tick handle: a ✓ after a reload is a new ✓,
+     * which revives the entry (`rowWriteSchema`). Absent on every other row.
+     */
+    unticked: z
+      .object({ values: rowValuesSchema, origins: valueOriginsSchema.optional() })
+      .optional(),
+  })
+  .refine((row) => row.logged === null || row.unticked === undefined, {
+    message: 'A logged row carries no `unticked`.',
+    path: ['unticked'],
+  });
 
 const dayItemSchema = z.object({
   /** `null`: a logged row whose prescription has since been removed. Such an item has no `notes`. */

@@ -12,6 +12,7 @@
     "./catalog/fixture": "./src/catalog/fixture.ts",
     "./program/fixtures": "./src/program/fixtures/index.ts",
     "./program/prescribed-text": "./src/program/prescribed-text.ts",
+    "./program/tolerant": "./src/program/tolerant.ts",
     "./values": "./src/values.ts"
   },
   "scripts": {

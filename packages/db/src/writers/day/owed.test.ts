@@ -1,8 +1,8 @@
 import { describe, it } from 'vitest';
 
 /**
- * The tests lane E (day data) still owes the program contract, tagged by step: 14
- * (FAM-1 plan §4: "`it.todo` lists of the tests each consumer still owes").
+ * The tests lane E (day data) still owes the program contract, tagged by step: FAM-1's 14, and
+ * Beta 1 G1's chunk 2 (FAM-1 plan §4: "`it.todo` lists of the tests each consumer still owes").
  *
  * Each line comes from its step's Tests column in plan §5 or from §8's behaviour table. **The lane
  * turns a line into a real test in its own files and deletes the line here, in the same PR**, so
@@ -18,4 +18,17 @@ import { describe, it } from 'vitest';
 describe('prescribedText: owed by its consumers', () => {
   it.todo('14: the export writes template rows of each type through the renderer');
   it.todo('14: a comma in a workout name round-trips through the export');
+});
+
+// Beta 1 G1, chunk 0 PR 1 (docs/plans/beta1-g1-chunk-0-contract.md): owed by chunk 2, the step
+// tagged here, whose row writer and resolver produce what spec K4 and K5 describe.
+describe('Value origins and the day shape: owed by the writers and the resolver', () => {
+  it.todo(
+    '2: the row writer stores an origin it recomputed; storing `typed` everywhere turns L3 red',
+  );
+  it.todo('2: an un-ticked set’s values and origins survive a reload');
+  it.todo(
+    '2: the resolver emits `noCopy` only as `true`, mapping a stored `false` or NULL to absent',
+  );
+  it.todo('2: each pending fixture’s producer proof deep-equals it under the strict schema');
 });
