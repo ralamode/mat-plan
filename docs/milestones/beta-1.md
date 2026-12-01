@@ -606,6 +606,89 @@ revisited against the actual mix, which is a separate exercise.
 
 ## Beta 1 — 3–5 families, all the major features
 
+### Beta 1 schedule (Gantt): the one chart, updated as work merges
+
+_Started 2026-12-01 (maintainer)._ **This chart is Beta 1's canonical progress chart.** A Beta 1 PR
+embeds it per AGENTS.md → "Milestone PRs also embed a progress chart", marks its own task `active`,
+and moves it to `done` in the same PR. **Dates are forecasts, not commitments.** They come from
+measured pace:
+
+- the contract owner alone ships about 3–5 PRs a day;
+- several lanes together have shipped 25–60 a day;
+- one migration can be unapplied on `main` at a time.
+
+A forecast that slips is moved in the next PR that touches it, with no separate status PR. The PR
+counts are the spec's ([§ Chunks, in order](../specs/beta-1-g1-first-invited-family.md#chunks-in-order)).
+
+```mermaid
+gantt
+  title Beta 1 — gate 1 (first invited family), then gate 2 (3–5 families)
+  dateFormat YYYY-MM-DD
+  axisFormat %b %d
+  todayMarker on
+
+  section Planning
+  Alignment pass, Delta 2, chunk 0 plan (PRs 859, 860)  :done,   plan0, 2026-11-30, 2d
+  refine-idea - G2's open questions                    :active, ri,    2026-12-01, 2d
+  Vertical slicing (Fable drafts, ChatGPT reviews)     :        slice, after ri, 3d
+  Schedule chart (this), performance ledger           :active, gl,    2026-12-01, 4d
+  Lanes refreshed, models set                          :        lanes, after slice, 1d
+
+  section Chunk 0 - the contract (11 PRs)
+  PR 1 0a-i origins and the day shape                  :active, c01, 2026-12-01, 1d
+  PR 4 0b-i ADR amendments (docs)                      :active, c04, 2026-12-01, 1d
+  PR 6 0c-i real-runner spike                          :active, c06, 2026-12-01, 2d
+  PR 2 0a-ii inputs, refusals, read-shape proof        :        c02, after c01, 1d
+  PR 3 0a-iii setup shapes and constants               :        c03, after c02, 1d
+  PR 5 0b-ii move and Change days shapes               :        c05, after c02, 1d
+  PR 7 0d-i fixtures                                   :        c07, after c05, 1d
+  PR 8 0d-ii members, fakes, decideMove                :        c08, after c07, 1d
+  PR 9 0d-iii copy and the copy guard                  :        c09, after c02, 1d
+  PR 10 0e-ii board, ranges, RG register               :        c10, after c08, 1d
+  PR 11 0e-i and 0f - the freeze                       :crit,   c11, after c10, 1d
+  Contract frozen (Gate A)                             :milestone, ga, after c11, 0d
+
+  section G1a - the invite
+  Chunk 1 - migrations, one at a time (11)             :        m1, after c11, 6d
+  Chunk 2 - the thin slice                             :        ts, after c11, 2d
+  Chunk 2w - writers and actions                       :        w2, after ts, 5d
+  Lane L - logging screens (3a)                        :        l3, after lanes, 8d
+  Lane P - programs screens (4a)                       :        p4, after lanes, 8d
+  Lane O - onboarding and ops (5a)                     :        o5, after lanes, 8d
+  Maintainer confirms The Daily Five                   :crit,   d5, 2026-12-01, 9d
+  Chunk 6 - the invite week                            :crit,   iw, after w2, 7d
+  Invite family 1                                      :milestone, inv, after iw, 0d
+
+  section G1b - the weight work
+  Chunk 7 - G1b migrations                             :        m7, after m1, 4d
+  Chunk 8 - catalog                                    :        cat, after m7, 4d
+  Chunk 9 - weights screens                            :        wt, after cat, 7d
+
+  section G2 - 3-5 families
+  G2 spec and prototype                                :        g2s, after slice, 6d
+  G2 build - streaks, History, Progress, Last time     :        g2b, after inv, 21d
+  Two weeks of use, then the feedback check-in         :        use, after inv, 14d
+  Widen to 3-5 families                                :milestone, wide, after g2b, 0d
+
+  section Ops and performance
+  OPS-3 restore drill                                  :active, ops3, 2026-12-01, 7d
+  PERF-3 finished, then the gym re-measure             :        perf, 2026-12-01, 5d
+```
+
+**How to read and update it:**
+
+- **Status words:**
+  - `done`: merged and confirmed on `main`;
+  - `active`: a PR is open, or work has started;
+  - `crit`: on the critical path, or a gate held by the maintainer.
+- **Dependencies are `after`,** so moving one bar's dates moves everything behind it.
+- **G1b doesn't hold G2** (spec § Delta 2). G2's build follows the invite, not chunk 9.
+- **What the slicing changes:** the vertical slicing replaces the lane bars (L, P, O) with the
+  vertical lanes it defines. G2's bars become G2's own chunks once its spec exists.
+
+_The plan below (2026-11-14) is kept as written. The G1 spec and this chart now set Beta 1's order,
+and the slicing PR rewrites what remains of it._
+
 Starts after family #1 has used Beta 0 for two weeks **and Ray has read their feedback and decided to
 widen.**
 ⚠️ _Re-stated 2026-11-14:_ family #1 is now invited **at** Beta 1 and uses Beta 1 for two weeks;
