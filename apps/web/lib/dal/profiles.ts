@@ -33,6 +33,7 @@ import {
   SCOPE_MISS_ACTION,
 } from './household';
 import { quietDbErrors } from './quiet-db-errors';
+import { householdAthleteCap } from './session';
 
 /**
  * Profile reads and the routine write (V0-5). Every DAL function returns a minimal DTO — never a raw
@@ -441,7 +442,10 @@ export async function createAthlete(input: AddAthleteInput): Promise<CreateAthle
   const scope = await getHouseholdScope();
   if (!scope) return { ok: false, reason: 'no_scope' };
 
-  const created = await quietDbErrors('createAthlete', () => createProfile(db, scope, input));
+  // The cap is chosen in the session module (the bypass raises it for e2e), never from `input`.
+  const created = await quietDbErrors('createAthlete', () =>
+    createProfile(db, scope, input, { athleteCap: householdAthleteCap() }),
+  );
   if (created.ok) return { ok: true, id: created.publicId };
   if (created.reason === 'duplicate') {
     return { ok: false, reason: 'duplicate', match: created.match, atCap: created.atCap };

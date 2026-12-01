@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SIGN_IN_PATH } from '@/lib/constants';
+import { MAX_HOUSEHOLD_ATHLETES } from '@mat-plan/shared';
+
+import { E2E_HOUSEHOLD_ATHLETES, SIGN_IN_PATH } from '@/lib/constants';
 
 /**
  * AUTH-1 1c-1 — the principal's FAIL-CLOSED contract, which is the whole reason this module lands
@@ -44,7 +46,8 @@ vi.mock('react', async (orig) => ({
   cache: <T>(fn: T) => fn,
 }));
 
-const { getCurrentUser, sessionUserOrNull, requireSession } = await import('./session');
+const { getCurrentUser, sessionUserOrNull, requireSession, householdAthleteCap } =
+  await import('./session');
 
 describe('getCurrentUser — fails closed, three ways (AUTH-1 1c-1)', () => {
   beforeEach(() => {
@@ -197,5 +200,24 @@ describe('getCurrentUser — the test session bypass (AUTH-1 1c-3a)', () => {
     auth.mockResolvedValue({ userId: null });
 
     expect(await getCurrentUser()).toBeNull();
+  });
+});
+
+describe('householdAthleteCap — raised only while the bypass is armed (td e2e athlete slots)', () => {
+  it('is production’s cap when the bypass is unarmed', () => {
+    sessionBypassUserId.mockReturnValue(null);
+    expect(householdAthleteCap()).toBe(MAX_HOUSEHOLD_ATHLETES);
+  });
+
+  it('is the e2e cap while the bypass is armed', () => {
+    sessionBypassUserId.mockReturnValue('user_any_armed_principal');
+    expect(householdAthleteCap()).toBe(E2E_HOUSEHOLD_ATHLETES);
+  });
+
+  it('the e2e cap is a RAISE, never a cut', () => {
+    // The one deliberate pin of the value, and the relation the whole fix depends on: a cap at or
+    // under production's would make retries hit `full` sooner, not later.
+    expect(E2E_HOUSEHOLD_ATHLETES).toBe(100);
+    expect(E2E_HOUSEHOLD_ATHLETES).toBeGreaterThan(MAX_HOUSEHOLD_ATHLETES);
   });
 });

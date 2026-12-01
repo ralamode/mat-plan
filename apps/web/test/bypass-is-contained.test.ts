@@ -11,7 +11,9 @@ import { appSources, code, WEB_DIR } from './source-scan';
 const REPO = resolve(WEB_DIR, '../..');
 
 /**
- * AUTH-1 1c-3a — **the test session bypass has exactly one armer and exactly one reader.**
+ * AUTH-1 1c-3a — **the test session bypass has exactly one armer and exactly one reader**, and
+ * (td e2e athlete slots) **one other effect: the household athlete cap**, chosen in that same reader
+ * and handed to the writer by one call, pinned at the end of this file.
  *
  * `E2E_SESSION_BYPASS_USER_ID` makes `getCurrentUser()` return a synthetic principal, so the
  * Playwright smoke and `screenshot:ephemeral` can reach a page that calls `requireSession()` with no
@@ -194,11 +196,61 @@ describe('the test session bypass is contained (AUTH-1 1c-3a)', () => {
     }
   });
 
+  // ── td e2e athlete slots: the raised cap is the bypass's second effect, so it gets the same fence
+  //    (plan: docs/plans/td-e2e-athlete-slots.md, Acceptance 3). Symbols, not calls, for the reason
+  //    the predicate's pin above gives: an alias or a re-export still names the symbol.
+  const CHOOSES_CAP = 'lib/dal/session.ts';
+  const PASSES_CAP = 'lib/dal/profiles.ts';
+  const DECLARES_E2E_CAP = 'lib/constants.ts';
+  const FILLS_TO_E2E_CAP = 'scripts/screenshot-ephemeral.ts';
+
+  it('the raised cap is chosen in the principal module and passed by one call', () => {
+    const namers = appSources()
+      .filter((f) => /\bhouseholdAthleteCap\b/.test(code(f)))
+      .map(relative);
+    expect(
+      namers.sort(),
+      'householdAthleteCap: chosen beside the principal, read by createAthlete',
+    ).toEqual([CHOOSES_CAP, PASSES_CAP].sort());
+  });
+
+  it('the writer is handed the cap only as the session module chose it, never a literal', () => {
+    // 🔴 `{ athleteCap: 100 }` names neither symbol, so the pin above cannot see it. Every app
+    // mention of the option must be exactly the chosen value, in the one file that passes it.
+    const sources = appSources();
+    const namers = sources.filter((f) => /\bathleteCap\b/.test(code(f))).map(relative);
+    expect(namers, 'only createAthlete passes an athleteCap').toEqual([PASSES_CAP]);
+    const uses = code(join(WEB_DIR, PASSES_CAP)).match(/\bathleteCap\b[^,}\n]*/g) ?? [];
+    expect(uses.length, 'at least one use (non-vacuity)').toBeGreaterThan(0);
+    for (const use of uses) {
+      expect(use.trim(), 'the cap passed is the session module’s choice').toMatch(
+        /^athleteCap:\s*householdAthleteCap\(\)\s*$/,
+      );
+    }
+  });
+
+  it('the e2e cap is named only where it is declared, chosen and filled to', () => {
+    const namers = appSources()
+      .filter((f) => /\bE2E_HOUSEHOLD_ATHLETES\b/.test(code(f)))
+      .map(relative);
+    expect(namers.sort(), 'E2E_HOUSEHOLD_ATHLETES has three homes and no fourth').toEqual(
+      [DECLARES_E2E_CAP, CHOOSES_CAP, FILLS_TO_E2E_CAP].sort(),
+    );
+  });
+
   it('every allowlisted file still exists — an allowlist must not outlive its subject', () => {
     // `pages-need-a-session.test.ts`'s dead-entry rule: a stale name silently excuses a file somebody may
     // later recreate at that exact path.
     const present = appSources().map(relative);
-    for (const entry of [ARMS, ...INJECTORS, READS_PREDICATE, DISARMS]) {
+    for (const entry of [
+      ARMS,
+      ...INJECTORS,
+      READS_PREDICATE,
+      DISARMS,
+      PASSES_CAP,
+      DECLARES_E2E_CAP,
+      FILLS_TO_E2E_CAP,
+    ]) {
       expect(present, `${entry} is allowlisted but no longer exists`).toContain(entry);
     }
   });

@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/profile.ts b/packages/db/src/writers/profile.ts
+index 2eae5c26..9dc7d3c4 100644
+--- a/packages/db/src/writers/profile.ts
++++ b/packages/db/src/writers/profile.ts
+@@ -396,7 +396,7 @@ async function addProfile(
+       excludeClientId: input.clientId,
+     });
+     if (match) {
+-      const atCap = (await countProfilesIn(exec, scope)) >= athleteCap;
++      const atCap = (await countProfilesIn(exec, scope)) >= MAX_HOUSEHOLD_ATHLETES;
+       return { ok: false, reason: 'duplicate', match, atCap };
+     }
+   }
