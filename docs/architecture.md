@@ -584,7 +584,10 @@ writers with chunk 2w ([spec](./specs/beta-1-g1-first-invited-family.md#workout-
 
 A workout occurrence is `(profile, assignment, workout, first_due_day)`, and **home** is that first
 due day. Each move of the occurrence is a row, and the rows are a chain. The fold reads the chain
-and answers one question: which day is this occurrence due on?
+and answers one question: which day does this occurrence sit on? **It does not decide that the
+workout is due there.** That is `workoutDueOn` (Amendment 6, point 4), and both of its branches
+also need the live parents: the assignment's period covers the day, and the workout is live in the
+program.
 
 ```mermaid
 stateDiagram-v2
@@ -599,13 +602,16 @@ stateDiagram-v2
 
 **`Home` is the occurrence's state; the other three are a row's.**
 
-| State         | What is stored                                                             | What the fold answers                                                    |
-| ------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Home          | No row, or only cleared rows                                               | Due on its first due day, by the regular schedule                        |
-| Moved, active | One row with `superseded_at` and `cleared_at` both NULL                    | Due on that row's `to_day`. The source day reads "Moved to …"            |
-| Superseded    | `superseded_at` and `superseded_by_change_id`: the change that replaced it | Nothing by itself. It keeps its own reason, and a replay still finds it  |
-| Cleared       | `cleared_at` and `cleared_by_client_id`: a move home's marker              | Nothing. It takes no occurrence off a day, and the cap does not count it |
+| State         | What is stored                                                             | What the fold answers                                                                                             |
+| ------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Home          | No row, or only cleared rows                                               | It sits at home. Due there only by `workoutDueOn`'s regular branch                                                |
+| Moved, active | One row with `superseded_at` and `cleared_at` both NULL                    | It sits on that row's `to_day`, and the source day reads "Moved to …". Due there only while the live parents hold |
+| Superseded    | `superseded_at` and `superseded_by_change_id`: the change that replaced it | Nothing by itself. It keeps its own reason, and a replay still finds it                                           |
+| Cleared       | `cleared_at` and `cleared_by_client_id`: a move home's marker              | Nothing. It takes no occurrence off a day, and the cap does not count it                                          |
 
+- **An active row names the destination and does not, on its own, make the workout due there.**
+  A workout removed from the program, or an assignment taken off, stops an unlogged moved
+  occurrence being due, and no row is rewritten.
 - **At most one row of an occurrence is active.** The key is unique on the occurrence among rows
   that are neither superseded nor cleared.
 - **A move home clears every row that carries no marker yet,** active and superseded alike, in one

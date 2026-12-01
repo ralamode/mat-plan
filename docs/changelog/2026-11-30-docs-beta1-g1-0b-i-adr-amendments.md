@@ -9,7 +9,8 @@ nothing is stored, built or shown.
   one active destination. Dueness is decided per workout at read time. A ✓ and a schedule write for
   one athlete share one lock. The way back from a move or from Change days is the same write again.
   No verdict is final while a move the window still allows could change that day's due set, and an
-  excused day still needs a reason until `MOT-1` amends that.
+  excused day still needs a reason until `MOT-1` amends that. A move is not an excusal record: the
+  day it left has nothing due, which is neutral.
 - **[ADR 0010](../decisions/0010-api-transports.md) gains a dated Delta.** It places the seven new
   actions in §1's table, states what a repeated request answers at G1 and the stored fact each
   answer rests on, bounds a schedule write that changes nothing, and adds three rules a later

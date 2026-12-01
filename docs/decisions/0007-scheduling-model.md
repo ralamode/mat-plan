@@ -358,7 +358,8 @@ Proposed by [BETA1-G1](../plan.md#beta1-g1) chunk 0, as step 0b-i of
 signed-off spec decides in
 [§ Workout occurrences](../specs/beta-1-g1-first-invited-family.md#workout-occurrences-k14) and
 [§ The way back](../specs/beta-1-g1-first-invited-family.md#the-way-back-server-side-undo-left-g1),
-with the dated weekday rows of its K7, and it says nothing they do not. The spec keeps the detail:
+with the dated weekday rows of its K7. It says nothing they do not, but for one later maintainer
+decision, dated in point 8. The spec keeps the detail:
 each constant's value, the order a move checks its refusals in, and the cases (`RG…`). Nothing is
 stored by this amendment. The migrations are BETA1-G1 chunk 1's, each with its own plan.
 
@@ -396,8 +397,10 @@ days do.
 
   The rule is the same either way.
 
-- **`assignmentDueOn` stays weekday-only.** The resolver and the ✓ check move to it together, so
-  the page and the ✓ agree.
+- **`assignmentDueOn` stays weekday-only.** It says whether the athlete is on the program that
+  day, and now reads the period. It does not decide whether a workout is due: that is
+  `workoutDueOn` (point 4), which the resolver and the ✓ check both use for a workout's
+  eligibility, so the page and the ✓ agree.
 
 **2. A move is a stored fact, keyed by its occurrence.**
 
@@ -406,6 +409,8 @@ days do.
   the day it moved from (`from_day`), the day it moved to (`to_day`), an optional reason, who moved
   it and when. A move is not a weekday change, and it rewrites nothing on the schedule.
 - **A reason is optional on every move.** It is a label on the old day until `MOT-1` reads it.
+- **A move is not an excusal record.** It says where an occurrence is due, and nothing about
+  whether a day was excused (point 8).
 - **The key** is unique on `(profile, assignment, workout, first_due_day) WHERE superseded_at IS
 NULL AND cleared_at IS NULL`, and every `ON CONFLICT` repeats the predicate. A `db:verify`
   invariant checks that a move's profile is its assignment's profile.
@@ -478,6 +483,12 @@ destination:
 - **its sets stay amendable as on any due day:** un-tick and Change are accepted inside the
   writable window.
 
+**One exception: the workout itself is removed from the program afterwards.** A change to the
+athlete's weekdays or to the week layout never invalidates a logged destination, as above. Removing
+W is different, and keeps the refusals it has today: an un-tick or a Change then answers as it does
+today on a regularly due day (`not_scheduled` or `program_changed`, in `amendRow`'s order). The
+sets stay readable.
+
 `db:verify` proves that no move was superseded or cleared while its destination held a logged set,
 live or hidden.
 
@@ -525,7 +536,10 @@ and no mechanism:**
   at close, or before an edit, as decision 5 has it. The final verdict is the judgement that no
   longer changes. Decision 5's frozen-verdict rule is superseded only as far as the invariant needs.
 - **An excused day still requires a reason.** Decision 5's rule is kept, for actual excusals, until
-  `MOT-1` amends it. Whether a move with no reason excuses its day is `MOT-1`'s question.
+  `MOT-1` amends it.
+- **A move is not itself an excusal record,** with a reason or without one. _(maintainer,
+  2026-12-01): a move isn't an excuse; the day it left has nothing due, which is neutral._ How move
+  facts feed a verdict is `MOT-1`'s decision.
 - **Left to `MOT-1`, with the streak policy:** when a day's due set is snapshotted, and whether the
   outcome is settled later, or settled and then replaced, keeping a trace.
 - **Why no number is fixed here:** settling every day late would leave its due set open to a
@@ -548,8 +562,8 @@ it, or onto a later day, and completed there.
 - **Declared local dates are authoritative:** a session's `activity_date`, a move's days and the
   effective days. G2 never recomputes them from a newly stored zone.
 
-**What this amendment does not decide:** `MOT-1`'s settle mechanism, and how it reads a move's
-reason; whether moves join the export (they stay out of G1's, and that is decided under `MOT-1`
+**What this amendment does not decide:** `MOT-1`'s settle mechanism, and how move facts feed a
+verdict; whether moves join the export (they stay out of G1's, and that is decided under `MOT-1`
 before streaks ship); the rules a later out-of-order transport needs, which are ADR 0010's; a
 stored time zone; the outcome of the probe in point 1.
 
@@ -1006,8 +1020,9 @@ table and column below ships with MOT-1 (Beta 1), and adding them then is cheap.
   is checked; extra rows are allowed, never required. **Counting** is a per-workout switch, on by
   default. **Practice** keeps the streak only when nothing counting is due. **A swap:** someone
   else's workout replaces a due counting workout the athlete picks.
-- ⚠️ _Amendment 6 keeps "a reason is required" for an excused day until `MOT-1` amends it. A move's
-  reason is optional, and whether a move with no reason excuses its day is `MOT-1`'s question._
+- ⚠️ _Amendment 6 (point 8) keeps "a reason is required" for an excused day until `MOT-1` amends
+  it. A move is not itself an excusal record: the day it left has nothing due, which is neutral
+  (maintainer, 2026-12-01). How move facts feed a verdict is `MOT-1`'s decision._
 - **Excused days:** their own table; a reason is required; no cap; neutral; an adult excuses their
   own day and a parent a child's. **The reason can be health information about a child**, so the
   **recommended** default is that anyone else (a coach, a club, a public profile) sees **that** a day was excused,

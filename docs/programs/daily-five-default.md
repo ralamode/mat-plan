@@ -10,6 +10,13 @@ owns: []
 > session on 2026-09-28 rescued in #198 and corrected after review in #199. AGENTS.md: the model may
 > draft _definitions_ a human confirms, never live prescriptions — and no dose here may reach a
 > stranger's child until that sign-off exists.
+>
+> ⚠️ _2026-12-01: the automatic seeding described below is superseded._ At Beta 1's first gate The
+> Daily Five is **a starter a household chooses to copy, and can then edit**. No household is given
+> it at creation, and there is no default program
+> ([spec](../specs/beta-1-g1-first-invited-family.md): D16, K11, O2). Read "seeded", "the seed PR"
+> and "written when a household is created" below as that copy. The definition, the doses and the
+> one rule are unchanged, and the sign-off still comes first.
 
 The program a brand-new household gets seeded with, before they author anything
 of their own. Neutral by construction: **no athlete names, no loads, no
@@ -264,6 +271,11 @@ dependency** and stays in Beta 0. The consequences, accepted:
 The Daily Five is written **when a household is created** — owned by the
 household-creation path (TEN-1/AUTH-1's first sign-in, or ONB-0's first run,
 whichever lands that write).
+
+⚠️ _2026-12-01: superseded by the editable starter
+([spec](../specs/beta-1-g1-first-invited-family.md), K11 and O2)._ Nothing is written when a
+household is created. The rows are written when a household taps "Make an editable copy", once per
+household.
 
 The rejected alternative — a new `daily_five` role plus a CHECK migration plus
 per-household role resolution — is a slice of SCHED-1, and pulling it into Beta 0
