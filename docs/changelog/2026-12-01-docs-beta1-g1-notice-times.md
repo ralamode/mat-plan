@@ -7,8 +7,8 @@
   consent form came from. Before, it was "the channel your invitation came through", which is no
   longer right: invitations come from the sign-in provider, and replies to them are not known to
   reach anyone. Three places changed, matching the runbooks' verified channel.
-- "Everything here is entered by you or by your athlete" now excepts the technical bits the app
-  records itself. This one awaits the maintainer's review.
+- "Everything here is entered by you or by your athlete" now excepts what is recorded automatically:
+  the technical bits and the sign-in details.
 - [data-inventory.md](../privacy/data-inventory.md) §9 gains a residual: a committed data
   correction keeps three erased weigh-in rows' ids and save times in the working tree and in
   history.

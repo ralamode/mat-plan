@@ -16,8 +16,8 @@ says so rather than leaving you to find out.
 
 ## What we store
 
-Everything here is entered by you or by your athlete, except the technical bits below, which the app
-records itself. Nothing is bought, imported or inferred.
+Everything here is entered by you or by your athlete, except what is recorded automatically: the
+technical bits and the sign-in details below. Nothing is bought, imported or inferred.
 
 ### About the people in your household
 
@@ -489,10 +489,7 @@ read and approved it)_.
 the fresh start, covering every re-review above.
 **2026-12-01:** "Technical bits" now says the database keeps the time each thing was saved, last
 changed and hidden _(the maintainer approved it)_. A request is confirmed through the address under
-"Asking for anything" or the email your consent form came from, not "the channel your invitation came
-through": invitations now come from the sign-in provider, and replies to them are not known to reach
-anyone. "Everything here is entered by you" now excepts the technical bits _(awaiting the maintainer's
-review)_.
+"Asking for anything" or the email your consent form came from, not "the channel your invitation came through": invitations now come from the sign-in provider, and replies to them are not known to reach anyone _(maintainer, 2026-12-01)_. "Everything here is entered by you" now excepts what is recorded automatically.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out

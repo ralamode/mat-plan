@@ -78,7 +78,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "children": [
       {
         "k": "text",
-        "text": "Everything here is entered by you or by your athlete, except the technical bits below, which the app\nrecords itself. Nothing is bought, imported or inferred."
+        "text": "Everything here is entered by you or by your athlete, except what is recorded automatically: the\ntechnical bits and the sign-in details below. Nothing is bought, imported or inferred."
       }
     ]
   },
@@ -3157,20 +3157,20 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ". A request is confirmed through the address under\n\"Asking for anything\" or the email your consent form came from, not \"the channel your invitation came\nthrough\": invitations now come from the sign-in provider, and replies to them are not known to reach\nanyone. \"Everything here is entered by you\" now excepts the technical bits "
+        "text": ". A request is confirmed through the address under\n\"Asking for anything\" or the email your consent form came from, not \"the channel your invitation came through\": invitations now come from the sign-in provider, and replies to them are not known to reach anyone "
       },
       {
         "k": "em",
         "children": [
           {
             "k": "text",
-            "text": "(awaiting the maintainer's\nreview)"
+            "text": "(maintainer, 2026-12-01)"
           }
         ]
       },
       {
         "k": "text",
-        "text": ".\n"
+        "text": ". \"Everything here is entered by you\" now excepts what is recorded automatically.\n"
       },
       {
         "k": "strong",

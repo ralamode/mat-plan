@@ -1321,12 +1321,8 @@ program builder or a test seed; its numbers are still an instruction, not testim
    it never renamed a live row either). The fresh start's step 3 hard-deleted the seeded household
    with its profiles (2026-11-26); only its 7-day restore branch still holds them (§8).
 
-6. ⚠️ **A correction keeps the ids and save times of an athlete's erased weigh-ins.** The bodyweight
-   de-dup in `packages/db/scripts/corrections/registry.ts` (`KEEPER` and `LOSERS`, lines 292–300, #200)
-   commits three weigh-in rows' `public_id`s and their `updated_at` tokens to the microsecond: which
-   rows they were, and when each was saved. §1a has declared both personal since `BETA1-G1`
-   (2026-12-01). The rows themselves were hard-deleted at the fresh start (2026-11-26), so the values
-   point at nothing in production. They stay in the working tree, as the correction's own guard, and
+6. ⚠️ **A correction keeps the ids and save times of an athlete's erased weigh-ins.** The bodyweight de-dup in `packages/db/scripts/corrections/registry.ts` (lines 283–300, #200) commits the athlete's profile `public_id`, the day (2026-09-30) and the unit, and three weigh-in rows' `public_id`s with their `entries.updated_at` tokens to the microsecond (`KEEPER`, `LOSERS`): which profile weighed in three times that day, and when each reading was saved. §1a has declared both personal since `BETA1-G1`
+   (2026-12-01). The rows themselves were hard-deleted at the fresh start (2026-11-26), so the values point at nothing in production; the fresh start's restore branch holds them until it is deleted (residual 5, §8). They stay in the working tree, as the correction's own guard, and
    in history (residual 1). Noted, not acted on.
 
 **Status:** `OSS-1`'s rename is **done**; the Beta 0 blocker it held is cleared.
