@@ -42,7 +42,7 @@ writer queue's) and a real-Postgres concurrent case. The milestone already recor
 | Environment                                        | Result                                                                                                                                                                                                                                                                                                                                                                                                   |
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | PGlite `0.5.16` (`db:verify`)                      | **Passes, with the contrib loaded** (`@electric-sql/pglite/contrib/btree_gist`, extension `1.8`). The EXCLUDE below accepted adjacent days, refused an overlapping day (`23P01`) and ignored a soft-deleted row. `pg_get_constraintdef` read it back as written. Without the contrib, `CREATE EXTENSION` fails ("not available"), as [lessons.md](../lessons.md) records for `0.5.13`. Probed 2026-12-01 |
-| `embedded-postgres` `18.4.0-beta.17` (`e2e:local`) | **Ships it:** `btree_gist.control` and `btree_gist.dylib` are in the darwin-arm64 package. Probed 2026-12-01                                                                                                                                                                                                                                                                                             |
+| `embedded-postgres` `18.4.0-beta.17` (`e2e:local`) | **Ships the files:** `btree_gist.control` and `btree_gist.dylib` are in the darwin-arm64 package. That is not yet an exercised extension. Probed 2026-12-01                                                                                                                                                                                                                                              |
 | CI's `postgres:17` service (`ci.yml`, the e2e job) | **Not yet run.** The official image installs the PGDG server package, which carries the contrib modules. The binding check is (l)'s own CI: the e2e job migrates an empty `postgres:17`, so (l)–(m) can't go green without the extension. If it is red for that reason, (l)–(m) is dropped                                                                                                               |
 | Production (Neon)                                  | **Owed: maintainer step M2** (below). Two read-only `SELECT`s, then `CREATE EXTENSION` on a Neon branch, never on production                                                                                                                                                                                                                                                                             |
 | The preview Neon project (`migrate-preview.yml`)   | **Owed: M2**, the same checks. Every merge to `main` migrates it too, so a missing extension there would turn that workflow red                                                                                                                                                                                                                                                                          |
@@ -89,7 +89,9 @@ it doesn't make "one starter per household" the model (K11).
 **Order** (the board, 2026-12-01): (a), (d), (b), (c), (e), then (f)–(k) behind the writers, then
 (l)–(m) if adopted (D1), then chunk 7. **(h)–(i) is one PR, and so is (l)–(m)** (the panel; the
 sequencing thread amends the spec's letter list). **Chunk 1 is 10 PRs, or 11 with the EXCLUDE**
-(the spec's § Chunks said 11–13).
+(the spec's § Chunks said 11–13). **The merged grouping holds only once the spec agrees:** the
+sequencing thread's Delta 5 spec PR must merge before (h)–(i) or (l)–(m) opens. Until then the spec's
+one-letter-per-migration list governs, and those two would ship as four PRs.
 
 **The rules for every letter:**
 
@@ -97,7 +99,25 @@ sequencing thread amends the spec's letter list). **Chunk 1 is 10 PRs, or 11 wit
   applied**: `migrate.yml`'s run is green on a SHA that contains its commit, **and** a read-only
   catalog read in production shows what it added (`information_schema.columns`, `pg_indexes` or
   `pg_constraint`; [runbooks.md](../runbooks.md) "migrate is wedged", step 4). That read is M10. A
-  green run alone has passed with nothing applied before.
+  green run alone has passed with nothing applied before. **And `migrate-preview.yml`'s run is green
+  on that SHA too.** It applies the same files to the preview project through the same migrator, on
+  every push to `main`, in its own concurrency group. A letter that failed there and was followed by
+  the next would make preview apply both in one transaction, which is exactly what the queue exists
+  to prevent for (f)/(g) and (j)/(k) (ChatGPT final review, P1-04).
+- **A migration that can't apply is an incident, not a fix-forward.** A forward migration can repair
+  an applied migration, but not an earlier one that never applied: drizzle runs the pending file
+  first, and a second pending file breaks the queue. So there are two cases:
+  - **Retryable:** a lock wait, or data a guarded correction can fix (an overlap before (l)–(m), a
+    NULL-start row closed early before (f)). Fix the cause, re-dispatch the workflow, and nothing
+    else merges meanwhile ([runbooks.md](../runbooks.md) "migrate is wedged").
+  - **Permanent:** (b)'s or (f)'s row guard tripped, or the extension is unavailable. Freeze the
+    queue. The board and the maintainer approve a recovery PR before anything else merges. It
+    reconciles the unapplied file, `_journal.json`, the forward-only guard (which refuses a removal),
+    and preview, which may already have applied it.
+
+  The pre-merge steps exist to make the permanent case not happen: M3 re-run just before merge for
+  (b), (f) and (l)–(m), M8's rehearsal, M4 and M7.
+
 - **The board clears every merge** before it happens, with the maintainer's double-check. The shepherd
   presses merge only after the fresh independent review is posted and CI is green on the final head.
 - **Each PR is a draft first, and goes through `ship-pr`.** Each carries a changelog fragment and
@@ -112,13 +132,29 @@ sequencing thread amends the spec's letter list). **Chunk 1 is 10 PRs, or 11 wit
   - Squawk's output pasted in the PR;
   - each `-- squawk-ignore` directly above its statement, with its reason on the line above it,
     never inline ([lessons.md](../lessons.md)).
-- **Each mutation's `.expect` names a behavioural assertion,** a row refused or accepted, never a read
-  of a constraint's definition, which a mutation can pass by editing the expected text.
+- **Each mutation's `.expect` names the property it breaks.** That is a row refused or accepted
+  where the property is behaviour. Where the property is catalog state, it is a structural
+  assertion: a `VALIDATE`'s `convalidated`, which no insert can tell apart from `NOT VALID`, and
+  CHECK-to-const parity. It is never an expectation on a constraint's definition text, which a
+  mutation can pass by editing the expected string.
 - **Deploy windows:** merge outside logging hours for (a), (b), (e), (f), (h)–(i), (j) and (l)–(m).
   - **(a), (b) and (e)** add a column to an existing table, and Drizzle's insert names every column in
     `schema.ts` (drizzle-orm `pg-core/dialect.js:359`). So the build from the merge fails that table's
     inserts with `42703` from the moment Vercel serves it until `migrate.yml` has applied. The two run
     from the same push, in parallel.
+  - ⚠️ **That contradicts AGENTS.md's deploy order** ("expand/additive migrations run BEFORE the new
+    app deploys"), which a window only narrows. In practice `migrate.yml` finishes in 30–45 s (its
+    last six runs) and the Production environment has no approval wait, so the migration normally
+    applies before a Vercel build is served. But nothing guarantees it. **Pending the maintainer's
+    decision** (sent through the board):
+    - **(A), recommended: a promotion gate.** For (a), (b) and (e), the maintainer turns off
+      automatic production promotion before the merge. The build is promoted only once M10 confirms
+      the apply. Three manual promotions in total, and the rule holds.
+    - **(B):** a recorded exception to the deploy-order rule for these three letters. The window,
+      the 30–45 s evidence and the rollback below together bound it.
+
+    Until it is decided, (a), (b) and (e) don't open.
+
   - **(f), (h)–(i), (j) and (l)–(m)** take `ACCESS EXCLUSIVE` on a table the dated ✓ and resolver
     read, or that logging writes.
 - **If an apply fails after its build is live:** roll Vercel back to the previous production
@@ -135,19 +171,19 @@ sequencing thread amends the spec's letter list). **Chunk 1 is 10 PRs, or 11 wit
 
 **What waits for what:**
 
-| Letter  | Waits for                                                                                                                                                                                               |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| (a)     | Gate A; O4's test on `main`; the contract owner's seam slot for `owed.test.ts` (board)                                                                                                                  |
-| (d)     | (a) seen applied. **Nothing of lane O's:** (d) no longer edits `docs/runbooks.md` (architecture lens, P1-1), so household setup waits for no document                                                   |
-| (b)     | (d) seen applied; M1 cut; M3 re-run; M8's rehearsal under 2 s                                                                                                                                           |
-| (c)     | (b) seen applied; chunk 0's `MOVE_REASONS` on `main` (PR 5); and, on `docs/runbooks.md` and `erasure.md`, lane O's O-3 and `PRIV-3` 2b, 3 and 3b, all before (c), which the board sequences with lane O |
-| (e)     | (c) seen applied; `STARTER_SLUGS` on `main` (the contract owner's)                                                                                                                                      |
-| (f)     | (e) seen applied; M4's positive cutover; M1 cut; M3 re-run; M8 repeated for (f)                                                                                                                         |
-| (g)     | (f) seen applied; M5 is zero                                                                                                                                                                            |
-| (h)–(i) | (g) seen applied; the old key's grep gates                                                                                                                                                              |
-| (j)     | (h)–(i) seen applied; every G1a writer that stores a value live in production, which fixes the cutoff; every set-insert site stamped with an origin (§ (j)); M6 is zero                                 |
-| (k)     | (j) seen applied; M6 is zero                                                                                                                                                                            |
-| (l)–(m) | (k) seen applied; M2 passed in all five environments; the PGlite bootstrap loads `btree_gist` (contract owner); M3 re-run; M7 is zero                                                                   |
+| Letter  | Waits for                                                                                                                                                                                                                                                                                                                                                              |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| (a)     | Gate A; O4's test on `main`; the contract owner's seam slot for `owed.test.ts` (board)                                                                                                                                                                                                                                                                                 |
+| (d)     | (a) seen applied. **Nothing of lane O's:** (d) no longer edits `docs/runbooks.md` (architecture lens, P1-1), so household setup waits for no document                                                                                                                                                                                                                  |
+| (b)     | (d) seen applied; M1 cut; M3 re-run; M8's rehearsal under 2 s                                                                                                                                                                                                                                                                                                          |
+| (c)     | (b) seen applied; chunk 0's `MOVE_REASONS` on `main` (PR 5); and, on `docs/runbooks.md` and `erasure.md`, lane O's O-3 and `PRIV-3` 2b, 3 and 3b, all before (c), which the board sequences with lane O                                                                                                                                                                |
+| (e)     | (c) seen applied; `STARTER_SLUGS` on `main` (the contract owner's)                                                                                                                                                                                                                                                                                                     |
+| (f)     | (e) seen applied; M4's positive cutover; M1 cut; M3 re-run; M8 repeated for (f)                                                                                                                                                                                                                                                                                        |
+| (g)     | (f) seen applied; M5 is zero                                                                                                                                                                                                                                                                                                                                           |
+| (h)–(i) | (g) seen applied; the old key's grep gates                                                                                                                                                                                                                                                                                                                             |
+| (j)     | (h)–(i) seen applied; every G1a writer that stores a value live in production, which fixes the cutoff; every set-insert site stamped with an origin (§ (j)); M6 is zero                                                                                                                                                                                                |
+| (k)     | (j) seen applied; M6 is zero                                                                                                                                                                                                                                                                                                                                           |
+| (l)–(m) | **To open:** (k) seen applied; M2 passed for production and preview; one `e2e:local` run (a board-approved heavy slot) that creates the extension on embedded Postgres; the PGlite bootstrap loads `btree_gist` (contract owner); the spec's letter amendment merged. **To merge:** its own e2e job green on `postgres:17` (the CI-image probe); M3 re-run; M7 is zero |
 
 **`PRIV-3` edits this queue's files.** 2b, 3 and 3b go before (c) (board, 2026-12-01). 2b removes the household runbook's hand SQL, and 3 touches the
 athlete table that (c) edits and moves its proof out of `verify/schema.ts`. Both owe `erasure.md`. So
@@ -193,8 +229,8 @@ ALTER TABLE entry_set_quantities ADD COLUMN no_copy boolean;
 - **Proofs (`verify/schema.ts`):** `columnsOf` for each column; `assertCheckCoversConst` for both
   CHECKs against `VALUE_ORIGINS`, both ways; `expectRejectedBy` for `'unknown'` (which reads as an
   origin but is never stored), and for `0` in each set column.
-- **Inventory:** value origins are a §1a line (O4). `no_copy` and the two set columns go in O4's
-  non-personal list.
+- **Inventory:** value origins are a §1a line (O4). `no_copy` and the two set columns are listed on
+  that line too (A9), never in O4's non-personal list.
 - **Mutations:** `760` drops a member from the quantity CHECK (parity goes red); `761` drops the
   `reps_origin` CHECK (`'unknown'` is accepted).
 - **(a) edits `packages/shared/src/program/owed.test.ts:32`,** taking owed test `1a` off `todo`. That
@@ -296,8 +332,8 @@ UPDATE program_assignment_weekdays w SET effective_from = a.active_from
     seven rows (`writers/program/assign.ts:242`) and is the only app writer that inserts them. But
     the live-only unique key doesn't bound soft-deleted rows, so the guard is what bounds the work.
   - **There is no in-migration batching.** Batches inside drizzle's one transaction would keep the
-    lock and only shorten each statement. If the guard ever trips, the fix is a separate plan:
-    batches that commit on their own, after the columns have committed.
+    lock and only shorten each statement. If the guard trips, that is the permanent case in § The
+    queue: an incident, then a separate plan with batches that commit on their own.
 - **Locks.** `ACCESS EXCLUSIVE` on `program_assignment_weekdays` is taken by the first `ALTER` and
   **held until the migration commits,** through the guard and the `UPDATE`. A breakpoint is not a
   commit.
@@ -305,8 +341,11 @@ UPDATE program_assignment_weekdays w SET effective_from = a.active_from
     day-page read touches the table (`scheduled.ts:72-103` uses `assignmentOnDay`). An erasure or a
     program write that reaches weekday rows waits too.
   - **What the timeouts bound:** `lock_timeout = '5s'` bounds the wait to acquire the lock, and
-    `statement_timeout = '60s'` bounds each statement. Neither bounds how long the lock is held. The
-    guard and M8's measured time bound that.
+    `statement_timeout = '60s'` bounds each statement. **Nothing enforces how long the lock is held in
+    production.** 2 s is M8's acceptance criterion on a rehearsal, not a runtime guarantee. The guard
+    bounds the work at 1,000 rows, and M8 measures it at the rehearsed count. M8 is re-run if the
+    pre-merge M3 count exceeds the rehearsed count by more than half, or the SQL changes after the
+    rehearsal.
   - **The abort criterion:** if M8 measures more than 2 s from the first `ALTER` to the commit, (b)
     doesn't open, and the plan returns to the board.
 - **The `ADD CONSTRAINT` without `NOT VALID`** carries `-- squawk-ignore constraint-missing-not-valid`.
@@ -475,7 +514,7 @@ CREATE INDEX idx_workout_moves_moved_by ON workout_moves (moved_by);
 ```sql
 ALTER TABLE program_blocks ADD COLUMN starter_slug text
   CONSTRAINT program_blocks_starter_slug_check CHECK (starter_slug IN (/* STARTER_SLUGS */));
--- program_blocks has 6 rows (M3, 2026-12-01); the SHARE lock blocks program edits for the build only.
+-- program_blocks has 6 rows (M3, 2026-12-01); the ADD COLUMN's ACCESS EXCLUSIVE is held through this build to commit.
 -- squawk-ignore require-concurrent-index-creation
 CREATE UNIQUE INDEX uq_program_blocks_household_starter ON program_blocks (household_id, starter_slug)
   WHERE starter_slug IS NOT NULL AND deleted_at IS NULL;
@@ -487,7 +526,8 @@ CREATE UNIQUE INDEX uq_program_blocks_household_starter ON program_blocks (house
   `STARTER_SLUGS`, an `as const` list of slugs in `packages/shared/src/program/`, which the contract
   owner adds. (e) waits for it on `main`. The Daily Five's `World` itself still waits for the
   maintainer's confirmation in chunk 2w; a slug is only its name.
-- **Locks:** `ACCESS EXCLUSIVE` for the column, then `SHARE` for the index build, on 6 rows.
+- **Locks:** `ACCESS EXCLUSIVE`, taken by the `ADD COLUMN` and held through the CHECK, the index build
+  and the commit, on 6 rows. The index build's own `SHARE` adds nothing under it.
 - **The `42703` window:** `program_blocks` gains a column, and the program writers' inserts name it.
   So it merges outside logging hours, as (a) does.
 - **Inventory:** not personal, so it goes in O4's named list, with its reason.
@@ -537,8 +577,18 @@ END $$;
   - **No NULL-start row that closes before its assignment starts:** `effective_from IS NULL AND
 effective_to < active_from`. The backfill would give such a row a reversed range, and the range
     CHECK would fail the migration.
-- **What M4 can't rule out is a request to an old deployment's own URL.** Vercel keeps those
-  reachable. After (f), such a request's `putOn` is refused and reaches Sentry.
+- **This is a cutover, not writer retirement.** M4 can't prove that an old deployment never writes
+  again (ChatGPT final review, P1-01).
+  - **How an old deployment could still write:** Vercel keeps old deployments reachable at their own
+    URLs. If Skew Protection is on, Vercel also routes an old open tab's Server Action to its old
+    deployment, for the protection's maximum age.
+  - **What M4 adds:** whether Skew Protection is on, and its maximum age. (f) opens only once that
+    age has passed since the dated deploy. Whether a production Clerk session works on an old
+    deployment's `*.vercel.app` URL is _unverified_; M4 records it.
+  - **What is left is a refused write, never a wrong row.** A request that still reaches an old
+    `putOn` after (f) is refused with `23514`, reaches Sentry and the error page, and a reload
+    recovers it. **Accepting that as an operational exception is the maintainer's decision**, sent
+    through the board (recommended: accept).
 - **M1 is cut, and M3 re-run, before (f) merges.**
 - **Proofs:**
   - a NULL insert is refused;
@@ -684,18 +734,18 @@ in git beyond the number.
 assignments, 279 entry sets, 173 quantities, 6 program blocks, 25 workouts, 2 household members.
 Every lock estimate above is against these sizes. M3 is re-run only before (b), (f) and (l)–(m), the letters whose cost depends on the count.
 
-| Id  | When                                                           | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| --- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M1  | Before (b) and (f) merge, as close to the apply as practicable | Cut a Neon restore branch with no compute, held 7 days. Record its id, source branch, creation time, expiry and the `migrate.yml` run it precedes in the ledger, never in git ([runbooks.md](../runbooks.md)). It is a recovery and comparison source. Restoring production from it is an incident decision that loses later writes                                                                                                                                                                                                                                                                                                             |
-| M2  | In M1's session, before (b)                                    | In **production and the preview project**, read-only, as the role each migrator uses: `SELECT name, default_version, installed_version FROM pg_available_extensions WHERE name = 'btree_gist';` and `SELECT has_database_privilege(current_user, current_database(), 'CREATE');`. Then the binding test, **on a Neon branch, never production:** `CREATE EXTENSION IF NOT EXISTS btree_gist;` as that role. All must pass, or D1 drops (l)–(m)                                                                                                                                                                                                  |
-| M3  | Done; re-run before (b), (f), (l)–(m)                          | `SELECT (SELECT count(*) FROM program_assignment_weekdays) AS weekday_rows, (SELECT count(*) FROM program_assignment_weekdays WHERE deleted_at IS NOT NULL) AS weekday_rows_deleted, (SELECT count(*) FROM program_assignments) AS assignments, (SELECT count(*) FROM entry_sets) AS entry_sets, (SELECT count(*) FROM entry_set_quantities) AS quantities, (SELECT count(*) FROM program_blocks) AS blocks, (SELECT count(*) FROM workouts) AS workouts, (SELECT count(*) FROM household_members) AS members;` The PRs for (b), (f) and (l)–(m) re-run it before merge and restate the counts they rely on; the others cite the 2026-12-01 run |
-| M4  | Before (f) opens                                               | A positive cutover (§ (f)): the insert-path grep lists only dated writers, production's deployment contains the dated `putOn`, and `SELECT count(*) FROM program_assignment_weekdays WHERE effective_from IS NULL AND created_at > '<that deploy>';` is 0; and `SELECT count(*) FROM program_assignment_weekdays w JOIN program_assignments a ON a.id = w.assignment_id WHERE w.effective_from IS NULL AND w.effective_to < a.active_from;` is 0 (a row the backfill would give a reversed range)                                                                                                                                               |
-| M5  | Before (g) merges                                              | `SELECT count(*) FROM program_assignment_weekdays WHERE effective_from IS NULL;`, which must be 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| M6  | Before (j) and (k) merge                                       | Each origin CHECK's predicate negated, against the cutoff (j) states, counted per table: each 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| M7  | Before (l)–(m) merges                                          | `SELECT count(*) FROM program_assignment_weekdays a JOIN program_assignment_weekdays b ON a.id < b.id AND a.assignment_id = b.assignment_id AND a.weekday = b.weekday AND a.deleted_at IS NULL AND b.deleted_at IS NULL AND daterange(a.effective_from, a.effective_to, '[]') && daterange(b.effective_from, b.effective_to, '[]');`, which must be 0 (this needs no extension)                                                                                                                                                                                                                                                                 |
-| M8  | In M2's Neon session, before (b) opens                         | On a **separate** branch of production, never the M1 restore branch, apply (b)'s SQL as the `migrate.yml` role and time it from the first `ALTER` to the commit. Over 2 s, (b) doesn't open. The same rehearsal is repeated for (f) before it opens                                                                                                                                                                                                                                                                                                                                                                                             |
-| M9  | Right after `migrate.yml` applies (b)                          | `SELECT count(*) AS total_rows, count(*) FILTER (WHERE w.effective_from IS NULL) AS missing_dates, count(*) FILTER (WHERE w.effective_from IS DISTINCT FROM a.active_from) AS incorrect_dates FROM program_assignment_weekdays w JOIN program_assignments a ON a.id = w.assignment_id;`, expecting 0 and 0. Counts only. It holds only until the dated writer deploys, so it is a check at the apply, never a standing invariant. A nonzero `missing_dates` can only be an old `putOn` after the apply, which `created_at` shows                                                                                                                |
-| M10 | After every apply                                              | The catalog read that makes a letter "seen applied" (§ The queue): the column, index or constraint the letter added, from `information_schema.columns`, `pg_indexes` or `pg_constraint`. Read-only; names and booleans only                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Id  | When                                                           | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| --- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| M1  | Before (b) and (f) merge, as close to the apply as practicable | Cut a Neon restore branch with no compute, held 7 days. Record its id, source branch, creation time, expiry and the `migrate.yml` run it precedes in the ledger, never in git ([runbooks.md](../runbooks.md)). It is a recovery and comparison source. Restoring production from it is an incident decision that loses later writes                                                                                                                                                                                                                                                                                                                                                                    |
+| M2  | In M1's session, before (b)                                    | In **production and the preview project**, read-only, as the role each migrator uses: `SELECT name, default_version, installed_version FROM pg_available_extensions WHERE name = 'btree_gist';` and `SELECT has_database_privilege(current_user, current_database(), 'CREATE');`. Then the binding test, **on a Neon branch, never production:** `CREATE EXTENSION IF NOT EXISTS btree_gist;` as that role. All must pass, or D1 drops (l)–(m)                                                                                                                                                                                                                                                         |
+| M3  | Done; re-run before (b), (f), (l)–(m)                          | `SELECT (SELECT count(*) FROM program_assignment_weekdays) AS weekday_rows, (SELECT count(*) FROM program_assignment_weekdays WHERE deleted_at IS NOT NULL) AS weekday_rows_deleted, (SELECT count(*) FROM program_assignments) AS assignments, (SELECT count(*) FROM entry_sets) AS entry_sets, (SELECT count(*) FROM entry_set_quantities) AS quantities, (SELECT count(*) FROM program_blocks) AS blocks, (SELECT count(*) FROM workouts) AS workouts, (SELECT count(*) FROM household_members) AS members;` The PRs for (b), (f) and (l)–(m) re-run it before merge and restate the counts they rely on; the others cite the 2026-12-01 run                                                        |
+| M4  | Before (f) opens                                               | A positive cutover (§ (f)), not writer retirement: Vercel Skew Protection on or off, and its maximum age, which must have passed since the dated deploy; the insert-path grep lists only dated writers, production's deployment contains the dated `putOn`, and `SELECT count(*) FROM program_assignment_weekdays WHERE effective_from IS NULL AND created_at > '<that deploy>';` is 0; and `SELECT count(*) FROM program_assignment_weekdays w JOIN program_assignments a ON a.id = w.assignment_id WHERE w.effective_from IS NULL AND w.effective_to < a.active_from;` is 0 (a row the backfill would give a reversed range)                                                                         |
+| M5  | Before (g) merges                                              | `SELECT count(*) FROM program_assignment_weekdays WHERE effective_from IS NULL;`, which must be 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| M6  | Before (j) and (k) merge                                       | Each origin CHECK's predicate negated, against the cutoff (j) states, counted per table: each 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| M7  | Before (l)–(m) merges                                          | `SELECT count(*) FROM program_assignment_weekdays a JOIN program_assignment_weekdays b ON a.id < b.id AND a.assignment_id = b.assignment_id AND a.weekday = b.weekday AND a.deleted_at IS NULL AND b.deleted_at IS NULL AND daterange(a.effective_from, a.effective_to, '[]') && daterange(b.effective_from, b.effective_to, '[]');`, which must be 0 (this needs no extension)                                                                                                                                                                                                                                                                                                                        |
+| M8  | In M2's Neon session, before (b) opens                         | On a **separate** branch of production, never the M1 restore branch, apply (b)'s SQL as the `migrate.yml` role and time it from the first `ALTER` to the commit. Over 2 s, (b) doesn't open. The same rehearsal is repeated for (f) before it opens                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| M9  | Right after `migrate.yml` applies (b)                          | `SELECT count(*) AS total_rows, count(*) FILTER (WHERE w.effective_from IS NULL) AS missing_dates, count(*) FILTER (WHERE w.effective_from IS NOT NULL AND w.effective_from <> a.active_from) AS incorrect_dates FROM program_assignment_weekdays w JOIN program_assignments a ON a.id = w.assignment_id;`, expecting 0 and 0, counts only. **Any nonzero count is unexplained until it is reconciled,** and (b) isn't complete until then. A NULL row created before the apply means the backfill missed it; a NULL created after it is an old `putOn`, and `created_at` tells the two apart. It holds only until the dated writer deploys, so it is a check at the apply, never a standing invariant |
+| M10 | After every apply                                              | The catalog read that makes a letter "seen applied" (§ The queue): the column, index or constraint the letter added, from `information_schema.columns`, `pg_indexes` or `pg_constraint`. Read-only; names and booleans only                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 ## Test plan
 
@@ -709,18 +759,18 @@ Every lock estimate above is against these sizes. M3 is re-run only before (b), 
 
 ## Risks / rollback
 
-| Risk                                                                                                | Mitigation                                                                                                                                                                                                           |
-| --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Two letters apply together, and a NOT VALID shares a transaction with its VALIDATE                  | The queue: one unapplied on `main`, each seen applied (green run plus M10's catalog read), and each merge cleared by the board                                                                                       |
-| (b)'s backfill writes a wrong date, or runs long under its lock                                     | The date written is `active_from`, which is what NULL already meant (K7). The in-migration guard (1,000 rows), M8's timed rehearsal (2 s criterion) and M9's check after the apply. Rollback is phase-scoped (§ (b)) |
-| (f) races an old `putOn`, or an old deployment's URL still writes NULL                              | (f) locks first and asserts no NULL before commit. M4 is a positive cutover. A write to an old URL after (f) is refused (`23514`, to Sentry), never stored wrong                                                     |
-| (h)–(i) drops a key that something still targets with `ON CONFLICT` (`42P10` at runtime)            | The name grep and the `onConflict` grep, and the writer queue's cases on real Postgres                                                                                                                               |
-| (l)–(m) fails in `migrate.yml` on an overlap and blocks the queue                                   | M7 first. Recovery is a forward migration or a correction to the overlapping rows. An applied migration is never edited                                                                                              |
-| The extension can't be created by a migrator's role, and the pending batch fails                    | M2 on a Neon branch with that role, in production and preview. If it fails, (l)–(m) doesn't exist                                                                                                                    |
-| A migration from another queue lands between letters                                                | Only lane A writes migrations for Beta 1 (milestone). Each letter regenerates on top of `main`                                                                                                                       |
-| Lock waits on a table a live read or logging uses                                                   | Deploy windows; `lock_timeout` of 2 s for (f), (h)–(i), (j) and (l)–(m), 5 s elsewhere, so a blocked DDL fails fast rather than queueing writes behind it                                                            |
-| The build from a merge serves before its migration applies (`42703` on every insert into the table) | Windows for (a), (b) and (e); M10 confirms the apply; if it fails, roll Vercel back and re-dispatch (§ The queue)                                                                                                    |
-| (a) or (j) deadlocks against a writer                                                               | Both lock `entry_sets` before `entry_set_quantities`, the writers' order, stated in each header                                                                                                                      |
+| Risk                                                                                                | Mitigation                                                                                                                                                                                                              |
+| --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Two letters apply together, and a NOT VALID shares a transaction with its VALIDATE                  | The queue: one unapplied on `main`, each seen applied (green run plus M10's catalog read), and each merge cleared by the board                                                                                          |
+| (b)'s backfill writes a wrong date, or runs long under its lock                                     | The date written is `active_from`, which is what NULL already meant (K7). The in-migration guard (1,000 rows), M8's timed rehearsal (2 s criterion) and M9's check after the apply. Rollback is phase-scoped (§ (b))    |
+| (f) races an old `putOn`, or an old deployment's URL still writes NULL                              | (f) locks first and asserts no NULL before commit. M4 is a positive cutover. A write to an old URL after (f) is refused (`23514`, to Sentry), never stored wrong                                                        |
+| (h)–(i) drops a key that something still targets with `ON CONFLICT` (`42P10` at runtime)            | The name grep and the `onConflict` grep, and the writer queue's cases on real Postgres                                                                                                                                  |
+| (l)–(m) fails in `migrate.yml` on an overlap and blocks the queue                                   | M7 first. An overlap is the retryable case: a guarded correction fixes the rows, then the workflow is re-dispatched. An unavailable extension is the permanent case (§ The queue). An applied migration is never edited |
+| The extension can't be created by a migrator's role, and the pending batch fails                    | M2 on a Neon branch with that role, in production and preview. If it fails, (l)–(m) doesn't exist                                                                                                                       |
+| A migration from another queue lands between letters                                                | Only lane A writes migrations for Beta 1 (milestone). Each letter regenerates on top of `main`                                                                                                                          |
+| Lock waits on a table a live read or logging uses                                                   | Deploy windows; `lock_timeout` of 2 s for (f), (h)–(i), (j) and (l)–(m), 5 s elsewhere, so a blocked DDL fails fast rather than queueing writes behind it                                                               |
+| The build from a merge serves before its migration applies (`42703` on every insert into the table) | Windows for (a), (b) and (e); M10 confirms the apply; if it fails, roll Vercel back and re-dispatch (§ The queue)                                                                                                       |
+| (a) or (j) deadlocks against a writer                                                               | Both lock `entry_sets` before `entry_set_quantities`, the writers' order, stated in each header                                                                                                                         |
 
 **Rollback:** every expand letter, (a)–(e), is undone by omission, because no deployed code
 needs to stop reading it. The contract letters are undone by a forward migration: (f)/(g) and (j)/(k)
@@ -829,6 +879,27 @@ re-creating it would fail. Recovery is fix-forward only.
 | R4  | M3's row still said every PR re-runs it                                                      | **accepted** | Only (b), (f) and (l)–(m)                                                                               |
 | R5  | `766`, `778` and `784` also break the byte-equality check, which could go red first          | **accepted** | The equality assertion runs after the behavioural proofs                                                |
 | R6  | `adding-exclusion-constraint` is an unverified Squawk rule name                              | **accepted** | Marked unverified; (l)–(m) confirms it against CI's Squawk output                                       |
+
+### Final pre-merge read (ChatGPT, the board's independent review, at `b43a1afd`)
+
+> DO NOT MERGE: 0 P0, 5 P1, 6 P2. All of them are amendments to the text, with no new panel. It found
+> (b)'s earlier P1-02, P1-04 and P1-05 resolved, and P1-01 and P1-03 partial (rows F-1 and F-3
+> below). It found no claim that relies on the unwired Neon-branch gate. Checked line by line, one
+> Opus pass.
+
+| #    | Finding (short)                                                           | Verdict                           | Resolution                                                                                                                                                                                                              |
+| ---- | ------------------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F-1  | M4 shows a cutover, not writer retirement; old deployments stay reachable | **accepted; maintainer decision** | Renamed a cutover. M4 adds Skew Protection and its maximum age, plus whether an old URL can authenticate (unverified). The remaining refused write is an operational exception for the maintainer (recommended: accept) |
+| F-2  | The `42703` window contradicts AGENTS.md's deploy order                   | **accepted; maintainer decision** | (A) a promotion gate (recommended) or (B) a recorded exception. (a), (b) and (e) don't open until it is decided                                                                                                         |
+| F-3  | The merged letters contradict the still-merged spec                       | **accepted**                      | The grouping holds only once the Delta 5 spec PR merges, before (h)–(i) or (l)–(m) opens. Until then they ship as four PRs                                                                                              |
+| F-4  | The serial gate covers production, not preview                            | **accepted**                      | "Seen applied" also needs `migrate-preview.yml` green on the SHA                                                                                                                                                        |
+| F-5  | A permanently failing migration can't be fixed forward                    | **accepted**                      | Retryable and permanent failures told apart. A permanent failure freezes the queue for a board- and maintainer-approved recovery PR                                                                                     |
+| F-6  | M8's 2 s is not an enforced bound                                         | **accepted**                      | Called a rehearsal criterion. M8 is re-run if M3 grows by more than half or the SQL changes                                                                                                                             |
+| F-7  | M9 assumes away the failure it checks for, and double-counts NULLs        | **accepted**                      | Nonzero counts are unexplained until reconciled; `incorrect_dates` counts non-NULL rows only                                                                                                                            |
+| F-8  | (e) repeats the lock-lifetime error                                       | **accepted**                      | `ACCESS EXCLUSIVE` held through the index build to commit, in the SQL comment and the Locks bullet                                                                                                                      |
+| F-9  | (a) puts `no_copy` in the non-personal list, against A9                   | **accepted**                      | (a) now matches A9                                                                                                                                                                                                      |
+| F-10 | D1's prerequisite is circular: the CI probe can't precede the PR          | **accepted**                      | (l)–(m)'s row splits what is needed to open from what is needed to merge. Embedded Postgres "ships the files" until an `e2e:local` run exercises them                                                                   |
+| F-11 | The `.expect` rule forbids the structural proofs (g) and (k) need         | **accepted**                      | A structural assertion is allowed where the property is catalog state or parity; a definition-text expectation still isn't                                                                                              |
 
 ### `ID-1`'s six keep-open items
 
