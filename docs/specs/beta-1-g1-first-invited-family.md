@@ -19,6 +19,9 @@ lane-l-logging-ui:
   - apps/web/app/p/[profileId]/bodyweight-section.test.tsx
   - apps/web/app/p/[profileId]/day-nav.tsx
   - apps/web/app/p/[profileId]/day-nav.test.ts
+  - apps/web/app/p/[profileId]/day-nav-live.tsx # these three arrived with #855 (§ Delta 3)
+  - apps/web/app/p/[profileId]/day-nav-live.test.tsx
+  - apps/web/app/p/[profileId]/day-arrow.ts
   - docs/features/day-page.md
 lane-p-programs-ui:
   - apps/web/components/program-builder/
@@ -37,7 +40,7 @@ lane-o-onboarding-and-ops:
 
 # Beta 1, gate 1 — the first invited family
 
-> **Status: signed off by the maintainer, 2026-11-30; two Deltas the same day (§ Delta 2, then § Delta 1).** Panelled by eight lenses, with a
+> **Status: signed off by the maintainer, 2026-11-30; two Deltas the same day (§ Delta 2, then § Delta 1), and a third that changes only lane L's list (§ Delta 3).** Panelled by eight lenses, with a
 > second pass by the four whose findings reshaped it. The maintainer answered the three questions the
 > panel raised, and every finding is reconciled (§ Review-response log). This is the
 > engineering spec for the first household outside the maintainer's own. It executes a product scope
@@ -49,6 +52,30 @@ lane-o-onboarding-and-ops:
 > items: no profile is tied to a login, no age rule is added, and no athlete is pinned to a household
 > (the setup screen binds a login, as AUTH-1 does). `IMPORT-1` and `MCP-1` come after Beta 1.
 > Streaks (`MOT-1`) are gate 2, and read this spec's move facts._
+
+## Delta 2026-11-30 (3) — lane L's list, after the slicing
+
+**Source.** The vertical slicing
+([beta-1.md → Lanes for Beta 1](../milestones/beta-1.md#lanes-for-beta-1-vertical-slicing)) ran
+`docs/parallel-work.md`'s gate 1 against `main` at `64c7b73c`. It keeps lanes L, P and O as this
+spec has them, and it found lane L's list three files short. "§ Delta 3" is this block. _Proposed
+in the slicing's PR and not yet signed off; the maintainer's merge of that PR is its sign-off. It
+was read by one architecture lens with the slicing, not by a panel._
+
+**What changed: three paths in the frontmatter, and nothing else.** #855 merged after this spec was
+written, and it split the day nav. `day-nav.tsx`, which is lane L's, now imports `day-nav-live.tsx`
+and `day-arrow.ts`, and `day-nav-live.test.tsx` covers them. L14's Today control is a change to the
+day nav, and the day nav's focus and announcements (L16) now live in those files. So
+`lane-l-logging-ui` gains the three. No guide owns them: lane L still reaches `day-page.md` alone,
+and `pnpm guides:check` stays green.
+
+**Unchanged.** Every criterion, shape, chunk and size; lanes P and O; and § Lanes' table, which
+already says "the bodyweight and day-nav files".
+
+**Recorded in the slicing, not here,** because none of it changes this spec: the order of G1a's
+slices, lane L's two seats, the four places a feature crosses two lanes, and which of today's
+threads takes each seat. One gap the slicing found in § Lanes' table is left for the cold dry run:
+lane L calls `moveWorkout` for Move back, and its Reads column names no move shape.
 
 ## Delta 2026-11-30 (2) — the alignment pass
 

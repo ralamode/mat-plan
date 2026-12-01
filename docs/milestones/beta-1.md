@@ -630,8 +630,8 @@ gantt
   section Planning
   Alignment pass, Delta 2, chunk 0 plan (PRs 859, 860)  :done,   plan0, 2026-11-30, 2d
   refine-idea - G2's open questions                    :active, ri,    2026-12-01, 2d
-  Vertical slicing (Fable drafts, ChatGPT reviews)     :        slice, after ri, 3d
-  Schedule chart (this), performance ledger           :active, gl,    2026-12-01, 4d
+  Vertical slicing (Fable drafts, ChatGPT reviews)     :done,   slice, 2026-12-01, 2d
+  Schedule chart, performance ledger                   :done,   gl,    2026-12-01, 2d
   Lanes refreshed, models set                          :        lanes, after slice, 1d
 
   section Chunk 0 - the contract (11 PRs)
@@ -649,26 +649,29 @@ gantt
   Contract frozen (Gate A)                             :milestone, ga, after c11, 0d
 
   section G1a - the invite
-  Chunk 1 - migrations, one at a time (11)             :        m1, after c11, 6d
-  Chunk 2 - the thin slice                             :        ts, after c11, 2d
-  Chunk 2w - writers and actions                       :        w2, after ts, 5d
-  Lane L - logging screens (3a)                        :        l3, after lanes, 8d
-  Lane P - programs screens (4a)                       :        p4, after lanes, 8d
-  Lane O - onboarding and ops (5a)                     :        o5, after lanes, 8d
+  Chunk 1 - migrations (a) to (e), one at a time       :        m1, after c11, 3d
+  Chunk 2 - the thin slice (slice 1)                   :        ts, after c11, 2d
+  Chunk 2w - writers, days first (slices 2 to 4)       :        w2, after ts, 5d
+  Chunk 1 - migrations (f) to (k), behind the writers  :        m1b, after w2 m1, 3d
+  Lane L - the day page, two seats (3a)                :        l3, after c11 lanes, 8d
+  Lane P - the programs pages (4a)                     :        p4, after c11 lanes, 8d
+  Lane O - documents that need no contract             :        o0, after lanes, 4d
+  Lane O - setup and starter screens (5a)              :        o5, after c11 lanes, 8d
   Maintainer confirms The Daily Five                   :crit,   d5, 2026-12-01, 9d
-  Chunk 6 - the invite week                            :crit,   iw, after w2, 7d
+  Chunk 6 - the invite week                            :crit,   iw, after w2 m1b l3 p4 o5, 7d
   Invite family 1                                      :milestone, inv, after iw, 0d
 
   section G1b - the weight work
-  Chunk 7 - G1b migrations                             :        m7, after m1, 4d
+  Chunk 7 - G1b migrations                             :        m7, after m1b, 4d
   Chunk 8 - catalog                                    :        cat, after m7, 4d
   Chunk 9 - weights screens                            :        wt, after cat, 7d
 
   section G2 - 3-5 families
-  G2 spec and prototype                                :        g2s, after slice, 6d
-  G2 build - streaks, History, Progress, Last time     :        g2b, after inv, 21d
+  G2 spec and prototype                                :        g2s, after ri slice, 6d
+  G2 first slice - a streak number on the day page     :        g2a, after inv g2s, 5d
+  G2 lanes - History, Progress, Last time, copy, invites :      g2b, after g2a, 16d
   Two weeks of use, then the feedback check-in         :        use, after inv, 14d
-  Widen to 3-5 families                                :milestone, wide, after g2b, 0d
+  Widen to 3-5 families                                :milestone, wide, after g2b use, 0d
 
   section Ops and performance
   OPS-3 restore drill                                  :active, ops3, 2026-12-01, 7d
@@ -683,77 +686,308 @@ gantt
   - `crit`: on the critical path, or a gate held by the maintainer.
 - **Dependencies are `after`,** so moving one bar's dates moves everything behind it.
 - **G1b doesn't hold G2** (spec § Delta 2). G2's build follows the invite, not chunk 9.
-- **What the slicing changes:** the vertical slicing replaces the lane bars (L, P, O) with the
-  vertical lanes it defines. G2's bars become G2's own chunks once its spec exists.
+- **The lane bars are [§ Lanes for Beta 1](#lanes-for-beta-1-vertical-slicing)'s.** L, P and O stay.
+  A lane's screens start at the spec's Gate A, once the lanes are refreshed. Chunk 1 is drawn as two
+  bars, because letters (f) to (k) wait for the writers. The invite week waits for the writers,
+  those letters and all three lanes.
+- **The slices are not drawn.** Each one closes at its own Gate B, inside these bars, so there is no
+  integration bar at the end.
+- **G2's bars are provisional** until its spec exists. Its first slice is a streak number; the 21
+  days of the earlier single bar are split 5 and 16.
 
-_The plan below (2026-11-14) is kept as written. The G1 spec and this chart now set Beta 1's order,
-and the slicing PR rewrites what remains of it._
+_Replaced 2026-11-30._ An ordering list written here on 2026-11-14 put Beta 1's rows in six groups.
+The G1 spec, signed off on 2026-11-30, re-cut all of it, so the list is gone;
+`git log -p -- docs/milestones/beta-1.md` has it. Beta 1's order now lives in three places:
 
-Starts after family #1 has used Beta 0 for two weeks **and Ray has read their feedback and decided to
-widen.**
-⚠️ _Re-stated 2026-11-14:_ family #1 is now invited **at** Beta 1 and uses Beta 1 for two weeks;
-the feedback check-in decides the widening to 3–5 (see the note under "Beta 0"). That check-in is a step, not an afterthought — it is the reason for the beta.
+- **What, and in what order:** the [G1 spec](../specs/beta-1-g1-first-invited-family.md) →
+  § Chunks, in order, and [chunk 0's plan](../plans/beta1-g1-chunk-0-contract.md). Gate 1 is the
+  first invited family, in two releases: G1a, the invite, and G1b, the weight work straight after.
+- **Who builds what at the same time:** [§ Lanes for Beta 1](#lanes-for-beta-1-vertical-slicing).
+- **When:** the chart above.
 
-⚠️ **Re-ordered 2026-11-14 (proposed, with [`FAM-1`](./fam-1-family-program.md); the maintainer decides).**
-`FAM-1` takes the slice of PROG-1 that one household on one program needs; what it leaves moves
-here, in this order:
+**Gate 2, 3 to 5 families, has no spec yet.** The family invited at G1a uses the app for two weeks,
+and the maintainer's read of their feedback decides the widening. That check-in is a step, not an
+afterthought: it is the reason for the beta.
 
-⚠️ _Revised 2026-11-14 (maintainer): logging and scheduling come first_, so the household's own use
-improves before anyone is invited, and the invited family gets per-athlete days on day one.
-`FAM-1` now also takes supersets and per-row strength logging.
+**What the old list named, and where it is now:**
 
-1. **Logging:** `FEED-0` · (`V1-24` 2b folded into `FAM-1` step 13b, 2026-11-14) · `PICK-1` PR 4 ·
-   `MOV-1` · structured worn load (GAP-3 PR 4b).
-2. **Scheduling:** `SCHED-1` 1b, 1d, 1e → `ASSIGN-READ` → `ASSIGN-1` (per-athlete days, Move,
-   Change days, Undo; several programs and Take off moved into `FAM-1`, 2026-11-14) · rotation for created programs (R3) · **the nothing-due-day
-   rule**, including optional workouts → `MOT-1`.
-3. **Before the first invite:** `ONB-2`, re-scoped 2026-11-14 (proposed): a new household browses 2–3
-   curated starters and tries one as an editable copy, or builds its own. **No default program ships** (maintainer, 2026-11-14) ·
-   V1-22 A4-3c and A4-4 · `PROGS-1`. Then invite family #1.
-4. **During the two weeks:** authoring depth: `TGT-1` · changing a superset mid-workout · the
-   athlete's note (R8) · `ITEM-1` with `ACT-1` · `CLONE-1` → `RETIRE-1` → `HIST-1`, with V1-22 chunk
-   3's verdict.
-5. **Widen to 3–5:** household members by invitation, step-up, self-serve deletion, client-side
-   Sentry, the audit log, the support runbooks.
-6. `V1-16`, `PROGS-2` (`CAT-3` moved into Beta 0 on 2026-11-17). `CAT-4` (a catalog admin) and
-   `CAT-5` (variations) joined on 2026-11-17: wanted before the pilot, not scoped, and not yet
-   placed in this order.
+- **In gate 1:** parts of `ASSIGN-1`, `ONB-2`, `OPS-3`, `MOV-1`, `V1-32` and `CAT-3` A3 (the
+  [`BETA1-G1`](../plan.md#beta1-g1) row).
+- **Given to gate 2 by the spec's § Out of scope:** streaks and excused days (`MOT-1`), the history
+  feed (the old list's `FEED-0`), in-app invites with roles and confirm-it's-you, rotation, program
+  copy and archive (`CLONE-1`'s remainder, `RETIRE-1`), the item note, "Last time", and the audit
+  table. `HIST-1` stays deferred (spec § Delta 1).
+- **Placed by nothing yet:** `PICK-1` PR 4, structured worn load (`GAP-3` PR 4b), `SCHED-1` 1b, 1d
+  and 1e, `ASSIGN-READ`, `V1-22` A4-3c, A4-4 and chunk 3's verdict, `PROGS-1`, `PROGS-2`, `TGT-1`,
+  changing a superset mid-workout, `ITEM-1` with `ACT-1`, `V1-16`, `CAT-4`, `CAT-5`, `PROF-1`'s
+  rename and archive, `V1-24`'s in-place corrections, self-serve deletion and client-side Sentry.
+  Some of these may have shipped in Beta 0 under another id; this PR did not check each one. Each
+  keeps its row in [plan.md](../plan.md), and G2's spec gives it a place, defers it or marks it
+  done. The older bullet list that sat under the ordering list went with it, on the same terms.
 
-Each group is planned, prototyped and signed off when Beta 1 is planned, after Beta 0's sign-off.
+### Lanes for Beta 1 (vertical slicing)
 
-The list below is kept as written; the bullets above set the order.
+_Drafted 2026-11-30, in the maintainer's order: the contract first (chunk 0), then this slicing,
+then the lanes refreshed and their models set, then the build. It divides what is left of Beta 1
+into tracks that can run at the same time. It adds no criterion and no shape. The
+[G1 spec](../specs/beta-1-g1-first-invited-family.md) says what is built, and its `lane-*`
+frontmatter is what `pnpm guides:check` reads. "The plan" below is
+[chunk 0's plan](../plans/beta1-g1-chunk-0-contract.md)._
 
-- **Programs:** **V1-22** (edit a program — its plan sizes it at four PRs) and **SCHED-1** (which days
-  a program runs; a fixed-weekday first cut is fine).
-- **MOT-1** — streaks, on top of SCHED-1 so a rest day is not a broken streak. **Rule settled
-  2026-11-14** ([MOT-1.5](../plan.md)): every counting workout due must be done; workouts count
-  unless switched off; nothing counting due is neutral; excused days with a reason, no cap, shown in
-  the streak.
-- **Athletes:** PROF-1 rename and archive.
-- **Household members:** a second parent, and a coach, join by invitation — Clerk Organizations or a
-  hand-built link, decided in AUTH-1's plan. A hand-built link needs a ≥128-bit token stored hashed,
-  short expiry, single use, revocable, owner-only minting, a confirm screen naming the household, and
-  never a token in a logged URL path. **Roles:** owner vs member — who invites, removes, deletes,
-  exports.
-- **Step-up** (Clerk reverification) before delete-household, delete-athlete (PROF-1), invite, member removal and export — on a
-  shared phone, the kid holds the parent's session.
-- **In-place correction:** V1-24 2 (check-ins), 3a/3b (strength sets), 1c/1d (duplicates).
-- **Self-serve household deletion**, behind step-up, replacing the beta-0 runbook.
-- **Client-side Sentry** with its own scrubber, Session Replay off, an opaque user id only, a tunnel
-  rather than widening `connect-src`.
-- **The sensitive-action audit log** SECURITY.md describes: actor, action and resource ids, never values.
-- **Support:** runbooks for "I logged the wrong thing", account recovery and member removal; a feedback
-  link in the footer; a short tester guide.
+_Roadmap alignment (2026-11-30): orders the rest of `BETA1-G1` and names G2's first slice
+(`MOT-1`); gates nothing new. Checked against `ID-1`'s keep-open items: no shape, column or screen
+is added here, so none of them is decided. Checked against the private roadmap; nothing to add
+here._
+
+#### The decision: lanes stay by surface, and each slice is a vertical
+
+G1a's screen work can be cut two ways.
+
+- **By surface, as the spec has it.** One lane for each place a person looks: the day page (L), the
+  programs pages (P), and setup with its documents (O). The contract owner holds everything under
+  them: the schema, the writers, the DAL and the actions.
+- **By feature.** One lane for each thing a person does: invite and setup, scheduling, logging,
+  weights.
+
+| Cut        | For it                                                                                                                                                                                                 | Against it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| By feature | One owner closes each feature. Each lane ends in something to show. No lane becomes the place every feature lands: Beta 0's day-page lane went from 9 of 46 planned PRs to 20 of 72                    | **Gate 1 refuses it.** Scheduling and logging both change shipped files under `apps/web/components/day/`: the accepted prototype opens the Move sheet from the workout's own card (`workout-card.tsx`) and puts "Move a missed workout…" under today's workouts, on the day screen. Both lanes would owe `day-page.md`. A lane guide relieves new files in a new directory only ([features README](../features/README.md#guides-for-work-run-in-lanes)), so the two would queue on the day page. **It gains little while the writers are held apart:** a vertical's point is one owner from column to screen, and G1a keeps the writers with the contract owner on purpose. **Chunk 0 is built on L, P and O:** the plan's PR 7 (the inventory), PR 9 (the copy modules), PR 10 (the ranges) and PR 11 (the dry run) all name them, and its first PRs are being built |
+| By surface | Gate 1 passes today, mechanically. It is how FAM-1 ran: its screen lanes did their first six waves before any program data existed. Chunk 0's plan stands as written, and no lane's files change hands | A feature that shows on two surfaces is finished by two lanes, with nobody named to close it. The day page still carries the most                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+
+**Chosen: by surface (L, P and O), with the work ordered in vertical slices.** A lane says who may
+change which files at the same time. A slice says what ships together, and in what order. Each slice
+below is one feature cut through every layer: its migrations, its writers, the screens in whichever
+lanes show it, and a named step that closes it. That keeps what the feature cut gets right. It also
+answers the two points against the surface cut: each place a feature crosses lanes is named below,
+and lane L has two seats.
+
+**Writers stay with the contract owner through G1a** (maintainer; spec § Lanes: two gates). Beta 0's
+fake and real writers disagreed, and only review caught it. So no lane below owns a writer, a query,
+the DAL or an action, and every slice is closed by a contract-owner PR, never by a lane's.
+
+#### The slices
+
+| Slice                                                            | Criteria                              | Chunk 1's letters         | Contract owner (chunks 2, 2w)                                                                             | Lane L                                                                                          | Lane P                                                                                                     | Lane O                                                                  | Closed when                                                            |
+| ---------------------------------------------------------------- | ------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| **1 · A set keeps where its numbers came from** (the thin slice) | L3, L4, L5                            | (a); then (j), (k)        | Origins recomputed; the un-ticked read                                                                    | A set row that shows origins and holds an un-ticked set's numbers                               | —                                                                                                          | —                                                                       | Chunk 2 is green on both runners                                       |
+| **2 · Each athlete's own days, and moving one**                  | P1 to P4                              | (b), (c); then (f) to (i) | Dated weekdays in the resolver and the ✓ check; `changeDays`; `moveWorkout`                               | The two "Moved" lines, Move back on a day, the card's Move day control, the missed-workout link | Put on with chosen days; the Move day, Change days and missed-workout sheets; Move back after a move there | —                                                                       | `moveWorkout` and `changeDays` pass Gate B, and crossing 1 is mounted  |
+| **3 · Extras, the weigh-in and the rest of the day**             | L6, L7, L11, L12 (Simple), L13 to L17 | none after (a)            | The extras' three writes; the 8% note's action                                                            | Extras; Previous; focus and announcements. Second seat: the weigh-in and the day nav            | P8, the picker's View, which needs no writer                                                               | —                                                                       | Each screen's own Gate B                                               |
+| **4 · Invite and setup**                                         | O1 to O5                              | (d), (e)                  | `setupHousehold`, the admission correction and its purge; `copyStarter`, once The Daily Five is confirmed | "Try the starter" on the not-on-a-program page                                                  | —                                                                                                          | Setup, not linked yet, the starter; O3's and O4's tests; O5's documents | Crossing 2 is mounted and O5 is checked. Then chunk 6, the invite week |
+
+**Why this order.** It is proposed: the board's order book (the plan's PR 10) is the live record,
+and this is its first entry.
+
+- **Slice 1 is the spec's.** The contract is proved on one real path before anything widens it.
+- **Slice 2 goes second because its tail is the longest.** Change days' Gate B waits for migration
+  (i). Letters (f) to (i) each wait for the dated writer to be live, and then for the letter before
+  to be seen applied. Starting that writer second starts the longest wait first.
+- **Slice 3 needs no migration after (a).** Its writers and screens fill the time slice 2's letters
+  spend applying.
+- **Slice 4 is built last and started first.** `copyStarter` waits for The Daily Five, and (d) and
+  (e) are the last letters that need no writer. But what gates the invite without being on the path
+  starts now: lane O's documents, the `OPS-3` drill, and the check of the spec's assumption A3 need
+  no contract ([parallel-work](../parallel-work.md) → "Start the hidden gates early").
+
+#### The lanes
+
+|              | L · the day page                                                                                                           | P · the programs pages                                                                                                | O · setup and ops                                                                                                                                    |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Owns**     | `apps/web/components/day/`; the bodyweight and day-nav files in `app/p/[profileId]/`; `day-page.md`                        | `components/program-builder/`; the pages under `app/programs/`, never its four `actions*` files; `program-builder.md` | `app/sign-in/`, `components/onboarding/`, `app/settings/`. No guide                                                                                  |
+| **Reads**    | K4, K5, K8, K9, K12; `DayActions`. Also `moveWorkout`'s input and result, for Move back, which the spec's table leaves out | K6, K7, K11, K12 (K10 in G1b); `ProgramActions`                                                                       | K11 to K13; `SetupActions`                                                                                                                           |
+| **Fixtures** | The plan's PR 7 inventory: Day logging; Extras; the day's side of Scheduling and Starter                                   | Scheduling                                                                                                            | Setup; Starter                                                                                                                                       |
+| **Exit**     | The L criteria marked G1a and P4's day lines, green on the case table and in e2e                                           | The P criteria marked G1a, green                                                                                      | The O criteria green; O5 checked                                                                                                                     |
+| **Gate**     | Gate A to build against fixtures. Each screen's Gate B before it leaves its pending fixture                                | The same                                                                                                              | The same for screens. **Its documents and O3's test need no gate**                                                                                   |
+| **First PR** | Slice 1's screen: the set row with origins and an un-ticked set's numbers, on the preview route                            | Put on with chosen days (P1), against the pending program view of an athlete's own weekdays                           | Before Gate A: O5's documents. At Gate A: the setup and not-linked-yet screens against the four setup results, with assumption A3 probed in its plan |
+
+- **Lane L has two seats, split by directory,** so its load does not repeat Beta 0's. The first
+  works in `components/day/`. The second works in the weigh-in and day-nav files under
+  `app/p/[profileId]/`, which no guide owns (L12, L13, L14, L17). It is one lane with one queue and
+  two builders.
+- **A screen that is not live stays out of the app** by the spec's two means. A new screen file is
+  pinned to the preview route until its Gate B (the plan's PR 10). A control inside a shipped file
+  shows only once its optional member is wired (the plan § Who calls what).
+- **Not a lane:** everything in the spec's frontmatter comment, and the migration queue. Those are
+  the contract owner's, built in an order and never at the same time.
+- **Three lanes, and the count is not the constraint.** Chunks 0, 1, 2 and 2w are 31 to 38 of G1a's
+  44 to 57 PRs, and all are the contract owner's. The three lanes' screens are 12 to 18. A fourth
+  screen lane would shorten nothing. Taking chunk 1 off the contract owner would: see the mapping
+  below.
+
+#### Where a feature crosses lanes
+
+Each crossing has an order, and each goes on the cold dry run's lists (the plan's PR 11).
+
+1. **The Move sheet.** The plan gives it to lane P. It opens from "Who's on it", which is lane P's,
+   and from the workout's card, which is lane L's; `moveWorkout` is on both actions objects. Order:
+   P's sheet, then L's control, which imports it. Slice 2 is not closed until both open it. ⚠️ By
+   the spec's own precedent it could be the contract owner's instead: the picker is, because both
+   lanes need it. The dry run is where that is decided.
+2. **Try the starter.** Lane L's not-on-a-program page offers it and lane O's screen shows it;
+   `copyStarter` is on both objects. Order: O's screen, then L's link.
+3. **The picker inside "Add an extra".** Lane L's sheet picks one item, and neither picker is lane
+   L's: `components/movements/` is the contract owner's, and `item-picker/`, which wraps it and
+   holds the picks, is lane P's. Which one the sheet mounts is a dry-run item. A change to either
+   goes to its owner.
+4. **Shared files that no lane lists.** `apps/web/lib/constants.ts` holds `BODYWEIGHT_COPY`, which
+   lane L's weigh-in files read, and `SIGN_IN_COPY`, which lane O's sign-in page reads.
+   `components/ui/sheet.tsx` is mounted by lanes L and P today. `components/undo-line.tsx` and
+   `lib/a11y/` are in the same position. New G1a strings go to the three lane modules (the plan's
+   PR 9). A change to any of these files is an integration step, never a lane's.
+
+#### The rubric, run on 2026-11-30
+
+[parallel-work.md](../parallel-work.md), gate by gate, read from `origin/main` at `64c7b73c` plus
+#863.
+
+| Gate                                 | Result                                                    | What was checked                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------ | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 · Disjoint paths, guides included  | **Passes between L, P and O.** Four seams each get a rule | `pnpm guides:check`: "Lanes OK". L reaches `day-page.md`, P reaches `program-builder.md`, O reaches no guide. **Seam a, chunk 2w against L and P, fails today:** `day-page.md` owns `lib/dal/day/` and the `row-actions*` files, and `program-builder.md` owns `lib/dal/program/` and `app/programs/`'s four `actions*` files, so a writer PR would owe a lane's guide. The plan's PR 11 moves them, and Gate A waits for it. ⚠️ It leaves `day-page.reads.test.ts` in `day-page.md`: that test pins the resolver's round trips, so a 2w change to the day's reads would still owe lane L's guide. PR 11's refresh moves it too, or orders those PRs with lane L. The guard cannot see this seam, because the contract owner is not a declared lane; PR 11 re-runs it by hand. **Seam b, the Tech Debt lane against L:** #837, #839, #845, #849, #855 and #857 each changed files in lane L's list on 2026-11-30. From Gate A, a fix inside a lane's list goes into that lane's queue. **Seam c, lane L's list was three files short:** #855 split the day nav into three files after the spec was written. Spec § Delta 3 adds them. **Seam d, the migration queue against chunk 2w, if A builds it:** two builders in the contract owner's files. By file list they are apart (the schema, the migrations, `verify/schema.ts`, the erasure graph and `docs/privacy/` against the writers, the queries and the DAL), and the spec already orders letters (f) to (k) behind the writers. Owed: a `db:mutations` range for the queue, which the plan's PR 10 gives only to the contract owner and to L, P and O |
+| 2 · The contract is sufficient       | **Not yet. This is Gate A**                               | Chunk 0 has not merged. The handoff test is the plan's: PR 7's inventory checked lane by lane at the freeze, and the cold dry run. The four crossings above join the dry run's lists                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| 3 · Blocking work is observed landed | **Per shape. This is Gate B.** One item is already seen   | #845, which L6 rests on, is on `origin/main` (`b3f7bb4c`, with `kept-tap.test.tsx`). Each migration letter is read from `migrate.yml`'s log before the next one merges                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| 4 · The closed questions are written | **Passes**                                                | Spec § Decisions already made (D1 to D21) and its Deltas; the plan's P1 to P12                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| 5 · The human decisions are made     | **Passes for G1a, with one held**                         | The prototype was accepted on 2026-11-30, and the spec lists where it differs from it. Held by the maintainer: The Daily Five's confirmation, which gates `copyStarter` and not Gate A. The questions this slicing raises are at the end of this section                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| 6 · Shared files are sharded         | **Passes, with one file to watch**                        | One file per changelog entry, per board question and per RG id (the plan's PR 10); three copy modules, not one deck (PR 9). **`docs/runbooks.md` is one file of 3,205 lines** that chunk 1's erasure steps and lane O's O5 runbooks both edit, in different sections. If they conflict twice, lane O's runbooks move to files of their own                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+
+#### From today's lanes
+
+Today's nine threads, what each built (FAM-1's lane table and the guides' `feature:` lines), and
+where each goes. A thread is a session and its handoff note. The guides carry what it knew, and
+eight of the last ten PRs in FAM-1's day-page lane were built by other lanes, from plans. So the
+mapping goes by owed work and by path, and prefers fewer threads putting questions to the
+maintainer.
+
+| Today          | Built                                                             | Starting proposal           | Verdict                                | In Beta 1                                                                                                                                                                                                                                                                                                   |
+| -------------- | ----------------------------------------------------------------- | --------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contract owner | The contract, its fixtures and fakes, the preview route           | —                           | Stays                                  | Chunks 0, 2 and 2w; the plans and reviews of chunks 1 and 7; every integration step; the board                                                                                                                                                                                                              |
+| A              | FAM-1's schema chain; `CAT-3`'s tables                            | The migrations helper       | **Confirmed, bounded**                 | Builds chunk 1's migration PRs, then chunk 7's, in the spec's letter order, as the order book's second builder. The contract owner keeps each plan and reviews each PR. Not a declared lane: it works in the contract owner's files, one migration at a time (seam d). Its planned `CAT-3` A3 opens chunk 8 |
+| S              | The bodyweight, life and clear-day files in `app/p/[profileId]/`  | L                           | **Confirmed**                          | Lane L's second seat: the weigh-in and day-nav files                                                                                                                                                                                                                                                        |
+| E              | Day writers and reads; three of the old-forms PRs on the day page | L, or a second logging lane | **L confirmed; a second lane refused** | Lane L's first seat, `components/day/`. A second lane there would share a directory and a guide, which gate 1 refuses                                                                                                                                                                                       |
+| P              | Program writers and reads                                         | P                           | **Confirmed, with a warning**          | Lane P. ⚠️ The letter is the same and the paths are not. FAM-1's lane P owned `packages/db/src/writers/program/`. Beta 1's lane P owns the programs pages, which were lane B's. Its brief names paths, never the letter                                                                                     |
+| Native Scaling | `PRIV-3`'s erasure core and the fresh start's erasure; `DX-18`    | O                           | **Confirmed**                          | Lane O. O5's consent-withdrawal runbook and O4's inventory test are erasure and privacy work. The roadmap still lists `PRIV-3` 2b, 3 and 3b and the `OSS-1` ref scan as open, and `OSS-1`'s plan names this thread as its builder. They stay ahead of the invite                                            |
+| B              | The program builder                                               | Fold                        | **Confirmed**                          | Folded. Lane P inherits its directory and `program-builder.md`. It is the order book's spare builder if a lane's load goes lopsided                                                                                                                                                                         |
+| C              | The day page's workouts                                           | Fold                        | **Confirmed**                          | Folded. Lane L inherits `components/day/` and `day-page.md`. The same spare                                                                                                                                                                                                                                 |
+| Tech Debt      | `LEGACY-1`, `PERF-3`, the `td-*` fixes                            | Not in it                   | **Stays, under seam b's rule**         | Everything outside the three lanes' lists, and the [performance ledger](../performance-ledger.md)'s measurements. A fix inside a lane's list goes to that lane                                                                                                                                              |
+
+- **Why E and P take the screens, and B and C fold.** Through G1a the contract owner holds E's and
+  P's own paths, so the two threads that know the real writers would wait. On the screens, they
+  build against fakes of those writers, which is where that knowledge catches a fake that misleads.
+  The other way round (B and C keep their directories; E and P wait) passes gate 1 just as well. It
+  is the weaker choice only because it leaves that knowledge idle.
+- **Why A's seat is the one that shortens the path.** Chunk 1 is 11 to 13 of the contract owner's 31
+  to 38 PRs. The rule this honours is about writers: Beta 0's drift was between a fake and a writer.
+  A migration is the spec's own lettered list, with its proof in the same PR.
+
+#### Models
+
+Every seat builds on Opus. Fable is for plans and reviews only, and only where
+[the policy](../../.claude/skills/README.md#when-a-lens-runs-on-fable) calls the work high-stakes.
+ChatGPT gives a second opinion through the maintainer's browser session, so each one costs the
+maintainer's time and is asked only where this table says. Every review still records its
+`Models:` line.
+
+| Seat                                            | Builds  | Plans and panels                                                            | Reviews                                | Second opinion                     |
+| ----------------------------------------------- | ------- | --------------------------------------------------------------------------- | -------------------------------------- | ---------------------------------- |
+| Contract owner: chunks 0, 2, 2w and integration | Opus    | Fable (the contract, the write path, the DAL)                               | Fable lenses; a re-review pass on Opus | The freeze (0f); any Delta         |
+| The migration queue: chunks 1 and 7             | Opus    | Fable (schema and migrations)                                               | Fable lenses                           | Chunk 1's plan, for (b)'s backfill |
+| Lane L, both seats                              | Opus    | Opus: the UX panel and the engineering panel                                | Opus                                   | None as a rule                     |
+| Lane P                                          | Opus    | Opus                                                                        | Opus                                   | None as a rule                     |
+| Lane O                                          | Opus    | Opus for screens; Fable for the consent-withdrawal runbook, an erasure path | The same split                         | None as a rule                     |
+| Tech Debt                                       | Opus    | By the policy's table, PR by PR                                             | The same                               | None                               |
+| G2's spec and prototype; this slicing           | No code | Fable drafts                                                                | A Fable panel                          | Yes, each                          |
+
+#### G1b, the weight work
+
+G1b is built beside G2 and gates neither the invite nor G2 (spec § Delta 2). It reuses the same
+seats: chunk 7 joins the migration queue behind chunk 1, chunk 8 (the catalog) opens with A's
+`CAT-3` A3, and chunk 9 is lanes L and P again. Two things for chunk 7's plan to settle:
+
+- **G1b's shapes are not in chunk 0** (K1 to K3, K10, `FAR_WEIGHT`, the new weigh-in contexts). The
+  spec puts them in chunks 7 to 9 without naming the step that hands lanes L and P their fixtures.
+  Chunk 9 needs that step first: a Gate A of G1b's own.
+- **L12's Detailed mode is a household setting,** and `app/settings/` is lane O's. Chunk 9 names
+  lanes L and P only.
+
+#### G2, provisionally
+
+**G2 has no spec, so nothing here is a lane yet.** A pillar with no plan is a planning task
+([parallel-work](../parallel-work.md)). What is decided (maintainer, 2026-11-30 to 2026-12-01):
+
+- G2 may start once G1a has passed with the invited family. G1b does not hold it.
+- **Its first slice is a simple streak:** one number per athlete on the day page. The calendar comes
+  later, with Progress.
+- **A move is not an excuse.** The spec had left that question to `MOT-1`'s plan (§ What blocks the
+  freeze); G2's spec writes the rule out.
+- Streaks count from the day G2 ships (spec § Delta 1).
+
+A provisional order, and the surface each slice would land on:
+
+| Order | Slice                                           | Lands on           | Would be                                               |
+| ----- | ----------------------------------------------- | ------------------ | ------------------------------------------------------ |
+| 1     | The streak (`MOT-1`)                            | The day page       | Lane L, over a verdict the contract owner's data gives |
+| 2     | History                                         | A new route        | A new lane, with its own directory and guide           |
+| 3     | Progress, with the streak's calendar            | A new route        | A new lane, the same way                               |
+| 4     | The "Last time" sheet                           | The day page       | Lane L                                                 |
+| 5     | Program copy and archive                        | The programs pages | Lane P                                                 |
+| 6     | Member invites, with roles and confirm-it's-you | Setup and settings | Lane O                                                 |
+
+So the surface cut carries over: an old surface keeps its lane, and a new surface is a new lane
+whose directory and guide G2's chunk 0 creates. **Owed before any of it: G2's spec, its prototype
+rounds (streaks first) and its contract.** The settle mechanism, whether moves join the export, and
+an occurrence that crosses G2's first day are `MOT-1`'s questions still (spec § What blocks the
+freeze).
+
+#### Questions for the maintainer
+
+Recommendation first, as the spec's queue asks.
+
+1. **A builds the migration queue.** Recommended: yes, bounded as above. If not, the contract owner
+   builds chunk 1 too, and its path is 11 to 13 PRs longer.
+2. **Lane L's first seat: E, or C?** Recommended: E, as the proposal has it, for the reason above.
+   C built the directory, and is the choice if knowing the components should outweigh knowing the
+   writers.
+3. **The performance ledger's budgets are the accepted prototype's placeholders.** Recommended: take
+   "a save answers within 1 s at p75" for the ✓ now, and tighten it at the gym re-measure.
+4. **Who writes G2's spec while the contract owner is on the serial path?** Recommended: one
+   planning session on Fable, apart from the contract owner, which reviews the spec against the
+   frozen contract.
+5. **The plan's PR 11 says this file "gains gate 1's step chart".** The schedule chart above is now
+   Beta 1's canonical chart. Recommended: PR 11's refresh drops the second chart.
 
 ### Beta 1 exit criteria
 
+_Updated 2026-11-30 to the G1 spec's gates. The six original boxes are kept, and each now says
+which gate checks it and what the spec changed. Three are added from the spec: G1a's criteria with
+its O5 checklist, the invite week, and the two weeks of use._
+
+**Gate 1a. Invite the first family when:**
+
 - [ ] Everything in Beta 0, still true.
+- [ ] The spec's criteria marked G1a are green, and every item of its O5 checklist is done. The
+      spec holds that list; it is not copied here.
+- [ ] The maintainer's household has run the G1a build for a week (the spec's chunk 6).
+
+**Gate 1b, the weight work,** gates neither the invite nor gate 2 (spec § Delta 2). Its criteria are
+checked at its own release.
+
+**Gate 2. Widen to 3 to 5 families when** (provisional until G2 has a spec):
+
+- [ ] The invited family has used the app for two weeks, and the maintainer has read their feedback
+      and decided to widen.
 - [ ] A household can edit its program and choose its days; streaks survive a rest day.
-- [ ] A second adult joins by invitation; the invite is single-use and expires; only an owner can invite,
-      remove or delete; those actions and export require step-up.
-- [ ] Every logged thing can be corrected or deleted in the app.
-- [ ] Client errors reach Sentry with no PII; the audit log records sensitive actions without values.
-- [ ] Recovery and member-removal runbooks exist and were walked once.
+      ⚠️ _Changed 2026-11-30:_ each athlete's own days are G1a (P1). The streak is G2: first one
+      number per athlete on the day page, counted from the day G2 ships.
+- [ ] A second adult joins by invitation; the invite is single-use and expires; only an owner can
+      invite, remove or delete; those actions and export require step-up. ⚠️ _Changed 2026-11-30:_
+      at G1 the first family's second adult is bound by the `household-claim` correction, as an
+      owner (spec D17). In-app invites, roles and confirm-it's-you are G2.
+- [ ] Every logged thing can be corrected or deleted in the app. ⚠️ _Changed 2026-11-30:_ a schedule
+      change has no Undo (spec § Delta 2). The way back from a move is Move back, and from Change
+      days it is Change days again.
+- [ ] Client errors reach Sentry with no PII; the audit log records sensitive actions without
+      values. ⚠️ _Changed 2026-11-30:_ the audit table is G2 (spec § Out of scope). The G1 spec does
+      not place client-side Sentry; G2's spec does, or defers it.
+- [ ] Recovery and member-removal runbooks exist and were walked once. ⚠️ _Changed 2026-11-30:_
+      account recovery is G1a (O5). Member removal arrives with in-app invites, at G2.
 
 ## Risks
 
