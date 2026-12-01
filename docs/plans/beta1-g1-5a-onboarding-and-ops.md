@@ -87,9 +87,8 @@ from the lockfile.
 
 **What the probe does not prove, and who settles it.** It does not show that production returns
 `status: 'verified'` for an email that arrived through Google sign-in. Clerk documents that strategy
-(`from_oauth_google`) as verified, but only a live read settles it. That read puts a real person's
-email in front of a session, so **it is the maintainer's decision, sent to the Orchestrator**, and
-lane O does not run it. The test Google account stays untouched for O1's first end-to-end test.
+(`from_oauth_google`) as verified, but only a live read settles it. The maintainer decided how (M1): one sign-in with their own Google account on the development
+instance, then a read that prints the status and never the address. The test Google account stays untouched for O1's first end-to-end test.
 If the live read ever answers anything but `verified`, setup refuses: every non-`verified` answer is
 "not linked yet". So the failure is a refusal, never an admission.
 
@@ -267,7 +266,7 @@ integration PR navigates to on success. Lane O does not build a second athlete f
 | `apps/web/components/onboarding/no-household-state.tsx`                                             | EDIT, docblock only | It is already the "not linked yet" screen (`NO_HOUSEHOLD_COPY`, cause-free on purpose). The docblock gains the sixth cause, the join admission (RG48), and says why the copy already holds for it                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `apps/web/components/onboarding/no-household-state.test.tsx`                                        | EDIT                | **RG48, pinned:** the rendered text contains none of `not invited`, `no invitation`, `nobody` or `haven't been invited`, and the component takes no props, so it cannot be handed a household's name                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `apps/web/components/onboarding/onboarding-copy.ts` or wherever chunk 0 PR 9 puts `ONBOARDING_COPY` | EDIT                | The setup strings, keyed (below). PR 9's guard holds new files, so these strings are keyed from the start                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `apps/web/app/settings/page.tsx`                                                                    | EDIT                | **On hold (Q6).** One line of text in the household section telling a tester how to send feedback. Its wording waits for the maintainer's answer on the address; the default is "reply to your invitation email", with no address and no `mailto:`                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `apps/web/app/settings/page.tsx`                                                                    | EDIT                | One line of text in the household section: to send feedback, reply to your invitation email. No address and no `mailto:` (M3)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 **Results, by K13's table** (`setup-shapes.ts`, chunk 0 PR 3):
 
@@ -333,7 +332,7 @@ not here.
 - **O-7's e2e** runs in CI's `e2e` job. Locally it runs as `pnpm e2e:local -- onboarding`, one heavy
   run at a time (DX-18).
 - **What no test here covers:** whether the live Clerk instance marks a Google email `verified`.
-  That is the maintainer's decision (§ The A3 probe). It is also O1's first real end-to-end run, on
+  It is settled by the maintainer's one sign-in on the development instance (M1). It is also O1's first real end-to-end run, on
   the untouched test account, during the invite week.
 
 ## Alternatives considered and rejected
@@ -367,7 +366,7 @@ screen from the preview route, or removes a test or a document. Nothing lane O s
 
 - The setup writer, the screen resolver, the admit correction and its Clerk invitation step, and
   every composing page. Those are the contract owner's (chunk 2w and the integration PRs).
-- Running the live Clerk check. That is the maintainer's decision.
+- Any live Clerk read beyond M1's one development-instance read.
 - A join admission's flow (`INVITE-1`, G2). Lane O only keeps the copy true for it.
 - In-app consent withdrawal. That is a runbook at G1 (D18).
 - PRIV-3 2b, 3 and 3b, and the OSS-1 reference scan. They stay on lane O's list behind this queue.
@@ -387,8 +386,7 @@ None left for the sequencing thread. Its answers (2026-12-01), each applied abov
 5. **Q5. The e2e admission seam:** the contract owner's, beside the admit correction, with Clerk
    faked.
 6. **Q6. The feedback address:** no address in any tracked file. The default is "reply to your
-   invitation email". A role address would be the maintainer's decision, asked through the
-   Orchestrator; O-6's settings line waits for it.
+   invitation email". The maintainer confirmed it (M3).
 
 ## Review-response log (adversarial panel)
 
@@ -396,6 +394,14 @@ _To be filled by the panel, which runs through the "Beta 1 sequencing" thread. P
 four standing lenses; security (setup is the one path where a signed-in non-member reaches a
 writer); privacy, on Fable (admissions, the consent-withdrawal runbook, the inventory test); and UX
 three times, one per sub-lens (a new screen and flow)._
+
+### Maintainer decisions
+
+| #   | Question                                    | Decision                                                                                                                                                                                                                                                                                                  |
+| --- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1  | The live check of A3                        | The maintainer signs in once with their own Google account on the **development** Clerk instance, and lane O reads the result. The read prints whether a primary email exists and its verification status, never the address. The reserved test Google account stays untouched _(maintainer, 2026-12-01)_ |
+| M2  | Where the tester guide and incident page go | A new `docs/beta/`, with one line added to AGENTS.md's file organization in the same PR _(maintainer, 2026-12-01)_                                                                                                                                                                                        |
+| M3  | How a family sends feedback                 | They reply to their invitation email. No address goes in the repo or the app, so O-6's settings line says that and links nothing _(maintainer, 2026-12-01)_                                                                                                                                               |
 
 ### ID-1's six keep-open items
 
