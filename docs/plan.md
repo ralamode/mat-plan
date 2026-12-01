@@ -1686,6 +1686,10 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   deliberately left alone to keep to one concern.
   (SEC-2's `check-action-pins.mjs` already runs in `quality`; its self-test, in `guards:test`, does not.)
   Then update AGENTS.md's gate list, which #181 corrected to say "by convention", in the same PR.
+  ✅ _(a) done 2026-12-01 (maintainer): the "Protect Main" ruleset requires a pull request (0
+  approvals) and the `quality` and `gitleaks` checks. "Require branches up to date" is deliberately
+  **off** (the maintainer's call: it would re-run CI on every merge to `main`; `keep-mergeable`
+  covers it by convention), and `e2e` stays optional until PR 28's soak ends._
 - **DX-11 — model & effort policy per agent, committed in frontmatter** ([plan](./plans/dx-11-agent-model-effort.md),
   panel round 1: 4 lenses, 2 blocking → accepted; round 2 clean). All eight reviewers pin
   `fable`/`high`, `fact-sheet` pins `haiku`/`medium`; the frontmatter is the policy and Claude Code
