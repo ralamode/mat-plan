@@ -39,8 +39,8 @@ lane-o-onboarding-and-ops:
   - apps/web/app/sign-in/
   - apps/web/components/onboarding/
   - apps/web/app/settings/
+  - apps/web/e2e/onboarding.a11y.spec.ts
   - apps/web/e2e/onboarding.spec.ts
-  - apps/web/e2e/onboarding.ts
 ---
 
 # Beta 1, gate 1 — the first invited family
@@ -166,7 +166,7 @@ merge of that PR is its sign-off. It was read with the slicing by one architectu
 external reviewer, not by a panel._
 
 _Added 2026-12-01:_ `lane-o-onboarding-and-ops` gains `apps/web/e2e/onboarding.spec.ts` and
-`apps/web/e2e/onboarding.ts`, lane O's e2e over the live setup screen (its plan's O-7, found by an
+`apps/web/e2e/onboarding.a11y.spec.ts`, lane O's e2e over the live setup screen (its plan's O-7, found by an
 overflow review of that plan). The seam that gives its signed-in session an admission stays the
 contract owner's.
 
