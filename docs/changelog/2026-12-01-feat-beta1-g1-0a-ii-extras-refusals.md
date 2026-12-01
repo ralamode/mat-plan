@@ -1,0 +1,22 @@
+# The contract gains the extras' writes, the starter copy and six schedule refusal words
+
+Beta 1 gate 1, chunk 0, PR 2 ([plan](../plans/beta1-g1-chunk-0-contract.md) → PR 2; spec K9, K11,
+K12). Contract only: nothing is stored, no action is wired and no screen changes.
+
+- **Extras** (one item logged on a day outside any program). `addExtra`, `removeExtra` and
+  `restoreExtra` each have an input schema and share a result schema of their own, so a row's result
+  cannot stand in for an extra's. A day may list its extras (`DayPlan.extras`, optional until the
+  writers produce it). `addExtra` takes sets and an amount together, or neither.
+- **The starter copy.** `copyStarter` takes a `clientId` only, and answers the copy with
+  `existed: true` when the household already had one.
+- **Six refusal words** join `PROGRAM_REFUSALS`, after the existing ones: `not_scheduled`,
+  `already_on_day`, `past_day`, `started`, `out_of_window` and `moved_home`. Their meanings live in
+  one docblock in `actions.ts`. The builder shows its default "Couldn’t save" line for them until
+  its own words land.
+- **A replayed ✓ says so.** A row write's success may carry `applied: false`, meaning the write was
+  already stored and nothing changed.
+- **One registry of the contract's schemas** (`test-support/contract-schemas.ts`) and one deep
+  walker. A new proof reads them, and fails if a contract export is missing from the registry: no read or
+  result names `movedBy` or `clientId` at any depth, no schema names ADR 0010's reserved
+  `confirmed` or `revision`, and every `slot` and `origin` in a day is the enum the tolerant reader
+  repairs. The lower-case id table is now built from the registry, so the new inputs are in it.

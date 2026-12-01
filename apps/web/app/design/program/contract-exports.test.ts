@@ -14,14 +14,22 @@ import {
   slotQuantity,
   supersetLabels,
   TRACKING_TYPE,
+  type AddExtra,
+  type CopyStarter,
+  type CopyStarterResult,
+  type DayExtra,
   type DayItem,
   type DayPlan,
   type DayRow,
   type DayWorkout,
+  type ExtraResult,
   type ProgramList,
   type ProgramListEntry,
   type ProgramView,
   type ReadValueOrigin,
+  type RemoveExtra,
+  type RestoreExtra,
+  type RowResult,
   type RowValues,
   type Superset,
   type TrackingType,
@@ -85,6 +93,33 @@ describe('the day’s row types', () => {
     expectTypeOf(tolerantDayPlanSchema.parse).returns.toEqualTypeOf<DayPlan>();
     const day: DayPlan = tolerantDayPlanSchema.parse(everyTypeOnce);
     expect(day).toEqual(everyTypeOnce);
+  });
+});
+
+describe('Beta 1’s extras and starter, from the root barrel (chunk 0 plan, PR 2)', () => {
+  it('names an extra as a day lists it, and the day holds a list of them', () => {
+    expectTypeOf<DayPlan['extras']>().toEqualTypeOf<DayExtra[] | undefined>();
+    // A FAM-1 day has none: the field is optional until chunk 2w produces it.
+    expect(everyTypeOnce.extras).toBeUndefined();
+  });
+
+  it('types the three extra writes and the starter’s, with results of their own', () => {
+    expectTypeOf<AddExtra>().toHaveProperty('itemPublicId').toEqualTypeOf<string>();
+    expectTypeOf<RemoveExtra>().toEqualTypeOf<RestoreExtra>();
+    expectTypeOf<CopyStarter>().toEqualTypeOf<{ clientId: string }>();
+    expectTypeOf<Extract<ExtraResult, { ok: true }>>().not.toHaveProperty('values');
+    expectTypeOf<Extract<CopyStarterResult, { ok: true }>>()
+      .toHaveProperty('existed')
+      .toEqualTypeOf<boolean>();
+    // A replayed ✓ says so (P11): present and false, or absent.
+    expectTypeOf<Extract<RowResult, { ok: true }>['applied']>().toEqualTypeOf<false | undefined>();
+    const replayed: RowResult = {
+      ok: true,
+      entryPublicId: 'x',
+      values: { quantities: [] },
+      applied: false,
+    };
+    expect(replayed.ok).toBe(true);
   });
 });
 

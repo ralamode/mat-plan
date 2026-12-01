@@ -1,0 +1,377 @@
+import type { z } from 'zod';
+
+import {
+  addExtraSchema,
+  assignDraftSchema,
+  athleteLabelSchema,
+  copyDraftSchema,
+  copyStarterResultSchema,
+  copyStarterSchema,
+  createProgramSchema,
+  dayExtraSchema,
+  dayPlanSchema,
+  extraResultSchema,
+  lowerCaseUuidSchema,
+  newItemSchema,
+  nullableNoteSchema,
+  ON_PROGRAM,
+  onProgramSchema,
+  prescribedQuantitiesSchema,
+  prescribedQuantitySchema,
+  prescribedTextSchema,
+  programListSchema,
+  programNameSchema,
+  programOrderSchema,
+  PROGRAM_REFUSAL,
+  programRefSchema,
+  programRefusalSchema,
+  programViewSchema,
+  quantityValueSchema,
+  READ_VALUE_ORIGIN,
+  readValueOriginSchema,
+  removeExtraSchema,
+  renameProgramSchema,
+  repsSchema,
+  restoreExtraSchema,
+  rowAmendSchema,
+  ROW_REFUSAL,
+  rowRefusalSchema,
+  rowResultSchema,
+  rowRetickSchema,
+  rowUntickSchema,
+  rowValuesSchema,
+  rowWriteSchema,
+  saveWorkoutSchema,
+  setNumberSchema,
+  slotLabelSchema,
+  supersetGroupSchema,
+  supersetSchema,
+  takeOffSchema,
+  targetRepsSchema,
+  VALUE_ORIGIN,
+  valueOriginSchema,
+  valueOriginsSchema,
+  weekDaysSchema,
+  weekDraftSchema,
+  workoutDraftItemSchema,
+  workoutDraftSchema,
+  workoutNameSchema,
+} from '../program';
+import {
+  familyProgram,
+  fixtureIds,
+  heavyADraft,
+  programsList,
+  todayTwoPrograms,
+} from '../program/fixtures';
+import { tolerantDayPlanSchema } from '../program/tolerant';
+import { TRACKING_TYPE } from '../movements';
+import { QUANTITY_SLOT } from '../quantity-slots';
+
+/**
+ * **The one registry of the contract's schemas** (Beta 1 chunk 0 plan, PR 2). Every schema the
+ * contract exports is here once, with its class and an input it accepts. The read-shape proof
+ * (`program/read-shapes.test.ts`), the id-case table (`program/id-case.test.ts`) and the strip test
+ * read it, so a schema added to the contract is added here, and the proofs reach it without an edit
+ * of their own. `read-shapes.test.ts` fails on a contract export that is missing.
+ *
+ * - `read`: what a screen loads (a day, a program page, the Programs list).
+ * - `input`: what an action takes.
+ * - `result`: what an action answers.
+ * - `piece`: a part the others are built from (a name, a quantity, a refusal word). Its keys reach
+ *   the wire only inside a read, an input or a result, so the proofs over those cover it.
+ *
+ * Test support only: nothing in the package's exports imports this file.
+ */
+
+export const SCHEMA_CLASSES = ['read', 'input', 'result', 'piece'] as const;
+export type SchemaClass = (typeof SCHEMA_CLASSES)[number];
+
+export type ContractSchema = {
+  /** The export's own name, so a failure names the schema. */
+  name: string;
+  schema: z.ZodType;
+  class: SchemaClass;
+  /** A value the schema accepts. Where it holds an id, the id-case table reads it. */
+  example: unknown;
+  /** Why an entry is classed as it is, where that is not obvious. */
+  note?: string;
+};
+
+const A_PROFILE = fixtureIds.athlete('a1');
+const A_PROGRAM = fixtureIds.program('p1');
+const A_WORKOUT = fixtureIds.workout('w2');
+const AN_ITEM = fixtureIds.item('grip');
+const AN_ENTRY = fixtureIds.entry(1);
+const A_CLIENT_ID = fixtureIds.entry(7001);
+const A_DAY = '2026-11-14';
+const A_HIDE_TOKEN = '2026-11-14T15:04:05.123456Z';
+
+const aPrescription = todayTwoPrograms.workouts
+  .flatMap((workout) => workout.items)
+  .find((item) => item.prescriptionPublicId)?.prescriptionPublicId;
+if (!aPrescription) throw new Error('today-two-programs has no live item');
+const [aCard] = heavyADraft.items;
+if (!aCard) throw new Error('heavy-a-draft has no card');
+const [aProgram] = programsList;
+if (!aProgram) throw new Error('programs-list has no program');
+
+const A_QUANTITY = { slot: QUANTITY_SLOT.primary, unit: 'lb', value: 25 } as const;
+const AN_EXTRA = {
+  itemPublicId: AN_ITEM,
+  name: 'Grip',
+  trackingType: TRACKING_TYPE.check,
+  unit: null,
+  entryPublicId: AN_ENTRY,
+  sets: null,
+  amount: null,
+} as const;
+const AN_UNTICK = { profilePublicId: A_PROFILE, day: A_DAY, entryPublicId: AN_ENTRY };
+
+export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
+  // Reads
+  { name: 'dayPlanSchema', schema: dayPlanSchema, class: 'read', example: todayTwoPrograms },
+  {
+    name: 'tolerantDayPlanSchema',
+    schema: tolerantDayPlanSchema,
+    class: 'read',
+    example: todayTwoPrograms,
+    note: 'The `/program/tolerant` subpath: another build’s day, read as `dayPlanSchema` reads it.',
+  },
+  { name: 'programListSchema', schema: programListSchema, class: 'read', example: programsList },
+  { name: 'programViewSchema', schema: programViewSchema, class: 'read', example: familyProgram },
+
+  // Inputs
+  {
+    name: 'workoutDraftSchema',
+    schema: workoutDraftSchema,
+    class: 'input',
+    example: heavyADraft,
+    note:
+      'Also what the workout editor LOADS. Its `workoutClientId` and `prescriptionClientId` are the ' +
+      'editor’s own stable keys (ADR 0007 Amendment 3), not a request’s `clientId`.',
+  },
+  { name: 'saveWorkoutSchema', schema: saveWorkoutSchema, class: 'input', example: heavyADraft },
+  {
+    name: 'weekDraftSchema',
+    schema: weekDraftSchema,
+    class: 'input',
+    example: { programPublicId: A_PROGRAM, days: familyProgram.week },
+  },
+  {
+    name: 'createProgramSchema',
+    schema: createProgramSchema,
+    class: 'input',
+    example: { clientId: A_CLIENT_ID, name: 'Spring' },
+  },
+  {
+    name: 'renameProgramSchema',
+    schema: renameProgramSchema,
+    class: 'input',
+    example: { programPublicId: A_PROGRAM, name: 'Spring' },
+  },
+  {
+    name: 'newItemSchema',
+    schema: newItemSchema,
+    class: 'input',
+    example: { name: 'Grip', trackingType: TRACKING_TYPE.check },
+  },
+  {
+    name: 'assignDraftSchema',
+    schema: assignDraftSchema,
+    class: 'input',
+    example: { programPublicId: A_PROGRAM, profilePublicIds: [A_PROFILE], from: A_DAY },
+  },
+  {
+    name: 'takeOffSchema',
+    schema: takeOffSchema,
+    class: 'input',
+    example: { programPublicId: A_PROGRAM, profilePublicId: A_PROFILE },
+  },
+  {
+    name: 'programOrderSchema',
+    schema: programOrderSchema,
+    class: 'input',
+    example: {
+      profilePublicId: A_PROFILE,
+      programPublicIds: [A_PROGRAM, fixtureIds.program('p2')],
+    },
+  },
+  {
+    name: 'copyDraftSchema',
+    schema: copyDraftSchema,
+    class: 'input',
+    example: {
+      clientId: A_CLIENT_ID,
+      workoutPublicId: A_WORKOUT,
+      toProgramPublicId: A_PROGRAM,
+      weekdays: [1],
+      label: null,
+    },
+  },
+  {
+    name: 'copyStarterSchema',
+    schema: copyStarterSchema,
+    class: 'input',
+    example: { clientId: A_CLIENT_ID },
+  },
+  {
+    name: 'rowWriteSchema',
+    schema: rowWriteSchema,
+    class: 'input',
+    example: {
+      clientId: A_CLIENT_ID,
+      profilePublicId: A_PROFILE,
+      day: A_DAY,
+      workoutPublicId: A_WORKOUT,
+      prescriptionPublicId: aPrescription,
+      set: 1,
+      values: { quantities: [] },
+    },
+  },
+  { name: 'rowUntickSchema', schema: rowUntickSchema, class: 'input', example: AN_UNTICK },
+  {
+    name: 'rowRetickSchema',
+    schema: rowRetickSchema,
+    class: 'input',
+    example: { ...AN_UNTICK, hiddenAt: A_HIDE_TOKEN },
+  },
+  {
+    name: 'rowAmendSchema',
+    schema: rowAmendSchema,
+    class: 'input',
+    example: { profilePublicId: A_PROFILE, entryPublicId: AN_ENTRY, values: { quantities: [] } },
+  },
+  {
+    name: 'addExtraSchema',
+    schema: addExtraSchema,
+    class: 'input',
+    example: {
+      clientId: A_CLIENT_ID,
+      profilePublicId: A_PROFILE,
+      day: A_DAY,
+      itemPublicId: AN_ITEM,
+      sets: 3,
+      amount: 10,
+    },
+  },
+  {
+    name: 'removeExtraSchema',
+    schema: removeExtraSchema,
+    class: 'input',
+    example: { ...AN_UNTICK, clientId: A_CLIENT_ID },
+  },
+  {
+    name: 'restoreExtraSchema',
+    schema: restoreExtraSchema,
+    class: 'input',
+    example: { ...AN_UNTICK, clientId: A_CLIENT_ID },
+  },
+
+  // Results
+  {
+    name: 'rowResultSchema',
+    schema: rowResultSchema,
+    class: 'result',
+    example: { ok: true, entryPublicId: AN_ENTRY, values: { quantities: [] } },
+  },
+  {
+    name: 'extraResultSchema',
+    schema: extraResultSchema,
+    class: 'result',
+    example: { ok: true, entryPublicId: AN_ENTRY, sets: null, amount: null, unit: null },
+  },
+  {
+    name: 'copyStarterResultSchema',
+    schema: copyStarterResultSchema,
+    class: 'result',
+    example: { ok: true, programPublicId: A_PROGRAM, existed: false },
+  },
+
+  // Pieces
+  { name: 'lowerCaseUuidSchema', schema: lowerCaseUuidSchema, class: 'piece', example: A_PROGRAM },
+  { name: 'programNameSchema', schema: programNameSchema, class: 'piece', example: 'Spring' },
+  { name: 'workoutNameSchema', schema: workoutNameSchema, class: 'piece', example: 'Heavy A' },
+  { name: 'supersetGroupSchema', schema: supersetGroupSchema, class: 'piece', example: 'a' },
+  { name: 'slotLabelSchema', schema: slotLabelSchema, class: 'piece', example: 'Morning' },
+  { name: 'targetRepsSchema', schema: targetRepsSchema, class: 'piece', example: '8' },
+  { name: 'athleteLabelSchema', schema: athleteLabelSchema, class: 'piece', example: 'Athlete' },
+  { name: 'nullableNoteSchema', schema: nullableNoteSchema, class: 'piece', example: null },
+  { name: 'prescribedTextSchema', schema: prescribedTextSchema, class: 'piece', example: '3 × 8' },
+  { name: 'setNumberSchema', schema: setNumberSchema, class: 'piece', example: 1 },
+  { name: 'repsSchema', schema: repsSchema, class: 'piece', example: 8 },
+  { name: 'quantityValueSchema', schema: quantityValueSchema, class: 'piece', example: 25 },
+  {
+    name: 'prescribedQuantitySchema',
+    schema: prescribedQuantitySchema,
+    class: 'piece',
+    example: A_QUANTITY,
+  },
+  {
+    name: 'prescribedQuantitiesSchema',
+    schema: prescribedQuantitiesSchema,
+    class: 'piece',
+    example: [A_QUANTITY],
+  },
+  {
+    name: 'rowValuesSchema',
+    schema: rowValuesSchema,
+    class: 'piece',
+    example: { reps: 8, quantities: [A_QUANTITY] },
+  },
+  {
+    name: 'supersetSchema',
+    schema: supersetSchema,
+    class: 'piece',
+    example: { group: 'a', order: 1 },
+  },
+  { name: 'onProgramSchema', schema: onProgramSchema, class: 'piece', example: ON_PROGRAM.yes },
+  { name: 'dayExtraSchema', schema: dayExtraSchema, class: 'piece', example: AN_EXTRA },
+  {
+    name: 'rowRefusalSchema',
+    schema: rowRefusalSchema,
+    class: 'piece',
+    example: ROW_REFUSAL.closed_day,
+  },
+  {
+    name: 'programRefusalSchema',
+    schema: programRefusalSchema,
+    class: 'piece',
+    example: PROGRAM_REFUSAL.started,
+  },
+  {
+    name: 'valueOriginSchema',
+    schema: valueOriginSchema,
+    class: 'piece',
+    example: VALUE_ORIGIN.typed,
+  },
+  {
+    name: 'readValueOriginSchema',
+    schema: readValueOriginSchema,
+    class: 'piece',
+    example: READ_VALUE_ORIGIN.unknown,
+  },
+  {
+    name: 'valueOriginsSchema',
+    schema: valueOriginsSchema,
+    class: 'piece',
+    example: { reps: { origin: VALUE_ORIGIN.typed }, quantities: [] },
+  },
+  {
+    name: 'workoutDraftItemSchema',
+    schema: workoutDraftItemSchema,
+    class: 'piece',
+    example: aCard,
+  },
+  { name: 'weekDaysSchema', schema: weekDaysSchema, class: 'piece', example: familyProgram.week },
+  {
+    name: 'programRefSchema',
+    schema: programRefSchema,
+    class: 'piece',
+    example: { programPublicId: aProgram.programPublicId, name: aProgram.name },
+  },
+];
+
+/** The registry's entries of one class. */
+export const contractSchemasOf = (schemaClass: SchemaClass) =>
+  CONTRACT_SCHEMAS.filter((entry) => entry.class === schemaClass);

@@ -101,6 +101,14 @@ describe('the program builder’s sentences (the prototype’s wording)', () => 
       ['once_per_day', 'Couldn’t save. Try again.'],
       ['limit_reached', 'Couldn’t save. Try again.'],
       ['retry', 'Couldn’t save. Try again.'],
+      // Beta 1's schedule words (chunk 0 plan, PR 2): the default line until chunk 4a writes each
+      // its own. No builder write answers them yet.
+      ['not_scheduled', 'Couldn’t save. Try again.'],
+      ['already_on_day', 'Couldn’t save. Try again.'],
+      ['past_day', 'Couldn’t save. Try again.'],
+      ['started', 'Couldn’t save. Try again.'],
+      ['out_of_window', 'Couldn’t save. Try again.'],
+      ['moved_home', 'Couldn’t save. Try again.'],
     ]);
   });
 
