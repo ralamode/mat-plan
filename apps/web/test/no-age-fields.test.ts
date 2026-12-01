@@ -14,11 +14,12 @@ import { appSources, WEB_DIR } from './source-scan';
  * 5 forbids age-based permission logic; this is the guard that keeps both true as the lanes build.
  *
  * **It reads names, not copy.** It walks each file's TypeScript AST and checks what a schema or a
- * form can be keyed by: identifiers, property names (string-literal ones included), JSX attribute
- * names, the string values of `name`, `id` and `htmlFor`, and the first string argument of `.get`,
- * `.getAll` and `.has` (FormData and search params at the edge). JSX text and other string contents
- * are prose and are not checked: the privacy notice says, truthfully, that a birthdate is never
- * asked (`lib/privacy/notice-content.ts`).
+ * form can be keyed by: every identifier, every JSX attribute name, and **every key-shaped string or
+ * template literal** (one word or identifier, no spaces). That last rule catches a key however it is
+ * written: `name="dob"`, `name={'dob'}`, `{ ['age']: … }`, `const { 'age': a } = x`, `fd.get('dob')`,
+ * `fd.set('dob', v)`, `register('age')`, `z.enum(['age'])`, `const FIELD = 'dob'`. JSX text and
+ * sentence-shaped strings are prose and are not checked: the privacy notice says, truthfully, that a
+ * birthdate is never asked (`lib/privacy/notice-content.ts`).
  *
  * **A name is split into words** on camelCase, PascalCase, snake_case, kebab-case and UPPER_CASE,
  * so `athleteAge`, `AGE_GROUP` and `date-of-birth` are all caught, and `page`, `message` or `stage`
@@ -33,13 +34,19 @@ import { appSources, WEB_DIR } from './source-scan';
 /** Each forbidden name, as the sequence of words a split name must contain. */
 const FORBIDDEN: readonly (readonly string[])[] = [
   ['age'],
+  ['ages'],
+  ['yob'],
   ['dob'],
   ['birthdate'],
   ['birthday'],
   ['birth', 'date'],
   ['date', 'of', 'birth'],
   ['birth', 'year'],
+  ['year', 'of', 'birth'],
 ];
+
+/** Names whose letters alone, ignoring case and separators, are a forbidden abbreviation (`DoB`). */
+const FORBIDDEN_LETTERS = new Set(['dob', 'yob']);
 
 /**
  * Word sequences that contain a forbidden one but name something else, each with its reason.
@@ -47,9 +54,9 @@ const FORBIDDEN: readonly (readonly string[])[] = [
  */
 const EXCEPTIONS: readonly { words: readonly string[]; reason: string }[] = [
   {
-    words: ['max', 'age'],
+    words: ['cookie', 'max', 'age'],
     reason:
-      "A cookie's Max-Age (the timezone cookie, `COOKIE_MAX_AGE` in `lib/constants.ts`), not a person's",
+      "A cookie's Max-Age (the timezone cookie, `COOKIE_MAX_AGE` in `lib/constants.ts`), not a person's. Only that name: a bare `maxAge` is an age band and is caught",
   },
 ];
 
@@ -67,6 +74,7 @@ function indexOfSequence(haystack: readonly string[], needle: readonly string[],
 
 /** Whether a name contains a forbidden word sequence that no exception covers. */
 function namesAnAge(name: string): boolean {
+  if (FORBIDDEN_LETTERS.has(name.toLowerCase().replace(/[^a-z]/g, ''))) return true;
   const ws = words(name);
   const excused = new Set<number>();
   for (const { words: ex } of EXCEPTIONS) {
@@ -82,8 +90,8 @@ function namesAnAge(name: string): boolean {
   });
 }
 
-const KEYED_ATTRIBUTES = new Set(['name', 'id', 'htmlFor']);
-const KEYED_CALLS = new Set(['get', 'getAll', 'has']);
+/** One word or identifier, no spaces: a string that can be a key, as opposed to a sentence. */
+const KEY_SHAPED = /^[A-Za-z][\w-]*$/;
 
 /** Every name in one source text that a schema or a form could be keyed by, with its line. */
 function namesIn(text: string, fileName = 'source.tsx'): { name: string; line: number }[] {
@@ -95,31 +103,12 @@ function namesIn(text: string, fileName = 'source.tsx'): { name: string; line: n
 
   const visit = (node: ts.Node): void => {
     if (ts.isIdentifier(node) || ts.isPrivateIdentifier(node)) add(node.text, node);
+    else if (ts.isJsxAttribute(node)) add(node.name.getText(sf), node.name);
     else if (
-      (ts.isPropertyAssignment(node) ||
-        ts.isPropertySignature(node) ||
-        ts.isPropertyDeclaration(node) ||
-        ts.isMethodDeclaration(node)) &&
-      (ts.isStringLiteral(node.name) || ts.isNoSubstitutionTemplateLiteral(node.name))
+      (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
+      KEY_SHAPED.test(node.text)
     )
-      add(node.name.text, node.name);
-    else if (ts.isJsxAttribute(node)) {
-      const attr = node.name.getText(sf);
-      add(attr, node.name);
-      const init = node.initializer;
-      if (KEYED_ATTRIBUTES.has(attr) && init && ts.isStringLiteral(init)) add(init.text, init);
-    } else if (
-      ts.isCallExpression(node) &&
-      ts.isPropertyAccessExpression(node.expression) &&
-      KEYED_CALLS.has(node.expression.name.text)
-    ) {
-      const [first] = node.arguments;
-      if (first && (ts.isStringLiteral(first) || ts.isNoSubstitutionTemplateLiteral(first)))
-        add(first.text, first);
-    } else if (ts.isElementAccessExpression(node)) {
-      const arg = node.argumentExpression;
-      if (ts.isStringLiteral(arg)) add(arg.text, arg);
-    }
+      add(node.text, node);
     ts.forEachChild(node, visit);
   };
   visit(sf);
@@ -166,6 +155,15 @@ describe('O3: no schema or form names an age (BETA1-G1)', () => {
       ['a quoted key', "const x = { 'date_of_birth': 1 };"],
       ['a constant', 'export const BIRTH_YEAR = 2015;'],
       ['an id attribute', 'export const F = () => <label htmlFor="birthDate">x</label>;'],
+      ['a JSX expression value', "export const F = () => <input name={'dob'} />;"],
+      ['a computed key', "const s = z.object({ ['age']: z.number() });"],
+      ['a quoted destructure', "const { 'age': a } = x;"],
+      ['a FormData write', "fd.set('dob', v);"],
+      ['a named constant', "const BIRTH_FIELD = 'dob';"],
+      ['an enum member', "const k = z.enum(['ages', 'name']);"],
+      ['a bare age band', 'const s = z.object({ maxAge: z.number() });'],
+      ['an abbreviation', 'const DoB = 1;'],
+      ['year of birth', 'const yearOfBirth = 2015;'],
     ])('catches %s', (_, source) => {
       expect(ageNamesIn(source)).not.toEqual([]);
     });
