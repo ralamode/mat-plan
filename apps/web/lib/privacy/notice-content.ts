@@ -113,7 +113,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " for each athlete and for the household itself. Whatever you type — a first name, a\nnickname, \"Kid 1\". It is up to you how identifying that is."
+              "text": " for each athlete. Whatever you type — a first name, a nickname, \"Kid 1\". It is up to you\nhow identifying that is. The household itself is named \"Home\" for now; you will be able to name it\nonce the setup screen asks for it."
             }
           ]
         }
@@ -2120,7 +2120,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ": only the adult can, because it is their\ndata. The same confirmation, 7-day pause and restore point as a household deletion apply (an adult is\nconfirmed through their own email, the same way as below, and their full copy goes to them), and \"What remains\nafterwards\" below applies too. What stays is the household's: the programs you built, any name typed into a program, workout or\nmovement, including copies of that text kept on other athletes' logs, and every sign-in account; an\nadult athlete can ask for their own account to be deleted as well. Before anything is removed we ask\nyou about three things, and remove each only if you say so: a program only that athlete was ever on;\na workout copied out of such a program into another of your programs, which keeps its own copy of the\ninstructions and targets and the name of the program it came from, so you can keep it or have the\nprogram it was copied into removed too; and a movement your household typed that only that athlete's\nlog, or a program you chose to remove, used. A program another athlete has trained on is not\nremoved, and we will tell you. For an athlete,\nthe record of the deletion holds the athlete's internal identifier and no login ids unless their\naccount went too. Any athlete can be erased on request: every athlete in the app was added through\nit."
+        "text": ": only the adult can, because it is their\ndata. The same confirmation, 7-day pause and restore point as a household deletion apply (the owner confirms, on the household's consent-form thread, which profile is the adult's; the adult\nconfirms from the address they first wrote from, once with the request and again just before the\ndeletion; and their full copy goes to them), and \"What remains\nafterwards\" below applies too. What stays is the household's: the programs you built, any name typed into a program, workout or\nmovement, including copies of that text kept on other athletes' logs, and every sign-in account; an\nadult athlete can ask for their own account to be deleted as well. Before anything is removed we ask\nyou about three things, and remove each only if you say so: a program only that athlete was ever on;\na workout copied out of such a program into another of your programs, which keeps its own copy of the\ninstructions and targets and the name of the program it came from, so you can keep it or have the\nprogram it was copied into removed too; and a movement your household typed that only that athlete's\nlog, or a program you chose to remove, used. A program another athlete has trained on is not\nremoved, and we will tell you. For an athlete,\nthe record of the deletion holds the athlete's internal identifier and no login ids unless their\naccount went too. Any athlete can be erased on request: every athlete in the app was added through\nit."
       }
     ]
   },
@@ -2185,13 +2185,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "We will confirm the request through the address under \"Asking for anything\", or the email your\nconsent form came from"
+                  "text": "We will confirm the request on the email thread your signed consent form was exchanged on, and\nwait for your reply there"
                 }
               ]
             },
             {
               "k": "text",
-              "text": " — not simply by replying to whatever message arrives. This is to stop someone else having your family's data deleted."
+              "text": " — not by replying to whatever message arrives, even one sent to the\naddress below. This is to stop someone else having your family's data deleted."
             }
           ]
         }
@@ -3157,7 +3157,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ". A request is confirmed through the address under\n\"Asking for anything\" or the email your consent form came from, not \"the channel your invitation came through\": invitations now come from the sign-in provider, and replies to them are not known to reach anyone "
+        "text": ". A deletion request is confirmed on the email thread the signed consent form was exchanged on, not \"the channel your invitation came through\": invitations now come from the sign-in provider, and replies to them are not known to reach anyone. A request may still arrive at the address under \"Asking for anything\". An adult athlete asking about their own profile confirms from the address they first wrote from, twice, and the owner confirms which profile is theirs. \"Everything here is entered by you\" now excepts what is recorded automatically. The household's name is said to be \"Home\" until setup asks for one "
       },
       {
         "k": "em",
@@ -3170,7 +3170,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ". \"Everything here is entered by you\" now excepts what is recorded automatically.\n"
+        "text": ".\n"
       },
       {
         "k": "strong",

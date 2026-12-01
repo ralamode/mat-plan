@@ -12,3 +12,8 @@
 - [data-inventory.md](../privacy/data-inventory.md) §9 gains a residual: a committed data
   correction keeps three erased weigh-in rows' ids and save times in the working tree and in
   history.
+- The maintainer's answers (2026-12-01): a deletion request is confirmed on the consent-form
+  thread, though it may still arrive at the notice's address; an adult athlete confirms from the
+  address they first wrote from, twice, and the owner confirms which profile is theirs; and the
+  notice says the household is named "Home" until setup asks for a name, since every writer stores
+  that today. `docs/architecture.md`'s deletion diagram confirms on the consent-form thread too.

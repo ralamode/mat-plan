@@ -21,8 +21,9 @@ technical bits and the sign-in details below. Nothing is bought, imported or inf
 
 ### About the people in your household
 
-- A **name** for each athlete and for the household itself. Whatever you type — a first name, a
-  nickname, "Kid 1". It is up to you how identifying that is.
+- A **name** for each athlete. Whatever you type — a first name, a nickname, "Kid 1". It is up to you
+  how identifying that is. The household itself is named "Home" for now; you will be able to name it
+  once the setup screen asks for it.
 - Whether each profile is **an adult or a child**. That is all; there is no age and no date of birth.
   _(The database has an unused column for a date of birth. Nothing writes to it and the app never asks
   for one. It is listed here because the schema is public and you would otherwise find it.)_
@@ -307,8 +308,9 @@ athlete is kept in full until you restore them, or until you ask us to delete th
 readiness, the targets set for them, and which programs they were on and when are **permanently removed
 from the database**. The household owner asks; or an adult athlete may ask about their own profile, in
 which case the owner is told first but **cannot cancel it**: only the adult can, because it is their
-data. The same confirmation, 7-day pause and restore point as a household deletion apply (an adult is
-confirmed through their own email, the same way as below, and their full copy goes to them), and "What remains
+data. The same confirmation, 7-day pause and restore point as a household deletion apply (the owner confirms, on the household's consent-form thread, which profile is the adult's; the adult
+confirms from the address they first wrote from, once with the request and again just before the
+deletion; and their full copy goes to them), and "What remains
 afterwards" below applies too. What stays is the household's: the programs you built, any name typed into a program, workout or
 movement, including copies of that text kept on other athletes' logs, and every sign-in account; an
 adult athlete can ask for their own account to be deleted as well. Before anything is removed we ask
@@ -337,8 +339,9 @@ sign-in accounts are deleted too.
 
 Because this cannot be undone, both of the steps below stay in place:
 
-- **We will confirm the request through the address under "Asking for anything", or the email your
-  consent form came from** — not simply by replying to whatever message arrives. This is to stop someone else having your family's data deleted.
+- **We will confirm the request on the email thread your signed consent form was exchanged on, and
+  wait for your reply there** — not by replying to whatever message arrives, even one sent to the
+  address below. This is to stop someone else having your family's data deleted.
 - **There is a 7-day pause** between confirming and deleting, so you can cancel. Nothing is removed
   during that window. A restore point is cut immediately **before** the deletion and held for **7 days
   after** it — see "What remains afterwards".
@@ -488,8 +491,7 @@ read and approved it)_.
 **Signed off for Beta 0 by the maintainer (the household operator), 2026-11-26**, after
 the fresh start, covering every re-review above.
 **2026-12-01:** "Technical bits" now says the database keeps the time each thing was saved, last
-changed and hidden _(the maintainer approved it)_. A request is confirmed through the address under
-"Asking for anything" or the email your consent form came from, not "the channel your invitation came through": invitations now come from the sign-in provider, and replies to them are not known to reach anyone _(maintainer, 2026-12-01)_. "Everything here is entered by you" now excepts what is recorded automatically.
+changed and hidden _(the maintainer approved it)_. A deletion request is confirmed on the email thread the signed consent form was exchanged on, not "the channel your invitation came through": invitations now come from the sign-in provider, and replies to them are not known to reach anyone. A request may still arrive at the address under "Asking for anything". An adult athlete asking about their own profile confirms from the address they first wrote from, twice, and the owner confirms which profile is theirs. "Everything here is entered by you" now excepts what is recorded automatically. The household's name is said to be "Home" until setup asks for one _(maintainer, 2026-12-01)_.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
