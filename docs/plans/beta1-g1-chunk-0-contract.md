@@ -5,9 +5,10 @@
 > This plan's branch: `docs/beta1-g1-chunk-0-plan`, stacked on #859 (the spec's Delta 2). Each PR
 > below gets its own branch, `<type>/beta1-g1-<step>-<slug>`, cut from `main` after #859 merges.
 >
-> **Status: panelled on 2026-11-30 by four lenses (correctness, scope, architecture, reuse), round
-> 1, and reconciled in § Review-response log. Not yet read by the maintainer.** No implementation
-> code is written before that.
+> **Status: panelled on 2026-11-30 by four lenses (correctness, scope, architecture, reuse), then
+> read by an external reviewer at `138225d8`. Both rounds are reconciled in § Review-response log.**
+> The maintainer has answered its two questions (§ Open questions). No implementation code is
+> written until the maintainer has approved this plan and #859 has merged.
 
 ## Goal
 
@@ -29,8 +30,8 @@ Chunk 0 stores nothing and shows nothing. It has no migration, no writer and no 
 - **This plan is:** chunk 0 of the spec's chunk order, as eleven PRs (twelve if PR 8 splits).
 - **Next:** chunk 1 (migrations (a)–(e)), chunk 2 (the thin slice) and chunk 2w (the writers), all
   the contract owner's. The lanes start at Gate A, which is chunk 0 merged (spec § Lanes: two gates).
-- **Gated by:** #859 merging (this plan is stacked on it), and #859's external review being
-  answered (PR 11 only).
+- **Gated by:** #859 merging (this plan is stacked on it). #859's external review is answered: the
+  spec at `138225d8` carries its reviewer's verdict to merge, with no P0 and no P1.
 - _Roadmap alignment (2026-11-30): chunk 0 of BETA1-G1; checked against MOT-1, ID-1, API-1 in the
   spec's Delta 2; ID-1's six keep-open items answered in the log._
 
@@ -40,17 +41,16 @@ Every PR is tagged at creation: milestone `Beta 1`, label `BETA1-G1`.
 
 The `BETA1-G1` row carries no criterion of its own; it points at the spec. The criterion is the
 spec's [§ Chunks](../specs/beta-1-g1-first-invited-family.md#chunks) list, items 0a to 0f, read
-there and not copied here. This plan differs from that list in five places, each of which #859
-carries as part of its Delta (§ What #859 must carry):
+there and not copied here. **That list now carries what this plan's panel changed** (#859, Delta
+2): chunk 0 is 11 PRs, the personal-name removal is in 0b-i, and four items left chunk 0:
 
-- **0c's `btree_gist` probe leaves chunk 0** for chunk 1's plan, which records its result beside the
-  migration it decides.
-- **0d's starter constant, and O2's tests on it, leave chunk 0** for chunk 2w's `copyStarter` PR. A
-  constant with no reader is not contract. The Daily Five's confirmation gates that PR, not Gate A.
-- **0c's RG cases are registered here with no steps.** Each chunk 2w writer PR writes its case's
-  steps when it takes the case off pending.
-- **0d's personal-name removal moves earlier,** to the docs PR (PR 4).
-- **K8's `FAR_WEIGHT` leaves chunk 0.** It is G1b's, and arrives with L9.
+- **the `btree_gist` probe,** for chunk 1's plan, which records its result beside the migration it
+  decides;
+- **the starter constant, and O2's tests on it,** for chunk 2w's `copyStarter` PR. A constant with
+  no reader is not contract. The Daily Five's confirmation gates that PR, not Gate A;
+- **each RG case's steps,** for the chunk 2 or 2w writer PR that makes the case's capability real
+  (PR 10);
+- **K8's `FAR_WEIGHT`,** which is G1b's and arrives with L9.
 
 Done when (Gate A, as the spec lists it):
 
@@ -58,8 +58,11 @@ Done when (Gate A, as the spec lists it):
   included, and a named fixture parsed in a test;
 - each pending fixture renders on the existing screens exactly as it does with its new keys taken
   out (PR 7's proof says what that does and does not show);
-- the real runner's write case and its first parity case are green in CI, and every live RG id is
-  registered;
+- **each lane, L, P and O, has buildable inputs:** every row of PR 7's inventory that names the lane
+  has its named fixtures on `main`, each parsed by its schema and reached by a fake (PR 11 checks
+  it lane by lane);
+- the real runner's write case and its first parity case are green in CI, and every live RG id (37)
+  is registered against the capability it requires;
 - the cold dry run is recorded, and no helper is on two lanes' lists;
 - **`parallel-work.md` gate 1 is re-run against chunk 2w's file list,** and no file on it is inside
   a lane's list or owes a lane's guide;
@@ -105,23 +108,24 @@ Each row is something this plan rests on, read on this branch on 2026-11-30.
 **Sizes are source lines: no tests, no docblocks, no docs,** the count TEN-1's plan used. The target
 is under 400 (AGENTS.md). A PR that is expected to reach it is flagged, with where it would be cut.
 
-| #   | PR            | What it delivers                                                                                          | Source | Needs   | Flag                                                                                 |
-| --- | ------------- | --------------------------------------------------------------------------------------------------------- | ------ | ------- | ------------------------------------------------------------------------------------ |
-| 1   | **0a-i**      | Value origins and the day shape (K4, K5); the tolerant read; the later-build fixture; the ADR 0010 check  | ~170   | —       |                                                                                      |
-| 2   | **0a-ii**     | The extras' inputs and results (K9), `copyStarter`'s (K11), the refusal words (K12), the read-shape proof | ~110   | 1       |                                                                                      |
-| 3   | **0a-iii**    | Household setup's shapes (K13) and the soft-note constants (K8)                                           | ~60    | 2       |                                                                                      |
-| 4   | **0b-i**      | ADR 0007 Amendment 6, ADR 0010's Delta, the fold's diagram, and the personal name removed (docs only)     | 0      | —       |                                                                                      |
-| 5   | **0b-ii**     | The move and Change days shapes, results and constants (K6, K7, K14). No rule                             | ~160   | 2, 4    | A file table before code                                                             |
-| 6   | **0c-i**      | The real runner on PGlite (the spike), the case type, the write case and the first parity case            | ~380   | —       | **At the target.** A file table before code; cut: the bootstrap and the seeder first |
-| 7   | **0d-i**      | The G1a fixtures in paired pending maps; one shared dueness-and-fold function                             | ~390   | 5       | **At the target.** Cut: the function and the builder's move to it first              |
-| 8   | **0d-ii**     | The new members of the actions objects, their fakes, and `decideMove` with the fake as its first caller   | ~450   | 7       | **Knowingly over.** 8a: `decideMove` and the program fake's move. 8b: the rest       |
-| 9   | **0d-iii**    | The G1a copy, in the modules that hold copy today; L17's word list; the copy guard                        | ~250   | 2       |                                                                                      |
-| 10  | **0e-ii**     | The board, the per-lane ranges, the pending-screen pins, and the RG register                              | ~340   | 6, 7, 8 | ~280 of it is 35 one-entry files                                                     |
-| 11  | **0e-i + 0f** | The guide moves, the docs fixes, the roadmap row, and the freeze (docs only)                              | 0      | all     | Waits on #859's external review                                                      |
+| #   | PR            | What it delivers                                                                                                                       | Source | Needs   | Flag                                                                                                    |
+| --- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------- | ------------------------------------------------------------------------------------------------------- |
+| 1   | **0a-i**      | Value origins and the day shape (K4, K5); the tolerant read; the later-build fixture; the ADR 0010 check                               | ~170   | —       |                                                                                                         |
+| 2   | **0a-ii**     | The extras' inputs and results (K9), `copyStarter`'s (K11), the refusal words (K12), the read-shape proof and the registry-wide checks | ~110   | 1       |                                                                                                         |
+| 3   | **0a-iii**    | Household setup's shapes (K13) and the soft-note constants (K8)                                                                        | ~60    | 2       |                                                                                                         |
+| 4   | **0b-i**      | ADR 0007 Amendment 6, ADR 0010's Delta, the fold's diagram, and the personal name removed (docs only)                                  | 0      | —       |                                                                                                         |
+| 5   | **0b-ii**     | The move and Change days shapes, results and constants (K6, K7, K14). No rule                                                          | ~160   | 2, 4    | A file table before code                                                                                |
+| 6   | **0c-i**      | The real runner on PGlite (the spike), the case type, the write case and the first parity case                                         | ~380   | —       | **At the target.** A file table before code; cut: the bootstrap and the seeder first                    |
+| 7   | **0d-i**      | The G1a fixtures in paired pending maps, by the inventory in its section; one shared dueness-and-fold function                         | ~420   | 5       | **Likely over,** by the inventory's result values. Cut: the function and the builder's move to it first |
+| 8   | **0d-ii**     | The new members of the actions objects, their fakes, and `decideMove` with the fake as its first caller                                | ~450   | 7       | **Knowingly over.** 8a: `decideMove` and the program fake's move. 8b: the rest                          |
+| 9   | **0d-iii**    | The G1a copy, in the modules that hold copy today; L17's word list; the copy guard                                                     | ~250   | 2       |                                                                                                         |
+| 10  | **0e-ii**     | The board, the per-lane ranges, the pending-screen pins, and the RG register                                                           | ~360   | 6, 7, 8 | ~300 of it is 37 one-entry files                                                                        |
+| 11  | **0e-i + 0f** | The guide moves, the docs fixes, the roadmap row, and the freeze (docs only)                                                           | 0      | all     |                                                                                                         |
 
-**Eleven PRs against the spec's "6–8", twelve if PR 8 splits.** With chunk 0 at 11, **G1a is about
-44 to 57 PRs** (the spec's 39 to 54, less its 6 to 8, plus 11); 58 if PR 8 splits. The status
-pointer reports this as _planned_ and whatever the dry run adds as _discovered_.
+**Eleven PRs, twelve if PR 8 splits: the maintainer's answer (2026-11-30), and the spec's figure
+now.** If PR 7 takes its cut as well, that is one more. With chunk 0 at 11, **G1a is about 44 to 57
+PRs,** as the spec's § Chunks, in order has it. The status pointer reports this as _planned_ and
+whatever the dry run adds as _discovered_.
 
 **A refresh** is what PRs 5 to 10 each get before their code: a dated section appended to **this
 file** with that PR's file table, panelled by lenses scaled to its risk, and reconciled in the log
@@ -144,7 +148,6 @@ flowchart LR
   E2 --> F["11 · 0e-i + 0f"]
   A3 --> F
   D3 --> F
-  X["#859's external review answered"] --> F
 ```
 
 | Constraint                            | Reason                                                                                                                                                                            |
@@ -152,31 +155,31 @@ flowchart LR
 | 1 to 5 do not merge before #859       | The refusal words, the `cleared` marker and the absence of Undo are Delta 2's. PR 6 encodes none of it, but this plan is stacked on #859, so in practice nothing starts before it |
 | 1, then 2, then 3                     | They share `day-shapes.ts`, `actions.ts` (PR 3 widens a `satisfies` there), the schema registry and `program-contract.md`                                                         |
 | 4 before 5                            | The shapes encode rules the amendment states. Written the other way round, the ADR describes the code                                                                             |
-| 7 before 8, and both before 10        | A fake works over a fixture (F6). A registered case names the member it waits on, so the members must exist                                                                       |
+| 7 before 8, and both before 10        | A fake works over a fixture (F6). A registered case names its action, and that name is checked against the members, so the members must exist                                     |
 | 11 last                               | It moves ownership for files the earlier PRs touch, and it checks the others                                                                                                      |
 | **Can start on day one, beside PR 1** | PR 4 (docs) and PR 6 (test infrastructure under `apps/web/test/` and `packages/db`). Neither shares a file with PR 1 beyond the changelog directory                               |
-| **Waits on #859's external review**   | PR 11 only. A finding that changes PRs 1 to 10 after they merge is a contract change, made before the freeze                                                                      |
-| **Waits on the maintainer**           | Nothing in chunk 0, now that the starter constant has left it. § Open questions lists what the maintainer is asked                                                                |
+| **#859's external review**            | Answered at `138225d8`, with no P0 and no P1, so it gates nothing here any more. A finding that changes PRs 1 to 10 after they merge is a contract change, made before the freeze |
+| **Waits on the maintainer**           | Nothing in chunk 0. The starter constant has left it, and both of this plan's questions are answered (§ Open questions)                                                           |
 
 ## Decisions this plan makes that the spec leaves open
 
 The spec fixes what each shape means. These are the choices of form it leaves. P3, P5 and P9 were
 rewritten by the panel; the log says how.
 
-| #   | Decision                                                                                                                                                                                                                                                                                  | Why                                                                                                                                                                                                     | Rejected                                                                                                        |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| P1  | **Origins sit in a block beside `values`, never inside it.** `logged.origins` is a sibling of `logged.values`                                                                                                                                                                             | `rowValuesSchema` is also the write input (F3). A key the write schema names is a key a client can send. The strip (F4) is what makes "no origin can be claimed by the client" true, and a test pins it | An `origin` on each quantity of `rowValuesSchema`                                                               |
-| P2  | **Every new read field is optional, and absent reads as `unknown`** through one exported helper, `originOf`                                                                                                                                                                               | The resolver must keep compiling until chunk 2 produces origins. The spec asks that a reader tolerates absence (K5)                                                                                     | Required fields now: the resolver and twenty fixtures change in a PR meant to change nothing                    |
-| P3  | **`dayPlanSchema` stays strict. One derived schema, `tolerantDayPlanSchema`, is what a consumer of another build's payload parses with.** Producer proofs (`verify/day-plan.ts`, `fakes.test.ts`) keep the strict one                                                                     | A producer that emits an origin or a slot this build does not know has a bug, and the strict schema is what catches it. Only a reader of a _later_ build needs tolerance, and it gets it in one place   | Tolerance inside `dayPlanSchema` (this plan's first draft): it would have let the resolver's own mistakes parse |
-| P4  | **A fixture whose producer does not exist yet lives in a pending map,** paired with its sources as the FAM-1 maps are, for `DayPlan` and for `ProgramView`                                                                                                                                | F6, F7, F8. This is the spec's "pending fixture": it moves to the main maps in the PR that passes its Gate B                                                                                            | Adding them to `DAY_PLAN_FIXTURES`: `db:verify` goes red until chunk 2                                          |
-| P5  | **PRs 1 to 5 add inputs, results and words, each with a zod schema. A member of an actions object arrives with its fake, in PR 8**                                                                                                                                                        | F9. A result that is only a TypeScript type cannot be parsed by a second transport (ADR 0010 §4)                                                                                                        | A member with a stub fake that answers `retry`                                                                  |
-| P6  | **An un-ticked set reads as `unticked: { values, origins? }`, with no re-tick handle,** and never beside `logged`                                                                                                                                                                         | K5 names values and origins only. A ✓ after a reload is a new ✓, which revives the entry (`rowWriteSchema`'s docblock), and L5 excepts ids and `client_id`. A handle can be added later                 | Carrying `entryPublicId` and `hiddenAt` now                                                                     |
-| P7  | **K9's `amount` is one bounded number, and its meaning comes from the item's type.** The writer checks it                                                                                                                                                                                 | The spec's shape is `{ sets?, amount? }`. An extra in G1a carries no weight, so `fillRowValues`, which requires one on a `weight_reps` item, does not fit                                               | Reusing `rowValuesSchema` for an extra                                                                          |
-| P8  | **A constant, a table or a function arrives with its first reader.** K12's "anyone, or owner only" column is a table in the guide; the starter constant and the purge window are chunk 2w's; `decideMove` arrives with the fake that calls it                                             | At G1 every authority cell is "anyone". A constant with one value and no reader is ceremony (AGENTS.md → "Don't over-abstract")                                                                         | An `ACTION_AUTHORITY` record, a starter constant and a rule function with no caller, all in chunk 0             |
-| P9  | **`BODYWEIGHT_SOFT_CHANGE` goes in `bodyweight.ts`; `SURE_GRACE_MS` and `LATE_GRACE_MS` go in a new `soft-notes.ts`.** `FAR_WEIGHT` is not in chunk 0                                                                                                                                     | K8 names `bodyweight.ts` for all of them, but the two graces serve both soft notes and the late ✓ (L6). `FAR_WEIGHT` has no G1a reader                                                                  | All of them in `bodyweight.ts`                                                                                  |
-| P10 | **K8's new weigh-in contexts and `WEIGH_INS_MODES` are not in chunk 0**                                                                                                                                                                                                                   | Both are G1b, both feed a CHECK, and a const ships with its CHECK. `BODYWEIGHT_CONTEXTS` is read by the shipped weigh-in form                                                                           | Adding the members now                                                                                          |
-| P11 | **On a row write, ADR 0010's `current` is the answer's own `values`.** `rowResultSchema`'s success gains only `applied: false`                                                                                                                                                            | The success already promises that `values` is the row as it is now stored. A second field holding the same row could disagree with it                                                                   | A new `current` key beside `values`                                                                             |
-| P12 | **Three contract-owner answers** (they were this plan's Q1 to Q3): `not_scheduled` joins `PROGRAM_REFUSALS`; a member who calls setup again gets `{ ok: true, existed: true }`, so there is no public `already_member`; a second tap on the starter answers `{ ok: true, existed: true }` | F1. For setup: a state-based success tells a member nothing they do not know, and it is **a G1 rule of that action, not the model** (ID-1 item 3). For the starter: the `newItem` precedent             | A public `already_member` word; a new refusal word for the second tap                                           |
+| #   | Decision                                                                                                                                                                                                                                                                                                                                                                                           | Why                                                                                                                                                                                                     | Rejected                                                                                                        |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| P1  | **Origins sit in a block beside `values`, never inside it.** `logged.origins` is a sibling of `logged.values`                                                                                                                                                                                                                                                                                      | `rowValuesSchema` is also the write input (F3). A key the write schema names is a key a client can send. The strip (F4) is what makes "no origin can be claimed by the client" true, and a test pins it | An `origin` on each quantity of `rowValuesSchema`                                                               |
+| P2  | **Every new read field is optional, and absent reads as `unknown`** through one exported helper, `originOf`                                                                                                                                                                                                                                                                                        | The resolver must keep compiling until chunk 2 produces origins. The spec asks that a reader tolerates absence (K5)                                                                                     | Required fields now: the resolver and twenty fixtures change in a PR meant to change nothing                    |
+| P3  | **`dayPlanSchema` stays strict. One derived schema, `tolerantDayPlanSchema`, is what a consumer of another build's payload parses with.** Producer proofs (`verify/day-plan.ts`, `fakes.test.ts`) keep the strict one. **"Strict" is about members:** an origin or a slot outside its list fails the parse, while a key the schema does not name is still dropped (F4). It is not `z.strictObject` | A producer that emits an origin or a slot this build does not know has a bug, and the strict schema is what catches it. Only a reader of a _later_ build needs tolerance, and it gets it in one place   | Tolerance inside `dayPlanSchema` (this plan's first draft): it would have let the resolver's own mistakes parse |
+| P4  | **A fixture whose producer does not exist yet lives in a pending map,** paired with its sources as the FAM-1 maps are, for `DayPlan` and for `ProgramView`                                                                                                                                                                                                                                         | F6, F7, F8. This is the spec's "pending fixture": it moves to the main maps in the PR that passes its Gate B                                                                                            | Adding them to `DAY_PLAN_FIXTURES`: `db:verify` goes red until chunk 2                                          |
+| P5  | **PRs 1 to 5 add inputs, results and words, each with a zod schema. A member of an actions object arrives with its fake, in PR 8**                                                                                                                                                                                                                                                                 | F9. A result that is only a TypeScript type cannot be parsed by a second transport (ADR 0010 §4)                                                                                                        | A member with a stub fake that answers `retry`                                                                  |
+| P6  | **An un-ticked set reads as `unticked: { values, origins? }`, with no re-tick handle,** and never beside `logged`                                                                                                                                                                                                                                                                                  | K5 names values and origins only. A ✓ after a reload is a new ✓, which revives the entry (`rowWriteSchema`'s docblock), and L5 excepts ids and `client_id`. A handle can be added later                 | Carrying `entryPublicId` and `hiddenAt` now                                                                     |
+| P7  | **K9's `amount` is one bounded number, and its meaning comes from the item's type.** The writer checks it                                                                                                                                                                                                                                                                                          | The spec's shape is `{ sets?, amount? }`. An extra in G1a carries no weight, so `fillRowValues`, which requires one on a `weight_reps` item, does not fit                                               | Reusing `rowValuesSchema` for an extra                                                                          |
+| P8  | **A constant, a table or a function arrives with its first reader.** K12's "anyone, or owner only" column is a table in the guide; the starter constant and the purge window are chunk 2w's; `decideMove` arrives with the fake that calls it                                                                                                                                                      | At G1 every authority cell is "anyone". A constant with one value and no reader is ceremony (AGENTS.md → "Don't over-abstract")                                                                         | An `ACTION_AUTHORITY` record, a starter constant and a rule function with no caller, all in chunk 0             |
+| P9  | **`BODYWEIGHT_SOFT_CHANGE` goes in `bodyweight.ts`; `SURE_GRACE_MS` and `LATE_GRACE_MS` go in a new `soft-notes.ts`.** `FAR_WEIGHT` is not in chunk 0                                                                                                                                                                                                                                              | K8 names `bodyweight.ts` for all of them, but the two graces serve both soft notes and the late ✓ (L6). `FAR_WEIGHT` has no G1a reader                                                                  | All of them in `bodyweight.ts`                                                                                  |
+| P10 | **K8's new weigh-in contexts and `WEIGH_INS_MODES` are not in chunk 0**                                                                                                                                                                                                                                                                                                                            | Both are G1b, both feed a CHECK, and a const ships with its CHECK. `BODYWEIGHT_CONTEXTS` is read by the shipped weigh-in form                                                                           | Adding the members now                                                                                          |
+| P11 | **On a row write, ADR 0010's `current` is the answer's own `values`.** `rowResultSchema`'s success gains only `applied: false`                                                                                                                                                                                                                                                                     | The success already promises that `values` is the row as it is now stored. A second field holding the same row could disagree with it                                                                   | A new `current` key beside `values`                                                                             |
+| P12 | **Three contract-owner answers** (they were this plan's Q1 to Q3): `not_scheduled` joins `PROGRAM_REFUSALS`; setup answers by K13's four-outcome table (PR 3), so a member calling again with another `clientId` gets `{ ok: true, existed: true }` and there is no public `already_member`; a second tap on the starter answers `{ ok: true, existed: true }`                                     | F1. For setup: a state-based success tells a member nothing they do not know, and it is **a G1 rule of that action, not the model** (ID-1 item 3). For the starter: the `newItem` precedent             | A public `already_member` word; a new refusal word for the second tap                                           |
 
 ## Who calls what (the members PR 8 adds)
 
@@ -267,10 +270,11 @@ z.object({
 }).refine((row) => row.logged === null || row.unticked === undefined);
 
 /**
- * What a consumer of ANOTHER build's payload parses with: `dayPlanSchema`, after two repairs made
- * to the raw value at any depth. A quantity whose `slot` is not a `QuantitySlot` is left out of its
- * list, and an `origin` that is not a `ReadValueOrigin` becomes `unknown`. An unnamed key is
- * dropped by zod as always. Its output type is `DayPlan`.
+ * What a consumer of ANOTHER build's payload parses with. It builds a normalised COPY of the raw
+ * value (the input is never mutated), with two repairs at any depth: a quantity whose `slot` is not
+ * a `QuantitySlot` is left out of its list, and an `origin` that is not a `ReadValueOrigin` becomes
+ * `unknown`. The copy is then parsed by `dayPlanSchema` itself, so there is one set of member rules,
+ * and an unnamed key is dropped by zod as always. Its output type is `DayPlan`.
  */
 export const tolerantDayPlanSchema = z.preprocess(withoutALaterBuildsMembers, dayPlanSchema);
 ```
@@ -278,8 +282,13 @@ export const tolerantDayPlanSchema = z.preprocess(withoutALaterBuildsMembers, da
 - `noCopy` is on a quantity only, `true` or absent (F5). No G1a writer sets it; the field is in the
   freeze because its column arrives in migration (a).
 - `set` carries no refinement tying it to `copied`: it is a display hint.
-- The repair goes by key name, so a test holds the names to one meaning: every `slot` and every
-  `origin` property under `dayPlanSchema` is the quantity slot's or the origin's enum.
+- **"Strict" means strict about members, not about keys.** `dayPlanSchema` fails on an origin or a
+  slot outside its list. It still drops a key it does not name, as every shape here does (F4). It
+  is not a `z.strictObject`, and the tolerant schema drops the same keys.
+- **The repair never mutates its input.** The fixtures are deep-frozen, and a caller may still hold
+  the payload. It normalises a copy and hands that copy to `dayPlanSchema`.
+- The repair goes by key name. PR 2's walker holds those names to one meaning (its item 8), because
+  the walker arrives there.
 - `LATER_BUILD_DAY_WIRE` starts from a day built from the fixture world through `build.ts:edit`, as
   the other fixtures that are not prototype states are. A world cannot hold a later build's member,
   so three keys are then added to a `structuredClone` of that day: one origin spelled
@@ -304,13 +313,16 @@ later write that sends a whole row owes this rule a check.
    an origin at three depths (an `origins` block at the top, one inside `values`, and `origin`,
    `set` and `noCopy` on a quantity) and return none of them. **Control, at each of the three
    depths:** the same payload through a `z.looseObject` at that depth keeps the key.
-4. **ADR 0010 §5 is not foreclosed:** an untouched ✓ parses with no `reps` and no quantity; a
-   `confirmed` block beside `values`, and a `revision` beside a logged value and beside `target`,
-   each parse and are dropped; and no G1 shape has a key named `confirmed` or `revision` (PR 2's
-   walker, over the registry). So either can be added later as a new optional key.
+4. **ADR 0010 §5 is not foreclosed, on the concrete shapes:** an untouched ✓ parses as
+   `values: { quantities: [] }`, with no `reps` key and an **empty list, never an omitted one**
+   (`rowValuesSchema` requires the array, and a payload without it is refused); a `confirmed`
+   block beside `values`, and a `revision` beside a logged value and beside `target`, each parse
+   and are dropped. **The registry-wide half is PR 2's** (its item 7: no schema names `confirmed`
+   or `revision`), because the registry and the walker arrive there. This PR needs neither.
 5. **The later build:** `dayPlanSchema` refuses `LATER_BUILD_DAY_WIRE`.
    `tolerantDayPlanSchema.parse` of it deep-equals `laterBuildDayAsRead`, which itself round-trips
-   through the strict schema.
+   through the strict schema. The wire value is deep-frozen, and equals a clone taken before the
+   parse: the repair worked on a copy.
 6. **The repair keeps what it should:** for **every** member of `QUANTITY_SLOT_CODES`, a quantity
    in that slot survives `tolerantDayPlanSchema` unchanged; for every member of
    `READ_VALUE_ORIGINS`, so does that origin. A repair that dropped a real slot fails here by name.
@@ -339,7 +351,8 @@ shows as `unknown`; `basis` beside `kind`, which is decided before chunk 7 (b).
 
 **Scope.** What `addExtra`, `removeExtra`, `restoreExtra` and `copyStarter` take and answer, each
 with a result schema; how an extra reads on a day; a replayed ✓'s `applied: false`; the six refusal
-words; and the proof that no read or result shape carries `movedBy` or `clientId`. No member (P5).
+words; the proof that no read or result shape carries `movedBy` or `clientId`; and the
+registry-wide checks PR 1 could not make without the registry. No member (P5).
 
 | Path                                                       | Change | What and why                                                                                                                                                                                                                                       |
 | ---------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -374,16 +387,14 @@ export const addExtraSchema = z
   })
   .refine((extra) => (extra.sets === undefined) === (extra.amount === undefined)); // both, or a plain ✓
 
-/** State-based, as un-tick is. The answer carries the `hiddenAt` it was hidden at. */
-export const removeExtraSchema = rowUntickSchema;
+/**
+ * Un-tick's three fields and a `clientId` (K9, K12: each new write carries one). Recognised by
+ * state at G1, as un-tick is. The answer carries the `hiddenAt` it was hidden at.
+ */
+export const removeExtraSchema = rowUntickSchema.extend({ clientId: lowerCaseUuidSchema });
 
-/** Undo of a Remove. Recognised by state, as a re-tick is: an extra that is live again answers as it is. */
-export const restoreExtraSchema = z.object({
-  clientId: lowerCaseUuidSchema,
-  profilePublicId: lowerCaseUuidSchema,
-  day: isoDaySchema,
-  entryPublicId: lowerCaseUuidSchema,
-});
+/** Undo of a Remove: the same four fields. Recognised by state, as a re-tick is. */
+export const restoreExtraSchema = rowUntickSchema.extend({ clientId: lowerCaseUuidSchema });
 
 /** An extra as a day lists it: an item's own display fields, `supervision` included, and what was logged. */
 export const dayExtraSchema = dayItemSchema
@@ -417,25 +428,25 @@ export const copyStarterResultSchema = z.discriminatedUnion('ok', [
 contract has is `retickRow`. The row writers find their entry through one predicate for a program
 row (F12), which an extra is not. Widening that predicate to reach entries outside a prescription
 would loosen a pin that sixteen `db:mutations` patches name (121 and 170 among them). So an extra
-gets its own restore, its own lookup in chunk 2w, and its own result. **This is a change to L11, K9
-and the replay table, and #859 carries it** (§ What #859 must carry).
+gets its own restore, its own lookup in chunk 2w, and its own result. The spec's K9, L11 and replay
+table say so since Delta 2 (§ What #859 carries).
 
 **What an extra write refuses.** Row words only; `ROW_REFUSALS` gains none.
 
-| Case                                                                  | Answer                                                                       |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `addExtra` for a day that is not today                                | `closed_day`                                                                 |
-| Any of the three for an archived athlete                              | `closed_day`, as the row writer answers (`log-row.ts`)                       |
-| `removeExtra` or `restoreExtra` outside the writable window           | `closed_day`                                                                 |
-| An item the household cannot use, or another household's              | `not_found`                                                                  |
-| An entry that is not this athlete's extra on that day                 | `not_found`                                                                  |
-| A `check` item sent with `sets` or an `amount`                        | `bad_value`                                                                  |
-| One of `sets` and `amount` alone, or anything else the schema refuses | `bad_value` (contract invariant 29: a row action's word)                     |
-| `addExtra` for an athlete on no program today                         | **For #859's Delta to name.** The prototype does not offer the control there |
+| Case                                                                                        | Answer                                                                   |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `addExtra` for a day that is not today                                                      | `closed_day`                                                             |
+| `removeExtra` or `restoreExtra` outside the writable window                                 | `closed_day`                                                             |
+| Any of the three for an archived athlete                                                    | `closed_day`, as the row writer answers (`log-row.ts`)                   |
+| An unknown item, another household's, or an entry that is not this athlete's extra that day | `not_found`                                                              |
+| A `check` item sent with an amount                                                          | `bad_value`                                                              |
+| One of `sets` and `amount` alone, or anything else the schema refuses                       | `bad_value` (contract invariant 29: a row action's word)                 |
+| `addExtra` for an athlete on no program that day                                            | `not_scheduled` (K9). The not-on-a-program page offers no "Add an extra" |
 
 **Replays.** `addExtra`: the entry's `client_id`, the stored entry. `removeExtra`: by state, the
-token it was hidden at. `restoreExtra`: by state, the entry as it is. Neither state-based write is
-remembered by id; ADR 0010 §5 owes both the same reshape it owes un-tick and re-tick (PR 4).
+token it was hidden at. `restoreExtra`: by state, the entry as it is. The two state-based writes
+carry a `clientId`, and G1 neither stores it nor looks it up; ADR 0010 §5 owes both the kept ids it
+owes un-tick and re-tick (PR 4).
 
 **The refusal words.** The order a move checks them in is `decideMove`'s (PR 8).
 
@@ -455,10 +466,14 @@ Not added, and held out by the pinned list: `reason_required`, `undo_expired`, `
 **Tests.**
 
 - `extras.test.ts`: `addExtraSchema` takes both of `sets` and `amount` or neither, and refuses one
-  alone; `removeExtraSchema` is `rowUntickSchema`; `restoreExtraSchema` refuses a missing
-  `clientId`; `dayExtraSchema` keeps `supervision` and drops a `target`; `extraResultSchema` takes
-  each `ROW_REFUSALS` word and refuses a success with `values`; `copyStarterSchema`'s keys are
-  exactly `clientId`; a `TransportRefusal` parses as an extra result and as a starter result.
+  alone; `removeExtraSchema` and `restoreExtraSchema` are each `rowUntickSchema`'s three fields plus
+  `clientId`, and each refuses a payload without it; `dayExtraSchema` keeps `supervision` and drops
+  a `target`; `extraResultSchema` takes each `ROW_REFUSALS` word. **Two proofs that an extra's
+  result is its own:** a valid extra success sent with a stray `values` parses, and the result has
+  no `values` (zod strips the key, F4; the schema does not refuse it); and a plain `RowResult`
+  success, with `entryPublicId` and `values` but no `sets`, `amount` or `unit`, is **refused**, so
+  a row's result cannot stand in for an extra's. `copyStarterSchema`'s keys are exactly `clientId`;
+  a `TransportRefusal` parses as an extra result and as a starter result.
 - `read-shapes.test.ts`, **the omission proof:**
   1. Every export of `program/index.ts` and `setup-shapes.ts` whose name ends in `Schema` is in the
      registry, as a READ, an INPUT or a RESULT. An export in none fails the test.
@@ -470,6 +485,14 @@ Not added, and held out by the pinned list: `reason_required`, `undo_expired`, `
   4. No fixture, in the FAM-1 maps or `laterBuildDayAsRead`, has either key at any depth.
   5. A day payload with `movedBy` and `clientId` on a workout parses, and the result has neither.
   6. **Control:** a local schema with `clientId` on a **nullable object inside an array** is caught.
+  7. **ADR 0010 §5, registry-wide** (moved here from PR 1): no schema in the registry, of any
+     class, has a key named `confirmed` or `revision`. PR 1 proves both are dropped today; this
+     proves neither name is taken.
+  8. **The tolerant repair's key names have one meaning:** every `slot` and every `origin` property
+     under `dayPlanSchema` is the quantity slot's or the origin's enum.
+  9. **The wrapper hides nothing:** `tolerantDayPlanSchema` is registered as a READ, and the
+     walker's names for it equal `dayPlanSchema`'s. A `z.preprocess` converts as its inner schema
+     (§ Assumptions A3).
 
   `workoutDraftSchema` is registered as an INPUT that is also loaded. Its `workoutClientId` and
   `prescriptionClientId` are the editor's own stable keys (ADR 0007 Amendment 3), and the registry
@@ -507,13 +530,33 @@ export const SETUP_REFUSALS = ['no_admission', 'admission_used', 'admission_expi
 /** What a client sees. The three admission words are one outcome: "not linked yet". */
 export const SETUP_PUBLIC_REFUSALS = ['not_linked', 'invalid', 'not_found', 'retry'] as const;
 export function publicSetupRefusal(reason: SetupRefusal): SetupPublicRefusal;
-/** `existed`: the caller is already in a household, so nothing was made (P12). */
+/**
+ * K13's four outcomes. `existed` is true when the household already existed INDEPENDENTLY of this
+ * attempt: a member calling again with another `clientId`. It is false for the first setup that
+ * commits AND for a retry with the same `clientId`, which answers the identical first result.
+ */
 export const setupResultSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(true), existed: z.boolean() }),
   z.object({ ok: z.literal(false), reason: z.enum(SETUP_PUBLIC_REFUSALS) }),
 ]);
 export type SetupResult = z.infer<typeof setupResultSchema>;
 ```
+
+**Setup's outcomes are K13's four-outcome table,** carried here unchanged:
+
+| Request                                        | Answer                                                                     |
+| ---------------------------------------------- | -------------------------------------------------------------------------- |
+| The first setup that commits                   | `{ ok: true, existed: false }`, one household made                         |
+| A retry with the same `clientId`               | The identical first result (`existed: false`); nothing is made             |
+| A member calling again with another `clientId` | `{ ok: true, existed: true }`; nothing is made                             |
+| Two concurrent submits                         | One household. Each answers by the rows above once the first has committed |
+
+**The same-id check runs first,** so a retry never turns into `existed: true`. A schema cannot hold
+that order; the writer does. So `program/owed.test.ts` gains, for chunk 2w's setup PR: the retry is
+found by `used_client_id` before any membership is looked at; and **both double-submit vectors,**
+on a real Postgres: two submits with one `clientId` (the identical result, `existed: false`, both
+times) and two with different ones (one `existed: false`, one `existed: true`, one household). PR
+8's setup fake follows the same table, the same id first.
 
 **The two graces, beside the double-tap window.** `soft-notes.ts`'s docblock points at
 `TICK_DOUBLE_TAP_MS` (F22) and states the order: **the double-tap window is judged first.** A tap
@@ -524,7 +567,9 @@ another. Lane L's plan for L6 and L13 confirms the order against `use-row.ts`.
 **Tests:** the name takes 60 characters and refuses 61 and a blank; `setupHouseholdSchema`'s keys
 are exactly `clientId` and `name` (no email, no household id: the email is read from Clerk on the
 server, K13); `publicSetupRefusal` maps every member of `SETUP_REFUSALS` to `not_linked`, and its
-return type cannot hold an admission word; a `TransportRefusal` parses as a setup result.
+return type cannot hold an admission word; a `TransportRefusal` parses as a setup result; a success
+without `existed` is refused, and both of its values parse (which request gets which is the
+writer's, above).
 
 **It must not foreclose:** ID-1 (no field ties a login to a profile, and the input names no
 household); `INVITE-1` (the waitlist's email is not this shape); an in-app invite at G2.
@@ -538,22 +583,27 @@ household); `INVITE-1` (the waitlist's email is not this shape); an in-app invit
   occurrences and § The way back, and saying nothing they do not: dated weekday rows; a move as a
   stored fact with an occurrence key; the fold; `workoutDueOn` with both branches and their
   live-parent conjuncts; the one lock domain and its two modes; the way back; the settle invariant,
-  with no mechanism; what is kept across G2's first day. It marks decisions 1 and 5 with a pointer,
+  with no mechanism (it tells the snapshot of a day's due set from the final verdict, and keeps
+  decision 5's rule that an excused day needs a reason until `MOT-1` amends it); what is kept
+  across G2's first day. It marks decisions 1 and 5 with a pointer,
   as the earlier amendments do. The non-overlap paragraph is written for both outcomes of chunk 1's
   probe. **It ends with the signature line the earlier amendments carry:** signed by the maintainer
   by merging the PR.
 - **`docs/decisions/0010-api-transports.md`, a `## Delta <date>` block at the top,** dated the day
   the PR is written:
-  - the replay table as G1's contract, with the RG id that is each row's case, and the setup lookup
-    worded as "an admission whose household is among the caller's memberships";
+  - the replay table as G1's contract, with the RG id that is each row's case. Setup's row is
+    K13's four-outcome table: the same-id check runs first, and the lookup is worded "an admission
+    whose household is among the caller's memberships";
+  - the bound for a schedule write that changes nothing: it stores nothing, so its retry after an
+    intervening change is a new request (RG46);
   - three rules for a later out-of-order transport (a confirmation keeps the value it showed, with
     RG34; a soft note never becomes a late refusal; work shown as due is not dropped by a later
     schedule edit);
   - **where each new action sits in §1's table:** `addExtra`, `removeExtra` and `restoreExtra` are
     logging writes; `moveWorkout`, `changeDays` and `copyStarter` are planning writes, online only;
     `setupHousehold` is household admin, web only;
-  - **`removeExtra` and `restoreExtra` are state-based at G1,** and are owed §5's reshape with
-    un-tick and re-tick;
+  - **`removeExtra` and `restoreExtra` are recognised by state at G1.** Each already carries a
+    `clientId`; what §5 still owes them, with un-tick and re-tick, is the kept ids;
   - **on a row write, `current` is spelled `values`** (P11).
 - **`docs/architecture.md`:** a state diagram of the fold (home; moved, active; superseded;
   cleared), which the amendment links to. The two must agree.
@@ -572,16 +622,24 @@ Shapes, results and constants. **No rule:** the fold and the refusal order are P
 Its refresh carries the file table; what it must hold:
 
 - **Constants:** `MOVE_REASONS` (`rest`, `competition`, `travel`, `family`, `other`),
-  `MISSED_MOVE_WINDOW_DAYS = 7`, `MOVE_AHEAD_DAYS` (= the day page's six-day look-ahead, imported, not re-typed), `MAX_MOVED_ONTO_DAY = 2`, each pinned once.
+  `MISSED_MOVE_WINDOW_DAYS = 7` and `MAX_MOVED_ONTO_DAY = 2`, each pinned once.
+- **`MOVE_AHEAD_DAYS` is the day page's look-ahead, and is never typed twice** (maintainer,
+  2026-11-30). `LOOK_AHEAD_DAYS` lives in the app today (F21), where `packages/shared` cannot read
+  it. So it moves to `packages/shared`, `apps/web/lib/constants.ts` re-exports it under the same
+  name, and `MOVE_AHEAD_DAYS = LOOK_AHEAD_DAYS`. One literal `6`, in one file, pinned by the test
+  that pins it today (`lib/entries/declared-day.test.ts`).
 - **Inputs:** `moveWorkoutSchema` (its `clientId` is the `change_id`; `reason` is optional) and
   `changeDaysSchema`.
-- **Results, as zod schemas:** `moveWorkoutResultSchema` (the day it left, the day it is on, and
-  `canMoveBack`) and `changeDaysResultSchema` (what was added, what was dropped, and the day it
-  applies from). Both join PR 2's registry as RESULTs, so the walker holds them to no `movedBy` and
-  no `clientId`.
+- **Results, as zod schemas.** `moveWorkoutResultSchema` is a **durable receipt:** the day the
+  workout left and the day it is on. The stored move row holds both, so a replay answers it
+  identically whatever has changed since. **It carries no `canMoveBack`.**
+  `changeDaysResultSchema` holds what was added, what was dropped, and the day it applies from.
+  Both join PR 2's registry as RESULTs, so the walker holds them to no `movedBy` and no `clientId`.
 - **Reads:** how a move reaches a day (a moved-in workout says the day it came from; the source day
   lists what moved away, where to, and the reason when one was given) and an athlete's own weekdays
   on `ProgramView`. Every read field optional (P2).
+- **`canMoveBack` is a read flag,** on a move as a day lists it, `true` or absent (F5). It is
+  advisory, and belongs to the read it came in (PR 8 says how it is worked out).
 - **`assignDraftSchema.weekdays` becomes required in this PR,** one or more. There is no external
   client and no deploy split, so it never ships optional. Its one web caller, the Put-on dialog
   (`components/program-builder/put-on-dialog.tsx`), sends all seven in the same PR, and so do the
@@ -627,10 +685,13 @@ unscoped path (F25), is driven as itself. **Coverage is read from the registry:*
 1. **A write case, on the real runner.** A seeded athlete is put on a program through the real
    `putOnAction`, which takes `lockAthletes` (F12). Then a ✓ through the real `logRowAction`; the
    row read back **through the day's DTO**; then an un-tick, and the DTO read again. It crosses the
-   real scope, a transaction and the lock.
+   real scope, a transaction and the lock. **It asserts exact persisted state, not only that the
+   calls answered:** after the ✓, the DTO's `logged.values` deep-equal the numbers sent, under the
+   answer's `entryPublicId`; after the un-tick, the DTO's row has `logged: null`, and the entry's
+   row, read directly, is hidden at exactly the `hiddenAt` the answer carried.
 2. **The control for it.** The same case with the mocked `db` replaced by a `Proxy` that throws on
    any access must go **red**. A case that stays green with no database behind it was never
-   reaching one.
+   reaching one. The control proves a database was reached; item 1's values prove what it holds.
 3. **The first parity case, on both runners:** contract change C31, Beta 0's un-tick with a refused
    input, where the fake answered "not found" and the action "bad value".
 
@@ -667,32 +728,79 @@ answer, not a Server Action).
 - The pending fixtures join the preview registry, `fixtures.test.ts`' generic checks, and PR 2's
   scan for `movedBy` and `clientId`.
 
+**The inventory: what each lane builds against.** A schema that accepts a sample input is not a
+fixture a lane can render. Each row below is named fixtures in the maps and the builder that exist:
+read states in the pending maps, and results as named values beside them, each parsed by its
+result schema in a test. No third read model is added.
+
+| Contract    | Minimum fixtures                                             | Form                                                                                                                                                                                                 | Lane |
+| ----------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| Setup       | A new household; an existing member; not linked; retry       | Four `SetupResult` values, by K13's table                                                                                                                                                            | O    |
+| Starter     | Created; already existed; a refusal                          | Three `CopyStarterResult` values, and the stand-in starter view                                                                                                                                      | O, L |
+| Extras      | Added; removed; restored; a refusal                          | A day with a live extra, and that day after a Remove (pending `DayPlan`); four `ExtraResult` values                                                                                                  | L    |
+| Scheduling  | A move; a move home; a refusal; changed weekdays             | A move's destination day and its source day, and the day after a move home (pending `DayPlan`); an athlete's own weekdays (pending `ProgramView`); `MoveWorkoutResult` and `ChangeDaysResult` values | P, L |
+| Day logging | The new read fields; hidden rows; origins; a replayed result | A day with each origin and a marked weight; a day with an un-ticked set; a `RowResult` with `applied: false`                                                                                         | L    |
+
+PR 8's fakes reach each result by a listed step, and each fake's test asserts its answer
+deep-equals the named value, so a fixture and its fake cannot drift apart. **Gate A checks the
+inventory lane by lane** (PR 11): for L, P and O, every fixture the lane's rows name exists on
+`main`, parses, and is reached by a fake.
+
+**Size.** About 420 source lines with the result values, so likely over the target. The cut is the
+one named: the function and the builder's move to it first, the fixtures second.
+
 **It must not foreclose:** a screen's Gate B; a second starter.
 
 ## PR 8 · 0d-ii — the members, their fakes, and `decideMove`
 
 The members are § Who calls what. Each arrives with its fake and the fake's tests (F9). The fakes
-import the same schemas and refusal lists the real actions will.
+import the same schemas and refusal lists the real actions will, and each reaches the result
+values PR 7's inventory names. The setup fake answers by K13's four-outcome table, the same
+`clientId` first (PR 3); its tests are those four outcomes.
 
 **`decideMove(facts, input, today)`** is one pure function in `packages/shared`: the write to make,
 or the refusal. The fake is its first caller; chunk 2w's writer loads the same facts under the
 profile lock and calls it. What it decides, in this order:
 
-1. **Replay first.** A `change_id` already on a move row of that occurrence answers as the first
-   call did, before any refusal is considered: the same success for a live or superseded row
-   (RG22), `moved_home` for a cleared one (RG40), and a move home's own id before anything else
-   (RG43).
+1. **Replay first.** A `change_id` already on a move row of that occurrence is answered before any
+   refusal is considered: the identical receipt for a live or superseded row, rebuilt from that
+   row's own two days (RG22); `moved_home` for a cleared one (RG40); and a move home's own id
+   before anything else (RG43).
 2. **A move to the day the occurrence is already on writes nothing and answers success,** even with
    a set logged there. This is judged before `started`.
 3. Then the refusals, in P2's order: `started`, `out_of_window`, `past_day`, `not_scheduled`,
    `already_on_day`, `limit_reached`.
 
-**Vectors.** One for each **adjacent pair** of that order, built so both refusals apply and the
-earlier one must be answered (five vectors). RG22 and RG38 by id. The same-day success with a
-logged set. RG02, RG03, RG23, RG40, RG43, RG44 and RG45 at the rule's level.
+**Vectors.** Each is built from **occurrence facts** (assignments, weekday periods, move rows,
+logged sets and today), never from booleans that stand for a refusal. So a vector exercises the
+eligibility logic, not a table of flags.
 
-**`canMoveBack` is derived, never stored or restated:** it is whether `decideMove` would accept the
-Move back for the move just made. So a toast can never offer what the next call would refuse.
+- **RG47's five combinations,** the ones that can hold at once:
+
+  | Conditions that both hold                         | Answer           |
+  | ------------------------------------------------- | ---------------- |
+  | `started` and `out_of_window`                     | `started`        |
+  | `out_of_window` and `past_day`                    | `out_of_window`  |
+  | `started` and `limit_reached`                     | `started`        |
+  | `already_on_day` and `limit_reached`              | `already_on_day` |
+  | A move home: `not_scheduled` and `already_on_day` | `not_scheduled`  |
+
+  Adjacent pairs of P2's order are not the test, because some cannot both hold: a move home inside
+  the window is exempt from `past_day`, and a move home is never `limit_reached`.
+
+- **A replay after eligibility has changed:** a move succeeds; a later move supersedes it, or its
+  window passes; the first request is replayed. The receipt is identical, and the read's
+  `canMoveBack` for that move is now absent.
+- RG22 and RG38 by id. The same-day success with a logged set. RG02, RG03, RG23, RG40, RG43, RG44
+  and RG45 at the rule's level. RG46's (a) and (c): a move that changed nothing left no stamp, so
+  its retry after a newer move is decided as a new request.
+
+**`canMoveBack` is derived from the current read, never stored and never in the receipt.** For a
+move a day lists, it is whether `decideMove` would accept the Move back **against the facts of
+that read**. PR 8 wires it into the fixture builder and the fake's re-read, and chunk 2w's resolver
+does the same. **It is valid for that snapshot only.** Another device can change the schedule
+between the read and the tap, and the Move back then gets the refusal any move would. Nothing is
+stored for it, and a replayed move never recomputes it.
 
 **Size.** About 450 source lines, knowingly over. **8a:** `decideMove`, its vectors, and the
 program fake's `moveWorkout`. **8b:** every other member and fake.
@@ -711,6 +819,12 @@ The spec decided where copy lives: in the per-feature modules that hold it today
   added after this PR, inside a lane's list, and JSX text only. The shipped files are full of
   unkeyed strings and are not scanned. **Its self-test plants** an unkeyed string in a scratch file
   inside a lane's list and asserts the guard goes red.
+- **Its limit, stated:** it does not see a string added to a file that existed before this PR, and
+  much of the lanes' work lands in such files. Extending it there was weighed and not done. It
+  needs either a baseline of today's unkeyed strings, which is one more file every lane edits, or
+  a scan of each PR's added lines for JSX text by pattern, which is wrong in both directions. For
+  an existing file the rule is held as it is today, by that module's copy tests and by review, and
+  each lane's plan lists the existing files it will add strings to.
 
 **It must not foreclose:** G1b's strings in the same maps.
 
@@ -729,16 +843,32 @@ The spec decided where copy lives: in the per-feature modules that hold it today
   file is added to `runImportPins`' inputs (F24), so a PR that only edits it still runs the guard.
   **Its self-test plants** an import of a pending screen from a route under `app/p/` and asserts
   the guard goes red. A screen leaves the list in the PR that passes its Gate B.
-- **The RG register: one file per live id,** 35 of them, in `apps/web/test/case-table/rg/`,
-  discovered by a glob and pinned to the spec's list of live ids, so a missing file, an extra one
-  and a retired id each fail. A file holds the id, its gate, the spec's expected outcome, and
-  **the member it waits on.** It holds no steps: the chunk 2w PR that writes the member's action
-  writes the steps and takes the case off pending.
-  - **A pending case whose member exists fails the runner.** Pending is a state a case leaves, not
-    one it can stay in.
+- **The RG register: one file per live id,** 37 of them (RG01 to RG47, less the ten retired: 22
+  G1a, 14 G1b, and RG34), in `apps/web/test/case-table/rg/`, discovered by a glob and pinned to the
+  spec's list of live ids, so a missing file, an extra one and a retired id each fail. A file holds
+  the spec's expected outcome and five fields, and no steps:
+
+  ```ts
+  { id: 'RG20', action: 'logRow', requires: 'stored-value-origins', layer: 'action', status: 'pending' }
+  ```
+
+  - **`requires` names an implementation capability, not a member.** The capabilities are one short
+    `as const` list beside the register (stored value origins, the un-ticked read, extras, moves,
+    dated weekdays, the starter copy, setup, the late grace), each `pending` or `implemented`. A
+    member existing on an actions object means nothing here, and **a fake is never "implemented":**
+    PR 8's members and fakes leave every capability pending.
+  - **Only a writer PR flips a capability, and it does so atomically.** The chunk 2 or 2w PR that
+    makes the real behaviour sets the capability to `implemented`, writes the steps of **every**
+    case that requires it, and sets each to `active`. The guard is one equality: a case is `active`
+    exactly when its capability is `implemented` and it has steps. A capability flipped with a case
+    left behind fails, and so does a case activated early.
+  - **An existing action with new behaviour is keyed the same way.** RG07 and RG20 are `untickRow`
+    and `logRow`, which exist today. They wait on `stored-value-origins`, not on a member.
   - **RG06 is a component-layer case,** owned by lane L: it is about a tap inside `LATE_GRACE_MS`,
-    which no action sees. It is registered with that layer, and no action runner executes it.
+    which no action sees. Its `layer` says so, and no action runner executes it.
   - RG34 is a contract example no runner executes.
+  - **This is two fields on PR 6's case type and one list,** read by the runner that exists. It
+    orders nothing and generates nothing: it is not a test framework.
 
 **It must not foreclose:** a writer moving into a lane later (the spec makes that its own Delta).
 
@@ -751,8 +881,8 @@ The spec decided where copy lives: in the per-feature modules that hold it today
   `program-writers.md` (F16), with the invariants that describe them.
 - **The four `apps/web/app/programs/actions*` files move to `program-writers.md`** as exact entries.
   Chunk 2w adds `moveWorkout`, `changeDays` and `copyStarter` there, and those are the contract
-  owner's PRs. For that to hold, **lane P's list in the spec's frontmatter narrows** from the
-  directory to an enumerated list of its pages. #859 carries that.
+  owner's PRs. For that to hold, lane P's list in the spec's frontmatter is an enumerated list of
+  its pages, which leaves those four files out (Delta 2).
 - **The setup action's module is named now, outside lane O's lists:** `apps/web/app/setup-actions.ts`
   with its registry and test beside it, owned by the contract owner. Lane O's screens call it
   through `SetupActions`.
@@ -767,25 +897,26 @@ chart, which each later G1 PR copies into its description.
 1. **The cold dry run:** for lanes L, P and O, the helpers, writers and shapes each lane's first PR
    would add. Anything on two lists moves into the contract in a PR of its own, before this one.
 2. **Gate 1, re-run with chunk 2w's file list** (§ Acceptance).
-3. **The replay check:** each row of the replay table against the column that holds its fact, by
+3. **The inventory, lane by lane:** for L, P and O, each fixture PR 7's inventory names exists,
+   parses and is reached by a fake. A lane with a schema and no state to render is not ready.
+4. **The replay check:** each row of the replay table against the column that holds its fact, by
    migration letter. A row with no stored fact changes the contract by a Delta, before this PR.
-4. **ADR 0010, re-read** section by section against the frozen shapes.
-5. **The commit the contract is frozen at.** From there a change is a contract change with a
+5. **ADR 0010, re-read** section by section against the frozen shapes.
+6. **The commit the contract is frozen at.** From there a change is a contract change with a
    cross-lane impact note.
 
-It does not open until #859's external review is answered.
+## What #859 carries
 
-## What #859 must carry
+Each of these changed the signed-off spec, and each is in #859's Delta 2 at `138225d8`. They are
+listed so a reader can find where a rule in this plan came from.
 
-This plan cannot make these; each changes the signed-off spec, by its Delta.
-
-| #   | Change                                                                                                                                                                                               | From             |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| 1   | **Extras:** `restoreExtra` as a third write, the extras' own result, their refusal table, and the answer for an athlete on no program today (L11, K9, the replay table)                              | PR 2             |
-| 2   | **Lane P's list narrows** to an enumerated list that leaves out `app/programs/actions*`, and the setup action's module is named outside lane O's lists (the frontmatter)                             | PR 11            |
-| 3   | **`MOVE_AHEAD_DAYS = 13` against the day page's six days ahead:** the maintainer's question below                                                                                                    | § Open questions |
-| 4   | **K12:** `not_scheduled` is a program refusal too; `already_member` leaves `SETUP_REFUSALS` and the replay table's setup row, for a state-based success; the starter's second tap is `existed: true` | P12              |
-| 5   | **§ Chunks:** the five differences under § Acceptance, chunk 0's count (11 to 12) and G1a's (about 44 to 57)                                                                                         | § The PRs        |
+| #   | Change                                                                                                                                                               | In the spec                |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| 1   | **Extras:** `restoreExtra` as a third write, the extras' own result, their refusal table, and `not_scheduled` for an athlete on no program                           | K9, L11, § Replay contract |
+| 2   | **Lane P's list is enumerated,** leaving out `app/programs/actions*`, and the setup action's module is named outside lane O's lists                                  | The frontmatter, § Lanes   |
+| 3   | **Moves reach as far as the day page does:** `MOVE_AHEAD_DAYS` is derived from `LOOK_AHEAD_DAYS`                                                                     | Delta 2, decision 6; K6    |
+| 4   | **K11 to K13:** `not_scheduled` is a program refusal too; `already_member` left `SETUP_REFUSALS`; setup's four outcomes; the starter's second tap is `existed: true` | K11, K12, K13              |
+| 5   | **§ Chunks:** chunk 0 is 11 PRs, four items left it, and G1a is about 44 to 57                                                                                       | § Chunks                   |
 
 ## Test plan
 
@@ -797,8 +928,10 @@ This plan cannot make these; each changes the signed-off spec, by its Delta.
 - **No test may be unable to fail.** Each proof that could pass vacuously carries a control: the
   strip test (a loose object at each depth), the tolerant read (an expected value written by hand,
   and every slot by name), the read-shape walker (a planted key under a nullable object in an
-  array, and known deep names), the real runner (a `Proxy` for `db`), the copy guard and the
-  pending pins (a planted string and a planted import), the RG pin (a retired id).
+  array, and known deep names), the real runner (a `Proxy` for `db`, and exact persisted values),
+  the copy guard and the pending pins (a planted string and a planted import), the RG pin (a
+  retired id), the capability guard (a capability flipped with a case left pending), and the
+  extras' result (a row's result that must be refused).
 - **Nothing a user sees changes,** so no screenshots and no UX panel are owed by chunk 0. The lanes'
   screens owe both, in their own plans.
 
@@ -817,17 +950,20 @@ This plan cannot make these; each changes the signed-off spec, by its Delta.
 
 ## Risks / rollback
 
-| Risk                                                                                                                                    | Mitigation                                                                                                                                                                                     |
-| --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| #859's review changes Delta 2 after PRs 1 to 5 have merged                                                                              | Nothing merges before #859 does. After that, a renamed word has no producer and no reader until chunk 2w, so the change is one mechanical PR. PR 11 does not open until the review is answered |
-| An optional field stays optional, and no reader comes to depend on it (lessons.md: "a prop reached the component and rendered nothing") | PR 7 names its proof for what it is. Each pending fixture's Gate B asks for a producer proof under the strict schema and a consumer test that asserts what is rendered                         |
-| A tolerant reader drops a value, and a later write sends the row back without it                                                        | The invariant in PR 1: no writer reads absence as removal. No G1 write sends a whole row                                                                                                       |
-| A weekday list is accepted and then ignored by the deployed writer                                                                      | PR 5's `invalid` for anything but all seven, until the dated writer                                                                                                                            |
-| The read-shape proof guards nothing, because a new schema is not registered                                                             | Every `*Schema` export must be in the registry, and the walker has a control and known deep names                                                                                              |
-| A wider `PROGRAM_REFUSALS` breaks an exhaustive consumer in a lane's file                                                               | One is known (F10) and edited in PR 2. `pnpm typecheck` finds any other before merge                                                                                                           |
-| The spike fails, or its case is green without a database                                                                                | The fallback is named and sized. The `Proxy` control is part of the exit                                                                                                                       |
-| A fixture carries something real                                                                                                        | The pending maps join `fixtures.test.ts`' "names only the prototype's made-up people". `setupHouseholdSchema` has no email field, by test. The doc loses its personal name in PR 4             |
-| A move lands on a day the day page cannot open (F21)                                                                                    | Not mitigated here: it is the maintainer's question, and PR 5 pins whatever is decided                                                                                                         |
+| Risk                                                                                                                                    | Mitigation                                                                                                                                                                                                |
+| --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A later finding changes Delta 2 after PRs 1 to 5 have merged                                                                            | #859's review is answered and its spec is final at `138225d8`. Nothing merges before #859 does. After that, a renamed word has no producer and no reader until chunk 2w, so a change is one mechanical PR |
+| An optional field stays optional, and no reader comes to depend on it (lessons.md: "a prop reached the component and rendered nothing") | PR 7 names its proof for what it is. Each pending fixture's Gate B asks for a producer proof under the strict schema and a consumer test that asserts what is rendered                                    |
+| A tolerant reader drops a value, and a later write sends the row back without it                                                        | The invariant in PR 1: no writer reads absence as removal. No G1 write sends a whole row                                                                                                                  |
+| A weekday list is accepted and then ignored by the deployed writer                                                                      | PR 5's `invalid` for anything but all seven, until the dated writer                                                                                                                                       |
+| The read-shape proof guards nothing, because a new schema is not registered                                                             | Every `*Schema` export must be in the registry, and the walker has a control and known deep names                                                                                                         |
+| A wider `PROGRAM_REFUSALS` breaks an exhaustive consumer in a lane's file                                                               | One is known (F10) and edited in PR 2. `pnpm typecheck` finds any other before merge                                                                                                                      |
+| The spike fails, or its case is green without a database                                                                                | The fallback is named and sized. The `Proxy` control is part of the exit                                                                                                                                  |
+| A fixture carries something real                                                                                                        | The pending maps join `fixtures.test.ts`' "names only the prototype's made-up people". `setupHouseholdSchema` has no email field, by test. The doc loses its personal name in PR 4                        |
+| A move lands on a day the day page cannot open (F21)                                                                                    | Closed by the maintainer: `MOVE_AHEAD_DAYS` is the day page's look-ahead, from one constant (PR 5)                                                                                                        |
+| A capability is marked done because a fake exists, and cases go green on nothing                                                        | PR 10: only a writer PR flips a capability, and one equality ties each case to it                                                                                                                         |
+| A lane starts with a schema and no state to render                                                                                      | PR 7's inventory, checked lane by lane at the freeze                                                                                                                                                      |
+| A toast offers a Move back the server then refuses                                                                                      | Expected, and said: `canMoveBack` belongs to one read (PR 8). The refusal is the same any move gets                                                                                                       |
 
 **Rollback.** Every PR here is additive except PR 5's required `weekdays`, whose one caller changes
 with it. None stores anything: reverting one is a revert, with no data step and no migration.
@@ -853,36 +989,33 @@ with it. None stores anything: reverting one is a revert, with no data step and 
 "Verified" means probed on this branch on 2026-11-30 against the installed version. Everything else
 is unverified, with the probe that settles it.
 
-| #   | Claim                                                                                                                                                 | Status                                                                                                                                         | Probe                                                              |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| A1  | zod 4.6.7's `z.object` drops unnamed keys, at any depth of the contract's shapes                                                                      | Verified: `rowWriteSchema` returned a payload without its `origins`, `origin`, `noCopy` and `confirmed`                                        | PR 1's test 3 pins it                                              |
-| A2  | A refined object nests in an array and still converts to JSON Schema; `.pick().extend()` gives the picked keys plus the new ones                      | Verified on small schemas                                                                                                                      | PR 1's test 9; PR 2's `extras.test.ts`                             |
-| A3  | `z.toJSONSchema(schema, { io: 'input' })` converts the three read schemas, spelling a nullable object as `anyOf` and a discriminated union as `oneOf` | Verified: 45, 20 and 3 property names for the read schemas; `anyOf` and `oneOf` on small schemas. Output mode throws on a transform            | PR 2's walker follows both, and fails if a schema cannot convert   |
-| A4  | `z.preprocess(fn, dayPlanSchema)` has `DayPlan` as its output type                                                                                    | **Unverified** on the real shape                                                                                                               | `pnpm typecheck` on PR 1's branch, before anything else is written |
-| A5  | `btree_gist` in PGlite, embedded Postgres, CI's image and production                                                                                  | **Unverified, and no longer chunk 0's.** The installed PGlite ships the module; lessons.md recorded "not available" on 0.5.13 with none loaded | Chunk 1's plan                                                     |
-| A6  | A Server Action runs in Vitest 5.1.1 against PGlite with the DB client, Clerk's `auth()`, the limiter and `next/cache` mocked                         | **Unverified.** `server-only` is already aliased (verified). Known obstacles: the env module, `refresh()`, PGlite's one connection             | PR 6 is the probe                                                  |
-| A7  | drizzle-orm 0.45.4 emits the same SQL through its PGlite driver as through node-postgres for the app's DAL                                            | **Unverified** for the DAL. `db:verify` already runs the writers this way, which is evidence, not proof                                        | PR 6's write case                                                  |
-| A8  | No file holds an exhaustive `Record` or `switch` over `ProgramRefusal` besides the pin in F10                                                         | Searched, not proved                                                                                                                           | `pnpm typecheck` on PR 2's branch                                  |
-| A9  | The Put-on dialog is `assignDraftSchema`'s only web caller besides the action and the fake                                                            | Searched, not proved                                                                                                                           | `pnpm typecheck` on PR 5's branch                                  |
-| A10 | The lanes check accepts a lane entry for a directory that does not exist yet, and an enumerated list of files                                         | The first is verified (`pnpm guides:check` passes with the spec's frontmatter). The second is **unverified**                                   | `pnpm guides:check` on #859 once the list is enumerated            |
-| A11 | Delta 2 merges as #859 has it, with the five changes above                                                                                            | Unverified: it is under external review                                                                                                        | The ordering above                                                 |
+| #   | Claim                                                                                                                                                                                           | Status                                                                                                                                            | Probe                                                              |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| A1  | zod 4.6.7's `z.object` drops unnamed keys, at any depth of the contract's shapes                                                                                                                | Verified: `rowWriteSchema` returned a payload without its `origins`, `origin`, `noCopy` and `confirmed`                                           | PR 1's test 3 pins it                                              |
+| A2  | A refined object nests in an array and still converts to JSON Schema; `.pick().extend()` gives the picked keys plus the new ones                                                                | Verified on small schemas                                                                                                                         | PR 1's test 9; PR 2's `extras.test.ts`                             |
+| A3  | `z.toJSONSchema(schema, { io: 'input' })` converts the three read schemas, spelling a nullable object as `anyOf` and a discriminated union as `oneOf`, and a `z.preprocess` as its inner schema | Verified: 45, 20 and 3 property names for the read schemas; `anyOf`, `oneOf` and a preprocess on small schemas. Output mode throws on a transform | PR 2's walker follows both, and fails if a schema cannot convert   |
+| A4  | `z.preprocess(fn, dayPlanSchema)` has `DayPlan` as its output type                                                                                                                              | **Unverified** on the real shape                                                                                                                  | `pnpm typecheck` on PR 1's branch, before anything else is written |
+| A5  | `btree_gist` in PGlite, embedded Postgres, CI's image and production                                                                                                                            | **Unverified, and no longer chunk 0's.** The installed PGlite ships the module; lessons.md recorded "not available" on 0.5.13 with none loaded    | Chunk 1's plan                                                     |
+| A6  | A Server Action runs in Vitest 5.1.1 against PGlite with the DB client, Clerk's `auth()`, the limiter and `next/cache` mocked                                                                   | **Unverified.** `server-only` is already aliased (verified). Known obstacles: the env module, `refresh()`, PGlite's one connection                | PR 6 is the probe                                                  |
+| A7  | drizzle-orm 0.45.4 emits the same SQL through its PGlite driver as through node-postgres for the app's DAL                                                                                      | **Unverified** for the DAL. `db:verify` already runs the writers this way, which is evidence, not proof                                           | PR 6's write case                                                  |
+| A8  | No file holds an exhaustive `Record` or `switch` over `ProgramRefusal` besides the pin in F10                                                                                                   | Searched, not proved                                                                                                                              | `pnpm typecheck` on PR 2's branch                                  |
+| A9  | The Put-on dialog is `assignDraftSchema`'s only web caller besides the action and the fake                                                                                                      | Searched, not proved                                                                                                                              | `pnpm typecheck` on PR 5's branch                                  |
+| A10 | The lanes check accepts a lane entry for a directory that does not exist yet, and an enumerated list of files                                                                                   | Verified for both: `pnpm guides:check` passes on this branch, whose spec has lane P's list enumerated file by file                                | —                                                                  |
+| A11 | Delta 2 merges as #859 has it at `138225d8`                                                                                                                                                     | Its spec is final, with its external reviewer's verdict to merge. It is not merged yet                                                            | The ordering above                                                 |
 
 ## Open questions
 
-**For the maintainer** (recommendation first):
+**None is open.** The two put to the maintainer are answered (2026-11-30), and the spec records
+both:
 
-1. **Chunk 0 as 11 to 12 PRs, where the spec says 6 to 8.** **Answered (maintainer, 2026-11-30): 11.** The other
-   choice is the scope lens's 8-PR merge (log row S7), which keeps the same work in fewer, larger
-   PRs by merging ones that are already at the 400-line target, at the one place Beta 0's contract
-   changed most.
-2. **`MOVE_AHEAD_DAYS = 13`, but the day page opens only six days ahead** (F21). A workout moved 7
-   to 13 days ahead lands on a day nobody can open until it comes within six. **Answered (maintainer,
-   2026-11-30): moves reach as far as the day page does,** so `MOVE_AHEAD_DAYS` equals the day
-   page's look-ahead (six) and is derived from it, not typed twice. #859 records it, and PR 5 pins it.
+1. **Chunk 0 is 11 PRs,** 12 if PR 8 splits. The scope lens's 8-PR merge (log row S7) was not
+   taken.
+2. **Moves reach as far as the day page does.** `MOVE_AHEAD_DAYS` is the day page's six-day
+   look-ahead, derived from that one constant (PR 5).
 
-**Closed by the contract owner** (P12), and listed for the maintainer's sight because each adds or
-removes a list value: `not_scheduled` joins `PROGRAM_REFUSALS`; setup has no public
-`already_member`; the starter's second tap answers `existed: true`.
+**Closed by the contract owner** (P12), and in the spec since Delta 2: `not_scheduled` joins
+`PROGRAM_REFUSALS`; setup answers by K13's four outcomes and has no public `already_member`; the
+starter's second tap answers `existed: true`.
 
 **Left to a refresh:** PR 6's three choices; PR 7's choice to extend the FAM-1 world over
 transcribing the Beta 1 prototype's seed.
@@ -899,7 +1032,7 @@ transcribing the Beta 1 prototype's seed.
 | #   | Lens         | Critique (short)                                                                                                                                                                                                | Verdict                    | Resolution                                                                                                                                                                                                                                                                                                      |
 | --- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | C1  | Correctness  | **Blocking.** The spike's exit proves nothing about a write: a refusal case passes with no database behind it                                                                                                   | **accepted**               | PR 6's exit is a ✓, read back through the day DTO, then an un-tick, with a `Proxy` control that must go red. C31 stays as the first parity case. A ✓ does not take `lockAthletes` (F12), so the case reaches the lock through the real Put on                                                                   |
-| C2  | Correctness  | **Blocking.** Undo of a removed extra has no write: `retickRow` cannot find an extra, and its result has no `RowValues`                                                                                         | **accepted**               | PR 2: `restoreExtraSchema`, `extraResultSchema`, the refusal table; the row predicate is not widened. Needs a spec Delta (§ What #859 must carry, 1). One row of the table is left for that Delta to name                                                                                                       |
+| C2  | Correctness  | **Blocking.** Undo of a removed extra has no write: `retickRow` cannot find an extra, and its result has no `RowValues`                                                                                         | **accepted**               | PR 2: `restoreExtraSchema`, `extraResultSchema`, the refusal table; the row predicate is not widened. Needs a spec Delta (§ What #859 carries, 1). One row of the table is left for that Delta to name                                                                                                          |
 | C3  | Correctness  | Three tests cannot fail: the expected value came from the schema under test; one slot stood for all; `originOf` unbranched                                                                                      | **accepted**               | PR 1: `laterBuildDayAsRead` is written by hand (test 5); every `QUANTITY_SLOT_CODES` member by name (test 6); one case per `originOf` branch (test 7)                                                                                                                                                           |
 | C4  | Correctness  | Tolerance inside `dayPlanSchema` lets a producer's own mistakes parse                                                                                                                                           | **accepted**               | P3 rewritten: the schema stays strict, `tolerantDayPlanSchema` is derived from it, producer proofs keep the strict one. The invariant "no writer reads absence as removal" is in PR 1 and in Risks                                                                                                              |
 | C5  | Correctness  | The walker stops at `anyOf` and `oneOf`, and its control is planted where it cannot miss                                                                                                                        | **accepted**               | PR 2: `deep-keys.ts` follows both; the control sits under a nullable object inside an array; known deep names must be found (§ Assumptions A3 verifies how zod spells each)                                                                                                                                     |
@@ -946,6 +1079,32 @@ transcribing the Beta 1 prototype's seed.
 **Decisions the panel did not raise,** which stand as written: P6 (no re-tick handle on
 `unticked`), P7 (an extra's `amount`), P8's authority table, P10.
 
+**Changed since, by round 2:** C2's open row is filled (X2); C7's adjacent-pair vectors and its
+`canMoveBack` give way to X6 and X5; C8's "fails once the member exists" gives way to X3; S7 is
+answered by the maintainer (11).
+
+### External second opinion (ChatGPT) at `138225d8` (round 2, 2026-11-30)
+
+> Verdict: revise, with no P0, seven P1 and six P2; architecture and scope read as strong. X1 to
+> X7 are its P1-1 to P1-7, and X8 to X13 its P2-1 to P2-6. Its three clarifications of PR 1 are
+> under X8 and X9. Cost: not recorded.
+
+| #   | Finding (short)                                                                                                                          | Verdict                        | Resolution                                                                                                                                                                                                                                                                                                                                                           |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| X1  | PR 1's test 4 needs the registry and the walker, which PR 2 creates                                                                      | **accepted**                   | PR 1's test 4 keeps the concrete halves (the input strip, the dropped `confirmed` and `revision`). The registry-wide half is PR 2's item 7. **One more check moved with it, found while applying this:** the key-name check also needs the walker, and is PR 2's item 8                                                                                              |
+| X2  | Extras: Remove has no `clientId`; a test asks zod to refuse a key it strips; a refusal the spec settled is left open                     | **accepted**                   | PR 2: both schemas are `rowUntickSchema.extend({ clientId })`; the test proves `values` is stripped and that a plain `RowResult` is refused as an extra's result; `addExtra` on no program answers `not_scheduled`                                                                                                                                                   |
+| X3  | "A pending case whose member exists fails" trips on PR 8's own members and fakes, and cannot see new behaviour on an old action          | **accepted**                   | PR 10: each case is `{ id, action, requires, layer, status }`. A capability is flipped only by a writer PR, which activates its cases atomically; a fake is never "implemented"; RG07 and RG20 wait on a capability. Two fields and one list, not a framework                                                                                                        |
+| X4  | Gate A has no fixtures for setup, the starter, extras or the results, so lane O has nothing to build against                             | **accepted, with a size flag** | PR 7's inventory, row for row from the review's table, in the fixture maps that exist; Done-when and the freeze check each lane. **It takes PR 7 to about 420 source lines,** so PR 7 is flagged likely over, with its cut                                                                                                                                           |
+| X5  | The move result carries `canMoveBack`, which a replay cannot rebuild; "a toast can never offer what the next call would refuse" is false | **accepted**                   | PR 5: the result is a receipt (the day left, the day it is on). `canMoveBack` is a read flag, worked out from the current read and valid for that snapshot only (PR 8). The sentence is gone. A replay vector where eligibility changes after the first success                                                                                                      |
+| X6  | Adjacent-pair vectors are not RG47, and some pairs cannot both hold                                                                      | **accepted**                   | PR 8: RG47's five combinations, each built from occurrence facts and not from booleans                                                                                                                                                                                                                                                                               |
+| X7  | Setup is still described by the shorthand #859 corrected, and `existed`'s docblock is true of a same-id retry too                        | **accepted**                   | K13's four-outcome table is cited in P12, the result's docblock, PR 3 (carried whole), PR 4's replay row, PR 8's fake and the writer's owed lines. `existed` means the household existed independently of this attempt. Same id first, and both double-submit vectors                                                                                                |
+| X8  | P2-1: an untouched quantity list                                                                                                         | **accepted**                   | PR 1's test 4: `quantities: []`, never an omitted array                                                                                                                                                                                                                                                                                                              |
+| X9  | P2-2: what "strict" means; the tolerant wrapper in the walker. And its clarification: normalise a copy                                   | **accepted**                   | P3 and PR 1: strict about members, keys still strip, not `z.strictObject`. PR 2's item 9 registers the wrapper and compares its names. PR 1: the repair never mutates, and test 5 checks the frozen wire is unchanged                                                                                                                                                |
+| X10 | P2-3: 37 live RG ids, not 35                                                                                                             | **accepted**                   | PR 10, § The PRs and Done-when: 37 (22 G1a, 14 G1b, RG34)                                                                                                                                                                                                                                                                                                            |
+| X11 | P2-4: the copy guard misses new strings in existing files                                                                                | **accepted as a stated limit** | PR 9 states the limit and what holds the rule for an existing file. **The extension was weighed and not taken:** a baseline is one more file every lane edits, and a pattern scan of added lines is wrong in both directions                                                                                                                                         |
+| X12 | P2-5: a `Proxy` control proves access, not what was persisted                                                                            | **accepted**                   | PR 6's write case asserts the exact values read back, and the hidden state at exactly the answer's `hiddenAt`                                                                                                                                                                                                                                                        |
+| X13 | P2-6: stale references to questions #859 has answered                                                                                    | **accepted**                   | The status, the gating, the mermaid chart, § What #859 carries, § Open questions, Risks, A10 and A11. **Found while syncing:** "never typed twice" needs `LOOK_AHEAD_DAYS` in `packages/shared`, since the app holds it today; PR 5 moves it. PR 4 also gains the no-op replay bound (RG46) and the settle rule's snapshot clause, which the final spec asks of 0b-i |
+
 ### ID-1's six keep-open items
 
 A standing obligation ([plan.md → `ID-1`](../plan.md#id-1)), answered for chunk 0 as a whole. Each
@@ -955,7 +1114,7 @@ later chunk that adds a column, a key or an authority check answers them again i
 | --- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1   | The principal is a login, never a profile       | Kept. No column is added at all. `setupHouseholdSchema` carries a `clientId` and a name; nothing in it, or in any read or result, ties a login to a profile. A move's `movedBy` is a membership, comes from the session, and is in no shape a client sends or reads (PR 2's proof)                                                                                 |
 | 2   | Every access goes through `getHouseholdScope()` | Kept, with the one exception the spec already names: **setup runs before a household exists, so it is the one unscoped path,** allow-listed by function with its reason (`ALLOWED_UNSCOPED`, F25). Chunk 0 adds only its shapes. The case type carries a login with no household (PR 6), so that path is driven as itself; every other case crosses the real scope |
-| 3   | Nothing relies on one household per person      | Kept. No input names "the" household. A member who calls setup again gets a state-based success, **a G1 rule of that action and not the model** (P12). The replay lookup is worded "an admission whose household is among the caller's memberships", never "the caller's own membership" (PR 4)                                                                    |
+| 3   | Nothing relies on one household per person      | Kept. No input names "the" household. Setup answers by K13's four outcomes: a member calling again with another `clientId` gets a state-based success, **a G1 rule of that action and not the model** (P12). The replay lookup is worded "an admission whose household is among the caller's memberships", never "the caller's own membership" (PR 4)              |
 | 4   | Nothing pins an athlete to a household          | Kept. Chunk 0 adds no key, index or cache key. The occurrence key PR 4 writes down is `(profile, assignment, workout, first_due_day)`, with no household in it. Every day in a shape is a declared local date, and no shape carries a zone                                                                                                                         |
 | 5   | No age-based permission logic                   | Kept. Nothing reads `birthdate`, and no schema names an age (O3's test arrives in chunk 5a). L17 keys **wording** on `PROFILE_KIND.kid` through one selector (PR 9); it is copy, not a permission                                                                                                                                                                  |
 | 6   | Roles stay a shared const plus a CHECK          | Kept. No role is added. K12's "anyone, or owner only" column is a table in the guide (P8), and "owner" there is `HOUSEHOLD_ROLE.owner`                                                                                                                                                                                                                             |
