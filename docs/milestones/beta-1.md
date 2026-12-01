@@ -680,7 +680,7 @@ gantt
   Chunk 2w - starter writer (slice 5)                  :        w2s, after w2x me d5, 1d
   Chunk 1 - migrations (f) to (k), behind the writers  :        m1b, after w2d w2x me, 3d
   Chunk 1 - migrations (l) and (m), if adopted         :        mlm, after m1b, 1d
-  Lane L - the day page, two seats (3a)                :        l3, after c11 lanes, 8d
+  Lane L - the day page, two seats (3a)                :active, l3, after c11 lanes, 8d
   Lane P - the programs pages (4a)                     :        p4, after c11 lanes, 8d
   Lane O - documents and tests that need no contract   :        o0, after lanes, 4d
   Lane O - the starter screen (5a)                     :        o5s, after o5, 4d
