@@ -104,7 +104,8 @@ in both themes:
   the app draws focus with. The rule is unlayered, so **no utility can override it**: a
   `forced-colors:` focus class silently does nothing. The only lever is `--forced-focus-offset`
   (default 2px, not inherited): a row whose outline would be clipped by its container sets it to
-  `-3px` (`NAV_ROW_CLASS`, the workout list's Copy, the picker's group toggles).
+  `-3px` (`NAV_ROW_CLASS`, the workout list's Copy, the picker's group toggles); the day page's
+  logged-number fields, 4px apart, keep their usual `1px` (`row-parts.tsx`).
 
 The prototype's light fill was 3.7:1 under white, so the app's is darker. A reskin (UI-3) re-measures
 these pairs, since the candidate sets don't declare them.

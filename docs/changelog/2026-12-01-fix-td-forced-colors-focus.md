@@ -12,7 +12,9 @@ One rule in `apps/web/app/globals.css` now gives every `:focus-visible` a 3px ou
 
 Its offset comes from `--forced-focus-offset`, a registered, non-inheriting variable (default 2px).
 The rows that would clip an outside outline set it to `-3px`: the nav rail and program rows
-(`NAV_ROW_CLASS`), the workout list's Copy, and the movement picker's group toggles. `docs/design.md`
+(`NAV_ROW_CLASS`), the workout list's Copy, and the movement picker's group toggles; the day page's
+logged-number fields set `1px`, their usual offset, so the outline fits the 4px between two fields
+(a guest edit in lane C's `row-parts.tsx`). `docs/design.md`
 records that forced-colours focus belongs to this rule, and that a `forced-colors:` focus utility
 does nothing.
 
