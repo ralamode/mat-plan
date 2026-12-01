@@ -476,7 +476,14 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
   or delete the script and say the inline check is the gate. One PR either way.
 - **Severity:** low.
 
-### The preview database can skip a migration main later merges (found 2026-11-16, #428 review)
+### The preview database can skip a migration main later merges (found 2026-11-16, #428 review) — ✅ CLOSED 2026-11-30
+
+> **Closed by the documented fix** (the entry's own "Fix"): `migrate-preview.yml`'s comment and
+> [runbooks.md](./runbooks.md) → OPS-1 now say a preview refreshed from a branch is reset from `main`
+> afterwards ("Standing: reset the preview database"), and why; the runbook no longer suggests
+> dispatching the preview workflow from a branch, which the workflow's comment already forbade. The
+> skip itself is how drizzle orders migrations and is not changed; a preview that was never refreshed
+> from a branch is unaffected. The text below is the original record.
 
 - **What & why it's debt:** `.github/workflows/migrate-preview.yml` documents refreshing the
   preview database from a branch by running `packages/db/scripts/migrate.ts` locally against the
