@@ -13,7 +13,9 @@
   letter reads or alters, with no backfill and no deploy window, so it can take any slot after (a).
   The cost is stated: the days slice's migrations start one slot later.
 - **The schedule chart** draws it: the setup writer waits for the thin slice and (d) only, and a
-  milestone, "Signing in with an invite creates a household", marks slice 2 live. The two planning
+  milestone, "Signing in with an invite creates a household", marks slice 2 live. Its integration PR
+  takes the next slot in the contract owner's queue, ahead of the days writer. The milestone proves
+  the capability with a test admission; the first family's invite still waits for every launch gate. The two planning
   bars that are now on `main` are marked done. No G1b bar waits for a G2 bar or the reverse, O4's
   test still precedes (a), and lane O's runbook entries still precede (c).
 - **The performance ledger** allows a measurement in the maintainer's own household as well as in a

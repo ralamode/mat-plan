@@ -672,9 +672,10 @@ gantt
   Chunk 2 - the thin slice (slice 1)                   :        ts, after ma, 2d
   Chunk 2w - household setup writer (slice 2)          :crit,   w2h, after ts md, 1d
   Lane O - setup and not-linked-yet screens (5a)       :crit,   o5, after c11 lanes, 4d
-  Slice 2 goes live - integration, then lane O's e2e   :crit,   s2l, after w2h o5, 1d
-  Signing in with an invite creates a household        :milestone, hh, after s2l, 0d
-  Chunk 2w - days writers (slice 3)                    :        w2d, after w2h mc, 2d
+  Slice 2 - the contract owner's integration PR        :crit,   s2i, after w2h o5, 12h
+  Slice 2 - lane O's e2e over the live screens         :crit,   s2e, after s2i, 12h
+  Signing in with an invite creates a household        :milestone, hh, after s2e, 0d
+  Chunk 2w - days writers (slice 3)                    :        w2d, after s2i mc, 2d
   Chunk 2w - extras and the weigh-in note (slice 4)    :        w2x, after w2d, 1d
   Chunk 2w - starter writer (slice 5)                  :        w2s, after w2x me d5, 1d
   Chunk 1 - migrations (f) to (k), behind the writers  :        m1b, after w2d w2x me, 3d
@@ -683,7 +684,7 @@ gantt
   Lane P - the programs pages (4a)                     :        p4, after c11 lanes, 8d
   Lane O - documents and tests that need no contract   :        o0, after lanes, 4d
   Lane O - the starter screen (5a)                     :        o5s, after o5, 4d
-  Chunk 6 - the invite week                            :crit,   iw, after w2s mlm l3 p4 o0 o5s s2l, 7d
+  Chunk 6 - the invite week                            :crit,   iw, after w2s mlm l3 p4 o0 o5s s2e, 7d
   Invite family 1                                      :milestone, inv, after iw ops3 d5, 0d
 
   section G1b - the weight work
@@ -717,8 +718,20 @@ gantt
   Chunk 7 follows the last G1a letter, so the queue never runs two at once.
 - **"Signing in with an invite creates a household" is slice 2 closed.** Its writer waits for the
   thin slice and for (d), and for nothing of the starter's. Lane O's setup screen goes live at its
-  Gate B: the integration PR, then lane O's e2e. The one thing the chart does not draw is the A3
-  probe, which lane O's plan answers before Gate A.
+  Gate B, in two bars with two owners:
+  - **the integration PR is the contract owner's, and it takes the next slot in the writer queue.**
+    The days writer starts after it, never beside it: integration runs between the writer queue's
+    PRs. If lane O's screens are late, the days writer waits with it. That is what household first
+    means;
+  - **lane O's e2e over the live screens** then runs beside the days writer, in lane O's own file.
+- **What the milestone rests on,** each a named test or a seen result:
+  - O1's refusals, O3's test and O4's test green on `main`;
+  - the A3 probe answered yes (lane O's plan, before Gate A; the chart does not draw it);
+  - migration (d) seen applied, and the setup case green on both runners;
+  - the integration PR merged, and lane O's e2e green on the live setup screen.
+- **The milestone proves the capability, with a test admission.** It is not leave to invite the
+  first family. That still waits for every launch gate, among them O5's checklist and the signed
+  form, which comes back before a child is added (spec D18).
 - **(l) and (m) are drawn as adopted.** If chunk 1's plan adopts the EXCLUDE, they are part of
   slice 3 and the invite week waits for them. If it does not, they do not exist: the bar is deleted,
   and what named it names (f) to (k).
@@ -727,7 +740,8 @@ gantt
 - **The lane bars are that section's.** L, P and O stay. A lane's screens start at the spec's Gate
   A, once the lanes are refreshed.
 - **Only slice 2's going live is drawn,** because a milestone hangs on it. Every slice closes the
-  same way, at its own Gate B, inside these bars, so there is no integration bar at the end.
+  same way, at its own Gate B, inside these bars: its integration PR takes a slot in the writer
+  queue, and its lane's e2e follows. So there is no integration bar at the end.
 - **The invite waits for every gate it has:** the writers, the migrations, all three lanes and lane
   O's documents, then the invite week, the `OPS-3` drill and The Daily Five.
 - **G1b and G2 hold nothing of each other's** (spec § Delta 2). No G2 bar waits for a G1b bar, and
@@ -1113,6 +1127,10 @@ and seven P2. Y1 to Y8 are its P1s and Y9 to Y15 its P2s.
 | Y17 | Re-check: the chart made chunk 9 a prerequisite of G2's later screens and of the widening                | **Accepted**  | No G2 bar waits for a G1b bar, nor the reverse. The order on a shared surface is a forecast in prose; the one rule is that the two never edit a surface at once                                                                                     |
 | —   | The review found marking the slicing `done` in the file correct, under the chart's rule as it then stood | **Not taken** | The bar is `active` until this PR is on `main`: `done` on an open branch reads as merged work. The chart's rule now says so for every bar                                                                                                           |
 | —   | After the merge (maintainer, 2026-12-01): household setup is slice 2, decoupled from the starter         | **Decided**   | Five slices. Migration (d) runs right after (a). `setupHousehold` waits for the thin slice and (d), not for The Daily Five. The chart has a milestone for it. Y16's and Y17's rules are unchanged. The ledger allows the maintainer's own household |
+| Y18 | External review of #869 at `357ad3f1` (P1): slice 2's going-live bar could run beside the days writer    | **Accepted**  | Two bars. The integration PR is in the contract owner's queue, and the days writer waits for it. Lane O's e2e follows, beside the days writer                                                                                                       |
+| Y19 | The same review (P2): O3's test was not named in the household milestone's evidence                      | **Accepted**  | The chart's notes list what the milestone rests on, O3's test among it                                                                                                                                                                              |
+| Y20 | The same review (P2): the milestone could be read as leave to invite                                     | **Accepted**  | It proves the capability with a test admission. The invite still waits for every launch gate and the signed form                                                                                                                                    |
+| Y21 | The same review (P2): measuring in the maintainer's household must not rewrite real sets                 | **Accepted**  | The ledger's rule 5: ordinary logging or entries made for the purpose, never a real past set changed to time it                                                                                                                                     |
 
 ### Beta 1 exit criteria
 

@@ -39,7 +39,9 @@ The principle is [Fast is a feature](./principles.md#5--fast-is-a-feature); this
 4. **A phone is what counts.** A desktop or lab number shows where the time goes. It does not show
    what a person on a gym floor waits for, so it is context and never the standing.
 5. **Production is measured only with the maintainer's go.** A measured ✓ is a real write, in
-   whichever of those two households, and the row is left as it was found.
+   whichever of those two households. In the maintainer's own, time the logging that was going to
+   happen anyway, or an entry made for the purpose and removed after. Never un-tick, change or
+   re-enter a real past set to collect a timing.
 6. **A new entry goes at the top of § Measurements,** in the PR that took it. Measurements are few
    (a release, a `PERF-*` step, the maintainer's own re-measure), so one file holds them. If lanes
    start adding them in every PR, they move to one file each, as the changelog did.
