@@ -17,8 +17,9 @@
   PR.
 - **What waits on it:**
   - migration (a) waits for O4's test;
-  - migrations (d) and (c) wait for O5's runbook sections (board, 2026-12-01: (d) adds admissions
-    to the household-delete table in `docs/runbooks.md`);
+  - migration (c) waits for O5's runbook sections, and for PRIV-3 2b and 3, which follow them
+    (sequencing thread, 2026-12-01: (c) carries the admissions row of the household-delete table;
+    (d) no longer edits `docs/runbooks.md` and is independent of all three);
   - slice 2's milestone, "Signing in with an invite creates a household", waits for lane O's e2e.
 
 _Roadmap alignment (2026-12-01): advances `BETA1-G1` chunk 5a and slice 2. It keeps `INVITE-1` and
@@ -167,7 +168,7 @@ Each criterion is quoted at its "shall" lines; the spec's text governs.
 **Done when:**
 
 - O3's and O4's tests are on `main`, each with controls that turn it red.
-- O5's runbook sections are on `main` before migration (d) opens. Each section that can be walked
+- O5's runbook sections are on `main` before migration (c) opens. Each section that can be walked
   today was walked once against the **preview** database; each step that needs the admit correction
   is marked owed by that PR, which walks it (§ O-3).
 - The setup screen renders every Setup fixture on the preview route, and lane O's own a11y spec taps
@@ -194,13 +195,13 @@ Heavy local runs need an Orchestrator slot; CI gates (maintainer, 2026-12-01).
 | O-7 | Lane O's e2e over the live setup screen               | `s2e` | The integration PR **and** the contract owner's principal seam PR | ~120 | Opus                                      |
 | O-8 | The starter screen, on the preview route              | `o5s` | O-6; the Starter fixtures                                         | ~250 | Opus                                      |
 
-**O-3 moved ahead of O-2.** (d) now waits on O-3 too, and (d) comes straight after (a). O-2 waits
-on the contract owner's inventory PR, which is larger than first thought (§ O-2), so O-3 is the one
-that can move first. They share no file and can run side by side.
+**O-3 moved ahead of O-2.** O-2 waits on the contract owner's inventory PR, which is larger than
+first thought (§ O-2), so O-3 is the one that can move first. They share no file and can run side by side.
 
 **`docs/runbooks.md`'s writers, in order** (one open PR at a time; Lane B's overflow read, P1-3):
-O-3, then (d), then PRIV-3 2b and 3's runbook edits, then (c). (c) waits on PRIV-3 2b and 3 as well
-as O-3. O-3's consent-withdrawal walk stops at Precondition 2, which 2b rewrites, so the full walk is
+O-3, then PRIV-3 2b and 3's runbook edits, then (c), which also adds the admissions row to the
+household-delete table (or drops it, if 2b lands first). (d) edits no runbook. PRIV-3 2b, 3 and
+3b also edit lane A's files and `erasure.md`; the board orders them, ahead of (c). O-3's consent-withdrawal walk stops at Precondition 2, which 2b rewrites, so the full walk is
 re-recorded once 2b lands, and O5's checklist item stays open until then. The sequencing thread owns
 the chart bars for PRIV-3, OSS-1 and the principal seam.
 
@@ -277,8 +278,7 @@ waitlist's retention, and the maintainer's mailbox as a store of households' mes
 
 ### O-3 · O5's runbook sections (one PR, written on Fable)
 
-`docs/runbooks.md` is also edited by migrations (d) and (c) and by PRIV-3 2b and 3, so this PR lands
-first. Sections follow the house shape: ⛔ preconditions, numbered steps, what is proven and what is
+`docs/runbooks.md` is also edited by PRIV-3 2b and 3 and by migration (c), so this PR lands first. Sections follow the house shape: ⛔ preconditions, numbered steps, what is proven and what is
 not. **One ledger and one "what remains" list:** consent withdrawal extends "Delete a household" and
 its ledger rather than writing a second copy, and links `notice.md` → "Deleting your data" for what
 remains (`runbooks.md:2119-2121`, `:2138`).
