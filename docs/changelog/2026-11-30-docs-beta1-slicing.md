@@ -24,7 +24,7 @@
 - **Gate 1b and gate 2 share three surfaces,** so each surface has one queue. Gate 2 is laid out
   provisionally, a streak number first. It owes a spec.
 - **The schedule chart** carries chunk 0's dependencies as its plan has them, draws the migration
-  queue as five bars, and has one owner, so it is not a file every lane edits.
+  queue as six bars, and has one owner, so it is not a file every lane edits.
 - **The 2026-11-14 ordering list for Beta 1 is replaced** by a pointer to the spec, the chart and
   the lanes, and the exit criteria are regrouped by gate.
 - **A performance ledger starts** (`docs/performance-ledger.md`): budgets for the ✓, opening the day

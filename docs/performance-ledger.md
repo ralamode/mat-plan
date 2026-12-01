@@ -46,16 +46,18 @@ The principle is [Fast is a feature](./principles.md#5--fast-is-a-feature); this
 
 Each metric has one start and one stop, so two entries can be compared.
 
-| Metric               | Starts                                                                                        | Stops                                                                                                                                                        |
-| -------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Shown                | The tap: the frame the finger lands, in a recording; the click's timestamp, in a scripted run | The first frame in which the row shows its new look                                                                                                          |
-| Saved                | The same tap                                                                                  | The first frame with the saving look gone and the row shown as saved. In a scripted run: `aria-busy` cleared on the row, which is `PERF-3`'s "the ✓ settles" |
-| Sheet open           | The tap on its control                                                                        | The first frame with the sheet visible and able to take a tap                                                                                                |
-| Opening the day page | The tap on the link or the day arrow                                                          | The first frame with that day's heading and its first workout visible                                                                                        |
-| Core Web Vitals      | Each metric's own standard definition                                                         | The same. From real-user monitoring only, never from a hand-timed run, and never mixed with the rows above                                                   |
+| Metric               | Starts                                                                                                                                                                                      | Stops                                                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Shown                | The tap. On a phone: the frame the finger lands, from an outside camera filming the screen, or from an on-screen touch marker checked against one. In a scripted run: the click's timestamp | The first frame in which the row shows its new look                                                                                                          |
+| Saved                | The same tap                                                                                                                                                                                | The first frame with the saving look gone and the row shown as saved. In a scripted run: `aria-busy` cleared on the row, which is `PERF-3`'s "the ✓ settles" |
+| Sheet open           | The tap on its control                                                                                                                                                                      | The first frame with the sheet visible and able to take a tap                                                                                                |
+| Opening the day page | The tap on the link or the day arrow                                                                                                                                                        | The first frame with that day's heading and its first workout visible                                                                                        |
+| Core Web Vitals      | Each metric's own standard definition                                                                                                                                                       | The same. From real-user monitoring only, never from a hand-timed run, and never mixed with the rows above                                                   |
 
-**A budget is met on the reference setup:** an iPhone in iOS Safari, on the gym's network, warm, at
-the p75 of at least twenty taps. An entry on another device says so, and is context.
+**A latency budget is met on the reference setup:** an iPhone in iOS Safari, on the gym's network,
+warm, at the p75 of at least twenty taps. An entry on another device says so, and is context.
+**Core Web Vitals are exempt** from the reference setup and from the sample rule below. They are
+real-user measurements, read from monitoring over its own window and its own population.
 
 **Every entry records:**
 
@@ -66,8 +68,9 @@ the p75 of at least twenty taps. An entry on another device says so, and is cont
 - **what failed:** a refusal, a timeout or a save that did not land is counted apart, never timed in
   with the taps that worked;
 - **the method:**
-  - on a phone, a screen recording read frame by frame, with its frame rate stated: at 60 frames a
-    second a reading is good to about 17 ms;
+  - on a phone, a recording read frame by frame, with its frame rate stated: at 60 frames a second
+    a reading is good to about 17 ms. The phone's own screen recording does not show the finger, so
+    it times a tap only with a touch marker that has been checked against an outside camera;
   - in the lab, `PERF-3`'s method: a local production build on a throwaway database, a 4× slower
     CPU, LTE-like throttling, a scripted browser, and a named fixture day
     ([perf-3](./plans/perf-3-tick-latency.md), [perf-3b](./plans/perf-3b-page-rerender.md)
