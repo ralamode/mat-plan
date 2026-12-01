@@ -672,7 +672,7 @@ gantt
   Chunk 1 - migration (d), admissions                  :        md, after ma, 1d
   Chunk 1 - migration (b)                              :        mb, after md, 1d
   Chunk 1 - migration (c)                              :        mc, after mb o5m priv3, 1d
-  Chunk 1 - migration (e)                              :        me, after mc, 1d
+  Chunk 1 - migration (e)                              :        me, after mc c03, 1d
   Chunk 2 - the thin slice (slice 1)                   :        ts, after ma, 2d
   Chunk 2w - household setup writer (slice 2)          :crit,   w2h, after ts md, 1d
   Lane O - setup and not-linked-yet screens (5a)       :crit,   o5, after c11 lanes, 4d
