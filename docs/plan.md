@@ -1232,6 +1232,21 @@ parked** off P0 pending [PICK-1](#pick-1) usage data. Kept for provenance.
   day (`PICK-1`'s ad-hoc case); nothing says what it stood in for, and `CAT-3`'s spec lists
   substitutions as out of scope.
   A model could later rank or explain the candidates. That is a second step with its own row.
+  **Widened, and the manual swap comes first** _(maintainer, 2026-12-01)_: an athlete with a sore
+  lower back sees back squats on today's workout and swaps them for bodyweight Bulgarian split
+  squats. The same need covers equipment that isn't there.
+  - **The person picks the substitute** from the movement picker. The app suggests nothing, so this
+    first step does not reopen Q11; listing candidates stays the later filter above, still waiting on
+    the maintainer's confirmation.
+  - **A reason, optional:** injury or soreness, no equipment, or other, plus a short note.
+  - **Temporary, not an edit to the program:** for today only, or until the athlete switches it back,
+    for someone on a long program. The prescription is unchanged; the log records which movement the
+    substitute stood in for.
+  - **The substitute starts with no load,** or the athlete's own last one for that movement.
+  - **Privacy:** an injury reason is health data, and for a child it is a minor's health data. Who
+    can see it, and whether it ever leaves the household, needs the `privacy-reviewer` lens and an
+    inventory line before it is built.
+  - To refine alongside `BLOCK-1` and `TIMER-1`.
 
 - <a id="import-1"></a>**IMPORT-1 — draft a program from a photo, a screenshot or pasted text, then
   review it.** _(maintainer, 2026-11-19, not scoped. Recorded only.)_ A parent brings the program
