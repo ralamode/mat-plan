@@ -1610,6 +1610,29 @@ parked** off P0 pending [PICK-1](#pick-1) usage data. Kept for provenance.
     V1-22 and PROG-1); which voice to use.
   - **Gated on nothing** for a timer with typed-in movement names. Choosing movements from the catalog
     uses PICK-1. **Owes** a plan and a full UX panel (a new screen) when scoped.
+  - **To refine next, with BLOCK-1** _(maintainer, 2026-12-01)_: one timer the whole app shares, not
+    one per screen. It opens on its own, from a workout's superset group, and between sets as the rest
+    timer. Two formats join EMOM and Tabata:
+    - **Timed stations:** back-to-back movements of a set length each (six 30s stations, say), with
+      the next one's name called out as each starts, then a prescribed rest between rounds.
+    - **Timed pairs or combinations:** a fixed work time per movement (60s), a few rounds of each
+      combination, and a set rest between combinations.
+
+    Formats chain into one session (a Tabata, rest, then an EMOM). The open question for the
+    refine: whether the format lives on a workout's group, so that rotation and blocks are not
+    designed around it later.
+
+- **BLOCK-1 — a training block that runs for set weeks, with week-by-week changes.** _(maintainer,
+  2026-12-01, not scoped; to refine with TIMER-1 before the G2 spec.)_ A coach runs a programme for a
+  fixed number of weeks, not an endless repeating week: a start and an end date, workouts that
+  alternate by odd and even week, round or set counts that change week to week, and a deload week.
+  - **Today's workaround:** two programs (odd and even weeks), swapped by hand each Monday, and the
+    round count edited each week.
+  - **Progression is written by a person, week by week.** An algorithm may later suggest a change,
+    and a person confirms it; it never authors a load (the inviolable rule).
+  - **Touches:** rotation (gate 2, out of scope for gate 1), ASSIGN-1's dated weekdays, TGT-1's
+    per-athlete targets, and TIMER-1's formats. Owes a `refine-idea` session, then its place in the
+    G2 spec.
 
 - **FUEL-1 — logging what an athlete ate and drank.** _(captured 2026-11-13, not scoped.)_ The
   maintainer wants meal and water logging after the core — streaks and history — is in place. It is
