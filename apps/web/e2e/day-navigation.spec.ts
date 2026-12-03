@@ -229,7 +229,10 @@ test.describe('the Today link on a phone (L14)', () => {
     // At the design width with doubled text, the Today row itself does not overflow. (The arrows'
     // row above it is a separate, older question: tech debt, not L14.)
     await page.setViewportSize(NARROW_VIEWPORT);
-    await page.addStyleTag({ content: 'html { font-size: 200% }' });
+    // An inline style on <html>, as movement-picker.a11y.spec.ts does: the CSP refuses addStyleTag.
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
     // Boxes, not scrollWidth: the row is `justify-end`, so a too-wide link spills off its START
     // edge, which is never scrollable, and scrollWidth would not see it.
     const fits = await todayLink(page).evaluate((link) => {
@@ -238,7 +241,9 @@ test.describe('the Today link on a phone (L14)', () => {
       return l.left >= r.left && l.right <= r.right;
     });
     expect(fits, 'the Today link spills out of its row at 200% text').toBe(true);
-    await page.addStyleTag({ content: 'html { font-size: 100% }' });
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '';
+    });
 
     // A thumb, not a keyboard: focus still moves to today's cell (the link is gone), and the
     // programmatic focus after a touch must not draw the 3px focus-visible ring.
