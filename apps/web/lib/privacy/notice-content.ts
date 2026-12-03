@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-11-26. This is a beta."
+            "text": "Last updated: 2026-12-01. This is a beta."
           }
         ]
       }
@@ -78,7 +78,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "children": [
       {
         "k": "text",
-        "text": "Everything here is entered by you or by your athlete. Nothing is bought, imported or inferred."
+        "text": "Everything here is entered by you or by your athlete, except what is recorded automatically: the\ntechnical bits and the sign-in details below. Nothing is bought, imported or inferred."
       }
     ]
   },
@@ -113,7 +113,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " for each athlete and for the household itself. Whatever you type — a first name, a\nnickname, \"Kid 1\". It is up to you how identifying that is."
+              "text": " for each athlete. Whatever you type — a first name, a nickname, \"Kid 1\". It is up to you\nhow identifying that is. The household itself is named \"Home\" for now; you will be able to name it\nonce the setup screen asks for it."
             }
           ]
         }
@@ -391,7 +391,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ": a sign-in cookie, a cookie holding your timezone, your theme choice in the\nbrowser, and an identifier each device generates per logged item, per athlete added, and, in the\nprogram builder, per program, per workout, per copy and per exercise in a workout, so the same thing\nis not saved twice. Each is a random-looking code that also shows when it was made."
+        "text": ": a sign-in cookie, a cookie holding your timezone, your theme choice in the\nbrowser, and an identifier each device generates per logged item, per athlete added, and, in the\nprogram builder, per program, per workout, per copy and per exercise in a workout, so the same thing\nis not saved twice. Each is a random-looking code that also shows when it was made. The database also keeps the time each thing was saved and, where it applies, when it was last\nchanged and hidden."
       }
     ]
   },
@@ -2120,7 +2120,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ": only the adult can, because it is their\ndata. The same confirmation, 7-day pause and restore point as a household deletion apply (an adult is\nconfirmed on their own invitation channel, and their full copy goes to them), and \"What remains\nafterwards\" below applies too. What stays is the household's: the programs you built, any name typed into a program, workout or\nmovement, including copies of that text kept on other athletes' logs, and every sign-in account; an\nadult athlete can ask for their own account to be deleted as well. Before anything is removed we ask\nyou about three things, and remove each only if you say so: a program only that athlete was ever on;\na workout copied out of such a program into another of your programs, which keeps its own copy of the\ninstructions and targets and the name of the program it came from, so you can keep it or have the\nprogram it was copied into removed too; and a movement your household typed that only that athlete's\nlog, or a program you chose to remove, used. A program another athlete has trained on is not\nremoved, and we will tell you. For an athlete,\nthe record of the deletion holds the athlete's internal identifier and no login ids unless their\naccount went too. Any athlete can be erased on request: every athlete in the app was added through\nit."
+        "text": ": only the adult can, because it is their\ndata. The same confirmation, 7-day pause and restore point as a household deletion apply (the owner confirms, on the household's consent-form thread, which profile is the adult's; the adult\nconfirms from the address they first wrote from, once with the request and again just before the\ndeletion; and their full copy goes to them), and \"What remains\nafterwards\" below applies too. What stays is the household's: the programs you built, any name typed into a program, workout or\nmovement, including copies of that text kept on other athletes' logs, and every sign-in account; an\nadult athlete can ask for their own account to be deleted as well. Before anything is removed we ask\nyou about three things, and remove each only if you say so: a program only that athlete was ever on;\na workout copied out of such a program into another of your programs, which keeps its own copy of the\ninstructions and targets and the name of the program it came from, so you can keep it or have the\nprogram it was copied into removed too; and a movement your household typed that only that athlete's\nlog, or a program you chose to remove, used. A program another athlete has trained on is not\nremoved, and we will tell you. For an athlete,\nthe record of the deletion holds the athlete's internal identifier and no login ids unless their\naccount went too. Any athlete can be erased on request: every athlete in the app was added through\nit."
       }
     ]
   },
@@ -2185,13 +2185,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "We will confirm the request through the channel your invitation came through"
+                  "text": "We will confirm the request on the email thread your signed consent form was exchanged on, and\nwait for your reply there"
                 }
               ]
             },
             {
               "k": "text",
-              "text": " — not simply by\nreplying to whatever message arrives. This is to stop someone else having your family's data deleted."
+              "text": " — not by replying to whatever message arrives, even one sent to the\naddress below. This is to stop someone else having your family's data deleted. Every invited household has that\nthread, because its signed form comes back before any child is added; the one household without one\nis the maintainer's own."
             }
           ]
         }
@@ -2431,13 +2431,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "removing a name from the\ncurrent code does not remove it from the history"
+                  "text": "removing a name from the current code does not remove it from the history"
                 }
               ]
             },
             {
               "k": "text",
-              "text": ". That is being worked on, and it is a permanent\nlimitation of having built this in the open."
+              "text": ". A data correction\nfrom the same period also keeps a few record identifiers, and the times some weigh-ins were saved. That is being worked on, and it is a permanent\nlimitation of having built this in the open."
             }
           ]
         }
@@ -2937,7 +2937,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " If you were invited, the channel your invitation came through\nworks too. Please "
+        "text": " If you were invited, the email your consent form came from\nworks too. Please "
       },
       {
         "k": "strong",
@@ -3132,6 +3132,45 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       {
         "k": "text",
         "text": ", after\nthe fresh start, covering every re-review above.\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
+            "text": "2026-12-01:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " \"Technical bits\" now says the database keeps the time each thing was saved and, where it applies, last changed and hidden "
+      },
+      {
+        "k": "em",
+        "children": [
+          {
+            "k": "text",
+            "text": "(the maintainer approved it)"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": ". A deletion request is confirmed on the email thread the signed consent form was exchanged on, not \"the channel your invitation came through\": invitations now come from the sign-in provider, and replies to them are not known to reach anyone. A request may still arrive at the address under \"Asking for anything\". An adult athlete asking about their own profile confirms from the address they first wrote from, twice, and the owner confirms which profile is theirs. \"Everything here is entered by you\" now excepts what is recorded automatically. The household's name is said to be \"Home\" until setup asks for one "
+      },
+      {
+        "k": "em",
+        "children": [
+          {
+            "k": "text",
+            "text": "(maintainer, 2026-12-01)"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": ".\n"
       },
       {
         "k": "strong",
