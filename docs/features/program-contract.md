@@ -912,20 +912,25 @@ under its own CAT-3 heading).
   (ADR 0010) can drive the same table. `as` is a login (`owner`, or `no-household`), never a profile.
 - **The real runner** (`real-runner.test.ts`) builds the transport from the day page's object (pinned
   to `page.tsx`, member for member), `PROGRAM_ACTIONS` and `getDayPlan`, over a migrated PGlite
-  seeded by `seedTestHousehold`. It mocks only the edges: the DB client (handed a gate,
+  seeded by `seedTestHousehold` (`packages/db/scripts/verify/test-database.ts`, built with
+  `pglite.ts`, the bootstrap `db:verify` uses too). It mocks only the edges: the DB client (handed a gate,
   `gate.ts`), Clerk's `auth()` and `clerkIsConfigured`, the session bypass (off), the limiter's
   check, today's date and `next/cache`. The household resolver, the DAL, the writers and the day's
-  resolver run for real. Its real-only members read the database directly with plain SQL
-  (`stored`), check the session (`session`) and run a refusal with the database cut away
-  (`withNoDatabase`).
+  resolver run for real. Its real-only members are `programs` and `programNamed` (a program's
+  public id by its name), `stored` (plain SQL on the ungated handle: every set row of an entry with
+  its set number, liveness, reps and quantities; whether an entry is hidden at an exact token, and
+  why; a count of `entries` and `program_assignments`), `session` and `withNoDatabase` (a refusal
+  run with the database cut away). A case may only start on the seeded world (`SEEDED_SOURCE`);
+  any other `from` fails by name.
 - **The fake runner** (`fake-runner.test.ts`) builds it from the preview route's day fake over the
   case's fixture. Only a test file may import the fakes and fixtures outside the preview route
-  (`app/design/program/fakes.test.ts`), so the fake transport lives there and `Case.from` is a
-  string each runner checks.
+  (`app/design/program/fakes.test.ts`), so the fake transport lives in `fake-runner.test.ts` and
+  `Case.from` is a string each runner checks.
 - **The gate is the control.** A case green with the gate cut whole was never reaching a database;
   cut at `transaction`, each writer must fail as `<writer> failed (DbTouched)`.
-- **Coverage is by name** (`coverage.ts`): every registered action is the primary action of a case,
-  or is listed with a reason. It is a floor, not a measure of what a case proves.
+- **Coverage is by name** (`coverage.ts`): every registered action is the primary action of a case
+  the real runner runs, or is listed with a reason. A fake-only case covers nothing. It is a floor,
+  not a measure of what a case proves.
 - **What the real runner does not prove:** revalidation, the limiter, the time-zone cookie, Clerk
   itself, and any lock's mode. Each stays with its own test (the matrices, `rate-limit`'s tests,
   the session's tests, `db:verify`, the smoke).

@@ -55,14 +55,16 @@ import { getDayPlan } from '@/lib/dal/day/day';
 import { MUTATING_ACTIONS } from '@/test/action-registry';
 import { WEB_DIR } from '@/test/source-scan';
 
-import { type Case, exactlyOne, itemNamed, type Transport } from './case';
+import { type Case, exactlyOne, type Transport } from './case';
 import { CASES } from './cases';
-import { tickReadUntick } from './cases/tick-read-untick';
+import { PROGRAM, tickReadUntick } from './cases/tick-read-untick';
 import { WITHOUT_A_CASE } from './coverage';
 import type { Observed } from './gate';
 
 const OWNER = 'user_caseTableOwner';
 const NOBODY = 'user_caseTableNobody';
+/** Each `as` a case can name, to the login it signs in as: a new one fails to compile here. */
+const LOGIN: Record<Case['as'], string> = { owner: OWNER, 'no-household': NOBODY };
 
 /** The day page's object, member for member (pinned to `page.tsx` below, E6). */
 const DAY_ACTIONS = {
@@ -87,10 +89,17 @@ function watched<A, R>(member: string, call: (input: A) => Promise<R>) {
   };
 }
 
-/** The case's fixture source: its world, athlete and day. */
+/**
+ * The case's fixture source: its world, athlete and day. The database holds one world, the seed's,
+ * so a source on another world, or one that starts from a `before`, fails here by name rather than
+ * running against rows its literals do not describe.
+ */
 function sourceOf(c: Case) {
   if (!(c.from in DAY_PLAN_FIXTURE_SOURCES)) throw new Error(`${c.id}: no fixture "${c.from}"`);
-  return DAY_PLAN_FIXTURE_SOURCES[c.from as keyof typeof DAY_PLAN_FIXTURE_SOURCES];
+  const source = DAY_PLAN_FIXTURE_SOURCES[c.from as keyof typeof DAY_PLAN_FIXTURE_SOURCES];
+  if (source.world !== DAY_PLAN_FIXTURE_SOURCES[testDb.SEEDED_SOURCE].world || source.before)
+    throw new Error(`${c.id}: "${c.from}" is not the seeded world (${testDb.SEEDED_SOURCE}'s)`);
+  return source;
 }
 
 function realTransport(c: Case): Transport {
@@ -110,7 +119,9 @@ function realTransport(c: Case): Transport {
         `program "${name}"`,
         `${c.from}'s world`,
       );
-      return household.programs[program.id]!;
+      const publicId = household.programs[program.id];
+      if (!publicId) throw new Error(`the seed wrote no program ${program.id}`);
+      return publicId;
     },
     async readDay() {
       const who = boundaries.signedIn.userId;
@@ -128,19 +139,22 @@ function realTransport(c: Case): Transport {
       }
     },
     stored: {
-      hiddenAt: (entryPublicId) => testDb.hiddenAtOf(real, entryPublicId),
+      hide: (entryPublicId, token) => testDb.storedHide(real, entryPublicId, token),
       sets: (entryPublicId) => testDb.storedSetsOf(real, entryPublicId),
       counts: () => testDb.storedCounts(real),
     },
     async withNoDatabase(call) {
       gate.observe();
       gate.cut('all');
+      let answer: Awaited<ReturnType<typeof call>>;
       try {
-        return await call();
+        answer = await call();
       } finally {
         gate.mend();
-        expect(gate.observed.refused, 'the call touched the database').toBeNull();
       }
+      // After the call, so a throw from it is reported as itself.
+      expect(gate.observed.refused, 'the call touched the database').toBeNull();
+      return answer;
     },
     session: {
       userId: async () => (await auth()).userId,
@@ -151,7 +165,7 @@ function realTransport(c: Case): Transport {
 
 /** Sign in as the case says, set today to its source's, and run its steps on the real transport. */
 async function run(c: Case): Promise<void> {
-  boundaries.signedIn.userId = c.as === 'owner' ? OWNER : NOBODY;
+  boundaries.signedIn.userId = LOGIN[c.as];
   boundaries.localDay.today = sourceOf(c).world.today;
   await c.steps(realTransport(c));
 }
@@ -176,7 +190,7 @@ afterEach(() => {
 });
 
 describe('E1, the write case, and its controls (one ordered scenario: a file runs its tests in order)', () => {
-  it('(a) with the database cut away, E1 fails for the gate’s reason and writes nothing', async () => {
+  it('(a) with the database cut away, E1 fails at its first read, for the gate’s reason', async () => {
     const before = await testDb.storedCounts(real);
     gate.observe();
     gate.cut('all');
@@ -196,27 +210,26 @@ describe('E1, the write case, and its controls (one ordered scenario: a file run
     calls.length = 0;
     await run(tickReadUntick);
     expect(calls.map((call) => call.member)).toEqual(['putOn', 'logRow', 'untickRow']);
-    for (const { member, transactions } of calls) {
-      expect(transactions.started, member).toBeGreaterThan(0);
-      expect(transactions, member).toStrictEqual({
-        started: transactions.started,
-        entered: transactions.started,
-        completed: transactions.started,
-      });
-    }
+    // Each writer opens exactly one transaction, and its callback ran to the end.
+    for (const { member, transactions } of calls)
+      expect(transactions, member).toStrictEqual({ started: 1, entered: 1, completed: 1 });
   });
 
+  // Needs nothing E1 wrote: each writer fails before it reads, so any planned item will do.
   it('(b) with only `transaction` cut, each writer is reached and fails opening it', async () => {
     boundaries.signedIn.userId = OWNER;
     boundaries.localDay.today = sourceOf(tickReadUntick).world.today;
     const t = realTransport(tickReadUntick);
     const plan = await t.readDay();
-    const { workout, item } = itemNamed(plan, 'Side plank');
+    const [{ workout, item }] = plan.workouts.flatMap((w) =>
+      w.items.filter((i) => i.prescriptionPublicId).map((i) => ({ workout: w, item: i })),
+    );
+    if (!workout || !item) throw new Error('(b) needs a planned item on the day');
     const before = await testDb.storedCounts(real);
     const writes = {
       putOn: () =>
         t.programs!.putOn!({
-          programPublicId: t.programNamed!('Adult One’s program'),
+          programPublicId: t.programNamed!(PROGRAM),
           profilePublicIds: [plan.profilePublicId],
           from: plan.today,
         }),
@@ -260,34 +273,44 @@ describe('every other case that lists the real runner', () => {
   it.each(CASES.filter((c) => c !== tickReadUntick && c.runners.includes('real')))(
     '$id',
     async (c) => {
+      calls.length = 0;
       await run(c);
+      // Signed in as anyone but the owner, no watched write opened a transaction: every write is
+      // inside one, so nothing was written to any table.
+      if (c.as !== 'owner') {
+        expect(calls.length, 'the case called a watched write').toBeGreaterThan(0);
+        for (const { member, transactions } of calls)
+          expect(transactions, member).toStrictEqual({ started: 0, entered: 0, completed: 0 });
+      }
     },
   );
 });
 
 describe('coverage, by name, from the registry (E5)', () => {
-  const members: Record<string, { name: string } | undefined> = {
-    ...DAY_ACTIONS,
-    ...PROGRAM_ACTIONS,
+  const objects: Record<string, { name: string } | undefined>[] = [DAY_ACTIONS, PROGRAM_ACTIONS];
+  /** The Server Action behind a member: one function, or the member is ambiguous and fails. */
+  const actionOf = (c: Case) => {
+    const names = new Set(objects.map((o) => o[c.action]?.name).filter(Boolean));
+    if (names.size !== 1)
+      throw new Error(`${c.id}: ${c.action} is behind ${names.size} actions on the real transport`);
+    return [...names][0]!;
   };
-  const covered = new Set(
-    CASES.map((c) => {
-      const member = members[c.action];
-      if (!member) throw new Error(`${c.id}: ${c.action} is not a member of the real transport`);
-      return member.name;
-    }),
-  );
+  // Only a case the real runner runs covers a Server Action: a fake passing proves nothing about it.
+  const realCases = () => CASES.filter((c) => c.runners.includes('real'));
+  const covered = () => new Set(realCases().map(actionOf));
   const registered = Object.keys(MUTATING_ACTIONS);
 
   it('every registered action has a case or a reason, never both', () => {
     expect(registered.length).toBeGreaterThan(20);
-    expect(registered.filter((name) => covered.has(name) === name in WITHOUT_A_CASE)).toEqual([]);
+    const real = covered();
+    expect(registered.filter((name) => real.has(name) === name in WITHOUT_A_CASE)).toEqual([]);
   });
 
   it('every listed name is still registered, and every case’s action is', () => {
     expect(Object.keys(WITHOUT_A_CASE).filter((name) => !registered.includes(name))).toEqual([]);
-    expect([...covered].filter((name) => !registered.includes(name))).toEqual([]);
-    expect([...covered].sort()).toEqual(['logRowAction', 'untickRowAction']);
+    const real = [...covered()];
+    expect(real.filter((name) => !registered.includes(name))).toEqual([]);
+    expect(real.sort()).toEqual(['logRowAction', 'untickRowAction']);
   });
 });
 

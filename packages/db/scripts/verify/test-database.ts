@@ -3,7 +3,6 @@ import { DAY_PLAN_FIXTURE_SOURCES } from '@mat-plan/shared/program/fixtures';
 import { eq, isNotNull, sql } from 'drizzle-orm';
 
 import { schema } from '../../src/client';
-import { hiddenAtText } from '../../src/queries/clear-events';
 import { seed } from '../../src/seed';
 import { householdScopeForScript } from '../../src/writers/household-scope-script';
 import { insertHouseholdMember } from '../../src/writers/ownership';
@@ -12,27 +11,31 @@ import {
   seedFixtureProgramClientId,
 } from '../../src/writers/program/seed-fixtures';
 
-import { asNodePg, type PgliteDb } from './pglite';
+import { asNodePg, assertPglite, type PgliteDb } from './pglite';
 
 /**
  * **The web runner's database** (Beta 1 chunk 0, PR 6, P14): the test seed, plus one membership for
- * each login a case signs in as, and two direct reads of what a write stored.
+ * each login a case signs in as, and three direct reads of what a write stored.
  *
  * - **One seed.** `seed(db, { fixtures: true })` writes the household, its athletes and the fixture
  *   world's programs through the real program writers, as `db:verify` and every e2e database do.
  *   It writes no membership, on purpose; this adds one per login, here in `packages/db`, because a
  *   membership needs a scope and a scope may only be minted here (`src/scope.test.ts`).
- * - **Takes a handle, never a URL.** It writes only to the PGlite it is given, so it cannot be
- *   pointed at a real database to bind a real login.
+ * - **Takes a handle, never a URL, and refuses any handle but a PGlite's** (`assertPglite`, checked
+ *   at run time), so it cannot be pointed at a real database to bind a real login.
  * - **The reads share no code with the writers or the day's resolver:** plain SQL on the handle it
  *   is given, so a case can tell a writer that stored the wrong value from a read that echoed the
- *   right one. The hide token is printed by `hiddenAtText`, the token's one definition.
+ *   right one. The hide check casts the answer's token in Postgres and compares it with the stored
+ *   stamp; it does not print the stamp with the writer's `hiddenAtText`.
  *
- * `apps/web` reaches this module from one file only, `apps/web/test/case-table/real-runner.test.ts`
- * (pinned in `apps/web/test/program-imports.test.ts`).
+ * Its reader is the case table's real runner (`apps/web/test/case-table/`, PR 6b, which also pins
+ * that edge as the one `apps/web` test file reaching `scripts/`).
  */
 
 export { asNodePg, createPglite, migratePglite, type PgliteDb } from './pglite';
+
+/** The fixture source whose world the seed writes (`seed-fixtures.ts`): the only one a case can run on. */
+export const SEEDED_SOURCE = 'today-two-programs' as const;
 
 /** What the seed made, by the fixture world's ids: public ids only. */
 export type TestHousehold = {
@@ -44,12 +47,14 @@ export type TestHousehold = {
 
 /**
  * Seed `db` (migrated, empty) and make each of `logins` an owner of the seed household. A login
- * left out has no household: that is how a case signs in as nobody's member.
+ * left out has no household: that is how a case signs in as nobody's member. Once per database: a
+ * second call fails on the login's unique membership.
  */
 export async function seedTestHousehold(
   db: PgliteDb,
   logins: readonly string[],
 ): Promise<TestHousehold> {
+  assertPglite(db);
   const pg = asNodePg(db);
   await seed(pg, { fixtures: true });
 
@@ -67,8 +72,7 @@ export async function seedTestHousehold(
     });
   }
 
-  // The seed's world is `today-two-programs`' (`seed-fixtures.ts`), so its programs are these.
-  const world = DAY_PLAN_FIXTURE_SOURCES['today-two-programs'].world;
+  const world = DAY_PLAN_FIXTURE_SOURCES[SEEDED_SOURCE].world;
   const rows = await db
     .select({ clientId: schema.programBlocks.clientId, publicId: schema.programBlocks.publicId })
     .from(schema.programBlocks)
@@ -83,41 +87,57 @@ export async function seedTestHousehold(
   return { programs, athletes: SEED_FIXTURE_ATHLETES };
 }
 
-/** An entry's hide token, as the un-tick answers it, or `null` while the entry is live. */
-export async function hiddenAtOf(db: PgliteDb, entryPublicId: string): Promise<string | null> {
-  const [row] = await db
-    .select({ hiddenAt: sql<string | null>`${hiddenAtText}` })
-    .from(schema.entries)
-    .where(eq(schema.entries.publicId, entryPublicId));
-  if (!row) throw new Error(`hiddenAtOf: no entry ${entryPublicId}`);
-  return row.hiddenAt;
+/**
+ * How an entry is hidden: whether its stamp is exactly `token` (an un-tick's `hiddenAt`, cast by
+ * Postgres and compared to the microsecond) and its `hide_reason`. `atToken` is `false` while the
+ * entry is live.
+ */
+export async function storedHide(
+  db: PgliteDb,
+  entryPublicId: string,
+  token: string,
+): Promise<{ atToken: boolean; reason: string | null }> {
+  const result = await db.execute<{ atToken: boolean | null; reason: string | null }>(sql`
+    select e.deleted_at = ${token}::timestamptz as "atToken", e.hide_reason as reason
+    from entries e where e.public_id = ${entryPublicId}`);
+  const [row] = result.rows;
+  if (!row) throw new Error(`storedHide: no entry ${entryPublicId}`);
+  return { atToken: row.atToken === true, reason: row.reason };
 }
 
-/** One stored set of an entry, and its quantities, as the database holds them. */
+/** One stored set row of an entry: its set number, reps and quantities, as the database holds them. */
 export type StoredSet = {
-  set: number;
+  /** The prescription's set this row logs (`entries.prescription_set`), as the day reads it. */
+  set: number | null;
+  /** `false` for a row a later write soft-deleted (a ✓ after an un-tick writes a new row). */
+  live: boolean;
+  reps: number | null;
   quantities: { slot: string; unit: string; value: number }[];
 };
 
 /**
- * Every set an entry holds, hidden entries included, in set order, each with its quantities in
- * slot order. Plain SQL: no resolver, no value helper.
+ * Every set row an entry holds, dead ones included and each its own row, in write order, each with
+ * its quantities in slot order. The entry may be hidden. Plain SQL: no resolver, no value helper.
  */
 export async function storedSetsOf(db: PgliteDb, entryPublicId: string): Promise<StoredSet[]> {
   const result = await db.execute<StoredSet>(sql`
-    select s.idx as set,
+    select e.prescription_set as set, s.deleted_at is null as live, s.reps,
       coalesce(json_agg(json_build_object('slot', q.slot, 'unit', q.unit, 'value', q.value_num::float8)
         order by q.slot) filter (where q.id is not null), '[]') as quantities
     from entries e
     join entry_sets s on s.entry_id = e.id
     left join entry_set_quantities q on q.entry_set_id = s.id
     where e.public_id = ${entryPublicId}
-    group by s.idx
-    order by s.idx`);
+    group by e.prescription_set, s.id
+    order by s.id`);
   return result.rows;
 }
 
-/** Every entry (live or hidden) and every program assignment, counted: what a case could write. */
+/**
+ * Two tables counted, every row live or hidden: \`entries\` and \`program_assignments\`, which is
+ * what PR 6's cases write. It cannot see an update in place, and a refusal case on any other
+ * table needs that table counted here first.
+ */
 export async function storedCounts(
   db: PgliteDb,
 ): Promise<{ entries: number; assignments: number }> {

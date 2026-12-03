@@ -1416,14 +1416,14 @@ PR owns the capability registry (P20).
 ### Amendment (2026-12-03): PR 6 is cut in two, by § Size's rule
 
 Built, PR 6 came to about 455 source lines against the 400 target (the refresh estimated about 375):
-the case type gained three real-only members, the gate observes transactions, and the three cases
+the case type gained four real-only members, the gate observes transactions, and the three cases
 each assert their start. So it is cut as § Size says, after row 19, which holds no source:
 
 - **PR 6a: rows 1 to 5.** The bootstrap (`pglite.ts`), the harness and `verify.ts` built and
   migrated by it, and `seedTestHousehold` with its test. About 70 source lines. The direct reads row
   4 lists (`hiddenAtOf`, `storedSetsOf`) move to 6b, their first reader, so 6a exports nothing
   without one.
-- **PR 6b: rows 4's reads and 6 to 22.** The case table, both runners, the controls, coverage and
+- **PR 6b: row 4's reads and rows 6 to 22.** The case table, both runners, the controls, coverage and
   the pins, stacked on 6a. About 385 source lines.
 
 Neither half changes what the other proves. PR 10 still waits on both.
@@ -1452,7 +1452,21 @@ each writer fails as `<writer> failed (DbTouched)` with `transaction` cut (E2 (b
 by the PR's first `quality` run. A20 and A21, locally over three runs: migrate 0.18 to 0.23 s, seed
 0.25 to 0.30 s, the five real tests 0.15 to 0.2 s together, teardown 3 ms; the file 2.2 to 2.7 s,
 two thirds of it import. The worker's resident size was about 1 GB before the database was built,
-and seeding added about 12 MB, within the run-to-run spread.
+and seeding added about 12 MB, within the run-to-run spread. On CI the runner's file took 2.9 s;
+the `quality` job ran 425 s on 6b, 472 s on 6a alone and 354 s on the `main` run before them, so
+the job's run-to-run spread is larger than the file's cost.
+
+**From the review panel (2026-12-03)**, each fixed in 6a or 6b:
+
+- The stored-set read reports the prescription's set (`entries.prescription_set`), not the row's
+  `idx`, keeps a soft-deleted row apart from a live one, and reads `reps`. The hide read compares
+  the answer's token cast by Postgres with the stored stamp, and reads `hide_reason`, so it no
+  longer prints the stamp with the writer's `hiddenAtText`.
+- `seedTestHousehold` refuses any handle but a PGlite's at run time (`assertPglite`).
+- A case may only start on the seeded world. E5 counts only cases the real runner runs. E1 step 7
+  asserts exactly one transaction per write. (b) no longer depends on E1's rows. A refusal by a
+  login with no household is asserted to open no transaction, so nothing was written to any table.
+- The blind-spot pin lists each file's spots, so one more in a known file fails.
 
 ## Review-response log (adversarial panel)
 

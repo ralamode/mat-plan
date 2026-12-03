@@ -1439,8 +1439,8 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
         expect(violations(fakes, IMPORT_IT).map((v) => v.rule)).toContain('module');
       });
 
-      // ⚠️ `packages/db/scripts/` is outside `runImportPins`' scope, so a PR touching only a script
-      // skips this on the PR; every run on `main` still runs it.
+      // ⚠️ `packages/db/scripts/` is outside `runImportPins`' scope (except `scripts/verify/`), so a PR
+      // touching only another script skips this on the PR; every run on `main` still runs it.
       it('nothing in packages/db imports it: producers are proved against the strict schema', () => {
         const importers = tracked('packages/db').filter((f) =>
           importsOf(join(REPO_DIR, f)).imports.some((i) => i.resolved === TOLERANT),
@@ -1452,7 +1452,7 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
       });
     });
 
-    describe("the case table's one edge into packages/db/scripts (Beta 1 chunk 0, PR 6)", () => {
+    describe('the one edge from an apps/web test file into packages/db: the case table’s (Beta 1 chunk 0, PR 6)', () => {
       // The real runner reaches the shared PGlite bootstrap and the test seed by relative path, from
       // inside its `vi.hoisted` (plan P13). Test files are not in the scan above, so this pins them:
       // that edge is the only one, it exists, and what it lands on reaches nothing that acts on
@@ -1496,16 +1496,36 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
         expect(testEdgesIntoDb()).toEqual([CASE_TABLE_EDGE]);
       });
 
-      it('no test file has an import the graph cannot follow, but two that load third-party code', () => {
-        // Each `createRequire`s a package from `node_modules` (Next's matcher compiler; a package's
-        // own resolution). A new blind spot could hide an edge, so it fails here.
-        const blind = testFiles().filter(
-          (f) => blindSpots(importsOf(join(REPO_DIR, f))).length > 0,
+      /** Each test file the graph cannot fully follow, with what it could not, as a sorted list. */
+      const blindByFile = (planted: Record<string, string> = {}) =>
+        Object.fromEntries(
+          [...new Set([...testFiles(), ...Object.keys(planted)])]
+            .map((f) => [
+              f,
+              blindSpots(importsOf(join(REPO_DIR, f), planted[f]))
+                .map((b) => `${b.rule}: ${b.detail}`)
+                .sort(),
+            ])
+            .filter(([, spots]) => spots.length > 0),
         );
-        expect(blind.sort()).toEqual([
-          'apps/web/components/layout/style-nonce.test.tsx',
-          'apps/web/proxy.test.ts',
-        ]);
+      // Each `createRequire`s a package from `node_modules` (Next's matcher compiler; a package's own
+      // resolution): pinned spot by spot, so one more in either file fails as surely as a new file.
+      const LOADS_THIRD_PARTY = [
+        'unfollowable: createRequire',
+        'unfollowable: createRequire',
+        "unfollowable: import of 'node:module'",
+      ];
+      const KNOWN_BLIND = {
+        'apps/web/components/layout/style-nonce.test.tsx': LOADS_THIRD_PARTY,
+        'apps/web/proxy.test.ts': LOADS_THIRD_PARTY,
+      };
+
+      it('no test file has an import the graph cannot follow, but two that load third-party code', () => {
+        expect(blindByFile()).toEqual(KNOWN_BLIND);
+        // The control: one more `createRequire` in a file already listed fails.
+        const proxy = 'apps/web/proxy.test.ts';
+        const text = `${readFileSync(join(REPO_DIR, proxy), 'utf8')}\nconst h = createRequire(import.meta.url)('x');`;
+        expect(blindByFile({ [proxy]: text })[proxy]).toHaveLength(LOADS_THIRD_PARTY.length + 1);
       });
 
       it('no mock in a test file names packages/db/scripts', () => {

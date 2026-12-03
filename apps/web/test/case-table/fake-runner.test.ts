@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { DayPlan } from '@mat-plan/shared';
@@ -45,13 +45,22 @@ describe('every case that lists the fake runner', () => {
 describe('the case list', () => {
   const RUNNERS: readonly Runner[] = ['real', 'fake'];
 
-  it('holds every case in cases/, once, each under its own file name', () => {
+  it('holds every case in cases/, once, each defined in the file of its own name', () => {
     const files = readdirSync(join(WEB_DIR, 'test/case-table/cases'))
       .filter((f) => f.endsWith('.ts') && f !== 'index.ts')
       .map((f) => f.replace(/\.ts$/, ''))
       .sort();
     expect(files.length).toBeGreaterThan(0);
     expect(CASES.map((c) => c.id).sort()).toEqual(files);
+    // Each file defines one case, under its own name: two ids swapped between files fail here. Read
+    // as text: a computed import would be a spot the import pins cannot follow.
+    for (const file of files) {
+      const text = readFileSync(join(WEB_DIR, 'test/case-table/cases', `${file}.ts`), 'utf8');
+      expect(
+        [...text.matchAll(/^\s*id: '([^']*)',$/gm)].map((m) => m[1]),
+        file,
+      ).toEqual([file]);
+    }
   });
 
   it('states why a runner is left out, and only then', () => {

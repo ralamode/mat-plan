@@ -18,9 +18,16 @@ import type {
  * what it acts on by name.
  */
 
-/** One stored set and its quantities, as the database holds them (the real runner's direct read). */
+/**
+ * One stored set row of an entry, as the database holds it (the real runner's direct read; re-typed
+ * here because a non-test file may not import `packages/db/scripts`).
+ */
 export type StoredSet = {
-  set: number;
+  /** The prescription's set this row logs. */
+  set: number | null;
+  /** `false` for a row a later write soft-deleted. */
+  live: boolean;
+  reps: number | null;
   quantities: { slot: string; unit: string; value: number }[];
 };
 
@@ -39,9 +46,17 @@ export type Transport = {
   readDay(): Promise<DayPlan>;
   /** Real only: plain SQL on the ungated handle, never the app's read path. */
   stored?: {
-    hiddenAt(entryPublicId: string): Promise<string | null>;
+    /** Whether the entry is hidden at exactly `token`, and its hide reason. */
+    hide(
+      entryPublicId: string,
+      token: string,
+    ): Promise<{ atToken: boolean; reason: string | null }>;
+    /** Every set row the entry holds, dead ones included. */
     sets(entryPublicId: string): Promise<StoredSet[]>;
-    /** Every row a case could write, counted: a refused write changes neither number. */
+    /**
+     * `entries` and `program_assignments`, every row counted: what PR 6's cases write. It cannot see
+     * an update in place; a refusal on another table needs that table counted first.
+     */
     counts(): Promise<{ entries: number; assignments: number }>;
   };
   /**
