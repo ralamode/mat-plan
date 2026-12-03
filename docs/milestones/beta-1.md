@@ -666,7 +666,7 @@ gantt
   Lane B - privacy inventory, the missing columns      :        inv1a, after lanes, 2d
   Lane O - O4's inventory test                         :        o4, after lanes inv1a, 1d
   O4's test is on main                                 :milestone, o4m, after o4, 0d
-  Lane O - O5's runbook entries, one PR                :        o5r, after lanes, 2d
+  Lane O - O5's runbook entries, one PR                :active, o5r, after lanes, 2d
   O5's runbook entries are on main                     :milestone, o5m, after o5r, 0d
   Chunk 1 - migration (a), seen applied                :        ma, after c11 o4m, 1d
   Chunk 1 - migration (d), admissions                  :        md, after ma, 1d
