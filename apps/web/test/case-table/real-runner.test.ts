@@ -221,10 +221,11 @@ describe('E1, the write case, and its controls (one ordered scenario: a file run
     boundaries.localDay.today = sourceOf(tickReadUntick).world.today;
     const t = realTransport(tickReadUntick);
     const plan = await t.readDay();
-    const [{ workout, item }] = plan.workouts.flatMap((w) =>
+    const first = plan.workouts.flatMap((w) =>
       w.items.filter((i) => i.prescriptionPublicId).map((i) => ({ workout: w, item: i })),
-    );
-    if (!workout || !item) throw new Error('(b) needs a planned item on the day');
+    )[0];
+    if (!first) throw new Error('(b) needs a planned item on the day');
+    const { workout, item } = first;
     const before = await testDb.storedCounts(real);
     const writes = {
       putOn: () =>
@@ -275,8 +276,10 @@ describe('every other case that lists the real runner', () => {
     async (c) => {
       calls.length = 0;
       await run(c);
-      // Signed in as anyone but the owner, no watched write opened a transaction: every write is
-      // inside one, so nothing was written to any table.
+      // Signed in as anyone but the owner, no watched write opened a transaction. The day writers
+      // write only inside `rowTransaction` today, so their writes were refused before any; a write
+      // added outside a transaction would not show here, which is why a case still compares
+      // `stored.counts()` before and after.
       if (c.as !== 'owner') {
         expect(calls.length, 'the case called a watched write').toBeGreaterThan(0);
         for (const { member, transactions } of calls)

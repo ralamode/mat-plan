@@ -22,7 +22,12 @@ const ITEM = 'Side plank';
 const SENT: RowValues = { quantities: [{ slot: 'primary', unit: 'sec', value: 25 }] };
 /** What the database holds for it, written out rather than derived from `SENT`: one live row, no reps. */
 const STORED = [
-  { set: 1, live: true, reps: null, quantities: [{ slot: 'primary', unit: 'sec', value: 25 }] },
+  {
+    set: 1,
+    live: true,
+    reps: null,
+    quantities: [{ slot: 'primary', unit: 'sec', value: 25, live: true }],
+  },
 ];
 
 export const tickReadUntick: Case = {

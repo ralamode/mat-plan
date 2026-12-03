@@ -28,8 +28,8 @@ import { asNodePg, assertPglite, type PgliteDb } from './pglite';
  *   right one. The hide check casts the answer's token in Postgres and compares it with the stored
  *   stamp; it does not print the stamp with the writer's `hiddenAtText`.
  *
- * Its reader is the case table's real runner (`apps/web/test/case-table/`, PR 6b, which also pins
- * that edge as the one `apps/web` test file reaching `scripts/`).
+ * Its one `apps/web` importer is the case table's real runner (`apps/web/test/case-table/`), pinned
+ * in `apps/web/test/program-imports.test.ts` as the one test-file edge into `packages/db`.
  */
 
 export { asNodePg, createPglite, migratePglite, type PgliteDb } from './pglite';
@@ -112,7 +112,8 @@ export type StoredSet = {
   /** `false` for a row a later write soft-deleted (a ✓ after an un-tick writes a new row). */
   live: boolean;
   reps: number | null;
-  quantities: { slot: string; unit: string; value: number }[];
+  /** Each quantity row, a soft-deleted one included (`live: false`: an edit replaced it). */
+  quantities: { slot: string; unit: string; value: number; live: boolean }[];
 };
 
 /**
@@ -122,8 +123,8 @@ export type StoredSet = {
 export async function storedSetsOf(db: PgliteDb, entryPublicId: string): Promise<StoredSet[]> {
   const result = await db.execute<StoredSet>(sql`
     select e.prescription_set as set, s.deleted_at is null as live, s.reps,
-      coalesce(json_agg(json_build_object('slot', q.slot, 'unit', q.unit, 'value', q.value_num::float8)
-        order by q.slot) filter (where q.id is not null), '[]') as quantities
+      coalesce(json_agg(json_build_object('slot', q.slot, 'unit', q.unit, 'value', q.value_num::float8,
+        'live', q.deleted_at is null) order by q.slot, q.id) filter (where q.id is not null), '[]') as quantities
     from entries e
     join entry_sets s on s.entry_id = e.id
     left join entry_set_quantities q on q.entry_set_id = s.id

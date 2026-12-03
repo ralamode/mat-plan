@@ -28,7 +28,8 @@ export type StoredSet = {
   /** `false` for a row a later write soft-deleted. */
   live: boolean;
   reps: number | null;
-  quantities: { slot: string; unit: string; value: number }[];
+  /** Each quantity row; `live: false` for one an edit replaced. */
+  quantities: { slot: string; unit: string; value: number; live: boolean }[];
 };
 
 export type Transport = {
