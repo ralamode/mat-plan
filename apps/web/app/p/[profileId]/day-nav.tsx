@@ -195,6 +195,10 @@ export function DayNav({
               href={href(today)}
               // The arrows' reason: force-dynamic, so a prefetch buys a skeleton, not data.
               prefetch={false}
+              // Not to the top: the person pressed this in the nav, and the island then focuses
+              // today's cell, which Next's scroll-to-top would push below the fold on a short screen
+              // at large text (external review of #887, P2-03; the e2e "short screen" case).
+              scroll={false}
               aria-label={DAY_TODAY_COPY.label(today)}
               {...{ [DAY_TODAY_ATTR]: '' }}
               className={`${NAV_LINK_CLASS} px-3 text-sm font-semibold`}
