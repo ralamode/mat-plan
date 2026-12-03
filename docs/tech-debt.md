@@ -33,6 +33,21 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   `packages/shared/src/program/read-shapes.test.ts`, which freezes the list until then.
 - **Severity:** low.
 
+### `/settings` ships without zod only because the bundler drops unused barrel modules; no guard holds it (added 2026-12-01, shared `sideEffects: false`)
+
+- **What & why it's debt:** with `"sideEffects": false` on `packages/shared`, `/settings` stopped
+  loading zod (−158.6 KiB): its one shared value, `PROFILE_KIND_LABELS` in
+  `app/settings/athlete-list.tsx`, comes from the barrel but lives in a zod-free module, and the
+  bundler now drops the barrel's other modules. `apps/web/test/client-routes-are-zod-free.test.ts`
+  walks static imports, does not model that pruning, and does not list `/settings`, so one barrel
+  import of a value from a zod module puts the 156 KiB back. The bundle gate would catch it, but as a
+  failing row to re-baseline, not a named import chain.
+- **Proposed fix:** point `athlete-list.tsx` at `@mat-plan/shared/values`, add `/settings` to the
+  guard's routes and roots, and fix whatever else in its client graph the guard then names.
+- **Severity:** low. The bundle gate still fails a regression of that size.
+- **Context:** found while measuring the `sideEffects` change
+  ([its fragment](./changelog/2026-12-01-perf-td-shared-side-effects-false.md)).
+
 ### Modules under a `loading.tsx` are copied into a second first-load chunk (added 2026-11-30, bundle-drift attribution)
 
 - **What & why it's debt:** Turbopack gives each `loading.tsx`'s client references their own merged
