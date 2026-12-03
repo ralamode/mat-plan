@@ -47,20 +47,41 @@ type Kind = 'surrogate-key' | 'structural-fk';
  * that says which athlete, movement, workout or prescribed item belongs in §1a instead.
  */
 const STRUCTURAL_KEYS: readonly string[] = [
-  'entry_set_quantities.entry_set_id',
-  'entry_sets.entry_id',
-  'entries.session_id',
-  'entries.superset_id',
-  'supersets.session_id',
-  'prescription_targets.prescription_id',
-  'prescription_quantities.prescription_id',
-  'prescriptions.block_id',
-  'block_day_workouts.block_id',
-  'workouts.block_id',
-  'program_blocks.household_id',
-  'movements.household_id',
-  'profiles.household_id',
-  'household_members.household_id',
+  'entry_set_quantities.entry_set_id', // a quantity's own set row
+  'entry_sets.entry_id', // a set's own entry row
+  'entries.session_id', // the session the entry was logged in; the session row is inventoried
+  'entries.superset_id', // the superset grouping the entry, inventoried itself
+  'supersets.session_id', // a superset's own session row
+  'prescription_targets.prescription_id', // a target's prescribed item; profile_id is the personal key
+  'prescription_quantities.prescription_id', // a quantity's own prescribed item
+  'prescriptions.block_id', // the program it sits in; also in the composite key with workouts
+  'block_day_workouts.block_id', // the program a week slot belongs to; same composite key
+  'workouts.block_id', // a workout's own program
+  'program_blocks.household_id', // ownership: which household's program
+  'movements.household_id', // ownership: which household's own movement
+  'profiles.household_id', // ownership: which household an athlete is in
+  'household_members.household_id', // ownership: which household a login belongs to
+];
+
+/**
+ * The foreign keys §1a names as personal: they say which athlete, or which movement, workout or
+ * prescribed item a person did. Pinned so none can move into {@link STRUCTURAL_KEYS} quietly: that is
+ * a privacy decision, made by changing §1a and this list together, with a privacy review.
+ */
+const PERSONAL_KEYS: readonly string[] = [
+  'entries.profile_id',
+  'entries.movement_id',
+  'entries.prescription_id',
+  'sessions.profile_id',
+  'sessions.workout_id',
+  'day_readiness.profile_id',
+  'ramp_targets.profile_id',
+  'prescription_targets.profile_id',
+  'prescriptions.movement_id',
+  'block_day_workouts.workout_id',
+  'workouts.copied_from_workout_id',
+  'program_assignments.profile_id',
+  'program_assignments.block_id',
 ];
 
 const backticked = (cell: string) => [...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1]!);
@@ -93,12 +114,26 @@ function inventoryColumns(markdown: string): Map<string, Set<string>> {
   const columnCell = header.split('|').findIndex((c) => /Personal columns/.test(c));
   if (columnCell === -1) throw new Error('§1a header has no "Personal columns" cell');
 
+  // Only the contiguous table under the header: a later table in the section supplies nothing. One
+  // blank line is allowed, because `household_members`' row was once detached by one.
   const tables = new Map<string, Set<string>>();
-  for (const line of section) {
-    if (!line.startsWith('|') || line === header || /^\|\s*-/.test(line)) continue;
+  const body = section.slice(section.indexOf(header) + 1);
+  for (let i = 0; i < body.length; i++) {
+    const line = body[i]!;
+    if (!line.startsWith('|')) {
+      if (
+        line.trim() === '' &&
+        body[i + 1]?.startsWith('|') &&
+        !/^\|\s*Table\s*\|/.test(body[i + 1]!)
+      )
+        continue;
+      break;
+    }
+    if (/^\|\s*-/.test(line)) continue;
     const cells = line.split('|');
     const table = backticked(cells[1] ?? '')[0];
     if (!table) continue;
+    if (tables.has(table)) throw new Error(`§1a has two rows for \`${table}\``);
     tables.set(table, new Set(backticked(withoutAsides(cells[columnCell] ?? ''))));
   }
   return tables;
@@ -115,6 +150,24 @@ function keysAGraphRow(table: PgTable, column: string): boolean {
       ref.columns[0]!.name === column &&
       ref.foreignColumns[0]!.name === 'id' &&
       graphNames.has(getTableConfig(ref.foreignTable).name)
+    );
+  });
+}
+
+/** Structural keys that are not a key to a graph row, or that §1a or the personal list also names. */
+function invalidStructuralKeys(
+  keys: readonly string[],
+  inventory: Map<string, Set<string>>,
+): string[] {
+  const tables = new Map(HOUSEHOLD_GRAPH.map((g) => [graphTableName(g.table), g.table]));
+  return keys.filter((key) => {
+    const [name, column] = key.split('.') as [string, string];
+    const table = tables.get(name);
+    return (
+      !table ||
+      !keysAGraphRow(table, column) ||
+      inventory.get(name)?.has(column) ||
+      PERSONAL_KEYS.includes(key)
     );
   });
 }
@@ -154,15 +207,18 @@ describe('O4: every household column is in the data inventory (BETA1-G1)', () =>
     expect([...inventoryColumns(real).keys()].filter((t) => !graphNames.has(t))).toEqual([]);
   });
 
-  it('every structural key is a foreign key to a graph row, and is not also named in §1a', () => {
+  it('every structural key is a foreign key to a graph row, named nowhere as personal', () => {
+    expect(invalidStructuralKeys(STRUCTURAL_KEYS, inventoryColumns(real))).toEqual([]);
+  });
+
+  it('every personal key is named in its §1a cell', () => {
     const inventory = inventoryColumns(real);
-    const tables = new Map(HOUSEHOLD_GRAPH.map((g) => [graphTableName(g.table), g.table]));
-    const wrong = STRUCTURAL_KEYS.filter((key) => {
-      const [name, column] = key.split('.') as [string, string];
-      const table = tables.get(name);
-      return !table || !keysAGraphRow(table, column) || inventory.get(name)?.has(column);
-    });
-    expect(wrong).toEqual([]);
+    expect(
+      PERSONAL_KEYS.filter((k) => {
+        const [t, c] = k.split('.') as [string, string];
+        return !inventory.get(t)?.has(c);
+      }),
+    ).toEqual([]);
   });
 
   it('each kind covers at least one real column (a kind that matches nothing guards nothing)', () => {
@@ -205,6 +261,27 @@ describe('O4: every household column is in the data inventory (BETA1-G1)', () =>
       expect(uncovered(inventoryColumns(real.replace(row, cells.join('|'))))).toContain(
         'entries.profile_id',
       );
+    });
+
+    it('a structural key that is no foreign key, or is a personal key, is rejected', () => {
+      const inventory = inventoryColumns(real);
+      expect(invalidStructuralKeys(['profiles.created_at'], inventory)).toEqual([
+        'profiles.created_at',
+      ]);
+      expect(invalidStructuralKeys(['entries.prescription_id'], inventory)).toEqual([
+        'entries.prescription_id',
+      ]);
+      expect(invalidStructuralKeys(['nope.id'], inventory)).toEqual(['nope.id']);
+    });
+
+    it('two rows for one table throw, and a second table cannot supply coverage', () => {
+      const row = real.split('\n').find((l) => /^\|\s*`profiles`\s*\|/.test(l))!;
+      expect(() => inventoryColumns(real.replace(row, `${row}\n${row}`))).toThrow(/two rows/);
+      const stripped = row.replace(/`name`/g, 'NAME');
+      const doctored = real
+        .replace(row, stripped)
+        .replace('### 1b.', `Prose.\n\n| Table | Personal columns |\n| - | - |\n${row}\n\n### 1b.`);
+      expect(uncovered(inventoryColumns(doctored))).toContain('profiles.name');
     });
 
     it('a column named only inside a parenthetical aside is not listed', () => {
