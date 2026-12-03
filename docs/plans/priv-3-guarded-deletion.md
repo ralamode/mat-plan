@@ -11,6 +11,11 @@
 > first draft (2026-11-13, `200a697`) predates FAM-1's five program tables, step 5's manual athlete
 > erasure (#487), the `verify/` split and `OPS-2`'s decisions (draft #494). § "What changed" lists the
 > differences; round 2 of the log records a six-lens panel on this text.
+>
+> **Refreshed again 2026-12-03, PR 2b only,** against `origin/main` `59cc555f`: § "Refresh · PR 2b"
+> below supersedes D4's database gate, runner strings and checklist, D8's "2b keeps `kind:
+'erasure'`", and § PR 2b's file list, and splits 2b into 2b-i and 2b-ii. Round 3 of the log
+> records its panel. PRs 3, 3b and 4 are unchanged by it.
 
 ## Where this sits
 
@@ -72,6 +77,332 @@ nothing to add here._
 | The core takes `SEED_HOUSEHOLD_WRITE_LOCK`                     | **Withdrawn** with `OPS-2` D6. No erasure/restore lock; a merge freeze in the checklist instead (D3, D4)                                                         |
 | Modules spread over `src/`, `writers/`, `queries/`, `scripts/` | One directory, `packages/db/src/erasure/`, with its own guide, `docs/features/erasure.md` (D2)                                                                   |
 | Q4 (PR 3 in Beta 0) and Q5 (tombstone or hard delete) open     | Q4 answered: Beta 0 _(maintainer, 2026-11-14)_. Q5 answered by `OPS-2` Q2. **New:** Q6, a PR 3b that scripts step 5's optional program removal                   |
+
+## Refresh · PR 2b (2026-12-03)
+
+**Why a refresh, not a build.** PR 2b's section was written before the code it now sits beside.
+Four things moved under it:
+
+1. **R0 shipped the first caller of the core** (`erase-seeded-household-2026-11-19`, #708,
+   `registry.ts:1172-1290`), and its panel made it stricter than D4: a URL gate that refuses host
+   spellings of loopback, unix sockets, an empty host and a URL that names no database
+   (`erasure-gates.ts:35-122`); a type-back total, `EXPECT_ERASED_ROWS` (`:25`); and redaction
+   inside the entry, with no runner `kind` and `correct.ts` untouched. D4, followed literally, would
+   ship a weaker gate on the general erasure than on the one-shot.
+2. **The fresh start ran in production on 2026-11-26.** Production holds no seed household, and
+   its seed writes none (`OPS-2` PR 1). D4's message "re-key first (`SEC-6`)" names a step that
+   will not run: `plan.md:2207` records that the fresh start replaced `SEC-6`'s re-key.
+3. **#885 (O-3) made "Delete a household" a step of "A family withdraws consent"**
+   (`runbooks.md:2904-3032`). That section cites the household runbook's Precondition 1 and steps
+   0b, 1, 4, 5, 5b and 6 by number, says "Precondition 2 of that runbook is rewritten by `PRIV-3`
+   2b", and defers its full walk "until 2b lands", on a non-seed **preview** household
+   (`runbooks.md:3029-3031`). D4 says nothing of either.
+4. **Beta 1 brings the first outside families and a way into a household** (spec D18; K13's
+   admissions and setup, chunk 2w). Chunk 1 puts two new graph tables behind 2b: `admissions` in
+   migration (d), and `workout_moves` with a new pre-flight in migration (c)
+   (`beta1-g1-chunk-1-migrations.md:282-287, 474-492`). 2b, 3 and 3b go before (c) (`:180, 189`).
+   `OPS-3`, which Q7 makes a precondition of erasing an outside family, has no plan yet
+   (`roadmap.md:82`).
+
+**What does not change:** the core (D3) and its proofs, except one field in its report (R2b-5), D1 (the target is read from the environment
+by a hidden prompt), D2, D5, D6's withdrawal of tombstones, D7, and everything for PRs 3, 3b and 4.
+Below, "pre-flight (d)" is the core's check and "migration (d)" is chunk 1's letter.
+
+### R2b-0. Two PRs, both before migration (c)
+
+The panel's fixes put 2b over the 400-line target, so it ships as two PRs, in order, one session
+each:
+
+- **2b-i, the entry.** R2b-1 to R2b-5 and R2b-9: the shared gate and apply skeleton, `erase-household`,
+  its proofs and mutations. The runbook gains one line, "the script exists; the procedure below is
+  still the one to follow until 2b-ii", and nothing else changes for an operator.
+- **2b-ii, the procedure.** R2b-6 to R2b-8: the account re-check entry, and the runbook rewrite with
+  every edit it owes in the consent-withdrawal section, the inventory and the guide.
+
+_Alternative:_ one PR. It would be the largest erasure PR yet, reviewed once by the maintainer with
+code and procedure mixed; splitting puts the procedure change in a PR a reviewer can read alone.
+
+### R2b-1. The database gate: R0's URL checks, for every erasure
+
+`seededHouseholdErasureIssue` (`erasure-gates.ts:35`) becomes `erasureTargetIssue(url, observed,
+{ apply, productionOnly })`; R0's entry passes `productionOnly: true`. The shared checks are R0's,
+unchanged and in the same order: unset, unparseable, not `postgres:`, empty host, a socket path,
+loopback in any spelling, a host override, no database name, then on the writing connection a
+`current_database()` that differs from the URL's.
+
+The two arms that differ, as the `it.each` the unit test carries:
+
+| `apply` | `productionOnly` | URL names the preview | `observed` is the preview | Result                  |
+| ------- | ---------------- | --------------------- | ------------------------- | ----------------------- |
+| any     | true             | yes                   | —                         | refused (R0, unchanged) |
+| any     | true             | no                    | yes                       | refused (R0, unchanged) |
+| false   | false            | yes                   | — (not read)              | **runs** (2b's dry run) |
+| true    | false            | yes                   | —                         | refused                 |
+| true    | false            | no                    | yes                       | refused                 |
+
+- **A dry run never reads `current_database()`** (R0 passes `observed: null`, `registry.ts:1208`,
+  and 2b does the same). A dry run writes nothing; the connection check guards the one connection
+  that writes.
+- **Messages.** The two "runs against production only" texts (`erasure-gates.ts:47, 119`) become
+  "this erasure does not run against a local database"; R0's tests match `/local database/` and
+  `/preview database/`, which both keep.
+- **The preview's dry run.** It is allowed because a dry run writes nothing and shows its operator
+  only what that connection string already lets them read. It is **not** justified by the preview
+  holding only seed data: it does not (`runbooks.md:867-869, 909-912`). On the preview, the
+  `PERSONAL` block (R2b-5) prints counts only.
+- **A Neon branch of production cannot be told apart from production by name**
+  (`erasure-gates.ts:12-16`), so the gate cannot refuse one. It is not a supported target. The only
+  branch this procedure cuts is the restore branch, which never gets compute while the sitting is
+  open (`runbooks.md:1535-1536`). An apply is rehearsed by `db:verify` on PGlite, nowhere else.
+
+_Alternatives:_ D4 as written (unset, host override, and the preview under `--apply` only) is weaker
+than R0's on every row the security lens added on #708. R0's gate as is (production only) blocks
+#885's preview walk, which the maintainer double-checked as part of O-3.
+
+### R2b-2. One apply skeleton for both entries; `--apply` restates the total
+
+R0's apply body (`registry.ts:1227-1268`) moves into one helper in `registry.ts` that both entries
+call, in this order: `EXPECT_ERASED_ROWS` parsed **before** `BEGIN`, keeping its "needs
+`EXPECT_ERASED_ROWS`" refusal as at `registry.ts:1227-1233` (R0's bare-apply proof matches it) →
+`setLocalTimeouts` → `current_database()` and the gate → **the migration check**
+→ resolve → the entry's own refusals (2b: the seed gate) → the global catalog before → the core →
+the global catalog after → the total against `EXPECT_ERASED_ROWS`. Any refusal rolls back
+everything. So mutations `338` and `540` cover both entries.
+
+- **The total.** `EXPECT_ERASED_ROWS`, unchanged. Its caveat (`erasure-gates.ts:19-24`) is repeated
+  in the runbook with the half it leaves out: the number confirms a size, not which household; two
+  households of the same size pass each other's number. The target is bound by R2b-7's one-sitting
+  rule, not by the number.
+- **The migration check** (db-safety S2). The transaction reads `count(*)` and `max(created_at)`
+  from `drizzle.__drizzle_migrations` and compares them with the bundled
+  `migrations/meta/_journal.json` (entry count, last `when`), the runbook's own restore check
+  (`runbooks.md:1552-1555`). `--apply` refuses on a mismatch; a dry run prints it as a note. A
+  checkout older than the database would otherwise walk a graph without a newer table, and a
+  `SET NULL` edge (migration (c)'s `moved_by`) would null another household's column silently.
+  Both compared as numbers (`pg` returns `bigint` as a string). The count arm is stricter than
+  drizzle's own guard (`max(created_at)` against the last `when`), so 2b-i's PR body records one
+  read-only `SELECT count(*), max(created_at)` on production against the journal before it relies
+  on it. On a mismatch the runbook says: run from the commit of the last green `migrate.yml` run,
+  not from `main`. Mutation 758's proof plants both directions inside `rolledBack` (an extra later
+  ledger row; the last row removed).
+- **The global catalog.** Before and after the core: the global `movements` rows, and their
+  `movement_equipment` and `movement_muscles` rows. A decrease refuses (a concurrent seed can only
+  add). The compare is a pure function in `erasure-gates.ts` with a unit test. It is defence behind
+  P7 and mutations `318` and `319` (the 10a and 10b predicates widened to global rows), which prove
+  the predicates themselves; P3's `sharedRows` (`verify/erasure.ts:687-702`) gains the two join
+  tables' global id lists.
+- **The dry run** reads in one `REPEATABLE READ READ ONLY` transaction with `setLocalTimeouts`, so
+  its counts and its total are one snapshot and it cannot wait unbounded behind `migrate.yml`'s DDL.
+- **`--apply` prints the restore point**, `restore point: <at> LSN <walLsn>`, from the core's report
+  (`erase.ts:304-310`). It is not an identifier. The runbook says a branch at that LSN can be cut
+  only inside Neon's history window, and restoring from it is the whole-database operation of
+  `runbooks.md:1677-1685`.
+
+### R2b-3. No runner `kind`; the entry redacts its own output
+
+D4's `kind: 'erasure'`, its three runner strings, the `correct.ts` edit and `correctionTargetHost()`
+are **withdrawn**. R0 showed the entry can carry it: its own lines, the core's typed errors mapped to
+fixed-text `CorrectionRefusal`s, and `redactedFailure` (`redact.ts:63-69`) for anything else. The
+runner's header (`correct.ts:66-78`) prints the name, the database host and "APPLY — this writes".
+
+- **Not found:** a dry run returns a note and exits 0 (`summary.ts`); `--apply` throws a
+  `CorrectionRefusal`, so the runner exits 1 (`correct.ts:109`).
+- **One mapping.** R0's `catch` (`registry.ts:1269-1290`) moves into `erasureRefusal(err, subject)`
+  in `erasure-gates.ts` (`subject` is `'the seeded household'` or `'the household'`). It imports the
+  four error classes as values; `movement-gates.ts:2-7` is the precedent, and no connection opens.
+  `erasureLines` and `preflightNotes` move with it, so both entries print alike (R2b-9).
+- **A failure at `COMMIT`** has an unknown outcome, but `redactedFailure` says "nothing committed"
+  (`redact.ts:52-53`). 2b changes that text to "nothing committed, unless it failed at commit:
+  re-run the dry run", which is true of every caller, and the runbook (R2b-7) says what to do.
+- The unit test D4 asked for stays: a `DrizzleQueryError` with a UUID in its params, through
+  `erasureRefusal`, yields no UUID.
+
+### R2b-4. The target and the seed-id refusal
+
+- **The input** is parsed by `uuidSchema` (`packages/shared/src/id.ts:32`, `z.uuid().toLowerCase()`),
+  which lower-cases and rejects `{…}`, unhyphenated and padded forms. A bad value refuses with fixed
+  text that never echoes it.
+- **Two targets refuse:** `ERASE_ATHLETE_PUBLIC_ID` set beside `ERASE_HOUSEHOLD_PUBLIC_ID` (PR 3's
+  variable, D7), so a leftover athlete target never rides into a household erasure.
+- **The seed refusal reads stored ids:** the household's and its **live** profiles'. The parsed input
+  already equals the stored household id; the profiles' ids can come from nowhere else. The rule is
+  unchanged: the household or a live profile in `SEED_PUBLIC_IDS` refuses, a hidden one does not.
+- In production the refusal is now unreachable (item 2). It is kept because it costs one read and
+  the preview dry run meets the seeded household, which the seed re-creates there. Its text: _"a
+  seed household or a live seed profile is not erased here (runbook: 'A household or athlete with a
+  seed id'); nothing erased"_. Precondition 2 says the entry enforces it.
+
+### R2b-5. The sign-in accounts: two marks, printed in both modes
+
+The core's report lists every membership of H, live and hidden (`erase.ts:177-206`), as
+`{ clerkUserId, liveElsewhere }` (`:129`). **It gains `hidden`**: the select at `:181` reads
+`deleted_at`, the one core change in 2b. One Clerk id with a hidden and a live row in H prints once,
+as `live` (else `parseAccountList` would refuse the pasted list as a repeated id). The entry prints
+them under one heading, `PERSONAL — for the ledger only, never pasted`, one line per Clerk id with
+two marks, never another household's name or id:
+
+- `here: live | hidden`: R0's distinction (`registry.ts:1133-1146`), which the first text dropped. A
+  `hidden` account belongs to someone removed from H, who is not part of the request.
+- `elsewhere: yes | no`: a live membership in another household, as the core measures it.
+
+On the preview the block prints only its counts. The block is built by a pure
+`personalLines(members, { preview })` in `erasure-gates.ts`, whose unit test asserts that no `user_`
+id appears in the preview form. No other line prints an id. The apply prints the
+block again, as of its own transaction.
+
+### R2b-6. Before deleting any account, a re-check (2b-ii)
+
+The first text argued that the apply's marks are enough, because at G1 only the operator makes a
+membership. The panel showed they are not: an adult of H who holds an unused create admission meets
+setup's precondition (spec K13) the moment the apply removes their membership, and can make a new
+household between step 4 and step 6. `household-claim` and `create-household` also make memberships
+(`registry.ts:973, 1087`), and `INVITE-1`'s join admissions are next.
+
+So 2b-ii adds the re-read the core's docblock promises (`erase.ts:126-127`), as a second entry,
+**`erasure-account-recheck`**, `kind: 'report'`:
+
+- It reads `ERASE_RECHECK_CLERK_USER_IDS` by hidden prompt and parses it with `parseAccountList`
+  (`accounts.ts:31`). Those helpers were factored out "so `PRIV-3` 2b reuses them" (`:12`).
+- It marks each id with `liveMembershipsOf` (`accounts.ts:75`): a live member row, whatever the
+  household's own state. That is the wider set, which is the safe direction when the question is
+  "may this account be deleted".
+- It prints positions only: `account 2 of 3: a live membership: yes`. No id, no household.
+- **It fails closed on the wrong database.** As a report it would read whatever the runner connects
+  to, and an empty database answers `no` for every account, the answer that permits deletion. So it
+  resolves `correctionTargetUrl({ kind: 'erasure' })` and refuses through `erasureTargetIssue(…,
+{ apply: false, productionOnly: true })`, and each id must pass `accountIssue`'s shape check
+  (`accounts.ts:59`) before any read.
+- It runs twice: at the start of 5b, which acts only on the accounts it may delete, and again
+  immediately before the Clerk dashboard. Each time with the ids pasted from the ledger, not
+  typed, and the runner's `target:` equal to the host recorded at step 3.
+
+The rule for step 6 becomes: delete an account only if the re-check says `no`, **and** the apply
+marked it `here: live`. A `here: hidden` account with no membership elsewhere is a decision taken at
+the re-confirmation and recorded in the ledger, never an automatic deletion and never swept by 5b. A
+`yes` is recorded as kept.
+
+### R2b-7. The runbook rewrite (2b-ii)
+
+**What is deleted is the executable SQL only**: steps 2–5's `SELECT … WHERE public_id`, the count
+CTE, the `BEGIN … DELETE … COMMIT` and step 5's re-counts. **What stays, as reference prose:** the
+step table (the delete order and each table's predicate, now pointing at `HOUSEHOLD_GRAPH`), and a
+table of the pre-flight letters, each with its meaning, a read-only query that **locates** its rows
+and its remedy. Today only (e)–(h) have whole `SELECT`s (`runbooks.md:1824-1871`); (a) and (b) are
+prose and (c) and (d) fragments (`:1796-1820`), so 2b-ii writes each missing one in full from
+`preflight.ts`'s shapes (`:65-118`, with H substituted), each citing the shape it copies. The entry
+prints a letter and a count; finding the rows is a hand read, and every remedy except (d)'s repoint
+(3S15) goes through a guarded correction (AGENTS.md → "Start here"), never a hand write.
+
+- **The (d) repoint** stays the runbook's procedure, written as a `BEGIN … ROLLBACK` rehearsal and
+  then its committed run, in its own transaction before the entry's apply. The core re-reads (d)
+  under its locks (`preflight.ts:151`).
+- **The runbook's hand pre-flight (i)** (`runbooks.md:1872-1881`) is not in the core
+  (`preflight.ts:40`); (b) covers its cross-household arm at household grain. It leaves the
+  procedure, and the letters table marks it retired with that reason. ⚠️ Migration (c) plans a new
+  check under the letter `i` (`beta1-g1-chunk-1-migrations.md:478-480`), while four code comments
+  cite "runbook pre-flight (i)" in the old sense (`day-plan.ts:479`, `program-rows.ts:91`,
+  `export-month.ts:121`, `amend-row.ts:49`). The letter for (c)'s check is the migrations lane's
+  decision; this plan asks the board for it rather than editing chunk 1.
+
+**Each step, after 2b-ii:**
+
+| Step | After 2b-ii                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P2   | The entry refuses it (R2b-4); the section says why                                                                                                                                                                                                                                                                                                                                                                                                    |
+| 0b   | The dry run's `PERSONAL` block, both marks, into the ledger: the recovery list if the sitting is interrupted                                                                                                                                                                                                                                                                                                                                          |
+| 1    | Unchanged: the export, and the full copy delivered or declined, before step 4                                                                                                                                                                                                                                                                                                                                                                         |
+| 2    | **One sitting, one shell:** `read -rs` the id and the direct string once; they are passed inline, never `export`ed, and stay set until step 5 ends                                                                                                                                                                                                                                                                                                    |
+| 3    | The dry run. Record the runner's `target:` host. Any non-zero pre-flight stops: locate with the letters table, remedy, dry run again                                                                                                                                                                                                                                                                                                                  |
+| 4    | `EXPECT_ERASED_ROWS=<total> … --apply`. The runner's `target:` must equal step 3's. **The proof is its `✓ erased … N row(s)` line, with N equal to the variable.** Its `PERSONAL` block replaces 0b's in the ledger                                                                                                                                                                                                                                   |
+| 4b   | **If it failed without a refusal** (a dropped connection, a timeout): re-run the dry run in the same shell. NOT FOUND means it committed: take step 6's list from 0b, and the re-check decides (0b's `here:` marks are the pause's; a member removed since is the operator's own act, recorded then). Found: start again at step 3. A failure that repeats is a bug: fix it forward in a PR, move the date and tell the family. Never a hand `DELETE` |
+| 5    | A cross-check, not the proof: the dry run again, same shell, same `target:`, prints NOT FOUND; the global catalog note equals step 3's. Then `unset` both values                                                                                                                                                                                                                                                                                      |
+| 5b   | Run the re-check first (R2b-6); then only for the accounts step 6 may delete: the apply marked them `here: live` and the re-check says `no`                                                                                                                                                                                                                                                                                                           |
+| 6    | The re-check entry (ids pasted from the ledger; `target:` equal to step 3's), then delete only what R2b-6 allows; record a kept account as kept                                                                                                                                                                                                                                                                                                       |
+| 7    | Unchanged; for a consent withdrawal, that section's steps 6–8 replace it                                                                                                                                                                                                                                                                                                                                                                              |
+
+**Also edited in 2b-ii:** the consent-withdrawal section's step 4 (the steps it runs), step 7's
+read-back ("the Clerk users gone, except an account kept by step 6's rule") and its store-table row
+for Clerk accounts (`runbooks.md:2946-2949, 2964, 2999`), and its last "What is proven" bullet; the
+deletion ledger's fields (`grain`, the restore point, both marks, the re-check's date;
+`runbooks.md:2166-2177`) and inventory §8 to match; D4's preview-recreated ledger line is dropped,
+since a preview erasure is never applied.
+
+**The walk.** The consent-withdrawal section's bullet becomes: the dry run was walked on a non-seed
+preview household with the entry, and `--apply` was rehearsed on PGlite by `db:verify` only. **The
+maintainer runs it**, since it needs the preview's direct string; an agent session never runs an
+erasure entry against a remote database. The PR body records only the `would erase … row(s)` lines
+and the total. README rule 9 (`corrections/README.md:62-64`) is extended from bodyweight to the
+`PERSONAL` block and the `target:` line, in 2b-i, with the entry whose output it governs.
+
+### R2b-8. The dry run points at the runbook; it restates nothing (2b-ii)
+
+The entry prints the household section's heading and step labels from a constant in
+`erasure-gates.ts`. Its unit test asserts each heading exists in `docs/runbooks.md` **and** each
+cited step label (`**4b.**`, `**5b.**`, …) occurs under that heading, so a renumber turns it red.
+
+- before `--apply`: Precondition 1 and its `OPS-3` rule for an outside family; step 1, the export
+  and full copy; merges to `main` frozen; a restore branch cut, no compute, and the Neon console
+  showing no branch with compute;
+- after: steps 5, 5b and 6; then step 7, **or**, for a consent withdrawal, that section's steps 6–8
+  in its place.
+
+Until 2b-ii, 2b-i prints one pointer line to the section.
+
+### R2b-9. The new tables need nothing from 2b
+
+`erasureLines` and `preflightNotes` iterate the core's report (`registry.ts:1149-1169`), so
+`admissions` (migration (d)) and `workout_moves` with its pre-flight (migration (c)) appear in the
+output when they join the graph, with no 2b edit. R2b-2's migration check is what keeps the operator's
+checkout and the database on one graph.
+
+### PR 2b-i's files (supersedes the table in § PR 2b)
+
+About 300 lines of code and tests, and one runbook line.
+
+| Path                                                            | Change     | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| --------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/db/scripts/corrections/erasure-gates.ts` + `.test.ts` | EDIT       | `erasureTargetIssue` and its truth table (R2b-1); `erasureRefusal`, `erasureLines`, `preflightNotes` (R2b-3); the seed gate, the input parse and the two-targets refusal (R2b-4); the catalog compare and the journal compare (R2b-2); the header (`:8-16`)                                                                                                                                                                                                                                                                                 |
+| `packages/db/scripts/corrections/registry.ts`                   | EDIT       | The shared apply skeleton and the read-only dry run (R2b-2); `erase-household`; R0's entry on the shared pieces                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `packages/db/scripts/corrections/redact.ts` + `.test.ts`        | EDIT       | The "unless it failed at commit" text (R2b-3)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `packages/db/src/erasure/erase.ts`                              | EDIT       | `hidden` on the report's members (R2b-5); docblocks: `:44` and `:126-127` name the re-check (R2b-6), `:47` says four typed errors                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `packages/db/scripts/verify/erasure.ts`                         | EDIT       | After `verifyOneShotErasure` (`:118`): the entry on PGlite through `withEnv`: dry run, apply, NOT FOUND in each mode, the type-back refusal, a preview URL (dry run runs and its `PERSONAL` block prints counts only, no `user_` id; apply refuses with the preview message), the seed refusal on a non-seed household holding a live seed profile, both `PERSONAL` marks, the restore-point line, the journal refusal, the catalog-shrink trigger (mutation 759); `sharedRows` gains the two join tables. P5b is mutation `541`'s, already |
+| `packages/db/scripts/mutations/755`–`759`                       | NEW        | 755 the named-preview arm dropped under `--apply`; 756 the apply's `here` mark dropped; 757 the seed gate drops the live profiles' ids; 758 the journal check removed; 759 the catalog compare skipped, reddened by a proof that plants an `AFTER DELETE` trigger on `households` inside `rolledBack`, deleting one global `movement_muscles` row, and requires the apply to refuse and roll back                                                                                                                                           |
+| `packages/db/scripts/mutations/336`–`339`, `540`                | REGENERATE | Their lines move with R2b-1 to R2b-3; each `.expect` stays R0's                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `packages/db/scripts/corrections/README.md`                     | EDIT       | Rule 8's "needs a `--household` flag" (`:56`) re-worded to the environment (D1; the claim's Amendment shipped with RC, `:106-109`); rule 9 extended (R2b-7); the Applied value `standing — never dated` and its row (D5)                                                                                                                                                                                                                                                                                                                    |
+| `docs/runbooks.md`, `docs/features/erasure.md`                  | EDIT       | One line each: the entry exists, the hand procedure stands until 2b-ii; the guide's map and its "🚧 Nothing calls the core yet" line                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `docs/plan.md`, `docs/milestones/beta-1.md`                     | EDIT       | The `PRIV-3` row's "needs a `--household` flag" paragraph re-worded, as Q1 promised                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+
+### PR 2b-ii's files
+
+About 120 lines of code and tests, plus the runbook rewrite.
+
+| Path                                                            | Change | What                                                                                                                                                                                                                     |
+| --------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/db/scripts/corrections/registry.ts`                   | EDIT   | `erasure-account-recheck` (R2b-6)                                                                                                                                                                                        |
+| `packages/db/scripts/corrections/erasure-gates.ts` + `.test.ts` | EDIT   | The runbook pointers and their test (R2b-8)                                                                                                                                                                              |
+| `packages/db/scripts/verify/erasure.ts`                         | EDIT   | The re-check: live elsewhere, hidden elsewhere, a live member of a hidden household (`yes`), none; positions only; a local or preview target refuses instead of printing `no`, which is its one mutation, from the board |
+| `docs/runbooks.md`                                              | EDIT   | R2b-7 in full                                                                                                                                                                                                            |
+| `docs/privacy/data-inventory.md`                                | EDIT   | §8's ledger fields; the step citations re-pointed where the reference table moved them; the stale sentence at `:553-554` once #889 is on `main`                                                                          |
+| `docs/features/erasure.md`, `docs/architecture.md`              | EDIT   | Citations of the hand SQL re-pointed (`erasure.md:44, 59`, `architecture.md:654, 1027`)                                                                                                                                  |
+
+Not edited by either: `correct.ts`, `target-url.ts`, `packages/shared`. **`verify/erasure.ts` waits for
+`contract-runner`'s chunk 0 PR 6** (which edits `packages/db/scripts/verify/**`), or merges `main`
+in after it (board, 2026-12-03). The mutation numbers are the erasure lane's block, `755`–`759`;
+2b-ii's one more is asked of the board.
+
+**Proofs this changes from § Test plan:** P5b is mutation `541`'s; the seed case, the output case and
+the Clerk-id variant run through the entry; "Output (PR 2b, unit)" is `erasureRefusal`'s test. P3–P5
+are unchanged, and P3's `sharedRows` grows by two tables.
+
+**Superseded elsewhere in this file by this section:** D1's "the runner changes only for output",
+D6's "`SEC-6` re-keys it first" (the seed household is gone; R2b-4), the Acceptance bullet for PR 2b
+("the checklist" is R2b-8's pointers), and the Test plan's P5b and Output rows.
+
+_Roadmap alignment (2026-12-03): advances `PRIV-3` 2b, which Beta 1 chunk 1's migration (c) waits on;
+consumes R0's gates (`CAT-3`) and O-3's runbook (`BETA1-G1`); leaves `OPS-3` (no plan) as the
+precondition Q7 already makes it; `INVITE-1`'s join admissions are a reason R2b-6's re-check exists;
+checked against `ID-1`'s six keep-open items (round 3) and against the private roadmap: nothing to
+add here._
 
 ## Goal
 
@@ -366,6 +697,8 @@ from node-postgres as a string, and `'0'` would pass on PGlite but refuse on pro
 
 ### D4. What `erase-household` (PR 2b) enforces and prints
 
+> ⚠️ **Refreshed 2026-12-03:** § "Refresh · PR 2b" supersedes this section's database gate, runner strings and printed checklist, and sharpens its seed-id and Clerk-id rows.
+
 The entry sits in `registry.ts` with the others (`CORRECTIONS`, `:818`); its `run` calls
 `src/erasure/`. The pure gates live in `scripts/corrections/erasure-gates.ts` with a colocated test.
 
@@ -465,6 +798,8 @@ athlete erasure by hand: 4b cannot follow a script that has already committed.
 
 ### D8. The fresh start's one-shot erasure (CAT-3 R0)
 
+> ⚠️ **Refreshed 2026-12-03:** § "Refresh · PR 2b" supersedes "2b keeps `kind: 'erasure'` as planned here": 2b adds no `kind` either (R2b-3).
+
 The seeded household is erased once, at the fresh start, by a dated entry with **no target**,
 `erase-seeded-household-<date>`, through 2a's core. It refuses outside production and once the
 household is gone, and its gate is pure and unit-tested. `erase-household`'s seed-id refusal (D4) and its
@@ -525,6 +860,8 @@ arms, and each `.expect` is confirmed by running `pnpm db:mutations` before it i
 | `mutations/NN-lock-mode-weakens.*`                  | NEW    | `FOR UPDATE` → `FOR NO KEY UPDATE`: the source pin red                                                                                                                                         |
 
 ### PR 2b: `db/priv-3-2b-erase-household` (about 230 lines of code, plus the runbook rewrite)
+
+> ⚠️ **Refreshed 2026-12-03:** § "Refresh · PR 2b" supersedes this table ("PR 2b-i's files" and "PR 2b-ii's files").
 
 | Path                                                                                  | Change | What and why                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -742,6 +1079,71 @@ with its own mutation and a tech-debt entry to collapse them. **Open until PR 3,
 step 5's sibling proof calls the core (2R5); it stays in `verify/schema.ts` either way.
 
 ## Review-response log (adversarial panel)
+
+### Round 3 (2026-12-03, the PR 2b refresh)
+
+> Lenses: privacy and correctness on **Fable** (erasure lenses, board 2026-12-01), DB-safety on
+> Opus. The board named these three for the refresh; the four standing lenses reviewed the plan in
+> round 2, and this round changes only 2b.
+> Panel cost: privacy 205.2k · 8m43s; correctness 235.1k · 10m50s; DB-safety 151.1k · 6m00s.
+> Re-review: privacy 22.4k · 1m18s; correctness 30.8k · 2m15s; DB-safety 24.1k · 1m12s.
+
+Every finding was checked against the tree before its verdict. **Three BLOCKING, all accepted.** Ids:
+3B / 3S / 3N; lens letters P (privacy), C (correctness), D (DB-safety).
+
+| #    | Lens(es) | Critique                                                                                                                                                                       | Verdict              | Resolution                                                                                                                                                                            |
+| ---- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3B1  | P, C     | 🔴 "The apply's marks suffice" fails under K13: an adult of H with an unused create admission can make a household between step 4 and step 6, and step 6 deletes their account | **accepted**         | R2b-6: the `erasure-account-recheck` entry, built on `accounts.ts`'s helpers, runs immediately before the dashboard; `erase.ts`'s docblocks name it                                   |
+| 3B2  | C, P     | Step 6 told to delete from two lists; 0b and 6 "kept as they are" while R2b-5 changed them; the withdrawal section still says delete every 0b id                               | **accepted**         | R2b-7's step table rewrites 0b, 4, 5b, 6; the withdrawal section's step 4, step 7 and store row are in 2b-ii's list                                                                   |
+| 3B3  | D        | Deleting the hand SQL deletes the only way to locate a non-zero pre-flight's rows, while the remedies stay hand steps                                                          | **accepted**         | R2b-7 deletes only the executable SQL; the step table and a letters table (meaning, locate query, remedy) stay as reference                                                           |
+| 3S1  | D, P, C  | Step 5's NOT FOUND passes on a mistyped id, the preview or a branch; `unset` at step 4 forces a re-typed id                                                                    | **accepted**         | One sitting, one shell; `unset` after step 5; `target:` must match; the apply's `✓ erased` line is the proof, step 5 a cross-check                                                    |
+| 3S2  | D        | A checkout older than the database walks a graph without migration (c)'s table and nulls `moved_by` silently; the merge freeze is only a printed line                          | **accepted**         | R2b-2's migration check against `_journal.json`; mutation 758                                                                                                                         |
+| 3S3  | D, P     | "An apply can be rehearsed on a Neon branch" contradicts the restore-branch rule and makes a wrong-target apply plausible                                                      | **accepted**         | R2b-1: not a supported target; the only branch is the restore branch, never given compute; apply rehearsal is PGlite only                                                             |
+| 3S4  | D        | "The printed LSN" has no source: nothing prints it                                                                                                                             | **accepted**         | `--apply` prints the restore point line; proved in `verify/erasure.ts`                                                                                                                |
+| 3S5  | D        | No path for a failed or ambiguous apply; `redactedFailure` says "nothing committed" even at `COMMIT`                                                                           | **accepted**         | Step 4b; `redact.ts`'s text made true for every caller                                                                                                                                |
+| 3S6  | P        | The `PERSONAL` block drops R0's live/hidden distinction, so a removed member's account reads like a current one                                                                | **accepted**         | R2b-5's `here:` mark; R2b-6's rule; mutation 756                                                                                                                                      |
+| 3S7  | P        | The pointer lines send a withdrawal to step 7's close-out, cite steps 5–8, omit step 1, and the test cannot catch a renumber                                                   | **accepted**         | R2b-8: the branch, step 1, and a test on each step label under its heading                                                                                                            |
+| 3S8  | P, C     | The new file list drops the inventory sweep and the ledger table; many files cite the deleted step table                                                                       | **accepted**         | Keeping the step table (3B3) keeps most citations true; 2b-ii's list re-points the rest and edits the ledger and §8                                                                   |
+| 3S9  | P        | The preview's justification ("seed data only") is false; `PERSONAL` would print dev-instance ids; "counts only" in a PR body rests on care                                     | **accepted**         | R2b-1's reason re-stated; the block prints counts on the preview; rule 9 extended; the maintainer runs the walk; no agent session runs an erasure against a remote database           |
+| 3S10 | C        | Mutations 336, 337, 339 stop applying once their lines move                                                                                                                    | **accepted**         | REGENERATE row (with 338 and 540, which move with the shared skeleton); `.expect`s unchanged                                                                                          |
+| 3S11 | C        | 755–758 cannot redden as listed: the preview arm falls to the observed check, 756 duplicates 541, 757 is equivalent on the household arm, 758 is caught by the compare         | **accepted**         | Re-defined: 755 asserts the preview message; 541 cited for P5b; 757 on a live seed profile in a non-seed household; the shared skeleton lets 338/540 cover 2b's compare and not-found |
+| 3S12 | C        | Reading stored ids is not needed for spelling once `uuidSchema` lower-cases and rejects other forms                                                                            | **accepted**         | R2b-4 re-worded: parse, fixed-text refusal, stored ids for the profiles                                                                                                               |
+| 3S13 | C        | The gate's behaviour is unspecified on the arms that differ; "production only" messages become untrue                                                                          | **accepted**         | R2b-1's truth table; the messages re-worded keeping R0's matched substrings; the dry run's `observed: null` stated as deliberate                                                      |
+| 3S14 | D, C     | The hand pre-flight (i) leaves with the SQL, and migration (c) re-uses the letter while code comments cite the old one                                                         | **accepted, partly** | R2b-7 retires it with the reason. The new letter is the migrations lane's: asked of the board, chunk 1's plan not edited here                                                         |
+| 3S15 | D        | Run the (d) repoint as a guarded correction                                                                                                                                    | **rejected**         | Its shape depends on another household's rows, unknown until located; the runbook writes a `BEGIN … ROLLBACK` rehearsal, the lens's own alternative                                   |
+| 3S16 | P        | Compare the `target:` host with production's in the Neon console at step 4                                                                                                     | **rejected**         | Step 4 must match step 3's host, and no other copy has compute in the sitting (3S3); a console read adds a step that proves the same thing                                            |
+| 3N1  | D, C     | The global catalog "printed, not gated" rests on a wrong reason; a compare is unit-testable                                                                                    | **accepted**         | R2b-2's before/after compare refuses a decrease; 318/319 cited; `sharedRows` grows; mutation 759                                                                                      |
+| 3N2  | D        | Timeouts and transaction shape left implicit; the dry run reads with no timeout and no snapshot                                                                                | **accepted**         | R2b-2's order; the dry run in one `REPEATABLE READ READ ONLY` transaction                                                                                                             |
+| 3N3  | all      | Citation drift; "(d)" means two things; "two-targets gate" undefined; Round 3 missing; D1/D6/Acceptance/Test plan contradictions unflagged; 2b over 400 lines once fixed       | **accepted**         | Fixed; letters disambiguated; R2b-4 defines it; this round; the "Superseded elsewhere" paragraph; R2b-0's split                                                                       |
+
+**Re-review (one light pass per lens on the revised text).** All three: **no remaining blocker.**
+New items from the rewrite, all accepted and in the text:
+
+| #   | Lens(es) | Critique                                                                                                                    | Resolution                                                                                                                          |
+| --- | -------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| 3R1 | P, C     | The account re-check, as a plain report, reads any database, and a wrong one answers `no`, the answer that permits deletion | R2b-6: the erasure gate, production only; `accountIssue`'s shape check; ids pasted from the ledger; `target:` matches; its mutation |
+| 3R2 | C        | The `here:` mark has no source: the core's report carries no `hidden`                                                       | R2b-5: the core's `members` gains `hidden` (one select); live wins for an id with both                                              |
+| 3R3 | C        | Mutation 759 has no proof that can redden                                                                                   | The `AFTER DELETE` trigger proof inside `rolledBack`                                                                                |
+| 3R4 | C        | 5b's account set depends on the re-check that runs after it                                                                 | The re-check runs at the start of 5b and again before the dashboard                                                                 |
+| 3R5 | P, C     | "Counts only on the preview" has no proof                                                                                   | `personalLines` unit test; the preview dry-run case in `verify/erasure.ts`                                                          |
+| 3R6 | D        | Locate queries for (a)–(d) do not exist; "never a hand write" contradicts 3S15                                              | 2b-ii writes them in full from `preflight.ts`'s shapes; the wording names (d)'s exception                                           |
+| 3R7 | D, C     | The journal count is stricter than drizzle's guard and unread on production; where the total parse sits                     | A production read in 2b-i's PR body; mismatch guidance; both directions in 758's proof; the parse stays before `BEGIN`              |
+| 3R8 | P        | Rule 9's extension lands a PR after the output it governs; a branch with compute is unchecked                               | Rule 9 in 2b-i; the "no branch with compute" pointer                                                                                |
+
+**Found outside the diff, recorded, not fixed here:** the corrections README lists the three
+fresh-start entries as `pending` (`README.md:95-97`) though they ran on 2026-11-26; their dates are
+the maintainer's to give, and 2b-i asks.
+
+**`ID-1`'s six keep-open items** (`plan.md:1521-1558`):
+
+| #   | Item                                                          | This refresh                                                                                                                                                         |
+| --- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | The principal is a login, never a profile                     | Not touched: operator scripts, no session, no column                                                                                                                 |
+| 2   | Every access decision goes through `getHouseholdScope()`      | Not touched: the scope is minted by `householdScopeByPublicId` → `householdScopeForScript` (`registry.ts:1105-1115`)                                                 |
+| 3   | "Two memberships throws" is Beta 0's invariant, not the model | **Answered:** both marks and the re-check assume an account may hold memberships in several households, live or hidden, and step 6 keeps any account that does (3B1) |
+| 4   | Nothing pins an athlete to a household                        | Answered: the seed gate reads the household's live profiles through the scope; no key or ledger field; migration (c)'s new pre-flight prints by letter (R2b-9)       |
+| 5   | No age-based permission logic                                 | Not touched: 2b encodes no requester rule; the withdrawal's "an owner" is a role                                                                                     |
+| 6   | Household roles stay a shared const plus a CHECK              | Not touched                                                                                                                                                          |
 
 ### Round 2 (2026-11-17, the refresh)
 
