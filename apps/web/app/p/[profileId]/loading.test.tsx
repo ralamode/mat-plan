@@ -206,6 +206,9 @@ describe('the Today row, from the URL', () => {
     render(<Loading />);
     expect(headerStack().childElementCount).toBe(WITH_PLACEHOLDER + 1);
     expect(lastIsTodayRow()).toBe(true);
+    // Once in the whole fallback, not also among the sections below the header.
+    const main = headerStack().closest('main')!;
+    expect(main.querySelectorAll('.justify-end > .h-11')).toHaveLength(1);
   });
 
   it.each([

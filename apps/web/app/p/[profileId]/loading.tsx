@@ -40,7 +40,7 @@ export default function Loading() {
         to stop reserving. Since FAM-1 12c the real header is the back link (44) + `h1` (36) + the
         athlete switcher's row below `lg` (drawn from memory, else a 44 guess) + `DayNav`'s arrow
         row and day strip (44 + 44), and its Today row (44) on a URL that names a day
-        (`day-nav-skeleton.tsx`); the export link moved to the foot. The `h-16` bar after the
+        (`DayNavTodayRowSkeleton`, beside the switcher's); the export link moved to the foot. The `h-16` bar after the
         header is a guess at a notice or the program line (FAM-1 step 15 is done, so most
         athletes are on a program and show no notice): it sits below `DayNav`, so being wrong moves
         nothing under a finger. Then the sections. A frame that reserves the wrong shape buys
@@ -58,7 +58,6 @@ export default function Loading() {
       <div className="flex flex-col gap-3">
         <Skeleton className="h-11 w-full" />
         <Skeleton className="h-11 w-full" />
-        <DayNavTodayRowSkeleton />
       </div>
     </AppShell>
   );
