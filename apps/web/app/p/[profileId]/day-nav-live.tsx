@@ -170,7 +170,13 @@ export function DayNavLive({
       // Today's cell is named "…, today": with Next's route alert, the line would be a third
       // utterance on every Today tap on an iPhone (#855's review refused that count). A bound arrow
       // still says it (rare; accepted 2026-11-26).
-      if (press.quiet && target && document.activeElement === target) return;
+      if (press.quiet && target && document.activeElement === target) {
+        // …and a line still held from an earlier turn ("Yesterday · …") goes too, so the region is
+        // never a stale copy of the date line (DAY_ANNOUNCE_CLEAR_MS's rule).
+        if (clearTimer.current) clearTimeout(clearTimer.current);
+        setSaid((s) => (s.text === '' ? s : { text: '', key: s.key }));
+        return;
+      }
     }
 
     // A newer turn runs this effect's cleanup first, so a superseded day is never said.

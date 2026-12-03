@@ -248,6 +248,14 @@ describe('the Today link (L14)', () => {
     const { rerender } = render(nav(YESTERDAY));
     expect(todayLink()?.textContent).toBe(DAY_TODAY_COPY.text);
     expect(todayLink()?.getAttribute('href')).toBe(athletePath(PROFILE));
+    // Its own row AFTER the strip: Tab order ‹, ›, the days, Today; never between arrows and strip.
+    const strip = screen.getByRole('list');
+    expect(
+      strip.compareDocumentPosition(todayLink()!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(strip.contains(todayLink()!)).toBe(false);
+    // The visible word is in the name (WCAG 2.5.3), pinned on the copy itself.
+    expect(DAY_TODAY_COPY.label(TODAY).toLowerCase()).toContain(DAY_TODAY_COPY.text.toLowerCase());
     rerender(nav(addDays(TODAY, 2))); // a look-ahead day
     expect(todayLink()).not.toBeNull();
     rerender(nav(TODAY));
@@ -266,15 +274,34 @@ describe('the Today link (L14)', () => {
     expect(region().textContent).toBe('');
   });
 
+  it('a Today press drops a day still held in the region, so it never says the wrong day', () => {
+    // Kills: the quiet path returning before the held sentence is cleared. ‹ says "Yesterday · …"
+    // and holds it for DAY_ANNOUNCE_CLEAR_MS; Today pressed inside that window must not leave it
+    // beside a page that shows today.
+    const { rerender } = render(nav(addDays(TODAY, -2)));
+    rerender(nav(YESTERDAY));
+    advance(DAY_ANNOUNCE_DELAY_MS);
+    expect(region().textContent).toBe(dayTitle(YESTERDAY, TODAY));
+    todayLink()!.focus();
+    fireEvent.click(todayLink()!);
+    rerender(nav(TODAY));
+    expect(document.activeElement).toBe(todayCell());
+    expect(region().textContent).toBe('');
+  });
+
   it("finds today's cell inside the day nav, not another nav's current item", () => {
     // Kills: a document-wide query. The rail and the athlete switcher come first in the document
     // (`aria-current="page"`), and the movement picker marks its current option `true`.
     const page = (day: string) => (
       <>
         <nav aria-label="Athletes">
-          <a href="#athlete" aria-current="true">
-            Athlete
-          </a>
+          <ul>
+            <li>
+              <a href="#athlete" aria-current="true">
+                Athlete
+              </a>
+            </li>
+          </ul>
         </nav>
         {nav(day)}
       </>

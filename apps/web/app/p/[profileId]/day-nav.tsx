@@ -208,6 +208,11 @@ export function DayNav({
   );
 }
 
+/** The day nav's control box: the arrows and the Today link share it, so they read as one set. */
+const NAV_BOX_CLASS = 'flex min-h-11 min-w-11 items-center justify-center rounded-md border';
+/** A live link in that box (the arrows, Today). */
+const NAV_LINK_CLASS = `${TICK_FOCUS_CLASS} hover:bg-accent border-input ${NAV_BOX_CLASS}`;
+
 /**
  * One chevron.
  *
@@ -224,11 +229,6 @@ export function DayNav({
  * Dimmed with a **muted foreground token**, never `opacity-40` — a 40%-opacity glyph is a live
  * `color-contrast` failure, and that is a rule the gate does catch.
  */
-/** The day nav's control box: the arrows and the Today link share it, so they read as one set. */
-const NAV_BOX_CLASS = 'flex min-h-11 min-w-11 items-center justify-center rounded-md border';
-/** A live link in that box (the arrows, Today). */
-const NAV_LINK_CLASS = `${TICK_FOCUS_CLASS} hover:bg-accent border-input ${NAV_BOX_CLASS}`;
-
 function DayArrow({
   to,
   label,
