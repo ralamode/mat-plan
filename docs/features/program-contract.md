@@ -37,6 +37,11 @@ owns:
   # key proofs read (invariant 38).
   - packages/shared/src/test-support/contract-schemas.ts
   - packages/shared/src/test-support/deep-keys.ts
+  # Beta 1 chunk 0, PR 6: the one PGlite bootstrap `db:verify` and the case table share, and the
+  # case table's database (the test seed, plus a membership per login).
+  - packages/db/scripts/verify/pglite.ts
+  - packages/db/scripts/verify/test-database.ts
+  - packages/db/scripts/verify/test-database.test.ts
 ---
 
 # The program contract
