@@ -14,7 +14,7 @@ import {
   saveWorkoutSchema,
   weekDraftSchema,
 } from './program-shapes';
-import { addExtraSchema } from './writes';
+import { addExtraSchema, setupHouseholdSchema } from './writes';
 
 /**
  * Every text a person types into the program builder, with a control character inside it.
@@ -94,6 +94,10 @@ const typed: Array<[string, (text: string) => boolean]> = [
         label: t,
       }).success,
   ],
+  [
+    'a household name, on setup',
+    (t) => setupHouseholdSchema.safeParse({ clientId: anyId, name: t }).success,
+  ],
 ];
 
 describe('the write schemas refuse a control character in every typed text', () => {
@@ -120,6 +124,7 @@ const HELD = new Set([
   'copyDraftSchema',
   // What the editor LOADS: its texts are `saveWorkoutSchema`'s, which the table holds.
   'workoutDraftSchema',
+  'setupHouseholdSchema',
 ]);
 const takesText = (schema: z.ZodType) =>
   schemaNodesWhere(z.toJSONSchema(schema, { io: 'input' }), isFreeText).length > 0;

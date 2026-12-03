@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { keyBySelf } from '../enums';
 import type { TrackingType } from '../movements';
+import type { SetupPublicRefusal } from '../setup-shapes';
 import type { Unit } from '../units';
 import type { RowAmend, RowRefusal, RowResult, RowRetick, RowUntick, RowWrite } from './day-shapes';
 import type {
@@ -105,8 +106,9 @@ export type ProgramResult<T extends object = object> =
  *   before anything is read or written, so nothing happened and the same `clientId` may be sent
  *   again.
  *
- * Both words are members of `PROGRAM_REFUSALS` and of `ROW_REFUSALS` (the `satisfies` below is that
- * check), so one refusal value is a valid `ProgramResult` and a valid `RowResult`.
+ * Both words are members of `PROGRAM_REFUSALS`, of `ROW_REFUSALS` and of `SETUP_PUBLIC_REFUSALS`
+ * (the `satisfies` below is that check), so one refusal value is a valid `ProgramResult`, a valid
+ * `RowResult` and a valid `SetupResult`.
  *
  * An input the schema refuses is the action's own answer, after these: `invalid` for a program
  * write, `bad_value` for a row write.
@@ -114,9 +116,9 @@ export type ProgramResult<T extends object = object> =
 export const TRANSPORT_REFUSALS = {
   noSession: 'not_found',
   rateLimited: 'retry',
-} as const satisfies Record<string, ProgramRefusal & RowRefusal>;
+} as const satisfies Record<string, ProgramRefusal & RowRefusal & SetupPublicRefusal>;
 
-/** A transport's refusal: assignable to every `ProgramResult` and to `RowResult`. */
+/** A transport's refusal: assignable to every `ProgramResult`, to `RowResult` and to `SetupResult`. */
 export type TransportRefusal = {
   ok: false;
   reason: (typeof TRANSPORT_REFUSALS)[keyof typeof TRANSPORT_REFUSALS];

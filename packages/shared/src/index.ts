@@ -37,6 +37,10 @@ export * from './id';
 export * from './text';
 export * from './profiles';
 export * from './bodyweight';
+// Beta 1 chunk 0 PR 3: the soft notes' two graces (K8) and household setup's words (K13). Setup's
+// schemas are the `/program/writes` subpath; their types come through `./program`.
+export * from './soft-notes';
+export * from './setup-shapes';
 export * from './practice-shapes';
 export * from './clear-day-shapes';
 export * from './strength';

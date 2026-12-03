@@ -403,6 +403,24 @@ this block is the note against spec P2 and K12, which list no word for the first
 | PR 8, `decideMove`'s order: "3. Then the refusals, in P2's order: `started`, …" | A move past `MOVE_AHEAD_DAYS` answers `invalid`, checked with the input, before steps 1 to 3: transport, then `invalid`, then `started` … `limit_reached`. RG47 gains `invalid` with `started`                                                                |
 | Spec K9, "`{ …, sets?, amount? }`" (what `amount` means)                        | Per type, in `dayExtraSchema`'s docblock: whole reps for `reps` and `weight_reps` (the load is G1b's `weight`), seconds for `time_sets`, a distance; `duration` (seconds) and `count` (a whole count) as one value with `sets: 1`; `unit` is the amount's own |
 
+## Amendment (2026-12-03): PR 3 as built
+
+_Contract owner, in PR 3 (0a-iii). Roadmap alignment (2026-12-03): advances `BETA1-G1` chunk 0;
+keeps `INVITE-1`, G2's in-app invites and `ID-1` keep-open item 3 open (`joined` is reserved, and
+setup's input names no household); ADR 0010 §2 checked: `joined` is an additive optional field.
+Checked against the private roadmap; nothing to add here._
+
+| Superseded or silent passage                                                      | Now                                                                                                                                                                                                                                                                                                                                                                           |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P8: "the starter constant … chunk 2w's"                                           | **`STARTER_SLUGS` arrives in PR 3** (`program/program-shapes.ts`: the `as const` list, `starterSlugSchema`, `STARTER_SLUG`; one member, `daily_five`). **Its first reader is migration (e)'s member CHECK** ([chunk 1 plan](./beta1-g1-chunk-1-migrations.md), (e), which waits for it on `main`). The Daily Five's `World` and `copyStarter`'s optional slug stay chunk 2w's |
+| PR 3's code block: `setupResultSchema`'s success `{ ok: true, existed }`          | It also carries **`joined`, an optional boolean that no G1 writer sets** (spec § Delta 4, which postdates this plan's PR 3). Its docblock carries K13's whole table, the reserved row included                                                                                                                                                                                |
+| PR 3's file table, row `setup-shapes.ts`: "`HOUSEHOLD_NAME_MAX = 60`"             | **Defined zod-free in `values.ts`** (the `@mat-plan/shared/values` subpath), because lane O's setup field reads it as its `maxLength` ([lane O's plan](./beta1-g1-5a-onboarding-and-ops.md), A3); `setup-shapes.ts` re-exports it for the barrel                                                                                                                              |
+| PR 3's file table, row `setup-shapes.ts`, after § Amendment (2026-12-01)          | `setup-shapes.ts` is **zod-free**: the two lists, their `keyBySelf` maps and `publicSetupRefusal`. `householdNameSchema`, `setupHouseholdSchema` and `setupResultSchema` are on `/program/writes`. `SETUP_REFUSALS` has no zod enum: it is never on the wire and nothing parses it (P8); the public list's enum is inside `setupResultSchema`                                 |
+| PR 3's code block: `clientId: uuidSchema`                                         | `lowerCaseUuidSchema`, as every contract id is (C25); the id-case proof holds it                                                                                                                                                                                                                                                                                              |
+| PR 2's id-case check "reaches the write schemas on the `/program/writes` subpath" | Held to every subpath schema that **takes an id** (a `uuid` field in what it accepts), with a control: setup's result and the household name take none                                                                                                                                                                                                                        |
+
+No PR is added, and none changes size.
+
 ## PR 2 · 0a-ii — extras, the starter's input, the refusal words, the read-shape proof (K9, K11, K12)
 
 **Scope.** What `addExtra`, `removeExtra`, `restoreExtra` and `copyStarter` take and answer, each
@@ -571,7 +589,7 @@ on an extra; a second starter (an optional `starterSlug`); an owner-only action 
 
 ## PR 3 · 0a-iii — household setup's shapes and the soft-note constants (K13, K8)
 
-⚠️ Superseded 2026-12-01 — see § Amendment (2026-12-01): where the write schemas live. (rows `setup-shapes.ts` and `index.ts`)
+⚠️ Superseded 2026-12-01 — see § Amendment (2026-12-01): where the write schemas live. (rows `setup-shapes.ts` and `index.ts`) Changed again 2026-12-03 — see § Amendment (2026-12-03): PR 3 as built.
 
 | Path                                                                         | Change | What and why                                                                                                                                                                                                                                                      |
 | ---------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -10,6 +10,7 @@ import {
   saveWorkoutSchema,
   workoutDraftSchema,
 } from './program-shapes';
+import { householdNameSchema, setupHouseholdSchema } from './writes';
 
 /**
  * A required name has something to read (FAM-1 contract change C12, from step 6a's review). A name
@@ -34,7 +35,12 @@ const VISIBLE = ['A', 'a\u200b', 'Heavy A', '💪', '7', '—', 'Ünïcode', 'م
 const BLANK_BUT_KEPT = ['\u2800', '\u3164', '\u115f', '\u1160', '\uffa0'];
 
 describe('a required name is not made only of characters that fold away', () => {
-  const schemas = { programNameSchema, workoutNameSchema, supersetGroupSchema };
+  const schemas = {
+    programNameSchema,
+    workoutNameSchema,
+    supersetGroupSchema,
+    householdNameSchema,
+  };
 
   it('the probe names really are invisible: each folds to nothing', () => {
     for (const name of INVISIBLE) expect(foldName(name), JSON.stringify(name)).toBe('');
@@ -76,8 +82,10 @@ describe('a required name is not made only of characters that fold away', () => 
       true,
     );
     expect(saveWorkoutSchema.safeParse(draft('Heavy A')).success).toBe(true);
+    expect(setupHouseholdSchema.safeParse({ clientId: id, name: 'Home' }).success).toBe(true);
     for (const name of INVISIBLE) {
       const shown = JSON.stringify(name);
+      expect(setupHouseholdSchema.safeParse({ clientId: id, name }).success, shown).toBe(false);
       expect(createProgramSchema.safeParse({ clientId: id, name }).success, shown).toBe(false);
       expect(renameProgramSchema.safeParse({ programPublicId: id, name }).success, shown).toBe(
         false,

@@ -9,8 +9,14 @@ import {
   programsByStay,
   QUANTITY_SLOT,
   quantityText,
+  LATE_GRACE_MS,
+  publicSetupRefusal,
   READ_VALUE_ORIGIN,
+  SETUP_PUBLIC_REFUSAL,
+  SETUP_REFUSALS,
   showsOnlyLogged,
+  STARTER_SLUG,
+  SURE_GRACE_MS,
   slotQuantity,
   supersetLabels,
   TRACKING_TYPE,
@@ -32,8 +38,13 @@ import {
   type RestoreExtra,
   type RowResult,
   type RowValues,
+  type SetupHousehold,
+  type SetupPublicRefusal,
+  type SetupResult,
+  type StarterSlug,
   type Superset,
   type TrackingType,
+  type TransportRefusal,
   type ValueOrigins,
   type WeekDraft,
   type Weekday,
@@ -51,6 +62,7 @@ import {
 // Its own subpath, never the root barrel: no screen reads another build's day yet, and the barrel
 // is client JavaScript on every route that imports it.
 import { tolerantDayPlanSchema } from '@mat-plan/shared/program/tolerant';
+import { HOUSEHOLD_NAME_MAX } from '@mat-plan/shared/values';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 /**
@@ -126,6 +138,33 @@ describe('Beta 1’s extras and starter, from the root barrel (chunk 0 plan, PR 
       applied: false,
     };
     expect(replayed.ok).toBe(true);
+  });
+});
+
+describe('household setup and the soft notes, from the root barrel (chunk 0 plan, PR 3)', () => {
+  it('types setup’s input and K13’s answers, `joined` reserved', () => {
+    expectTypeOf<SetupHousehold>().toEqualTypeOf<{ clientId: string; name: string }>();
+    type Success = Extract<SetupResult, { ok: true }>;
+    expectTypeOf<Success['existed']>().toEqualTypeOf<boolean>();
+    expectTypeOf<Success['joined']>().toEqualTypeOf<boolean | undefined>();
+    expectTypeOf<
+      Extract<SetupResult, { ok: false }>['reason']
+    >().toEqualTypeOf<SetupPublicRefusal>();
+    // A transport's refusal is a valid setup answer, as it is a program and a row answer.
+    expectTypeOf<TransportRefusal>().toExtend<SetupResult>();
+  });
+
+  it('shows a client one word for every admission state', () => {
+    for (const reason of SETUP_REFUSALS) {
+      expect(publicSetupRefusal(reason)).toBe(SETUP_PUBLIC_REFUSAL.not_linked);
+    }
+  });
+
+  it('reads the setup name’s limit and the graces without zod, and names the starter', () => {
+    expect(HOUSEHOLD_NAME_MAX).toBeGreaterThan(0);
+    expect([SURE_GRACE_MS, LATE_GRACE_MS].every((ms) => ms > 0)).toBe(true);
+    const slug: StarterSlug = STARTER_SLUG.daily_five;
+    expect(slug).toBe('daily_five');
   });
 });
 

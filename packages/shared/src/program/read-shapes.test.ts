@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import * as sharedRoot from '../index';
+import * as setupShapes from '../setup-shapes';
 import { quantitySlotSchema } from '../quantity-slots';
 import { CONTRACT_SCHEMAS, contractSchemasOf } from '../test-support/contract-schemas';
 import {
@@ -53,13 +54,16 @@ const namesOf = (schema: z.ZodType) => schemaPropertyNames(jsonOf(schema));
 
 /**
  * **The modules whose schemas are the contract**: the root barrel's `program/`, and each subpath that
- * holds a contract schema (`/program/tolerant`, `/program/writes`). A module added to the contract (PR 3's setup shapes) is added here once.
+ * holds a contract schema (`/program/tolerant`, `/program/writes`), and household setup's words
+ * (`setup-shapes`, PR 3: zod-free today, listed so a schema added there is held). A module added to
+ * the contract is added here once.
  */
 const CONTRACT_MODULES: Record<string, Record<string, unknown>> = {
   'program/index': contract,
   'program/prescribed-text': prescribedText,
   'program/tolerant': tolerant,
   'program/writes': writes,
+  'setup-shapes': setupShapes,
 };
 
 describe('the registry holds the whole contract', () => {
@@ -141,9 +145,15 @@ describe('a write’s schemas are not client JavaScript (chunk 0 plan § Amendme
     const writes = CONTRACT_SCHEMAS.filter(
       (entry) => entry.class === 'input' || entry.class === 'result',
     );
-    // The premise: the subpath's six are among them.
+    // The premise: the subpath's writes are among them, setup's included.
     expect(writes.map((entry) => entry.name)).toEqual(
-      expect.arrayContaining(['addExtraSchema', 'extraResultSchema', 'copyStarterResultSchema']),
+      expect.arrayContaining([
+        'addExtraSchema',
+        'extraResultSchema',
+        'copyStarterResultSchema',
+        'setupHouseholdSchema',
+        'setupResultSchema',
+      ]),
     );
     for (const { name } of writes) {
       if (FAM1_WRITES_IN_THE_BARREL.has(name)) continue;

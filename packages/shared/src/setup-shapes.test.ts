@@ -1,0 +1,135 @@
+import { describe, expect, expectTypeOf, it } from 'vitest';
+
+import { TRANSPORT_REFUSALS, type TransportRefusal } from './program/actions';
+import { STARTER_SLUG, STARTER_SLUGS, starterSlugSchema } from './program/program-shapes';
+import {
+  householdNameSchema,
+  setupHouseholdSchema,
+  setupResultSchema,
+  type SetupResult,
+} from './program/writes';
+import {
+  HOUSEHOLD_NAME_MAX,
+  publicSetupRefusal,
+  SETUP_PUBLIC_REFUSALS,
+  SETUP_REFUSALS,
+  type SetupPublicRefusal,
+} from './setup-shapes';
+import { HOUSEHOLD_NAME_MAX as HOUSEHOLD_NAME_MAX_ZOD_FREE } from './values';
+
+/**
+ * Household setup's shapes (Beta 1 spec K12, K13; chunk 0 plan, PR 3). Which request gets which
+ * success, and the same-id check first, are the writer's (`program/owed.test.ts`); this file holds
+ * what a schema can.
+ */
+
+const CLIENT_ID = '019826b4-0000-7000-8000-000000000001';
+
+describe('the household name (K13)', () => {
+  it('pins the limit, and the barrel’s is the zod-free one lane O’s field reads', () => {
+    expect(HOUSEHOLD_NAME_MAX).toBe(60);
+    expect(HOUSEHOLD_NAME_MAX).toBe(HOUSEHOLD_NAME_MAX_ZOD_FREE);
+  });
+
+  it('takes 60 characters and refuses 61, a blank and an empty name', () => {
+    expect(householdNameSchema.safeParse('a'.repeat(HOUSEHOLD_NAME_MAX)).success).toBe(true);
+    expect(householdNameSchema.safeParse('a'.repeat(HOUSEHOLD_NAME_MAX + 1)).success).toBe(false);
+    expect(householdNameSchema.safeParse('   ').success).toBe(false);
+    expect(householdNameSchema.safeParse('').success).toBe(false);
+  });
+
+  it('is trimmed, as every short text in the contract is', () => {
+    expect(householdNameSchema.parse('  Home  ')).toBe('Home');
+  });
+});
+
+describe('setupHouseholdSchema (K13)', () => {
+  it('takes exactly a clientId and a name: no email, no household id', () => {
+    expect(Object.keys(setupHouseholdSchema.shape).sort()).toEqual(['clientId', 'name']);
+    const parsed = setupHouseholdSchema.parse({
+      clientId: CLIENT_ID,
+      name: 'Home',
+      email: 'someone@example.com',
+      householdPublicId: CLIENT_ID,
+    });
+    // A key the schema does not name is dropped, so it can never reach the writer.
+    expect(parsed).toEqual({ clientId: CLIENT_ID, name: 'Home' });
+  });
+
+  it('refuses a missing clientId and a missing name', () => {
+    expect(setupHouseholdSchema.safeParse({ name: 'Home' }).success).toBe(false);
+    expect(setupHouseholdSchema.safeParse({ clientId: CLIENT_ID }).success).toBe(false);
+  });
+});
+
+describe('setup’s refusals (K12, O1)', () => {
+  it('pins both lists', () => {
+    expect(SETUP_REFUSALS).toEqual(['no_admission', 'admission_used', 'admission_expired']);
+    expect(SETUP_PUBLIC_REFUSALS).toEqual(['not_linked', 'invalid', 'not_found', 'retry']);
+  });
+
+  it('`already_member` is no word at all (§ Delta 2): a member calling again gets a success', () => {
+    expect(SETUP_REFUSALS).not.toContain('already_member');
+    expect(SETUP_PUBLIC_REFUSALS).not.toContain('already_member');
+  });
+
+  it('maps every writer word to `not_linked`, and no public word is a writer word', () => {
+    for (const reason of SETUP_REFUSALS) expect(publicSetupRefusal(reason)).toBe('not_linked');
+    for (const reason of SETUP_REFUSALS) {
+      expect(SETUP_PUBLIC_REFUSALS as readonly string[]).not.toContain(reason);
+    }
+    // The return type cannot hold an admission word.
+    expectTypeOf(publicSetupRefusal).returns.toEqualTypeOf<SetupPublicRefusal>();
+    expectTypeOf<'no_admission'>().not.toExtend<SetupPublicRefusal>();
+  });
+
+  it('a result cannot carry a writer word', () => {
+    for (const reason of SETUP_REFUSALS) {
+      expect(setupResultSchema.safeParse({ ok: false, reason }).success, reason).toBe(false);
+    }
+  });
+
+  it('a transport’s refusal parses as a setup result (F2)', () => {
+    for (const reason of Object.values(TRANSPORT_REFUSALS)) {
+      const refusal: TransportRefusal = { ok: false, reason };
+      // A transport refusal is assignable to a `SetupResult`, and parses as one.
+      const asResult: SetupResult = refusal;
+      expect(setupResultSchema.safeParse(asResult).success, reason).toBe(true);
+    }
+  });
+});
+
+describe('setupResultSchema: K13’s outcomes', () => {
+  it('a success carries `existed`, and both of its values parse', () => {
+    expect(setupResultSchema.safeParse({ ok: true, existed: false }).success).toBe(true);
+    expect(setupResultSchema.safeParse({ ok: true, existed: true }).success).toBe(true);
+    expect(setupResultSchema.safeParse({ ok: true }).success).toBe(false);
+  });
+
+  it('reserves `joined` (§ Delta 4): optional, a boolean, kept when present', () => {
+    const joined = { ok: true, existed: false, joined: true };
+    expect(setupResultSchema.parse(joined)).toEqual(joined);
+    expect(setupResultSchema.safeParse({ ok: true, existed: false, joined: 'yes' }).success).toBe(
+      false,
+    );
+    // A G1 success without it is the normal answer, and gains no key on the way through.
+    expect(setupResultSchema.parse({ ok: true, existed: true })).toEqual({
+      ok: true,
+      existed: true,
+    });
+  });
+
+  it('a failure carries a public word and nothing else', () => {
+    expect(setupResultSchema.safeParse({ ok: false, reason: 'not_linked' }).success).toBe(true);
+    expect(setupResultSchema.safeParse({ ok: false }).success).toBe(false);
+  });
+});
+
+describe('STARTER_SLUGS (K11; migration (e)’s CHECK reads it)', () => {
+  it('pins the list: one starter at G1, the Daily Five', () => {
+    expect(STARTER_SLUGS).toEqual(['daily_five']);
+    expect(STARTER_SLUG.daily_five).toBe('daily_five');
+    expect(starterSlugSchema.safeParse('daily_five').success).toBe(true);
+    expect(starterSlugSchema.safeParse('daily-five').success).toBe(false);
+  });
+});

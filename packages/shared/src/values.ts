@@ -59,3 +59,13 @@ export const MAX_HOUSEHOLD_ATHLETES = 25;
  */
 export const PRACTICE_MINUTES_MIN = 10;
 export const PRACTICE_MINUTES_MAX = 300;
+
+/**
+ * **The longest household name setup takes** (Beta 1 spec K13: required, at most 60 characters, no
+ * control characters, never in a header or a filename). Defined here, zod-free, because the setup
+ * screen's field reads it as its `maxLength` (lane O's plan, `beta1-g1-5a-onboarding-and-ops.md`),
+ * and a client that parsed with `householdNameSchema` would load zod. `./setup-shapes` re-exports
+ * it for the barrel; `householdNameSchema` (`@mat-plan/shared/program/writes`) is built on it.
+ * Pinned by literal in `setup-shapes.test.ts`.
+ */
+export const HOUSEHOLD_NAME_MAX = 60;

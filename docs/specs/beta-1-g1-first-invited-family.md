@@ -23,6 +23,7 @@ lane-l-logging-ui:
   - apps/web/app/p/[profileId]/day-nav-live.test.tsx
   - apps/web/app/p/[profileId]/day-arrow.ts
   - apps/web/e2e/day-page.spec.ts # the lanes' own e2e files, named so they have one owner (§ Delta 3)
+  - apps/web/e2e/day-navigation.spec.ts # L14 extended it (#887); on lane L's list from 2026-12-03
   - docs/features/day-page.md
 lane-p-programs-ui:
   - apps/web/components/program-builder/

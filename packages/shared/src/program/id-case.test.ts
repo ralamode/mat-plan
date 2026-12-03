@@ -3,13 +3,13 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import { WEEKDAYS } from '../day';
 import { uuidSchema } from '../id';
 import { CONTRACT_SCHEMAS, EXAMPLE } from '../test-support/contract-schemas';
 import { code } from '../test-support/source-graph';
-import { isUuid, uuidsIn } from '../test-support/deep-keys';
+import { isUuid, schemaNodesWhere, uuidsIn } from '../test-support/deep-keys';
 import { dayPlanSchema } from './day-shapes';
 import { everyTypeOnce, familyProgram, fixtureIds, heavyADraft } from './fixtures';
 import { lowerCaseUuidSchema } from './pieces';
@@ -72,11 +72,22 @@ const READS_AN_ID: Array<[string, z.ZodType, unknown]> = [
 describe('an id has one spelling after the parse (C25)', () => {
   it('reaches the write schemas on the `/program/writes` subpath, not only the barrel', () => {
     // The table is the registry's, and the registry lists the subpath; a table built from the
-    // barrel's exports would silently skip what moved off it.
+    // barrel's exports would silently skip what moved off it. Held: every subpath schema that TAKES
+    // an id (a `uuid` field anywhere in what it accepts). Setup's result and the household name
+    // take none (PR 3).
+    const takesAnId = (schema: z.ZodType) =>
+      schemaNodesWhere(z.toJSONSchema(schema, { io: 'input' }), (node) => node.format === 'uuid')
+        .length > 0;
+    const subpath = Object.entries(writes as Record<string, unknown>).filter(
+      (entry): entry is [string, z.ZodType] => entry[1] instanceof z.ZodType,
+    );
+    // The control: the predicate tells the two kinds apart.
+    expect(takesAnId(writes.setupHouseholdSchema)).toBe(true);
+    expect(takesAnId(writes.setupResultSchema)).toBe(false);
+    const withAnId = subpath.filter(([, schema]) => takesAnId(schema)).map(([name]) => name);
+    expect(withAnId.length).toBeGreaterThan(6);
     const names = READS_AN_ID.map(([name]) => name);
-    for (const name of Object.keys(writes).filter((key) => key.endsWith('Schema'))) {
-      expect(names, name).toContain(name);
-    }
+    for (const name of withAnId) expect(names, name).toContain(name);
   });
 
   it('takes a uuid in either case and hands it back in lower case', () => {

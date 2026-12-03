@@ -1,0 +1,43 @@
+import { keyBySelf } from './key-by-self';
+
+/**
+ * **Household setup's words** (Beta 1 spec K12, K13; chunk 0 plan, PR 3). Zod-free, and in the root
+ * barrel. Setup's input and result schemas, and `householdNameSchema`, are the
+ * `@mat-plan/shared/program/writes` subpath, as every Beta 1 write's are (chunk 0 plan § Amendment,
+ * 2026-12-01); their types are in the barrel through `./program`.
+ */
+
+export { HOUSEHOLD_NAME_MAX } from './values';
+
+/**
+ * **Why the setup writer made nothing: its own answer, never sent to a client** (K12, O1). The word
+ * is also the Sentry tag, which carries no email and no id. An adult who holds only a JOIN admission
+ * (one issued with a household already set, § Delta 4) is `no_admission` too: no new word.
+ *
+ * `already_member` is not one (§ Delta 2): a member calling setup again gets a success (K13's table).
+ */
+export const SETUP_REFUSALS = ['no_admission', 'admission_used', 'admission_expired'] as const;
+export type SetupRefusal = (typeof SETUP_REFUSALS)[number];
+export const SETUP_REFUSAL = keyBySelf(SETUP_REFUSALS);
+
+/**
+ * **What a client is answered.** The three admission words are one outcome to a person, "not
+ * linked yet" (`not_linked`), so a caller cannot learn which state an admission is in. `invalid`
+ * is the input refused (the household name); `not_found` and `retry` are the transport's
+ * (`TRANSPORT_REFUSALS`, `./program/actions`, whose `satisfies` holds them to this list).
+ */
+export const SETUP_PUBLIC_REFUSALS = ['not_linked', 'invalid', 'not_found', 'retry'] as const;
+export type SetupPublicRefusal = (typeof SETUP_PUBLIC_REFUSALS)[number];
+export const SETUP_PUBLIC_REFUSAL = keyBySelf(SETUP_PUBLIC_REFUSALS);
+
+/** Each writer word's public word. A `Record`, so a word added to `SETUP_REFUSALS` must be mapped. */
+const PUBLIC_SETUP_REFUSAL_OF = {
+  no_admission: SETUP_PUBLIC_REFUSAL.not_linked,
+  admission_used: SETUP_PUBLIC_REFUSAL.not_linked,
+  admission_expired: SETUP_PUBLIC_REFUSAL.not_linked,
+} as const satisfies Record<SetupRefusal, SetupPublicRefusal>;
+
+/** The word a client sees for the writer's own. Every admission word is `not_linked`. */
+export function publicSetupRefusal(reason: SetupRefusal): SetupPublicRefusal {
+  return PUBLIC_SETUP_REFUSAL_OF[reason];
+}

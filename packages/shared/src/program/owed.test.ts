@@ -30,6 +30,26 @@ describe('DayPlan: owed by its consumers', () => {
 // (a), the step tagged here. The writers' and the resolver's lines are in their own owed file.
 describe('Value origins: owed by the schema chain', () => {
   it.todo('1a: the origin member CHECK is pinned to VALUE_ORIGINS, both ways');
+  // Chunk 0 PR 3: STARTER_SLUGS' first reader (chunk 0 plan § Amendment, 2026-12-03).
+  it.todo('1e: the starter_slug member CHECK is pinned to STARTER_SLUGS (assertCheckCoversConst)');
+});
+
+// Chunk 0 PR 3 (K13's outcome table): what a schema cannot hold, owed by chunk 2w's setup PR and
+// PR 8's setup fake, which follows the same table, the same id first.
+describe('Household setup: owed by the setup writer (chunk 2w)', () => {
+  it.todo(
+    '2w: a retry is found by used_client_id before any membership is looked at, so it never answers existed: true',
+  );
+  it.todo(
+    '2w, real Postgres: two submits with one clientId answer the identical result (existed: false) both times, one household',
+  );
+  it.todo(
+    '2w, real Postgres: two submits with different clientIds answer existed: false and existed: true, one household',
+  );
+  it.todo(
+    '2w: no G1 writer sets `joined`; a join admission answers not_linked and writes nothing (RG48)',
+  );
+  it.todo('2w: every SETUP_REFUSALS word reaches the client as publicSetupRefusal’s, never itself');
 });
 
 // Chunk 0's own later PRs (the plan's PR numbers), deferred from PR 1's review.

@@ -2,9 +2,10 @@ import { z } from 'zod';
 
 import { isoDaySchema } from '../date';
 import { hiddenAtSchema } from '../hide';
+import { HOUSEHOLD_NAME_MAX, SETUP_PUBLIC_REFUSALS } from '../setup-shapes';
 import { programRefusalSchema } from './actions';
 import { dayExtraSchema, rowRefusalSchema, rowUntickSchema, SETS_WITH_AMOUNT } from './day-shapes';
-import { lowerCaseUuidSchema, setNumberSchema } from './pieces';
+import { lowerCaseUuidSchema, setNumberSchema, shortTextSchema } from './pieces';
 
 /**
  * **Beta 1's write inputs and results** (spec K9, K11; chunk 0 plan, PR 2): the extras' three writes
@@ -14,7 +15,7 @@ import { lowerCaseUuidSchema, setNumberSchema } from './pieces';
  * barrel they cost every program and day route 480–612 B of client JavaScript (the difference
  * between #876's two heads, CI runs 46667906236 and 46676049891), because a zod schema is built
  * at module scope and is not tree-shaken. Their types are in the barrel as `export type`, which costs nothing (`./index.ts`).
- * Setup's write schemas (PR 3) and the move's and Change days' (PR 5) are exported from here too.
+ * Setup's (PR 3, below) and the move's and Change days' (PR 5) are exported from here too.
  *
  * What a day LISTS (`dayExtraSchema`, `DayPlan.extras`) is a read, and stays in `./day-shapes`.
  */
@@ -98,3 +99,51 @@ export const copyStarterResultSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(false), reason: programRefusalSchema }),
 ]);
 export type CopyStarterResult = z.infer<typeof copyStarterResultSchema>;
+
+/**
+ * **A household's name, as setup takes it** (Beta 1 spec K13): required, at most
+ * `HOUSEHOLD_NAME_MAX` (60), one line with no control characters, and something to read, which is
+ * `shortTextSchema`'s rule (`./pieces`). It is stored and shown, never put in a header or a filename.
+ * On this subpath with the write that takes it: the setup screen reads only the zod-free
+ * `HOUSEHOLD_NAME_MAX` (`@mat-plan/shared/values`) for its `maxLength`.
+ */
+export const householdNameSchema = shortTextSchema(HOUSEHOLD_NAME_MAX);
+
+/**
+ * **Set up a household** (K13; chunk 0 plan, PR 3). Exactly two keys. **No email**: the server reads
+ * the adult's verified primary email from Clerk, never from the request. **No household id**: setup
+ * makes a household, or answers by the caller's own membership; it never names one (`ID-1`, and a
+ * later join's household comes from its admission, § Delta 4). `clientId` is one attempt, recorded as
+ * the admission's `used_client_id`, so a retry answers the identical first result.
+ */
+export const setupHouseholdSchema = z.object({
+  clientId: lowerCaseUuidSchema,
+  name: householdNameSchema,
+});
+export type SetupHousehold = z.infer<typeof setupHouseholdSchema>;
+
+/**
+ * **What `setupHousehold` answers: K13's outcome table.**
+ *
+ * | Request                                        | Answer                                                              |
+ * | ---------------------------------------------- | ------------------------------------------------------------------- |
+ * | The first setup that commits                   | `{ ok: true, existed: false }`, one household made                  |
+ * | A retry with the same `clientId`               | The identical first result (`existed: false`); nothing is made      |
+ * | A member calling again with another `clientId` | `{ ok: true, existed: true }`; nothing is made                      |
+ * | Two concurrent submits                         | One household; each answers by the rows above once the first commits |
+ * | The caller holds only a join admission         | `{ ok: false, reason: 'not_linked' }`; nothing is written (RG48)    |
+ * | Reserved, not built at G1: a join admission is used | `{ ok: true, existed: false, joined: true }`                   |
+ *
+ * **`existed` is true only when the household existed independently of this attempt:** a member
+ * calling again with another `clientId`. The same-id check runs first, so a retry never turns into
+ * `existed: true`; a schema cannot hold that order, the writer does (`./owed.test.ts`).
+ *
+ * **`joined` is reserved** (§ Delta 4): an optional boolean that no G1 writer sets, so a later join
+ * arrives without a break. A client that does not know it ignores it (ADR 0010 §2). A failure's
+ * word is a public one (`SETUP_PUBLIC_REFUSALS`); the writer's own is mapped by `publicSetupRefusal`.
+ */
+export const setupResultSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), existed: z.boolean(), joined: z.boolean().optional() }),
+  z.object({ ok: z.literal(false), reason: z.enum(SETUP_PUBLIC_REFUSALS) }),
+]);
+export type SetupResult = z.infer<typeof setupResultSchema>;
