@@ -1414,12 +1414,12 @@ be a cross-tenant linkage over minors' health data.
    the old "re-seed prod" answer is wrong for all of them.** `apps/web/lib/dal/household.ts` →
    `SCOPE_OUTCOME` is the source of the values:
 
-   | `scope_outcome`  | What it means                                                                         | What to do                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-   | ---------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-   | `no_membership`  | This signed-in account holds **no live `household_members` row**                      | **The common one.** An invited account that was never linked, the wrong Google account, or the maintainer before the claim correction. ⚠️ **The event cannot tell you WHICH account** — its payload is a fixed message and one tag, deliberately (ADR 0006 obligation 3), so events from different principals are byte-identical and group into one Sentry issue. The count tracks how many accounts are unresolved, not who. To find them, compare the live memberships against the Clerk dashboard: `SELECT household_id, role, created_at FROM household_members WHERE deleted_at IS NULL;` — one row per person who can get in, so an account the dashboard lists with no row here is in this state. Then run the claim correction for that account. Do NOT re-seed. |
-   | `schema_missing` | `household_members` is not there (`42P01`/`42703`)                                    | A deploy ahead of migration `0019`, or an un-migrated preview. Fix the migration state; the app is dark for **everyone**, not one person.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-   | `no_scope`       | A miss-path event: the request reached a scoped read with no scope at all             | The same two causes as above, seen one layer up. Triage by the resolver's own event, not this one.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-   | `no_household`   | ⚠️ **Retired at 1c-4 — nothing can emit it.** An event carrying it is OLDER than 1c-4 | Read it as history. Do not reason about current behaviour from it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+   | `scope_outcome`  | What it means                                                                         | What to do                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+   | ---------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+   | `no_membership`  | This signed-in account holds **no live `household_members` row**                      | **The common one.** An invited account that was never linked, the wrong Google account, or the maintainer before the claim correction. ⚠️ **The event cannot tell you WHICH account** — its payload is a fixed message and one tag, deliberately (ADR 0006 obligation 3), so events from different principals are byte-identical and group into one Sentry issue. The count tracks how many accounts are unresolved, not who. To find them, compare the live memberships against the Clerk dashboard: `SELECT household_id, role, created_at FROM household_members WHERE deleted_at IS NULL;` — one row per person who can get in, so an account the dashboard lists with no row here is in this state. Then run the claim correction for that account. Do NOT re-seed. For an invited adult, [A tester can't get in](#a-tester-cant-get-in-beta1-g1-o5) walks the causes in order. |
+   | `schema_missing` | `household_members` is not there (`42P01`/`42703`)                                    | A deploy ahead of migration `0019`, or an un-migrated preview. Fix the migration state; the app is dark for **everyone**, not one person.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+   | `no_scope`       | A miss-path event: the request reached a scoped read with no scope at all             | The same two causes as above, seen one layer up. Triage by the resolver's own event, not this one.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+   | `no_household`   | ⚠️ **Retired at 1c-4 — nothing can emit it.** An event carrying it is OLDER than 1c-4 | Read it as history. Do not reason about current behaviour from it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 4. **The app is down for ONE account with `household scope is ambiguous`** → 🔴 **this changed
    meaning at `AUTH-1` 1c-4, and the old remedy here destroyed data.** It used to mean "two or more
@@ -1648,13 +1648,17 @@ Until then it is typed by hand, which is why every guard below is written out ra
 > ⚠️ **This is the most destructive procedure in the repo and it is irreversible by design.** Read
 > both preconditions before you open a SQL editor.
 
-### ⛔ Precondition 1 — verify the requester through the invitation channel
+### ⛔ Precondition 1 — verify the requester through the verified channel
 
 ⚠️ **Updated at `AUTH-1` 1d: Beta 0 now HAS per-person identity** — signing in with your own Google
 account is the only way in. The procedure below does **not** change, because a signed-in session still
 does not prove that the person asking for an irreversible deletion is entitled to ask for it, and
-nothing in the app records who requested what. Confirm the request through **the channel the invitation went out
-on** — the same thread or address — or against a word agreed at invite time. **Never act on whatever
+nothing in the app records who requested what. Confirm the request through **the verified channel: the email thread the signed consent form was
+exchanged on** _(maintainer, 2026-12-01)_. A request usually **arrives** at the address in
+[notice.md](./privacy/notice.md) → "Asking for anything", but arriving there proves nothing about
+who sent it: confirm on the consent-form thread, every time, and never treat a reply to whatever
+message arrived as confirmation. Not a reply to Clerk's automated invitation either: those are not
+known to reach anyone. **Never act on whatever
 address the request arrived from**: that is how one adult gets another family's data destroyed, and
 how a training log disappears from a dispute it was evidence in.
 
@@ -2109,11 +2113,26 @@ procedure, because their child rows are deleted first (steps 3, 5, 9b); a cross-
 what pre-flight (e)–(g) catches, since SET NULL would rewrite it silently — and
 `movements.household_id` is exactly that property firing, which is why step 11 exists.
 
-**6. Delete the Clerk users** (once sign-in is switched on — chunk **1c**, not 1a). Clerk dashboard →
-each user id recorded at step 0b → Delete user. The database delete does not touch Clerk. ⚠️ **`AUTH-1`
-1a merged Clerk wired and DARK**, with no instance configured and no production keys, so there are
-still no per-person accounts and this step is still a no-op: the shared gate password is **rotated**,
-not deleted. It becomes live on the day the AUTH-1 checklist's first box is ticked.
+**5b. The stores outside the database: the signed form, the waitlist, any invitation** (BETA1-G1).
+Before step 6, because the waitlist entry and a pending invitation are keyed by email, which the
+database no longer holds: find them from the Clerk users recorded at step 0b. Then, on the apply day:
+
+- permanently delete the household's signed consent form **by its file**: from Drive, then that
+  same file from Drive's trash (never empty the whole trash);
+- remove any Clerk waitlist entry for those adults (Clerk dashboard → Waitlist);
+- revoke any pending Clerk invitation for them (Clerk dashboard → Users → Invitations);
+- 🚧 remove any unused admission for those adults' addresses, and only theirs: _owed by the admit
+  correction's PR (chunk 2w), which fills this in and walks it_.
+
+**Read each back** (the file absent from Drive and its trash, the entry absent, the invitation no
+longer usable, the admission gone) and record each as a date in the ledger, never the address. A step that fails is
+recorded as pending and retried without re-running step 4. **Step 6 waits until all of 5b reads
+back,** because 5b finds its targets through the Clerk users step 6 deletes.
+
+**6. Delete the Clerk users.** Clerk dashboard → each user id recorded at step 0b → Delete user, then
+read back that each is gone (record a failure as pending, as in 5b). The database delete does not
+touch Clerk. Sign-in has been on since `AUTH-1` 1c-3b and the shared gate
+was retired at 1d, so this step is live, and the notice promises the sign-in accounts are deleted.
 
 **7. Close out.** Record completion in the ledger, delete the held restore branch once the 7-day
 window has passed, and tell the household it is done — pointing them at
@@ -2154,6 +2173,8 @@ household, and this repo is public and permanent.
 | Restore-branch-deleted date      | Proof the held copy is gone                                            |
 | Export outcome (fresh start)     | K15: the in-app export and full copy, each taken or declined at the go |
 | Branch name and expiry           | Which held copy exists, and until when                                 |
+| Form deleted (step 5b)           | The date the signed form left Drive and its trash; no copy kept        |
+| Waitlist and invitation cleared  | The date, or "none found"; never an address                            |
 
 **No names, no email bodies, no counts of a child's rows.** The invariant `OPS-3` must honour: a
 per-household restore **replays this ledger before the data is served.**
@@ -2185,12 +2206,13 @@ transaction shape and its ledger, and says only what differs.
 ### ⛔ Preconditions
 
 1. **Who may ask** _(maintainer, 2026-11-16)_:
-   - **the household owner**, confirmed on the invitation channel, exactly as the household delete's
+   - **the household owner**, confirmed on the verified channel, exactly as the household delete's
      precondition 1; the household may cancel during the pause;
-   - **an adult athlete, about their own profile.** Confirm on **their own** invitation channel (the
-     one their membership was invited on), never on whatever address asked. Nothing in the database
-     links a profile to a person, so the **owner confirms which profile is theirs**, and the profile must
-     be `kind = 'adult'` (step 2). **The owner is told before anything happens, and cannot cancel**:
+   - **an adult athlete, about their own profile.** Nothing in the database links a profile to a
+     person, so the **owner confirms, on the consent-form thread, which profile is theirs**, and the
+     profile must be `kind = 'adult'` (step 2). **The adult confirms from the address they first wrote
+     from, twice:** with the request, and again at the pre-apply re-confirmation _(maintainer,
+     2026-12-01)_. Never on whatever address asked. **The owner is told before anything happens, and cannot cancel**:
      only the adult can _(maintainer, 2026-11-16)_.
 
    Either way: the notice of a date and a way to cancel, the 7-day wait, the re-confirmation, and a
@@ -2407,7 +2429,7 @@ principle that also binds any later in-app removal:
 > unless they are ok with changing the data and tell them who it affects. In the end, I would not want
 > this to hurt eventual reporting"_ _(maintainer, 2026-11-18)_
 
-1. **Who may ask:** the household owner, confirmed on the invitation channel, and re-confirmed once
+1. **Who may ask:** the household owner, confirmed on the verified channel, and re-confirmed once
    they have been told who is affected (step 3). **No pause** (Q8): the removal runs right after that
    confirmation, except where an adult athlete's copy is owed first (Q11, step 3). A Neon restore branch is cut immediately before it and **held 3 days**, then deleted.
    An adult athlete asking about a program written for them asks the owner, or asks for their own
@@ -2798,6 +2820,254 @@ when offline sync arrives (v1.5); the client id is not kept, so that is for v1.5
 
 ---
 
+## A tester reports a wrong entry (BETA1-G1 O5)
+
+**When:** someone in an invited household says a logged number, a ✓, a day or the household's name
+is wrong.
+
+**First, what they can fix themselves.** Fixing it in the app keeps the household's own record of
+what changed, so point them at the control before reaching for the database:
+
+| What is wrong                     | What they do in the app                                                                                              |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| A ✓ on the wrong row              | Un-tick it                                                                                                           |
+| A logged number is wrong          | **Change** on that row, while the day is open                                                                        |
+| A whole day was logged by mistake | **Clear day**, then Restore if the clear was the mistake ([delete-and-restore.md](./features/delete-and-restore.md)) |
+| A bodyweight is wrong             | Amend it from the bodyweight section on that day                                                                     |
+
+**When the app cannot fix it**, it is a correction, never a hand-typed `UPDATE`:
+
+1. **Verify the request on the verified channel**, as for every change to a household's data
+   ([Delete a household](#delete-a-household-and-everyone-in-it-priv-1), Precondition 1), and
+   that the requester may ask: an owner of the household, or an adult athlete about their own
+   rows.
+2. **Ask for only what finds the row:** the athlete, the day and the right value. Never ask for a
+   screenshot.
+3. **Follow [Correct wrong data in prod](#correct-wrong-data-in-prod-dbcorrect):** an existing
+   correction if one fits, else a new guarded one, dry run first. A household name typed wrong needs
+   a rename correction, which does not exist yet: write it when first needed, with the
+   `data-correction` skill.
+4. **File the cause.** If the app should have let them fix it, that is a backlog row: the correction
+   treats the data, and the bug gets its own PR. The row describes the defect only: no household,
+   name, value or quote from the request.
+5. **Tell them on the same channel** that the correction is done, and ask them to check the page in
+   the app. No child's name, logged value, screenshot or database output in the message.
+
+**Never** edit through the Neon console, and never match a row by a person's name: names are not
+unique across households.
+
+## A tester can't get in (BETA1-G1 O5)
+
+**When:** an invited adult says they signed in and see "No household for this account", or never
+reached setup.
+
+The screen is cause-free on purpose (`NO_HOUSEHOLD_COPY` in `apps/web/lib/constants.ts` holds the
+list of causes), so only the operator can tell them apart. ⛔ **Talk to the person on the verified
+channel only** (Delete a household → Precondition 1), never on whatever address the message came from: "let me in" from the wrong person is
+how a stranger joins a family's household. Work through the causes in order:
+
+1. **The wrong Google account,** the likeliest on a phone. Ask whether they signed in with the
+   address the invitation went to; they need not send it. If not, the fix is theirs: Sign out, then
+   sign in with that address.
+2. **An admission that is missing, expired or used.** 🚧 _Owed by the admit correction's PR (chunk
+   2w), which fills this step in and walks it._ The shape: the correction's dry run, with the address
+   taken from the environment as that correction does, prints the admission's state and never the
+   address. A missing or expired one is re-issued only after re-confirming on the verified
+   channel. A **used** one has had its email cleared, so it is found through `household_members` and
+   the Clerk dashboard instead: a household was made with it, and this is step 4.
+3. **A join admission** (one issued with a household already set). G1 does not build joining, so the
+   person sees the same screen by design. Tell them it is expected; nothing to do until `INVITE-1` or
+   G2's invites ship.
+4. **A second adult in the same family.** Their login has no membership yet. Bind it with the
+   `household-claim-2026-10-25` correction after the household's owner confirms on the verified
+   channel.
+5. **A removed member.** Not re-added from here. The household's owner asks on the verified
+   channel, and it is handled as step 4.
+6. **Lost access to the Google account itself.** Clerk cannot recover a Google account, and lost
+   access does not prove nobody else holds it. So the old login loses access first: the owner
+   confirms which membership was theirs (`household_members`, by its Clerk user id, never by
+   name), and that Clerk user is deleted in the dashboard, which ends its sessions. Then the new
+   address is a new adult: admit it (step 2), bind it (step 4). The old membership row stays until a
+   correction to remove one exists, but it no longer leads to a working login; the ledger records
+   it.
+
+**Where to look.** The Sentry tag `scope_outcome: no_membership` counts signed-in adults with no
+membership; [A cross-household scope miss](#a-cross-household-scope-miss-the-ten-1-alert) → Triage
+has its table. Neither that tag nor setup's refusal tag carries an email or an id, by design, so the
+person's own answer to step 1 is the only link between an event and a person. If you cannot tell the
+cause, ask; do not read more data.
+
+**If nobody can sign in,** this is not the runbook: see
+["Sign-in is broken in dev or preview"](#sign-in-is-broken-in-dev-or-preview--tell-the-four-causes-apart)
+and the incident page (`docs/beta/incident-procedure.md`, lane O's O-5).
+
+## A family withdraws consent (BETA1-G1 O5)
+
+**When:** an adult in an invited family says they no longer agree to the app holding a child's data,
+for the whole family or for one child. The signed form ([spec](./specs/beta-1-g1-first-invited-family.md)
+D18) is what they withdraw. **There is one form per household, covering every child** _(maintainer,
+2026-12-01)_.
+
+**This section chooses and orders; the erasing is done by** [Delete a household](#delete-a-household-and-everyone-in-it-priv-1)
+and [Erase one athlete](#erase-one-athlete-fam-1-step-5). This section picks which one runs, runs it
+up to its verification step, then finishes the stores those two do not reach, and closes out once.
+
+⛔ **Before first use:** the notice and inventory must describe the stores this section touches (the
+signed form in Drive, the maintainer's mailbox, the waitlist rule). Until they do, a withdrawal is
+still honoured, but tell the maintainer first.
+
+### ⛔ Preconditions
+
+1. **Verify the requester** exactly as Delete a household → Precondition 1, on the verified channel.
+   Its scheduled date, 7-day pause, re-confirmation and held restore branch all apply; a withdrawal
+   does not shorten them.
+2. **For a household that exists, the requester is one of its owners.** Any owner may withdraw for a
+   child _(maintainer, 2026-12-01)_. Anyone else: stop, and take it to the maintainer.
+3. **`OPS-3`'s single-household restore has been rehearsed.** Delete a household's Precondition 1
+   makes it a precondition of the first outside family's deletion. If it has not run, tell the
+   family the new date, and tell the maintainer.
+4. **Settle the scope on the verified channel; never infer it.**
+
+   | What is asked                                         | Runs                                                    |
+   | ----------------------------------------------------- | ------------------------------------------------------- |
+   | Everyone out                                          | Delete a household, then the steps below                |
+   | One child (or each child, named); the household stays | Erase one athlete, once per child, then the steps below |
+   | A form was signed, but no household was ever set up   | [Before setup](#before-setup-no-household-yet) only     |
+
+### Steps (a household exists)
+
+1. **Record the request** in the deletion ledger, as step 0 of the runbook the scope chose. One
+   ledger entry, one lifecycle: this section's close-out is that entry's close-out.
+2. **Send the first message** (below) the same day. For one child, it asks for the form re-signed
+   without them, so it can come back during the pause.
+3. **Pause new intake, without destroying anything.** Issue no new admission for this household
+   while the request is open. Nothing is revoked or deleted yet: the family can cancel during the
+   pause, and nothing they have changes before the apply day.
+4. **On the apply day, run the chosen runbook up to and including its verification step** (Delete a
+   household step 5, or Erase one athlete's). Do not run its close-out: step 8 here is the close-out.
+   For a household, that includes steps 0b, 5b (the form, the waitlist, any invitation, each read
+   back) and 6 (delete the Clerk users, only after 5b is read back).
+5. **One child only, on the apply day:** permanently delete the **old form file** (by its file, in
+   Drive, then that same file in Drive's trash; never empty the whole trash). If the re-signed form
+   has not come back, the erasure still runs.
+   ⚠️ _The household is then asked not to log for the remaining children until it returns. The app
+   does not enforce this: nothing in it reads the off-app form._ The pause is
+   request-only, and a backlog row is filed only if it ever matters _(maintainer, 2026-12-01)_.
+6. **The mailbox and the operator's own copies, on the apply day.** Delete every copy of the
+   withdrawn form and every emailed export: in the maintainer's mailbox (received, sent and trash)
+   and any copy downloaded to the operator's machine. Delete any message that names a withdrawn child
+   or carries their logged values. The family's other mail follows the beta rule: kept while they are
+   in the beta, deleted when it ends or they leave _(maintainer, 2026-12-01)_; for one child, that
+   is the remaining household's mail. The withdrawal thread is kept only until close-out.
+7. **Read back** every store outside the database before closing: the form absent from Drive and
+   its trash; the waitlist entry absent; the invitation no longer usable; the mailbox and the operator's
+   copies searched again and clear; for a household, the Clerk users gone. A store that failed is recorded as pending in the ledger and retried, without
+   re-running the database erasure. The family is not told it is done until every applicable store
+   reads back.
+8. **Close out:** record completion in the ledger, delete the held restore branch once its window
+   has passed (the chosen runbook's rule), delete the withdrawal thread, and send the last message.
+
+### Before setup (no household yet)
+
+The form was signed and returned, but no household was made and no athlete exists. An unused
+admission and a pending invitation for the signer's address may exist. No pause and no ledger entry:
+there is nothing in the database to restore.
+
+1. **Verify** that the request comes from the adult who signed the form, on the email thread the
+   form was sent on. There is no owner yet, so Precondition 2 does not apply.
+2. **Close the way in first,** so setup cannot happen while this runs: revoke any pending Clerk
+   invitation for their address (Clerk dashboard → Users → Invitations), and 🚧 remove the unused
+   admission, _owed by the admit correction's PR (chunk 2w)_.
+3. **Confirm no household was made.** If a Clerk account exists for their address, check that it
+   holds no membership (`household_members`, by its Clerk user id). **If it holds one, stop:** setup
+   happened, and this is the household path above, with its 7-day pause.
+4. **Only then remove** the form (by its file, from Drive and that same file in Drive's trash), their
+   waitlist entry, the Clerk account if one exists, and the mailbox and operator copies, as step 6.
+5. **Read back** each, as step 7, then tell them it is done.
+
+### Every store, and which step reaches it
+
+A checklist, not a second "what remains" list: that list is [notice.md](./privacy/notice.md) →
+"Deleting your data". Each row cites the inventory, which owns retention.
+
+| Store                                                           | Whole household                                                                                                        | One child                                                                                                   |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| The database, hidden rows included (inventory §1a, §5)          | Delete a household, step 4                                                                                             | Erase one athlete; its report and confirmations still apply to household-owned programs and typed movements |
+| A used admission (spec K13)                                     | Step 4, once migration (d) adds admissions to the erasure graph                                                        | Stays: it belongs to the household                                                                          |
+| An unused admission and a pending Clerk invitation              | Delete a household step 5b (the admission is owed by the admit correction's PR)                                        | Not touched                                                                                                 |
+| The signed form, in Drive and Drive's trash                     | Delete a household step 5b                                                                                             | Step 5: the old form; the re-signed one stays                                                               |
+| Clerk accounts and their sessions                               | Delete a household steps 0b and 6 (deleting a user ends its sessions)                                                  | Not touched                                                                                                 |
+| Clerk's own sign-in logs                                        | Not reached: Clerk's retention after a user is deleted is a console read still owed (inventory §8)                     | Not touched                                                                                                 |
+| A Clerk waitlist entry                                          | Delete a household step 5b                                                                                             | Not touched                                                                                                 |
+| The maintainer's mailbox                                        | Step 6                                                                                                                 | Step 6, for that child                                                                                      |
+| Neon point-in-time history and the held restore branch          | Their own windows (inventory §8); the branch at close-out                                                              | The same                                                                                                    |
+| The deletion ledger entry                                       | Created here; deleted on the ledger's own rule                                                                         | The same                                                                                                    |
+| Sentry, Vercel logs                                             | Their own windows (inventory §7, §8). Sentry is not "no id": a scope-miss event carries a refused resource's public id | The same                                                                                                    |
+| Upstash keys                                                    | The app's keys expire in minutes; Upstash's own retention is a console read still owed (inventory §8)                  | The same                                                                                                    |
+| A Clerk user id in the scope-capture set (`reportedUnresolved`) | Held in the server process's memory until it restarts (inventory §8)                                                   | The same                                                                                                    |
+| Exports the family downloaded, and their browsers               | Theirs (inventory §8)                                                                                                  | The same                                                                                                    |
+
+### What the family is told
+
+On the verified channel, with no child's name and no logged value in any message:
+
+1. **On verifying:** the request is received, and the scope question.
+2. **Once the scope is confirmed:** what will be erased; the date, 7 days out; that replying cancels
+   it; that nothing changes until then; the export offer (Delete a household step 1); for one child,
+   the request for the re-signed form, and that logging for the others should wait until it is back.
+3. **Immediately before the apply:** the re-confirmation Precondition 1 requires. No answer is not a
+   yes: wait.
+4. **After every store reads back:** it is done; the date the held restore copy will be deleted; and
+   notice.md → "Deleting your data" for what remains.
+
+### What is proven, and what is not
+
+- The database erasure is proven only as far as each erasure runbook says of itself.
+- The stores outside the database are dashboard acts; step 7's readback is their only evidence, and
+  the ledger records it.
+- Admissions are the spec's, not yet the code's. Neither the table nor the admit correction exists.
+- This section was walked as a read-only dry run of Delete a household's step 3 on a non-seed
+  preview household; Precondition 2 of that runbook is rewritten by `PRIV-3` 2b, and the full walk is
+  recorded after 2b lands.
+
+## A library movement is withdrawn (BETA1-G1 O5)
+
+**When:** a movement in the shared library turns out to be unsafe or wrong, and households should
+stop using it.
+
+**Today it cannot be withdrawn.** Three things hold it in place:
+
+- CI's append-only guards refuse removing a shipped slug (`.github/scripts/check-catalog-append-only.mjs`;
+  `packages/shared/src/catalog/approvals.ts:66`);
+- the seed only inserts, so a slug removed from the source would stay a live row anyway
+  (`packages/db/src/seed.ts:470`, `:509`);
+- nothing may set `movements.deleted_at` (`packages/db/src/schema.ts:872`).
+
+**The interim** _(maintainer, 2026-12-01)_: tell each household, on the verified channel, not to
+use the movement, and name the replacement if there is one. A household's own programs that use it
+keep working; nothing is changed for them.
+
+**The fix is [`CAT-6`](./plan.md#cat-6)**, a guarded correction that withdraws one catalog movement,
+the contract owner's, after the invite. A household's own typed movement is a different case:
+[Remove one program, workout or typed item on request](#remove-one-program-workout-or-typed-item-on-request).
+
+## Clear the waitlist (BETA1-G1 O5)
+
+**The rule** _(maintainer, 2026-12-01)_: a waitlist entry is removed when its invitation goes out, and
+every 30 days otherwise. It is stated in inventory §8 and the notice with migration (d).
+
+1. **When you invite someone from the waitlist,** remove their entry the same day: Clerk dashboard →
+   the production instance → Waitlist → the entry → remove.
+2. **Every 30 days,** remove **every** remaining entry the same way, and note the date (no
+   addresses) in the ops notes. So no entry outlives one 30-day cycle.
+3. **On request,** remove an entry at once, as `notice.md` promises, once the request is confirmed
+   from the address on the entry. Never say whether some other address is on the waitlist.
+
+⛔ **Before first use,** the notice and inventory §8 state this rule (with migration (d)); until
+then the notice's "ask and you will be told" stays true.
+
+---
+
 ## AUTH-1 — the consent and dashboard checklist (PRIV-1 supplies it)
 
 [beta-1.md](./milestones/beta-1.md) §3 says Clerk's dashboard settings "live nowhere in code, so they
@@ -2927,8 +3197,9 @@ moves them, so treat a path that does not resolve as a renamed page, not a missi
       ⚠️ **This mode is load-bearing for published copy.** `docs/privacy/notice.md` and
       `SIGN_IN_COPY.invitation`/`.waitlist` describe it, and nothing in the repo can read the mode at
       runtime — so **changing it here means changing both in the same breath**, or the published
-      notice becomes false. ⏳ Owed: the waitlist retention console read, which
-      `data-inventory.md` §7 tracks. ✅ **It exists, it is called
+      notice becomes false. ⏳ Owed until migration (d) states it in `data-inventory.md` §8: the
+      waitlist's retention. The rule is the maintainer's (2026-12-01), and the procedure is
+      [Clear the waitlist](#clear-the-waitlist-beta1-g1-o5). ✅ **It exists, it is called
       `Invite-only`** (API value `restricted`), on the **Access mode** page
       (`dashboard.clerk.com/~/user-authentication/access-mode`), one of three modes with `Open`
       (`public`) and `Waitlist` (`waitlist`). ✅ **It blocks**, per Clerk's
