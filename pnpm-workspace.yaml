@@ -119,9 +119,11 @@ overrides:
   # never dragged across a major; capped <9 for the same reason.
   #
   # ⚠️ Its effect today is that ws LEAVES the tree: the override rewrites @vercel/functions' optional
-  # peer to `>=8.23.0 <9`, nothing provides it, so pnpm installs none. That is safe: ws is loaded only
-  # by `@vercel/functions/websocket` (`upgradeWebSocket`, a guarded dynamic import), and the app
-  # imports only `attachDatabasePool` from the package root (lib/dal/db.ts). If a later dependency
+  # peer to `>=8.23.0 <9`, nothing provides it, so pnpm installs none. That is safe: ws is loaded
+  # only by `await import("ws")` inside `upgradeWebSocket()`, which throws a clear "ws is required"
+  # error when it is missing, and the app never calls it (it imports only `attachDatabasePool`,
+  # lib/dal/db.ts). The package root does `require('./websocket')` eagerly, so that module is
+  # loaded and the import's text reaches the server build; CI's `next build` proves that builds. If a later dependency
   # brings ws in, it resolves 8.23.0 or newer: `npm diff ws@8.21.1..8.23.1` was reviewed (lib/ only;
   # new requires are Node built-ins http, util, querystring; no dependencies, no install script).
   # Drop this once @vercel/functions' range excludes <8.23.0 or nothing declares ws.
