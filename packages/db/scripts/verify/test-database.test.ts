@@ -50,6 +50,18 @@ describe('seedTestHousehold', () => {
   it('binds the given login to one household, and no other login to any', async () => {
     expect(await membershipHousehold(asNodePg(db), OWNER)).toHaveLength(1);
     expect(await membershipHousehold(asNodePg(db), NOBODY)).toEqual([]);
+    // Exactly the logins it was given: the seed itself binds nobody.
+    const members = await db
+      .select({ login: schema.householdMembers.clerkUserId })
+      .from(schema.householdMembers);
+    expect(members.map((m) => m.login)).toEqual([OWNER]);
+  });
+
+  it('refuses a handle that is not a PGlite, before writing anything', async () => {
+    const notPglite = { $client: {} } as unknown as Parameters<typeof seedTestHousehold>[0];
+    await expect(seedTestHousehold(notPglite, [OWNER])).rejects.toThrow(
+      'refused: not an in-process PGlite database',
+    );
   });
 
   it("returns the fixture world's programs, and the write case's has nobody on it", async () => {

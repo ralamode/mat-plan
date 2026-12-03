@@ -17,8 +17,9 @@ import { schema } from '../../src/client';
  * an EMPTY, unmigrated database, so building and migrating are separate steps.
  *
  * ⚠️ **Imports neither `harness.ts` nor `verify.ts`.** Both act on import: the harness builds its
- * database, and `verify.ts` runs every proof. The import-pins guard holds this module's runtime
- * closure inside `pglite.ts`, `test-database.ts` and `packages/db/src/`.
+ * database, and `verify.ts` runs every proof. PR 6b adds the import pin
+ * (`apps/web/test/program-imports.test.ts`) that holds what `apps/web` reaches through this module
+ * to `pglite.ts`, `test-database.ts` and `packages/db/src/`.
  */
 
 /** A drizzle client over one PGlite, typed as PGlite's driver types it. */
@@ -37,6 +38,15 @@ export async function migratePglite(db: PgliteDb): Promise<void> {
   await migrate(db, {
     migrationsFolder: fileURLToPath(new URL('../../migrations', import.meta.url)),
   });
+}
+
+/**
+ * Throws unless `db` is a client over an in-process PGlite. A writer that binds logins calls it
+ * first, so a cast cannot point it at a real database: the type alone is erased at run time.
+ */
+export function assertPglite(db: { $client: unknown }): void {
+  if (!(db.$client instanceof PGlite))
+    throw new Error('refused: not an in-process PGlite database');
 }
 
 /**

@@ -11,7 +11,7 @@ import {
   seedFixtureProgramClientId,
 } from '../../src/writers/program/seed-fixtures';
 
-import { asNodePg, type PgliteDb } from './pglite';
+import { asNodePg, assertPglite, type PgliteDb } from './pglite';
 
 /**
  * **The web runner's database** (Beta 1 chunk 0, PR 6, P14): the test seed, plus one membership for
@@ -21,14 +21,17 @@ import { asNodePg, type PgliteDb } from './pglite';
  *   world's programs through the real program writers, as `db:verify` and every e2e database do.
  *   It writes no membership, on purpose; this adds one per login, here in `packages/db`, because a
  *   membership needs a scope and a scope may only be minted here (`src/scope.test.ts`).
- * - **Takes a handle, never a URL.** It writes only to the PGlite it is given, so it cannot be
- *   pointed at a real database to bind a real login.
+ * - **Takes a handle, never a URL, and refuses any handle but a PGlite's** (`assertPglite`, checked
+ *   at run time), so it cannot be pointed at a real database to bind a real login.
  *
- * Its reader is the case table's real runner (`apps/web/test/case-table/`, the second half of PR 6),
- * which imports this module and nothing else under `scripts/`.
+ * Its reader is the case table's real runner (`apps/web/test/case-table/`, PR 6b, which also pins
+ * that edge as the one `apps/web` test file reaching `scripts/`).
  */
 
 export { asNodePg, createPglite, migratePglite, type PgliteDb } from './pglite';
+
+/** The fixture source whose world the seed writes (`seed-fixtures.ts`): the only one a case can run on. */
+export const SEEDED_SOURCE = 'today-two-programs' as const;
 
 /** What the seed made, by the fixture world's ids: public ids only. */
 export type TestHousehold = {
@@ -40,12 +43,14 @@ export type TestHousehold = {
 
 /**
  * Seed `db` (migrated, empty) and make each of `logins` an owner of the seed household. A login
- * left out has no household: that is how a case signs in as nobody's member.
+ * left out has no household: that is how a case signs in as nobody's member. Once per database: a
+ * second call fails on the login's unique membership.
  */
 export async function seedTestHousehold(
   db: PgliteDb,
   logins: readonly string[],
 ): Promise<TestHousehold> {
+  assertPglite(db);
   const pg = asNodePg(db);
   await seed(pg, { fixtures: true });
 
@@ -63,8 +68,7 @@ export async function seedTestHousehold(
     });
   }
 
-  // The seed's world is `today-two-programs`' (`seed-fixtures.ts`), so its programs are these.
-  const world = DAY_PLAN_FIXTURE_SOURCES['today-two-programs'].world;
+  const world = DAY_PLAN_FIXTURE_SOURCES[SEEDED_SOURCE].world;
   const rows = await db
     .select({ clientId: schema.programBlocks.clientId, publicId: schema.programBlocks.publicId })
     .from(schema.programBlocks)

@@ -1423,7 +1423,7 @@ each assert their start. So it is cut as § Size says, after row 19, which holds
   migrated by it, and `seedTestHousehold` with its test. About 70 source lines. The direct reads row
   4 lists (`hiddenAtOf`, `storedSetsOf`) move to 6b, their first reader, so 6a exports nothing
   without one.
-- **PR 6b: rows 4's reads and 6 to 22.** The case table, both runners, the controls, coverage and
+- **PR 6b: row 4's reads and rows 6 to 22.** The case table, both runners, the controls, coverage and
   the pins, stacked on 6a. About 385 source lines.
 
 Neither half changes what the other proves. PR 10 still waits on both.
