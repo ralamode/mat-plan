@@ -364,7 +364,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     `<h1>`, the athlete's name, or (title still stale) says nothing (tech-debt "The route announcer
     sometimes says the athlete"). **So the day nav says the day itself:** `day-nav-live.tsx` writes
     `dayTitle` to a polite region `DAY_ANNOUNCE_DELAY_MS` after a page turn (never on arrival), and
-    keeps focus on an arrow pressed into a date bound (an `aria-disabled` button since 2026-11-30).
+    keeps focus on an arrow pressed into a date bound (an `aria-disabled` button since 2026-11-30),
+    and after the Today link (L14) moves focus to today's cell and says nothing more.
     A double announcement when Next is right is accepted; whether the two are heard in order is the
     device check that entry still owes. Two
     athletes on one day share a title, so switching between them is silent (accepted, 2026-11-20).

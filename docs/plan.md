@@ -2009,7 +2009,8 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   [docs/plans/beta1-g1-chunk-0-contract.md](./plans/beta1-g1-chunk-0-contract.md). Chunk 1's plan (the G1a
   migrations): [docs/plans/beta1-g1-chunk-1-migrations.md](./plans/beta1-g1-chunk-1-migrations.md).
   Chunk 5a's plan (lane O):
-  [docs/plans/beta1-g1-5a-onboarding-and-ops.md](./plans/beta1-g1-5a-onboarding-and-ops.md).
+  [docs/plans/beta1-g1-5a-onboarding-and-ops.md](./plans/beta1-g1-5a-onboarding-and-ops.md). L14's plan (the
+  Today control on the day nav): [docs/plans/beta1-g1-l14-today-control.md](./plans/beta1-g1-l14-today-control.md).
 
 <a id="invite-1"></a>
 
