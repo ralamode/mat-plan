@@ -1,8 +1,6 @@
-import { RememberedSwitcher } from '@/components/layout/nav-rail-memory';
+import { DayNavTodayRowSkeleton, RememberedSwitcher } from '@/components/layout/nav-rail-memory';
 import { AppShell } from '@/components/layout/app-shell';
 import { Skeleton } from '@/components/ui/skeleton';
-
-import { DayNavTodayRowSkeleton } from './day-nav-skeleton';
 
 /**
  * The day subtree's Suspense fallback (`UI-5`).
