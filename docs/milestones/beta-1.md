@@ -638,7 +638,7 @@ gantt
   refine-idea - G2's open questions                    :done,   ri,    2026-12-01, 1d
   Vertical slicing (Fable drafts, ChatGPT reviews)     :done,   slice, 2026-12-01, 4d
   Schedule chart, performance ledger                   :done,   gl,    2026-12-01, 4d
-  Lanes refreshed, models set                          :        lanes, after slice, 1d
+  Lanes refreshed, models set                          :done,   lanes, 2026-12-01, 1d
 
   section Chunk 0 - the contract (11 PRs)
   PR 1 0a-i origins and the day shape                  :done,   c01, 2026-12-01, 1d
@@ -655,26 +655,32 @@ gantt
   Contract frozen (Gate A)                             :milestone, ga, after c11, 0d
 
   section Ops and performance
-  OPS-3 restore drill                                  :active, ops3, 2026-12-01, 7d
+  OPS-3 restore drill (lane O plans, maintainer drills) :       ops3, after lanes, 7d
+  PRIV-3 2b, 3 and 3b - lane O                         :        priv3, after lanes, 4d
+  OSS-1 ref scan - lane O                              :        oss1, after lanes, 2d
+  Maintainer - live Clerk email read (A3)              :crit,   clerk, after lanes, 1d
   PERF-3 finished, then the gym re-measure             :        perf, 2026-12-01, 5d
 
   section G1a - the invite
-  Maintainer confirms The Daily Five                   :crit,   d5, 2026-12-01, 9d
-  Lane O - O4's inventory test                         :        o4, after lanes, 1d
+  Maintainer confirms The Daily Five                   :done,   d5, 2026-12-01, 1d
+  Lane B - privacy inventory, the missing columns      :        inv1a, after lanes, 2d
+  Lane O - O4's inventory test                         :        o4, after lanes inv1a, 1d
   O4's test is on main                                 :milestone, o4m, after o4, 0d
-  Lane O - O5's runbook entries, one PR                :        o5r, after lanes, 2d
+  Lane O - O5's runbook entries, one PR                :active, o5r, after lanes, 2d
   O5's runbook entries are on main                     :milestone, o5m, after o5r, 0d
-  Chunk 1 - migration (a), seen applied                :        ma, after c11 o4m, 1d
+  Chunk 1 - migration (a), seen applied                :active, ma, after c11 o4m, 1d
   Chunk 1 - migration (d), admissions                  :        md, after ma, 1d
   Chunk 1 - migration (b)                              :        mb, after md, 1d
-  Chunk 1 - migration (c)                              :        mc, after mb o5m, 1d
-  Chunk 1 - migration (e)                              :        me, after mc, 1d
+  Chunk 1 - migration (c)                              :        mc, after mb o5m priv3, 1d
+  Chunk 1 - migration (e)                              :        me, after mc c03, 1d
   Chunk 2 - the thin slice (slice 1)                   :        ts, after ma, 2d
   Chunk 2w - household setup writer (slice 2)          :crit,   w2h, after ts md, 1d
   Lane O - setup and not-linked-yet screens (5a)       :crit,   o5, after c11 lanes, 4d
   Slice 2 - the contract owner's integration PR        :crit,   s2i, after w2h o5, 12h
-  Slice 2 - lane O's e2e over the live screens         :crit,   s2e, after s2i, 12h
-  Signing in with an invite creates a household        :milestone, hh, after s2e, 0d
+  Contract owner - e2e admission seam (lane O's O-7)   :crit,   seam, after w2h, 12h
+  Lane O - O3's test                                   :        o3t, after lanes, 1d
+  Slice 2 - lane O's e2e over the live screens         :crit,   s2e, after s2i seam, 12h
+  Signing in with an invite creates a household        :milestone, hh, after s2e o3t, 0d
   Chunk 2w - days writers (slice 3)                    :        w2d, after s2i mc, 2d
   Chunk 2w - extras and the weigh-in note (slice 4)    :        w2x, after w2d, 1d
   Chunk 2w - starter writer (slice 5)                  :        w2s, after w2x me d5, 1d
@@ -684,8 +690,8 @@ gantt
   Lane P - the programs pages (4a)                     :        p4, after c11 lanes, 8d
   Lane O - documents and tests that need no contract   :active, o0, after lanes, 4d
   Lane O - the starter screen (5a)                     :        o5s, after o5, 4d
-  Chunk 6 - the invite week                            :crit,   iw, after w2s mlm l3 p4 o0 o5s s2e, 7d
-  Invite family 1                                      :milestone, inv, after iw ops3 d5, 0d
+  Chunk 6 - the invite week                            :crit,   iw, after w2s mlm l3 p4 o0 o5s hh, 7d
+  Invite family 1                                      :milestone, inv, after iw ops3 clerk, 0d
 
   section G1b - the weight work
   Chunk 7 - G1b migrations                             :        m7, after mlm, 4d

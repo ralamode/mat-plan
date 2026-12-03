@@ -39,11 +39,13 @@ lane-o-onboarding-and-ops:
   - apps/web/app/sign-in/
   - apps/web/components/onboarding/
   - apps/web/app/settings/
+  - apps/web/e2e/onboarding.a11y.spec.ts
+  - apps/web/e2e/onboarding.spec.ts
 ---
 
 # Beta 1, gate 1 — the first invited family
 
-> **Status: signed off by the maintainer, 2026-11-30; two Deltas the same day (§ Delta 2, then § Delta 1), a third that changes only the lanes' file lists (§ Delta 3), and a fourth on 2026-12-01 for admission (§ Delta 4).** Panelled by eight lenses, with a
+> **Status: signed off by the maintainer, 2026-11-30; two Deltas the same day (§ Delta 2, then § Delta 1), a third that changes only the lanes' file lists (§ Delta 3), a fourth on 2026-12-01 for admission (§ Delta 4), and a fifth the same day for chunk 1's merged letters and five launch answers (§ Delta 5).** Panelled by eight lenses, with a
 > second pass by the four whose findings reshaped it. The maintainer answered the three questions the
 > panel raised, and every finding is reconciled (§ Review-response log). This is the
 > engineering spec for the first household outside the maintainer's own. It executes a product scope
@@ -55,6 +57,86 @@ lane-o-onboarding-and-ops:
 > items: no profile is tied to a login, no age rule is added, and no athlete is pinned to a household
 > (the setup screen binds a login, as AUTH-1 does). `IMPORT-1` and `MCP-1` come after Beta 1.
 > Streaks (`MOT-1`) are gate 2, and read this spec's move facts._
+
+## Delta 2026-12-01 (5) — chunk 1's merged letters, and five launch answers
+
+**Source.** Chunk 1's reviewed migration plan
+([#880](https://github.com/ralamode/mat-plan/pull/880),
+[beta1-g1-chunk-1-migrations.md](../plans/beta1-g1-chunk-1-migrations.md)),
+and the maintainer's answers of 2026-12-01. "§ Delta 5" is this block. Its changes are edited
+in place, and each changed body row is marked ⚠️ _Changed 2026-12-01, see § Delta 5._
+
+_Roadmap alignment (2026-12-01): advances Beta 1's first gate; the merged migration letters shorten chunk 1, and the five launch answers settle G1's remaining launch details. `INVITE-1` and G2's in-app invites stay as settled in § Delta 4. Checked against the private roadmap; nothing to add here._
+
+**Decisions** (2026-12-01):
+
+1. **The new weekday key and the old key's removal are one PR, (h)–(i).** Nothing reads
+   or targets the old key, and (g) has validated the CHECK requiring `effective_from` before
+   this migration runs. The new key is created first, then the old one is dropped, in the same
+   transaction. Once a weekday has been added back, a closed row and an open row can share that
+   weekday. The old key then cannot be re-created. Recovery is fix-forward.
+2. **The extension and the EXCLUDE are one PR, (l)–(m), if the EXCLUDE is adopted.**
+   `CREATE EXTENSION btree_gist` runs before the EXCLUDE in the same migration. An EXCLUDE
+   has no `NOT VALID` step, so splitting the two buys nothing. The probe and the fallback
+   in K7 still hold.
+3. **Chunk 1 is 10 PRs; 11 if the EXCLUDE is adopted.** One migration remains unapplied
+   at most. The NOT VALID constraints and their VALIDATE steps remain separate migrations
+   in separate PRs.
+4. **Deploy order and windows** (maintainer, 2026-12-01). AGENTS.md requires an additive migration
+   to apply before the app that needs it deploys, but a merge both starts `migrate.yml` and starts
+   a Vercel production build, and nothing orders the two. The new build's inserts name every
+   column, so if it is served first they fail with `42703`. **So (a), (b) and (e) deploy behind a
+   manual promotion gate:** the maintainer turns off automatic production promotion before the
+   merge and promotes the build only once the apply is confirmed (three manual promotions in
+   all), and they still merge outside logging hours. (f), (h)–(i), (j) and (l)–(m) merge outside
+   logging hours, with
+   `lock_timeout = '2s'`, because they take `ACCESS EXCLUSIVE` on tables the day page reads
+   or logging writes.
+   **After (f), an old deployment is an accepted exception** (maintainer, 2026-12-01): a request
+   that still reaches an older build's `putOn` is refused with `23514`, reported, and recovered by
+   a reload. It is a refused write, never a wrong row.
+5. **The household-delete runbook's admissions row moves from (d) to (c).** (d) still
+   adds `admissions` to `HOUSEHOLD_GRAPH`, but edits no household-delete runbook.
+   (c) already edits that runbook's step table, and adds the admissions row there.
+6. **K7's range CHECK raises `23514`, not `22000`.** `22000` is what the `daterange()`
+   constructor raises for a reversed range. The CHECK refuses that range before the
+   constructor is reached.
+7. **ADR 0010 §5's last-write-wins rule on a client timestamp does not apply to
+   `workout_moves` or `admissions`.** A move is an append-only fact keyed by its
+   `change_id`, and an admission is a server-side record written by the maintainer's
+   command.
+8. **(f) runs in one transaction, in this order:** lock the table, add the NOT VALID CHECK, re-run
+   the backfill, then assert that no NULL remains. Adding the CHECK first closes the gap in which
+   an insert could land a NULL after the backfill.
+
+**Launch answers** (maintainer, 2026-12-01):
+
+1. **Feedback and consent withdrawal go to the same address:** the one in the privacy
+   notice's "Asking for anything" section. Neither goes to the public repo's issues
+   or to a reply to the invitation.
+2. **Waitlist retention.** An entry is removed when its invitation is sent. Entries
+   still waiting are removed every 30 days.
+3. **One signed consent form per household, not per child.** The form must still
+   come back before any child is added, and is held off-app as D18 states.
+4. **Setup prefills the household name as "Home".** The person can change it before
+   submitting setup (O1).
+5. **The withdrawn-movement runbook states the gap plainly:** a movement cannot yet
+   be withdrawn from the catalog in-app. A backlog row covers that work after
+   the invite.
+
+**What changed, and where:**
+
+- **§ Delta 1 → ADR 0010:** §5's last-write-wins rule does not apply to the two new tables.
+- **Changed shapes, K7:** the range CHECK's error code, the merged weekday-key migration,
+  and the merged extension and EXCLUDE migration.
+- **Chunks:** chunk 1's letter list, PR count, (f)'s order, deploy windows, erasure runbook
+  ownership, and the table of migration letters named elsewhere; G1a's size in § Chunks, in order
+  (about 43 to 55), with chunk 1's cell in its table and § Delta 1's sizing line; Gate B's Change
+  days line, which now names (h)–(i); K7's row, where the old key now drops in (h)–(i).
+- **The body:** D18's consent form, O1's household-name prefill, and O5's feedback,
+  consent withdrawal, waitlist retention and withdrawn-movement checklist items.
+- **Unchanged:** the remaining product scope, regression register, and the separate
+  NOT VALID and VALIDATE migrations.
 
 ## Delta 2026-12-01 (4) — one-step admission, and joining a household reserved
 
@@ -162,6 +244,11 @@ spec has them. It found lane L's list three files short, and the lanes' e2e file
 "§ Delta 3" is this block. _Proposed in the slicing's PR and not yet signed off; the maintainer's
 merge of that PR is its sign-off. It was read with the slicing by one architecture lens and one
 external reviewer, not by a panel._
+
+_Added 2026-12-01:_ `lane-o-onboarding-and-ops` gains `apps/web/e2e/onboarding.spec.ts` and
+`apps/web/e2e/onboarding.a11y.spec.ts`, lane O's e2e over the live setup screen (its plan's O-7, found by an
+overflow review of that plan). The seam that gives its signed-in session an admission stays the
+contract owner's.
 
 **What changed: six paths in the frontmatter, and nothing else.** #855 merged after this spec was
 written, and it split the day nav. `day-nav.tsx`, which is lane L's, now imports `day-nav-live.tsx`
@@ -314,12 +401,12 @@ at home, so W is never left due on no day (RG45).
 - **Unchanged:** L10's Undo of a removed weight, which is not a schedule change. L11's Undo of a
   removed extra now restores through `restoreExtra`.
 
-**Size.** One figure, in § Chunks, in order: **G1a is about 44 to 57 PRs**, G1b stays about 15 to
-21, and **G1 is about 59 to 78.** G1a was 42 to 58 after § Delta 1, and 39 to 54 once Undo left.
+**Size.** ⚠️ _Changed 2026-12-01, see § Delta 5._ One figure, in § Chunks, in order: **G1a is about
+43 to 55 PRs**, G1b stays about 15 to 21, and **G1 is about 58 to 76.** G1a was 42 to 58 after § Delta 1, and 39 to 54 once Undo left.
 
 | Chunk | 0   | 1     | 2   | 2w   | 3a  | 4a  | 5a  | 6   | G1a   |
 | ----- | --- | ----- | --- | ---- | --- | --- | --- | --- | ----- |
-| PRs   | 11  | 11–13 | 2–3 | 7–11 | 5–7 | 3–5 | 4–6 | 1   | 44–57 |
+| PRs   | 11  | 10–11 | 2–3 | 7–11 | 5–7 | 3–5 | 4–6 | 1   | 43–55 |
 
 - Taking Undo out gave back 2–3 PRs in 2w (the action, its inverses and its refusals) and 1 in 4a
   (the Undo sheet's states).
@@ -420,6 +507,7 @@ _Changed 2026-11-30, see § Delta 1_ (this block), or _see § Delta 2_.
     a move reached the server first. How it is stored (as shown, or as an extra) is `API-1`'s
     decision. Online, G1 keeps the check at arrival (P1).
 - **Schedule writes are planning writes, online only** (§1): moves, Change days, Put on and Take off.
+- ⚠️ _Changed 2026-12-01, see § Delta 5._ **§5's last-write-wins rule on a client timestamp does not apply to `workout_moves` or `admissions`:** a move is an append-only fact keyed by its `change_id`, and an admission is a server-side record written by the maintainer's command.
 - **Replays** (§5, §6): § Replay contract. It is checked in chunk 0, not assumed.
 - **New refusal words are additive** (§2).
 
@@ -677,15 +765,18 @@ after. Each case runs on the real runner once its writer exists (Gate B).
   `clientId`, is the table row: it is neither an input nor a read DTO. `movedBy` comes from the
   session, and the read DTO omits both (K5). `MOVE_AHEAD_DAYS` is the day page's look-ahead
   (`LOOK_AHEAD_DAYS`, six), derived from that one constant and never typed twice (§ Delta 2).
-- **K7 (weekday dates):** `effective_from` is materialized, and a CHECK requires `effective_to >=
-effective_from` (a reversed range raises `22000`).
+- ⚠️ _Changed 2026-12-01, see § Delta 5._ **K7 (weekday dates):** `effective_from` is materialized,
+  and a CHECK requires `effective_to >= effective_from` (a reversed range raises `23514`.
+  `22000` is what the `daterange()` constructor raises, which the CHECK prevents from being reached).
   - **Adding a weekday back opens a new row from its effective day.** It never revives a closed or
     soft-deleted one, so the change that closed that row keeps its stamp, and a replay can still
     find it. The in-place "revives that row" is superseded.
-  - **The new key, on local columns only:** `CREATE UNIQUE INDEX uq_program_assignment_weekdays_period
+  - ⚠️ _Changed 2026-12-01, see § Delta 5._ **The new key, on local columns only:** `CREATE UNIQUE INDEX uq_program_assignment_weekdays_period
 ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE deleted_at IS NULL`,
-    built in (h) after (g)'s VALIDATE. The in-place K7 key with `coalesce(…, assignment start)` is
-    superseded.
+    built in (h)–(i) after (g)'s VALIDATE. The old key is dropped in the same migration, after the
+    new one is built and once nothing reads or targets the old one. The in-place K7 key with
+    `coalesce(…, assignment start)` is superseded. After the first add-back leaves a closed and an
+    open row for one weekday, the old key cannot be re-created. Recovery is fix-forward.
   - **A row dropped before it has started is soft-deleted, never closed.** That is any weekday row
     whose `effective_from` is on or after the dropping change's effective day, because its
     `effective_to` can't precede its `effective_from`. It covers a weekday added today and dropped
@@ -697,8 +788,9 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
     CI service. Otherwise G1 uses the unique key plus a `db:verify` overlap invariant and a
     real-Postgres concurrent case.
   - **If EXCLUDE is adopted:**
-    - `CREATE EXTENSION` gets its own migration, and the EXCLUDE another (no `NOT VALID` exists; the
-      table is small, and its plan states the row count);
+    - ⚠️ _Changed 2026-12-01, see § Delta 5._ `CREATE EXTENSION btree_gist` and the EXCLUDE
+      share one migration, (l)–(m), in that order (an EXCLUDE has no `NOT VALID` step, so splitting
+      them buys nothing; the table is small, and its plan states the row count);
     - writers map `23P01`;
     - a `db:verify` proof reads `pg_get_constraintdef`, because `schema.ts` and the drift guard can't
       hold it.
@@ -1058,7 +1150,7 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
   - the producer-side golden proof and fake/real parity pass;
   - its § Replay contract case passes;
   - for L6, #845 has merged;
-  - for Change days, migration (i) has dropped the old key.
+  - for Change days, migration (h)–(i) has dropped the old key (⚠️ _Changed 2026-12-01, see § Delta 5._).
 
   Until then, the screen merges only against its pending fixture.
 
@@ -1066,7 +1158,7 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
 
   | Old item                                                             | Gate A                                                                                                                            | Gate B, per shape                                                                                                                             |
   | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-  | 1. Chunk 0 merged; migrations applied; a contract test on both sides | Chunk 0 merged. Each G1a K-shape has its named fixture, parsed in a test, and the **consumer** side: the lane renders the fixture | That shape's migration, among (a)–(e), is applied by `migrate.yml`; Change days also needs (i). The **producer** side deep-equals the fixture |
+  | 1. Chunk 0 merged; migrations applied; a contract test on both sides | Chunk 0 merged. Each G1a K-shape has its named fixture, parsed in a test, and the **consumer** side: the lane renders the fixture | That shape's migration, of (a)–(e), is applied by `migrate.yml`; Change days needs (h)–(i) too. The **producer** side deep-equals the fixture |
   | 2. The cold first-PR dry run                                         | Whole                                                                                                                             | —                                                                                                                                             |
   | 3. The thin slice green on both runners                              | **Not in Gate A**                                                                                                                 | Whole                                                                                                                                         |
   | 4. `parallel-work.md` gates 1–6                                      | Gates 1, 2, 4, 5 and 6. Gate 2 is met by fixtures and consumer proofs                                                             | Gate 3, "observed landed": that shape's migration and writer are seen on `origin/main`                                                        |
@@ -1126,28 +1218,43 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
       Five's confirmation gates. It no longer gates Gate A;
     - each RG case's steps, to the chunk 2w writer that takes the case off pending;
     - K8's `FAR_WEIGHT`, to G1b, with L9.
-- **Chunk 1, one migration unapplied at a time, one letter each** (11; 13 if the EXCLUDE is adopted):
+- ⚠️ _Changed 2026-12-01, see § Delta 5._ **Chunk 1, one migration unapplied at a time**
+  (10 PRs; 11 if the EXCLUDE is adopted). One migration per PR, with (h)–(i) and (l)–(m)
+  each combined into one migration:
   - (a) the origin columns and `no_copy`, nullable, with the origin's member CHECK;
   - (b) the weekday dates and change-id stamps, nullable, with the range CHECK, and the backfill: one
     `UPDATE` with its row count stated in the plan, **not filtered on `deleted_at`**. A Neon restore
     branch is cut first and held 7 days; the inverse is `SET NULL`;
-  - (c) `workout_moves`, a new table, with K14's columns;
-  - (d) `admissions`, with `used_client_id`, and with **no CHECK that forbids a `household_id` on an
-    unused row** (§ Delta 4: a preset household is a join admission, reserved for in-app invites).
-    Its plan also settles what keeps one live create admission per email (K13);
+  - ⚠️ _Changed 2026-12-01, see § Delta 5._ (c) `workout_moves`, a new table, with K14's
+    columns. The household-delete runbook's step table also gains the admissions row here,
+    moved from (d);
+  - ⚠️ _Changed 2026-12-01, see § Delta 5._ (d) `admissions`, with `used_client_id`, and with
+    **no CHECK that forbids a `household_id` on an unused row** (§ Delta 4: a preset household
+    is a join admission, reserved for in-app invites). Its plan also settles what keeps one live
+    create admission per email (K13). It adds `admissions` to `HOUSEHOLD_GRAPH` but edits no
+    household-delete runbook;
   - (e) `starter_slug`;
-  - (f) **once the dated writer is live:** re-run the backfill, then `CHECK (effective_from IS NOT
-NULL) NOT VALID`;
+  - ⚠️ _Changed 2026-12-01, see § Delta 5._ (f) **once the dated writer is live:** in one
+    transaction, lock the table, add `CHECK (effective_from IS NOT NULL) NOT VALID`, re-run the
+    backfill, then assert no NULL remains;
   - (g) its VALIDATE;
-  - (h) the new weekday unique key, `uq_program_assignment_weekdays_period` (K7);
-  - (i) dropping the old weekday unique key, once nothing reads it;
+  - ⚠️ _Changed 2026-12-01, see § Delta 5._ (h)–(i), one PR: the new weekday unique key,
+    `uq_program_assignment_weekdays_period` (K7), then dropping the old weekday unique key,
+    once nothing reads or targets it. (g)'s VALIDATE must be applied first. After the first
+    add-back leaves a closed and an open row for one weekday, recovery is fix-forward;
   - (j) the origin CHECK, NOT VALID, with its cutoff after the writers are observed live;
   - (k) its VALIDATE;
-  - (l)–(m), if adopted: `CREATE EXTENSION btree_gist`, then the EXCLUDE.
+  - ⚠️ _Changed 2026-12-01, see § Delta 5._ (l)–(m), one PR if adopted:
+    `CREATE EXTENSION btree_gist`, then the EXCLUDE. Both run in the same migration,
+    because an EXCLUDE has no `NOT VALID` step.
 
   The PRs for (g) and (k) carry a read-only production count of zero violating rows before merge.
-  **Deploy windows** (an existing table gaining a column: merge outside logging hours): (a), (b),
-  (e).
+  ⚠️ _Changed 2026-12-01, see § Delta 5._ **Deploy order and windows** (merge outside logging
+  hours): (a), (b) and (e) behind a manual Vercel promotion gate, promoted only once the apply is
+  confirmed, because the new build's inserts name every column and would fail with `42703` if it
+  were served first; (f), (h)–(i), (j) and (l)–(m) with `lock_timeout = '2s'`, because they take
+  `ACCESS EXCLUSIVE` on tables the day page reads or logging writes. After (f), an old
+  deployment's write is refused, an accepted exception.
 
 - **Proofs owed,** each a `db:verify` invariant plus a mutation that turns it red:
   - K14's key, each conjunct;
@@ -1169,22 +1276,22 @@ NULL) NOT VALID`;
     `workout_moves` in the same PRs.
 - **Letters elsewhere.** The list above wins. Where the signed-off text names a migration:
 
-  | In place                                                     | Reads now                                               |
-  | ------------------------------------------------------------ | ------------------------------------------------------- |
-  | K4's "Migration 1a"                                          | (a)                                                     |
-  | K4's "a later PR adds `CHECK …` NOT VALID", and its VALIDATE | (j), (k)                                                |
-  | K7's new unique key "created under a new name first"         | (h)                                                     |
-  | K7's "(1h)", dropping the old key                            | (i)                                                     |
-  | K11's "migration 1e"                                         | (e)                                                     |
-  | Chunk 1's row: (b) "with the new unique key"                 | (b) for the columns; (h) for the key                    |
-  | Chunk 1's row: (f), (g), the origin CHECK and its VALIDATE   | (j), (k)                                                |
-  | Chunk 1's row: (h), dropping the old key                     | (i)                                                     |
-  | Chunk 5a's "O1 needs migration 1d"                           | (d), under Gate B                                       |
-  | § Before lanes start, item 1: "migrations 1a to 1e"          | (a)–(e), each under Gate B for its own shape            |
-  | Chunks 3a and 4a, and "Can run in parallel … after chunk 2"  | Lanes start at Gate A; each screen merges at its Gate B |
+  | In place                                                     | Reads now                                                                        |
+  | ------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+  | K4's "Migration 1a"                                          | (a)                                                                              |
+  | K4's "a later PR adds `CHECK …` NOT VALID", and its VALIDATE | (j), (k)                                                                         |
+  | K7's new unique key "created under a new name first"         | ⚠️ _Changed 2026-12-01, see § Delta 5._ (h)–(i)                                  |
+  | K7's "(1h)", dropping the old key                            | ⚠️ _Changed 2026-12-01, see § Delta 5._ (h)–(i)                                  |
+  | K11's "migration 1e"                                         | (e)                                                                              |
+  | Chunk 1's row: (b) "with the new unique key"                 | ⚠️ _Changed 2026-12-01, see § Delta 5._ (b) for the columns; (h)–(i) for the key |
+  | Chunk 1's row: (f), (g), the origin CHECK and its VALIDATE   | (j), (k)                                                                         |
+  | Chunk 1's row: (h), dropping the old key                     | ⚠️ _Changed 2026-12-01, see § Delta 5._ (h)–(i)                                  |
+  | Chunk 5a's "O1 needs migration 1d"                           | (d), under Gate B                                                                |
+  | § Before lanes start, item 1: "migrations 1a to 1e"          | (a)–(e), each under Gate B for its own shape                                     |
+  | Chunks 3a and 4a, and "Can run in parallel … after chunk 2"  | Lanes start at Gate A; each screen merges at its Gate B                          |
 
 - **Sizing.** The one current figure is in § Chunks, in order, whose table carries these ranges:
-  **G1a is about 44 to 57 PRs.**
+  **G1a is about 43 to 55 PRs** (⚠️ _Changed 2026-12-01, see § Delta 5_).
   - This Delta took chunk 0 from 4–6 to 6–8, chunk 1 to 11–13, and chunk 2w from 6–9 to 9–14 (the fold,
     `workoutDueOn` in each caller, and Undo by change id). That made 42 to 58.
   - § Delta 2 took Undo out: 2w gives back 2–3 (9–14 becomes 7–11), and 4a gives back 1 (4–6
@@ -1318,7 +1425,7 @@ Each is the maintainer's, dated, and not reopened here.
 | D15 | **"+ New item" asks** what is counted, then, unless it's "Just ✓", whether weight is usually, sometimes or rarely added, then Total or In each hand. The answers set the type and load class, once                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | G1b                           | 2026-11-30               |
 | D16 | **The G1 starter is The Daily Five**, an editable copy. ⚠️ _Changed 2026-11-30, see § Delta 2:_ the app says **"Drafted with AI help; every rep checked by a person."**, which is true once the maintainer confirms the definition (O5), and **"No set ever goes to failure."** Its review stays internal. It carries no weights. A second tap makes no second copy. There is no default program                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | G1a                           | 2026-11-29, 11-30        |
 | D17 | **Admission is email-bound, single-use and expiring,** and ends in-app where the household is created. The first family's second adult is bound by the existing `household-claim` correction, as an owner; in-app invites are G2. ⚠️ _Changed 2026-12-01, see § Delta 4:_ the admit correction also creates the Clerk invitation, and an admission issued with a household already set is reserved for those invites                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | G1a                           | 2026-11-26, 11-30        |
-| D18 | **A signed consent form comes back before any child is added.** It is held off-app in Google Drive. No child's age is asked. Withdrawal at G1 is by runbook                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | G1a                           | 2026-11-26               |
+| D18 | ⚠️ _Changed 2026-12-01, see § Delta 5._ **One signed consent form per household, not per child, comes back before any child is added.** It is held off-app in Google Drive. No child's age is asked. Withdrawal at G1 is by runbook                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | G1a                           | 2026-11-26               |
 | D19 | **The day comes from today's zone cookie** (`getActiveTimeZone`). A stored zone (athlete, with a household default) is G2                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | G1a                           | 2026-11-26               |
 | D20 | **The maintainer has no access path into a family's household.** Launch-week help, and entering a program a family asks for, happen over the parent's shared screen                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | G1a                           | 2026-11-30               |
 | D21 | **Nothing in G1 calls a model.** The LLM never authors a load (AGENTS.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | all                           | —                        |
@@ -1392,7 +1499,7 @@ parsed in a test. Each extends what exists, named here.
 | K4  | ⚠️ _Changed 2026-11-30, see § Delta 1 and § Delta 2._ **Value origin** (`VALUE_ORIGINS`: `typed`, `copied`, `prescribed`, `last`, plus `origin_set`). It is not "value source": `entries_value_source_check` means movement vs metric. **`unknown` is how a NULL reads in a DTO, never a stored value**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `entry_set_quantities`, `entry_sets` (for reps)                                                                                                                    | **G1a.** Migration 1a adds **nullable columns only** (an insert from code deployed before the G1 writers must still succeed). After the G1 writers are deployed, a later PR adds `CHECK (value_origin IS NOT NULL OR created_at < '<cutoff>') NOT VALID`, and a further PR runs its VALIDATE. Pre-G1 rows stay NULL, and updates to them (`updateEntrySetRows`, a revive's soft-delete) still pass. **No origin can be claimed by the client:** an untouched field sends no value, and the server fills it (`fillRowValues`: the copy, the target or last time) and records the origin; a typed field sends its value and is `typed`. `origin_set` is a smallint. Migration 1a's columns carry their member CHECK (`value_origin IN (…)`, which a NULL passes)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | K5  | ⚠️ _Changed 2026-11-30, see § Delta 1 and § Delta 2._ `DayItem` columns and `DayRow` values                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `day-shapes.ts:dayPlanSchema`; `rowWriteSchema`                                                                                                                    | **G1a:** each logged value carries its origin, and **today's and yesterday's unticked sets carry their values and origins**, so an untick survives a reload. **G1b:** each item lists its weight columns (slot, kind, unit, target, basis, built-in or added). A fixture carries an unknown slot and an unknown field, and every reader tolerates both                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | K6  | ⚠️ _Changed 2026-11-30, see § Delta 1 and § Delta 2._ **Workout move** `{ id, profile, assignment, workout, firstDueDay, fromDay, toDay, reason?, movedBy, clientId }`. This is the table row, neither an input nor a read DTO: `movedBy` comes from the session, and the read DTO omits it and `clientId`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | new table `workout_moves`, household-scoped                                                                                                                        | **G1a.** `MOVE_REASONS = rest, competition, travel, family, other`; MOT-1's excused-day reason uses this list. `MISSED_MOVE_WINDOW_DAYS = 7`, `MOVE_AHEAD_DAYS` (the day page's `LOOK_AHEAD_DAYS`, six, derived from that constant and never typed twice; § Delta 2), `MAX_MOVED_ONTO_DAY = 2`. **One live move per (profile, assignment, workout, from_day), unique.** A moved workout that is missed again may move again; its new row's `from_day` is where it last sat, and the window counts from `first_due_day`. The cap is checked under a lock on the athlete's **profile** row (it counts per athlete per day, across programs). **The resolver, `isScheduledOn`, the un-tick writer and the amend writer read `workout_moves`:** a move adds its workout to the target day and removes it from the old day, so a ✓ on the new day is accepted and one on the old day is refused (`not_scheduled`). `moved_by` is an FK to `household_members.id`, `ON DELETE SET NULL`, taken from the session, never the body. Erasure: in `HOUSEHOLD_GRAPH` and `ATHLETE_GRAPH`, with the `AND` predicate `program_assignments` uses. Exported: no (a schedule fact, not a logged value), stated in the notice                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| K7  | ⚠️ _Changed 2026-11-30, see § Delta 1 and § Delta 2._ **Per-athlete days, dated**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | `assignDraftSchema` (+ weekdays, one or more); `program_assignment_weekdays` (+ `effective_from`)                                                                  | **G1a.** The resolver (`resolveDayPlan`) **and** the ✓ check `isOnProgramThatDay` move to `assignmentDueOn` together (`scheduled.ts` says they must); `isScheduledOn`, which reads the program's own week, keeps doing so and gains K6's moves. **Weekday rows are dated:** `effective_from` (nullable: NULL means from the assignment's `active_from`, so existing rows and the deployed `putOn`, which writes all seven, need no backfill) and `effective_to` (inclusive, NULL while open). Adding a day writes a row from today. Dropping one sets `effective_to` to yesterday, or soft-deletes it if it began today; adding it back the same day revives that row. The new partial unique key (assignment, weekday, coalesce(effective_from, assignment start)) is created under a new name first, and the old key is dropped in a later PR (1h). So a past day's list never changes. "Move day" writes a K6 row with `reason` empty, not a weekday change. There is no Undo of either (§ Delta 2). This is an ADR 0007 amendment, in chunk 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| K7  | ⚠️ _Changed 2026-11-30, see § Deltas 1, 2 and 5._ **Per-athlete days, dated**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | `assignDraftSchema` (+ weekdays, one or more); `program_assignment_weekdays` (+ `effective_from`)                                                                  | **G1a.** The resolver (`resolveDayPlan`) **and** the ✓ check `isOnProgramThatDay` move to `assignmentDueOn` together (`scheduled.ts` says they must); `isScheduledOn`, which reads the program's own week, keeps doing so and gains K6's moves. **Weekday rows are dated:** `effective_from` (nullable: NULL means from the assignment's `active_from`, so existing rows and the deployed `putOn`, which writes all seven, need no backfill) and `effective_to` (inclusive, NULL while open). Adding a day writes a row from today. Dropping one sets `effective_to` to yesterday, or soft-deletes it if it began today; adding it back the same day revives that row. The new partial unique key (assignment, weekday, coalesce(effective_from, assignment start)) is created under a new name first, and the old key is dropped with it in (h)–(i). So a past day's list never changes. "Move day" writes a K6 row with `reason` empty, not a weekday change. There is no Undo of either (§ Delta 2). This is an ADR 0007 amendment, in chunk 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | K8  | ⚠️ _Changed 2026-11-30, see § Delta 1._ **Weigh-in slots** `BODYWEIGHT_CONTEXTS + pre-practice, post-practice, bedtime` (V1-32's spelling, which the CSV `context` column already writes), plus `WEIGH_INS_MODES = simple, detailed` and named thresholds `BODYWEIGHT_SOFT_CHANGE = 0.08`, `FAR_WEIGHT = { times: 2, lb: 20, kg: 9, eachTimes: 2 }` (placeholders, as the prototype has them) and `SURE_GRACE_MS = 1000`, beside `BODYWEIGHT_BOUNDS`                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `bodyweight.ts`; `bodyweightSlot`; `households`                                                                                                                    | **G1a:** the 8% note on the existing morning weigh-in. **G1b:** the three slots; a CHECK on `entries.context` for bodyweight rows only (NOT VALID, then VALIDATE in a later PR); a NULL context reads as `morning`; `households.weigh_ins_mode`. Marks V1-32 delivered                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | K9  | **Extra** `{ clientId, profile, day: today, movement, sets?, amount? }` (`weight?` in G1b)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | `entries`, outside any prescription                                                                                                                                | **G1a.** `amount` is the movement's own measure (reps, seconds or distance, by its type). Today only; removable while the day is open, and restored by `restoreExtra` (⚠️ _Changed 2026-11-30, see § Delta 2:_ a third write, the extras' own result and their refusals); exported                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | K10 | ⚠️ _Changed 2026-11-30, see § Delta 1._ **New item**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `newItemSchema`, `findOrCreateTypedMovement`                                                                                                                       | **G1b.** `{ name, counts: reps \| time \| distance \| check, weight?: usually \| sometimes \| rarely, basis?: total \| each_hand }`. `weight` is required unless `check`. One exported table maps the answers to a type and a load class                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -1550,10 +1657,11 @@ A test can fail each one; the ones marked **checklist** are launch gates instead
 
 ### Onboarding and ops
 
-- **O1** ⚠️ _Changed 2026-11-30, see § Delta 1; changed 2026-12-01, see § Delta 4._ An adult with an unused, unexpired **create** admission (`household_id IS NULL`) for their verified email and no household
+- **O1** ⚠️ _Changed 2026-11-30, see § Delta 1; changed 2026-12-01, see § Delta 4._ ⚠️ _Changed 2026-12-01, see § Delta 5._ An adult with an unused, unexpired **create** admission (`household_id IS NULL`) for their verified email and no household
   **shall** land on setup at their first sign-in: the privacy notice, the household name, then the
-  first athlete. **Signing in to a new account creates a household only this way.** It is not open
-  sign-up: without an admission, nothing **shall** be created.
+  first athlete. The household name **shall** be prefilled as "Home", and the person **shall** be
+  able to change it. **Signing in to a new account creates a household only this way.** It is not
+  open sign-up: without an admission, nothing **shall** be created.
   Creating it **shall** make them an owner and use the admission, in one transaction. The screen
   resolver and that transaction **shall** apply one shared eligibility predicate.
   **Refused, each a named test:**
@@ -1598,15 +1706,21 @@ A test can fail each one; the ones marked **checklist** are launch gates instead
   New in G1b: the three weigh-in times (the notice names them), added weight and its kind, and the
   household mode.
 
-- **O5** ⚠️ _Changed 2026-11-30, see § Delta 1 and § Delta 2._ _(checklist, before the invite)_
+- **O5** ⚠️ _Changed 2026-11-30, see § Delta 1 and § Delta 2._ ⚠️ _Changed 2026-12-01, see § Delta 5._ _(checklist, before the invite)_
   - OPS-3's single-household restore, rehearsed;
-  - the feedback link: an email to the maintainer, **never the public repo's issues**;
+  - the feedback link: the address in the privacy notice's "Asking for anything" section,
+    **never the public repo's issues or a reply to the invitation**;
   - a tester guide;
   - runbooks for a wrong entry, account recovery and **consent withdrawal** (what is erased, using
-    the erasure runbooks; the form is deleted with the household), each walked once;
+    the erasure runbooks; the household's signed consent form is deleted with the household),
+    each walked once. Consent withdrawal goes to the same address as feedback, in the privacy
+    notice's "Asking for anything" section, never the public repo's issues or a reply to the
+    invitation;
   - a one-page incident procedure;
-  - the waitlist's retention, stated;
-  - a withdrawn-movement runbook;
+  - the waitlist's retention, stated: an entry is removed when its invitation is sent, and
+    otherwise every 30 days;
+  - a withdrawn-movement runbook that states the gap plainly: a movement cannot yet be
+    withdrawn from the catalog in-app. A backlog row covers that work after the invite;
   - The Daily Five's definition is confirmed (K11 requires it before chunk 2w's `copyStarter` PR commits it; the LLM
     may draft a definition a human confirms). The starter's first line (O2) is true only from
     then.
@@ -1640,14 +1754,14 @@ A test can fail each one; the ones marked **checklist** are launch gates instead
 
 ## Chunks, in order
 
-⚠️ _Changed 2026-11-30, see § Delta 1 and § Delta 2._ Ranges, not counts, summed from the table below. **G1a: about 44 to 57 PRs. G1b: about 15 to 21. G1: about 59 to 78**, with the contract owner's G1b writers counted inside chunks 8 and 9. Beta 0 built about three for each
+⚠️ _Changed 2026-11-30, see § Delta 1 and § Delta 2._ Ranges, not counts, summed from the table below. **G1a: about 43 to 55 PRs. G1b: about 15 to 21. G1: about 58 to 76** (⚠️ _Changed 2026-12-01, see § Delta 5:_ chunk 1 is 10 PRs, or 11 with the EXCLUDE), with the contract owner's G1b writers counted inside chunks 8 and 9. Beta 0 built about three for each
 one planned, so expect more. One migration unapplied on `main` at a time; a NOT VALID and its
 VALIDATE go in separate PRs (AGENTS.md).
 
 | #   | Chunk                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | PRs   | Why it is here                                                                                                                                                         |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0   | ⚠️ _Changed 2026-11-30, see § Delta 1 and § Delta 2 (four items left it)._ **The contract:** K4–K7, K9, K11–K13 as shapes and fixtures; the copy deck; the case-table groundwork and its first case; the ADR 0007 amendment (dated weekdays, moves as facts); moving `lib/dal/day/`, the row actions and `lib/dal/program/` into `day-writers.md` and `program-writers.md`, so the contract owner's writer PRs don't edit a lane's guide; the six docs fixes in § Out of scope; the constants with their values (K8, K12); The Daily Five as a `World` constant, after the maintainer confirms its definition; the case-table spike (the real runner on PGlite, as `db:verify` uses, with a test seam on the DAL's client, which `lib/dal/recording-db.ts` says no test has today) | 11    | Every lane reads it. Beta 0's contract changed 36 times after its freeze                                                                                               |
-| 1   | ⚠️ _Changed 2026-11-30, see § Delta 1._ **G1a migrations, one at a time:** (a) value origin columns, nullable only; (b) weekday `effective_from` and `effective_to`, with the new unique key; (c) `workout_moves`; (d) `admissions`; (e) `program_blocks.starter_slug`; then, after the G1 writers deploy, (f) the dated origin CHECK NOT VALID and (g) its VALIDATE; (h) dropping the old weekday unique key (contract)                                                                                                                                                                                                                                                                                                                                                           | 11–13 | Expand, then contract. (a) precedes the thin slice; (b) P1; (c) P3; (d) O1; (e) O2; (f) only once every writer sets an origin; (h) only once nothing reads the old key |
+| 1   | ⚠️ _Changed 2026-11-30, see § Deltas 1 and 5._ **G1a migrations, one at a time:** (a) value origin columns, nullable only; (b) weekday `effective_from` and `effective_to`, with the new unique key; (c) `workout_moves`; (d) `admissions`; (e) `program_blocks.starter_slug`; then, after the G1 writers deploy, (f) the dated origin CHECK NOT VALID and (g) its VALIDATE; (h) dropping the old weekday unique key (contract)                                                                                                                                                                                                                                                                                                                                                    | 10–11 | Expand, then contract. (a) precedes the thin slice; (b) P1; (c) P3; (d) O1; (e) O2; (f) only once every writer sets an origin; (h) only once nothing reads the old key |
 | 2   | **The thin slice:** a reps item end to end, from fixture to fake to real action to the day page, with origin (L3), copy forward (L4) and untick across a reload (L5). Both runners green                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 2–3   | The contract is proved on one real path before anything widens it                                                                                                      |
 | 2w  | ⚠️ _Changed 2026-11-30, see § Delta 2._ **G1a writers and actions, the contract owner:** weekdays in the resolver and the ✓ check (P1); `moveWorkout` and `changeDays`, with no Undo (P2, P3); `addExtra`, `removeExtra`, `restoreExtra` (L11); origins recomputed (L3); `setupHousehold` and the admission correction with its purge and, from § Delta 4, its Clerk invitation step (O1, K13); `copyStarter`, with the starter constant and O2's tests (O2); the 8% note's action (L13). Each writer writes its RG case's steps when it takes the case off pending                                                                                                                                                                                                                | 7–11  | The serial path: each lane's screen waits for its writer. The order within it follows the lanes' order book                                                            |
 | 3a  | **Logging G1a, lane L (screens):** L4–L7, L11, L12 (Simple), L13, L14, L15, L16, L17 for G1a's two weigh-in strings, and P4's two lines on the day page                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | 5–7   | ⚠️ _Changed 2026-11-30, see § Delta 1._ After chunk 2                                                                                                                  |
