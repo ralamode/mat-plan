@@ -35,16 +35,19 @@ const [A, B, C] = (['1', '2', '3'] as const).map((n): NavRailAthlete => ({
 const nav = vi.hoisted(() => ({
   params: {} as Record<string, string>,
   pathname: '/p',
+  search: '',
 }));
 vi.mock('next/navigation', () => ({
   useParams: () => nav.params,
   usePathname: () => nav.pathname,
+  useSearchParams: () => new URLSearchParams(nav.search),
 }));
 
-/** Opening `athlete`'s day page: the fallback sees its param and its path. */
-function opening(athlete: NavRailAthlete, pathname = athletePath(athlete.id)) {
+/** Opening `athlete`'s day page: the fallback sees its param, its path and its query. */
+function opening(athlete: NavRailAthlete, pathname = athletePath(athlete.id), search = '') {
   nav.params = { profileId: athlete.id };
   nav.pathname = pathname;
+  nav.search = search;
 }
 
 /** Writes the memory the way a landed page does: mount the writer, then leave. */
@@ -69,6 +72,7 @@ afterEach(() => {
   forgetRail();
   nav.params = {};
   nav.pathname = '/p';
+  nav.search = '';
 });
 
 describe('the day skeleton draws the switcher row from memory', () => {
@@ -179,5 +183,54 @@ describe('the placeholder, wherever memory cannot be trusted for this row', () =
     const html = renderToString(<Loading />);
     expect(html).not.toContain(ATHLETE_SWITCHER_LABEL);
     expect(html).toContain('h-11 w-48 lg:hidden');
+  });
+});
+
+/**
+ * The Today row (L14) on a URL that names a day: the page draws it whenever the day shown is not
+ * today, so the skeleton reserves it from `?d=` (td: the day skeleton's height off today). The bar
+ * is the header stack's LAST child, after the day nav's two. The 52px it saves is
+ * `e2e/day-navigation.spec.ts`'s to measure.
+ */
+describe('the Today row, from the URL', () => {
+  /** The stack's last child is a right-aligned row holding one bar. */
+  const lastIsTodayRow = () => {
+    const last = headerStack().lastElementChild!;
+    return (
+      last.className.includes('justify-end') && last.firstElementChild?.className.includes('h-11')
+    );
+  };
+
+  it('a dated URL: one more row, last, holding a 44px bar', () => {
+    opening(A, athletePath(A.id), 'd=2026-12-02');
+    render(<Loading />);
+    expect(headerStack().childElementCount).toBe(WITH_PLACEHOLDER + 1);
+    expect(lastIsTodayRow()).toBe(true);
+  });
+
+  it.each([
+    ['no `d` (today)', ''],
+    // `page.tsx` reads `?d=a&d=b` as no day, so it renders today and draws no Today row.
+    ['two `d`s', 'd=2026-12-01&d=2026-12-02'],
+  ])('%s: no row', (_, search) => {
+    opening(A, athletePath(A.id), search);
+    render(<Loading />);
+    expect(headerStack().childElementCount).toBe(WITH_PLACEHOLDER);
+    expect(lastIsTodayRow()).toBe(false);
+  });
+
+  it.each([
+    ['/edit', athleteEditPath],
+    ['/routine', athleteRoutinePath],
+  ])('the same fallback serving %s with a `d`: no row (it has no day nav)', (_, pathFor) => {
+    opening(A, pathFor(A.id), 'd=2026-12-02');
+    render(<Loading />);
+    expect(headerStack().childElementCount).toBe(WITH_PLACEHOLDER);
+  });
+
+  it('a server render: the row is there (the route is dynamic, so the query is known)', () => {
+    opening(A, athletePath(A.id), 'd=2026-12-02');
+    const html = renderToString(<Loading />);
+    expect(html).toContain('justify-end');
   });
 });
