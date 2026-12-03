@@ -267,11 +267,12 @@ describe('the Today link (L14)', () => {
   });
 
   it("finds today's cell inside the day nav, not another nav's current item", () => {
-    // Kills: a document-wide `[aria-current]` query. The rail and the athlete switcher come first.
+    // Kills: a document-wide query. The rail and the athlete switcher come first in the document
+    // (`aria-current="page"`), and the movement picker marks its current option `true`.
     const page = (day: string) => (
       <>
         <nav aria-label="Athletes">
-          <a href="#athlete" aria-current="page">
+          <a href="#athlete" aria-current="true">
             Athlete
           </a>
         </nav>
