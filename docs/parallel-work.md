@@ -209,6 +209,42 @@ is the worked example.
    end to end, and it tests the contract before the lanes widen. After that, a contract change goes
    through integration, which tells every lane that reads it.
 
+## Once lanes run: sessions and messages
+
+Recorded 2026-12-01. The gates above stop lanes colliding in files. These rules stop them spending
+the model quota on carrying context.
+
+**Evidence:** across 2026-11-17 to 12-01, 61% of usage was lane and orchestrator sessions, at a
+median 429k tokens of context per request. Three lanes ran one session each for over 100 hours and
+31 to 51 PRs. Other sessions' messages and background-task notifications started 46% of usage; human
+prompts started 5.5%. About a third of those wake-ups led only to an acknowledgement or a relay.
+
+**The board.** Status, rulings and open questions live in an untracked directory beside the main
+checkout, `../mat-plan-board/<milestone>/`, never in the repo and never in a message:
+`README.md` (the lane table), `decisions.md` (rulings, and the standing rules below), `status/<lane>.md`
+(one file per lane, gate 6), `questions/<lane>-<n>.md` and `handoffs/`.
+
+1. **One session per PR.** When the PR merges, the session records its closing state and is stopped.
+   The next PR starts a new session from the contract, the lane brief and that record.
+2. **No large session waits cold.** A session that expects to wait more than 50 minutes writes its
+   handoff and stops. A session idle for an hour is replaced, not messaged: re-reading its whole
+   context costs as much as forty ordinary requests.
+3. **Status is a line in a file, not a message.** Opened, green, queued, merged, blocked: the lane
+   appends it to its own status file.
+4. **No acknowledgements, no broadcasts.** A rule every lane needs is written once to the decisions
+   file, which lanes read at start and before opening a PR.
+5. **A slot for a heavy local run is the heavy-run slot** (`.github/scripts/heavy-slot.mjs`, DX-18),
+   never a request to another session.
+6. **Messages are for blockers:** a question that stops work, a security or privacy blocker, a
+   conflict that needs coordination. The question goes in a question file, and one message goes to a
+   small Q&A session that answers from the contract and records any cross-lane ruling in the
+   decisions file.
+7. **A handoff names** the lane, worktree, branch and head SHA, the contract, the task and its
+   acceptance criteria, what is done, open findings and questions, decisions taken, verification done
+   and owed, and the next step. With a PR open, it is the PR's `## Handoff` comment
+   ([ship-pr](../.claude/skills/ship-pr/SKILL.md)); without one, `handoffs/` on the board. A compaction
+   summary is never the only copy of a contract rule.
+
 ## When a gate fails
 
 **Do not parallelize.** Pick an order, write down why, and put it where the next session will see it —
