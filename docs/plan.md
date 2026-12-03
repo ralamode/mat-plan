@@ -1959,6 +1959,15 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   on 2026-11-17). First, `check-feature-guides.mjs`'s `owns:` parser must become an importable
   module. Projects are many-to-many plus a catch-all, never "exactly one".
 
+- **DX-19 — one session per PR; status in files, not messages.** _(maintainer, 2026-12-03.)_ Two
+  weeks of transcripts (2026-11-17 to 12-01) put 61% of model usage in long-lived lane and
+  orchestrator sessions at a median 429k tokens of context per request, woken mostly by other
+  sessions' messages and background notifications rather than by the maintainer. ✅ The session and
+  messaging rules are in [parallel-work](./parallel-work.md) → "Once lanes run: sessions and
+  messages", with pointers from AGENTS.md, `start-task` and `ship-pr`; `review-pr` records the reviewed
+  SHA, treats an unfinished lens as incomplete, and re-reviews only the fix commits. Docs-shaped, no
+  plan.
+
 - **PERF-1 — measure Web Vitals from real use, and budget the client bundle.** _(maintainer,
   2026-11-13; [principles](./principles.md) → Fast is a feature.)_ The budget (p75 mobile: LCP < 2.5 s ·
   INP < 200 ms · CLS < 0.1) is written in AGENTS.md and ADR 0001 but nothing measures it. **(a)** Land
