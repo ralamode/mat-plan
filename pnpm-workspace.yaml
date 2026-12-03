@@ -107,3 +107,22 @@ overrides:
   # runtime dependencies. Tarball integrity sha512-8BPK2r+sKWC8…DEOgPg== (matches pnpm-lock.yaml),
   # gitHead 9bfd202a matches the v7.1.2 tag.
   'cross-spawn@>=7.0.0 <7.1.2': '>=7.1.2 <8'
+  # GHSA-37g9-w4hg-h9qr (HIGH) — memory-exhaustion DoS: a peer can make ws queue unbounded automatic
+  # pong replies. Patched in 8.23.0 for the 8.x line.
+  #
+  # Reached the PRODUCTION tree through @vercel/functions, which declares `ws: '>=8'` as an optional
+  # peer, so the lockfile's 8.21.1 satisfied it and nothing upstream will move it. As with
+  # cross-spawn above, an in-range lockfile bump would clear it today, but only the override stops a
+  # later resolve from picking a vulnerable 8.x again.
+  #
+  # KEYED BY VERSION, to the vulnerable 8.x releases only (>=8.0.0 <8.23.0), so a 7.x dependent is
+  # never dragged across a major; capped <9 for the same reason.
+  #
+  # ⚠️ Its effect today is that ws LEAVES the tree: the override rewrites @vercel/functions' optional
+  # peer to `>=8.23.0 <9`, nothing provides it, so pnpm installs none. That is safe: ws is loaded only
+  # by `@vercel/functions/websocket` (`upgradeWebSocket`, a guarded dynamic import), and the app
+  # imports only `attachDatabasePool` from the package root (lib/dal/db.ts). If a later dependency
+  # brings ws in, it resolves 8.23.0 or newer: `npm diff ws@8.21.1..8.23.1` was reviewed (lib/ only;
+  # new requires are Node built-ins http, util, querystring; no dependencies, no install script).
+  # Drop this once @vercel/functions' range excludes <8.23.0 or nothing declares ws.
+  'ws@>=8.0.0 <8.23.0': '>=8.23.0 <9'
