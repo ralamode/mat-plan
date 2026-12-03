@@ -24,3 +24,12 @@ export const DAY_TODAY_COPY = {
   text: 'Today',
   label: (today: string) => `Back to today, ${formatDayLong(today)}`,
 } as const;
+
+/**
+ * How long after a page turn the day is said. ⚠️ **Unmeasured.** It is an ORDERING margin behind
+ * Next's assertive route alert, which fires in the commit that shows the new day; whether an engine
+ * queues or drops a polite change spoken during that alert is the device check owed by the plan
+ * (`docs/plans/td-day-route-announcer.md`). The only measured precedent is 60 ms, for a different
+ * collision (`ANNOUNCE_AFTER_FOCUS_MS`).
+ */
+export const DAY_ANNOUNCE_DELAY_MS = 200;

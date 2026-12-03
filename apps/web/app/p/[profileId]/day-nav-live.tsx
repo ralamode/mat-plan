@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { Announcer } from '@/components/ui/announcer';
 import { CLAIM_TTL_MS, isNowhere } from '@/lib/a11y/focus-handoff';
 
-import { DAY_ARROW_ATTR, DAY_TODAY_ATTR } from './day-arrow';
+import { DAY_ANNOUNCE_DELAY_MS, DAY_ARROW_ATTR, DAY_TODAY_ATTR } from './day-arrow';
 
 /**
  * Where a Today press sends focus: today's cell in the week strip, the one `aria-current="true"`
@@ -14,14 +14,8 @@ import { DAY_ARROW_ATTR, DAY_TODAY_ATTR } from './day-arrow';
  */
 const TODAY_CELL = 'ul [aria-current="true"]';
 
-/**
- * How long after a page turn the day is said. ⚠️ **Unmeasured.** It is an ORDERING margin behind
- * Next's assertive route alert, which fires in the commit that shows the new day; whether an engine
- * queues or drops a polite change spoken during that alert is the device check owed by the plan
- * (`docs/plans/td-day-route-announcer.md`). The only measured precedent is 60 ms, for a different
- * collision (`ANNOUNCE_AFTER_FOCUS_MS`).
- */
-export const DAY_ANNOUNCE_DELAY_MS = 200;
+/** Re-exported for the island's tests; it lives in `day-arrow.ts` so the e2e can import it. */
+export { DAY_ANNOUNCE_DELAY_MS };
 
 /** The region is emptied this long after it speaks, so it is never a stale copy of the date line. */
 export const DAY_ANNOUNCE_CLEAR_MS = 5_000;
@@ -165,8 +159,13 @@ export function DayNavLive({
       Date.now() - press.at <= CLAIM_TTL_MS &&
       isNowhere(document.activeElement, null)
     ) {
+      // A Today press reaches here only on a turn TO today: the link renders on every other day in
+      // the same slot, so React keeps that element, and a remount (another athlete) resets these
+      // refs. So the strip's `aria-current` cell IS today's.
       const target = root.current?.querySelector<HTMLElement>(press.target);
-      target?.focus({ preventScroll: true });
+      // An arrow stays where it was pressed; today's cell is a row ABOVE the gone link, which at
+      // large text on a short phone can be off the top, so the browser may scroll it into view.
+      target?.focus({ preventScroll: !press.quiet });
       // Today's cell is named "…, today": with Next's route alert, the line would be a third
       // utterance on every Today tap on an iPhone (#855's review refused that count). A bound arrow
       // still says it (rare; accepted 2026-11-26).

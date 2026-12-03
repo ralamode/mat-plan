@@ -313,6 +313,22 @@ describe('the Today link (L14)', () => {
     expect(document.activeElement).toBe(todayCell());
   });
 
+  it("across midnight: a Today press lands on the NEW today's cell, from a link with no ?d=", () => {
+    // ChatGPT's P2-02 on #887: the server's today, not a fixed date, is the oracle. The link is the
+    // bare athlete URL, so a press just before midnight resolves to the next day on the server.
+    const NEXT = addDays(TODAY, 1);
+    const { rerender } = render(nav(YESTERDAY));
+    expect(todayLink()!.getAttribute('href')).toBe(athletePath(PROFILE));
+    todayLink()!.focus();
+    fireEvent.click(todayLink()!);
+    rerender(nav(NEXT, NEXT));
+    expect(document.activeElement).toBe(
+      screen.getByRole('link', { name: `${formatDayLong(NEXT)}, today` }),
+    );
+    advance(DAY_ANNOUNCE_DELAY_MS * 5);
+    expect(region().textContent).toBe('');
+  });
+
   it("a Safari tap (nothing focused) also lands on today's cell", () => {
     const { rerender } = render(nav(YESTERDAY));
     fireEvent.click(todayLink()!);

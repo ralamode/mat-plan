@@ -11,7 +11,11 @@ import {
   SETTINGS_PATH,
 } from '../lib/constants';
 import { formatDayLong } from '../lib/date';
-import { DAY_ARROW_ATTR, DAY_TODAY_COPY } from '../app/p/[profileId]/day-arrow';
+import {
+  DAY_ANNOUNCE_DELAY_MS,
+  DAY_ARROW_ATTR,
+  DAY_TODAY_COPY,
+} from '../app/p/[profileId]/day-arrow';
 
 import { expectLinkTargets, expectNoAxeViolations } from './a11y-checks';
 import { DESKTOP_VIEWPORT, NARROW_VIEWPORT } from './contexts';
@@ -182,11 +186,18 @@ test('on no program, forward stops at today, the future renders today, and a mal
   await nav.getByRole('link', { name: /^Previous day/ }).focus();
   await page.keyboard.press('Enter');
   await page.waitForURL((u) => u.searchParams.has('d'));
+  // The island has said "Yesterday · …" and still holds it: Today must drop it and say nothing.
+  const dayLine = page.getByRole('status').filter({ hasText: /^(Today|Yesterday) · / });
+  await expect(dayLine).toHaveText(/^Yesterday · /);
   await todayLink(page).focus();
   await page.keyboard.press('Enter');
   await page.waitForURL((u) => !u.searchParams.has('d'));
   await expect(dayLineText(page, /^Today ·/)).toBeVisible();
   await expect(todayCell(page)).toBeFocused();
+  // Quiet through a real App Router commit, not only a jsdom rerender (ChatGPT's P2-01 on #887):
+  // past the island's delay, its region holds no day line. Next's own announcer is not asserted.
+  await page.waitForTimeout(DAY_ANNOUNCE_DELAY_MS * 3);
+  await expect(dayLine).toHaveCount(0);
 
   for (const bad of [
     `?d=${isoDaysAgo(-1)}`,
@@ -257,5 +268,24 @@ test.describe('the Today link on a phone (L14)', () => {
       outline: getComputedStyle(el).outlineStyle,
     }));
     expect(ring).toEqual({ focusVisible: false, outline: 'none' });
+  });
+
+  test("by keyboard on a short screen at 200% text, today's cell is scrolled into view", async ({
+    page,
+  }) => {
+    // ChatGPT's P2-03 on #887: the cell is a row ABOVE the link that held focus, so with the link at
+    // the top of a short screen it can start off the top. An arrow keeps `preventScroll`; Today
+    // lets the browser bring the cell into view.
+    await page.setViewportSize({ width: NARROW_VIEWPORT.width, height: 320 });
+    await page.goto(`${SEED_PROFILE_ROUTE}?d=${isoDaysAgo(1)}`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+    await todayLink(page).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await todayLink(page).focus();
+    await page.keyboard.press('Enter');
+    await page.waitForURL((u) => !u.searchParams.has('d'));
+    await expect(todayCell(page)).toBeFocused();
+    await expect(todayCell(page)).toBeInViewport();
   });
 });
