@@ -15,6 +15,35 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### Every route's JavaScript can grow by about 1 KiB at once when Turbopack lengthens its module ids (added 2026-12-03, the bundle growth since #862)
+
+- **What it is:** the bundle-drift table in
+  [#879's fragment](./changelog/2026-12-01-perf-td-shared-side-effects-false.md) charged #865 with
+  +0.7 to +3.0 KiB on every route, `/` included, and gave no cause. `next build` and `next analyze`
+  at #865 (`adb3417a`) and at its parent (`20c3ebaf`) explain it. The parent's local build matched
+  #862's CI baseline to the byte.
+  - **#865's own code, about 0.7 KiB,** on every route that loaded the program shapes:
+    `value-origins.ts` (336 B, new), `day-shapes.ts` (+233 B), the shared barrel (+32 B), zod
+    (+68 B). `/design/program` also loads the fixtures #865 extended (+1.8 KiB in all).
+  - **The rest, +0.6 to +1.3 KiB on every route,** is no code at all. #865 took the build from
+    5,286 modules to 5,297, and every Turbopack module id grew by one digit (`33201` became
+    `933201`). Each id, and each reference to one, is a byte longer, so hundreds of unchanged
+    modules (Next's router, Clerk, the app's own files) grew by 6 to 50 B each. That is all but 11 B
+    of `/`'s +739 B.
+- **Where it stands:** nothing is left to remove. On `main` (`59cc555f`, after #879's
+  `"sideEffects": false`) the build has 5,021 modules and 5-digit ids again, and
+  `value-origins.ts` (297 B) ships only on `/p/[profileId]` and `/design/program`, the two routes
+  whose client code uses `day-shapes.ts`.
+- **Why it stays here:** it will happen again. Once the build grows by roughly another 270
+  modules, every route grows by about 1 KiB in one PR that did not cause it. That move is under the
+  bundle gate's 8 KiB tolerance, but it would show up unexplained in the next baseline refresh.
+  Next offers no setting for it (`turbopackModuleIds` takes only `'named'` or `'deterministic'`).
+  The threshold is inferred from the two module counts; Next does not document it.
+- **How to recognise it:** compare the first module id in any chunk under `.next/static/chunks/`
+  before and after. One digit longer, with growth spread thinly over unchanged modules in
+  `next analyze`, is this. Anything else is real growth.
+- **Severity:** low.
+
 ### FAM-1's action schemas are still client JavaScript in the root barrel (added 2026-12-01, BETA1-G1 chunk 0 PR 2)
 
 - **What & why it's debt:** fifteen schemas only a Server Action, a fake or a test parses (the four
@@ -180,8 +209,9 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
 > lands on the answer is recast first, so the row says one sentence: "Couldn't confirm this saved."
 > for a `retry` or `own_hidden`, the refusal's own words otherwise. The UX lens chose this over
 > announcing the recast after the fact, which a screen reader would read as a second sentence after
-> the wrong one. `kept-tap.test.tsx` pins it (the matrix's `answered` + `retry` cells and the P1-1
-> probe fail on the old code). The comment on the recast's identity check now says no path reaches
+> the wrong one. `kept-tap.test.tsx` pins it: four cases fail on the old code, the matrix's two
+> `answered` + `retry` cells (✓ and un-✓), the P1-1 probe, and the P2-1 case added in review (a
+> refused ✓ with a tap held, then a tap on its answer). The comment on the recast's identity check now says no path reaches
 > it with another message. The text below is the original record.
 
 - **What & why it's debt:** a tap that lands after a refused ✓'s answer but before its render is
