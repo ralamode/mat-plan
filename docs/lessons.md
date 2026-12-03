@@ -280,6 +280,16 @@ access token`, which reads like a permissions problem with the repo. The cause w
 
 ## E2E / Playwright
 
+- **On Playwright WebKit, every navigation failed with "A TLS error caused the secure connection to
+  fail" and the pages rendered unstyled (L14's WebKit check, td day-nav fixes).** → The app's
+  `Strict-Transport-Security` header and its CSP's `upgrade-insecure-requests` (`proxy.ts`) make
+  WebKit fetch every subresource over https from the plain-http test server. Chromium exempts
+  localhost; WebKit does not. Two partial fixes failed on their own: `bypassCSP: true` (WebKit still
+  upgraded) and a `127.0.0.1` `baseURL` (HSTS skips an IP, the CSP still applied). → Strip both
+  headers from DOCUMENT responses in a WebKit-only `page.route` (`route.fetch()`, delete
+  `content-security-policy` and `strict-transport-security`, `route.fulfill({ response, headers })`),
+  and keep it out of the committed specs. A `requestfailed` listener that logs each URL is what showed
+  the `https://` scheme. Only Chromium is installed in CI, so this is a local, one-off concern.
 - **`log-bodyweight.spec.ts:46` failed at `steps.ts:206`: `getByText('90 min')` resolved to 0, with
   the snapshot showing the empty practice field focused and "cleared. It was 300 min." (#711,
   #830).** → No log was ever sent. A row's island announces and hands focus from the action's
