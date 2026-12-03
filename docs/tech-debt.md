@@ -17,31 +17,34 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ### Every route's JavaScript can grow by about 1 KiB at once when Turbopack lengthens its module ids (added 2026-12-03, the bundle growth since #862)
 
-- **What it is:** the bundle-drift table in
-  [#879's fragment](./changelog/2026-12-01-perf-td-shared-side-effects-false.md) charged #865 with
+- **What & why it's debt:** #879's bundle-drift table
+  ([its fragment](./changelog/2026-12-01-perf-td-shared-side-effects-false.md)) charged #865 with
   +0.7 to +3.0 KiB on every route, `/` included, and gave no cause. `next build` and `next analyze`
-  at #865 (`adb3417a`) and at its parent (`20c3ebaf`) explain it. The parent's local build matched
-  #862's CI baseline to the byte.
-  - **#865's own code, about 0.7 KiB,** on every route that loaded the program shapes:
-    `value-origins.ts` (336 B, new), `day-shapes.ts` (+233 B), the shared barrel (+32 B), zod
-    (+68 B). `/design/program` also loads the fixtures #865 extended (+1.8 KiB in all).
-  - **The rest, +0.6 to +1.3 KiB on every route,** is no code at all. #865 took the build from
-    5,286 modules to 5,297, and every Turbopack module id grew by one digit (`33201` became
-    `933201`). Each id, and each reference to one, is a byte longer, so hundreds of unchanged
-    modules (Next's router, Clerk, the app's own files) grew by 6 to 50 B each. That is all but 11 B
-    of `/`'s +739 B.
-- **Where it stands:** nothing is left to remove. On `main` (`59cc555f`, after #879's
-  `"sideEffects": false`) the build has 5,021 modules and 5-digit ids again, and
-  `value-origins.ts` (297 B) ships only on `/p/[profileId]` and `/design/program`, the two routes
-  whose client code uses `day-shapes.ts`.
-- **Why it stays here:** it will happen again. Once the build grows by roughly another 270
-  modules, every route grows by about 1 KiB in one PR that did not cause it. That move is under the
-  bundle gate's 8 KiB tolerance, but it would show up unexplained in the next baseline refresh.
-  Next offers no setting for it (`turbopackModuleIds` takes only `'named'` or `'deterministic'`).
-  The threshold is inferred from the two module counts; Next does not document it.
-- **How to recognise it:** compare the first module id in any chunk under `.next/static/chunks/`
-  before and after. One digit longer, with growth spread thinly over unchanged modules in
-  `next analyze`, is this. Anything else is real growth.
+  at #865 (`adb3417a`) and at its parent (`20c3ebaf`) split it in two. The parent's build totals
+  equal #862's CI baseline to the byte.
+  - **#865's own code, about 0.6 KiB,** on the routes that loaded the program shapes:
+    `value-origins.ts` (336 B, new), `day-shapes.ts` (+233 B), `program/index.ts` (+17 B), zod
+    (+49 B net). `/design/program` also loads the fixtures #865 extended (1.7 KiB in all). None of
+    it ships on `/`.
+  - **The rest, +0.6 to +1.3 KiB on every route, is no code.** The build went from 5,286 modules
+    to 5,297, and every Turbopack module id gained a digit (`33201` became `933201`), so every id
+    and every reference to one is a byte longer. Hundreds of unchanged modules (Next's router,
+    Clerk, the app's own files) grew by 1 to about 50 B each, most by 1 to 5 B. All of `/`'s
+    +739 B is this.
+  - **On `main` today** (`59cc555f`, after #879's `"sideEffects": false`) the build has 5,021
+    modules and the shorter ids again, and `value-origins.ts` (297 B) ships only on
+    `/p/[profileId]` and `/design/program`, the two routes whose client code uses `day-shapes.ts`.
+  - **Inferred, not documented by Next:** that the id width follows the module count, and that
+    the analyzer's module count (every layer, server included) is the count that matters. On that
+    reading the build is about 270 modules below the next widening.
+- **Impact:** when it happens again, every route grows by about 1 KiB in a PR that did not cause
+  it. That is under the bundle gate's 8 KiB tolerance, but it reaches the next baseline refresh
+  as growth with no reason, and refreshes must explain every row.
+- **Proposed fix:** none to make. Next has no setting for id length (`turbopackModuleIds` takes
+  only `'named'` or `'deterministic'`), so the shortcut accepted is the bytes. To recognise it:
+  compare the first module id in any chunk under `.next/static/chunks/` before and after. One digit
+  longer, with growth spread thinly over unchanged modules in `next analyze`, is this; anything else
+  is real growth.
 - **Severity:** low.
 
 ### FAM-1's action schemas are still client JavaScript in the root barrel (added 2026-12-01, BETA1-G1 chunk 0 PR 2)
