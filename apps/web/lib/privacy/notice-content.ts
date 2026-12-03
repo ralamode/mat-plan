@@ -391,7 +391,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ": a sign-in cookie, a cookie holding your timezone, your theme choice in the\nbrowser, and an identifier each device generates per logged item, per athlete added, and, in the\nprogram builder, per program, per workout, per copy and per exercise in a workout, so the same thing\nis not saved twice. Each is a random-looking code that also shows when it was made. The database also keeps the time each\nthing was saved, last changed and hidden."
+        "text": ": a sign-in cookie, a cookie holding your timezone, your theme choice in the\nbrowser, and an identifier each device generates per logged item, per athlete added, and, in the\nprogram builder, per program, per workout, per copy and per exercise in a workout, so the same thing\nis not saved twice. Each is a random-looking code that also shows when it was made. The database also keeps the time each thing was saved and, where it applies, when it was last\nchanged and hidden."
       }
     ]
   },
@@ -2191,7 +2191,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " — not by replying to whatever message arrives, even one sent to the\naddress below. This is to stop someone else having your family's data deleted."
+              "text": " — not by replying to whatever message arrives, even one sent to the\naddress below. This is to stop someone else having your family's data deleted. Every invited household has that\nthread, because its signed form comes back before any child is added; the one household without one\nis the maintainer's own."
             }
           ]
         }
@@ -2431,13 +2431,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "removing a name from the\ncurrent code does not remove it from the history"
+                  "text": "removing a name from the current code does not remove it from the history"
                 }
               ]
             },
             {
               "k": "text",
-              "text": ". That is being worked on, and it is a permanent\nlimitation of having built this in the open."
+              "text": ". A data correction\nfrom the same period also keeps a few record identifiers, and the times some weigh-ins were saved. That is being worked on, and it is a permanent\nlimitation of having built this in the open."
             }
           ]
         }
@@ -3144,7 +3144,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " \"Technical bits\" now says the database keeps the time each thing was saved, last\nchanged and hidden "
+        "text": " \"Technical bits\" now says the database keeps the time each thing was saved and, where it applies, last changed and hidden "
       },
       {
         "k": "em",

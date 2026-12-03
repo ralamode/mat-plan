@@ -80,8 +80,8 @@ and nothing else typed into the program builder does.
 **Technical bits**: a sign-in cookie, a cookie holding your timezone, your theme choice in the
 browser, and an identifier each device generates per logged item, per athlete added, and, in the
 program builder, per program, per workout, per copy and per exercise in a workout, so the same thing
-is not saved twice. Each is a random-looking code that also shows when it was made. The database also keeps the time each
-thing was saved, last changed and hidden.
+is not saved twice. Each is a random-looking code that also shows when it was made. The database also keeps the time each thing was saved and, where it applies, when it was last
+changed and hidden.
 
 **What we never ask for**: no phone number, no address, no payment details, no location, and no date
 of birth. **This app never asks you to type an email address, and no athlete's record contains one.**
@@ -341,7 +341,9 @@ Because this cannot be undone, both of the steps below stay in place:
 
 - **We will confirm the request on the email thread your signed consent form was exchanged on, and
   wait for your reply there** — not by replying to whatever message arrives, even one sent to the
-  address below. This is to stop someone else having your family's data deleted.
+  address below. This is to stop someone else having your family's data deleted. Every invited household has that
+  thread, because its signed form comes back before any child is added; the one household without one
+  is the maintainer's own.
 - **There is a 7-day pause** between confirming and deleting, so you can cancel. Nothing is removed
   during that window. A restore point is cut immediately **before** the deletion and held for **7 days
   after** it — see "What remains afterwards".
@@ -364,8 +366,8 @@ Because this cannot be undone, both of the steps below stay in place:
   anything personal.**
 - **Any export you downloaded.** That copy is yours and outside our reach.
 - **The public source code.** The project is open source. Some early test data — including two
-  children's first names — was committed to it before this review, and **removing a name from the
-  current code does not remove it from the history**. That is being worked on, and it is a permanent
+  children's first names — was committed to it before this review, and **removing a name from the current code does not remove it from the history**. A data correction
+  from the same period also keeps a few record identifiers, and the times some weigh-ins were saved. That is being worked on, and it is a permanent
   limitation of having built this in the open.
 
 ## What changed on 26 November 2026
@@ -490,8 +492,7 @@ of movement names, and the athletes and household that are no longer an exceptio
 read and approved it)_.
 **Signed off for Beta 0 by the maintainer (the household operator), 2026-11-26**, after
 the fresh start, covering every re-review above.
-**2026-12-01:** "Technical bits" now says the database keeps the time each thing was saved, last
-changed and hidden _(the maintainer approved it)_. A deletion request is confirmed on the email thread the signed consent form was exchanged on, not "the channel your invitation came through": invitations now come from the sign-in provider, and replies to them are not known to reach anyone. A request may still arrive at the address under "Asking for anything". An adult athlete asking about their own profile confirms from the address they first wrote from, twice, and the owner confirms which profile is theirs. "Everything here is entered by you" now excepts what is recorded automatically. The household's name is said to be "Home" until setup asks for one _(maintainer, 2026-12-01)_.
+**2026-12-01:** "Technical bits" now says the database keeps the time each thing was saved and, where it applies, last changed and hidden _(the maintainer approved it)_. A deletion request is confirmed on the email thread the signed consent form was exchanged on, not "the channel your invitation came through": invitations now come from the sign-in provider, and replies to them are not known to reach anyone. A request may still arrive at the address under "Asking for anything". An adult athlete asking about their own profile confirms from the address they first wrote from, twice, and the owner confirms which profile is theirs. "Everything here is entered by you" now excepts what is recorded automatically. The household's name is said to be "Home" until setup asks for one _(maintainer, 2026-12-01)_.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
