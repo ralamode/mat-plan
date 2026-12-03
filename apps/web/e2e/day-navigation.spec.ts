@@ -286,6 +286,7 @@ test.describe('the Today link on a phone (L14)', () => {
     await page.keyboard.press('Enter');
     await page.waitForURL((u) => !u.searchParams.has('d'));
     await expect(todayCell(page)).toBeFocused();
-    await expect(todayCell(page)).toBeInViewport();
+    // Wholly visible, not a sliver: a partly hidden focused cell is the bug.
+    await expect(todayCell(page)).toBeInViewport({ ratio: 1 });
   });
 });
