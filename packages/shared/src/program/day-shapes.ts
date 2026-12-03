@@ -15,6 +15,7 @@ import {
   nullableNoteSchema,
   prescribedQuantitiesSchema,
   prescribedTextSchema,
+  quantityValueSchema,
   repsSchema,
   rowValuesSchema,
   setNumberSchema,
@@ -154,6 +155,56 @@ const dayItemSchema = z.object({
    */
   rows: z.array(dayRowSchema).max(MAX_SETS_PER_MOVEMENT),
 });
+
+/**
+ * **An extra as a day lists it** (Beta 1 spec K9): one item logged on the day outside any program.
+ * It carries the item's own display fields, `supervision` included, and what was logged. It has no
+ * prescription, so no `target`, no `prescribedText` and no rows. `sets` and `amount` are both
+ * `null` for a plain ✓, and both numbers otherwise (`SETS_WITH_AMOUNT`).
+ *
+ * **`amount` is one number per set, and `unit` is ITS unit, never the unit the item logs in**
+ * (chunk 0 plan P7; the Beta 1 prototype's extra sheet). By the item's type:
+ *
+ * | Type          | `amount`                                        | `unit`              |
+ * | ------------- | ----------------------------------------------- | ------------------- |
+ * | `check`       | none: a plain ✓                                 | `null`              |
+ * | `reps`        | reps, a whole number                            | `null`              |
+ * | `weight_reps` | reps, a whole number; the load is never `amount` | `null`              |
+ * | `time_sets`   | seconds                                         | `sec`               |
+ * | `distance`    | a distance                                      | the item's distance unit |
+ * | `duration`    | seconds, as one value: `sets` is 1              | `sec`               |
+ * | `count`       | a whole count, as one value: `sets` is 1        | the count's own unit |
+ *
+ * A load on a `weight_reps` extra is G1b's own field (K9's `weight?`), so `{ sets: 3, amount: 10 }`
+ * always reads "3 × 10", never "10 lb". `duration` and `count` have no sets of their own, so an
+ * extra of either is one value with `sets: 1` (sequencing thread, 2026-12-01: accepting both costs
+ * less than a picker that filters by type for extras only). `amount` is above 0: the writer answers
+ * `bad_value` for anything this table does not allow.
+ */
+const dayExtraFieldsSchema = dayItemSchema
+  .pick({ itemPublicId: true, name: true, trackingType: true, supervision: true })
+  .extend({
+    entryPublicId: lowerCaseUuidSchema,
+    sets: setNumberSchema.nullable(),
+    amount: quantityValueSchema.positive().nullable(),
+    unit: unitSchema.nullable(),
+  });
+
+/**
+ * **An extra's sets and amount come together, or not at all**: both "this many sets of this much",
+ * or neither, a plain ✓. One rule for what `addExtra` sends, what a day lists and what a write
+ * answers (absent and `null` both read as "not given").
+ */
+export const SETS_WITH_AMOUNT = {
+  check: (extra: { sets?: number | null; amount?: number | null }) =>
+    (extra.sets == null) === (extra.amount == null),
+  message: 'an extra has both sets and an amount, or neither',
+};
+
+export const dayExtraSchema = dayExtraFieldsSchema.refine(SETS_WITH_AMOUNT.check, {
+  message: SETS_WITH_AMOUNT.message,
+});
+export type DayExtra = z.infer<typeof dayExtraSchema>;
 
 const dayWorkoutSchema = z.object({
   /**
@@ -305,6 +356,12 @@ export const dayPlanSchema = z.object({
    */
   programs: z.array(programRefSchema.extend({ order: z.number().int().min(0).nullable() })),
   workouts: z.array(dayWorkoutSchema),
+  /**
+   * The extras logged on this day (K9), in the order they were logged. **Optional until chunk 2w
+   * produces it** (chunk 0 plan P2): absent reads as none, so the resolver and the FAM-1 fixtures
+   * keep parsing. A removed extra is not listed.
+   */
+  extras: z.array(dayExtraSchema).optional(),
 });
 export type DayPlan = z.infer<typeof dayPlanSchema>;
 
@@ -468,6 +525,13 @@ export const ROW_REFUSAL = keyBySelf(ROW_REFUSALS);
 /**
  * What every row write resolves to. `values` is the row as it is now stored, with the prescription's
  * numbers filled in where the write left them out. `hiddenAt` is set by an un-tick.
+ *
+ * **`applied: false`: the answer is the row as stored, not this write's effect** (ADR 0010 §5, which
+ * this follows; chunk 0 plan P11). A losing write, and a replay of a ✓ whose row has since been
+ * amended, answer it, with `values` as the row is stored now: that is ADR 0010's `current`, so no
+ * second key holds the same row. **A replay of a ✓ whose row is unchanged answers the identical
+ * original success, with no `applied`**, so a lost response's retry gets exactly the first answer.
+ * Never `true`: present and false, or absent, as `endsToday` is present and true.
  */
 export const rowResultSchema = z.discriminatedUnion('ok', [
   z.object({
@@ -475,6 +539,7 @@ export const rowResultSchema = z.discriminatedUnion('ok', [
     entryPublicId: lowerCaseUuidSchema,
     values: rowValuesSchema,
     hiddenAt: hiddenAtSchema.optional(),
+    applied: z.literal(false).optional(),
   }),
   z.object({ ok: z.literal(false), reason: rowRefusalSchema }),
 ]);

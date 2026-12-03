@@ -175,8 +175,11 @@ export function wholeReps(targetReps: string | null): number | null {
   return parsed.success ? parsed.data : null;
 }
 
-/** A quantity's magnitude: what `numeric(8,3)` can store. A unit's own ceiling is the writer's check. */
-const quantityValueSchema = z.number().min(0).max(MAX_STORABLE_QUANTITY);
+/**
+ * A quantity's magnitude: what `numeric(8,3)` can store. A unit's own ceiling is the writer's check.
+ * Exported for an extra's `amount` (Beta 1 K9, chunk 0 plan P7), whose meaning the item's type gives.
+ */
+export const quantityValueSchema = z.number().min(0).max(MAX_STORABLE_QUANTITY);
 
 const loggedQuantitySchema = z.object({
   slot: quantitySlotSchema,

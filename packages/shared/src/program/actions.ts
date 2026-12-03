@@ -33,7 +33,40 @@ import type {
  * `limit_reached` (contract change C35): the write would take the household's own items, a
  * program's workouts or a weekday's workouts past its cap (`MAX_HOUSEHOLD_ITEMS`,
  * `MAX_PROGRAM_WORKOUTS`, `MAX_DAY_SLOTS` in `./program-shapes`). Its own word, because `invalid`
- * reads as "something you typed is wrong" and a screen marks a field for it.
+ * reads as "something you typed is wrong" and a screen marks a field for it. A move answers it too, onto
+ * a day that already holds the most moved workouts it may (RG03); a move home never does.
+ *
+ * **Beta 1's words (spec K12; chunk 0 plan, PR 2), appended after `retry`.** This docblock is the one
+ * home for what each means; the guide links here and restates none of it. Each is answered by a
+ * schedule write, as a program word, so `ROW_REFUSALS` gains none. The order a move checks them
+ * in is `decideMove`'s (chunk 0, PR 8), not this list's.
+ *
+ * - `not_scheduled`: a move home, when the workout is no longer regularly due on its home day (its
+ *   assignment, its weekday or the workout itself is gone from that day), so a move home never
+ *   leaves it due on no day (RG45). A program word here; the row word of the same name is
+ *   `ROW_REFUSALS`' and has its own rules (a ✓ on a day the workout is not due; `addExtra` on a day
+ *   with no program).
+ * - `already_on_day`: the day asked for already holds ANOTHER occurrence of the workout (a move, a
+ *   move home, or one change of a Change days). A move to the day the occurrence is on already is
+ *   not refused: it writes nothing and succeeds.
+ * - `past_day`: a move to a day before today. The one exception is a move home to a missed
+ *   workout's first due day, inside the window (`out_of_window`).
+ * - `started`: a set of the occurrence is logged, live or un-ticked, on the day it is on now. A
+ *   started occurrence stays: no further move, and no move home (RG19, RG38).
+ * - `out_of_window`: the occurrence's first due day is further back than the missed-move window,
+ *   counted from that day. Checked before `past_day`.
+ * - `moved_home`: a replay of a move whose occurrence has since been moved home. Nothing changed
+ *   (RG40).
+ *
+ * **A move further ahead than the day page opens (`MOVE_AHEAD_DAYS`, PR 5) has no word of its
+ * own:** no screen offers one, so it is an input out of range and answers `invalid`. **It is
+ * checked as the input is, BEFORE every word above:** a transport's `not_found` or `retry`, then
+ * `invalid` (the horizon included), then `started`, `out_of_window`, `past_day`, `not_scheduled`,
+ * `already_on_day`, `limit_reached`. `out_of_window` is only the past side. (Sequencing thread,
+ * 2026-12-01; spec P2 lists no word for it.)
+ *
+ * Held out on purpose (spec Delta 2), and kept out by the pinned list in `shapes.test.ts`:
+ * `reason_required`, `undo_expired`, `changed_elsewhere`, `logged_after`.
  */
 export const PROGRAM_REFUSALS = [
   'name_taken',
@@ -42,6 +75,12 @@ export const PROGRAM_REFUSALS = [
   'once_per_day',
   'limit_reached',
   'retry',
+  'not_scheduled',
+  'already_on_day',
+  'past_day',
+  'started',
+  'out_of_window',
+  'moved_home',
 ] as const;
 export type ProgramRefusal = (typeof PROGRAM_REFUSALS)[number];
 export const programRefusalSchema = z.enum(PROGRAM_REFUSALS);

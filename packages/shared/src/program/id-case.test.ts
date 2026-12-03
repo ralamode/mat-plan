@@ -1,37 +1,24 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
 import { WEEKDAYS } from '../day';
 import { uuidSchema } from '../id';
-import {
-  dayPlanSchema,
-  rowAmendSchema,
-  rowResultSchema,
-  rowRetickSchema,
-  rowUntickSchema,
-  rowWriteSchema,
-} from './day-shapes';
-import {
-  everyTypeOnce,
-  familyProgram,
-  fixtureIds,
-  heavyADraft,
-  programsList,
-  todayTwoPrograms,
-} from './fixtures';
+import { CONTRACT_SCHEMAS, EXAMPLE } from '../test-support/contract-schemas';
+import { code } from '../test-support/source-graph';
+import { isUuid, uuidsIn } from '../test-support/deep-keys';
+import { dayPlanSchema } from './day-shapes';
+import { everyTypeOnce, familyProgram, fixtureIds, heavyADraft } from './fixtures';
 import { lowerCaseUuidSchema } from './pieces';
+import * as writes from './writes';
 import {
   assignDraftSchema,
-  copyDraftSchema,
-  createProgramSchema,
-  programListSchema,
   programOrderSchema,
   programViewSchema,
-  renameProgramSchema,
   saveWorkoutSchema,
-  takeOffSchema,
   weekDraftSchema,
   weekRepeatsAWorkout,
   workoutDraftSchema,
@@ -45,8 +32,6 @@ import {
  * an id refuses the same id written in two cases.
  */
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
  * The fixtures' ids are all digits (`00000000-0000-7000-8000-…`), so upper-casing one changes
  * nothing. These give every id in a value the same six letters in its first group, in one case or
@@ -55,7 +40,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LETTERS = 'abcdef00';
 function spell<T>(value: T, letters: string): T {
   if (typeof value === 'string') {
-    return (UUID.test(value) ? letters + value.slice(letters.length) : value) as T;
+    return (isUuid(value) ? letters + value.slice(letters.length) : value) as T;
   }
   if (Array.isArray(value)) return value.map((v) => spell(v, letters)) as T;
   if (value && typeof value === 'object') {
@@ -66,102 +51,34 @@ function spell<T>(value: T, letters: string): T {
 const lower = <T>(value: T): T => spell(value, LETTERS);
 const upper = <T>(value: T): T => spell(value, LETTERS.toUpperCase());
 
-/** Every uuid in a value, in the order met. */
-function idsIn(value: unknown): string[] {
-  if (typeof value === 'string') return UUID.test(value) ? [value] : [];
-  if (Array.isArray(value)) return value.flatMap(idsIn);
-  if (value && typeof value === 'object') return Object.values(value).flatMap(idsIn);
-  return [];
-}
-
-const A_PROFILE = fixtureIds.athlete('a1');
-const A_PROGRAM = fixtureIds.program('p1');
-const A_WORKOUT = fixtureIds.workout('w2');
-const AN_ENTRY = fixtureIds.entry(1);
-const A_CLIENT_ID = fixtureIds.entry(7001);
+const { profile: A_PROFILE, program: A_PROGRAM, workout: A_WORKOUT, day: A_DAY } = EXAMPLE;
 const week = familyProgram.week;
-const A_DAY = '2026-11-14';
 const [firstCard, secondCard] = heavyADraft.items;
 if (!firstCard || !secondCard) throw new Error('heavy-a-draft needs two cards');
-const aPrescription = todayTwoPrograms.workouts
-  .flatMap((workout) => workout.items)
-  .find((item) => item.prescriptionPublicId)?.prescriptionPublicId;
-if (!aPrescription) throw new Error('today-two-programs has no live item');
 
-/** Every schema of the contract that reads an id, with an input it accepts. */
+/**
+ * Every schema of the contract that reads an id, with an input it accepts: **the registry's rows
+ * whose example holds one** (`test-support/contract-schemas.ts`), of every class. A schema added to
+ * the contract is added there, and is held to C25 here with no edit. One row more: a day with
+ * every tracking type, which reaches ids the registry's day does not.
+ */
 const READS_AN_ID: Array<[string, z.ZodType, unknown]> = [
-  ['createProgram', createProgramSchema, { clientId: A_CLIENT_ID, name: 'Spring' }],
-  ['renameProgram', renameProgramSchema, { programPublicId: A_PROGRAM, name: 'Spring' }],
-  ['the editor’s load', workoutDraftSchema, heavyADraft],
-  ['saveWorkout', saveWorkoutSchema, heavyADraft],
-  ['saveWeek', weekDraftSchema, { programPublicId: A_PROGRAM, days: week }],
-  [
-    'copyWorkout',
-    copyDraftSchema,
-    {
-      clientId: A_CLIENT_ID,
-      workoutPublicId: A_WORKOUT,
-      toProgramPublicId: A_PROGRAM,
-      weekdays: [1],
-      label: null,
-    },
-  ],
-  [
-    'assign',
-    assignDraftSchema,
-    { programPublicId: A_PROGRAM, profilePublicIds: [A_PROFILE], from: A_DAY },
-  ],
-  ['takeOff', takeOffSchema, { programPublicId: A_PROGRAM, profilePublicId: A_PROFILE }],
-  [
-    'reorderPrograms',
-    programOrderSchema,
-    { profilePublicId: A_PROFILE, programPublicIds: [A_PROGRAM, fixtureIds.program('p2')] },
-  ],
-  ['the Programs list', programListSchema, programsList],
-  ['a program page', programViewSchema, familyProgram],
-  ['a day', dayPlanSchema, todayTwoPrograms],
+  ...CONTRACT_SCHEMAS.filter((entry) => uuidsIn(entry.example).length > 0).map(
+    (entry): [string, z.ZodType, unknown] => [entry.name, entry.schema, entry.example],
+  ),
   ['a day with every type', dayPlanSchema, everyTypeOnce],
-  [
-    'logRow',
-    rowWriteSchema,
-    {
-      clientId: A_CLIENT_ID,
-      profilePublicId: A_PROFILE,
-      day: A_DAY,
-      workoutPublicId: A_WORKOUT,
-      prescriptionPublicId: aPrescription,
-      set: 1,
-      values: { quantities: [] },
-    },
-  ],
-  [
-    'untickRow',
-    rowUntickSchema,
-    { profilePublicId: A_PROFILE, day: A_DAY, entryPublicId: AN_ENTRY },
-  ],
-  [
-    'retickRow',
-    rowRetickSchema,
-    {
-      profilePublicId: A_PROFILE,
-      day: A_DAY,
-      entryPublicId: AN_ENTRY,
-      hiddenAt: '2026-11-14T15:04:05.123456Z',
-    },
-  ],
-  [
-    'amendRow',
-    rowAmendSchema,
-    { profilePublicId: A_PROFILE, entryPublicId: AN_ENTRY, values: { quantities: [] } },
-  ],
-  [
-    'a row’s answer',
-    rowResultSchema,
-    { ok: true, entryPublicId: AN_ENTRY, values: { quantities: [] } },
-  ],
 ];
 
 describe('an id has one spelling after the parse (C25)', () => {
+  it('reaches the write schemas on the `/program/writes` subpath, not only the barrel', () => {
+    // The table is the registry's, and the registry lists the subpath; a table built from the
+    // barrel's exports would silently skip what moved off it.
+    const names = READS_AN_ID.map(([name]) => name);
+    for (const name of Object.keys(writes).filter((key) => key.endsWith('Schema'))) {
+      expect(names, name).toContain(name);
+    }
+  });
+
   it('takes a uuid in either case and hands it back in lower case', () => {
     const quiet = lower(A_PROGRAM);
     const shouted = upper(A_PROGRAM);
@@ -180,24 +97,32 @@ describe('an id has one spelling after the parse (C25)', () => {
 
   it.each(READS_AN_ID)('%s: an upper-case id parses to the lower-case one', (_, schema, input) => {
     // The premise: the input holds an id, and the two spellings of it differ.
-    expect(idsIn(input).length).toBeGreaterThan(0);
-    expect(idsIn(upper(input))).not.toEqual(idsIn(lower(input)));
-    expect(idsIn(upper(input)).map((id) => id.toLowerCase())).toEqual(idsIn(lower(input)));
+    expect(uuidsIn(input).length).toBeGreaterThan(0);
+    expect(uuidsIn(upper(input))).not.toEqual(uuidsIn(lower(input)));
+    expect(uuidsIn(upper(input)).map((id) => id.toLowerCase())).toEqual(uuidsIn(lower(input)));
     // 🔴 Every id the parse hands back is lower case, wherever it sits in the shape, and the
     // whole answer is the one the lower-case input gets.
     const parsed = schema.parse(upper(input));
-    expect(idsIn(parsed)).toEqual(idsIn(lower(input)));
+    expect(uuidsIn(parsed)).toEqual(uuidsIn(lower(input)));
     expect(parsed).toEqual(schema.parse(lower(input)));
   });
 
   it("🔴 no shape names an id any way but the contract's", () => {
-    // The table above covers the schemas that exist. This covers the next field added: the two
-    // shape files have one way to say "an id", and it is `lowerCaseUuidSchema`.
-    for (const file of ['./program-shapes.ts', './day-shapes.ts']) {
-      const source = readFileSync(new URL(file, import.meta.url), 'utf8');
-      expect(source, file).not.toMatch(/\buuidSchema\b/);
-      expect(source, file).not.toMatch(/\.uuid(v\d)?\(/);
-      expect(source, file).toMatch(/\blowerCaseUuidSchema\b/);
+    // The table above covers the schemas that exist. This covers the next field added: the
+    // contract has one way to say "an id", and it is `lowerCaseUuidSchema`, never the app-wide
+    // `uuidSchema` it is made from. Every source file of `program/` is read, comments out, so a
+    // shape in a new file is held too; `pieces.ts` is where the one is made from the other. A
+    // second validator anywhere (`z.uuid()`) is `../id.test.ts`'s scan, not repeated here.
+    const directory = fileURLToPath(new URL('./', import.meta.url));
+    const sources = readdirSync(directory).filter(
+      (file) => file.endsWith('.ts') && !file.endsWith('.test.ts') && file !== 'pieces.ts',
+    );
+    expect(sources).toEqual(expect.arrayContaining(['program-shapes.ts', 'day-shapes.ts']));
+    for (const file of sources) {
+      expect(code(join(directory, file)), file).not.toMatch(/\buuidSchema\b/);
+    }
+    for (const file of ['program-shapes.ts', 'day-shapes.ts']) {
+      expect(code(join(directory, file)), file).toMatch(/\blowerCaseUuidSchema\b/);
     }
   });
 });

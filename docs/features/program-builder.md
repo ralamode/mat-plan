@@ -448,6 +448,12 @@ flowchart LR
 
 ## Traps
 
+- **`builder-text.test.ts` pins every `PROGRAM_REFUSALS` word against its line.** A word the
+  contract adds lands in that pin first (F10): Beta 1's six schedule words (chunk 0 PR 2) show the
+  default "Couldn’t save. Try again." until chunk 4a gives each its own words. Which words they are,
+  and what each means, is `PROGRAM_REFUSALS` and its docblock in
+  `packages/shared/src/program/actions.ts`.
+
 - ⚠️ **Under forced colours, focus is `globals.css`'s, not this component's.** One unlayered rule
   gives every `:focus-visible` a 3px `Highlight` outline there (forced colours drop the `ring-*`
   shadows), and no utility can override it. A row whose container clips an outside outline sets
