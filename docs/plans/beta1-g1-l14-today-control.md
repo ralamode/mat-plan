@@ -278,3 +278,19 @@ at 390 whether the lone "Today" reads as a label (UX lens 1, F5).
   changing the design, and the board held the panel to its first pass (weekly usage at 87%).
 - **Implementation:** held until the usage reset (the board, 2026-12-01). This plan ships first as a
   draft PR; the code follows on the same branch.
+
+### Implementation review (2026-12-03, on `c371415c..da4068d2`)
+
+> Models: high-stakes no · correctness: opus, UX lens 2: opus. Two lenses, the board's small-panel
+> rule.
+
+| #   | Lens               | Finding (short)                                                                            | Verdict      | Resolution                                                                                                              |
+| --- | ------------------ | ------------------------------------------------------------------------------------------ | ------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| I1  | UX 2 P1, Corr P2   | The quiet path left a held "Yesterday · …" in the region for up to `DAY_ANNOUNCE_CLEAR_MS` | **accepted** | The quiet branch clears the timer and empties the region (`14ac0851`). A unit case, seen red first.                     |
+| I2  | UX 2 P1, Corr P2   | The 200% check used `scrollWidth`, which cannot see overflow in a `justify-end` row        | **accepted** | Compares the link's box with its row's box.                                                                             |
+| I3  | UX 2 P2, Corr P2   | The decoy had no `<ul>`, so a document-wide `ul [aria-current="true"]` passed it           | **accepted** | The decoy is `nav > ul > li > a[aria-current="true"]`. Probed: `document.querySelector(press.target)` now turns it red. |
+| I4  | Corr P2            | The tap test checked Chromium's `:focus-visible` heuristic, not the painted ring           | **accepted** | It also asserts the cell's computed `outline-style` is `none`.                                                          |
+| I5  | UX 2 P2, Corr P2   | The WCAG 2.5.3 assertion was circular                                                      | **accepted** | The unit case pins that the label, lower-cased, contains the visible text.                                              |
+| I6  | UX 2 P2, Corr note | Nothing proved Today sits after the strip                                                  | **accepted** | A unit case: the link follows the `<ul>` in document order and is outside it.                                           |
+| I7  | UX 2 P2            | No axe scan ever sees the link                                                             | **accepted** | `expectNoAxeViolations` on Yesterday, in the existing test.                                                             |
+| I8  | Corr P2            | The new consts split `DayArrow`'s docblock from its function                               | **accepted** | The consts moved above it.                                                                                              |

@@ -13,7 +13,7 @@ import {
 import { formatDayLong } from '../lib/date';
 import { DAY_ARROW_ATTR, DAY_TODAY_COPY } from '../app/p/[profileId]/day-arrow';
 
-import { expectLinkTargets } from './a11y-checks';
+import { expectLinkTargets, expectNoAxeViolations } from './a11y-checks';
 import { DESKTOP_VIEWPORT, NARROW_VIEWPORT } from './contexts';
 
 import {
@@ -166,6 +166,7 @@ test('on no program, forward stops at today, the future renders today, and a mal
   await expect(todayLink(page)).toBeVisible();
   expect(await arrowRowAtWidths(page)).toEqual(onToday);
   await expectLinkTargets(nav, 'the day nav, off today');
+  await expectNoAxeViolations(page, 'the day page, off today (the Today link)');
   expect((await todayLink(page).boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(
     MIN_TAP_TARGET_PX,
   );
@@ -229,9 +230,14 @@ test.describe('the Today link on a phone (L14)', () => {
     // row above it is a separate, older question: tech debt, not L14.)
     await page.setViewportSize(NARROW_VIEWPORT);
     await page.addStyleTag({ content: 'html { font-size: 200% }' });
-    const row = todayLink(page).locator('xpath=..');
-    const fits = await row.evaluate((el) => el.scrollWidth <= el.clientWidth);
-    expect(fits, 'the Today row overflows at 200% text').toBe(true);
+    // Boxes, not scrollWidth: the row is `justify-end`, so a too-wide link spills off its START
+    // edge, which is never scrollable, and scrollWidth would not see it.
+    const fits = await todayLink(page).evaluate((link) => {
+      const l = link.getBoundingClientRect();
+      const r = link.parentElement!.getBoundingClientRect();
+      return l.left >= r.left && l.right <= r.right;
+    });
+    expect(fits, 'the Today link spills out of its row at 200% text').toBe(true);
     await page.addStyleTag({ content: 'html { font-size: 100% }' });
 
     // A thumb, not a keyboard: focus still moves to today's cell (the link is gone), and the
@@ -239,6 +245,12 @@ test.describe('the Today link on a phone (L14)', () => {
     await todayLink(page).tap();
     await page.waitForURL((u) => !u.searchParams.has('d'));
     await expect(todayCell(page)).toBeFocused();
-    expect(await todayCell(page).evaluate((el) => el.matches(':focus-visible'))).toBe(false);
+    // What is painted, not only the browser's heuristic: a `focus:` (not `focus-visible:`) class
+    // would draw the ring after every tap and still leave `:focus-visible` false.
+    const ring = await todayCell(page).evaluate((el) => ({
+      focusVisible: el.matches(':focus-visible'),
+      outline: getComputedStyle(el).outlineStyle,
+    }));
+    expect(ring).toEqual({ focusVisible: false, outline: 'none' });
   });
 });
