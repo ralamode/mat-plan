@@ -123,14 +123,23 @@ const {
   hideToken: A_HIDE_TOKEN,
 } = EXAMPLE;
 
-const aPrescription = todayTwoPrograms.workouts
-  .flatMap((workout) => workout.items)
-  .find((item) => item.prescriptionPublicId)?.prescriptionPublicId;
-if (!aPrescription) throw new Error('today-two-programs has no live item');
-const [aCard] = heavyADraft.items;
-if (!aCard) throw new Error('heavy-a-draft has no card');
-const [aProgram] = programsList;
-if (!aProgram) throw new Error('programs-list has no program');
+/**
+ * `value`, or a throw naming what the fixtures lack. A function, not a top-level `if`: this package
+ * is `"sideEffects": false`, and `side-effect-free.test.ts` allows only declarations at top level.
+ */
+function present<T>(value: T | undefined, what: string): T {
+  if (value === undefined) throw new Error(what);
+  return value;
+}
+
+const aPrescription = present(
+  todayTwoPrograms.workouts
+    .flatMap((workout) => workout.items)
+    .find((item) => item.prescriptionPublicId)?.prescriptionPublicId ?? undefined,
+  'today-two-programs has no live item',
+);
+const aCard = present(heavyADraft.items[0], 'heavy-a-draft has no card');
+const aProgram = present(programsList[0], 'programs-list has no program');
 
 const A_QUANTITY = { slot: QUANTITY_SLOT.primary, unit: 'lb', value: 25 } as const;
 const AN_EXTRA = {
