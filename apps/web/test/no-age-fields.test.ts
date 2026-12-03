@@ -65,7 +65,16 @@ const FORBIDDEN_LETTERS = new Set(['dob', 'yob']);
  * Word sequences that contain a forbidden one but name something else, each with its reason.
  * Matched before {@link FORBIDDEN}: an `age` inside one of these is not an age.
  */
-const EXCEPTIONS: readonly { name: string; files: readonly string[]; reason: string }[] = [
+/**
+ * Named, file-scoped exceptions. `max` caps how many times the name may occur in each file, so an
+ * exception for one declaration cannot quietly cover a second.
+ */
+const EXCEPTIONS: readonly {
+  name: string;
+  files: readonly string[];
+  max?: number;
+  reason: string;
+}[] = [
   {
     name: 'COOKIE_MAX_AGE',
     files: [
@@ -79,6 +88,7 @@ const EXCEPTIONS: readonly { name: string; files: readonly string[]; reason: str
   {
     name: 'birthdate',
     files: ['packages/db/src/schema.ts'],
+    max: 2, // profiles' declaration: the property key and its SQL column name, `birthdate: date('birthdate')`
     reason:
       'The spec O3 exception: the existing profiles.birthdate column, declared once. No writer, reader or form may name it',
   },
@@ -101,6 +111,18 @@ function namesAnAge(name: string): boolean {
   if (FORBIDDEN_LETTERS.has(name.toLowerCase().replace(/[^a-z]/g, ''))) return true;
   const ws = words(name);
   return FORBIDDEN.some((seq) => indexOfSequence(ws, seq) !== -1);
+}
+
+/** The hits left once each exception has used up its allowance in this file. */
+function overExceptions<T extends { name: string }>(hits: readonly T[], repoPath: string): T[] {
+  const used = new Map<string, number>();
+  return hits.filter(({ name }) => {
+    const ex = EXCEPTIONS.find((e) => e.name === name && e.files.includes(repoPath));
+    if (!ex) return true;
+    const n = (used.get(name) ?? 0) + 1;
+    used.set(name, n);
+    return ex.max !== undefined && n > ex.max;
+  });
 }
 
 /** Whether a hit is one of the named, file-scoped exceptions. */
@@ -200,9 +222,9 @@ describe('O3: no schema or form names an age (BETA1-G1)', () => {
 
   it('finds no name for an age, a birthdate or a date of birth', () => {
     const hits = scannedFiles().flatMap((file) =>
-      ageNamesIn(readFileSync(file, 'utf8'), file)
-        .filter(({ name }) => !excepted(name, relative(REPO, file)))
-        .map(({ name, line }) => `${relative(REPO, file)}:${line} ${name}`),
+      overExceptions(ageNamesIn(readFileSync(file, 'utf8'), file), relative(REPO, file)).map(
+        ({ name, line }) => `${relative(REPO, file)}:${line} ${name}`,
+      ),
     );
     expect(hits).toEqual([]);
   });
@@ -255,6 +277,12 @@ describe('O3: no schema or form names an age (BETA1-G1)', () => {
       expect(excepted('COOKIE_MAX_AGE', 'apps/web/components/day/day-screen.tsx')).toBe(false);
       expect(excepted('maxAge', 'apps/web/lib/constants.ts')).toBe(false);
       expect(excepted('birthdate', 'packages/db/src/writers/ownership.ts')).toBe(false);
+    });
+
+    it("a second birthdate column in schema.ts is not covered by the first one's exception", () => {
+      const schema =
+        "export const a = pgTable('a', { birthdate: date('birthdate') });\nexport const b = pgTable('b', { birthdate: date('birthdate') });";
+      expect(overExceptions(ageNamesIn(schema), 'packages/db/src/schema.ts')).toHaveLength(2);
     });
 
     it('every exception is still needed: its name occurs in each of its files', () => {
