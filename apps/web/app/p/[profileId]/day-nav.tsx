@@ -4,7 +4,12 @@ import Link from 'next/link';
 
 import { formatDayLong, formatDayShort, localWeekStartIso } from '@/lib/date';
 
-import { DAY_ARROW_ATTR, type DayArrowDirection } from './day-arrow';
+import {
+  DAY_ARROW_ATTR,
+  DAY_TODAY_ATTR,
+  DAY_TODAY_COPY,
+  type DayArrowDirection,
+} from './day-arrow';
 import { DayNavLive } from './day-nav-live';
 
 /**
@@ -180,6 +185,24 @@ export function DayNav({
             );
           })}
         </ul>
+
+        {/* L14: back to today from any other day, on a row of its own so the arrows never move. Not
+          rendered on today (a link to where you are does nothing). After a press, `DayNavLive` moves
+          focus to today's cell, which this link no longer sits under. */}
+        {day !== today ? (
+          <div className="flex justify-end">
+            <Link
+              href={href(today)}
+              // The arrows' reason: force-dynamic, so a prefetch buys a skeleton, not data.
+              prefetch={false}
+              aria-label={DAY_TODAY_COPY.label(today)}
+              {...{ [DAY_TODAY_ATTR]: '' }}
+              className={`${NAV_LINK_CLASS} px-3 text-sm font-semibold`}
+            >
+              {DAY_TODAY_COPY.text}
+            </Link>
+          </div>
+        ) : null}
       </nav>
     </DayNavLive>
   );
@@ -201,6 +224,11 @@ export function DayNav({
  * Dimmed with a **muted foreground token**, never `opacity-40` — a 40%-opacity glyph is a live
  * `color-contrast` failure, and that is a rule the gate does catch.
  */
+/** The day nav's control box: the arrows and the Today link share it, so they read as one set. */
+const NAV_BOX_CLASS = 'flex min-h-11 min-w-11 items-center justify-center rounded-md border';
+/** A live link in that box (the arrows, Today). */
+const NAV_LINK_CLASS = `${TICK_FOCUS_CLASS} hover:bg-accent border-input ${NAV_BOX_CLASS}`;
+
 function DayArrow({
   to,
   label,
@@ -212,8 +240,7 @@ function DayArrow({
   glyph: string;
   direction: DayArrowDirection;
 }) {
-  const base =
-    'flex min-h-11 min-w-11 items-center justify-center rounded-md border text-lg leading-none';
+  const glyphClass = 'text-lg leading-none';
   const marker = { [DAY_ARROW_ATTR]: direction };
   if (!to) {
     return (
@@ -223,7 +250,7 @@ function DayArrow({
         tabIndex={-1}
         aria-label={label}
         {...marker}
-        className={`${TICK_FOCUS_CLASS} ${base} text-muted-foreground`}
+        className={`${TICK_FOCUS_CLASS} ${NAV_BOX_CLASS} ${glyphClass} text-muted-foreground`}
       >
         {glyph}
       </button>
@@ -237,7 +264,7 @@ function DayArrow({
       prefetch={false}
       aria-label={label}
       {...marker}
-      className={`${TICK_FOCUS_CLASS} hover:bg-accent border-input ${base}`}
+      className={`${NAV_LINK_CLASS} ${glyphClass}`}
     >
       {glyph}
     </Link>

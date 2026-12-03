@@ -5,7 +5,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { Announcer } from '@/components/ui/announcer';
 import { CLAIM_TTL_MS, isNowhere } from '@/lib/a11y/focus-handoff';
 
-import { DAY_ARROW_ATTR, type DayArrowDirection } from './day-arrow';
+import { DAY_ARROW_ATTR, DAY_TODAY_ATTR } from './day-arrow';
+
+/**
+ * Where a Today press sends focus: today's cell in the week strip, the one `aria-current="true"`
+ * cell once today is shown (`day-nav.tsx`). Queried from the island's root only: the nav rail and
+ * the athlete switcher also carry `aria-current`, and the rail comes first in the document.
+ */
+const TODAY_CELL = 'ul [aria-current="true"]';
 
 /**
  * How long after a page turn the day is said. ⚠️ **Unmeasured.** It is an ORDERING margin behind
@@ -31,7 +38,9 @@ export const DAY_ANNOUNCE_CLEAR_MS = 5_000;
  * 2. **It keeps focus at a date bound.** The arrow pressed is a `<Link>`; at the bound it renders as
  *    a `<button aria-disabled>`, a different element, so focus falls to `<body>`. After a turn that
  *    an arrow press caused, focus moves to that SAME arrow _(maintainer, 2026-11-30: a repeat press
- *    is a no-op)_.
+ *    is a no-op)_. **The Today link (L14)** is never on today, so after its turn it is always gone:
+ *    focus moves to today's cell in the strip, and the line in point 1 is NOT said, because that
+ *    cell's name already says the day and "today" (plan `docs/plans/beta1-g1-l14-today-control.md`).
  *
  * **Why no remount breaks it:** a `?d=` turn does not remount the page subtree (the page segment's
  * key carries no search params), so this island keeps its refs across turns. A mount IS an arrival
@@ -40,9 +49,9 @@ export const DAY_ANNOUNCE_CLEAR_MS = 5_000;
  * **Render is pure.** Every ref and timer is written in an effect: a `'use client'` module still
  * renders on the server, and a discarded transition render must not speak.
  *
- * **The press, not focus, is what is recorded.** A `click` on an arrow link (Enter, a tap, a
- * VoiceOver double-tap, a switch) is recorded with its direction and ELEMENT, and consumed by the turn
- * it causes. Safari does not focus a tapped link, so a `focusin` record would miss the tap.
+ * **The press, not focus, is what is recorded.** A `click` on an arrow or the Today link (Enter, a
+ * tap, a VoiceOver double-tap, a switch) is recorded with what to focus and its ELEMENT, and consumed
+ * by the turn it causes. Safari does not focus a tapped link, so a `focusin` record would miss the tap.
  *
  * - 🔴 **Focus moves only when the pressed link is GONE** (`!isConnected`): replaced by the bound's
  *   button. Mid-range the link is kept; a keyboard user's focus is still on it, and moving it for a
@@ -69,7 +78,11 @@ export function DayNavLive({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const lastDay = useRef(day);
-  const pressed = useRef<{ direction: DayArrowDirection; link: Element; at: number } | null>(null);
+  // What to focus after the turn, chosen at the press: the same arrow, or (Today) today's cell.
+  // `quiet`: that focus names the day, so the polite line is not said as well (L14).
+  const pressed = useRef<{ target: string; quiet: boolean; link: Element; at: number } | null>(
+    null,
+  );
   const clearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestTitle = useRef(title);
   const [said, setSaid] = useState<{ text: string; key: number }>({ text: '', key: 0 });
@@ -87,9 +100,14 @@ export function DayNavLive({
     const node = root.current;
     if (!node) return;
     const onClick = (e: MouseEvent) => {
-      const link = e.target instanceof Element ? e.target.closest(`a[${DAY_ARROW_ATTR}]`) : null;
-      const direction = link?.getAttribute(DAY_ARROW_ATTR);
-      if (!link || (direction !== 'prev' && direction !== 'next')) return;
+      const link =
+        e.target instanceof Element
+          ? e.target.closest(`a[${DAY_ARROW_ATTR}], a[${DAY_TODAY_ATTR}]`)
+          : null;
+      if (!link) return;
+      const today = link.hasAttribute(DAY_TODAY_ATTR);
+      const direction = link.getAttribute(DAY_ARROW_ATTR);
+      if (!today && direction !== 'prev' && direction !== 'next') return;
       // The clicks Next's `Link` leaves to the browser (`isModifiedEvent`): no turn in this tab.
       const target = link.getAttribute('target');
       const ignored =
@@ -100,7 +118,14 @@ export function DayNavLive({
         e.altKey ||
         (target !== null && target !== '_self') ||
         link.hasAttribute('download');
-      pressed.current = ignored ? null : { direction, link, at: Date.now() };
+      pressed.current = ignored
+        ? null
+        : {
+            target: today ? TODAY_CELL : `[${DAY_ARROW_ATTR}="${direction}"]`,
+            quiet: today,
+            link,
+            at: Date.now(),
+          };
     };
     const onPointerDown = () => {
       pressed.current = null;
@@ -140,10 +165,12 @@ export function DayNavLive({
       Date.now() - press.at <= CLAIM_TTL_MS &&
       isNowhere(document.activeElement, null)
     ) {
-      const arrow = root.current?.querySelector<HTMLElement>(
-        `[${DAY_ARROW_ATTR}="${press.direction}"]`,
-      );
-      arrow?.focus({ preventScroll: true });
+      const target = root.current?.querySelector<HTMLElement>(press.target);
+      target?.focus({ preventScroll: true });
+      // Today's cell is named "…, today": with Next's route alert, the line would be a third
+      // utterance on every Today tap on an iPhone (#855's review refused that count). A bound arrow
+      // still says it (rare; accepted 2026-11-26).
+      if (press.quiet && target && document.activeElement === target) return;
     }
 
     // A newer turn runs this effect's cleanup first, so a superseded day is never said.
