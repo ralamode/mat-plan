@@ -6,4 +6,5 @@ key: a table's own id, or a key to another household row. Each G1 migration that
 adds its inventory line in the same PR, or this test fails.
 
 - Only the "Personal columns" cell counts; a column named in the notes ("No `public_id`") does not.
-- The non-personal set is derived from the schema, not typed by hand, so it cannot hide a column.
+- The only columns left out are a table's own id and a named list of keys that only say which row
+  this one belongs to, each checked against the schema; a key that says which athlete never is.

@@ -17,16 +17,19 @@ import { graphTableName, HOUSEHOLD_GRAPH } from './erasure/graph';
  * cell never covers a column, because a sentence like "No `public_id`." names a column in order to
  * say it is absent.
  *
- * **The non-personal list is derived from the schema, as a closed set of kinds** (plan § O-2), so it
- * cannot be argued into hiding a personal column, and a new table joins the check the moment it joins
- * the graph:
+ * **The non-personal columns are two kinds, the two §1a's own rule names** (the paragraph under its
+ * table), each checked against the schema so neither can be argued into hiding a personal column:
  *
- * - `surrogate-key`: the column is the table's identity primary key;
- * - `structural-fk`: some foreign key on the column targets a graph table's `id`.
+ * - `surrogate-key`: the table's identity primary key, derived from the schema;
+ * - `structural-fk`: a key in {@link STRUCTURAL_KEYS}, the named list of foreign keys that "only say
+ *   which listed row this one belongs to". Each must really be a foreign key to a graph table's `id`,
+ *   and none may also be named in §1a.
  *
- * A column §1a's cell names is never non-personal: there the inventory has decided it carries meaning
- * (eleven foreign keys are named, `profile_id` among them). Everything else, every timestamp, public
- * id, client id and reference-table key included, must be in §1a.
+ * The list is named, not derived, because §1a decides per column: `program_assignments.block_id` is
+ * personal while `prescriptions.block_id` is not, and every `profile_id` is. So a new foreign key is
+ * uncovered until someone decides which it is, and a key removed from §1a's cell is reported rather
+ * than quietly re-derived. Everything else, every timestamp, public id, client id and reference-table
+ * key included, must be in §1a.
  *
  * Plan: `docs/plans/beta1-g1-5a-onboarding-and-ops.md` → § O-2.
  */
@@ -36,13 +39,38 @@ const INVENTORY = resolve(
   '../../../docs/privacy/data-inventory.md',
 );
 
-const KIND_REASONS = {
-  'surrogate-key': 'an internal identity key: a sequence number with no content and no clock',
-  'structural-fk': "a key to another household table's row: it says which row, not what happened",
-} as const;
-type Kind = keyof typeof KIND_REASONS;
+type Kind = 'surrogate-key' | 'structural-fk';
+
+/**
+ * Foreign keys that only say which listed row this one belongs to, and carry no content of their own
+ * (data-inventory.md §1a, the paragraph under the table). Adding one is a privacy decision: a key
+ * that says which athlete, movement, workout or prescribed item belongs in §1a instead.
+ */
+const STRUCTURAL_KEYS: readonly string[] = [
+  'entry_set_quantities.entry_set_id',
+  'entry_sets.entry_id',
+  'entries.session_id',
+  'entries.superset_id',
+  'supersets.session_id',
+  'prescription_targets.prescription_id',
+  'prescription_quantities.prescription_id',
+  'prescriptions.block_id',
+  'block_day_workouts.block_id',
+  'workouts.block_id',
+  'program_blocks.household_id',
+  'movements.household_id',
+  'profiles.household_id',
+  'household_members.household_id',
+];
 
 const backticked = (cell: string) => [...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1]!);
+
+/** A cell with its parenthetical asides removed: a column named only inside one is not listed. */
+function withoutAsides(cell: string): string {
+  let out = cell;
+  for (let prev = ''; prev !== out;) [prev, out] = [out, out.replace(/\([^()]*\)/g, '')];
+  return out;
+}
 
 /**
  * §1a, parsed: table → the tokens of its "Personal columns" cell. Sliced from `### 1a.` to the next
@@ -71,19 +99,16 @@ function inventoryColumns(markdown: string): Map<string, Set<string>> {
     const cells = line.split('|');
     const table = backticked(cells[1] ?? '')[0];
     if (!table) continue;
-    tables.set(table, new Set(backticked(cells[columnCell] ?? '')));
+    tables.set(table, new Set(backticked(withoutAsides(cells[columnCell] ?? ''))));
   }
   return tables;
 }
 
 const graphNames = new Set(HOUSEHOLD_GRAPH.map((g) => graphTableName(g.table)));
 
-/** A column's derived non-personal kind, or null when it must be in §1a. */
-function kindOf(table: PgTable, column: string): Kind | null {
-  const config = getTableConfig(table);
-  const col = config.columns.find((c) => c.name === column);
-  if (col?.primary && col.generatedIdentity) return 'surrogate-key';
-  const toGraphId = config.foreignKeys.some((fk) => {
+/** Whether some single-column foreign key on `table.column` targets a graph table's `id`. */
+function keysAGraphRow(table: PgTable, column: string): boolean {
+  return getTableConfig(table).foreignKeys.some((fk) => {
     const ref = fk.reference();
     return (
       ref.columns.length === 1 &&
@@ -92,7 +117,13 @@ function kindOf(table: PgTable, column: string): Kind | null {
       graphNames.has(getTableConfig(ref.foreignTable).name)
     );
   });
-  return toGraphId ? 'structural-fk' : null;
+}
+
+/** A column's non-personal kind, or null when it must be in §1a. */
+function kindOf(table: PgTable, column: string): Kind | null {
+  const col = getTableConfig(table).columns.find((c) => c.name === column);
+  if (col?.primary && col.generatedIdentity) return 'surrogate-key';
+  return STRUCTURAL_KEYS.includes(`${graphTableName(table)}.${column}`) ? 'structural-fk' : null;
 }
 
 /** Every graph column that neither §1a's cell nor a derived kind covers, as `table.column`. */
@@ -123,8 +154,21 @@ describe('O4: every household column is in the data inventory (BETA1-G1)', () =>
     expect([...inventoryColumns(real).keys()].filter((t) => !graphNames.has(t))).toEqual([]);
   });
 
-  it('every derived kind carries its reason', () => {
-    for (const reason of Object.values(KIND_REASONS)) expect(reason.length).toBeGreaterThan(20);
+  it('every structural key is a foreign key to a graph row, and is not also named in §1a', () => {
+    const inventory = inventoryColumns(real);
+    const tables = new Map(HOUSEHOLD_GRAPH.map((g) => [graphTableName(g.table), g.table]));
+    const wrong = STRUCTURAL_KEYS.filter((key) => {
+      const [name, column] = key.split('.') as [string, string];
+      const table = tables.get(name);
+      return !table || !keysAGraphRow(table, column) || inventory.get(name)?.has(column);
+    });
+    expect(wrong).toEqual([]);
+  });
+
+  it('each kind covers at least one real column (a kind that matches nothing guards nothing)', () => {
+    const entrySets = HOUSEHOLD_GRAPH.find((g) => graphTableName(g.table) === 'entry_sets')!.table;
+    expect(kindOf(entrySets, 'id')).toBe('surrogate-key');
+    expect(kindOf(entrySets, 'entry_id')).toBe('structural-fk');
   });
 
   describe('its controls', () => {
@@ -146,10 +190,25 @@ describe('O4: every household column is in the data inventory (BETA1-G1)', () =>
       expect(uncovered(inventoryColumns(doctored))).toContain('profiles.name');
     });
 
-    it('a timestamp is never a derived kind', () => {
-      const profiles = HOUSEHOLD_GRAPH.find((g) => graphTableName(g.table) === 'profiles')!.table;
-      expect(kindOf(profiles, 'created_at')).toBeNull();
-      expect(kindOf(profiles, 'id')).toBe('surrogate-key');
+    it('a timestamp, and a key that says which athlete, are never a non-personal kind', () => {
+      const table = (n: string) =>
+        HOUSEHOLD_GRAPH.find((g) => graphTableName(g.table) === n)!.table;
+      expect(kindOf(table('profiles'), 'created_at')).toBeNull();
+      expect(kindOf(table('entries'), 'profile_id')).toBeNull();
+      expect(kindOf(table('program_assignments'), 'block_id')).toBeNull();
+    });
+
+    it('a personal key removed from its row is reported, not re-derived', () => {
+      const row = real.split('\n').find((l) => /^\|\s*`entries`\s*\|/.test(l))!;
+      const cells = row.split('|');
+      cells[2] = cells[2]!.replace(/`profile_id`/g, 'PROFILE');
+      expect(uncovered(inventoryColumns(real.replace(row, cells.join('|'))))).toContain(
+        'entries.profile_id',
+      );
+    });
+
+    it('a column named only inside a parenthetical aside is not listed', () => {
+      expect(withoutAsides('`a` (the create returns the `b`) · `c`')).toBe('`a`  · `c`');
     });
 
     it('a missing §1a heading throws instead of reporting every column', () => {
