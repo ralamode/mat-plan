@@ -1233,6 +1233,21 @@ parked** off P0 pending [PICK-1](#pick-1) usage data. Kept for provenance.
   day (`PICK-1`'s ad-hoc case); nothing says what it stood in for, and `CAT-3`'s spec lists
   substitutions as out of scope.
   A model could later rank or explain the candidates. That is a second step with its own row.
+  **Widened, and the manual swap comes first** _(maintainer, 2026-12-01)_: an athlete with a sore
+  lower back sees back squats on today's workout and swaps them for bodyweight Bulgarian split
+  squats. The same need covers equipment that isn't there.
+  - **The person picks the substitute** from the movement picker. The app suggests nothing, so this
+    first step does not reopen Q11; listing candidates stays the later filter above, still waiting on
+    the maintainer's confirmation.
+  - **A reason, optional:** injury or soreness, no equipment, or other, plus a short note.
+  - **Temporary, not an edit to the program:** for today only, or until the athlete switches it back,
+    for someone on a long program. The prescription is unchanged; the log records which movement the
+    substitute stood in for.
+  - **The substitute starts with no load,** or the athlete's own last one for that movement.
+  - **Privacy:** an injury reason is health data, and for a child it is a minor's health data. Who
+    can see it, and whether it ever leaves the household, needs the `privacy-reviewer` lens and an
+    inventory line before it is built.
+  - To refine alongside `BLOCK-1` and `TIMER-1`.
 
 - <a id="import-1"></a>**IMPORT-1 — draft a program from a photo, a screenshot or pasted text, then
   review it.** _(maintainer, 2026-11-19, not scoped. Recorded only.)_ A parent brings the program
@@ -1611,6 +1626,29 @@ parked** off P0 pending [PICK-1](#pick-1) usage data. Kept for provenance.
     V1-22 and PROG-1); which voice to use.
   - **Gated on nothing** for a timer with typed-in movement names. Choosing movements from the catalog
     uses PICK-1. **Owes** a plan and a full UX panel (a new screen) when scoped.
+  - **To refine next, with BLOCK-1** _(maintainer, 2026-12-01)_: one timer the whole app shares, not
+    one per screen. It opens on its own, from a workout's superset group, and between sets as the rest
+    timer. Two formats join EMOM and Tabata:
+    - **Timed stations:** back-to-back movements of a set length each (six 30s stations, say), with
+      the next one's name called out as each starts, then a prescribed rest between rounds.
+    - **Timed pairs or combinations:** a fixed work time per movement (60s), a few rounds of each
+      combination, and a set rest between combinations.
+
+    Formats chain into one session (a Tabata, rest, then an EMOM). The open question for the
+    refine: whether the format lives on a workout's group, so that rotation and blocks are not
+    designed around it later.
+
+- **BLOCK-1 — a training block that runs for set weeks, with week-by-week changes.** _(maintainer,
+  2026-12-01, not scoped; to refine with TIMER-1 before the G2 spec.)_ A coach runs a programme for a
+  fixed number of weeks, not an endless repeating week: a start and an end date, workouts that
+  alternate by odd and even week, round or set counts that change week to week, and a deload week.
+  - **Today's workaround:** two programs (odd and even weeks), swapped by hand each Monday, and the
+    round count edited each week.
+  - **Progression is written by a person, week by week.** An algorithm may later suggest a change,
+    and a person confirms it; it never authors a load (the inviolable rule).
+  - **Touches:** rotation (gate 2, out of scope for gate 1), ASSIGN-1's dated weekdays, TGT-1's
+    per-athlete targets, and TIMER-1's formats. Owes a `refine-idea` session, then its place in the
+    G2 spec.
 
 - **FUEL-1 — logging what an athlete ate and drank.** _(captured 2026-11-13, not scoped.)_ The
   maintainer wants meal and water logging after the core — streaks and history — is in place. It is
