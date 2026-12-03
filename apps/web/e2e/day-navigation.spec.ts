@@ -294,8 +294,8 @@ test.describe('the Today link on a phone (L14)', () => {
 
 /**
  * 🔴 **The skeleton reserves the Today row for a dated URL** (td: the day skeleton's height off
- * today). The fallback is not shown on a page turn (Next keeps the old day until the new one is
- * ready); it is what a reload, a shared link or an arrival from another athlete shows, and it drew
+ * today). It is what a reload, a shared link or an arrival from another athlete shows (on ‹ with its
+ * request held the old day stayed on screen; a prefetched strip tap was not probed), and it drew
  * today's shape, so a day other than today landed 52px taller. A race cannot prove a skeleton's
  * height, so the navigation is a soft one with its RSC request HELD, as `day-page.spec.ts` holds a
  * switch. It starts on the OTHER athlete's day page: from outside `/p/…` (Settings) Next shows

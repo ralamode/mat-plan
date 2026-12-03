@@ -14,7 +14,8 @@ doubled to 88px wide. The date could not shrink under its longest word, so › e
 of a 360px screen. Now the arrows' minimum width and the row's gap are in px (44 and 8; nothing
 changes at normal size), and their height stays rem. The date gets 192px at 360 and 152px at 320.
 The arrows sit at the top of the row, so a date that wraps to more lines on today does not move
-them.
+them. What is below them still does at 200%: today's long date is about four lines, so the strip
+sits lower on today than on other days.
 
 `e2e/day-navigation.spec.ts` holds a navigation into `?d=` and compares the skeleton with the
 landed nav. It also checks both arrows at 200% text at 360 and 320px, today against yesterday.

@@ -124,8 +124,9 @@ export function DayNav({
           and the 8px gap. At 200% that leaves the date 360 − 64 − 88 − 16 = 192px at 360, and 152px
           at 320, over "Wednesday," (~147px); `break-words` is the net for a longer word. The arrows'
           HEIGHT stays rem (the skeleton's bars are rem) and they sit at the top (`items-start`), so a
-          date that wraps to more lines on one day than another never moves them. At 100% nothing
-          changes: the gap was 8px and the arrows 44px already. */}
+          date that wraps to more lines on one day than another never moves them (the strip below
+          still moves: day-page.md invariant 28). At 100% nothing changes: the gap was 8px and the
+          arrows 44px already. */}
         <div className="flex items-start gap-[8px]">
           <DayArrow
             to={bounds.canGoBack ? href(prev) : null}

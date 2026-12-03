@@ -460,12 +460,16 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       In rem, the arrows were 88px wide and pushed › off a 360px screen.
     - **The arrows sit at the top of their row** (`items-start`, the date `self-center`): today's
       long date wraps to more lines than other days at large text, and paging must not move an
-      arrow (L14's rule, now at 200% too).
+      arrow (L14's rule, now at 200% too). ⚠️ **What is below the arrows still moves at 200%:**
+      today's date is about four lines (~160px) against the arrows' 88, so the strip sits ~72px
+      lower on today than on other days, and the skeleton's 88px bar under-reserves today by as
+      much (arithmetic, not measured). At 100% the long date is two lines inside the 44px row.
     - **The skeleton draws the Today row for a URL with exactly one `d`**, as `viewedDayParam`
       reads it (`DayNavTodayRowSkeleton`, pathname-gated like `RememberedSwitcher`). It cannot
       validate the date (no zod on a client route) or know today (the tz cookie is the route's),
-      so a stale `?d=` that resolves to today lands 52px shorter than its skeleton. A page turn
-      never shows the skeleton: Next keeps the old day until the new one is ready.
+      so a stale `?d=` that resolves to today lands 52px (more at larger text) shorter than its
+      skeleton. Whatever navigation shows the skeleton, it reads the URL being opened. Not seen on
+      a page turn (‹ with its request held kept the old day); a prefetched strip tap is unprobed.
 
     `e2e/day-navigation.spec.ts` holds a navigation into `?d=` and measures the skeleton against
     the landed nav, and checks the arrows at 200% text at 360 and 320px, today against yesterday.

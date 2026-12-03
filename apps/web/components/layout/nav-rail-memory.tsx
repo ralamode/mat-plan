@@ -284,16 +284,17 @@ export function RememberedSwitcher({ placeholder }: { placeholder: ReactNode }) 
  *
  * The page draws the Today link on its own row (L14, `[profileId]/day-nav.tsx`) whenever the day
  * shown is not today: 44px and its 8px gap. The skeleton drew today's shape, so a hard load of `?d=`
- * (a reload, a shared or bookmarked link) landed 52px taller than its fallback. A page turn never shows this
- * fallback (Next keeps the old day until the new one is ready), so the URL the skeleton serves is
- * the one the page lands on.
+ * (a reload, a shared or bookmarked link) landed 52px taller than its fallback (104px at 200%
+ * text). Whatever navigation shows it, the fallback reads the URL being opened, so it reserves the
+ * row the page lands with. (Not observed on a page turn: ‹ with its request held kept the old day
+ * on screen. A prefetched week-strip tap was not probed.)
  *
  * ⚠️ **A guess from the URL alone, made the way `page.tsx`'s `viewedDayParam` reads it:** exactly
  * one `d`. Not validated as a date: `isoDaySchema` is zod, and a client route stays zod-free
  * (`test/client-routes-are-zod-free.test.ts`). It cannot know today either: that needs the tz
  * cookie, which only routes and actions read. So a `?d=` that resolves to today (today's own date,
  * a malformed value, a day past the look-ahead horizon, a future day off a program) lands 52px
- * SHORTER than this skeleton. The app's own links never write one; only a stale or hand-typed URL
+ * (more at larger text) SHORTER than this skeleton. The app's own links never write one; only a stale or hand-typed URL
  * does, and the page then moves up into reserved space, never down past a finger.
  *
  * 🔴 **Gated on the pathname**, as `RememberedSwitcher` is: the same fallback serves `/edit` and
