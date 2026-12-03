@@ -680,6 +680,10 @@ join the export; the outbox rules (text only); G2's stored zone; either outcome 
 
 ## PR 5 · 0b-ii — the move and Change days shapes (K6, K7, K14)
 
+> **Refreshed 2026-12-03:** [§ Refresh · PR 5](#refresh--pr-5-0b-ii--2026-12-03-before-its-code)
+> carries the file table, the shapes and what the code says. Where it differs from this section,
+> the refresh is the current text.
+
 Shapes, results and constants. **No rule:** the fold and the refusal order are PR 7's and PR 8's.
 Its refresh carries the file table; what it must hold:
 
@@ -1413,6 +1417,231 @@ Both settled by the panel (2026-12-03):
 **Not open:** where the bootstrap lives (P13), what a case is (P16), the control (P17), and which
 PR owns the capability registry (P20).
 
+## Refresh · PR 5 (0b-ii) — 2026-12-03, before its code
+
+Read against `main` at `59cc555f`, after PR 2 (#876) merged, with PR 3 (#900) open. § PR 5 stands
+except where this section says otherwise. Ids continue the plan's: facts from F41, decisions from
+P21, assumptions from A23. No implementation code is written until this section is panelled and its
+log is reconciled (§ Review-response log → PR 5 refresh panel).
+
+_Roadmap alignment (2026-12-03): advances `BETA1-G1` chunk 0 (PR 5); gates PR 7, and migration (c),
+whose reason CHECK waits for `MOVE_REASONS` on `main`. `MOT-1` reads the same reason list, and a
+reason a later build adds is dropped by the tolerant read (P31). `BLOCK-1`'s odd and even weeks are
+the program's, not an athlete's weekdays, so a weekday list stays a set. `ID-1`'s items 1, 3 and 4
+hold: no shape carries `movedBy`, a household or a zone. Checked against the private roadmap;
+nothing to add here._
+
+**In one paragraph.** PR 5 is mostly as § PR 5 has it: three constants, the move reasons, two
+inputs and two receipts on `/program/writes`, required `weekdays` on Put on, and optional read
+fields. The refresh found four things § PR 5 did not say. `LOOK_AHEAD_DAYS` has to land in a zod-free
+module, because `lib/constants.ts` is client code on every route (F43). A required `weekdays` reaches
+the program writer too, which parses the same schema, so the seed and `db:verify`'s put-ons change
+with it (F45). The source day's "Moved to …" cannot be an entry in `workouts`, or the shipped screens
+render it (P28). And **the missed-workout sheet has no read anywhere in the spec** (F49): P29 proposes
+one and needs a yes (§ Open questions (PR 5), 1).
+
+### What the code says today (PR 5's ground)
+
+| #   | Fact                                                                                                                                                                                                                                                                              | Where                                                                                                                                |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| F41 | `PROGRAM_REFUSALS` already holds the six move words, and its docblock names `MOVE_AHEAD_DAYS` and the refusal order. PR 5 adds no word                                                                                                                                            | `packages/shared/src/program/actions.ts:PROGRAM_REFUSALS` (#876)                                                                     |
+| F42 | `LOOK_AHEAD_DAYS = 6` is in the app. It is read by `day-nav.tsx`, `declared-day.ts`, `day-nav.test.ts` and `e2e/day-page.spec.ts`, and pinned by literal in `declared-day.test.ts`                                                                                                | `apps/web/lib/constants.ts:LOOK_AHEAD_DAYS`; `lib/entries/declared-day.test.ts` ("renders up to LOOK_AHEAD_DAYS ahead")              |
+| F43 | `lib/constants.ts` is client code on every route, and takes values from `packages/shared` only through `@mat-plan/shared/values`, whose modules import no zod. A guard holds it. PR 3 (#900) follows the same rule for setup's constants                                          | `apps/web/test/client-routes-are-zod-free.test.ts`; `packages/shared/src/values.ts` (header)                                         |
+| F44 | `assignDraftSchema` has no `weekdays`. `copyDraftSchema.weekdays` is a different rule: it accepts `[]` (a copy onto no weekday). `distinct` is private to `program-shapes.ts`                                                                                                     | `packages/shared/src/program/program-shapes.ts:assignDraftSchema`, `copyDraftSchema`, `distinct`                                     |
+| F45 | **`assignDraftSchema` is parsed by the writer too,** not only by the action and the fake. So a required key reaches every writer call: the seed's put-on loop (which every `db:verify` and e2e database runs), seven put-ons in `db:verify`, and the tests that build a draft     | `packages/db/src/writers/program/assign.ts:putOn`; `writers/program/seed-fixtures.ts` (the put-on loop); `scripts/verify/program.ts` |
+| F46 | The deployed writer writes all seven weekday rows, whatever it is sent                                                                                                                                                                                                            | `packages/db/src/schema.ts` (`programAssignments`' docblock: "FAM-1's put-on writes all seven")                                      |
+| F47 | No mutation patch has a hunk on the seed's put-on call (the nearest, 415, ends 20 lines above) or in `verify/program.ts`. Patch 143 is at `program-shapes.ts:93`. The put-on patches (402 to 417, 576 to 584) patch `assign.ts`, which PR 5 does not edit                         | `packages/db/scripts/mutations/`                                                                                                     |
+| F48 | A day's workout carries no move field. The source day of a move must stop listing the workout (Amendment 6, point 4), and a closed day omits a workout with no logged row                                                                                                         | `program/day-shapes.ts:dayWorkoutSchema`, `dayPlanSchema` (docblock); ADR 0007 Amendment 6, point 4                                  |
+| F49 | **The missed-workout sheet has no read.** The spec names the sheet (chunk 4a, P3) and the prototype words it ("Move a missed workout…", "Which workout"), but no K-row gives it a shape, and § PR 5's reads are a move on a day and an athlete's weekdays only                    | spec § Chunks (4a), P3; `docs/prototypes/beta-1/index.html` (`day.missedLink`, `move.whichMissed`)                                   |
+| F50 | The tolerant read repairs by key at any depth: a `slot` it does not know, and an `origin` under `origins`. Any other enum on a day's read fails another build's payload                                                                                                           | `program/tolerant.ts:withoutALaterBuildsMembers`                                                                                     |
+| F51 | The registry classes each schema read, input, result or piece. Every `*Schema` export must be registered; every new input and result stays off the root barrel (FAM-1's list, with `assignDraftSchema`, is frozen); no schema names `movedBy`, and only an input names `clientId` | `packages/shared/src/test-support/contract-schemas.ts`; `program/read-shapes.test.ts`                                                |
+| F52 | `ProgramView.athletes` carries `since`, `lastDay` and `alsoOn`, and no weekdays                                                                                                                                                                                                   | `program-shapes.ts:programViewSchema`                                                                                                |
+| F53 | Migration (c) writes `MOVE_REASONS` into a CHECK, pinned by `assertCheckCoversConst`, and waits for it on `main`. Its rows hold `first_due_day`, `from_day`, `to_day` and a nullable `reason`, with `from_day <> to_day`                                                          | [chunk 1 plan](./beta1-g1-chunk-1-migrations.md), (c)                                                                                |
+| F54 | ADR 0010 recognises a replayed move by its `change_id` on a move row of that athlete and program, and a replayed Change days by the stamps on a weekday row of that assignment                                                                                                    | `docs/decisions/0010-api-transports.md` (the replay table)                                                                           |
+| F55 | A workout belongs to one program (`workouts.block_id`). Two live assignments of one athlete and program never cover the same day; the writer holds it and `db:verify` flags a breach                                                                                              | `schema.ts:workouts`, `programAssignments` (docblock)                                                                                |
+
+### What this refresh settles
+
+| #   | Decision                                                                                                                                                                                                                                                                                                                                                                                                               | Why                                                                                                                                                                                                                                                                                              | Rejected                                                                                                                                                                                                                                                |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P21 | **One zod-free module, `packages/shared/src/program/schedule.ts`,** holds `LOOK_AHEAD_DAYS` (moved, still `6`), `MOVE_AHEAD_DAYS = LOOK_AHEAD_DAYS`, `MISSED_MOVE_WINDOW_DAYS = 7`, `MAX_MOVED_ONTO_DAY = 2`, and `MOVE_REASONS` with `MoveReason` and `MOVE_REASON`. `values.ts` and the program barrel re-export them. `lib/constants.ts` re-exports `LOOK_AHEAD_DAYS` from `/values`, so none of its readers change | F43: the constant must reach client code with no zod. The two horizons share one literal, so they share one module. Under `program/`, the contract guide already owns it                                                                                                                         | In `day.ts`, which imports zod. Left in the app, which `packages/shared` cannot import. A top-level module, as `setup-shapes.ts` is: a second `owns:` line for no gain                                                                                  |
+| P22 | **Each value is pinned once.** `LOOK_AHEAD_DAYS` stays pinned by literal where it is today (F42). A new `schedule.test.ts` pins the window, the cap and the reasons by literal, and `MOVE_AHEAD_DAYS` **by identity** with `LOOK_AHEAD_DAYS`, never by `6`                                                                                                                                                             | A second literal `6` is the drift the maintainer ruled out (2026-11-30). The derivation is the contract, so it is what the test holds                                                                                                                                                            | Pinning `MOVE_AHEAD_DAYS` to `6`: it would pass after someone types the value twice                                                                                                                                                                     |
+| P23 | **A move names its occurrence by K14's key, not by the day it is on.** `moveWorkoutSchema` is `{ clientId, profilePublicId, workoutPublicId, firstDueDay, toDay, reason? }`. The workout names its program (F55). A move home is `toDay === firstDueDay`, read from the input                                                                                                                                          | The spec lets a day list W once while both its regular occurrence and a moved one land there (§ Workout occurrences), so a day does not name an occurrence. The writer looks a move up by athlete and program (F54), and both follow from the workout                                            | A `fromDay` key: ambiguous on that day, and the stale read it might catch has no word (`changed_elsewhere` is held out). A `programPublicId` as well: a second way to name the program, and a mismatch to refuse. An assignment id: no read carries one |
+| P24 | **The receipts.** `moveWorkoutResultSchema`'s success is `{ ok: true, fromDay, toDay }`: where the occurrence left and where it is. `fromDay` may equal `toDay`, which is the answer to a move to the day it is already on. `changeDaysResultSchema`'s is `{ ok: true, added, dropped, from }`: two disjoint weekday lists, Monday first, either may be empty, and the day the change applies from                     | § PR 5: a durable receipt, rebuilt from stored rows on a replay. A no-op stores nothing and still answers (F53's CHECK holds rows, not answers). An unchanged Change days is a success with two empty lists                                                                                      | `canMoveBack` or the reason in the receipt: neither is stored with the answer, so a replay could not rebuild it. Ids in the receipt                                                                                                                     |
+| P25 | **`changeDaysSchema` is `{ clientId, profilePublicId, programPublicId, weekdays }`.** No effective day is sent: the server applies the change from today, or from tomorrow when a set of that program is logged today                                                                                                                                                                                                  | The spec's rule (§ The way back). A client-sent day is a day to validate and refuse                                                                                                                                                                                                              | An `effectiveFrom` in the input                                                                                                                                                                                                                         |
+| P26 | **One list rule, one piece: `athleteWeekdaysSchema`.** One to seven weekdays, each once, in any order. Put on's and Change days' `weekdays` both use it. `copyDraftSchema` keeps its own rule (F44)                                                                                                                                                                                                                    | § PR 5's "one list rule, tested by name for both". A piece, so the registry holds it once                                                                                                                                                                                                        | Folding Copy's `weekdays` into it: Copy may name no weekday                                                                                                                                                                                             |
+| P27 | **Put on's `weekdays` is required, and the all-seven guard is in the action and the fake,** as § PR 5 has it, through one exported predicate, `isEveryWeekday`. **The writer is not guarded,** but every writer caller sends all seven: the seed's put-on loop and `db:verify`'s seven calls send `[...WEEKDAYS]`                                                                                                      | F45: without the writer callers, `db:verify` and the e2e seed answer `invalid`. F46: the writer writes seven anyway. F47: no patch's hunk is touched. Chunk 2w's dated writer deletes the guard and the predicate                                                                                | The guard in the writer: it shares lines with patch 402's hunk, and 2w replaces that function. Leaving the writer callers to fail: a red `db:verify`                                                                                                    |
+| P28 | **A move on a day: one piece, two places.** `dayMoveSchema` is `{ fromDay, toDay, firstDueDay, reason?, canMoveBack? }`, the occurrence's active move. **On the destination,** `dayWorkoutSchema.moved?`. **On the source day,** `dayPlanSchema.movedAway?`: a list of `dayMoveSchema` with `programPublicId`, `workoutPublicId` and the workout's `name`. `canMoveBack` is `z.literal(true).optional()` (F5) on both  | The source day no longer lists the workout (F48). An entry in `workouts` for it would be rendered by the shipped screens and counted in "N of M", which PR 7's proof (render with the new keys equals render without) refuses. The toast reads `canMoveBack` on whichever day it was raised from | A `movedTo` on a workout kept in `workouts`. Two move pieces, one per direction                                                                                                                                                                         |
+| P29 | **The missed list, on today's read: `dayPlanSchema.missed?`.** Each entry is `{ programPublicId, workoutPublicId, name, firstDueDay, day }`: an occurrence due before today, inside `MISSED_MOVE_WINDOW_DAYS` of its first due day, with no logged set, live or un-ticked, and `day` the day it sits on. Present only on a writable today. **Needs a yes** (§ Open questions (PR 5), 1)                                | F49: the sheet in chunk 4a has nothing to list. A day's read is how a screen gets everything else, and the sheet opens from today's page. `firstDueDay` is what P23's input needs, and `day` against `firstDueDay` is the prototype's "This is {home}'s workout"                                 | A read of its own (a sixth DAL read for one sheet). Leaving it to lane P's plan: the cold dry run would find it after the freeze's shapes, as a contract change                                                                                         |
+| P30 | **An athlete's weekdays on the program page: `programViewSchema.athletes[].days?`,** `{ weekdays, from }`: the weekdays in effect on the day a Change days would apply from, Monday first, and that day                                                                                                                                                                                                                | The spec opens the sheet "on the weekdays effective on its proposed effective day: tomorrow's when today is logged". The client cannot tell whether today is logged for that program, so the read says which day                                                                                 | Today's weekdays only: the diff would be wrong whenever today is logged                                                                                                                                                                                 |
+| P31 | **The tolerant read drops a `reason` it does not know,** beneath `moved` and `movedAway` only, as it rewrites an `origin` beneath `origins` only. The move then reads as one with no reason                                                                                                                                                                                                                            | F50. `MOT-1` reads this list and may add to it (K6), and ADR 0010 §2 wants that additive. A move with no reason is already a state every screen shows                                                                                                                                            | Repairing every key named `reason`: the scoping rule PR 1 chose for `origin`                                                                                                                                                                            |
+| P32 | **No `started` and no `canMove` flag.** A screen offers Move day on a workout with no row `logged` or `unticked`, inside the window and the horizon, from the read and the constants. The server's refusal decides                                                                                                                                                                                                     | Every fact is already on the read (PR 1's `unticked`). `canMoveBack` is a flag because it needs facts the read does not carry (the cap, home's regular schedule)                                                                                                                                 | A `movable` flag: a fourth copy of `decideMove`'s logic                                                                                                                                                                                                 |
+| P33 | **Where each lands** (§ Amendment, 2026-12-01). The four write schemas on `/program/writes`, their types in the barrel. `moveReasonSchema` in `pieces.ts` (an input and a read both use it); `athleteWeekdaysSchema` and `isEveryWeekday` in `program-shapes.ts`, beside `distinct`; the three read fields in their read schemas                                                                                       | The amendment's rule. `pieces.ts` is imported by both shape files, and `day-shapes.ts` already imports `program-shapes.ts`                                                                                                                                                                       | —                                                                                                                                                                                                                                                       |
+
+### The shapes
+
+```ts
+// program/schedule.ts: zod-free (P21)
+export const LOOK_AHEAD_DAYS = 6;
+export const MOVE_AHEAD_DAYS = LOOK_AHEAD_DAYS;
+export const MISSED_MOVE_WINDOW_DAYS = 7;
+export const MAX_MOVED_ONTO_DAY = 2;
+export const MOVE_REASONS = ['rest', 'competition', 'travel', 'family', 'other'] as const;
+
+// program/writes.ts (P23 to P25)
+export const moveWorkoutSchema = z.object({
+  clientId: lowerCaseUuidSchema, // the move's change_id
+  profilePublicId: lowerCaseUuidSchema,
+  workoutPublicId: lowerCaseUuidSchema,
+  firstDueDay: isoDaySchema, // with the athlete and the workout, the occurrence (K14)
+  toDay: isoDaySchema, // MOVE_AHEAD_DAYS is decideMove's to check (PR 8): it needs today
+  reason: moveReasonSchema.optional(),
+});
+export const moveWorkoutResultSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), fromDay: isoDaySchema, toDay: isoDaySchema }),
+  z.object({ ok: z.literal(false), reason: programRefusalSchema }),
+]);
+export const changeDaysSchema = z.object({
+  clientId: lowerCaseUuidSchema,
+  profilePublicId: lowerCaseUuidSchema,
+  programPublicId: lowerCaseUuidSchema,
+  weekdays: athleteWeekdaysSchema,
+});
+export const changeDaysResultSchema = z.discriminatedUnion('ok', [
+  z
+    .object({
+      ok: z.literal(true),
+      added: mondayFirstWeekdays,
+      dropped: mondayFirstWeekdays,
+      from: isoDaySchema,
+    })
+    .refine((r) => r.added.every((d) => !r.dropped.includes(d))), // disjoint
+  z.object({ ok: z.literal(false), reason: programRefusalSchema }),
+]);
+
+// program/day-shapes.ts (P28, P29)
+const dayMoveSchema = z.object({
+  fromDay: isoDaySchema,
+  toDay: isoDaySchema,
+  firstDueDay: isoDaySchema,
+  reason: moveReasonSchema.optional(),
+  canMoveBack: z.literal(true).optional(),
+});
+// dayWorkoutSchema gains  moved: dayMoveSchema.optional()
+// dayPlanSchema gains     movedAway: z.array(dayMoveSchema.extend({ programPublicId, workoutPublicId, name })).optional()
+//                         missed: z.array(z.object({ programPublicId, workoutPublicId, name, firstDueDay, day })).optional()
+
+// program/program-shapes.ts (P26, P27, P30)
+export const athleteWeekdaysSchema = z
+  .array(weekdaySchema)
+  .min(1)
+  .max(WEEKDAYS.length)
+  .refine(distinct);
+// assignDraftSchema gains  weekdays: athleteWeekdaysSchema
+// programViewSchema.athletes[] gains  days: z.object({ weekdays: athleteWeekdaysSchema, from: isoDaySchema }).optional()
+```
+
+`mondayFirstWeekdays` is a weekday list that may be empty and is in `MONDAY_FIRST` order; the read's
+`days.weekdays` holds the same order. An input accepts any order (P26). Each schema's docblock says
+which spec rows it encodes, and nothing a docblock already says elsewhere is restated.
+
+### The files
+
+| #   | Path                                                                                                                                                                         | Change | What                                                                                                                | Source |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------- | ------ |
+| 1   | `packages/shared/src/program/schedule.ts`                                                                                                                                    | NEW    | P21's five values, `MoveReason`, `MOVE_REASON`. Imports only `../key-by-self`                                       | ~10    |
+| 2   | `packages/shared/src/values.ts`                                                                                                                                              | EDIT   | Re-exports row 1                                                                                                    | ~2     |
+| 3   | `packages/shared/src/program/index.ts`                                                                                                                                       | EDIT   | `export * from './schedule'`; the four new write types                                                              | ~3     |
+| 4   | `apps/web/lib/constants.ts`                                                                                                                                                  | EDIT   | `LOOK_AHEAD_DAYS` becomes a re-export from `/values`; its docblock moves to row 1                                   | ~1     |
+| 5   | `packages/shared/src/program/pieces.ts`                                                                                                                                      | EDIT   | `moveReasonSchema`                                                                                                  | ~1     |
+| 6   | `packages/shared/src/program/program-shapes.ts`                                                                                                                              | EDIT   | `athleteWeekdaysSchema`, `isEveryWeekday`, `assignDraftSchema.weekdays`, `programViewSchema.athletes[].days`        | ~10    |
+| 7   | `packages/shared/src/program/day-shapes.ts`                                                                                                                                  | EDIT   | `dayMoveSchema`, `moved`, `movedAway`, `missed`                                                                     | ~22    |
+| 8   | `packages/shared/src/program/writes.ts`                                                                                                                                      | EDIT   | The four write schemas and their types                                                                              | ~32    |
+| 9   | `packages/shared/src/program/tolerant.ts`                                                                                                                                    | EDIT   | P31: an unknown `reason` beneath `moved` or `movedAway` is dropped                                                  | ~6     |
+| 10  | `packages/shared/src/test-support/contract-schemas.ts`                                                                                                                       | EDIT   | Four writes (two INPUTs, two RESULTs) and two pieces, each with an input it accepts                                 | ~40    |
+| 11  | `apps/web/app/programs/actions.ts`                                                                                                                                           | EDIT   | `putOnAction`: `invalid` unless `isEveryWeekday` (P27)                                                              | ~2     |
+| 12  | `apps/web/app/design/program/fakes.ts`                                                                                                                                       | EDIT   | The fake's `putOn`: the same                                                                                        | ~2     |
+| 13  | `apps/web/components/program-builder/put-on-dialog.tsx`                                                                                                                      | EDIT   | Sends `weekdays: [...WEEKDAYS]`. Nothing on the screen changes                                                      | ~1     |
+| 14  | `packages/db/src/writers/program/seed-fixtures.ts`                                                                                                                           | EDIT   | The put-on loop sends `[...WEEKDAYS]` (F45)                                                                         | ~1     |
+| 15  | `packages/db/scripts/verify/program.ts`                                                                                                                                      | EDIT   | Its seven put-ons send `[...WEEKDAYS]`                                                                              | ~7     |
+| 16  | `packages/shared/src/program/schedule.test.ts`                                                                                                                               | NEW    | P22's pins                                                                                                          | test   |
+| 17  | `packages/shared/src/program/moves.test.ts`                                                                                                                                  | NEW    | The tests below                                                                                                     | test   |
+| 18  | `read-shapes.test.ts`, `tolerant-read.test.ts`, `shapes.test.ts`, `id-case.test.ts`, `owed.test.ts` (all `program/`)                                                         | EDIT   | Below                                                                                                               | test   |
+| 19  | `app/programs/actions.test.ts`, `lib/dal/program/program-dal.test.ts`, `design/program/fakes.test.ts`, `put-on-dialog.test.tsx`, `contract-exports.test.ts` (all `apps/web`) | EDIT   | Every draft gains seven weekdays; the guard's tests (below); the new types import from the barrel                   | test   |
+| 20  | `docs/features/program-contract.md`                                                                                                                                          | EDIT   | The move's read and the weekday list under "Two rules a screen builds to"; `schedule.ts` in the guide's file map    | docs   |
+| 21  | `docs/features/program-builder.md`, `program-writers.md`                                                                                                                     | EDIT   | One line each: Put on sends seven weekdays until 2w (rows 11, 13); the seed and the proofs send seven (rows 14, 15) | docs   |
+| 22  | This plan and a changelog fragment                                                                                                                                           | EDIT   | A26 and A9 take their result                                                                                        | docs   |
+
+**No fixture, member or fake member** (P5): PR 7 adds the move fixtures, PR 8 the members.
+
+### Tests and their controls
+
+- **`schedule.test.ts`:** the window is 7, the cap 2, the reasons the five by name in order;
+  `MOVE_AHEAD_DAYS` is `LOOK_AHEAD_DAYS`; `/values` and the barrel export the same bindings. The
+  zod-free guard (F43) already reaches row 1 through `constants.ts`.
+- **`moves.test.ts`:**
+  - **The list rule, by name, for both inputs** (P26): `[]`, a repeat and `7` are refused; one
+    weekday and all seven, in any order, parse. **Control:** `copyDraftSchema` still takes `[]`.
+  - `moveWorkoutSchema`'s keys are exactly the six; `reason` may be left out and refuses `null` and
+    an unknown word; `toDay === firstDueDay` parses (a move home is an ordinary input).
+  - The receipts: `fromDay === toDay` parses; a success without `fromDay` is refused; a
+    `canMoveBack` sent on a receipt is stripped (F4); `added` and `dropped` both empty parse, and a
+    weekday in both is refused. Each `PROGRAM_REFUSALS` word and a `TransportRefusal` parse as both
+    results.
+  - `isEveryWeekday`: true for all seven in any order, false for six.
+- **`read-shapes.test.ts`:** the premise lists gain the four writes; the walker finds
+  `canMoveBack` under `movedAway` (an object in an array, so a walker that stopped early fails);
+  every `reason` under `dayPlanSchema` is `MOVE_REASONS`' enum, as row 8 holds `slot` and `origin`.
+- **`tolerant-read.test.ts`:** an unknown reason under `moved` and under `movedAway` is dropped and
+  the move kept; **controls:** a known reason is kept, and the same unrepaired payload fails the
+  strict `dayPlanSchema`, so the repair is what makes it parse.
+- **The guard** (P27): `putOnAction` and the fake answer `invalid` for six weekdays and `ok` for
+  seven. The `shapes.test.ts` and `id-case.test.ts` drafts gain `weekdays`.
+- **`owed.test.ts` gains three lines:** chunk 2w's dated Put on deletes the guard and
+  `isEveryWeekday`; Change days' writer stamps `closed_by_change_id` on a row it soft-deletes, so a
+  replay's `dropped` can be rebuilt; the resolver fills `moved`, `movedAway`, `missed` and both
+  `canMoveBack`s, and `ProgramView`'s `days`.
+
+### Size
+
+About **150 source lines** (rows 1 to 15), against § The PRs' ~160: about 75 in the shapes, 40 in
+the registry, 35 of callers. Tests are about 200 lines more. **Under the target.** If it grows past
+400, P29's `missed` leaves first, as a PR of its own before PR 7.
+
+### Assumptions and unverified claims (PR 5)
+
+| #   | Claim                                                                                      | Status                                                                                              | Probe                                                          |
+| --- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| A9  | The Put-on dialog is `assignDraftSchema`'s only web caller besides the action and the fake | **Searched (2026-12-03):** the dialog, the action, the fake and the DAL type; no e2e builds a draft | `pnpm typecheck` on PR 5's branch                              |
+| A23 | Every caller that builds an `AssignDraft` is in rows 11 to 15 and 19                       | Searched by `putOn(` across `apps` and `packages`                                                   | `pnpm typecheck`, then `db:verify` and the e2e seed on CI      |
+| A24 | `workoutPublicId` and `firstDueDay` name one assignment                                    | F55: writer-held, not schema-held                                                                   | `db:verify`'s overlap flag; PR 8's vectors                     |
+| A25 | `values.ts` re-exporting row 1 keeps the six roots zod-free                                | **Unverified.** Row 1 imports only `key-by-self.ts`, which PR 3 also reaches from `/values`         | `client-routes-are-zod-free.test.ts` on the branch             |
+| A26 | The new read fields cost the program and day routes under 0.5 KiB                          | **Unmeasured.** The writes are on the subpath; the read pieces are in the barrel                    | CI's bundle step, against #900's head (the amendment's method) |
+
+### Risks (PR 5)
+
+| Risk                                                                               | Mitigation                                                                                                                    |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| A writer caller missed by the search answers `invalid`, and a seed or proof breaks | F45's callers are rows 14 and 15. `db:verify` and the e2e job seed through row 14 on every PR, so a miss is red, not silent   |
+| `missed` is a read the spec does not name                                          | § Open questions (PR 5), 1. It is optional (P2), so leaving it out later breaks no producer                                   |
+| `canMoveBack` and `days` are stale by the time of the tap                          | Both belong to one read, as § PR 8 says of `canMoveBack`. The write decides, with a word every screen already handles         |
+| PR 3 edits the same files                                                          | PR 5 is cut from `main` after PR 3 merges, by the same seat, and its builder reads the files again                            |
+| A replay of a Change days cannot rebuild `dropped` for a row it soft-deleted       | An `owed.test.ts` line for chunk 2w (above), and a note for chunk 1's (b) row: the stamp is the writer's, the column is (b)'s |
+
+### Open questions (PR 5)
+
+1. **P29: does today's read carry the missed list?** The proposal is yes, as an optional field,
+   because chunk 4a's sheet has nothing else to read and the freeze's cold dry run would find the
+   gap after the shapes are frozen. It needs the maintainer's yes, and then a one-line spec note
+   (a Delta, or PR 11's docs fixes) naming the read under P3.
+2. **Not PR 5's, recorded so it is not lost:** the prototype names a missed workout on a past day's
+   own page, with Move day. Today's resolver omits a workout with no logged row from a closed day
+   (F48). Whether that changes is chunk 2's resolver and lane L's screen; `missed`'s entry is the
+   shape it would use.
+
+**Not open:** where the constants live (P21), how a move names its occurrence (P23), the receipts
+(P24), where "Moved to …" sits (P28).
+
 ## Review-response log (adversarial panel)
 
 ### Engineering panel (round 1, 2026-11-30)
@@ -1550,6 +1779,14 @@ questions are covered by architecture's answer 2 and ChatGPT's P2s. Reconciled 2
 | R5 (mocks)       | The factories behind `action-matrix.ts`'s six boundaries are extracted and shared | That file holds none (F33). Three repeated factories are shared; two are the layer the runner crosses for real (P15)                 |
 | C1, X12          | A ✓, read back, an un-tick, a `Proxy` control, exact persisted values             | Kept (E1, E2 (a)). Added: the `transaction` cut and the refused input under the cut (E2 (b), (c))                                    |
 | A6 (assumptions) | A Server Action in Vitest against PGlite is unverified, and PR 6 is the probe     | Probed for three actions and the day's read (§ What a probe found). CI is still unverified (A12)                                     |
+
+### PR 5 refresh panel (2026-12-03)
+
+> **Not yet run.** Proposed lenses, scaled to the risk (contract shapes, a required key on a shipped
+> write, no migration, no screen change): correctness on Fable (the contract lens), architecture,
+> reuse and scope on Opus. No UX panel: nothing a user sees changes (row 13 sends a value the dialog
+> already implies). No privacy lens: nothing is stored, logged or sent anywhere new, and the shapes
+> carry no `movedBy`, household or zone.
 
 ### ID-1's six keep-open items
 
