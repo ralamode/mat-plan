@@ -64,7 +64,8 @@ cheap on a branch, expensive once they sprout imports.
 - **`docs/`** — all project documentation: `spec.md`, `plan.md` (backlog), `status.md`, `changelog/`
   (one file per change), `milestones/`, `roadmap.md` (forward-looking, by pillar), `design.md`,
   `parallel-work.md`, `definition-of-done.md`, `runbooks.md`, `lessons.md`, `tech-debt.md`,
-  `performance-ledger.md`, `privacy/`, `plans/`, `decisions/` (ADRs).
+  `performance-ledger.md`, `privacy/`, `plans/`, `decisions/` (ADRs), `beta/` (the Beta 1 tester
+  guide and incident page only; it retires at the Pilot).
 - **`.github/`** — `SECURITY.md`, `PULL_REQUEST_TEMPLATE.md`, `workflows/`, `ISSUE_TEMPLATE/`.
 - **`apps/web/`** — the Next.js app, grouped by responsibility, not by file type: `app/` (routes +
   `layout`/`loading`/`error`), `components/` (`ui/` primitives vs feature folders), `lib/` (`dal/`,

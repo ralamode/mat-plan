@@ -643,8 +643,8 @@ gantt
   section Chunk 0 - the contract (11 PRs)
   PR 1 0a-i origins and the day shape                  :done,   c01, 2026-12-01, 1d
   PR 4 0b-i ADR amendments (docs)                      :done,   c04, 2026-12-01, 1d
-  PR 6 0c-i real-runner spike                          :        c06, 2026-12-02, 2d
-  PR 2 0a-ii inputs, refusals, read-shape proof        :        c02, after c01, 1d
+  PR 6 0c-i real-runner spike                          :active, c06, 2026-12-02, 2d
+  PR 2 0a-ii inputs, refusals, read-shape proof        :active, c02, after c01, 1d
   PR 3 0a-iii setup shapes and constants               :        c03, after c02, 1d
   PR 5 0b-ii move and Change days shapes               :        c05, after c02 c04, 1d
   PR 7 0d-i fixtures                                   :        c07, after c03 c05, 1d
@@ -658,15 +658,15 @@ gantt
   OPS-3 restore drill (lane O plans, maintainer drills) :       ops3, after lanes, 7d
   PRIV-3 2b, 3 and 3b - lane O                         :        priv3, after lanes, 4d
   OSS-1 ref scan - lane O                              :        oss1, after lanes, 2d
-  Maintainer - live Clerk email read (A3)              :crit,   clerk, after lanes, 1d
+  Maintainer - live Clerk email read (A3)              :done,   clerk, after lanes, 1d
   PERF-3 finished, then the gym re-measure             :        perf, 2026-12-01, 5d
 
   section G1a - the invite
   Maintainer confirms The Daily Five                   :done,   d5, 2026-12-01, 1d
-  Lane B - privacy inventory, the missing columns      :        inv1a, after lanes, 2d
-  Lane O - O4's inventory test                         :        o4, after lanes inv1a, 1d
+  Lane B - privacy inventory, the missing columns      :done,   inv1a, after lanes, 2d
+  Lane O - O4's inventory test                         :active, o4, after lanes inv1a, 1d
   O4's test is on main                                 :milestone, o4m, after o4, 0d
-  Lane O - O5's runbook entries, one PR                :active, o5r, after lanes, 2d
+  Lane O - O5's runbook entries, one PR                :done,   o5r, after lanes, 2d
   O5's runbook entries are on main                     :milestone, o5m, after o5r, 0d
   Chunk 1 - migration (a), seen applied                :active, ma, after c11 o4m, 1d
   Chunk 1 - migration (d), admissions                  :        md, after ma, 1d
@@ -678,7 +678,7 @@ gantt
   Lane O - setup and not-linked-yet screens (5a)       :crit,   o5, after c11 lanes, 4d
   Slice 2 - the contract owner's integration PR        :crit,   s2i, after w2h o5, 12h
   Contract owner - e2e admission seam (lane O's O-7)   :crit,   seam, after w2h, 12h
-  Lane O - O3's test                                   :        o3t, after lanes, 1d
+  Lane O - O3's test                                   :active, o3t, after lanes, 1d
   Slice 2 - lane O's e2e over the live screens         :crit,   s2e, after s2i seam, 12h
   Signing in with an invite creates a household        :milestone, hh, after s2e o3t, 0d
   Chunk 2w - days writers (slice 3)                    :        w2d, after s2i mc, 2d
