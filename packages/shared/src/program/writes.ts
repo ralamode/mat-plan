@@ -5,6 +5,7 @@ import { hiddenAtSchema } from '../hide';
 import { HOUSEHOLD_NAME_MAX, SETUP_PUBLIC_REFUSALS } from '../setup-shapes';
 import { programRefusalSchema } from './actions';
 import { dayExtraSchema, rowRefusalSchema, rowUntickSchema, SETS_WITH_AMOUNT } from './day-shapes';
+import { STARTER_SLUGS } from './program-shapes';
 import { lowerCaseUuidSchema, setNumberSchema, shortTextSchema } from './pieces';
 
 /**
@@ -86,6 +87,9 @@ export type ExtraResult = z.infer<typeof extraResultSchema>;
  * second starter is ever offered.
  */
 export const copyStarterSchema = z.object({ clientId: lowerCaseUuidSchema });
+
+/** A starter's slug as a write would take it (`STARTER_SLUGS`, `./program-shapes`). No input reads it at G1. */
+export const starterSlugSchema = z.enum(STARTER_SLUGS);
 export type CopyStarter = z.infer<typeof copyStarterSchema>;
 
 /**
@@ -102,7 +106,7 @@ export type CopyStarterResult = z.infer<typeof copyStarterResultSchema>;
 
 /**
  * **A household's name, as setup takes it** (Beta 1 spec K13): required, at most
- * `HOUSEHOLD_NAME_MAX` (60), one line with no control characters, and something to read, which is
+ * `HOUSEHOLD_NAME_MAX`, one line with no control characters, and something to read, which is
  * `shortTextSchema`'s rule (`./pieces`). It is stored and shown, never put in a header or a filename.
  * On this subpath with the write that takes it: the setup screen reads only the zod-free
  * `HOUSEHOLD_NAME_MAX` (`@mat-plan/shared/values`) for its `maxLength`.
@@ -134,12 +138,18 @@ export type SetupHousehold = z.infer<typeof setupHouseholdSchema>;
  * | The caller holds only a join admission         | `{ ok: false, reason: 'not_linked' }`; nothing is written (RG48)    |
  * | Reserved, not built at G1: a join admission is used | `{ ok: true, existed: false, joined: true }`                   |
  *
- * **`existed` is true only when the household existed independently of this attempt:** a member
- * calling again with another `clientId`. The same-id check runs first, so a retry never turns into
- * `existed: true`; a schema cannot hold that order, the writer does (`./owed.test.ts`).
+ * **At G1, `existed: true` means only one thing: a member called again with another `clientId`,**
+ * and nothing was made. `existed: false` is the first setup that made the household, and a retry
+ * of it with the same `clientId` (the identical first result). The same-id check runs first, so a
+ * retry never turns into `existed: true`; a schema cannot hold that order, the writer does
+ * (`./owed.test.ts`).
  *
  * **`joined` is reserved** (§ Delta 4): an optional boolean that no G1 writer sets, so a later join
- * arrives without a break. A client that does not know it ignores it (ADR 0010 §2). A failure's
+ * parses without a break; a client that does not know it ignores it (ADR 0010 §2). ⚠️ The spec's
+ * reserved row answers a join `existed: false`, so **a client that routes on `existed` alone would
+ * treat a joiner as a new household** (lane O's setup screen does, by design, at G1). Whichever PR
+ * builds the join (`INVITE-1`, G2) changes that routing or that row; it is recorded in the chunk 0
+ * plan's § Amendment (2026-12-03). A failure's
  * word is a public one (`SETUP_PUBLIC_REFUSALS`); the writer's own is mapped by `publicSetupRefusal`.
  */
 export const setupResultSchema = z.discriminatedUnion('ok', [

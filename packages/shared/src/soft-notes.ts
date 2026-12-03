@@ -4,7 +4,7 @@
  * (the weigh-in's 8% note, `BODYWEIGHT_SOFT_CHANGE`) and the post-save ✓ (L6), not only the weigh-in.
  *
  * **They are judged after the double-tap window, never instead of it.** A ✓ inside
- * `TICK_DOUBLE_TAP_MS` (300 ms, `apps/web/lib/constants.ts`) of the tap before it is dropped first,
+ * `TICK_DOUBLE_TAP_MS` (`apps/web/lib/constants.ts`) of the tap before it is dropped first,
  * as it is today; a grace is only ever judged on a tap that survived that window. The three answer
  * different questions, and none replaces another. Lane L's plan for L6 and L13 confirms the order
  * against `components/day/use-row.ts`.

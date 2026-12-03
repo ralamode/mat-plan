@@ -72,22 +72,21 @@ const READS_AN_ID: Array<[string, z.ZodType, unknown]> = [
 describe('an id has one spelling after the parse (C25)', () => {
   it('reaches the write schemas on the `/program/writes` subpath, not only the barrel', () => {
     // The table is the registry's, and the registry lists the subpath; a table built from the
-    // barrel's exports would silently skip what moved off it. Held: every subpath schema that TAKES
-    // an id (a `uuid` field anywhere in what it accepts). Setup's result and the household name
-    // take none (PR 3).
+    // barrel's exports would silently skip what moved off it. Every subpath schema is held, except
+    // the named ones that take no id (PR 3), each checked to take none.
+    const TAKES_NO_ID = new Set(['householdNameSchema', 'setupResultSchema', 'starterSlugSchema']);
     const takesAnId = (schema: z.ZodType) =>
       schemaNodesWhere(z.toJSONSchema(schema, { io: 'input' }), (node) => node.format === 'uuid')
         .length > 0;
     const subpath = Object.entries(writes as Record<string, unknown>).filter(
       (entry): entry is [string, z.ZodType] => entry[1] instanceof z.ZodType,
     );
-    // The control: the predicate tells the two kinds apart.
-    expect(takesAnId(writes.setupHouseholdSchema)).toBe(true);
-    expect(takesAnId(writes.setupResultSchema)).toBe(false);
-    const withAnId = subpath.filter(([, schema]) => takesAnId(schema)).map(([name]) => name);
-    expect(withAnId.length).toBeGreaterThan(6);
+    expect(subpath.length).toBeGreaterThan(TAKES_NO_ID.size + 6);
     const names = READS_AN_ID.map(([name]) => name);
-    for (const name of withAnId) expect(names, name).toContain(name);
+    for (const [name, schema] of subpath) {
+      if (TAKES_NO_ID.has(name)) expect(takesAnId(schema), `${name} takes an id`).toBe(false);
+      else expect(names, name).toContain(name);
+    }
   });
 
   it('takes a uuid in either case and hands it back in lower case', () => {

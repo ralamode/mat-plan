@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { isoDaySchema } from '../date';
 import { WEEKDAYS, weekdaySchema, type Weekday } from '../day';
-import { keyBySelf } from '../key-by-self';
+import { keyBySelf } from '../enums';
 import { movementNameKey } from '../movement-search';
 import { movementLabelSchema, movementNameSchema, trackingTypeSchema } from '../movements';
 import { MAX_HOUSEHOLD_ATHLETES } from '../profiles';
@@ -581,7 +581,8 @@ export type CopyDraft = z.infer<typeof copyDraftSchema>;
  * **The starter programs a household may copy, by slug** (Beta 1 spec K11, D6). G1 has one, the
  * Daily Five. A slug is only the starter's name: what the Daily Five holds is a `World` constant
  * that waits for the maintainer's confirmation in chunk 2w, and `copyStarterSchema` names no slug
- * at G1 (`./writes`).
+ * at G1 (`./writes`, where `starterSlugSchema` waits for that optional key: a write's parser, so
+ * not in the barrel).
  *
  * **Its first reader is migration (e)'s member CHECK** on `program_blocks.starter_slug`
  * (`docs/plans/beta1-g1-chunk-1-migrations.md`, (e)), pinned to this list by
@@ -590,5 +591,4 @@ export type CopyDraft = z.infer<typeof copyDraftSchema>;
  */
 export const STARTER_SLUGS = ['daily_five'] as const;
 export type StarterSlug = (typeof STARTER_SLUGS)[number];
-export const starterSlugSchema = z.enum(STARTER_SLUGS);
 export const STARTER_SLUG = keyBySelf(STARTER_SLUGS);

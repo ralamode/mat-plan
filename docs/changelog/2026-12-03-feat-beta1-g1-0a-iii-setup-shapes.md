@@ -12,12 +12,13 @@ wired and no screen changes.
 - **Setup's refusals.** The writer's three admission words stay on the server (and in Sentry); a
   client sees one outcome for all three, "not linked yet" (`not_linked`). The transport's
   `not_found` and `retry` are valid setup answers too.
-- **`HOUSEHOLD_NAME_MAX`** is on `@mat-plan/shared/values`, so the setup screen's field can read its
-  limit without loading zod.
+- **The setup screen can read what it needs without loading zod:** `HOUSEHOLD_NAME_MAX`, the
+  default name it prefills and the public refusal words are on `@mat-plan/shared/values`.
 - **`STARTER_SLUGS`** (`daily_five`), which migration (e)'s check constraint will read.
 - **The soft notes' constants:** `BODYWEIGHT_SOFT_CHANGE` (8%), `SURE_GRACE_MS` (1000 ms) and
   `LATE_GRACE_MS` (700 ms), each judged only after the existing 300 ms double-tap window.
 - The control-character, visible-name and id-case proofs hold the new input; the id-case check on
   the writes subpath now covers the schemas that take an id, with a control.
 - Docs: the program-contract guide owns the three new shared files; the spec lists
-  `day-navigation.spec.ts` under lane L; the Beta 1 chart marks PR 2 done.
+  `day-navigation.spec.ts` under lane L; the Beta 1 chart marks PR 2 done, and its builder table
+  lets lane L's second seat edit the day-page guide's invariant 25.

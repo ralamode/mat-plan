@@ -1,20 +1,23 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { TRANSPORT_REFUSALS, type TransportRefusal } from './program/actions';
-import { STARTER_SLUG, STARTER_SLUGS, starterSlugSchema } from './program/program-shapes';
+import { STARTER_SLUG, STARTER_SLUGS } from './program/program-shapes';
 import {
   householdNameSchema,
   setupHouseholdSchema,
   setupResultSchema,
+  starterSlugSchema,
   type SetupResult,
 } from './program/writes';
 import {
   HOUSEHOLD_NAME_MAX,
   publicSetupRefusal,
+  SETUP_PUBLIC_REFUSAL,
   SETUP_PUBLIC_REFUSALS,
   SETUP_REFUSALS,
   type SetupPublicRefusal,
 } from './setup-shapes';
+import { HOUSEHOLD_DEFAULT_NAME } from './enums';
 import { HOUSEHOLD_NAME_MAX as HOUSEHOLD_NAME_MAX_ZOD_FREE } from './values';
 
 /**
@@ -38,8 +41,12 @@ describe('the household name (K13)', () => {
     expect(householdNameSchema.safeParse('').success).toBe(false);
   });
 
+  it('takes the default name the setup screen prefills, as it is', () => {
+    expect(householdNameSchema.parse(HOUSEHOLD_DEFAULT_NAME)).toBe(HOUSEHOLD_DEFAULT_NAME);
+  });
+
   it('is trimmed, as every short text in the contract is', () => {
-    expect(householdNameSchema.parse('  Home  ')).toBe('Home');
+    expect(householdNameSchema.parse(`  ${HOUSEHOLD_DEFAULT_NAME}  `)).toBe(HOUSEHOLD_DEFAULT_NAME);
   });
 });
 
@@ -48,16 +55,16 @@ describe('setupHouseholdSchema (K13)', () => {
     expect(Object.keys(setupHouseholdSchema.shape).sort()).toEqual(['clientId', 'name']);
     const parsed = setupHouseholdSchema.parse({
       clientId: CLIENT_ID,
-      name: 'Home',
+      name: HOUSEHOLD_DEFAULT_NAME,
       email: 'someone@example.com',
       householdPublicId: CLIENT_ID,
     });
     // A key the schema does not name is dropped, so it can never reach the writer.
-    expect(parsed).toEqual({ clientId: CLIENT_ID, name: 'Home' });
+    expect(parsed).toEqual({ clientId: CLIENT_ID, name: HOUSEHOLD_DEFAULT_NAME });
   });
 
   it('refuses a missing clientId and a missing name', () => {
-    expect(setupHouseholdSchema.safeParse({ name: 'Home' }).success).toBe(false);
+    expect(setupHouseholdSchema.safeParse({ name: HOUSEHOLD_DEFAULT_NAME }).success).toBe(false);
     expect(setupHouseholdSchema.safeParse({ clientId: CLIENT_ID }).success).toBe(false);
   });
 });
@@ -74,7 +81,9 @@ describe('setup’s refusals (K12, O1)', () => {
   });
 
   it('maps every writer word to `not_linked`, and no public word is a writer word', () => {
-    for (const reason of SETUP_REFUSALS) expect(publicSetupRefusal(reason)).toBe('not_linked');
+    for (const reason of SETUP_REFUSALS) {
+      expect(publicSetupRefusal(reason)).toBe(SETUP_PUBLIC_REFUSAL.not_linked);
+    }
     for (const reason of SETUP_REFUSALS) {
       expect(SETUP_PUBLIC_REFUSALS as readonly string[]).not.toContain(reason);
     }
@@ -120,7 +129,9 @@ describe('setupResultSchema: K13’s outcomes', () => {
   });
 
   it('a failure carries a public word and nothing else', () => {
-    expect(setupResultSchema.safeParse({ ok: false, reason: 'not_linked' }).success).toBe(true);
+    expect(
+      setupResultSchema.safeParse({ ok: false, reason: SETUP_PUBLIC_REFUSAL.not_linked }).success,
+    ).toBe(true);
     expect(setupResultSchema.safeParse({ ok: false }).success).toBe(false);
   });
 });

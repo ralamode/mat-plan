@@ -1,13 +1,21 @@
 import { keyBySelf } from './key-by-self';
 
 /**
- * **Household setup's words** (Beta 1 spec K12, K13; chunk 0 plan, PR 3). Zod-free, and in the root
- * barrel. Setup's input and result schemas, and `householdNameSchema`, are the
+ * **Household setup's words** (Beta 1 spec K12, K13; chunk 0 plan, PR 3). Zod-free, in the root
+ * barrel, and re-exported by `@mat-plan/shared/values` (the name's limit and the public words) for
+ * the setup screen, a client component. Setup's input and result schemas, and `householdNameSchema`, are the
  * `@mat-plan/shared/program/writes` subpath, as every Beta 1 write's are (chunk 0 plan § Amendment,
  * 2026-12-01); their types are in the barrel through `./program`.
  */
 
-export { HOUSEHOLD_NAME_MAX } from './values';
+/**
+ * **The longest household name setup takes** (Beta 1 spec K13: required, at most 60 characters, no
+ * control characters, never in a header or a filename). The setup screen's field reads it as its
+ * `maxLength` through `@mat-plan/shared/values` (lane O's plan, `beta1-g1-5a-onboarding-and-ops.md`),
+ * because a client that parsed with `householdNameSchema` would load zod; that schema
+ * (`@mat-plan/shared/program/writes`) is built on it. Pinned by literal in `setup-shapes.test.ts`.
+ */
+export const HOUSEHOLD_NAME_MAX = 60;
 
 /**
  * **Why the setup writer made nothing: its own answer, never sent to a client** (K12, O1). The word

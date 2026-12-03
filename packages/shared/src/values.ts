@@ -18,6 +18,10 @@ export { ACTIVITY_TYPE_KEYS } from './catalog-seed';
 export type { ActivityTypeKey } from './catalog-seed';
 export { PROFILE_KIND, PROFILE_KIND_LABELS, PROFILE_KINDS } from './profile-kinds';
 export type { ProfileKind } from './profile-kinds';
+// Household setup (Beta 1 chunk 0 PR 3): the name field's limit, and the words the setup screen
+// routes a result by.
+export { HOUSEHOLD_NAME_MAX, SETUP_PUBLIC_REFUSAL, SETUP_PUBLIC_REFUSALS } from './setup-shapes';
+export type { SetupPublicRefusal } from './setup-shapes';
 
 /**
  * How many athletes one household may hold _(maintainer, 2026-11-09: **25**)_.
@@ -61,11 +65,10 @@ export const PRACTICE_MINUTES_MIN = 10;
 export const PRACTICE_MINUTES_MAX = 300;
 
 /**
- * **The longest household name setup takes** (Beta 1 spec K13: required, at most 60 characters, no
- * control characters, never in a header or a filename). Defined here, zod-free, because the setup
- * screen's field reads it as its `maxLength` (lane O's plan, `beta1-g1-5a-onboarding-and-ops.md`),
- * and a client that parsed with `householdNameSchema` would load zod. `./setup-shapes` re-exports
- * it for the barrel; `householdNameSchema` (`@mat-plan/shared/program/writes`) is built on it.
- * Pinned by literal in `setup-shapes.test.ts`.
+ * The name every household-creating writer gives a household (`PRIV-3` RC, D8), and the value the
+ * setup screen prefills (Beta 1 spec O1, K13): a fixed, neutral name, so an adult who does not care
+ * submits it with one tap and nobody is invited to type a surname. Here, zod-free, because that
+ * screen is a client component; `./enums` re-exports it. It names REAL households, not seed rows
+ * (`seed-ids.ts`); the seed's fixture household (`seedFixtures`) writes it too, since `OPS-2` PR 1.
  */
-export const HOUSEHOLD_NAME_MAX = 60;
+export const HOUSEHOLD_DEFAULT_NAME = 'Home';

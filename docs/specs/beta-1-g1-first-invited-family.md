@@ -3,7 +3,8 @@
 # (.claude/skills/write-spec/SKILL.md → Lanes). Each list holds only what its lane owns alone.
 # Not a lane, owned by the contract owner and its integration steps: `packages/shared/src/program/`,
 # `packages/shared/src/movements.ts`, `packages/shared/src/quantity-slots.ts`,
-# `packages/shared/src/bodyweight.ts`, `packages/db/src/schema.ts`, `packages/db/src/writers/`,
+# `packages/shared/src/bodyweight.ts`, `packages/shared/src/setup-shapes.ts`, `packages/shared/src/soft-notes.ts`,
+# `packages/db/src/schema.ts`, `packages/db/src/writers/`,
 # `packages/db/src/queries/`, `packages/db/src/erasure/`, `packages/db/scripts/`, `apps/web/lib/dal/`,
 # `apps/web/app/design/program/`, `apps/web/components/movements/` (both lanes L and P need the picker),
 # `docs/privacy/` (each PR that stores something new updates it, AGENTS.md),

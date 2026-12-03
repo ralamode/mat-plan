@@ -39,7 +39,6 @@ import {
   setNumberSchema,
   slotLabelSchema,
   STARTER_SLUG,
-  starterSlugSchema,
   supersetGroupSchema,
   supersetSchema,
   takeOffSchema,
@@ -72,7 +71,9 @@ import {
   restoreExtraSchema,
   setupHouseholdSchema,
   setupResultSchema,
+  starterSlugSchema,
 } from '../program/writes';
+import { HOUSEHOLD_DEFAULT_NAME } from '../enums';
 import { TRACKING_TYPE } from '../movements';
 import { QUANTITY_SLOT } from '../quantity-slots';
 
@@ -295,7 +296,7 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     name: 'setupHouseholdSchema',
     schema: setupHouseholdSchema,
     class: 'input',
-    example: { clientId: A_CLIENT_ID, name: 'Home' },
+    example: { clientId: A_CLIENT_ID, name: HOUSEHOLD_DEFAULT_NAME },
   },
 
   // Results
@@ -328,7 +329,12 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
   { name: 'lowerCaseUuidSchema', schema: lowerCaseUuidSchema, class: 'piece', example: A_PROGRAM },
   { name: 'programNameSchema', schema: programNameSchema, class: 'piece', example: 'Spring' },
   { name: 'workoutNameSchema', schema: workoutNameSchema, class: 'piece', example: 'Heavy A' },
-  { name: 'householdNameSchema', schema: householdNameSchema, class: 'piece', example: 'Home' },
+  {
+    name: 'householdNameSchema',
+    schema: householdNameSchema,
+    class: 'piece',
+    example: HOUSEHOLD_DEFAULT_NAME,
+  },
   {
     name: 'starterSlugSchema',
     schema: starterSlugSchema,

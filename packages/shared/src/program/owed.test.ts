@@ -30,15 +30,25 @@ describe('DayPlan: owed by its consumers', () => {
 // (a), the step tagged here. The writers' and the resolver's lines are in their own owed file.
 describe('Value origins: owed by the schema chain', () => {
   it.todo('1a: the origin member CHECK is pinned to VALUE_ORIGINS, both ways');
-  // Chunk 0 PR 3: STARTER_SLUGS' first reader (chunk 0 plan § Amendment, 2026-12-03).
+});
+
+// Chunk 0 PR 3 (chunk 0 plan § Amendment, 2026-12-03): what the schema chain owes the setup and
+// starter constants. `households.name` has no CHECK today; the other typed texts are pinned to theirs.
+describe('Setup and the starter: owed by the schema chain', () => {
   it.todo('1e: the starter_slug member CHECK is pinned to STARTER_SLUGS (assertCheckCoversConst)');
+  it.todo(
+    'a households.name length CHECK pinned to HOUSEHOLD_NAME_MAX, or a recorded reason for none',
+  );
 });
 
 // Chunk 0 PR 3 (K13's outcome table): what a schema cannot hold, owed by chunk 2w's setup PR and
 // PR 8's setup fake, which follows the same table, the same id first.
 describe('Household setup: owed by the setup writer (chunk 2w)', () => {
   it.todo(
-    '2w: a retry is found by used_client_id before any membership is looked at, so it never answers existed: true',
+    '2w: the replay lookup (used_client_id on a consumed admission whose household is among the caller’s memberships, ADR 0010 §5) runs before the member-calling-again branch, so a retry never answers existed: true',
+  );
+  it.todo(
+    '2w: a clientId that another household’s setup used is not a replay: it answers by the caller’s own state, typed, never a unique-violation throw',
   );
   it.todo(
     '2w, real Postgres: two submits with one clientId answer the identical result (existed: false) both times, one household',

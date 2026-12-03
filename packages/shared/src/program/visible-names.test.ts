@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { HOUSEHOLD_DEFAULT_NAME } from '../enums';
 import { foldName } from '../text';
 
 import { programNameSchema, supersetGroupSchema, workoutNameSchema } from './pieces';
@@ -82,7 +83,9 @@ describe('a required name is not made only of characters that fold away', () => 
       true,
     );
     expect(saveWorkoutSchema.safeParse(draft('Heavy A')).success).toBe(true);
-    expect(setupHouseholdSchema.safeParse({ clientId: id, name: 'Home' }).success).toBe(true);
+    expect(
+      setupHouseholdSchema.safeParse({ clientId: id, name: HOUSEHOLD_DEFAULT_NAME }).success,
+    ).toBe(true);
     for (const name of INVISIBLE) {
       const shown = JSON.stringify(name);
       expect(setupHouseholdSchema.safeParse({ clientId: id, name }).success, shown).toBe(false);
