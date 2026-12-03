@@ -25,8 +25,10 @@ vi.mock('next/link', () => ({
 import { addDays } from '@mat-plan/shared';
 
 import { DayNav, dayTitle } from './day-nav';
-import { DAY_ARROW_ATTR } from './day-arrow';
+import { DAY_ARROW_ATTR, DAY_TODAY_COPY } from './day-arrow';
 import { CLAIM_TTL_MS } from '@/lib/a11y/focus-handoff';
+import { athletePath } from '@/lib/constants';
+import { formatDayLong } from '@/lib/date';
 
 import { DAY_ANNOUNCE_CLEAR_MS, DAY_ANNOUNCE_DELAY_MS } from './day-nav-live';
 
@@ -232,5 +234,125 @@ describe('focus stays on the arrow pressed at a date bound', () => {
     (document.activeElement as HTMLElement | null)?.blur();
     rerender(nav(TODAY));
     expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe('the Today link (L14)', () => {
+  const YESTERDAY = addDays(TODAY, -1);
+  const todayLink = () => screen.queryByRole('link', { name: DAY_TODAY_COPY.label(TODAY) });
+  const todayCell = () => screen.getByRole('link', { name: `${formatDayLong(TODAY)}, today` });
+
+  it('is on every day but today, reads "Today", and goes to today with no ?d=', () => {
+    // Kills: rendering it on today; a `?d=` href (a page left open past midnight must land on the
+    // real today); losing the visible word from the name (WCAG 2.5.3).
+    const { rerender } = render(nav(YESTERDAY));
+    expect(todayLink()?.textContent).toBe(DAY_TODAY_COPY.text);
+    expect(todayLink()?.getAttribute('href')).toBe(athletePath(PROFILE));
+    // Its own row AFTER the strip: Tab order ‹, ›, the days, Today; never between arrows and strip.
+    const strip = screen.getByRole('list');
+    expect(
+      strip.compareDocumentPosition(todayLink()!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(strip.contains(todayLink()!)).toBe(false);
+    // The visible word is in the name (WCAG 2.5.3), pinned on the copy itself.
+    expect(DAY_TODAY_COPY.label(TODAY).toLowerCase()).toContain(DAY_TODAY_COPY.text.toLowerCase());
+    rerender(nav(addDays(TODAY, 2))); // a look-ahead day
+    expect(todayLink()).not.toBeNull();
+    rerender(nav(TODAY));
+    expect(todayLink()).toBeNull();
+  });
+
+  it("a keyboard press lands on today's cell, and the day is not said a second time", () => {
+    // Kills: focus left on <body> after the link goes; the polite line said over the cell's name
+    // (three utterances on every Today tap with Next's route alert).
+    const { rerender } = render(nav(YESTERDAY));
+    todayLink()!.focus();
+    fireEvent.click(todayLink()!);
+    rerender(nav(TODAY));
+    expect(document.activeElement).toBe(todayCell());
+    advance(DAY_ANNOUNCE_DELAY_MS * 5);
+    expect(region().textContent).toBe('');
+  });
+
+  it('a Today press drops a day still held in the region, so it never says the wrong day', () => {
+    // Kills: the quiet path returning before the held sentence is cleared. ‹ says "Yesterday · …"
+    // and holds it for DAY_ANNOUNCE_CLEAR_MS; Today pressed inside that window must not leave it
+    // beside a page that shows today.
+    const { rerender } = render(nav(addDays(TODAY, -2)));
+    rerender(nav(YESTERDAY));
+    advance(DAY_ANNOUNCE_DELAY_MS);
+    expect(region().textContent).toBe(dayTitle(YESTERDAY, TODAY));
+    todayLink()!.focus();
+    fireEvent.click(todayLink()!);
+    rerender(nav(TODAY));
+    expect(document.activeElement).toBe(todayCell());
+    expect(region().textContent).toBe('');
+  });
+
+  it("finds today's cell inside the day nav, not another nav's current item", () => {
+    // Kills: a document-wide query. The rail and the athlete switcher come first in the document
+    // (`aria-current="page"`), and the movement picker marks its current option `true`.
+    const page = (day: string) => (
+      <>
+        <nav aria-label="Athletes">
+          <ul>
+            <li>
+              <a href="#athlete" aria-current="true">
+                Athlete
+              </a>
+            </li>
+          </ul>
+        </nav>
+        {nav(day)}
+      </>
+    );
+    const { rerender } = render(page(YESTERDAY));
+    todayLink()!.focus();
+    fireEvent.click(todayLink()!);
+    rerender(page(TODAY));
+    expect(document.activeElement).toBe(todayCell());
+  });
+
+  it("across midnight: a Today press lands on the NEW today's cell, from a link with no ?d=", () => {
+    // ChatGPT's P2-02 on #887: the server's today, not a fixed date, is the oracle. The link is the
+    // bare athlete URL, so a press just before midnight resolves to the next day on the server.
+    const NEXT = addDays(TODAY, 1);
+    const { rerender } = render(nav(YESTERDAY));
+    expect(todayLink()!.getAttribute('href')).toBe(athletePath(PROFILE));
+    todayLink()!.focus();
+    fireEvent.click(todayLink()!);
+    rerender(nav(NEXT, NEXT));
+    expect(document.activeElement).toBe(
+      screen.getByRole('link', { name: `${formatDayLong(NEXT)}, today` }),
+    );
+    advance(DAY_ANNOUNCE_DELAY_MS * 5);
+    expect(region().textContent).toBe('');
+  });
+
+  it("a Safari tap (nothing focused) also lands on today's cell", () => {
+    const { rerender } = render(nav(YESTERDAY));
+    fireEvent.click(todayLink()!);
+    rerender(nav(TODAY));
+    expect(document.activeElement).toBe(todayCell());
+  });
+
+  it('a modified click on Today is not recorded, so the turn moves nothing and says the day', () => {
+    // Kills: the widened match skipping the ignored-click rules.
+    const { rerender } = render(nav(YESTERDAY));
+    fireEvent.click(todayLink()!, { metaKey: true });
+    rerender(nav(TODAY));
+    expect(document.activeElement).toBe(document.body);
+    advance(DAY_ANNOUNCE_DELAY_MS);
+    expect(region().textContent).toBe(dayTitle(TODAY, TODAY));
+  });
+
+  it('a bound arrow still takes focus AND says the day: only Today is quiet', () => {
+    // Kills: the quiet flag leaking to the arrows (accepted double announcement, 2026-11-26).
+    const { rerender } = render(nav(YESTERDAY));
+    press('next');
+    rerender(nav(TODAY));
+    expect(document.activeElement).toBe(arrow('next'));
+    advance(DAY_ANNOUNCE_DELAY_MS);
+    expect(region().textContent).toBe(dayTitle(TODAY, TODAY));
   });
 });
