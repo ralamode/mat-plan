@@ -39,8 +39,10 @@ kept, and how to get it out.
 
 ## Logging a day
 
-Open the athlete, tick each item as it is done, and type the numbers. A wrong tick can be un-ticked,
-a wrong number changed, and a day logged by mistake cleared and restored.
+Open the athlete, tick each item as it is done, and type the numbers. **Today and yesterday stay
+open:** on those days a wrong tick can be un-ticked, a wrong number changed, and a day logged by
+mistake cleared. A cleared day can be restored while it is still open (the app says until when).
+Anything older than yesterday is fixed by writing to the address below.
 
 ## Something looks wrong, or you have feedback
 
@@ -50,6 +52,9 @@ reach anyone. Please do not post about your family in the project's public issue
 
 ## Leaving, or taking a child out
 
-Write to the same address. You can take the whole household out, or one child. Nothing is removed
-for 7 days, and you can cancel in that time; you can take a full copy of your data first. If one
-child leaves and the others stay, the consent form is signed again without them.
+Write to the same address: that is where a request arrives. **It is then confirmed with you on the
+email thread your consent form was exchanged on**, never on whatever message arrived. You can take
+the whole household out, or one child. Nothing is removed for 7 days after that confirmation, and
+you can cancel in that time; you can take a full copy of your data first. Just before anything is
+removed, you are asked to confirm once more on the same thread. If one child leaves and the others
+stay, the consent form is signed again without them.
