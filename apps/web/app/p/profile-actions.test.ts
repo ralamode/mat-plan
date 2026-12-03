@@ -23,14 +23,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * The rest of the file is the per-action behaviour those matrices cannot express: which bodies zod
  * refuses, what a success returns, and which paths are revalidated.
  */
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), refresh: vi.fn() }));
+// The three boundaries every action test repeats, from one module (Beta 1 chunk 0, PR 6).
+const boundaries = await vi.hoisted(() => import('@/test/action-boundaries'));
+vi.mock('next/cache', () => boundaries.nextCache());
 // Throws like Next's, so a redirect misplaced inside a try cannot pass silently.
-vi.mock('next/navigation', () => ({
-  redirect: vi.fn(() => {
-    throw new Error('NEXT_REDIRECT');
-  }),
-  RedirectType: { replace: 'replace', push: 'push' },
-}));
+vi.mock('next/navigation', () => boundaries.nextNavigation());
 vi.mock('@/lib/dal/session', () => ({
   sessionUserOrNull: vi.fn(async () => ({ userId: PRINCIPAL })),
 }));
@@ -38,10 +35,7 @@ vi.mock('@/lib/dal/session', () => ({
 // ⚠️ A PARTIAL mock since FAM-1 step 0b: `enterMutation` reads `MUTATION_RATE_LIMIT` for its default
 // policy and the matrix compares the limiter call against that const, so the real module supplies
 // the policies and only the check is replaced.
-vi.mock('@/lib/rate-limit', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/rate-limit')>()),
-  checkMutationLimit: vi.fn(async () => ({ allowed: true, reason: 'ok' })),
-}));
+vi.mock('@/lib/rate-limit', (importOriginal) => boundaries.rateLimit(importOriginal));
 vi.mock('@/lib/dal/profiles', () => ({
   getProfileByPublicId: vi.fn(async () => ({
     id: PROFILE_ID,

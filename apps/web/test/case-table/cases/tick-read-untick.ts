@@ -1,0 +1,98 @@
+import { hiddenAtSchema, newId, type RowValues } from '@mat-plan/shared';
+import { expect } from 'vitest';
+
+import { type Case, itemNamed, rowOf } from '../case';
+
+/**
+ * **E1, the write case** (log rows C1 and X12): put an athlete on a program, ✓ a set with a value
+ * that is not the target, read it back, un-tick it, read again. Each answer, the day's read, and the
+ * stored set and hide stamp read directly are asserted against values written here, so a writer
+ * that stored the target, or a read that echoed something else, fails.
+ *
+ * **These literals are today's read.** Chunk 2's origin and un-ticked PRs change them in the same
+ * PR as the resolver, which is what a golden value is for.
+ */
+
+/** The program nobody is on in the seed: Adult One has no seed profile. */
+const PROGRAM = 'Adult One’s program';
+const WORKOUT = 'Run and core';
+/** `3 × 30 s`: a timed item, so the value sent is a quantity, not reps. */
+const ITEM = 'Side plank';
+/** 25 seconds where 30 is prescribed. */
+const SENT: RowValues = { quantities: [{ slot: 'primary', unit: 'sec', value: 25 }] };
+/** What the database holds for it, written out rather than derived from `SENT`. */
+const STORED = [{ set: 1, quantities: [{ slot: 'primary', unit: 'sec', value: 25 }] }];
+
+export const tickReadUntick: Case = {
+  id: 'tick-read-untick',
+  action: 'logRow',
+  layer: 'action',
+  as: 'owner',
+  from: 'today-two-programs',
+  runners: ['real'],
+  only: 'Put on is a program member, and the day fake and the program fake share no state',
+  async steps(t) {
+    const { programs, programNamed, stored } = t;
+    if (!programs?.putOn || !programNamed || !stored)
+      throw new Error('E1 needs the real transport');
+
+    // 1. The workout is not on the day yet.
+    const before = await t.readDay();
+    expect(before.workouts.map((w) => w.name)).not.toContain(WORKOUT);
+
+    // 2. Put on, from today: the day now lists the workout.
+    const put = await programs.putOn({
+      programPublicId: programNamed(PROGRAM),
+      profilePublicIds: [before.profilePublicId],
+      from: before.today,
+    });
+    expect(put).toStrictEqual({ ok: true });
+    const onIt = await t.readDay();
+    expect(onIt.workouts.map((w) => w.name)).toContain(WORKOUT);
+
+    // 3. ✓ set 1 with 25 s.
+    const { workout, item } = itemNamed(onIt, ITEM);
+    expect(workout.name).toBe(WORKOUT);
+    expect(rowOf(item, 1).logged).toBeNull();
+    const ticked = await t.day.logRow({
+      clientId: newId(),
+      profilePublicId: onIt.profilePublicId,
+      day: onIt.day,
+      workoutPublicId: workout.workoutPublicId!,
+      prescriptionPublicId: item.prescriptionPublicId!,
+      set: 1,
+      values: SENT,
+    });
+    if (!ticked.ok) throw new Error(`the ✓ was refused: ${ticked.reason}`);
+    const { entryPublicId } = ticked;
+    expect(ticked).toStrictEqual({ ok: true, entryPublicId, values: SENT });
+    // Read directly: one set, number 1, holding exactly the quantity sent.
+    expect(await stored.sets(entryPublicId)).toStrictEqual(STORED);
+
+    // 4. The day reads the row back: these values, this id, the item's prescription.
+    const logged = itemNamed(await t.readDay(), ITEM).item;
+    expect(rowOf(logged, 1)).toStrictEqual({
+      set: 1,
+      previous: null,
+      logged: { entryPublicId, values: SENT, prescribedText: item.prescribedText },
+    });
+    expect([rowOf(logged, 2).logged, rowOf(logged, 3).logged]).toStrictEqual([null, null]);
+
+    // 5. Un-tick: the same entry and values, and a hide token.
+    const unticked = await t.day.untickRow({
+      profilePublicId: onIt.profilePublicId,
+      day: onIt.day,
+      entryPublicId,
+    });
+    if (!unticked.ok) throw new Error(`the un-tick was refused: ${unticked.reason}`);
+    const { hiddenAt } = unticked;
+    expect(unticked).toStrictEqual({ ok: true, entryPublicId, values: SENT, hiddenAt });
+    expect(hiddenAtSchema.safeParse(hiddenAt).success).toBe(true);
+
+    // 6. The day reads the row unlogged; the entry is hidden at that token, never deleted.
+    const after = itemNamed(await t.readDay(), ITEM).item;
+    expect(rowOf(after, 1)).toStrictEqual({ set: 1, previous: null, logged: null });
+    expect(await stored.hiddenAt(entryPublicId)).toBe(hiddenAt);
+    expect(await stored.sets(entryPublicId)).toStrictEqual(STORED);
+  },
+};

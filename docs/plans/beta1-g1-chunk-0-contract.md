@@ -1428,6 +1428,32 @@ each assert their start. So it is cut as § Size says, after row 19, which holds
 
 Neither half changes what the other proves. PR 10 still waits on both.
 
+**What 6b built differently from § The case type and § The files, each for a reason in the code:**
+
+- **The transport gained four real-only members.** `programNamed` (Put on needs a program, and a
+  case never holds an id); `stored.counts` (E2 (a), (b) and E4 assert "stored state unchanged");
+  `session` (E4 asserts who the mocked session returned and that they have no membership); and
+  `withNoDatabase`. `readDay` always reads as the owner: reading is how a case observes.
+- **E2 (c) runs inside E3,** through `withNoDatabase`, rather than as a second run of E3: on one
+  database a second run would find its own row already logged, against P19.
+- **E1 step 7 is the runner's,** not the case's: the real transport records the gate's
+  observations around each Put on, ✓ and un-tick, so the case stays free of the gate.
+- **`Case.from` is a string, checked by each runner, and the fake transport lives in
+  `fake-runner.test.ts`** (row 9 folded into row 16). Outside the preview route only a test file may
+  import the fakes and the fixtures (`app/design/program/fakes.test.ts`, `preview-registry.test.ts`),
+  and a lane does not widen another guide's guard.
+- **Row 17's pin also fails closed on blind spots:** every `apps/web` test file the graph cannot
+  fully read is named (two, each loading third-party code through `createRequire`).
+
+**Results.** A6 and A7: the real `putOnAction`, `logRowAction` and `untickRowAction` and the day's
+read ran through the real household resolver, DAL and writers against the bootstrap's PGlite (E1,
+E3, E4). A18: the graph reads the `import()` inside `vi.hoisted` (row 17's "the edge exists"). A15:
+each writer fails as `<writer> failed (DbTouched)` with `transaction` cut (E2 (b)). A12 is settled
+by the PR's first `quality` run. A20 and A21, locally over three runs: migrate 0.18 to 0.23 s, seed
+0.25 to 0.30 s, the five real tests 0.15 to 0.2 s together, teardown 3 ms; the file 2.2 to 2.7 s,
+two thirds of it import. The worker's resident size was about 1 GB before the database was built,
+and seeding added about 12 MB, within the run-to-run spread.
+
 ## Review-response log (adversarial panel)
 
 ### Engineering panel (round 1, 2026-11-30)

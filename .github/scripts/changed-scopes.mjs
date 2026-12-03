@@ -70,6 +70,7 @@ const ALL_RUN = { run_mutations: true, run_build: true, run_e2e: true, run_impor
 export const IMPORT_PINS_SCOPE = [
   /^apps\/web\//, // wholesale: every scanned file, the guard, import-graph.ts, configs, assets
   /^packages\/db\/src\//, // the entry, the barrels, the closure walk (D3)
+  /^packages\/db\/scripts\/verify\//, // the case table's one edge into scripts/ and its closure (Beta 1 PR 6)
   /^packages\/(?:shared|engine)\/src\//, // the shared/engine row (D3)
   /(^|\/)package\.json$/, // any depth: `exports`, `imports`, workspace links
   /(^|\/)tsconfig[^/]*\.json$/, // any depth

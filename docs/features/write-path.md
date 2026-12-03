@@ -19,6 +19,9 @@ owns:
   - apps/web/app/p/profile-actions.registry.ts
   - apps/web/test/action-matrix.ts
   - apps/web/test/action-registry.ts
+  # Beta 1 chunk 0, PR 6b: the boundary mocks the action tests repeat (`next/cache`,
+  # `next/navigation`, the partial limiter), and the case table's session and today, written once.
+  - apps/web/test/action-boundaries.ts
   # PROF-1 a-r: the household-level athlete actions, and the FIRST second Server Action module in the
   # app. WP-1 made the boundary suites scan every `'use server'` module rather than `actions.ts`
   # alone, which is what makes this module covered the moment it appears — see invariant 1.

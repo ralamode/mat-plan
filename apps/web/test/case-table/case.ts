@@ -1,0 +1,109 @@
+import type {
+  DayActions,
+  DayItem,
+  DayPlan,
+  DayRow,
+  DayWorkout,
+  ProgramActions,
+} from '@mat-plan/shared';
+
+/**
+ * **The case table's first shape** (Beta 1 chunk 0, PR 6; the plan's § The case type's first shape).
+ *
+ * A case is a call and an answer, never a Server Action: it calls the contract's own members over a
+ * {@link Transport} and asserts what they answer and what the day then reads. The real runner
+ * supplies the transport from the Server Actions over a migrated PGlite; the fake runner from the
+ * day fake over a fixture; a later one could supply it over HTTP. Nothing in a case names a Server
+ * Action, `FormData` or a module path, and **a case never holds an id**: it reads the day and finds
+ * what it acts on by name.
+ */
+
+/** One stored set and its quantities, as the database holds them (the real runner's direct read). */
+export type StoredSet = {
+  set: number;
+  quantities: { slot: string; unit: string; value: number }[];
+};
+
+export type Transport = {
+  /** The object a day screen is handed. */
+  day: DayActions;
+  /** Real only in PR 6: the day fake and the program fake share no state. */
+  programs?: ProgramActions;
+  /** Real only: a fixture program's public id, by its name. */
+  programNamed?(name: string): string;
+  /**
+   * The case's athlete and day, as a screen reads them, **always as the household's owner**:
+   * reading is how a case observes, whoever it is signed in as. Never null: a day that does not
+   * resolve fails here.
+   */
+  readDay(): Promise<DayPlan>;
+  /** Real only: plain SQL on the ungated handle, never the app's read path. */
+  stored?: {
+    hiddenAt(entryPublicId: string): Promise<string | null>;
+    sets(entryPublicId: string): Promise<StoredSet[]>;
+    /** Every row a case could write, counted: a refused write changes neither number. */
+    counts(): Promise<{ entries: number; assignments: number }>;
+  };
+  /**
+   * Real only: run `call` with the database cut away (control E2 (c)), for a refusal that must need
+   * none. A call that touched it would throw instead of answering. Absent, a case calls directly.
+   */
+  withNoDatabase?<T>(call: () => Promise<T>): Promise<T>;
+  /** Real only: who the mocked session says is signed in, and how many live households they have. */
+  session?: { userId(): Promise<string | null>; memberships(): Promise<number> };
+};
+
+export type Runner = 'real' | 'fake';
+
+export type Case = {
+  /** `tick-read-untick` here; an RG id in PR 10's register. */
+  id: string;
+  /** The member the case is about. A setup call (Put on before a ✓) does not count. */
+  action: keyof DayActions | keyof ProgramActions;
+  /** PR 10 widens this for RG06. */
+  layer: 'action';
+  /** Who is signed in: a login, never a profile. Anything but `owner` is real only. */
+  as: 'owner' | 'no-household';
+  /**
+   * Whose world, athlete and day it starts on: a `DAY_PLAN_FIXTURE_SOURCES` name. A string, checked
+   * by each runner as it starts the case: outside the preview route, only a test file may import the
+   * fixtures (`app/design/program/fakes.test.ts`).
+   */
+  from: string;
+  runners: readonly Runner[];
+  /** Why a runner is left out; required when one is. */
+  only?: string;
+  /** Calls members, asserts answers and the day's read. */
+  steps(t: Transport): Promise<void>;
+};
+
+/**
+ * The one match among `found`, or a failure naming what was looked for, where, and what there was.
+ * No match and several matches both fail: a case that picked an ambiguous name is wrong by name.
+ */
+export function exactlyOne<T>(found: readonly T[], what: string, where: string): T {
+  if (found.length !== 1) {
+    throw new Error(`case table: expected exactly one ${what} in ${where}, found ${found.length}`);
+  }
+  return found[0]!;
+}
+
+/** The item called `name` on the day, with its workout. */
+export function itemNamed(plan: DayPlan, name: string): { workout: DayWorkout; item: DayItem } {
+  return exactlyOne(
+    plan.workouts.flatMap((workout) =>
+      workout.items.filter((item) => item.name === name).map((item) => ({ workout, item })),
+    ),
+    `item "${name}"`,
+    `${plan.day}'s workouts (${plan.workouts.map((w) => w.name).join(', ') || 'none'})`,
+  );
+}
+
+/** Set `set` of `item`. */
+export function rowOf(item: DayItem, set: number): DayRow {
+  return exactlyOne(
+    item.rows.filter((row) => row.set === set),
+    `set ${set}`,
+    `"${item.name}" (sets ${item.rows.map((r) => r.set).join(', ')})`,
+  );
+}
