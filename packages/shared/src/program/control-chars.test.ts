@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { TRACKING_TYPE } from '../movements';
 import { CONTRACT_SCHEMAS } from '../test-support/contract-schemas';
-import { isFreeText, schemaNodesWhere } from '../test-support/deep-keys';
+import { inputHas, isFreeText } from '../test-support/deep-keys';
 import { heavyADraft } from './fixtures';
 import {
   copyDraftSchema,
@@ -14,7 +14,7 @@ import {
   saveWorkoutSchema,
   weekDraftSchema,
 } from './program-shapes';
-import { addExtraSchema } from './writes';
+import { addExtraSchema, setupHouseholdSchema } from './writes';
 
 /**
  * Every text a person types into the program builder, with a control character inside it.
@@ -94,6 +94,10 @@ const typed: Array<[string, (text: string) => boolean]> = [
         label: t,
       }).success,
   ],
+  [
+    'a household name, on setup',
+    (t) => setupHouseholdSchema.safeParse({ clientId: anyId, name: t }).success,
+  ],
 ];
 
 describe('the write schemas refuse a control character in every typed text', () => {
@@ -120,9 +124,9 @@ const HELD = new Set([
   'copyDraftSchema',
   // What the editor LOADS: its texts are `saveWorkoutSchema`'s, which the table holds.
   'workoutDraftSchema',
+  'setupHouseholdSchema',
 ]);
-const takesText = (schema: z.ZodType) =>
-  schemaNodesWhere(z.toJSONSchema(schema, { io: 'input' }), isFreeText).length > 0;
+const takesText = (schema: z.ZodType) => inputHas(schema, isFreeText);
 
 describe('every registered input that takes text is in this table', () => {
   it('finds each input with a typed text, the subpath’s included, and holds it', () => {

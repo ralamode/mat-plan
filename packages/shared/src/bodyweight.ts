@@ -44,6 +44,15 @@ export const BODYWEIGHT_BOUNDS = {
 } as const satisfies Record<BodyweightUnit, { min: number; max: number }>;
 
 /**
+ * **The weigh-in's soft note** (Beta 1 spec K8, L13): a weigh-in that differs from its reference by
+ * MORE than this fraction (8%; strictly greater, not equal) stores nothing on its first ✓ and shows
+ * the note; a ✓ within `SURE_GRACE_MS` (`./soft-notes`) is ignored, and a later ✓ stores it. The
+ * reference is the last weigh-in in the same slot. A placeholder, as the prototype has it. Not a
+ * bound: `BODYWEIGHT_BOUNDS` refuses, this only asks. Pinned by literal in `bodyweight.test.ts`.
+ */
+export const BODYWEIGHT_SOFT_CHANGE = 0.08;
+
+/**
  * The one message for an out-of-range weight — it names the likely cause, not the rule. The curly
  * apostrophe matches the page's `&rsquo;` typography (the app's copy constants use it too).
  */

@@ -60,15 +60,9 @@ export type MuscleRole = (typeof MUSCLE_ROLES)[number];
 export const muscleRoleSchema = z.enum(MUSCLE_ROLES);
 export const MUSCLE_ROLE = keyBySelf(MUSCLE_ROLES);
 
-/**
- * The name every household-creating writer gives a household (`PRIV-3` RC, D8).
- *
- * `households.name` is `NOT NULL` and nothing in the app reads it, so a fixed, neutral value is the
- * whole answer: no name is asked for, so no personal data is typed in. Here beside `HOUSEHOLD_ROLE`
- * rather than in `seed-ids.ts` because it names REAL households, not seed rows.
- * The seed's fixture household (`seedFixtures`) writes it too, since `OPS-2` PR 1.
- */
-export const HOUSEHOLD_DEFAULT_NAME = 'Home';
+// The household's default name: defined zod-free in `./values` (the setup screen prefills it),
+// re-exported here so the barrel is unchanged. Its docblock is there.
+export { HOUSEHOLD_DEFAULT_NAME } from './values';
 
 /** v0 entry discriminator — the thin-slice stand-in for the activity_type catalog (V1-1). */
 export const ENTRY_KINDS = ['bodyweight', 'strength'] as const;

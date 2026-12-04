@@ -32,6 +32,48 @@ describe('Value origins: owed by the schema chain', () => {
   it.todo('1a: the origin member CHECK is pinned to VALUE_ORIGINS, both ways');
 });
 
+// Chunk 0 PR 3 (chunk 0 plan § Amendment, 2026-12-03): what the schema chain owes the setup and
+// starter constants. `households.name` has no CHECK today; the other typed texts are pinned to theirs.
+describe('Setup and the starter: owed by the schema chain', () => {
+  it.todo('1e: the starter_slug member CHECK is pinned to STARTER_SLUGS (assertCheckCoversConst)');
+  it.todo(
+    'migration queue (chunk 1, letter not yet named): a households.name length CHECK pinned to HOUSEHOLD_NAME_MAX, or a recorded reason for none',
+  );
+});
+
+// Chunk 0 PR 3 (K13's outcome table): what a schema cannot hold, owed by chunk 2w's setup PR and
+// PR 8's setup fake, which follows the same table, the same id first.
+describe('Household setup: owed by the setup writer (chunk 2w)', () => {
+  it.todo(
+    '2w: the replay lookup (used_client_id on a consumed admission whose household is among the caller’s memberships, ADR 0010 §5) runs before the member-calling-again branch, so a retry never answers existed: true',
+  );
+  it.todo(
+    '2w: a clientId that another household’s setup used is not a replay: a member gets existed: true',
+  );
+  it.todo(
+    '2w: a clientId that another household’s setup used, from an adult with no usable admission: not_linked, nothing written',
+  );
+  it.todo(
+    '2w: a clientId that another household’s setup used, from an adult with a valid create admission: not_found, nothing written, the admission still unused; the unique violation is caught and answered, never thrown',
+  );
+  it.todo(
+    '2w, real Postgres: two adults, each with a valid create admission, racing with one clientId: one existed: false, the other not_found, never a throw (uq_admissions_used_client_id)',
+  );
+  it.todo(
+    '2w: a member calling again with another clientId and a different name gets existed: true, and the household keeps its name',
+  );
+  it.todo(
+    '2w, real Postgres: two submits with one clientId answer the identical result (existed: false) both times, one household',
+  );
+  it.todo(
+    '2w, real Postgres: two submits with different clientIds answer existed: false and existed: true, one household',
+  );
+  it.todo(
+    '2w: no G1 writer sets `joined`; a join admission answers not_linked and writes nothing (RG48)',
+  );
+  it.todo('2w: every SETUP_REFUSALS word reaches the client as publicSetupRefusal’s, never itself');
+});
+
 // Chunk 0's own later PRs (the plan's PR numbers), deferred from PR 1's review.
 describe('The day shape and the tolerant read: owed by the contract owner', () => {
   it.todo('valueOriginsSchema refuses a slot repeated in `quantities`, as the writers refuse one');
