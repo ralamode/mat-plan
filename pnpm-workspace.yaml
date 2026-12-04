@@ -56,8 +56,8 @@ overrides:
   # major to drag — and the dev chain gets patched too.
   #
   # ⚠️ `>=8.1.6` is a FLOOR, not a pin: pnpm takes the newest satisfying release, which is how this
-  # resolved to 8.3.5 rather than the 8.1.6 the advisory names. That is the same shape as the two
-  # entries above it, and `pnpm verify` is what certifies the jump (1340 tests green on it). Drop the
+  # resolved to 8.3.5 rather than the 8.1.6 the advisory names. That is the same shape as the entry
+  # above it, and `pnpm verify` is what certifies the jump (1340 tests green on it). Drop the
   # entry once @sentry/cloudflare's own range excludes <8.1.6.
   vite: '>=8.1.6'
   # GHSA-2w6q-fjjm-54f4 + GHSA-9jm3-4fm8-q4qc (moderate) — isInSubnet() and a parse diagnostic.

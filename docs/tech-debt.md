@@ -21,8 +21,9 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   PGlite, and each PGlite 0.x minor bundles a different PostgreSQL major: 0.5.17 is 18.7, 0.6.0 is
   19.0. #897's weekly group moved the repo to 0.6.0 without anyone choosing PG 19. The catalog now
   holds `~0.5.17` (`pnpm-workspace.yaml`), and `.github/dependabot.yml` ignores PGlite `>=0.6.0`
-  and gives its patches their own PR, so a Postgres major is a deliberate change. Three majors remain in play: PGlite 18.7, `pnpm e2e:local`'s
-  embedded Postgres 18, and CI's `e2e` service `postgres:17`. The preview database measured 18.7
+  and gives its patches their own PR, so a Postgres major is a deliberate change. Three Postgres
+  runtimes remain, on two majors: PGlite 18.7, `pnpm e2e:local`'s embedded Postgres 18, and CI's
+  `e2e` service `postgres:17`. The preview database measured 18.7
   ([scale-3](./plans/scale-3-statement-timeout.md)); **production's major has not been read.**
 - **Impact:** a statement only a newer major accepts passes `db:verify` and fails only where it is
   deployed, or in `e2e`, which is not a required check. A behaviour difference between majors is
