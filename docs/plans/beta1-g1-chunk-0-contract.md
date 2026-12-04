@@ -1413,6 +1413,21 @@ Both settled by the panel (2026-12-03):
 **Not open:** where the bootstrap lives (P13), what a case is (P16), the control (P17), and which
 PR owns the capability registry (P20).
 
+### Amendment (2026-12-03): PR 6 is cut in two, by § Size's rule
+
+Built, PR 6 came to about 455 source lines against the 400 target (the refresh estimated about 375):
+the case type gained three real-only members, the gate observes transactions, and the three cases
+each assert their start. So it is cut as § Size says, after row 19, which holds no source:
+
+- **PR 6a: rows 1 to 5.** The bootstrap (`pglite.ts`), the harness and `verify.ts` built and
+  migrated by it, and `seedTestHousehold` with its test. About 70 source lines. The direct reads row
+  4 lists (`hiddenAtOf`, `storedSetsOf`) move to 6b, their first reader, so 6a exports nothing
+  without one.
+- **PR 6b: row 4's reads and rows 6 to 22.** The case table, both runners, the controls, coverage and
+  the pins, stacked on 6a. About 385 source lines.
+
+Neither half changes what the other proves. PR 10 still waits on both.
+
 ## Review-response log (adversarial panel)
 
 ### Engineering panel (round 1, 2026-11-30)
