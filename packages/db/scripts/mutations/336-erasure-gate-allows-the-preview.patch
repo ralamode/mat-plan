@@ -1,5 +1,5 @@
 diff --git a/packages/db/scripts/corrections/erasure-gates.ts b/packages/db/scripts/corrections/erasure-gates.ts
-index 10fe41c6..e9fbd796 100644
+index f52a4ff0..0e64e652 100644
 --- a/packages/db/scripts/corrections/erasure-gates.ts
 +++ b/packages/db/scripts/corrections/erasure-gates.ts
 @@ -87,11 +87,6 @@ export function erasureTargetIssue(

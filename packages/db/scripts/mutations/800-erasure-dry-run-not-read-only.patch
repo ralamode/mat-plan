@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index 3934ed4a..7cea4dc3 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1370,7 +1370,7 @@ async function runHouseholdErasure(
+           others,
+           ...migrationNotes,
+         ];
+-      }, DRY_RUN_TRANSACTION);
++      }, undefined);
+     }
+ 
+     const expected = parseExpectedRows(process.env[EXPECT_ERASED_ROWS]);

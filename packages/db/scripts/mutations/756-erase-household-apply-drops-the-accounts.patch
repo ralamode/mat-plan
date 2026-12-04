@@ -1,12 +1,12 @@
 diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
-index 5d9cae71..2e05f1a3 100644
+index 3934ed4a..dbfc450d 100644
 --- a/packages/db/scripts/corrections/registry.ts
 +++ b/packages/db/scripts/corrections/registry.ts
-@@ -1397,7 +1397,6 @@ async function runHouseholdErasure(
+@@ -1424,7 +1424,6 @@ async function runHouseholdErasure(
        }
        return [
          ...erasureLines(report, 'erased'),
 -        ...(await entry.accounts(txDb, scope, report, { apply: true, url })),
          ...restorePointLine(report),
          ...(entry.appliedNote ? [entry.appliedNote] : []),
-         await otherHouseholdsNote(txDb),
+         ...(entry.pointer ? [entry.pointer] : []),

@@ -1,8 +1,8 @@
 diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
-index 5d9cae71..6d94e769 100644
+index 3934ed4a..3f9efed0 100644
 --- a/packages/db/scripts/corrections/registry.ts
 +++ b/packages/db/scripts/corrections/registry.ts
-@@ -1377,9 +1377,7 @@ async function runHouseholdErasure(
+@@ -1397,9 +1397,7 @@ async function runHouseholdErasure(
        if (migration) throw new CorrectionRefusal(`${migration}; nothing erased`);
        const scope = await entry.resolve(txDb);
        if (!scope) {

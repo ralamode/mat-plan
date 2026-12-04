@@ -1,13 +1,13 @@
 diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
-index 5d9cae71..6a7d39c9 100644
+index 3934ed4a..bec2a9fc 100644
 --- a/packages/db/scripts/corrections/registry.ts
 +++ b/packages/db/scripts/corrections/registry.ts
-@@ -1388,7 +1388,7 @@ async function runHouseholdErasure(
+@@ -1408,7 +1408,7 @@ async function runHouseholdErasure(
          apply: true,
        });
        const lost = catalogLossIssue(catalogBefore, await globalCatalogIds(txDb));
 -      if (lost) throw new CorrectionRefusal(lost);
 +      if (lost && false) throw new CorrectionRefusal(lost);
-       if (report.total !== expected) {
-         throw new CorrectionRefusal(
-           `the erasure removed ${report.total} row(s) but ${EXPECT_ERASED_ROWS} is ${expected}: ` +
+       // Read again once the deletes hold their locks: a migration that committed between the first
+       // read and the core's walk is the one the check exists for (db-safety, #911).
+       if (migrationIssue(await appliedMigrations(tx), ledger)) {

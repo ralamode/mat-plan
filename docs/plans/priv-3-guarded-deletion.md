@@ -453,7 +453,7 @@ dry run): <code> <constraint>`, one constant (`FAILED_AT`, `redact.ts`).
     - the seed refusal under `--apply`;
     - the catalog compare on both join tables;
     - the preview's and the NOT FOUND lines in the leak check.
-  - Mutations `800`–`803` were granted by the board (erasure-3).
+  - Mutations `800`–`803` were granted by the board (erasure-3) and back the four new proofs.
   - `542` and `544` were regenerated with `336`–`339` and `540`.
 - **Pushed back, or carried to 2b-ii:**
   - **"Nothing committed" vs "failed at `COMMIT`" told apart in code** (db-safety P2). R2b-3 chose the hedged text, and 2b-ii's step 4b reconciles an unknown outcome either way.

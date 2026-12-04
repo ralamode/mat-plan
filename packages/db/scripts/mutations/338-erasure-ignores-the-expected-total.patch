@@ -1,11 +1,11 @@
 diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
-index 5d9cae71..59e01e64 100644
+index 3934ed4a..c4f2a060 100644
 --- a/packages/db/scripts/corrections/registry.ts
 +++ b/packages/db/scripts/corrections/registry.ts
-@@ -1389,7 +1389,7 @@ async function runHouseholdErasure(
-       });
-       const lost = catalogLossIssue(catalogBefore, await globalCatalogIds(txDb));
-       if (lost) throw new CorrectionRefusal(lost);
+@@ -1416,7 +1416,7 @@ async function runHouseholdErasure(
+           'a migration was applied during the erasure: rolled back, nothing erased; re-run the dry run',
+         );
+       }
 -      if (report.total !== expected) {
 +      if (report.total !== expected && false) {
          throw new CorrectionRefusal(

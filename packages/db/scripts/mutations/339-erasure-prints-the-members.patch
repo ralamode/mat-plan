@@ -1,8 +1,8 @@
 diff --git a/packages/db/scripts/corrections/erasure-gates.ts b/packages/db/scripts/corrections/erasure-gates.ts
-index 10fe41c6..21f63cd1 100644
+index f52a4ff0..cc4f982f 100644
 --- a/packages/db/scripts/corrections/erasure-gates.ts
 +++ b/packages/db/scripts/corrections/erasure-gates.ts
-@@ -286,6 +286,7 @@ export function erasureLines(
+@@ -297,6 +297,7 @@ export function erasureLines(
    return [
      ...report.counts.filter((c) => c.rows > 0).map((c) => `${verb} ${c.rows} ${c.table} row(s)`),
      note(`total: ${report.total} row(s)`),
