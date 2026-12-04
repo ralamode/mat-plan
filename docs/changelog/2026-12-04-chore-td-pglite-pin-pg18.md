@@ -5,8 +5,8 @@ Tech debt. Nothing on the screen changes.
 - PGlite goes back from 0.6.0 to 0.5.17 (`~0.5.17` in the catalog). 0.6.0 bundles PostgreSQL 19,
   so since #897 `db:verify`, the mutation proof and the case-table runner have been testing a
   Postgres major that nothing deployed runs; 0.5.17 is 18.7, the major the preview database
-  measured. Dependabot now gives PGlite its own PR, out of the weekly group, so the next Postgres
-  major is a reviewed change. [tech-debt](../tech-debt.md) records the majors still in play and
+  measured. Dependabot now ignores PGlite 0.6 and later, and gives its 0.5 patches their own PR out
+  of the weekly group, so the next Postgres major is a deliberate change. [tech-debt](../tech-debt.md) records the majors still in play and
   that production's has not been read.
 - `withSentryConfig` sets `telemetry: false`. Sentry's bundler plugin defaults it to on and reports
   each production build's configuration to sentry.io: no user data, but not a call this app makes.

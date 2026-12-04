@@ -20,8 +20,8 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **What & why it's debt:** `db:verify`, the mutation proof and the case-table runner all run on
   PGlite, and each PGlite 0.x minor bundles a different PostgreSQL major: 0.5.17 is 18.7, 0.6.0 is
   19.0. #897's weekly group moved the repo to 0.6.0 without anyone choosing PG 19. The catalog now
-  holds `~0.5.17` (`pnpm-workspace.yaml`) and Dependabot gives PGlite its own PR, so a Postgres
-  major is a reviewed change. Three majors remain in play: PGlite 18.7, `pnpm e2e:local`'s
+  holds `~0.5.17` (`pnpm-workspace.yaml`), and `.github/dependabot.yml` ignores PGlite `>=0.6.0`
+  and gives its patches their own PR, so a Postgres major is a deliberate change. Three majors remain in play: PGlite 18.7, `pnpm e2e:local`'s
   embedded Postgres 18, and CI's `e2e` service `postgres:17`. The preview database measured 18.7
   ([scale-3](./plans/scale-3-statement-timeout.md)); **production's major has not been read.**
 - **Impact:** a statement only a newer major accepts passes `db:verify` and fails only where it is
@@ -29,7 +29,7 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   caught by nothing.
 - **Proposed fix:** read production's major once, read-only (`SHOW server_version`), and record it
   here and in the PGlite comment in `pnpm-workspace.yaml`. Take PGlite 0.6 when production runs
-  PostgreSQL 19; move CI's `postgres:17` to production's major in its own PR.
+  PostgreSQL 19 (the catalog range and the Dependabot `ignore` together); move CI's `postgres:17` to production's major in its own PR.
 - **Severity:** low.
 
 ### Every route's JavaScript can grow by about 1 KiB at once when Turbopack lengthens its module ids (added 2026-12-03, the bundle growth since #862)

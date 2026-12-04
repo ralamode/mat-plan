@@ -50,6 +50,15 @@ updates:
       # peerDependencies`), which in practice means a new eslint-config-next.
       - dependency-name: 'eslint'
         update-types: ['version-update:semver-major']
+      # @electric-sql/pglite: each 0.x minor bundles a new PostgreSQL major (0.5.17 = PG 18.7,
+      # 0.6.0 = PG 19), and `db:verify`, the mutation proof and the case-table runner run on it, so
+      # 0.6 would move every DB proof to a Postgres major nothing deployed runs (#897 did). An
+      # `ignore`, not only a group: without it Dependabot's default strategy proposes the newest
+      # release whatever the catalog range says, so it would open a 0.6.x PR every week and never a
+      # 0.5.x patch. RETIRE WHEN: production reads PostgreSQL 19 (`SHOW server_version`); then take
+      # 0.6 in its own PR (docs/tech-debt.md → "The DB proofs run PostgreSQL 18.7").
+      - dependency-name: '@electric-sql/pglite'
+        versions: ['>=0.6.0']
     groups:
       # Clerk gets its OWN PR, never ridden in with the weekly group: a Clerk bump changes the sign-in
       # door and the session layer, and docs/runbooks.md (AUTH-1, "Give a Clerk bump its own reviewed
@@ -58,11 +67,8 @@ updates:
       # floating major by decision (maintainer, 2026-11-19), so this group moves only the SDK.
       clerk:
         patterns: ['@clerk/*']
-      # PGlite gets its OWN PR too: each 0.x minor bundles a new PostgreSQL major (0.5 = PG 18,
-      # 0.6 = PG 19), and `db:verify` plus the mutation proof run on it, so riding in with the weekly
-      # group would move every DB proof to a Postgres major nothing deployed runs (#897 did, 0.5 to
-      # 0.6). The catalog holds `~0.5.17` (pnpm-workspace.yaml), so patches still arrive here; a
-      # 0.6 PR waits for a yes, and production on PostgreSQL 19 is the condition for one.
+      # PGlite gets its OWN PR too, so a 0.5.x patch (the only kind the `ignore` above lets through)
+      # is read on its own: it changes the Postgres every DB proof runs on.
       pglite:
         patterns: ['@electric-sql/pglite']
       minor-and-patch:

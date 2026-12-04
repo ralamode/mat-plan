@@ -12,8 +12,9 @@ packages:
 # PGlite is held to the 0.5 line (`~0.5.17`): 0.5.17 bundles PostgreSQL 18.7, which is what the
 # preview database measured (docs/plans/scale-3-statement-timeout.md). 0.6.0 bundles PostgreSQL 19,
 # so `db:verify` and the mutation proof would test a Postgres major nothing deployed runs. A 0.x
-# minor is a Postgres major here, which is why `.github/dependabot.yml` gives PGlite its own group:
-# the move to 0.6 is a reviewed PR, taken once production runs PostgreSQL 19 (maintainer, 2026-12-04).
+# minor is a Postgres major here, which is why `.github/dependabot.yml` ignores PGlite >=0.6.0 and
+# gives its patches their own PR. Move to 0.6 (this range and that `ignore` together) once
+# production runs PostgreSQL 19 (maintainer, 2026-12-04).
 catalog:
   '@electric-sql/pglite': ~0.5.17
   '@types/pg': ^8.23.1
@@ -70,7 +71,7 @@ overrides:
   # 7.1.0. 7.1.2 also neutralises %VAR% expansion and CR/LF, and fixes a file-descriptor leak in
   # readShebang.js (the one change that runs on every platform).
   #
-  # Reached the PRODUCTION tree through @vercel/functions > @vercel/oidc > @vercel/cli-exec > execa,
+  # Reached the PRODUCTION tree through @vercel/functions > @vercel/oidc > @vercel/cli-exec > execa.
   # A critical is never exceptable (SECURITY.md → Supply chain).
   # An in-range lockfile bump would also clear it today, but nothing would stop a later resolve
   # from picking <7.1.0 again; the override is what keeps it out.
