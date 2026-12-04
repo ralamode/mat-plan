@@ -511,7 +511,7 @@ same-origin` (`REFERRER_POLICY`); never `serverActions.allowedOrigins: ['null']`
   on the second. → Measure a "never moves" promise inside the box that makes it (the arrows from the
   nav's own top, `fromNavTop` in `e2e/day-navigation.spec.ts`), never from the viewport, unless
   nothing above it reads shared rows. To spot it: count the switcher's links in each load's
-  snapshot. (#906's spec, fixed in `fix/td-day-nav-200pct-shared-household`)
+  snapshot. (#906's spec, fixed in #907)
 - **A Playwright RETRY reuses the same ephemeral DB, so "already logged" UI breaks the rerun.** →
   Attempt 1 logged the row; the retry found the control `readonly`/`aria-disabled` **by design** and
   timed out in `fill()`, looking like a fresh bug rather than leftover state. → Make writing steps

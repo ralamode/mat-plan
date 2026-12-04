@@ -69,8 +69,7 @@ export const env = createEnv({
     UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
 
     // Sentry error reporting. The DSN is the only var needed: source-map upload is deliberately
-    // disabled (see next.config.ts + the @sentry/cli note in pnpm-workspace.yaml), so no auth token,
-    // org or project slug is required.
+    // disabled (see next.config.ts), so no auth token, org or project slug is required.
     SENTRY_DSN: z.string().url().optional(),
 
     // --- AUTH-1 1a: Clerk, wired but DARK. BOTH OPTIONAL BY DESIGN. ---

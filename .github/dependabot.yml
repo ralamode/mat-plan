@@ -58,9 +58,16 @@ updates:
       # floating major by decision (maintainer, 2026-11-19), so this group moves only the SDK.
       clerk:
         patterns: ['@clerk/*']
+      # PGlite gets its OWN PR too: each 0.x minor bundles a new PostgreSQL major (0.5 = PG 18,
+      # 0.6 = PG 19), and `db:verify` plus the mutation proof run on it, so riding in with the weekly
+      # group would move every DB proof to a Postgres major nothing deployed runs (#897 did, 0.5 to
+      # 0.6). The catalog holds `~0.5.17` (pnpm-workspace.yaml), so patches still arrive here; a
+      # 0.6 PR waits for a yes, and production on PostgreSQL 19 is the condition for one.
+      pglite:
+        patterns: ['@electric-sql/pglite']
       minor-and-patch:
         update-types: ['minor', 'patch']
-        exclude-patterns: ['@clerk/*']
+        exclude-patterns: ['@clerk/*', '@electric-sql/pglite']
     commit-message:
       # commitlint enforces Conventional Commits on this repo — an unprefixed Dependabot commit would
       # fail the hook on merge.
