@@ -1,0 +1,1 @@
+PRIV-3 2b: --apply refuses when a migration commits during the erasure

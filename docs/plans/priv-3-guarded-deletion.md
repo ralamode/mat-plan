@@ -453,7 +453,11 @@ dry run): <code> <constraint>`, one constant (`FAILED_AT`, `redact.ts`).
     - the seed refusal under `--apply`;
     - the catalog compare on both join tables;
     - the preview's and the NOT FOUND lines in the leak check.
-  - Mutations `800`–`803` were granted by the board, 2026-12-04 and back the four new proofs.
+  - Mutations `800`–`803` were granted by the board on 2026-12-04, and back the four new proofs.
+  - **From the re-review:**
+    - the dry-run config is pinned as a literal on the assertion side;
+    - the migration re-read has its own proof (a trigger adds a ledger row as the household row goes), backed by mutation `804`, taken from the erasure lane's block, which leaves 2b-ii `805`–`807`;
+    - the dry run's migration note carries the redacted SQLSTATE, with a proof: a renamed graph table on a database behind the checkout.
   - `542` and `544` were regenerated with `336`–`339` and `540`.
 - **Pushed back, or carried to 2b-ii:**
   - **"Nothing committed" vs "failed at `COMMIT`" told apart in code** (db-safety P2). R2b-3 chose the hedged text, and 2b-ii's step 4b reconciles an unknown outcome either way.
