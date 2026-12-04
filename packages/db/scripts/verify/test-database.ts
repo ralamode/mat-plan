@@ -1,6 +1,6 @@
 import { HOUSEHOLD_ROLE, newId, SEED_HOUSEHOLD_PUBLIC_ID } from '@mat-plan/shared';
 import { DAY_PLAN_FIXTURE_SOURCES } from '@mat-plan/shared/program/fixtures';
-import { eq, isNotNull } from 'drizzle-orm';
+import { eq, isNotNull, sql } from 'drizzle-orm';
 
 import { schema } from '../../src/client';
 import { seed } from '../../src/seed';
@@ -15,7 +15,7 @@ import { asNodePg, assertPglite, type PgliteDb } from './pglite';
 
 /**
  * **The web runner's database** (Beta 1 chunk 0, PR 6, P14): the test seed, plus one membership for
- * each login a case signs in as.
+ * each login a case signs in as, and three direct reads of what a write stored.
  *
  * - **One seed.** `seed(db, { fixtures: true })` writes the household, its athletes and the fixture
  *   world's programs through the real program writers, as `db:verify` and every e2e database do.
@@ -23,9 +23,13 @@ import { asNodePg, assertPglite, type PgliteDb } from './pglite';
  *   membership needs a scope and a scope may only be minted here (`src/scope.test.ts`).
  * - **Takes a handle, never a URL, and refuses any handle but a PGlite's** (`assertPglite`, checked
  *   at run time), so it cannot be pointed at a real database to bind a real login.
+ * - **The reads share no code with the writers or the day's resolver:** plain SQL on the handle it
+ *   is given, so a case can tell a writer that stored the wrong value from a read that echoed the
+ *   right one. The hide check casts the answer's token in Postgres and compares it with the stored
+ *   stamp; it does not print the stamp with the writer's `hiddenAtText`.
  *
- * Its reader is the case table's real runner (`apps/web/test/case-table/`, PR 6b, which also pins
- * that edge as the one `apps/web` test file reaching `scripts/`).
+ * Its one `apps/web` importer is the case table's real runner (`apps/web/test/case-table/`), pinned
+ * in `apps/web/test/program-imports.test.ts` as the one test-file edge into `packages/db`.
  */
 
 export { asNodePg, createPglite, migratePglite, type PgliteDb } from './pglite';
@@ -81,4 +85,75 @@ export async function seedTestHousehold(
     }),
   );
   return { programs, athletes: SEED_FIXTURE_ATHLETES };
+}
+
+/**
+ * How an entry is hidden: whether its stamp is exactly `token` (an un-tick's `hiddenAt`, cast by
+ * Postgres and compared to the microsecond) and its `hide_reason`. `atToken` is `false` while the
+ * entry is live.
+ */
+export async function storedHide(
+  db: PgliteDb,
+  entryPublicId: string,
+  token: string,
+): Promise<{ atToken: boolean; reason: string | null }> {
+  const result = await db.execute<{ atToken: boolean | null; reason: string | null }>(sql`
+    select e.deleted_at = ${token}::timestamptz as "atToken", e.hide_reason as reason
+    from entries e where e.public_id = ${entryPublicId}`);
+  const [row] = result.rows;
+  if (!row) throw new Error(`storedHide: no entry ${entryPublicId}`);
+  return { atToken: row.atToken === true, reason: row.reason };
+}
+
+/** One stored set row of an entry: its set number, reps and quantities, as the database holds them. */
+export type StoredSet = {
+  /** The prescription's set this row logs (`entries.prescription_set`), as the day reads it. */
+  set: number | null;
+  /** `false` for a row a later write soft-deleted (a ✓ after an un-tick writes a new row). */
+  live: boolean;
+  reps: number | null;
+  /** Each quantity row, a soft-deleted one included (`live: false`: an edit replaced it). */
+  quantities: { slot: string; unit: string; value: number; live: boolean }[];
+};
+
+/**
+ * Every set row an entry holds, dead ones included and each its own row, in write order, each with
+ * its quantities in slot order. The entry may be hidden. Plain SQL: no resolver, no value helper.
+ */
+export async function storedSetsOf(db: PgliteDb, entryPublicId: string): Promise<StoredSet[]> {
+  const result = await db.execute<StoredSet>(sql`
+    select e.prescription_set as set, s.deleted_at is null as live, s.reps,
+      coalesce(json_agg(json_build_object('slot', q.slot, 'unit', q.unit, 'value', q.value_num::float8,
+        'live', q.deleted_at is null) order by q.slot, q.id) filter (where q.id is not null), '[]') as quantities
+    from entries e
+    join entry_sets s on s.entry_id = e.id
+    left join entry_set_quantities q on q.entry_set_id = s.id
+    where e.public_id = ${entryPublicId}
+    group by e.prescription_set, s.id
+    order by s.id`);
+  return result.rows;
+}
+
+/**
+ * Two tables counted, every row live or hidden: \`entries\` and \`program_assignments\`, which is
+ * what PR 6's cases write. It cannot see an update in place, and a refusal case on any other
+ * table needs that table counted here first.
+ */
+export async function storedCounts(
+  db: PgliteDb,
+): Promise<{ entries: number; assignments: number }> {
+  const result = await db.execute<{ entries: number; assignments: number }>(sql`
+    select (select count(*) from entries)::int as entries,
+           (select count(*) from program_assignments)::int as assignments`);
+  return result.rows[0]!;
+}
+
+/** How many live households `clerkUserId` is a live member of. */
+export async function membershipsOf(db: PgliteDb, clerkUserId: string): Promise<number> {
+  const result = await db.execute<{ n: number }>(sql`
+    select count(*)::int as n
+    from household_members m
+    join households h on h.id = m.household_id
+    where m.clerk_user_id = ${clerkUserId} and m.deleted_at is null and h.deleted_at is null`);
+  return result.rows[0]!.n;
 }

@@ -7,20 +7,14 @@ import {
 } from '@mat-plan/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), refresh: vi.fn() }));
-vi.mock('next/navigation', () => ({
-  redirect: vi.fn(() => {
-    throw new Error('NEXT_REDIRECT');
-  }),
-  RedirectType: { replace: 'replace', push: 'push' },
-}));
+// The three boundaries every action test repeats, from one module (Beta 1 chunk 0, PR 6).
+const boundaries = await vi.hoisted(() => import('@/test/action-boundaries'));
+vi.mock('next/cache', () => boundaries.nextCache());
+vi.mock('next/navigation', () => boundaries.nextNavigation());
 vi.mock('@/lib/dal/session', () => ({
   sessionUserOrNull: vi.fn(async () => ({ userId: PRINCIPAL })),
 }));
-vi.mock('@/lib/rate-limit', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/rate-limit')>()),
-  checkMutationLimit: vi.fn(async () => ({ allowed: true, reason: 'ok' })),
-}));
+vi.mock('@/lib/rate-limit', (importOriginal) => boundaries.rateLimit(importOriginal));
 vi.mock('@/lib/dal/profiles', () => ({
   getProfileByPublicId: vi.fn(async () => ({ id: PROFILE_ID })),
 }));
