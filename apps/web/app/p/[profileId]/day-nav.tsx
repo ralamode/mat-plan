@@ -118,7 +118,16 @@ export function DayNav({
   return (
     <DayNavLive day={day} title={dayTitle(day, today)}>
       <nav aria-label={DAY_NAV_LABEL} className="flex flex-col gap-2">
-        <div className="flex items-center gap-2">
+        {/* At a larger root text size this row was wider than the phone (td: the arrows' row at 200%
+          text): two 88px arrows and 32px of gaps left the date under its longest word, which pushed
+          › off the screen. So only what is not text stays in px: the arrows' WIDTH (`NAV_BOX_CLASS`)
+          and the 8px gap. At 200% that leaves the date 360 − 64 − 88 − 16 = 192px at 360, and 152px
+          at 320, over "Wednesday," (~147px); `break-words` is the net for a longer word. The arrows'
+          HEIGHT stays rem (the skeleton's bars are rem) and they sit at the top (`items-start`), so a
+          date that wraps to more lines on one day than another never moves them (the strip below
+          still moves: day-page.md invariant 28). At 100% nothing changes: the gap was 8px and the
+          arrows 44px already. */}
+        <div className="flex items-start gap-[8px]">
           <DayArrow
             to={bounds.canGoBack ? href(prev) : null}
             label={`Previous day, ${formatDayLong(prev)}`}
@@ -127,7 +136,9 @@ export function DayNav({
           />
           {/* The date itself is not a link — it is the current state, and a link to where you already
             are is a control that does nothing. */}
-          <p className="text-muted-foreground flex-1 text-center text-sm">{dayLine(day, today)}</p>
+          <p className="text-muted-foreground min-w-0 flex-1 self-center text-center text-sm break-words">
+            {dayLine(day, today)}
+          </p>
           <DayArrow
             to={bounds.canGoForward ? href(next) : null}
             label={`Next day, ${formatDayLong(next)}`}
@@ -212,8 +223,14 @@ export function DayNav({
   );
 }
 
-/** The day nav's control box: the arrows and the Today link share it, so they read as one set. */
-const NAV_BOX_CLASS = 'flex min-h-11 min-w-11 items-center justify-center rounded-md border';
+/**
+ * The day nav's control box: the arrows and the Today link share it, so they read as one set.
+ *
+ * ⚠️ **The minimum width is `MIN_TAP_TARGET_PX` in px, not `min-w-11`'s rem**, so a larger root
+ * text size does not double the arrows and squeeze the date off the row (see the arrows' row). A
+ * Tailwind class cannot read the constant, hence the literal. The height stays rem.
+ */
+const NAV_BOX_CLASS = 'flex min-h-11 min-w-[44px] items-center justify-center rounded-md border';
 /** A live link in that box (the arrows, Today). */
 const NAV_LINK_CLASS = `${TICK_FOCUS_CLASS} hover:bg-accent border-input ${NAV_BOX_CLASS}`;
 
