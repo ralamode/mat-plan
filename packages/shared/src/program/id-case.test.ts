@@ -82,6 +82,10 @@ describe('an id has one spelling after the parse (C25)', () => {
       (entry): entry is [string, z.ZodType] => entry[1] instanceof z.ZodType,
     );
     expect(subpath.length).toBeGreaterThan(TAKES_NO_ID.size + 6);
+    // The detector's controls: it sees the id in a write that takes one, and none in a result.
+    expect(takesAnId(writes.setupHouseholdSchema)).toBe(true);
+    expect(takesAnId(writes.copyStarterSchema)).toBe(true);
+    expect(takesAnId(writes.setupResultSchema)).toBe(false);
     const names = READS_AN_ID.map(([name]) => name);
     for (const [name, schema] of subpath) {
       if (TAKES_NO_ID.has(name)) expect(takesAnId(schema), `${name} takes an id`).toBe(false);

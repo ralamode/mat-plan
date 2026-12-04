@@ -17,8 +17,10 @@ import {
   SETUP_REFUSALS,
   type SetupPublicRefusal,
 } from './setup-shapes';
-import { HOUSEHOLD_DEFAULT_NAME } from './enums';
-import { HOUSEHOLD_NAME_MAX as HOUSEHOLD_NAME_MAX_ZOD_FREE } from './values';
+import {
+  HOUSEHOLD_DEFAULT_NAME,
+  HOUSEHOLD_NAME_MAX as HOUSEHOLD_NAME_MAX_ZOD_FREE,
+} from './values';
 
 /**
  * Household setup's shapes (Beta 1 spec K12, K13; chunk 0 plan, PR 3). Which request gets which
@@ -42,11 +44,21 @@ describe('the household name (K13)', () => {
   });
 
   it('takes the default name the setup screen prefills, as it is', () => {
+    expect(HOUSEHOLD_DEFAULT_NAME).toBe('Home');
     expect(householdNameSchema.parse(HOUSEHOLD_DEFAULT_NAME)).toBe(HOUSEHOLD_DEFAULT_NAME);
   });
 
   it('is trimmed, as every short text in the contract is', () => {
     expect(householdNameSchema.parse(`  ${HOUSEHOLD_DEFAULT_NAME}  `)).toBe(HOUSEHOLD_DEFAULT_NAME);
+  });
+
+  it('holds the control-character rule on the name as stored: a tab or line break at an end is trimmed, one inside is refused', () => {
+    expect(householdNameSchema.parse(`\t${HOUSEHOLD_DEFAULT_NAME}\n`)).toBe(HOUSEHOLD_DEFAULT_NAME);
+    expect(householdNameSchema.parse(`\r\n${HOUSEHOLD_DEFAULT_NAME}\r\n`)).toBe(
+      HOUSEHOLD_DEFAULT_NAME,
+    );
+    expect(householdNameSchema.safeParse('Our\thome').success).toBe(false);
+    expect(householdNameSchema.safeParse('Our\nhome').success).toBe(false);
   });
 });
 

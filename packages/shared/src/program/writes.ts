@@ -83,8 +83,9 @@ export type ExtraResult = z.infer<typeof extraResultSchema>;
 /**
  * **Copy the starter program into the household** (Beta 1 spec K11). `clientId` is the new
  * program's `client_id`: a retry answers with the copy it made. G1 has one starter, so the input
- * names none; a slug arrives with the starter's constant in chunk 2w, as an optional key, if a
- * second starter is ever offered.
+ * names none. The slug list and its schema ship here (`STARTER_SLUGS`, `starterSlugSchema`; migration
+ * (e)'s CHECK reads the list); the starter's definition arrives in chunk 2w, and an optional slug
+ * key on this input only if a second starter is ever offered.
  */
 export const copyStarterSchema = z.object({ clientId: lowerCaseUuidSchema });
 
@@ -108,6 +109,9 @@ export type CopyStarterResult = z.infer<typeof copyStarterResultSchema>;
  * **A household's name, as setup takes it** (Beta 1 spec K13): required, at most
  * `HOUSEHOLD_NAME_MAX`, one line with no control characters, and something to read, which is
  * `shortTextSchema`'s rule (`./pieces`). It is stored and shown, never put in a header or a filename.
+ * **The rule holds for the name as stored:** whitespace at either end, a tab or a line break
+ * included, is trimmed first, as for every required name in the contract, so a pasted `"Home\n"` is
+ * `"Home"`; one inside the name is refused.
  * On this subpath with the write that takes it: the setup screen reads only the zod-free
  * `HOUSEHOLD_NAME_MAX` (`@mat-plan/shared/values`) for its `maxLength`.
  */
