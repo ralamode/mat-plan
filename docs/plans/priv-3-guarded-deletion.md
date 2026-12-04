@@ -422,6 +422,26 @@ About 300 lines of code and tests, and one runbook line.
 | `docs/runbooks.md`, `docs/features/erasure.md`                                             | EDIT       | One line each: the entry exists, the hand procedure stands until 2b-ii; the guide's map and its "🚧 Nothing calls the core yet" line                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `docs/plan.md`, `docs/milestones/beta-1.md`                                                | EDIT       | The `PRIV-3` row's "needs a `--household` flag" paragraph re-worded, as Q1 promised                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
+**As built, 2b-i (2026-12-04).** Where the code differs from the table above, or the table
+miscounted:
+
+- **The runbook got three edits, not one line:** the pointer at the top of "Delete a household and
+  everyone in it" (which also says not to run the entry in production before 2b-ii), and the
+  one-shot section's "If `--apply` refuses or fails, nothing was erased" and its quoted failure text,
+  which R2b-3's wording change made false. The guide's intro line and its `erasure-gates.ts` map row
+  both changed. So "One line each" undercounts.
+- **The failure text** is `<name> failed (nothing committed, unless it failed at COMMIT: re-run the
+dry run): <code> <constraint>`, one constant (`FAILED_AT`, `redact.ts`).
+- **`erasureRefusal(err, { name, subject })`** takes the entry's name too, for `redactedFailure`.
+- **The seed refusal runs in both modes**, after the household is resolved, so a dry run on the
+  seeded household refuses rather than printing a total nobody may apply.
+- **The catalog compare holds id sets, not counts**, so a lost row and a concurrent seed's added row
+  cannot cancel out.
+- **The `PERSONAL` block** prints a count line with no heading when the household has no account,
+  and against the preview. The dry run's migration note prints only on a mismatch.
+- **Mutation `756`** drops the apply's account lines (the whole `PERSONAL` block), and **`757`**
+  blanks the live profiles' ids; each reddens the assertion its row names.
+
 ### PR 2b-ii's files
 
 About 120 lines of code and tests, plus the runbook rewrite.
