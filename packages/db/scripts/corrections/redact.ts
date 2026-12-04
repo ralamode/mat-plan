@@ -43,6 +43,9 @@ function fieldOn(source: unknown, key: keyof typeof FIELD_SHAPE): string {
   return typeof value === 'string' && FIELD_SHAPE[key](value) ? value : 'unknown';
 }
 
+/** What a failure that is not a refusal says about the transaction (see `redactedFailure`). */
+export const FAILED_AT = '(nothing committed, unless it failed at COMMIT: re-run the dry run)';
+
 /**
  * What a correction rethrows from its one `catch`.
  *
@@ -62,9 +65,6 @@ function fieldOn(source: unknown, key: keyof typeof FIELD_SHAPE): string {
  * The new error's stack starts with that message and lists only this module's frames and its
  * callers', so the stack the runner prints is safe too.
  */
-/** What a failure that is not a refusal says about the transaction (see `redactedFailure`). */
-export const FAILED_AT = '(nothing committed, unless it failed at COMMIT: re-run the dry run)';
-
 export function redactedFailure(name: string, err: unknown): Error {
   if (err instanceof CorrectionRefusal) return err;
   const source = (err as { cause?: unknown } | null | undefined)?.cause ?? err;

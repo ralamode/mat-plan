@@ -26,6 +26,7 @@ import {
   CORRECTIONS,
   CREATE_HOUSEHOLD_NAME,
   DELETE_LEGACY_MOVEMENTS_NAME,
+  DRY_RUN_TRANSACTION,
   ERASE_HOUSEHOLD_NAME,
   ERASE_SEEDED_HOUSEHOLD_NAME,
   MOVEMENTS_OWNERSHIP_REPORT_NAME,
@@ -1393,6 +1394,9 @@ async function verifyOneShotErasure(): Promise<void> {
     // rollback still undoes it, so a total compare that guarded nothing would pass (DB-safety lens,
     // #708). In production that second transaction would be a second pooled connection that commits.
     const opens = { outer: 0, nested: 0 };
+    // The config each OUTER transaction is opened with: PGlite drops it on a savepoint, so the proof
+    // holds the skeleton to what it passes (#911).
+    const configs: unknown[] = [];
     const counted = <T extends object>(target: T, onOpen: () => void, wrapInner: boolean): T =>
       new Proxy(target, {
         get(t, key, receiver) {
@@ -1400,6 +1404,7 @@ async function verifyOneShotErasure(): Promise<void> {
           if (key !== 'transaction' || typeof value !== 'function') return value;
           return (fn: (inner: unknown) => Promise<unknown>, ...rest: unknown[]) => {
             onOpen();
+            if (wrapInner) configs.push(rest[0]);
             return (value as (...a: unknown[]) => Promise<unknown>).call(
               t,
               (inner: object) =>
@@ -1534,7 +1539,13 @@ async function verifyOneShotErasure(): Promise<void> {
     // The dry run: counts only, the total to give back, and nothing written.
     const before = await graphCounts(tx);
     const dryOut: string[] = [];
+    configs.length = 0;
     const dry = (await run({}, false, dryOut)).map(lineText);
+    assert.deepEqual(
+      configs,
+      [DRY_RUN_TRANSACTION],
+      'CAT-3 R0: the dry run reads in one read-only snapshot (REPEATABLE READ READ ONLY)',
+    );
     const totalLine = dry.find((l) => l.startsWith('total: '));
     assert.ok(totalLine, 'CAT-3 R0: the dry run prints the total');
     const total = Number(/total: (\d+)/.exec(totalLine)?.[1]);
@@ -1579,6 +1590,7 @@ async function verifyOneShotErasure(): Promise<void> {
     // The erasure: the seeded household is gone, and no line names an account or a public_id.
     opens.outer = 0;
     opens.nested = 0;
+    configs.length = 0;
     const appliedOut: string[] = [];
     const applied = (await run({ [EXPECT_ERASED_ROWS]: String(total) }, true, appliedOut)).map(
       lineText,
@@ -1594,6 +1606,7 @@ async function verifyOneShotErasure(): Promise<void> {
       { outer: 1, nested: 1 },
       "CAT-3 R0: the core runs inside the entry's transaction (one transaction, the core's savepoint on its tx)",
     );
+    assert.deepEqual(configs, [undefined], 'CAT-3 R0: --apply opens a read-write transaction');
     assert.ok(
       applied.some((l) => l.startsWith(`total: ${total} `)),
       "CAT-3 R0: --apply erases exactly the dry run's total",
@@ -1652,6 +1665,23 @@ const NO_2B_ENV = {
 const PREVIEW_URL = 'postgres://u:p@ep-verify.invalid/mat_plan_preview';
 
 async function verifyHouseholdErasure(): Promise<void> {
+  // The skeleton's timeouts, pinned from the source: PGlite's session already carries the same
+  // values, so no run here could tell them missing (docs/lessons.md → Database, first entry).
+  const skeleton = (() => {
+    const src = readFileSync(new URL('../corrections/registry.ts', import.meta.url), 'utf8');
+    const start = src.indexOf('async function runHouseholdErasure(');
+    const body = src.slice(start, src.indexOf('\n}\n', start));
+    const split = body.indexOf('const expected = parseExpectedRows(');
+    return { dry: body.slice(0, split), apply: body.slice(split) };
+  })();
+  for (const [mode, part] of Object.entries(skeleton)) {
+    const timeouts = part.indexOf('await setLocalTimeouts(tx, ');
+    assert.ok(
+      timeouts >= 0 && timeouts < part.indexOf('appliedMigrations(tx)'),
+      `PRIV-3 2b: the ${mode === 'dry' ? 'dry run' : 'apply'} sets its timeouts before its first read`,
+    );
+  }
+
   const erase = correctionNamed(ERASE_HOUSEHOLD_NAME);
   await rolledBack(async (tx) => {
     const asDb = tx as unknown as Database;
@@ -1759,6 +1789,13 @@ async function verifyHouseholdErasure(): Promise<void> {
         /seed household or a live seed profile/,
         'PRIV-3 2b: a household holding a live seed profile refuses',
       );
+      const kept = await graphCounts(inner);
+      await assert.rejects(
+        run({ ...target, [EXPECT_ERASED_ROWS]: '1' }, true, undefined, innerDb),
+        /seed household or a live seed profile/,
+        'PRIV-3 2b: --apply refuses a household holding a live seed profile',
+      );
+      assert.deepEqual(await graphCounts(inner), kept, 'PRIV-3 2b: …and erases nothing');
       await inner
         .update(schema.profiles)
         .set({ deletedAt: sql`now()` })
@@ -1768,9 +1805,10 @@ async function verifyHouseholdErasure(): Promise<void> {
 
     // The migration check: a ledger ahead of or behind this checkout's journal is a note on the dry
     // run and a refusal under --apply, with every table unchanged.
-    for (const [what, plant] of [
+    for (const [what, why, plant] of [
       [
         'a later migration in the ledger',
+        /the database is ahead of this checkout: fetch main/i,
         (inner: VerifyTx) =>
           inner.execute(
             sql`INSERT INTO drizzle.__drizzle_migrations (hash, created_at) SELECT 'verify-2b', max(created_at) + 1 FROM drizzle.__drizzle_migrations`,
@@ -1778,6 +1816,7 @@ async function verifyHouseholdErasure(): Promise<void> {
       ],
       [
         'the last migration missing from the ledger',
+        /this checkout has a migration the database has not applied: wait for migrate\.yml/i,
         (inner: VerifyTx) =>
           inner.execute(
             sql`DELETE FROM drizzle.__drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM drizzle.__drizzle_migrations)`,
@@ -1789,9 +1828,7 @@ async function verifyHouseholdErasure(): Promise<void> {
         const innerDb = inner as unknown as Database;
         const dry = await texts(run(target, false, undefined, innerDb));
         assert.ok(
-          dry.some(
-            (l) => l.startsWith('migration check: ') && /last green migrate\.yml run/.test(l),
-          ),
+          dry.some((l) => l.startsWith('migration check: the database has ') && why.test(l)),
           `PRIV-3 2b: the dry run notes ${what}`,
         );
         const total = Number(
@@ -1800,7 +1837,7 @@ async function verifyHouseholdErasure(): Promise<void> {
         const kept = await graphCounts(inner);
         await assert.rejects(
           run({ ...target, [EXPECT_ERASED_ROWS]: String(total) }, true, undefined, innerDb),
-          /run from the commit of the last green migrate\.yml run, not from main; nothing erased/,
+          why,
           `PRIV-3 2b: --apply refuses ${what}`,
         );
         assert.deepEqual(
@@ -1848,33 +1885,70 @@ async function verifyHouseholdErasure(): Promise<void> {
     );
     assert.deepEqual(await graphCounts(tx), before, 'PRIV-3 2b: …and erases nothing');
 
-    // The global catalog compare: a trigger that deletes one global movement_muscles row as the
-    // household row goes makes --apply refuse and roll back.
+    // The global catalog compare: a trigger that deletes one global join row as the household row
+    // goes makes --apply refuse and roll back, for each of the two join tables.
+    for (const [table, key] of [
+      ['movement_muscles', 'movementMuscles'],
+      ['movement_equipment', 'movementEquipment'],
+    ] as const) {
+      await rolledBack(async (inner) => {
+        const t = sql.identifier(table);
+        const fn = sql.identifier(`verify_2b_shrink_${table}`);
+        const [victim] = rowsOf<{ id: number }>(
+          await inner.execute(
+            sql`SELECT j.id AS id FROM ${t} j JOIN movements m ON m.id = j.movement_id WHERE m.household_id IS NULL ORDER BY j.id LIMIT 1`,
+          ),
+        );
+        assert.ok(victim, `PRIV-3 2b: the verify database holds a global ${table} row`);
+        await inner.execute(
+          sql`CREATE FUNCTION ${fn}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN DELETE FROM ${t} WHERE id = (SELECT j.id FROM ${t} j JOIN movements m ON m.id = j.movement_id WHERE m.household_id IS NULL ORDER BY j.id LIMIT 1); RETURN OLD; END $$`,
+        );
+        await inner.execute(
+          sql`CREATE TRIGGER ${fn} AFTER DELETE ON households FOR EACH ROW EXECUTE FUNCTION ${fn}()`,
+        );
+        const innerDb = inner as unknown as Database;
+        await assert.rejects(
+          run({ ...target, [EXPECT_ERASED_ROWS]: String(total) }, true, undefined, innerDb),
+          new RegExp(`removed global catalog rows \\(${key}\\); rolled back, nothing erased`),
+          `PRIV-3 2b: --apply refuses when a global catalog row disappears (${table})`,
+        );
+        const [still] = rowsOf<{ n: number }>(
+          await inner.execute(
+            sql`SELECT count(*)::int AS n FROM ${schema.households} WHERE public_id = ${hPublicId}`,
+          ),
+        );
+        assert.equal(still?.n, 1, `PRIV-3 2b: …and the household is still there (${table})`);
+      }, tx);
+    }
+
+    // A database error inside the erasure reaches the operator as a SQLSTATE and a constraint name
+    // only: a trigger raises with a member's Clerk id in its message as the memberships go.
     await rolledBack(async (inner) => {
-      const [victim] = rowsOf<{ id: number }>(
-        await inner.execute(
-          sql`SELECT j.id AS id FROM ${schema.movementMuscles} j JOIN ${schema.movements} m ON m.id = j.movement_id WHERE m.household_id IS NULL ORDER BY j.id LIMIT 1`,
-        ),
-      );
-      assert.ok(victim, 'PRIV-3 2b: the verify database holds a global movement_muscles row');
       await inner.execute(
-        sql`CREATE FUNCTION verify_2b_shrink() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN DELETE FROM movement_muscles WHERE id = (SELECT j.id FROM movement_muscles j JOIN movements m ON m.id = j.movement_id WHERE m.household_id IS NULL ORDER BY j.id LIMIT 1); RETURN OLD; END $$`,
+        sql`CREATE FUNCTION verify_2b_raise() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'verify %', OLD.clerk_user_id; END $$`,
       );
       await inner.execute(
-        sql`CREATE TRIGGER verify_2b_shrink AFTER DELETE ON households FOR EACH ROW EXECUTE FUNCTION verify_2b_shrink()`,
+        sql`CREATE TRIGGER verify_2b_raise BEFORE DELETE ON household_members FOR EACH ROW EXECUTE FUNCTION verify_2b_raise()`,
       );
-      const innerDb = inner as unknown as Database;
-      await assert.rejects(
-        run({ ...target, [EXPECT_ERASED_ROWS]: String(total) }, true, undefined, innerDb),
-        /removed global catalog rows \(movementMuscles\); rolled back, nothing erased/,
-        'PRIV-3 2b: --apply refuses when a global catalog row disappears',
+      const failure = await run(
+        { ...target, [EXPECT_ERASED_ROWS]: String(total) },
+        true,
+        undefined,
+        inner as unknown as Database,
+      ).then(
+        () => null,
+        (err: unknown) => err,
       );
-      const [still] = rowsOf<{ n: number }>(
-        await inner.execute(
-          sql`SELECT count(*)::int AS n FROM ${schema.households} WHERE public_id = ${hPublicId}`,
-        ),
+      assert.ok(
+        failure instanceof Error &&
+          /^erase-household failed \(nothing committed/.test(failure.message),
+        'PRIV-3 2b: a database error inside the erasure prints only its code and constraint',
       );
-      assert.equal(still?.n, 1, 'PRIV-3 2b: …and the household is still there');
+      const shown = [failure.message, failure.stack ?? '', String(failure.cause ?? '')].join('\n');
+      assert.ok(
+        !/user_/.test(shown) && !UUID.test(shown),
+        'PRIV-3 2b: …its message, stack and cause hold no account id and no public_id',
+      );
     }, tx);
 
     // The erasure: the household is gone, K untouched, and only the PERSONAL block names an account.
@@ -1923,7 +1997,8 @@ async function verifyHouseholdErasure(): Promise<void> {
       "PRIV-3 2b: another household's membership of a removed member is untouched",
     );
     const inPersonal = new Set([...personal(dry), ...personal(applied)]);
-    for (const line of [...dry, ...dryOut, ...applied, ...appliedOut]) {
+    const again = await texts(run(target, false));
+    for (const line of [...previewDry, ...dry, ...dryOut, ...applied, ...appliedOut, ...again]) {
       assert.ok(
         !UUID.test(line) && (!/user_/.test(line) || inPersonal.has(line.replace(/^\s*–\s/, ''))),
         `PRIV-3 2b: no public_id is printed, and an account id only under PERSONAL: ${line.slice(0, 40)}`,
@@ -1932,7 +2007,6 @@ async function verifyHouseholdErasure(): Promise<void> {
 
     // Once the household is gone: a dry run says NOT FOUND and prints the households note; --apply
     // refuses.
-    const again = await texts(run(target, false));
     assert.ok(
       again.some((l) => l.startsWith('NOT FOUND: no household has that id')) &&
         again.some((l) => l.startsWith('households not in SEED_PUBLIC_IDS: ')),

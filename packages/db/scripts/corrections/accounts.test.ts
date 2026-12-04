@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Database } from '../../src/client';
 import { accountIssue, CREATE_HOUSEHOLD_ACCOUNTS_ENV, parseAccountList } from './accounts';
-import { CorrectionRefusal } from './redact';
+import { CorrectionRefusal, FAILED_AT } from './redact';
 import { CORRECTIONS, CREATE_HOUSEHOLD_NAME } from './registry';
 
 /**
@@ -118,7 +118,7 @@ describe('create-household: the catch is wired (D9)', () => {
     expect(thrown).toBeInstanceOf(Error);
     const err = thrown as Error;
     expect(err.message).toBe(
-      `${CREATE_HOUSEHOLD_NAME} failed (nothing committed, unless it failed at COMMIT: re-run the dry run): 23505 uq_household_members_clerk_user`,
+      `${CREATE_HOUSEHOLD_NAME} failed ${FAILED_AT}: 23505 uq_household_members_clerk_user`,
     );
     expect(err.cause).toBeUndefined();
     for (const text of [err.message, String(err.cause ?? ''), err.stack ?? '']) {

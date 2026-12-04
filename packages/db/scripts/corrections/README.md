@@ -59,6 +59,8 @@ still needs its own PR. Each correction below names the row that fixes the cause
    claim's does: no runner change and no flag. ✅ **Amended 2026-12-04 (`PRIV-3` 2b-i):** this
    paragraph used to say it needed a `--household <public_id>` flag; `PRIV-3` Q1 settled the
    environment _(maintainer, 2026-11-17)_. Its row records no household, ever, and no date.
+   ⚠️ **Not run in production before `PRIV-3` 2b-ii**, which adds the account re-check that must
+   precede any Clerk deletion; until then the hand runbook is the procedure.
    **`delete-legacy-movements-2026-11-20` (CAT-3 R1) departs from rules 3 and 5:** it targets by a
    predicate (`legacyMovement()`: global rows that are not catalog rows, or carry a legacy seed
    `public_id`) and deletes by the internal ids it locked, never a `public_id` given to it; and, as a
@@ -66,9 +68,10 @@ still needs its own PR. Each correction below names the row that fixes the cause
    a hidden row still holds its foreign key. Reasoning: [its plan](../../../../docs/plans/priv-3-fresh-start-prep.md), D2.
 9. **Redact privileged values before pasting output.** This repo is public. A dry run may print a
    privileged value (a child's bodyweight, on its own marked line); never paste that into a PR, issue
-   or commit — replace it with `…`. The same holds for an erasure's **`PERSONAL` block** (sign-in
-   account ids, for the private deletion ledger only) and its **`target:` line** (which database it
-   ran against): neither leaves the operator's terminal and the ledger.
+   or commit — replace it with `…`. **An erasure is an allowlist, not a denylist:** nothing from a
+   production run is pasted anywhere tracked (its counts, account lines, `PERSONAL` block, `target:`
+   line and restore point are all facts about one family, for the private deletion ledger only).
+   From a preview walk, only the `would erase … row(s)` lines and the total.
 
 10. **A correction's `name` describes the DEFECT, never the person.** `kb-swings-2026-09-28`, not a
     child's first name — this repo is public and these rows belong to minors (AGENTS.md → "No personal

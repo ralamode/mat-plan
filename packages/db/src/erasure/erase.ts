@@ -40,10 +40,11 @@ import { countOf, householdPreflights, PREFLIGHT_CHECKS, type PreflightCheck } f
  *
  * **What it returns:** the per-table counts in graph order (rows that would be erased on a dry run,
  * rows erased under `apply`), their total, the pre-flight counts, and the household's Clerk user ids,
- * each marked `hidden` when its membership here is soft-deleted (someone removed from the household,
- * who is not part of the request) and `liveElsewhere` when that account holds a live membership in
- * another household. Neither may be deleted at Clerk on this report alone: `PRIV-3` 2b-ii's
- * `erasure-account-recheck` re-reads the memberships immediately before any Clerk deletion.
+ * each marked `hidden` when its membership here is soft-deleted as of this run (someone removed from
+ * the household, not part of the family's request) and `liveElsewhere` when that account holds a live membership in
+ * another household. At Clerk: a `hidden` account is never deleted by the household erasure
+ * _(maintainer, 2026-12-04)_; a `liveElsewhere` one is kept; any other only after `PRIV-3` 2b-ii's
+ * `erasure-account-recheck` re-reads the memberships immediately before the deletion.
  * 🔴 The report holds Clerk ids; a caller that prints it decides what is safe to print (R0 prints
  * counts only; `erase-household` prints them under its `PERSONAL` heading, never against the
  * preview).
@@ -134,7 +135,7 @@ export type ErasureReport = {
    */
   readonly members: readonly {
     readonly clerkUserId: string;
-    /** The membership here is soft-deleted: someone removed from the household before the request. */
+    /** The membership here is soft-deleted as of this run (its `deleted_at`, which is not reported). */
     readonly hidden: boolean;
     readonly liveElsewhere: boolean;
   }[];

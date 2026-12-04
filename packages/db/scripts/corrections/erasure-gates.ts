@@ -233,11 +233,22 @@ export type MigrationState = { readonly count: number; readonly last: number };
  */
 export function migrationIssue(db: MigrationState, checkout: MigrationState): string | null {
   if (db.count === checkout.count && db.last === checkout.last) return null;
-  return (
-    `the database has ${db.count} applied migration(s), the last at ${db.last}, and this checkout's ` +
-    `journal has ${checkout.count}, the last at ${checkout.last}: run from the commit of the last ` +
-    'green migrate.yml run, not from main'
-  );
+  const both =
+    `the database has ${db.count} applied migration(s), the last at ${db.last}; this checkout's ` +
+    `journal has ${checkout.count}, the last at ${checkout.last}`;
+  if (db.last > checkout.last) {
+    return (
+      `${both}. The database is ahead of this checkout: fetch main and run from the commit whose ` +
+      `journal ends at ${db.last} (git log -S'${db.last}' -- packages/db/migrations/meta/_journal.json)`
+    );
+  }
+  if (db.last < checkout.last) {
+    return (
+      `${both}. This checkout has a migration the database has not applied: wait for migrate.yml, ` +
+      `or run from the commit whose journal ends at ${db.last}`
+    );
+  }
+  return `${both}. They agree on the last migration but not on the count: stop; no checkout fixes this`;
 }
 
 /** The global catalog's ids: `movements` with no household, and their two join tables' rows. */
@@ -289,6 +300,18 @@ export function erasureLines(
   ];
 }
 
+/** The runbook section `erase-household` belongs to; its unit test holds the heading to the file. */
+export const HOUSEHOLD_RUNBOOK_HEADING = 'Delete a household and everyone in it';
+
+/**
+ * `erase-household`'s one pointer line (R2b-8; 2b-ii adds the step labels). Until 2b-ii the hand
+ * procedure is the one to follow, and no account on the `PERSONAL` list is deleted on its say-so.
+ */
+export const HOUSEHOLD_RUNBOOK_POINTER =
+  `runbook: docs/runbooks.md → "${HOUSEHOLD_RUNBOOK_HEADING}"; until PRIV-3 2b-ii its hand ` +
+  'procedure is the one to follow. Delete no sign-in account from this list alone; an account ' +
+  'marked here: hidden is never deleted by this procedure.';
+
 /** The heading of the one block that prints sign-in account ids (R2b-5). */
 export const PERSONAL_HEADING = 'PERSONAL — private ledger only; never in a PR, issue or commit';
 
@@ -296,9 +319,11 @@ export const PERSONAL_HEADING = 'PERSONAL — private ledger only; never in a PR
  * The household's sign-in accounts, for the deletion ledger (R2b-5): one line per Clerk id with two
  * marks, never another household's name or id.
  *
- * - `here: live | hidden`: a `hidden` account belongs to someone removed from the household, who is
- *   not part of the request; it is never deleted by this procedure (erasure-2, maintainer 2026-12-04).
- *   An id with both a hidden and a live row here prints once, as `live`.
+ * - `here: live | hidden`: `hidden` means the membership here is soft-deleted AS OF THIS RUN. Such an
+ *   account is never deleted by the household erasure: it belongs to someone removed from the
+ *   household, not part of the family's request _(maintainer, 2026-12-04)_. An id with both a hidden
+ *   and a live row here prints once, as `live`. ⚠️ The mark does not say WHEN the row was hidden;
+ *   2b-ii's runbook decides a membership hidden after the request.
  * - `elsewhere: yes | no`: a live membership in another household, as the core measures it.
  *
  * Against the preview (`preview: true`) it prints counts only, so no `user_` id leaves a dry run that

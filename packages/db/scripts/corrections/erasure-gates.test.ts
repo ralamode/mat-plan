@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { SEED_HOUSEHOLD_PUBLIC_ID, SEED_PROFILE_PUBLIC_ID } from '@mat-plan/shared';
 import { DrizzleQueryError } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -15,6 +17,8 @@ import {
   erasureRefusal,
   erasureTargetIssue,
   erasureTargetOf,
+  HOUSEHOLD_RUNBOOK_HEADING,
+  HOUSEHOLD_RUNBOOK_POINTER,
   isPreviewTarget,
   migrationIssue,
   parseExpectedRows,
@@ -170,13 +174,19 @@ describe('the seed refusal reads stored ids (precondition 2, R2b-4)', () => {
 });
 
 describe('the migration check (R2b-2)', () => {
-  it('passes when the ledger and the journal agree, and names both otherwise', () => {
+  it('passes when the ledger and the journal agree', () => {
     expect(migrationIssue({ count: 33, last: 5 }, { count: 33, last: 5 })).toBeNull();
+  });
+  it('names the remedy for each direction', () => {
     expect(migrationIssue({ count: 34, last: 6 }, { count: 33, last: 5 })).toMatch(
-      /34 applied migration\(s\).*journal has 33.*last green migrate\.yml run/,
+      /34 applied migration\(s\).*journal has 33.*database is ahead.*journal ends at 6/,
     );
-    expect(migrationIssue({ count: 32, last: 5 }, { count: 33, last: 5 })).not.toBeNull();
-    expect(migrationIssue({ count: 33, last: 4 }, { count: 33, last: 5 })).not.toBeNull();
+    expect(migrationIssue({ count: 33, last: 4 }, { count: 33, last: 5 })).toMatch(
+      /has a migration the database has not applied: wait for migrate\.yml/,
+    );
+    expect(migrationIssue({ count: 32, last: 5 }, { count: 33, last: 5 })).toMatch(
+      /agree on the last migration but not on the count: stop/,
+    );
   });
 });
 
@@ -194,6 +204,15 @@ const member = (clerkUserId: string, hidden: boolean, liveElsewhere: boolean) =>
   clerkUserId,
   hidden,
   liveElsewhere,
+});
+
+describe('the runbook pointer (R2b-8)', () => {
+  it('names a heading that exists in docs/runbooks.md', () => {
+    const runbooks = readFileSync(new URL('../../../../docs/runbooks.md', import.meta.url), 'utf8');
+    expect(runbooks).toMatch(new RegExp(`^## ${HOUSEHOLD_RUNBOOK_HEADING} `, 'm'));
+    expect(HOUSEHOLD_RUNBOOK_POINTER).toContain(HOUSEHOLD_RUNBOOK_HEADING);
+    expect(HOUSEHOLD_RUNBOOK_POINTER).toMatch(/here: hidden is never deleted/);
+  });
 });
 
 describe('the PERSONAL block (R2b-5)', () => {

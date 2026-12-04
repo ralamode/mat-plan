@@ -54,6 +54,7 @@ import {
   erasureTargetIssue,
   erasureTargetOf,
   EXPECT_ERASED_ROWS,
+  HOUSEHOLD_RUNBOOK_POINTER,
   isPreviewTarget,
   migrationIssue,
   parseExpectedRows,
@@ -1254,6 +1255,7 @@ const eraseHouseholdEntry: Correction = {
         'NOT FOUND: no household has that id (already erased, never here, or a mistyped id); nothing to erase',
       accounts: async (_txDb, _scope, report, { url }) =>
         personalLines(report.members, { preview: isPreviewTarget(url) }),
+      pointer: note(HOUSEHOLD_RUNBOOK_POINTER),
     });
   },
 };
@@ -1292,7 +1294,19 @@ type HouseholdErasure = {
     at: { apply: boolean; url: string },
   ) => Promise<CorrectionLine[]>;
   appliedNote?: CorrectionLine;
+  /** The runbook pointer, printed in both modes (R2b-8; 2b-ii widens it to the step labels). */
+  pointer?: CorrectionLine;
 };
+
+/**
+ * The dry run's transaction: one snapshot, so its counts and its total agree, and read only, so it
+ * cannot write. Exported so `db:verify` can hold the skeleton to it: PGlite ignores the config on a
+ * savepoint, so the proof checks what is passed, not what PGlite does with it.
+ */
+export const DRY_RUN_TRANSACTION = {
+  isolationLevel: 'repeatable read',
+  accessMode: 'read only',
+} as const;
 
 /**
  * 🔴 **The one apply skeleton both household erasures run** (`PRIV-3` 2b, R2b-2; R0's body moved
@@ -1324,34 +1338,39 @@ async function runHouseholdErasure(
     if (entry.targetIssue) throw new CorrectionRefusal(entry.targetIssue);
 
     if (!apply) {
-      return await db.transaction(
-        async (tx) => {
-          await setLocalTimeouts(tx, '60s');
-          const txDb = tx as unknown as Database;
-          const migration = migrationIssue(await appliedMigrations(tx), checkoutMigrations());
-          const migrationNotes = migration ? [note(`migration check: ${migration}`)] : [];
-          const others = await otherHouseholdsNote(txDb);
-          const scope = await entry.resolve(txDb);
-          if (!scope) return [note(entry.notFound), others, ...migrationNotes];
-          const refused = await entry.refusal?.(txDb, scope);
-          if (refused) throw new CorrectionRefusal(refused);
-          const report = await eraseHousehold(tx as unknown as Executor, asOwnerScope(scope), {
-            apply: false,
-          });
-          return [
-            ...erasureLines(report, 'would erase'),
-            ...preflightNotes(report),
-            ...(await entry.accounts(txDb, scope, report, { apply: false, url })),
-            summaryLine(
-              `${tablesWithRows(report)} table(s), ${report.total} row(s) would be erased. To apply, ` +
-                `re-run with ${EXPECT_ERASED_ROWS}=${report.total} and --apply.`,
-            ),
-            others,
-            ...migrationNotes,
-          ];
-        },
-        { isolationLevel: 'repeatable read', accessMode: 'read only' },
-      );
+      return await db.transaction(async (tx) => {
+        await setLocalTimeouts(tx, '60s');
+        const txDb = tx as unknown as Database;
+        const migration = migrationIssue(await appliedMigrations(tx), checkoutMigrations());
+        const migrationNotes = migration ? [note(`migration check: ${migration}`)] : [];
+        const others = await otherHouseholdsNote(txDb);
+        const scope = await entry.resolve(txDb);
+        if (!scope) return [note(entry.notFound), others, ...migrationNotes];
+        const refused = await entry.refusal?.(txDb, scope);
+        if (refused) throw new CorrectionRefusal(refused);
+        // A checkout behind the database fails its count on a table it does not know; with a
+        // mismatch on record, that failure is the migration note, not a bare SQLSTATE.
+        const report = await eraseHousehold(tx as unknown as Executor, asOwnerScope(scope), {
+          apply: false,
+        }).catch((err: unknown) => {
+          if (migration && !(err instanceof CorrectionRefusal)) {
+            throw new CorrectionRefusal(`migration check: ${migration}; nothing erased`);
+          }
+          throw err;
+        });
+        return [
+          ...erasureLines(report, 'would erase'),
+          ...preflightNotes(report),
+          ...(await entry.accounts(txDb, scope, report, { apply: false, url })),
+          summaryLine(
+            `${tablesWithRows(report)} table(s), ${report.total} row(s) would be erased. To apply, ` +
+              `re-run with ${EXPECT_ERASED_ROWS}=${report.total} and --apply.`,
+          ),
+          ...(entry.pointer ? [entry.pointer] : []),
+          others,
+          ...migrationNotes,
+        ];
+      }, DRY_RUN_TRANSACTION);
     }
 
     const expected = parseExpectedRows(process.env[EXPECT_ERASED_ROWS]);
@@ -1373,7 +1392,8 @@ async function runHouseholdErasure(
         productionOnly: entry.productionOnly,
       });
       if (during) throw new CorrectionRefusal(during);
-      const migration = migrationIssue(await appliedMigrations(tx), checkoutMigrations());
+      const ledger = await appliedMigrations(tx);
+      const migration = migrationIssue(ledger, checkoutMigrations());
       if (migration) throw new CorrectionRefusal(`${migration}; nothing erased`);
       const scope = await entry.resolve(txDb);
       if (!scope) {
@@ -1389,6 +1409,13 @@ async function runHouseholdErasure(
       });
       const lost = catalogLossIssue(catalogBefore, await globalCatalogIds(txDb));
       if (lost) throw new CorrectionRefusal(lost);
+      // Read again once the deletes hold their locks: a migration that committed between the first
+      // read and the core's walk is the one the check exists for (db-safety, #911).
+      if (migrationIssue(await appliedMigrations(tx), ledger)) {
+        throw new CorrectionRefusal(
+          'a migration was applied during the erasure: rolled back, nothing erased; re-run the dry run',
+        );
+      }
       if (report.total !== expected) {
         throw new CorrectionRefusal(
           `the erasure removed ${report.total} row(s) but ${EXPECT_ERASED_ROWS} is ${expected}: ` +
@@ -1400,6 +1427,7 @@ async function runHouseholdErasure(
         ...(await entry.accounts(txDb, scope, report, { apply: true, url })),
         ...restorePointLine(report),
         ...(entry.appliedNote ? [entry.appliedNote] : []),
+        ...(entry.pointer ? [entry.pointer] : []),
         await otherHouseholdsNote(txDb),
         summaryLine(`✓ erased ${tablesWithRows(report)} table(s), ${report.total} row(s).`),
       ];
