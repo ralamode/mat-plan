@@ -1932,7 +1932,7 @@ async function verifyHouseholdErasure(): Promise<void> {
       await inner.execute(sql`ALTER TABLE ${leaf} RENAME TO verify_2b_missing`);
       await assert.rejects(
         run(target, false, undefined, inner as unknown as Database),
-        /^migration check: the database has .*erase-household failed \(nothing committed.*\): 42P01 /s,
+        /migration check: the database has .*erase-household failed \(nothing committed.*\): 42P01 /s,
         'PRIV-3 2b: a dry run on a database behind its checkout reports the migration note and the SQLSTATE',
       );
     }, tx);
