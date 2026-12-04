@@ -502,6 +502,16 @@ same-origin` (`REFERRER_POLICY`); never `serverActions.allowedOrigins: ['null']`
   blamed `flex-1`. → Size the fixture-independent part from the page: measure what you need first
   (here the footer's position with `<main>`'s growth switched off) and set the viewport from it. A
   precondition, when you keep one, measures the same box the assertion does.
+- **A "this did not move" check fails by a round number on both attempts, on a PR that changed
+  nothing near it** (`prev's y, today against yesterday`, expected ≤ 1, received 104; #900, run
+  47264470167). → It compared viewport positions across two page loads, below `lg`, where the
+  athlete switcher sits above the day nav and lists the household every spec shares. Another worker
+  archived an athlete between the two loads; at 320px and 200% text one link fewer is one row fewer,
+  and everything under it moved. The retry's trace showed it: five athletes on the first load, four
+  on the second. → Measure a "never moves" promise inside the box that makes it (the arrows from the
+  nav's own top, `fromNavTop` in `e2e/day-navigation.spec.ts`), never from the viewport, unless
+  nothing above it reads shared rows. To spot it: count the switcher's links in each load's
+  snapshot. (#906's spec, fixed in `fix/td-day-nav-200pct-shared-household`)
 - **A Playwright RETRY reuses the same ephemeral DB, so "already logged" UI breaks the rerun.** →
   Attempt 1 logged the row; the retry found the control `readonly`/`aria-disabled` **by design** and
   timed out in `fill()`, looking like a fresh bug rather than leftover state. → Make writing steps
