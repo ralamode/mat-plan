@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index 5d9cae71..6a7d39c9 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1388,7 +1388,7 @@ async function runHouseholdErasure(
+         apply: true,
+       });
+       const lost = catalogLossIssue(catalogBefore, await globalCatalogIds(txDb));
+-      if (lost) throw new CorrectionRefusal(lost);
++      if (lost && false) throw new CorrectionRefusal(lost);
+       if (report.total !== expected) {
+         throw new CorrectionRefusal(
+           `the erasure removed ${report.total} row(s) but ${EXPECT_ERASED_ROWS} is ${expected}: ` +

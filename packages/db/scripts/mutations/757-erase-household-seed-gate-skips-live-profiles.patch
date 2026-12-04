@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index 5d9cae71..2f266442 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1268,7 +1268,7 @@ async function storedIdsOf(db: Database, scope: HouseholdScope) {
+     .select({ publicId: schema.profiles.publicId })
+     .from(schema.profiles)
+     .where(and(inHousehold(scope), isNull(schema.profiles.deletedAt)));
+-  return { household: household?.publicId ?? '', liveProfiles: profiles.map((p) => p.publicId) };
++  return { household: household?.publicId ?? '', liveProfiles: profiles.map(() => '') };
+ }
+ 
+ /** What differs between the two household erasures; everything else is `runHouseholdErasure`. */

@@ -1,14 +1,16 @@
 diff --git a/packages/db/scripts/corrections/erasure-gates.ts b/packages/db/scripts/corrections/erasure-gates.ts
-index 446b713b..8a84b44d 100644
+index 10fe41c6..e9fbd796 100644
 --- a/packages/db/scripts/corrections/erasure-gates.ts
 +++ b/packages/db/scripts/corrections/erasure-gates.ts
-@@ -47,9 +47,6 @@ export function seededHouseholdErasureIssue(
-   if (named === null) {
+@@ -87,11 +87,6 @@ export function erasureTargetIssue(
      return 'the target URL names no database, so which one would be written is unknown; nothing erased';
    }
--  if (namesPreviewDatabase(named)) {
--    return 'the target is the preview database: this erasure runs against production only; nothing erased';
+   const previewRefused = productionOnly || apply;
+-  if (previewRefused && namesPreviewDatabase(named)) {
+-    return productionOnly
+-      ? 'the target is the preview database: this erasure runs against production only; nothing erased'
+-      : 'the target is the preview database: --apply does not run against the preview; nothing erased';
 -  }
    if (observed !== null) {
-     if (namesPreviewDatabase(observed)) {
-       return 'the connected database is the preview: this erasure runs against production only; nothing erased';
+     if (previewRefused && namesPreviewDatabase(observed)) {
+       return productionOnly
