@@ -379,7 +379,8 @@ rm -f "$MAT_PLAN_HEAVY_SLOT_PATH"
 # A winner holds until every taker has answered (the release file), not for a fixed time: a taker
 # that boots late on a loaded runner would otherwise find the winner already exited, take the lock
 # it left, and be counted as a second holder of a lock no one else held (CI run 47174866919,
-# "trial 8: 2 holders"; docs/lessons.md). So two HELD lines here always mean two holds at once.
+# "trial 8: 2 holders"; docs/lessons.md). So with every taker exiting cleanly, two HELD lines mean
+# two holds at once; a taker that exits non-zero is reported as such, with its stderr.
 cat >"$T/racer.mjs" <<EOF
 import { existsSync } from 'node:fs';
 import { acquire, holder } from '$LOCKLIB';
@@ -412,7 +413,14 @@ for trial in $(seq 1 20); do
   # Up to 60s for all three to answer: generous, because a slow boot is what this design absorbs.
   wait_for answered 1200 || { bad=$((bad + 1)); echo "  trial $trial: a taker did not answer within 60s"; }
   touch "$T/release"
-  for r in "${racers[@]}"; do wait "$r" 2>/dev/null; done
+  for n in 1 2 3; do
+    wait "${racers[$((n - 1))]}" 2>/dev/null
+    code=$?
+    [ "$code" = 0 ] || {
+      bad=$((bad + 1))
+      echo "  trial $trial: taker $n exited $code; stderr: $(head -c 300 "$T/err.race.$n")"
+    }
+  done
   # Every taker must have said exactly HELD or BUSY: one that crashed or printed anything else fails
   # the trial, so a single HELD beside a crash is not read as a pass.
   for n in 1 2 3; do

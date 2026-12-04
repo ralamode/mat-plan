@@ -23,7 +23,9 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   put-back gap. It needs a stealer to crash mid-steal and four takers within microseconds, and the
   guard holder re-checks that the guard is still its own before it clears anything.
   `heavy-slot.test.sh` covers a crashed stealer's guard and three live takers racing, but not that
-  gap. The flaky "three takers racing" failure was most likely the test's fixed hold time, not this
+  gap. One assumption is untested too: a holder is alive only while `ps -o lstart=` reads the
+  start time it recorded, so a misread (a wall-clock step on Linux, say) would make a live holder
+  look dead. The flaky "three takers racing" failure was most likely the test's fixed hold time, not this
   (lessons.md → CI).
 - **Impact:** at worst two heavy runs share the machine once. The lock is best-effort and not a
   security boundary (`pid-lock.mjs` header).

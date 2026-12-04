@@ -825,7 +825,7 @@ HEAD)"` before opening a PR — the bare form takes a different path and may pas
   holds at once (#910). **Generally:** a test that asserts "only one at a time" must hold the one
   until the others have tried. A fixed hold time turns load into a false failure. ⚠️ The case is a
   probabilistic detector: with the steal guard removed it failed 4 of 10 stale-lock trials in one
-  run and 1 of 40 in another, so one green run proves little. **Before calling it a lock bug,**
+  run and 1 of 50 across five others, four of them green, so one green run proves little. **Before calling it a lock bug,**
   check that the race case is the step that failed: the first count, "8 failures", included seven
   runs that had failed on other steps, the audit in four of them. _(2026-12-04.)_
 
