@@ -1,4 +1,4 @@
-import { RememberedSwitcher } from '@/components/layout/nav-rail-memory';
+import { DayNavTodayRowSkeleton, RememberedSwitcher } from '@/components/layout/nav-rail-memory';
 import { AppShell } from '@/components/layout/app-shell';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -39,7 +39,8 @@ export default function Loading() {
         first written by copying `app/p/loading.tsx`'s picker skeleton, which is the shape it exists
         to stop reserving. Since FAM-1 12c the real header is the back link (44) + `h1` (36) + the
         athlete switcher's row below `lg` (drawn from memory, else a 44 guess) + `DayNav`'s arrow
-        row and day strip (44 + 44); the export link moved to the foot. The `h-16` bar after the
+        row and day strip (44 + 44), and its Today row (44) on a URL that names a day
+        (`DayNavTodayRowSkeleton`, beside the switcher's); the export link moved to the foot. The `h-16` bar after the
         header is a guess at a notice or the program line (FAM-1 step 15 is done, so most
         athletes are on a program and show no notice): it sits below `DayNav`, so being wrong moves
         nothing under a finger. Then the sections. A frame that reserves the wrong shape buys
@@ -51,6 +52,7 @@ export default function Loading() {
         <RememberedSwitcher placeholder={<Skeleton className="h-11 w-48 lg:hidden" />} />
         <Skeleton className="h-11 w-full" />
         <Skeleton className="h-11 w-full" />
+        <DayNavTodayRowSkeleton />
       </div>
       <Skeleton className="h-16 w-full" />
       <div className="flex flex-col gap-3">
