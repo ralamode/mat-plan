@@ -46,6 +46,10 @@ const todayLink = (page: Page) =>
  * The arrows' boxes and the date line's x and width (not its height: today's long date wraps on
  * some dates), at the top of the page so a scroll cannot move them. L14: the Today row must not
  * move any of them.
+ *
+ * Each `y` is measured from the nav's own top ({@link fromNavTop}): below `lg` the athlete
+ * switcher sits above the nav and lists the household's athletes, which specs on other workers add
+ * and archive, so the whole nav can move between two measurements.
  */
 async function arrowRow(page: Page) {
   expect(await page.evaluate(() => window.scrollY), 'measured at the top of the page').toBe(0);
@@ -55,12 +59,24 @@ async function arrowRow(page: Page) {
     if (!b) throw new Error(`no box for ${selector}`);
     return b;
   };
+  const navBox = await nav.boundingBox();
+  if (!navBox) throw new Error('no box for the day nav');
   const line = await box(':scope > div:first-child > p');
   return {
-    prev: await box(`[${DAY_ARROW_ATTR}="prev"]`),
-    next: await box(`[${DAY_ARROW_ATTR}="next"]`),
+    prev: fromNavTop(await box(`[${DAY_ARROW_ATTR}="prev"]`), navBox),
+    next: fromNavTop(await box(`[${DAY_ARROW_ATTR}="next"]`), navBox),
     line: { x: line.x, width: line.width },
   };
+}
+
+/**
+ * A box with its `y` taken from the nav's top instead of the viewport's. "Paging never moves an
+ * arrow" is a promise about the nav's own layout; where the nav sits on the page depends on the
+ * switcher above it, whose row count follows the shared e2e household (`fullyParallel`: another
+ * worker archived an athlete between two loads and moved everything 104px, run 47264470167).
+ */
+function fromNavTop<T extends { y: number }>(box: T, nav: { y: number }): T {
+  return { ...box, y: box.y - nav.y };
 }
 
 /** `arrowRow` at the design width and at desktop, then the viewport put back. */
@@ -432,11 +448,16 @@ test.describe('the day nav at 200% root text', () => {
         // At 320 a long weekday or month may break as a last resort; at the design width none does.
         if (width === NARROW_VIEWPORT.width) expect(m.brokenWords, `${day}: words`).toEqual([]);
       }
-      // L14's rule at large text too: paging between days never moves an arrow.
+      // L14's rule at large text too: paging between days never moves an arrow, within the nav
+      // (`fromNavTop`: the switcher above it follows the shared household).
       for (const arrow of ['prev', 'next'] as const) {
+        const [todayBox, yesterdayBox] = [
+          fromNavTop(today[arrow], today.nav),
+          fromNavTop(yesterday[arrow], yesterday.nav),
+        ];
         for (const key of ['x', 'y', 'width', 'height'] as const) {
           expect(
-            Math.abs(today[arrow][key] - yesterday[arrow][key]),
+            Math.abs(todayBox[key] - yesterdayBox[key]),
             `${arrow}'s ${key}, today against yesterday`,
           ).toBeLessThanOrEqual(1);
         }

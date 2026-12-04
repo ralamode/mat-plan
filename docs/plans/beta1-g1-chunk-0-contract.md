@@ -1417,6 +1417,61 @@ Both settled by the panel (2026-12-03):
 **Not open:** where the bootstrap lives (P13), what a case is (P16), the control (P17), and which
 PR owns the capability registry (P20).
 
+### Amendment (2026-12-03): PR 6 is cut in two, by § Size's rule
+
+Built, PR 6 came to about 455 source lines against the 400 target (the refresh estimated about 375):
+the case type gained four real-only members, the gate observes transactions, and the three cases
+each assert their start. So it is cut as § Size says, after row 19, which holds no source:
+
+- **PR 6a: rows 1 to 5.** The bootstrap (`pglite.ts`), the harness and `verify.ts` built and
+  migrated by it, and `seedTestHousehold` with its test. About 70 source lines. The direct reads row
+  4 lists (`hiddenAtOf`, `storedSetsOf`) move to 6b, their first reader, so 6a exports nothing
+  without one.
+- **PR 6b: row 4's reads and rows 6 to 22.** The case table, both runners, the controls, coverage and
+  the pins, stacked on 6a. About 385 source lines.
+
+Neither half changes what the other proves. PR 10 still waits on both.
+
+**What 6b built differently from § The case type and § The files, each for a reason in the code:**
+
+- **The transport gained four real-only members.** `programNamed` (Put on needs a program, and a
+  case never holds an id); `stored.counts` (E2 (a), (b) and E4 assert "stored state unchanged");
+  `session` (E4 asserts who the mocked session returned and that they have no membership); and
+  `withNoDatabase`. `readDay` always reads as the owner: reading is how a case observes.
+- **E2 (c) runs inside E3,** through `withNoDatabase`, rather than as a second run of E3: on one
+  database a second run would find its own row already logged, against P19.
+- **E1 step 7 is the runner's,** not the case's: the real transport records the gate's
+  observations around each Put on, ✓ and un-tick, so the case stays free of the gate.
+- **`Case.from` is a string, checked by each runner, and the fake transport lives in
+  `fake-runner.test.ts`** (row 9 folded into row 16). Outside the preview route only a test file may
+  import the fakes and the fixtures (`app/design/program/fakes.test.ts`, `preview-registry.test.ts`),
+  and a lane does not widen another guide's guard.
+- **Row 17's pin also fails closed on blind spots:** every `apps/web` test file the graph cannot
+  fully read is named (two, each loading third-party code through `createRequire`).
+
+**Results.** A6 and A7: the real `putOnAction`, `logRowAction` and `untickRowAction` and the day's
+read ran through the real household resolver, DAL and writers against the bootstrap's PGlite (E1,
+E3, E4). A18: the graph reads the `import()` inside `vi.hoisted` (row 17's "the edge exists"). A15:
+each writer fails as `<writer> failed (DbTouched)` with `transaction` cut (E2 (b)). A12 is settled
+by the PR's first `quality` run. A20 and A21, locally over three runs: migrate 0.18 to 0.23 s, seed
+0.25 to 0.30 s, the five real tests 0.15 to 0.2 s together, teardown 3 ms; the file 2.2 to 2.7 s,
+two thirds of it import. The worker's resident size was about 1 GB before the database was built,
+and seeding added about 12 MB, within the run-to-run spread. On CI the runner's file took 2.9 s;
+the `quality` job ran 425 s on 6b, 472 s on 6a alone and 354 s on the `main` run before them, so
+the job's run-to-run spread is larger than the file's cost.
+
+**From the review panel (2026-12-03)**, each fixed in 6a or 6b:
+
+- The stored-set read reports the prescription's set (`entries.prescription_set`), not the row's
+  `idx`, keeps a soft-deleted row apart from a live one, and reads `reps`. The hide read compares
+  the answer's token cast by Postgres with the stored stamp, and reads `hide_reason`, so it no
+  longer prints the stamp with the writer's `hiddenAtText`.
+- `seedTestHousehold` refuses any handle but a PGlite's at run time (`assertPglite`).
+- A case may only start on the seeded world. E5 counts only cases the real runner runs. E1 step 7
+  asserts exactly one transaction per write. (b) no longer depends on E1's rows. A refusal by a
+  login with no household is asserted to open no transaction, so nothing was written to any table.
+- The blind-spot pin lists each file's spots, so one more in a known file fails.
+
 ## Refresh · PR 5 (0b-ii) — 2026-12-03, before its code
 
 Read against `main` at `59cc555f`, after PR 2 (#876) merged, with PR 3 (#900) open. § PR 5 stands

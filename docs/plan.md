@@ -2700,8 +2700,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   runbook's hand-maintained delete order, and the panel found exactly that class of defect by
   reading. _(Beta 0.)_
 
-  📐 **Planned 2026-11-13, refreshed 2026-11-17** ([plan](./plans/priv-3-guarded-deletion.md); a
-  six-lens panel; plan only): one proved list of per-household tables, a delete core, and dry-run-first
+  📐 **Planned 2026-11-13, refreshed 2026-11-17, PR 2b refreshed 2026-12-03** ([plan](./plans/priv-3-guarded-deletion.md); a
+  six-lens panel, then a three-lens one for 2b; plan only): one proved list of per-household tables, a delete core, and dry-run-first
   `erase-household` and `erase-athlete` corrections over it, with the purge window `N` a deferred
   section (`N` = 30 days). **The purge window is after Beta 0** _(maintainer, 2026-11-19: "After
   Beta 0 (Recommended)")_, to be looked at again before any outside family's data is held: its gate,

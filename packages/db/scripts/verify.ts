@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
 import {
   ACTIVITY_TYPE_KEYS,
@@ -66,7 +65,6 @@ import {
 import { CATALOG_FIXTURE } from '@mat-plan/shared/catalog/fixture';
 import { FIXTURE_ITEMS } from '@mat-plan/shared/program/fixtures';
 import { and, eq, gte, inArray, isNotNull, isNull, lt, max, sql, sum } from 'drizzle-orm';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 
 import { type Database, schema } from '../src/client';
 import { writeCheckinEntries } from '../src/writers/checkin';
@@ -180,6 +178,7 @@ function isFixtureLibraryRow(m: {
   return m.householdId === null && m.modality !== null && FIXTURE_LIBRARY_SLUGS.has(m.slug);
 }
 import { ADVISORY_LOCK } from '../src/writers/locks';
+import { migratePglite } from './verify/pglite';
 import { verifyProgram } from './verify/program';
 import { verifySchema } from './verify/schema';
 import { verifySingleValues } from './verify/single-values';
@@ -190,7 +189,7 @@ import { verifySingleValues } from './verify/single-values';
  * idempotent (run twice → identical), and the tagged-union CHECK is enforced.
  * The real DB gates (Docker PG + Neon branch) land at V0-11 in CI.
  */
-await migrate(db, { migrationsFolder: fileURLToPath(new URL('../migrations', import.meta.url)) });
+await migratePglite(db);
 console.log('✓ migration applied to PGlite');
 
 // ── 🔴 TEN-2c: TWO CATALOG FACTS THAT MUST BE READ *HERE*, AND NOWHERE ELSE ────────────────────────

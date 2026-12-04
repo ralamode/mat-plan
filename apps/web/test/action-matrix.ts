@@ -57,7 +57,9 @@ import { code, exportedActionNames, USE_SERVER_RE, WEB_DIR } from './source-scan
  * | `@/lib/dal/profiles`  | `getProfileByPublicId` answering a profile by default                |
  *
  * plus a mock of each DAL function its own actions call. `app/p/profile-actions.test.ts` is the
- * shortest complete example.
+ * shortest complete example. **`next/cache`, `next/navigation` and `@/lib/rate-limit` have shared
+ * factories** in `test/action-boundaries.ts` (Beta 1 chunk 0, PR 6), which a test reads through one
+ * `vi.hoisted` import; its `vi.mock` lines stay its own.
  *
  * ⚠️ **What narrowed, stated plainly.** Each refusal asserts that none of the writers THIS module's
  * bindings declare ran. Over the merged table it was every writer any module declared. The half that
