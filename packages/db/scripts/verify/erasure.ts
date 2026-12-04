@@ -13,6 +13,7 @@ import {
   newId,
   QUANTITY_SLOT,
   SEED_HOUSEHOLD_PUBLIC_ID,
+  SEED_PROFILE_2_PUBLIC_ID,
   SEED_PUBLIC_IDS,
   SESSION_TYPES,
   UNIT_DIMENSION,
@@ -25,11 +26,16 @@ import {
   CORRECTIONS,
   CREATE_HOUSEHOLD_NAME,
   DELETE_LEGACY_MOVEMENTS_NAME,
+  ERASE_HOUSEHOLD_NAME,
   ERASE_SEEDED_HOUSEHOLD_NAME,
   MOVEMENTS_OWNERSHIP_REPORT_NAME,
 } from '../corrections/registry';
 import { CREATE_HOUSEHOLD_ACCOUNTS_ENV } from '../corrections/accounts';
-import { EXPECT_ERASED_ROWS } from '../corrections/erasure-gates';
+import {
+  ERASURE_TARGET_ENV,
+  EXPECT_ERASED_ROWS,
+  PERSONAL_HEADING,
+} from '../corrections/erasure-gates';
 import { LEGACY_COUNT_ENV } from '../corrections/movement-gates';
 import {
   CENSUS_REFERENCE_TABLES,
@@ -116,6 +122,7 @@ export async function verifyErasure(ctx: VerifyContext): Promise<void> {
   await verifyHiddenHouseholdErased();
   await verifyTimeoutsHold();
   await verifyOneShotErasure();
+  await verifyHouseholdErasure();
   await verifyLegacyMovementDeletion();
   await verifyFreshStartCounts();
 }
@@ -698,6 +705,17 @@ async function sharedRows(tx: VerifyTx): Promise<Record<string, string>> {
       sql`SELECT ${schema.movements.id} AS id FROM ${schema.movements} WHERE ${schema.movements.householdId} IS NULL ORDER BY 1`,
     ),
   ).join(',');
+  // PRIV-3 2b (R2b-2): the global movements' join rows too, which the catalog compare guards.
+  for (const [name, t] of [
+    ['movement_equipment (global)', schema.movementEquipment],
+    ['movement_muscles (global)', schema.movementMuscles],
+  ] as const) {
+    out[name] = idsOf(
+      await tx.execute(
+        sql`SELECT j.id AS id FROM ${t} j JOIN ${schema.movements} m ON m.id = j.movement_id WHERE m.household_id IS NULL ORDER BY 1`,
+      ),
+    ).join(',');
+  }
   return out;
 }
 
@@ -1616,6 +1634,318 @@ async function verifyOneShotErasure(): Promise<void> {
   );
   console.log(
     '✓ CAT-3 R0: the one-shot erasure runs against production only, once, tied to its dry run, and prints counts only',
+  );
+}
+
+// ── PRIV-3 2b-i: the standing household erasure, `erase-household` ──────────────────────────────
+//
+// Inside `rolledBack`, so nothing here persists. R0's proofs above already hold the shared skeleton
+// (one transaction, the core inside it, the type-back total); these hold what `erase-household` adds:
+// its target, the preview's dry run, the seed refusal, the PERSONAL block, the restore point, the
+// migration check and the global catalog compare (plan → "Refresh · PR 2b", R2b-1 to R2b-5).
+
+const NO_2B_ENV = {
+  ...NO_ERASE_ENV,
+  [ERASURE_TARGET_ENV.household]: undefined,
+  [ERASURE_TARGET_ENV.athlete]: undefined,
+} as const;
+const PREVIEW_URL = 'postgres://u:p@ep-verify.invalid/mat_plan_preview';
+
+async function verifyHouseholdErasure(): Promise<void> {
+  const erase = correctionNamed(ERASE_HOUSEHOLD_NAME);
+  await rolledBack(async (tx) => {
+    const asDb = tx as unknown as Database;
+    const run = (
+      env: Record<string, string | undefined>,
+      apply: boolean,
+      sink?: string[],
+      on: Database = asDb,
+    ) =>
+      withEnv(
+        { ...NO_2B_ENV, DATABASE_URL_UNPOOLED: REMOTE, ...env },
+        () => erase.run(on, apply),
+        sink,
+      );
+    const texts = async (p: ReturnType<typeof run>) => (await p).map(lineText);
+
+    // H: a kid, a live member and a member removed from H who is live in K.
+    const hPublicId = newId();
+    const [hRow] = await tx
+      .insert(schema.households)
+      .values({ publicId: hPublicId, name: 'erase-2b-h' })
+      .returning({ id: schema.households.id });
+    const H_SCOPE = householdScopeForScript(hRow.id);
+    await mkKid(tx, hRow.id, 'erase-2b-kid');
+    const K_SCOPE = householdScopeForScript(await newHousehold(tx, 'erase-2b-k'));
+    await insertHouseholdMember(asTx(tx), H_SCOPE, {
+      publicId: newId(),
+      clerkUserId: 'user_verify2bLive',
+      role: HOUSEHOLD_ROLE.owner,
+    });
+    await insertHouseholdMember(asTx(tx), H_SCOPE, {
+      publicId: newId(),
+      clerkUserId: 'user_verify2bMoved',
+      role: HOUSEHOLD_ROLE.member,
+    });
+    await tx
+      .update(schema.householdMembers)
+      .set({ deletedAt: sql`now()` })
+      .where(eq(schema.householdMembers.clerkUserId, 'user_verify2bMoved'));
+    await insertHouseholdMember(asTx(tx), K_SCOPE, {
+      publicId: newId(),
+      clerkUserId: 'user_verify2bMoved',
+      role: HOUSEHOLD_ROLE.member,
+    });
+    const target = { [ERASURE_TARGET_ENV.household]: hPublicId };
+
+    // The input: unset, malformed, and two targets refuse, echoing nothing.
+    for (const [what, env, why] of [
+      ['an unset target', {}, /ERASE_HOUSEHOLD_PUBLIC_ID is not set/],
+      [
+        'a braced id',
+        { [ERASURE_TARGET_ENV.household]: `{${hPublicId}}` },
+        /is not a household id/,
+      ],
+      [
+        'an athlete target beside it',
+        { ...target, [ERASURE_TARGET_ENV.athlete]: newId() },
+        /one target per sitting/,
+      ],
+    ] as const) {
+      await assert.rejects(run(env, false), why, `PRIV-3 2b: erase-household refuses ${what}`);
+    }
+
+    // A local target refuses before connecting, in both modes.
+    for (const apply of [false, true]) {
+      await assert.rejects(
+        run({ ...target, DATABASE_URL_UNPOOLED: 'postgres://u:p@localhost/postgres' }, apply),
+        /does not run against a local database/,
+        `PRIV-3 2b: erase-household refuses a local target (apply: ${apply})`,
+      );
+    }
+
+    // The preview: the dry run runs and prints its accounts as counts only; --apply refuses it.
+    const previewDry = await texts(run({ ...target, DATABASE_URL_UNPOOLED: PREVIEW_URL }, false));
+    assert.ok(
+      previewDry.some((l) => /^total: \d+ row\(s\)$/.test(l)),
+      'PRIV-3 2b: a dry run against the preview runs',
+    );
+    assert.ok(
+      previewDry.some((l) => l.startsWith('sign-in accounts: 2 (here: live 1, hidden 1')) &&
+        !previewDry.some((l) => /user_/.test(l) || l === PERSONAL_HEADING),
+      'PRIV-3 2b: against the preview the PERSONAL block prints counts only, no user_ id',
+    );
+    await assert.rejects(
+      run({ ...target, DATABASE_URL_UNPOOLED: PREVIEW_URL, [EXPECT_ERASED_ROWS]: '1' }, true),
+      /preview database: --apply does not run against the preview/,
+      'PRIV-3 2b: --apply refuses a target URL that names the preview',
+    );
+
+    // The seed refusal reads stored ids: the seeded household, and a non-seed household holding a
+    // LIVE seed profile, refuse; once that profile is hidden, the dry run runs.
+    await assert.rejects(
+      run({ [ERASURE_TARGET_ENV.household]: SEED_HOUSEHOLD_PUBLIC_ID }, false),
+      /seed household or a live seed profile/,
+      'PRIV-3 2b: erase-household refuses the seeded household',
+    );
+    await rolledBack(async (inner) => {
+      await inner
+        .update(schema.profiles)
+        .set({ householdId: hRow.id })
+        .where(eq(schema.profiles.publicId, SEED_PROFILE_2_PUBLIC_ID));
+      const innerDb = inner as unknown as Database;
+      await assert.rejects(
+        run(target, false, undefined, innerDb),
+        /seed household or a live seed profile/,
+        'PRIV-3 2b: a household holding a live seed profile refuses',
+      );
+      await inner
+        .update(schema.profiles)
+        .set({ deletedAt: sql`now()` })
+        .where(eq(schema.profiles.publicId, SEED_PROFILE_2_PUBLIC_ID));
+      await run(target, false, undefined, innerDb);
+    }, tx);
+
+    // The migration check: a ledger ahead of or behind this checkout's journal is a note on the dry
+    // run and a refusal under --apply, with every table unchanged.
+    for (const [what, plant] of [
+      [
+        'a later migration in the ledger',
+        (inner: VerifyTx) =>
+          inner.execute(
+            sql`INSERT INTO drizzle.__drizzle_migrations (hash, created_at) SELECT 'verify-2b', max(created_at) + 1 FROM drizzle.__drizzle_migrations`,
+          ),
+      ],
+      [
+        'the last migration missing from the ledger',
+        (inner: VerifyTx) =>
+          inner.execute(
+            sql`DELETE FROM drizzle.__drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM drizzle.__drizzle_migrations)`,
+          ),
+      ],
+    ] as const) {
+      await rolledBack(async (inner) => {
+        await plant(inner);
+        const innerDb = inner as unknown as Database;
+        const dry = await texts(run(target, false, undefined, innerDb));
+        assert.ok(
+          dry.some(
+            (l) => l.startsWith('migration check: ') && /last green migrate\.yml run/.test(l),
+          ),
+          `PRIV-3 2b: the dry run notes ${what}`,
+        );
+        const total = Number(
+          /total: (\d+)/.exec(dry.find((l) => l.startsWith('total: ')) ?? '')?.[1],
+        );
+        const kept = await graphCounts(inner);
+        await assert.rejects(
+          run({ ...target, [EXPECT_ERASED_ROWS]: String(total) }, true, undefined, innerDb),
+          /run from the commit of the last green migrate\.yml run, not from main; nothing erased/,
+          `PRIV-3 2b: --apply refuses ${what}`,
+        );
+        assert.deepEqual(
+          await graphCounts(inner),
+          kept,
+          `PRIV-3 2b: …and erases nothing (${what})`,
+        );
+      }, tx);
+    }
+
+    // The dry run: counts, the PERSONAL block with both marks, the total, and nothing written.
+    const before = await graphCounts(tx);
+    const dryOut: string[] = [];
+    const dry = await texts(run(target, false, dryOut));
+    assert.deepEqual(await graphCounts(tx), before, 'PRIV-3 2b: the dry run writes nothing');
+    const total = Number(/total: (\d+)/.exec(dry.find((l) => l.startsWith('total: ')) ?? '')?.[1]);
+    assert.ok(total > 0, 'PRIV-3 2b: the dry run finds the household and prints its total');
+    const personal = (lines: readonly string[]) => {
+      const at = lines.indexOf(PERSONAL_HEADING);
+      return at < 0 ? [] : lines.slice(at + 1).filter((l) => l.startsWith('  user_'));
+    };
+    assert.deepEqual(
+      personal(dry),
+      [
+        '  user_verify2bLive  here: live  elsewhere: no',
+        '  user_verify2bMoved  here: hidden  elsewhere: yes',
+      ],
+      'PRIV-3 2b: the dry run prints each account once, under PERSONAL, with both marks',
+    );
+    assert.ok(
+      !dry.some((l) => l.startsWith('migration check: ')),
+      'PRIV-3 2b: on a migrated database the dry run prints no migration note',
+    );
+
+    // --apply: bare, or with another total, refuses; every table unchanged.
+    await assert.rejects(
+      run(target, true),
+      /needs EXPECT_ERASED_ROWS/,
+      'PRIV-3 2b: a bare --apply refuses',
+    );
+    await assert.rejects(
+      run({ ...target, [EXPECT_ERASED_ROWS]: String(total + 1) }, true),
+      /rolled back, nothing erased/,
+      'PRIV-3 2b: --apply with another total refuses',
+    );
+    assert.deepEqual(await graphCounts(tx), before, 'PRIV-3 2b: …and erases nothing');
+
+    // The global catalog compare: a trigger that deletes one global movement_muscles row as the
+    // household row goes makes --apply refuse and roll back.
+    await rolledBack(async (inner) => {
+      const [victim] = rowsOf<{ id: number }>(
+        await inner.execute(
+          sql`SELECT j.id AS id FROM ${schema.movementMuscles} j JOIN ${schema.movements} m ON m.id = j.movement_id WHERE m.household_id IS NULL ORDER BY j.id LIMIT 1`,
+        ),
+      );
+      assert.ok(victim, 'PRIV-3 2b: the verify database holds a global movement_muscles row');
+      await inner.execute(
+        sql`CREATE FUNCTION verify_2b_shrink() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN DELETE FROM movement_muscles WHERE id = (SELECT j.id FROM movement_muscles j JOIN movements m ON m.id = j.movement_id WHERE m.household_id IS NULL ORDER BY j.id LIMIT 1); RETURN OLD; END $$`,
+      );
+      await inner.execute(
+        sql`CREATE TRIGGER verify_2b_shrink AFTER DELETE ON households FOR EACH ROW EXECUTE FUNCTION verify_2b_shrink()`,
+      );
+      const innerDb = inner as unknown as Database;
+      await assert.rejects(
+        run({ ...target, [EXPECT_ERASED_ROWS]: String(total) }, true, undefined, innerDb),
+        /removed global catalog rows \(movementMuscles\); rolled back, nothing erased/,
+        'PRIV-3 2b: --apply refuses when a global catalog row disappears',
+      );
+      const [still] = rowsOf<{ n: number }>(
+        await inner.execute(
+          sql`SELECT count(*)::int AS n FROM ${schema.households} WHERE public_id = ${hPublicId}`,
+        ),
+      );
+      assert.equal(still?.n, 1, 'PRIV-3 2b: …and the household is still there');
+    }, tx);
+
+    // The erasure: the household is gone, K untouched, and only the PERSONAL block names an account.
+    const kMembers = await tx
+      .select({ id: schema.householdMembers.id })
+      .from(schema.householdMembers)
+      .where(householdMemberInHousehold(K_SCOPE));
+    const appliedOut: string[] = [];
+    const applied = await texts(
+      run({ ...target, [EXPECT_ERASED_ROWS]: String(total) }, true, appliedOut),
+    );
+    const [left] = rowsOf<{ n: number }>(
+      await tx.execute(
+        sql`SELECT count(*)::int AS n FROM households WHERE public_id = ${hPublicId}`,
+      ),
+    );
+    assert.equal(left?.n, 0, 'PRIV-3 2b: --apply erases the household');
+    assert.ok(
+      applied.some(
+        (l) =>
+          l ===
+          `✓ erased ${dry.filter((x) => x.startsWith('would erase ')).length} table(s), ${total} row(s).`,
+      ),
+      "PRIV-3 2b: --apply erases exactly the dry run's total",
+    );
+    assert.deepEqual(
+      personal(applied),
+      [
+        '  user_verify2bLive  here: live  elsewhere: no',
+        '  user_verify2bMoved  here: hidden  elsewhere: yes',
+      ],
+      'PRIV-3 2b: --apply prints the PERSONAL block again, both marks',
+    );
+    assert.ok(
+      applied.some((l) => /^restore point: .+ LSN [0-9A-F]+\/[0-9A-F]+$/.test(l)),
+      'PRIV-3 2b: --apply prints the restore point',
+    );
+    assert.equal(
+      (
+        await tx
+          .select({ id: schema.householdMembers.id })
+          .from(schema.householdMembers)
+          .where(householdMemberInHousehold(K_SCOPE))
+      ).length,
+      kMembers.length,
+      "PRIV-3 2b: another household's membership of a removed member is untouched",
+    );
+    const inPersonal = new Set([...personal(dry), ...personal(applied)]);
+    for (const line of [...dry, ...dryOut, ...applied, ...appliedOut]) {
+      assert.ok(
+        !UUID.test(line) && (!/user_/.test(line) || inPersonal.has(line.replace(/^\s*–\s/, ''))),
+        `PRIV-3 2b: no public_id is printed, and an account id only under PERSONAL: ${line.slice(0, 40)}`,
+      );
+    }
+
+    // Once the household is gone: a dry run says NOT FOUND and prints the households note; --apply
+    // refuses.
+    const again = await texts(run(target, false));
+    assert.ok(
+      again.some((l) => l.startsWith('NOT FOUND: no household has that id')) &&
+        again.some((l) => l.startsWith('households not in SEED_PUBLIC_IDS: ')),
+      'PRIV-3 2b: a dry run after the erasure says NOT FOUND, with the households note',
+    );
+    await assert.rejects(
+      run({ ...target, [EXPECT_ERASED_ROWS]: '0' }, true),
+      /the household is not here/,
+      'PRIV-3 2b: --apply after the erasure refuses',
+    );
+  });
+  console.log(
+    '✓ PRIV-3 2b-i: erase-household refuses what it cannot recognise, reads the preview only to count, and prints accounts under PERSONAL only',
   );
 }
 

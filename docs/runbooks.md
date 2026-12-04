@@ -1158,11 +1158,14 @@ EXPECT_ERASED_ROWS=N DATABASE_URL_UNPOOLED="$PROD_DB" \
 
 `N` is the dry run's total, typed back. **Do not delete any Clerk user** that step 7 binds (K15).
 
-**If `--apply` refuses or fails, nothing was erased** (one transaction). Then:
+**If `--apply` refuses, nothing was erased** (one transaction). **If it fails without a refusal**
+(a dropped connection, a timeout, a failure at `COMMIT`), the outcome is unknown until a dry run
+shows it: the runner says "nothing committed, unless it failed at COMMIT". Re-run the dry run; "not
+here" means it committed. Then:
 
 - **A total mismatch** (`… but EXPECT_ERASED_ROWS is …`): someone logged between the dry run and
   `--apply`. Re-run the dry run, then `--apply` with the new total.
-- **`40P01` (deadlock) or `55P03` (lock timeout)** in `failed (nothing committed): <code> …`: the app
+- **`40P01` (deadlock) or `55P03` (lock timeout)** in `failed (nothing committed, unless it failed at COMMIT: …): <code> …`: the app
   was writing to the household at that moment (the core locks the parents in a fixed order, and a log
   write can take them in the other). Wait a minute, re-run the dry run, then `--apply` with its total.
   Repeated, ask the household to stop logging for a few minutes.
@@ -1644,6 +1647,10 @@ is kept.
 **Why manual:** the app has **no delete path at any level** — not for an entry, not for a profile, not
 for a household. Beta 1 makes this self-serve behind step-up; `PRIV-3` makes it a guarded script.
 Until then it is typed by hand, which is why every guard below is written out rather than assumed.
+
+> 🚧 **The script exists, `erase-household` (`PRIV-3` 2b-i), and the procedure below is still the one
+> to follow until `PRIV-3` 2b-ii rewrites this section around it.** Do not run it in production
+> before then: the account re-check that must precede any Clerk deletion ships with 2b-ii.
 
 > ⚠️ **This is the most destructive procedure in the repo and it is irreversible by design.** Read
 > both preconditions before you open a SQL editor.
