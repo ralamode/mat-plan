@@ -107,7 +107,7 @@ describe('setup’s refusals (K12, O1)', () => {
     }
     // The return type cannot hold an admission word.
     expectTypeOf(publicSetupRefusal).returns.toEqualTypeOf<SetupPublicRefusal>();
-    expectTypeOf<SetupRefusal>().not.toExtend<SetupPublicRefusal>();
+    expectTypeOf<Extract<SetupPublicRefusal, SetupRefusal>>().toBeNever();
   });
 
   it('a result cannot carry a writer word', () => {

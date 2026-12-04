@@ -100,7 +100,7 @@ export type ProgramResult<T extends object = object> =
  *
  * - **No session answers `not_found`**, the same answer as an id from another household and an id
  *   that does not exist. A caller must not be able to tell the three apart (ADR 0006: 404, never
- *   403), so there is no "signed out" or "forbidden" member in either refusal list, and none may be
+ *   403), so there is no "signed out" or "forbidden" member in any refusal list, and none may be
  *   added for this.
  * - **Over the rate limit answers `retry`.** The limit is checked before the input is parsed and
  *   before anything is read or written, so nothing happened and the same `clientId` may be sent
@@ -111,7 +111,7 @@ export type ProgramResult<T extends object = object> =
  * `RowResult` and a valid `SetupResult`.
  *
  * An input the schema refuses is the action's own answer, after these: `invalid` for a program
- * write, `bad_value` for a row write.
+ * write and for setup, `bad_value` for a row write.
  */
 export const TRANSPORT_REFUSALS = {
   noSession: 'not_found',

@@ -48,13 +48,13 @@ describe('Household setup: owed by the setup writer (chunk 2w)', () => {
     '2w: the replay lookup (used_client_id on a consumed admission whose household is among the caller’s memberships, ADR 0010 §5) runs before the member-calling-again branch, so a retry never answers existed: true',
   );
   it.todo(
-    '2w: a clientId that another household’s setup used is not a replay, and never a unique-violation throw: a member gets existed: true',
+    '2w: a clientId that another household’s setup used is not a replay: a member gets existed: true',
   );
   it.todo(
     '2w: a clientId that another household’s setup used, from an adult with no usable admission: not_linked, nothing written',
   );
   it.todo(
-    '2w: a clientId that another household’s setup used, from an adult with a valid create admission: invalid, nothing written, the admission still unused',
+    '2w: a clientId that another household’s setup used, from an adult with a valid create admission: not_found, nothing written, the admission still unused; the unique violation is caught and answered, never thrown, also when two callers race with one clientId',
   );
   it.todo(
     '2w: a member calling again with another clientId and a different name gets existed: true, and the household keeps its name',

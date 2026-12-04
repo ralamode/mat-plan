@@ -11,7 +11,8 @@ wired and no screen changes.
   household, that no writer sets yet. Both schemas are on `@mat-plan/shared/program/writes`.
 - **Setup's refusals.** The writer's three admission words stay on the server (and in Sentry); a
   client sees one outcome for all three, "not linked yet" (`not_linked`). The transport's
-  `not_found` and `retry` are valid setup answers too.
+  `not_found` and `retry` are valid setup answers too; `not_found` also answers a request ID that
+  another household's setup already used, so the screen reloads with a fresh one.
 - **The setup screen can read what it needs without loading zod:** `HOUSEHOLD_NAME_MAX`, the
   default name it prefills and the public refusal words are on `@mat-plan/shared/values`.
 - **`STARTER_SLUGS`** (`daily_five`), which migration (e)'s check constraint will read.

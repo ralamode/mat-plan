@@ -141,7 +141,7 @@ export type SetupHousehold = z.infer<typeof setupHouseholdSchema>;
  * | A member calling again with another `clientId` | `{ ok: true, existed: true }`; nothing is made                      |
  * | Two concurrent submits                         | One household; each answers by the rows above once the first commits |
  * | The caller holds only a join admission         | `{ ok: false, reason: 'not_linked' }`; nothing is written (RG48)    |
- * | A `clientId` another household's setup used    | By the caller's own state: a member `existed: true`; no usable admission `not_linked`; a valid create admission `invalid`. Nothing is written |
+ * | A `clientId` another household's setup used    | By the caller's own state: a member `existed: true`; no usable admission `not_linked`; a valid create admission `not_found`. Nothing is written. _(Chunk 0 plan § Amendment, 2026-12-03; K13 is silent, so this row is not the spec's)_ |
  * | Reserved, not built at G1: a join admission is used | `{ ok: true, existed: false, joined: true }`                   |
  *
  * **At G1, `existed: true` means only one thing: a member called again with another `clientId`,**
