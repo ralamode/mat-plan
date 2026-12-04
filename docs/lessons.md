@@ -820,7 +820,7 @@ HEAD)"` before opening a PR — the bare form takes a different path and may pas
   so the runner was slow at the time. A 1.4 s delay on one taker reproduces it every time on the old
   test. `pid-lock.mjs` was not the cause: with its steal guard removed, the fixed test fails 4 of
   its 10 stale-lock trials, and with the guard intact it passes. **Fixed:** the winner holds until
-  every taker has answered, so two `HELD` lines can only mean two holds at once (#<n>). **Generally:**
+  every taker has answered, so two `HELD` lines can only mean two holds at once (#910). **Generally:**
   a test that asserts "only one at a time" must hold the one until the others have tried. A fixed
   hold time turns load into a false failure. **Before calling it a lock bug,** check that the
   race case is the step that failed: the first count, "8 failures", included seven runs that had
