@@ -24,7 +24,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // the action runs as a plain async fn (AGENTS.md gotcha: Server Actions aren't
 // HTTP routes — test the function, mock the DAL + cache). Real-DB coverage of the
 // same write path lives in the Playwright smoke E2E (the `e2e` CI job, V0-11).
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), refresh: vi.fn() }));
+// The three boundaries every action test repeats, from one module (Beta 1 chunk 0, PR 6).
+const boundaries = await vi.hoisted(() => import('@/test/action-boundaries'));
+vi.mock('next/cache', () => boundaries.nextCache());
 /**
  * 🔴 **`redirect` THROWS, exactly as Next's does, and that is not cosmetic.** A `vi.fn()` returning
  * `undefined` lets an action fall off the end and return `undefined` — so a `redirect` accidentally
@@ -32,12 +34,7 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), refresh: vi.fn() }));
  * sentinel also means a refusal row can assert "the action returned an envelope" and know the
  * redirect did not fire.
  */
-vi.mock('next/navigation', () => ({
-  redirect: vi.fn(() => {
-    throw new Error('NEXT_REDIRECT');
-  }),
-  RedirectType: { replace: 'replace', push: 'push' },
-}));
+vi.mock('next/navigation', () => boundaries.nextNavigation());
 // All three writers now resolve the active-tz today (getActiveLocalDay → cookies()) to bound
 // the declared `day` ±1 (V1-6c). No `tz` cookie → DEFAULT_TIME_ZONE, so the harness's default
 // `day` (localDayIso(DEFAULT_TIME_ZONE)) lands within bound. File-wide, not per-suite.
@@ -77,10 +74,7 @@ vi.mock('@/lib/dal/session', () => ({
 // ⚠️ A PARTIAL mock since FAM-1 step 0b: `enterMutation` reads `MUTATION_RATE_LIMIT` for its default
 // policy and the matrix compares the limiter call against that const, so the real module supplies
 // the policies and only the check is replaced.
-vi.mock('@/lib/rate-limit', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/rate-limit')>()),
-  checkMutationLimit: vi.fn(async () => ({ allowed: true, reason: 'ok' })),
-}));
+vi.mock('@/lib/rate-limit', (importOriginal) => boundaries.rateLimit(importOriginal));
 vi.mock('@/lib/dal/profiles', () => ({
   getProfileByPublicId: vi.fn(async () => ({
     id: PROFILE_ID,

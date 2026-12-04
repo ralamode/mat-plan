@@ -103,6 +103,7 @@ case_ "a push runs everything" "true true true true" push
 PINS_CASES=(
   "docs/privacy/data-inventory.md|false"
   "packages/db/scripts/x.ts|false"
+  "packages/db/scripts/verify/x.ts|true"
   "packages/evals/src/x.ts|false"
   ".claude/skills/x.md|false"
   "apps/web/lib/x.css|true"

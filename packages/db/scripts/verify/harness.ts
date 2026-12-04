@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 
-import { PGlite } from '@electric-sql/pglite';
 import { MOVEMENT_SEED_ROWS } from '@mat-plan/shared';
 import { sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { drizzle } from 'drizzle-orm/pglite';
 
 import { schema } from '../../src/client';
 import { type HouseholdScope, type OwnerScope, ownerScope } from '../../src/scope';
 import { LOCK_TIMEOUT, rowsOf, type Executor } from '../../src/writers/executor';
+
+import { asNodePg, createPglite } from './pglite';
 
 /**
  * The `db:verify` harness (FAM-1 step 0c): the one database every proof runs against, and the
@@ -22,10 +22,11 @@ import { LOCK_TIMEOUT, rowsOf, type Executor } from '../../src/writers/executor'
  *
  * ⚠️ `db` is created when this module is first imported and is the ONLY database: PGlite has one
  * connection. Never construct a second one in a proof module; it would be an empty, unmigrated
- * database that passes nothing meaningful.
+ * database that passes nothing meaningful. Built by the one bootstrap (`./pglite`, Beta 1 chunk 0
+ * PR 6), which the web runner shares; `verify.ts` migrates it.
  */
-export const db = drizzle(new PGlite(), { schema, casing: 'snake_case' });
-export const asPg = db as unknown as NodePgDatabase<typeof schema>;
+export const db = createPglite();
+export const asPg = asNodePg(db);
 
 /** The transaction handle `db.transaction` hands its callback — derived here, never re-typed. */
 export type VerifyTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
