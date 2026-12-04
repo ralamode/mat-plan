@@ -18,6 +18,10 @@ export { ACTIVITY_TYPE_KEYS } from './catalog-seed';
 export type { ActivityTypeKey } from './catalog-seed';
 export { PROFILE_KIND, PROFILE_KIND_LABELS, PROFILE_KINDS } from './profile-kinds';
 export type { ProfileKind } from './profile-kinds';
+// Household setup (Beta 1 chunk 0 PR 3): the name field's limit, and the words the setup screen
+// routes a result by.
+export { HOUSEHOLD_NAME_MAX, SETUP_PUBLIC_REFUSAL, SETUP_PUBLIC_REFUSALS } from './setup-shapes';
+export type { SetupPublicRefusal } from './setup-shapes';
 
 /**
  * How many athletes one household may hold _(maintainer, 2026-11-09: **25**)_.
@@ -59,3 +63,12 @@ export const MAX_HOUSEHOLD_ATHLETES = 25;
  */
 export const PRACTICE_MINUTES_MIN = 10;
 export const PRACTICE_MINUTES_MAX = 300;
+
+/**
+ * The name every household-creating writer gives a household (`PRIV-3` RC, D8), and the value the
+ * setup screen prefills (Beta 1 spec O1, K13): a fixed, neutral name, so an adult who does not care
+ * submits it with one tap and nobody is invited to type a surname. Here, zod-free, because that
+ * screen is a client component; `./enums` re-exports it. It names REAL households, not seed rows
+ * (`seed-ids.ts`); the seed's fixture household (`seedFixtures`) writes it too, since `OPS-2` PR 1.
+ */
+export const HOUSEHOLD_DEFAULT_NAME = 'Home';

@@ -197,7 +197,7 @@ The shapes those lanes agree on, the fakes and the preview route are
    | (after entry) a bad input | field errors                           | `invalid` / `bad_value`   |
 
    `not_found` for no session is ADR 0006 again: a caller cannot tell "signed out" from "another
-   household's id" from "no such id", so neither refusal list has a "forbidden" member and none may
+   household's id" from "no such id", so no refusal list has a "forbidden" member and none may
    be added. `retry` is true because the limit is checked before the parse and before any read or
    write: nothing happened, and the screen may send the same `clientId` again. ⚠️ Two costs, both accepted: a
    rate-limited caller reads the screen's ordinary "Couldn't save. Try again." and not

@@ -3,13 +3,13 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import { WEEKDAYS } from '../day';
 import { uuidSchema } from '../id';
 import { CONTRACT_SCHEMAS, EXAMPLE } from '../test-support/contract-schemas';
 import { code } from '../test-support/source-graph';
-import { isUuid, uuidsIn } from '../test-support/deep-keys';
+import { inputHas, isUuid, isUuidNode, uuidsIn } from '../test-support/deep-keys';
 import { dayPlanSchema } from './day-shapes';
 import { everyTypeOnce, familyProgram, fixtureIds, heavyADraft } from './fixtures';
 import { lowerCaseUuidSchema } from './pieces';
@@ -72,10 +72,23 @@ const READS_AN_ID: Array<[string, z.ZodType, unknown]> = [
 describe('an id has one spelling after the parse (C25)', () => {
   it('reaches the write schemas on the `/program/writes` subpath, not only the barrel', () => {
     // The table is the registry's, and the registry lists the subpath; a table built from the
-    // barrel's exports would silently skip what moved off it.
+    // barrel's exports would silently skip what moved off it. Every subpath schema is held, except
+    // the named ones that take no id (PR 3), each checked to take none.
+    const TAKES_NO_ID = new Set(['householdNameSchema', 'setupResultSchema', 'starterSlugSchema']);
+    const takesAnId = (schema: z.ZodType) => inputHas(schema, isUuidNode);
+    const subpath = Object.entries(writes as Record<string, unknown>).filter(
+      (entry): entry is [string, z.ZodType] => entry[1] instanceof z.ZodType,
+    );
+    // Every exempt name is still on the subpath, so none is a stale entry that is never visited.
+    expect(subpath.map(([name]) => name)).toEqual(expect.arrayContaining([...TAKES_NO_ID]));
+    // The detector's controls: it sees the id in a write that takes one, and none in a result.
+    expect(takesAnId(writes.setupHouseholdSchema)).toBe(true);
+    expect(takesAnId(writes.copyStarterSchema)).toBe(true);
+    expect(takesAnId(writes.setupResultSchema)).toBe(false);
     const names = READS_AN_ID.map(([name]) => name);
-    for (const name of Object.keys(writes).filter((key) => key.endsWith('Schema'))) {
-      expect(names, name).toContain(name);
+    for (const [name, schema] of subpath) {
+      if (TAKES_NO_ID.has(name)) expect(takesAnId(schema), `${name} takes an id`).toBe(false);
+      else expect(names, name).toContain(name);
     }
   });
 
