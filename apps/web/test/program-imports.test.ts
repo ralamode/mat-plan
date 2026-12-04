@@ -82,6 +82,11 @@ const WEB_TEST = 'apps/web/test/';
 const DAY_PAGE = 'apps/web/app/p/[profileId]/page.tsx';
 /** The tolerant day reader: `@mat-plan/shared/program/tolerant`, never the root barrel. */
 const TOLERANT = 'packages/shared/src/program/tolerant.ts';
+/** Beta 1 chunk 0, PR 6: the case table's real runner, and the one module it takes from `scripts/`. */
+const REAL_RUNNER = 'apps/web/test/case-table/real-runner.test.ts';
+const TEST_DATABASE = 'packages/db/scripts/verify/test-database.ts';
+const PGLITE = 'packages/db/scripts/verify/pglite.ts';
+const CASE_TABLE_EDGE = `${REAL_RUNNER} → ${TEST_DATABASE}`;
 /**
  * The one reviewed landing outside the packages: `apps/web/scripts/` (the local e2e and screenshot
  * runners, never bundled) take the machine-wide heavy-run slot from `.github/scripts/heavy-slot.mjs`
@@ -1434,8 +1439,8 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
         expect(violations(fakes, IMPORT_IT).map((v) => v.rule)).toContain('module');
       });
 
-      // ⚠️ `packages/db/scripts/` is outside `runImportPins`' scope, so a PR touching only a script
-      // skips this on the PR; every run on `main` still runs it.
+      // ⚠️ `packages/db/scripts/` is outside `runImportPins`' scope (except `scripts/verify/`), so a PR
+      // touching only another script skips this on the PR; every run on `main` still runs it.
       it('nothing in packages/db imports it: producers are proved against the strict schema', () => {
         const importers = tracked('packages/db').filter((f) =>
           importsOf(join(REPO_DIR, f)).imports.some((i) => i.resolved === TOLERANT),
@@ -1444,6 +1449,128 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
         // The control: a planted import from packages/db resolves to the module.
         const planted = importsOf(join(REPO_DIR, 'packages/db/src/planted.ts'), IMPORT_IT);
         expect(planted.imports.map((i) => i.resolved)).toEqual([TOLERANT]);
+      });
+    });
+
+    describe('the one edge from an apps/web test file into packages/db: the case table’s (Beta 1 chunk 0, PR 6)', () => {
+      // The real runner reaches the shared PGlite bootstrap and the test seed by relative path, from
+      // inside its `vi.hoisted` (plan P13). Test files are not in the scan above, so this pins them:
+      // that edge is the only one, it exists, and what it lands on reaches nothing that acts on
+      // import (`harness.ts`, `verify.ts`) or leaves `packages/db/src`.
+      const testFiles = () => tracked('apps/web').filter((f) => TEST_FILE.test(f));
+
+      /** Every edge from an `apps/web` test file into `packages/db` other than its entry. */
+      const testEdgesIntoDb = (planted: Record<string, string> = {}) =>
+        [...new Set([...testFiles(), ...Object.keys(planted)])].flatMap((file) =>
+          importsOf(join(REPO_DIR, file), planted[file])
+            .imports.filter((i) => i.resolved?.startsWith(DB_DIR) && i.resolved !== DB_INDEX)
+            .map((i) => `${file} → ${i.resolved}`),
+        );
+
+      /**
+       * A mock's string is not an import, so the graph cannot see one that names a script module.
+       * Checked on the text as well as the graph, never instead.
+       */
+      const MOCKS_A_SCRIPT =
+        /\bvi\s*\.\s*(?:mock|doMock|unmock|doUnmock|importActual|importMock)\s*(?:<[^>]*>)?\s*\(\s*['"`][^'"`]*packages\/+db\/+scripts/;
+      const mocksNamingScripts = (planted: Record<string, string> = {}) =>
+        [...new Set([...testFiles(), ...Object.keys(planted)])].filter((file) =>
+          MOCKS_A_SCRIPT.test(planted[file] ?? readFileSync(join(REPO_DIR, file), 'utf8')),
+        );
+
+      /** What the edge lands on reaches at run time, and anything it could not follow. */
+      const testDatabaseClosure = (texts: Record<string, string> = {}) => {
+        const { reached, blind } = runtimeClosure([TEST_DATABASE], {
+          texts,
+          edge: (i) => {
+            const r = i.resolved;
+            if (r === null || under(r, [THIRD_PARTY, ...SHARED_SOURCES])) return 'skip';
+            if (r === PGLITE || r === TEST_DATABASE || r.startsWith(DB_SRC)) return 'follow';
+            return { blind: `outside the runner's database: ${r}` };
+          },
+        });
+        return { seen: new Set(reached.map((r) => r.file)), blind };
+      };
+
+      it('the real runner onto the test database is the only edge, and it exists', () => {
+        expect(testEdgesIntoDb()).toEqual([CASE_TABLE_EDGE]);
+      });
+
+      /** Each test file the graph cannot fully follow, with what it could not, as a sorted list. */
+      const blindByFile = (planted: Record<string, string> = {}) =>
+        Object.fromEntries(
+          [...new Set([...testFiles(), ...Object.keys(planted)])]
+            .map((f) => [
+              f,
+              blindSpots(importsOf(join(REPO_DIR, f), planted[f]))
+                .map((b) => `${b.rule}: ${b.detail}`)
+                .sort(),
+            ])
+            .filter(([, spots]) => spots.length > 0),
+        );
+      // Each `createRequire`s a package from `node_modules` (Next's matcher compiler; a package's own
+      // resolution): pinned spot by spot, so one more in either file fails as surely as a new file.
+      const LOADS_THIRD_PARTY = [
+        'unfollowable: createRequire',
+        'unfollowable: createRequire',
+        "unfollowable: import of 'node:module'",
+      ];
+      const KNOWN_BLIND = {
+        'apps/web/components/layout/style-nonce.test.tsx': LOADS_THIRD_PARTY,
+        'apps/web/proxy.test.ts': LOADS_THIRD_PARTY,
+      };
+
+      it('no test file has an import the graph cannot follow, but two that load third-party code', () => {
+        expect(blindByFile()).toEqual(KNOWN_BLIND);
+        // The control: one more `createRequire` in a file already listed fails.
+        const proxy = 'apps/web/proxy.test.ts';
+        const text = `${readFileSync(join(REPO_DIR, proxy), 'utf8')}\nconst h = createRequire(import.meta.url)('x');`;
+        expect(blindByFile({ [proxy]: text })[proxy]).toHaveLength(LOADS_THIRD_PARTY.length + 1);
+      });
+
+      it('no mock in a test file names packages/db/scripts', () => {
+        expect(mocksNamingScripts()).toEqual([]);
+      });
+
+      it('the test database reaches only the bootstrap and packages/db/src, fully followed', () => {
+        const { seen, blind } = testDatabaseClosure();
+        expect(seen).toContain(PGLITE);
+        expect(seen).toContain(`${DB_SRC}seed.ts`);
+        expect(blind).toEqual([]);
+      });
+
+      it('refuses a second importer, another spelling, a dynamic import and a mock (planted)', () => {
+        const toScripts = (from: string) =>
+          `${'../'.repeat(from.split('/').length - 1)}packages/db/scripts`;
+        const second = 'apps/web/test/x.test.ts';
+        const dynamic = 'apps/web/lib/x.test.ts';
+        const mocked = 'apps/web/test/y.test.ts';
+        expect(
+          testEdgesIntoDb({
+            [second]: `import { seedTestHousehold } from '${toScripts(second)}/verify/test-database';`,
+            [REAL_RUNNER]: `${readFileSync(join(REPO_DIR, REAL_RUNNER), 'utf8')}\nawait import('${toScripts(REAL_RUNNER)}/verify/../verify.ts');`,
+            [dynamic]: `const m = await import('${toScripts(dynamic)}/verify/harness');`,
+          }).sort(),
+        ).toEqual(
+          [
+            CASE_TABLE_EDGE,
+            `${REAL_RUNNER} → packages/db/scripts/verify.ts`,
+            `${second} → ${TEST_DATABASE}`,
+            `${dynamic} → packages/db/scripts/verify/harness.ts`,
+          ].sort(),
+        );
+        expect(
+          mocksNamingScripts({
+            [mocked]: `vi.mock('${toScripts(mocked)}/verify/test-database', () => ({}));`,
+          }),
+        ).toEqual([mocked]);
+        // And the closure: the test database reaching the harness, which builds a database on import.
+        const text = readFileSync(join(REPO_DIR, TEST_DATABASE), 'utf8');
+        expect(
+          testDatabaseClosure({ [TEST_DATABASE]: `${text}\nimport './harness';` }).blind,
+        ).toEqual([
+          `${TEST_DATABASE}:${text.split('\n').length + 1} outside the runner's database: packages/db/scripts/verify/harness.ts`,
+        ]);
       });
     });
   },

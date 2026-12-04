@@ -1,0 +1,50 @@
+/**
+ * **Every registered Server Action without a case, and why** (Beta 1 chunk 0, PR 6, P18).
+ *
+ * Coverage is by name: each action in `MUTATING_ACTIONS` is the function behind some case's
+ * `action` on the real transport, or is listed here with a reason. Both, or neither, fails
+ * (`real-runner.test.ts`, E5). **It is a floor:** it stops a new action landing with no case and no
+ * stated reason, and says nothing about what a case proves. A case counts for its PRIMARY action
+ * only; an action a case calls as a step is listed as one.
+ */
+
+export const WITHOUT_A_CASE_BECAUSE = {
+  /** It takes `FormData` and previous state, not the contract's typed input. */
+  form: 'a form action, outside the contract',
+  /** It speaks the contract, and shipped in Beta 0 before the case table existed. */
+  earlier: 'shipped before the case table',
+  /** A case calls it to set up what it is about. */
+  step: 'a step of another case',
+} as const;
+
+const { form, earlier, step } = WITHOUT_A_CASE_BECAUSE;
+
+export const WITHOUT_A_CASE: Readonly<Record<string, string>> = {
+  // `app/p/[profileId]/actions.ts`
+  logBodyweightAction: form,
+  logLifeActivitiesAction: form,
+  editBodyweightAction: form,
+  editRoutineAction: form,
+  editPracticeAction: earlier,
+  // `app/p/[profileId]/clear-day-actions.ts`
+  clearDayAction: earlier,
+  restoreClearAction: earlier,
+  // `app/p/profile-actions.ts`
+  renameAthleteAction: form,
+  archiveAthleteAction: form,
+  restoreAthleteAction: form,
+  addAthleteAction: form,
+  // `app/p/[profileId]/row-actions.ts`: `logRowAction` and `untickRowAction` have cases.
+  amendRowAction: earlier,
+  retickRowAction: earlier,
+  reorderProgramsAction: earlier,
+  // `app/programs/actions.ts`
+  createProgramAction: earlier,
+  renameProgramAction: earlier,
+  saveWorkoutAction: earlier,
+  saveWeekAction: earlier,
+  copyWorkoutAction: earlier,
+  newItemAction: earlier,
+  putOnAction: step,
+  takeOffAction: earlier,
+};

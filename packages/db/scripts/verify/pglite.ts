@@ -17,9 +17,9 @@ import { schema } from '../../src/client';
  * an EMPTY, unmigrated database, so building and migrating are separate steps.
  *
  * ⚠️ **Imports neither `harness.ts` nor `verify.ts`.** Both act on import: the harness builds its
- * database, and `verify.ts` runs every proof. PR 6b adds the import pin
- * (`apps/web/test/program-imports.test.ts`) that holds what `apps/web` reaches through this module
- * to `pglite.ts`, `test-database.ts` and `packages/db/src/`.
+ * database, and `verify.ts` runs every proof. The import pin in
+ * `apps/web/test/program-imports.test.ts` holds what `apps/web` reaches through this module to
+ * `pglite.ts`, `test-database.ts` and `packages/db/src/`.
  */
 
 /** A drizzle client over one PGlite, typed as PGlite's driver types it. */
