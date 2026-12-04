@@ -34,14 +34,15 @@ export const SETUP_REFUSAL = keyBySelf(SETUP_REFUSALS);
 /**
  * **What a client is answered.** The three admission words are one outcome to a person, "not
  * linked yet" (`not_linked`), so a caller cannot learn which state an admission is in. `invalid`
- * is the input refused (the household name). `not_found` and `retry` are the transport's
+ * is the input refused (in practice the household name). `not_found` and `retry` are the transport's
  * (`TRANSPORT_REFUSALS`, `./program/actions`, whose `satisfies` holds them to this list).
  * **`not_found` also answers a `clientId` another household's setup recorded,** sent by an adult
  * who holds a valid create admission: the answer for an id from another household (ADR 0010 §6),
  * as a row writer answers a reused `client_id` (`log-row.ts`). Nothing is written and the admission
- * stays unused; the setup screen routes `not_found` to a fresh load, which mints a new `clientId`.
- * Not `invalid`, which marks the name field and keeps the id, so a resubmit would loop. The setup
- * writer's owed list holds it.
+ * stays unused. Not `invalid`, which marks the name field. **The setup screen owes the other half:
+ * after `not_found` it never sends that `clientId` again** (the composing page keys the screen by
+ * its `clientId`, or the screen does a full load), or a resubmit would loop. The setup writer's owed
+ * list holds the answer; the screen's half is the onboarding lane's.
  */
 export const SETUP_PUBLIC_REFUSALS = ['not_linked', 'invalid', 'not_found', 'retry'] as const;
 export type SetupPublicRefusal = (typeof SETUP_PUBLIC_REFUSALS)[number];

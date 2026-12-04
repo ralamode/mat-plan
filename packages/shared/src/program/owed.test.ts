@@ -54,7 +54,10 @@ describe('Household setup: owed by the setup writer (chunk 2w)', () => {
     '2w: a clientId that another household’s setup used, from an adult with no usable admission: not_linked, nothing written',
   );
   it.todo(
-    '2w: a clientId that another household’s setup used, from an adult with a valid create admission: not_found, nothing written, the admission still unused; the unique violation is caught and answered, never thrown, also when two callers race with one clientId',
+    '2w: a clientId that another household’s setup used, from an adult with a valid create admission: not_found, nothing written, the admission still unused; the unique violation is caught and answered, never thrown',
+  );
+  it.todo(
+    '2w, real Postgres: two adults, each with a valid create admission, racing with one clientId: one existed: false, the other not_found, never a throw (uq_admissions_used_client_id)',
   );
   it.todo(
     '2w: a member calling again with another clientId and a different name gets existed: true, and the household keeps its name',
