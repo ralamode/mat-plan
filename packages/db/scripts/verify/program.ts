@@ -186,7 +186,6 @@ export async function verifyProgram(ctx: VerifyContext): Promise<void> {
   await verifySeedFixturesUseTheirLibrary();
 }
 
-/** A program block, by public id, as the proofs compare it. */
 /**
  * **A Put on draft on every weekday**, as every writer caller sends one until chunk 2w's dated Put on
  * (`assignDraftSchema`; chunk 0 plan P27). Every draft in this file goes through it, so a row that
@@ -195,6 +194,7 @@ export async function verifyProgram(ctx: VerifyContext): Promise<void> {
  */
 const draft = <T extends object>(input: T) => ({ ...input, weekdays: [...WEEKDAYS] });
 
+/** A program block, by public id, as the proofs compare it. */
 async function blockRow(tx: VerifyTx, publicId: string) {
   const [row] = await tx
     .select({

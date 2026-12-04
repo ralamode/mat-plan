@@ -254,7 +254,14 @@ describe('the program actions (FAM-1 7a-i, 7a-ii)', () => {
       () => putOnAction({ ...putOnInput(), profilePublicIds: [PROFILE_ID, PROFILE_ID] }),
     ],
     ['put on, a start that is not a day', () => putOnAction({ ...putOnInput(), from: 'today' })],
-    ['put on, no weekdays', () => putOnAction({ ...putOnInput(), weekdays: [] })],
+    ['put on, an empty weekday list', () => putOnAction({ ...putOnInput(), weekdays: [] })],
+    [
+      'put on, no weekdays at all (a tab from before the change)',
+      () => {
+        const { weekdays: _, ...stale } = putOnInput();
+        return putOnAction(stale);
+      },
+    ],
     [
       'take off, an athlete id that is not a uuid',
       () => takeOffAction({ ...takeOffInput(), profilePublicId: 'x' }),

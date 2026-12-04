@@ -518,10 +518,8 @@ export type NewItem = z.infer<typeof newItemSchema>;
  * Put someone on a program. `from` is today or tomorrow; the action checks it against its own clock.
  *
  * **`weekdays` is the days they train it on** (spec K7; chunk 0 plan P27), one to seven, the same
- * for every athlete put on. The schema is the final contract. ⚠️ **Until chunk 2w's dated Put on,
- * the action answers `invalid` unless all seven are sent** (`putOnAction`), because the deployed
- * writer puts an athlete on every weekday whatever it is sent; 2w deletes that check. The preview's
- * fake takes any valid set.
+ * for every athlete put on. The schema is the final contract. ⚠️ Until chunk 2w, only all seven
+ * are accepted: `putOnAction`'s docblock says why.
  *
  * **Someone already on it is skipped, with one exception: an athlete whose last day is today**
  * (Take off was tapped). Putting them on undoes the Take off: their last day is cleared and they

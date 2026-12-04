@@ -727,25 +727,18 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
     `prescriptionClientId` are the editor's own keys (ADR 0007 Amendment 3), not a request's
     `clientId`.
 39. **A weekday list is a set, and an athlete's has at least one day** (Beta 1 spec K7; chunk 0
-    plan P26, P27). `weekdayListSchema` (each weekday once, possibly none) is every weekday list:
-    `usedOn`, a copy's `weekdays`, and Change days' `added` and `dropped`. `athleteWeekdaysSchema`
-    adds "at least one" for the days an athlete trains: Put on's and Change days' `weekdays` and
-    `ProgramView`'s `days.weekdays`. **Monday first is a reader's order**, stated where a list is
-    handed out, never refined: an input in another order names the same days. ⚠️ **Put on's
-    `weekdays` is required, and until chunk 2w only all seven are accepted**, by `putOnAction`
-    alone (the deployed writer puts an athlete on every weekday whatever it is sent); the fake
-    takes any valid set. Every writer caller sends all seven: the dialog, the seed and `db:verify`'s
-    one `draft()`.
+    plan P26, P27). Every weekday list is `weekdayListSchema` or, for the days an athlete trains,
+    `athleteWeekdaysSchema`; their docblock lists the users. **Monday first is a reader's order**,
+    stated where a list is handed out, never refined: an input in another order names the same
+    days. ⚠️ Until chunk 2w, Put on takes only all seven (`putOnAction`'s docblock).
 40. **A move is named by its occurrence and shown in two places** (spec K6, K14; chunk 0 plan P23,
-    P24, P28). `moveWorkoutSchema` names the athlete, the workout and its `firstDueDay`; a workout
-    with no `moved` is on its first due day, and a move home is `toDay === firstDueDay`. **The order
-    a move is answered in is `PROGRAM_REFUSALS`' docblock**, the one home. Its receipt is the day it
-    left and the day it is on, and carries no `canMoveBack`. On a day, **a moved-in workout carries
-    `moved`**, and **its home day lists it in `movedAway`**, never in `workouts`, so the shipped
-    screens neither render nor count it; only a live workout of a live program is listed. Both
-    `canMoveBack`s are `true` or absent and belong to the read they came in. A move further ahead
+    P24, P28). The input names the athlete, the workout and its `firstDueDay`; on a day, a moved-in
+    workout carries `moved` and its home day lists it in `movedAway`, never in `workouts`, so the
+    shipped screens neither render nor count it. **The order a move is answered in is
+    `PROGRAM_REFUSALS`' docblock**; how an occurrence's `firstDueDay` is read, and how Move back is
+    offered, are `DayWorkout.moved`'s and `dayMoveSchema`'s (`day-shapes.ts`). A move further ahead
     than the day page opens is `invalid`: `MOVE_AHEAD_DAYS` is `LOOK_AHEAD_DAYS`, one literal in
-    `program/schedule.ts`. Every field is optional until chunk 2w produces it.
+    `program/schedule.ts`. Every read field is optional until chunk 2w produces it.
 
 ## Traps
 

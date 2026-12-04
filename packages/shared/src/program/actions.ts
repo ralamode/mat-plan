@@ -70,17 +70,20 @@ import type {
  * 1. a transport's `not_found` or `retry` (`TRANSPORT_REFUSALS`);
  * 2. `invalid`: the input, the horizon included (a `toDay` or a `firstDueDay` past today +
  *    `MOVE_AHEAD_DAYS`);
- * 3. **a replay:** a `clientId` already on one of that athlete and program's move rows answers that
+ * 3. `not_found` for an id that is not theirs: an athlete or a workout the caller's household does
+ *    not hold, as for every write (ADR 0006). The workout names its program;
+ * 4. **a replay:** a `clientId` already on one of that athlete and program's move rows answers that
  *    move's answer. It is looked up by `clientId`, never through what is due now, so a week edit
  *    that removed home after a move home still answers that move home's success (RG43), and a
  *    replay of an older move of an occurrence since moved home answers `moved_home` (RG40);
- * 4. a move to the day the occurrence is already on: a success that writes nothing;
- * 5. `not_found`: no occurrence of the workout for that athlete on `firstDueDay`, as for an id that
- *    is not theirs. **An occurrence with an active move row on that key exists whatever the week now
- *    says**, so a move home to a day the workout is no longer regularly due on gets past this step
- *    and answers `not_scheduled` (RG45), never `not_found`. With no active move row, it exists when
- *    the workout is regularly due on `firstDueDay`;
- * 6. P2's words: `started`, `out_of_window`, `past_day`, `not_scheduled`, `already_on_day`,
+ * 5. `not_found`: no occurrence of the workout for that athlete on `firstDueDay`. **An occurrence
+ *    with an active move row on that key exists whatever the week now says**, so a move home to a
+ *    day the workout is no longer regularly due on gets past this step and answers
+ *    `not_scheduled` (RG45), never `not_found`. With no active move row, it exists when the workout
+ *    is regularly due on `firstDueDay`;
+ * 6. a move to the day the occurrence (found at step 5) is already on: a success that writes
+ *    nothing;
+ * 7. P2's words: `started`, `out_of_window`, `past_day`, `not_scheduled`, `already_on_day`,
  *    `limit_reached`.
  *
  * Held out on purpose (spec Delta 2), and kept out by the pinned list in `shapes.test.ts`:

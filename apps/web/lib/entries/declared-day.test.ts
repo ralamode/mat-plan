@@ -45,7 +45,7 @@ describe('resolveViewedDay', () => {
     expect(isWritableDay('2026-10-05', TODAY)).toBe(false);
   });
 
-  // The look-ahead horizon (maintainer, 2026-11-17: "6 days ahead"): +6 renders, +7 is today.
+  // The look-ahead horizon (maintainer, 2026-11-17): the horizon itself renders, a day past it is today.
   it('renders up to LOOK_AHEAD_DAYS ahead, and today past it', () => {
     // The value is pinned where it is defined (`packages/shared/src/program/schedule.test.ts`).
     const horizon = addDays(TODAY, LOOK_AHEAD_DAYS);

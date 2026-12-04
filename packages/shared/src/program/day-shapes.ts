@@ -216,9 +216,11 @@ export type DayExtra = z.infer<typeof dayExtraSchema>;
  *
  * **`canMoveBack` is advisory, a fact of the read it came in:** present, and `true`, where Move back
  * would be accepted as the day was read (chunk 0 PR 8 says how it is worked out), absent otherwise.
- * The write decides, with a refusal every screen handles. A Move back is the receipt's `fromDay`
- * for a plain one; **a move home's Move back is offered only from this flag on a re-read**, because
- * whether the workout is still regularly due at home is a fact only the server has (P28).
+ * The write decides, with a refusal every screen handles. **The toast after a move** offers a plain
+ * Move back to the receipt's `fromDay`, decided from the receipt and the constants (never a past
+ * day); **a move home's Move back (when `fromDay` is the first due day) only from this flag on the
+ * re-read**, because whether the workout is still regularly due at home is a fact only the server
+ * has (P28). Where nothing was re-read, no move home is offered.
  */
 const dayMoveSchema = z.object({
   fromDay: isoDaySchema,

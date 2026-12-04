@@ -166,13 +166,14 @@ export type SetupResult = z.infer<typeof setupResultSchema>;
 
 /**
  * **Move one occurrence of a workout to another day** (Beta 1 spec K6, K14; chunk 0 plan, PR 5,
- * P23). `clientId` is the move's `change_id`: a retry answers the first answer.
+ * P23). `clientId` is the move's `change_id`, by which a retry is recognised: its answer is step
+ * 4 of the order below (`moved_home` once the occurrence has been moved home since, RG40).
  *
  * **The occurrence is named by K14's key:** the athlete, the workout and `firstDueDay`, the day it
- * was first due. The workout names its program (a workout belongs to one). A workout on a day with
- * no `moved` is on its first due day, so `firstDueDay` is that day (`DayWorkout.moved`). **A move
- * home is `toDay === firstDueDay`**, and is the only move that may land on a past day (inside
- * `MISSED_MOVE_WINDOW_DAYS`). `reason` is optional and never free text.
+ * was first due, which a day's read gives (`DayWorkout.moved`'s docblock). The workout names its
+ * program (a workout belongs to one). **A move home is `toDay === firstDueDay`**, and is the only
+ * move that may land on a past day (inside `MISSED_MOVE_WINDOW_DAYS`). `reason` is optional and
+ * never free text.
  *
  * How it is refused, and in what order, is `PROGRAM_REFUSALS`' docblock (`./actions`); whether it
  * is allowed is chunk 0 PR 8's `decideMove`. **No `movedBy`:** who moved it comes from the session.
@@ -190,13 +191,12 @@ export type MoveWorkout = z.infer<typeof moveWorkoutSchema>;
 /**
  * What `moveWorkout` answers: **a durable receipt**, the day the occurrence left and the day it is
  * on now (chunk 0 plan P24). Both are on the stored move, so a replay answers the same receipt
- * whatever has changed since. A move to the day the occurrence is already on writes nothing, and
- * answers `fromDay` equal to `toDay`. **A move home's replay** takes `fromDay` from its cleared
- * chain's one row that was active when it was cleared (no `superseded_at`).
+ * while that move is live or superseded; once a move home has cleared it, `moved_home` (RG40). The
+ * other limits are the spec's § Replay contract. A move to the day the occurrence is already on
+ * writes nothing, and answers `fromDay` equal to `toDay`. **A move home's replay** takes `fromDay`
+ * from its cleared chain's one row that was active when it was cleared (no `superseded_at`).
  *
- * **No `canMoveBack`, reason or id:** Move back is decided from the re-read (`DayWorkout.moved`).
- * The toast's plain Move back sends a move to this `fromDay`; when `fromDay` is the first due day (a
- * move home), it offers one only from the re-read's `canMoveBack`.
+ * **No `canMoveBack`, reason or id:** how Move back is offered is `DayWorkout.moved`'s docblock.
  */
 export const moveWorkoutResultSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(true), fromDay: isoDaySchema, toDay: isoDaySchema }),
@@ -206,10 +206,10 @@ export type MoveWorkoutResult = z.infer<typeof moveWorkoutResultSchema>;
 
 /**
  * **Change the weekdays one athlete trains a program on** (Beta 1 spec K7; chunk 0 plan P25). The
- * weekdays are the whole new set, one to seven. **No effective day is sent:** the change applies
- * from today, or from tomorrow when this program is logged today (the spec's rule, § The way back).
- * `clientId` is one attempt, recorded on the weekday rows it stamps, so a retry answers the first
- * answer.
+ * weekdays are the whole new set, one to seven. **No effective day is sent:** the day it applies
+ * from is the server's (`ProgramView`'s `days.from` states the rule). `clientId` is one attempt,
+ * recorded on the weekday rows it stamps, by which a retry is recognised; what a retry answers once
+ * those rows are soft-deleted or purged is a stated bound (below).
  */
 export const changeDaysSchema = z.object({
   clientId: lowerCaseUuidSchema,
@@ -227,9 +227,8 @@ export type ChangeDays = z.infer<typeof changeDaysSchema>;
  *
  * **All or nothing** (chunk 0 plan P24): when an added weekday would make a workout regularly due
  * on a day a move already lands it on, the whole change is refused `already_on_day`, and nothing is
- * written. What a replay
- * answers once its rows have been soft-deleted or purged is a stated bound in the spec, beside
- * RG22 (chunk 0 plan § PR 11, item 4).
+ * written. What a replay answers once its rows have been soft-deleted or purged is a stated bound
+ * in the spec, beside RG22 (chunk 0 plan § PR 11, item 4).
  */
 export const changeDaysResultSchema = z.discriminatedUnion('ok', [
   z

@@ -32,9 +32,9 @@ const {
   program: A_PROGRAM,
   workout: A_WORKOUT,
   clientId: A_CLIENT_ID,
+  day: TODAY,
+  laterDay: LATER,
 } = EXAMPLE;
-const TODAY = EXAMPLE.day;
-const LATER = addDays(TODAY, 2);
 
 const aMove = {
   clientId: A_CLIENT_ID,

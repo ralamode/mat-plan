@@ -234,6 +234,8 @@ describe('a read or a result carries no movedBy and no clientId (K12, L5)', () =
       (node) => typeof node.properties === 'object' && 'canMoveBack' in (node.properties as object),
     );
     expect(holders).toHaveLength(2);
+    // …and the property walker the movedBy and clientId proof uses reaches both as well.
+    expect(schemaPropertiesNamed(day, 'canMoveBack')).toHaveLength(2);
     expect(holders.some((path) => path.includes('movedAway'))).toBe(true);
     expect(holders.some((path) => path.includes('workouts'))).toBe(true);
     expect(namesOf(contract.dayPlanSchema).has('movedBy')).toBe(false);
