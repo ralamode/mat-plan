@@ -9,8 +9,11 @@
   `--apply` stays refused on the preview and on any local database, and refuses when the operator's
   checkout and the database disagree about which migrations have run.
 - Before any sign-in account is deleted, a new read-only check confirms it holds no membership in
-  another household, and refuses to answer against the wrong database. An account removed from the
-  household earlier is never deleted without a decision.
+  another household. It refuses to answer against the wrong database or an empty one, and redacts
+  its own errors. An account removed from the household before the request is never deleted by
+  this procedure.
+- An apply whose result was lost in transit counts as unknown, not as rolled back, until a dry run
+  on the same database reconciles it. Nothing outside the database is touched before then.
 - The runbook keeps its delete order and its pre-flight reference as prose; only the hand-typed
   delete SQL goes. Every step number the consent-withdrawal section cites survives.
 - 2b now ships as two PRs: the entry (2b-i), then the account check and the runbook rewrite (2b-ii).
