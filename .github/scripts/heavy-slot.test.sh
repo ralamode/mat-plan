@@ -36,7 +36,8 @@ ok() { pass=$((pass + 1)); echo "✓ $1"; }
 no() { fail=$((fail + 1)); echo "✗ $1"; }
 check() { if eval "$2"; then ok "$1"; else no "$1"; fi; }
 gone() { [ ! -e "$MAT_PLAN_HEAVY_SLOT_PATH" ]; }
-wait_for() { for _ in $(seq 1 100); do eval "$1" && return 0; sleep 0.05; done; return 1; }
+# wait_for <condition> [tries]: polls every 0.05s, 100 tries (5s) unless told otherwise.
+wait_for() { for _ in $(seq 1 "${2:-100}"); do eval "$1" && return 0; sleep 0.05; done; return 1; }
 field() { node -e 'const l=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));console.log(eval("l."+process.argv[2]))' "$MAT_PLAN_HEAVY_SLOT_PATH" "$1"; }
 # A lock whose single holder is <pid> with start time <start>.
 plant() {
@@ -388,25 +389,40 @@ const r = acquire(path, { pid: process.pid, holders: [holder(process.pid)] });
 console.log(r.held ? 'HELD' : 'BUSY');
 if (r.held) while (!existsSync(process.argv[3])) await new Promise((res) => setTimeout(res, 10));
 EOF
-answered() { [ -s "$T/out.race.1" ] && [ -s "$T/out.race.2" ] && [ -s "$T/out.race.3" ]; }
+# A taker has answered once it printed HELD or BUSY, or once it has exited (a crash must not hold the
+# trial for the whole wait). Only stdout is read: a runtime warning on stderr is not an answer.
+answered() {
+  local n
+  for n in 1 2 3; do
+    grep -qxE 'HELD|BUSY' "$T/out.race.$n" 2>/dev/null || ! kill -0 "${racers[$((n - 1))]}" 2>/dev/null || return 1
+  done
+}
 bad=0
 for trial in $(seq 1 20); do
-  rm -f "$MAT_PLAN_HEAVY_SLOT_PATH" "$T/go" "$T/release" "$T"/out.race.*
+  rm -f "$MAT_PLAN_HEAVY_SLOT_PATH" "$T/go" "$T/release" "$T"/out.race.* "$T"/err.race.*
   [ $((trial % 2)) = 0 ] && plant "$dead" "Mon Jan  1 00:00:00 2024"
   racers=()
   for n in 1 2 3; do
-    node "$T/racer.mjs" "$T/go" "$T/release" >"$T/out.race.$n" 2>&1 &
+    node "$T/racer.mjs" "$T/go" "$T/release" >"$T/out.race.$n" 2>"$T/err.race.$n" &
     racers+=("$!")
   done
   for r in "${racers[@]}"; do track "$r"; done
   sleep 0.3
   touch "$T/go"
   # Up to 60s for all three to answer: generous, because a slow boot is what this design absorbs.
-  for _ in $(seq 1 1200); do answered && break; sleep 0.05; done
-  answered || { bad=$((bad + 1)); echo "  trial $trial: a taker did not answer within 60s"; }
+  wait_for answered 1200 || { bad=$((bad + 1)); echo "  trial $trial: a taker did not answer within 60s"; }
   touch "$T/release"
   for r in "${racers[@]}"; do wait "$r" 2>/dev/null; done
-  held="$(cat "$T"/out.race.* | grep -c HELD)"
+  # Every taker must have said exactly HELD or BUSY: one that crashed or printed anything else fails
+  # the trial, so a single HELD beside a crash is not read as a pass.
+  for n in 1 2 3; do
+    out="$(cat "$T/out.race.$n")"
+    [ "$out" = HELD ] || [ "$out" = BUSY ] || {
+      bad=$((bad + 1))
+      echo "  trial $trial: taker $n said '$out'; stderr: $(head -c 300 "$T/err.race.$n")"
+    }
+  done
+  held="$(cat "$T"/out.race.* | grep -cx HELD)"
   [ "$held" = 1 ] || { bad=$((bad + 1)); echo "  trial $trial: $held holders"; }
 done
 check "three takers racing, 20 trials (half over a stale lock): exactly one holds each time" '[ "$bad" = 0 ]'
