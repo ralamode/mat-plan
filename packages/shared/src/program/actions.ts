@@ -71,7 +71,9 @@ import type {
  * 2. `invalid`: the input, the horizon included (a `toDay` or a `firstDueDay` past today +
  *    `MOVE_AHEAD_DAYS`);
  * 3. `not_found` for an id that is not theirs: an athlete or a workout the caller's household does
- *    not hold, as for every write (ADR 0006). The workout names its program;
+ *    not hold, as for every write (ADR 0006). The workout names its program. **Ownership only:** an
+ *    archived athlete or a hidden workout of theirs passes here, so a retry still finds its move at
+ *    step 4; liveness is step 5's (a hidden workout or an archived athlete has no occurrence);
  * 4. **a replay:** a `clientId` already on one of that athlete and program's move rows answers that
  *    move's answer. It is looked up by `clientId`, never through what is due now, so a week edit
  *    that removed home after a move home still answers that move home's success (RG43), and a

@@ -166,8 +166,9 @@ export type SetupResult = z.infer<typeof setupResultSchema>;
 
 /**
  * **Move one occurrence of a workout to another day** (Beta 1 spec K6, K14; chunk 0 plan, PR 5,
- * P23). `clientId` is the move's `change_id`, by which a retry is recognised: its answer is step
- * 4 of the order below (`moved_home` once the occurrence has been moved home since, RG40).
+ * P23). `clientId` is the move's `change_id`, by which a retry is recognised: its answer is step 4
+ * of `PROGRAM_REFUSALS`' order (`./actions`), `moved_home` once the occurrence has been moved home
+ * since (RG40).
  *
  * **The occurrence is named by K14's key:** the athlete, the workout and `firstDueDay`, the day it
  * was first due, which a day's read gives (`DayWorkout.moved`'s docblock). The workout names its

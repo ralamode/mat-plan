@@ -96,6 +96,9 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
     'PR 8: a move to the firstDueDay of a W not due there, with no move row, answers `not_found`, never the no-op success; a workout or athlete not the caller’s answers `not_found` before the replay lookup (the order’s steps 3, 5, 6)',
   );
   it.todo(
+    'PR 8: a move retried after its athlete was archived or its workout hidden still answers its receipt (step 3 checks ownership, not liveness); a new move of it answers `not_found` (step 5)',
+  );
+  it.todo(
     'PR 8: a move home’s replay after a week edit removed home answers its success (RG43); an older move’s replay answers `moved_home` (RG40)',
   );
   it.todo(
