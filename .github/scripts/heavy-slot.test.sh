@@ -372,9 +372,13 @@ code=$?
 check "release() leaves a lock that is no longer ours" '[ "$code" = 0 ]'
 rm -f "$MAT_PLAN_HEAVY_SLOT_PATH"
 
-# ── Two takers racing ───────────────────────────────────────────────────────────────────────────
-# Each taker waits for the same start file, then tries once; a winner holds for 1s. Even trials plant
-# a stale lock first, so the stale-clear path races too (it found a double hold in the first design).
+# ── Three takers racing ─────────────────────────────────────────────────────────────────────────
+# Each taker waits for the same start file, then tries once. Even trials plant a stale lock first,
+# so the stale-clear path races too (it found a double hold in the first design).
+# A winner holds until every taker has answered (the release file), not for a fixed time: a taker
+# that boots late on a loaded runner would otherwise find the winner already exited, take the lock
+# it left, and be counted as a second holder of a lock no one else held (CI run 47174866919,
+# "trial 8: 2 holders"; docs/lessons.md). So two HELD lines here always mean two holds at once.
 cat >"$T/racer.mjs" <<EOF
 import { existsSync } from 'node:fs';
 import { acquire, holder } from '$LOCKLIB';
@@ -382,20 +386,25 @@ const path = process.env.MAT_PLAN_HEAVY_SLOT_PATH;
 while (!existsSync(process.argv[2])) {}
 const r = acquire(path, { pid: process.pid, holders: [holder(process.pid)] });
 console.log(r.held ? 'HELD' : 'BUSY');
-if (r.held) await new Promise((res) => setTimeout(res, 1000));
+if (r.held) while (!existsSync(process.argv[3])) await new Promise((res) => setTimeout(res, 10));
 EOF
+answered() { [ -s "$T/out.race.1" ] && [ -s "$T/out.race.2" ] && [ -s "$T/out.race.3" ]; }
 bad=0
 for trial in $(seq 1 20); do
-  rm -f "$MAT_PLAN_HEAVY_SLOT_PATH" "$T/go"
+  rm -f "$MAT_PLAN_HEAVY_SLOT_PATH" "$T/go" "$T/release" "$T"/out.race.*
   [ $((trial % 2)) = 0 ] && plant "$dead" "Mon Jan  1 00:00:00 2024"
   racers=()
   for n in 1 2 3; do
-    node "$T/racer.mjs" "$T/go" >"$T/out.race.$n" 2>&1 &
+    node "$T/racer.mjs" "$T/go" "$T/release" >"$T/out.race.$n" 2>&1 &
     racers+=("$!")
   done
   for r in "${racers[@]}"; do track "$r"; done
   sleep 0.3
   touch "$T/go"
+  # Up to 60s for all three to answer: generous, because a slow boot is what this design absorbs.
+  for _ in $(seq 1 1200); do answered && break; sleep 0.05; done
+  answered || { bad=$((bad + 1)); echo "  trial $trial: a taker did not answer within 60s"; }
+  touch "$T/release"
   for r in "${racers[@]}"; do wait "$r" 2>/dev/null; done
   held="$(cat "$T"/out.race.* | grep -c HELD)"
   [ "$held" = 1 ] || { bad=$((bad + 1)); echo "  trial $trial: $held holders"; }

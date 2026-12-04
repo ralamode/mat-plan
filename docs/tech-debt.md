@@ -15,6 +15,22 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### The heavy-run lock's crashed-stealer recovery has one untested gap (added 2026-12-04, the race-test fix)
+
+- **What & why it's debt:** `pid-lock.mjs` clears a stale lock only under a steal guard. A guard
+  left by a stealer that crashed is moved aside and checked, and is put back if someone retook it
+  in between. Its own comment names the residual: a fourth taker that links a guard inside that
+  put-back gap. It needs a stealer to crash mid-steal and four takers within microseconds, and the
+  guard holder re-checks that the guard is still its own before it clears anything.
+  `heavy-slot.test.sh` covers a crashed stealer's guard and three live takers racing, but not that
+  gap. The flaky "three takers racing" failure was in the test, not here (lessons.md → CI).
+- **Impact:** at worst two heavy runs share the machine once. The lock is best-effort and not a
+  security boundary (`pid-lock.mjs` header).
+- **Proposed fix:** none planned. Close it only if a double hold is ever observed with every taker
+  alive throughout. Taking the guard with `flock` instead of link-and-rename would remove the gap,
+  but `flock` has no portable form in Node.
+- **Severity:** low.
+
 ### Every route's JavaScript can grow by about 1 KiB at once when Turbopack lengthens its module ids (added 2026-12-03, the bundle growth since #862)
 
 - **What & why it's debt:** #879's bundle-drift table
