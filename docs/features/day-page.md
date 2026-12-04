@@ -473,6 +473,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
 
     `e2e/day-navigation.spec.ts` holds a navigation into `?d=` and measures the skeleton against
     the landed nav, and checks the arrows at 200% text at 360 and 320px, today against yesterday.
+    Both that check and L14's measure each arrow's `y` from the nav's top (`fromNavTop`): the
+    switcher above the nav lists the household the whole suite shares, so the nav itself can move
+    between two loads.
     ⚠️ **`200%` here is a root font size** (a browser's text-size setting), not iOS Safari's page
     zoom, which narrows the viewport instead. At 200% the set tables still overflow the page;
     that is theirs, not the nav's.
