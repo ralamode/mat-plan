@@ -280,6 +280,16 @@ access token`, which reads like a permissions problem with the repo. The cause w
 
 ## E2E / Playwright
 
+- **On Playwright WebKit, every navigation failed with "A TLS error caused the secure connection to
+  fail" and the pages rendered unstyled (L14's WebKit check, td day-nav fixes).** → The app's
+  `Strict-Transport-Security` header and its CSP's `upgrade-insecure-requests` (`proxy.ts`) make
+  WebKit fetch every subresource over https from the plain-http test server. Chromium exempts
+  localhost; WebKit does not. Two partial fixes failed on their own: `bypassCSP: true` (WebKit still
+  upgraded) and a `127.0.0.1` `baseURL` (HSTS skips an IP, the CSP still applied). → Strip both
+  headers from DOCUMENT responses in a WebKit-only `page.route` (`route.fetch()`, delete
+  `content-security-policy` and `strict-transport-security`, `route.fulfill({ response, headers })`),
+  and keep it out of the committed specs. A `requestfailed` listener that logs each URL is what showed
+  the `https://` scheme. Only Chromium is installed in CI, so this is a local, one-off concern.
 - **`log-bodyweight.spec.ts:46` failed at `steps.ts:206`: `getByText('90 min')` resolved to 0, with
   the snapshot showing the empty practice field focused and "cleared. It was 300 min." (#711,
   #830).** → No log was ever sent. A row's island announces and hands focus from the action's
@@ -492,6 +502,16 @@ same-origin` (`REFERRER_POLICY`); never `serverActions.allowedOrigins: ['null']`
   blamed `flex-1`. → Size the fixture-independent part from the page: measure what you need first
   (here the footer's position with `<main>`'s growth switched off) and set the viewport from it. A
   precondition, when you keep one, measures the same box the assertion does.
+- **A "this did not move" check fails by a round number on both attempts, on a PR that changed
+  nothing near it** (`prev's y, today against yesterday`, expected ≤ 1, received 104; #900, run
+  47264470167). → It compared viewport positions across two page loads, below `lg`, where the
+  athlete switcher sits above the day nav and lists the household every spec shares. Another worker
+  archived an athlete between the two loads; at 320px and 200% text one link fewer is one row fewer,
+  and everything under it moved. The retry's trace showed it: five athletes on the first load, four
+  on the second. → Measure a "never moves" promise inside the box that makes it (the arrows from the
+  nav's own top, `fromNavTop` in `e2e/day-navigation.spec.ts`), never from the viewport, unless
+  nothing above it reads shared rows. To spot it: count the switcher's links in each load's
+  snapshot. (#906's spec, fixed in `fix/td-day-nav-200pct-shared-household`)
 - **A Playwright RETRY reuses the same ephemeral DB, so "already logged" UI breaks the rerun.** →
   Attempt 1 logged the row; the retry found the control `readonly`/`aria-disabled` **by design** and
   timed out in `fill()`, looking like a fresh bug rather than leftover state. → Make writing steps

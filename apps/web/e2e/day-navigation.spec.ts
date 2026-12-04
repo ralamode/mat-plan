@@ -26,6 +26,7 @@ import {
   isoDaysAgo,
   openIfCollapsed,
   SEED_PROFILE_ROUTE,
+  SEED_PROFILE_2_ROUTE,
   dayLineText,
   dayNav,
 } from './steps';
@@ -45,6 +46,10 @@ const todayLink = (page: Page) =>
  * The arrows' boxes and the date line's x and width (not its height: today's long date wraps on
  * some dates), at the top of the page so a scroll cannot move them. L14: the Today row must not
  * move any of them.
+ *
+ * Each `y` is measured from the nav's own top ({@link fromNavTop}): below `lg` the athlete
+ * switcher sits above the nav and lists the household's athletes, which specs on other workers add
+ * and archive, so the whole nav can move between two measurements.
  */
 async function arrowRow(page: Page) {
   expect(await page.evaluate(() => window.scrollY), 'measured at the top of the page').toBe(0);
@@ -54,12 +59,24 @@ async function arrowRow(page: Page) {
     if (!b) throw new Error(`no box for ${selector}`);
     return b;
   };
+  const navBox = await nav.boundingBox();
+  if (!navBox) throw new Error('no box for the day nav');
   const line = await box(':scope > div:first-child > p');
   return {
-    prev: await box(`[${DAY_ARROW_ATTR}="prev"]`),
-    next: await box(`[${DAY_ARROW_ATTR}="next"]`),
+    prev: fromNavTop(await box(`[${DAY_ARROW_ATTR}="prev"]`), navBox),
+    next: fromNavTop(await box(`[${DAY_ARROW_ATTR}="next"]`), navBox),
     line: { x: line.x, width: line.width },
   };
+}
+
+/**
+ * A box with its `y` taken from the nav's top instead of the viewport's. "Paging never moves an
+ * arrow" is a promise about the nav's own layout; where the nav sits on the page depends on the
+ * switcher above it, whose row count follows the shared e2e household (`fullyParallel`: another
+ * worker archived an athlete between two loads and moved everything 104px, run 47264470167).
+ */
+function fromNavTop<T extends { y: number }>(box: T, nav: { y: number }): T {
+  return { ...box, y: box.y - nav.y };
 }
 
 /** `arrowRow` at the design width and at desktop, then the viewport put back. */
@@ -289,4 +306,162 @@ test.describe('the Today link on a phone (L14)', () => {
     // Wholly visible, not a sliver: a partly hidden focused cell is the bug.
     await expect(todayCell(page)).toBeInViewport({ ratio: 1 });
   });
+});
+
+/**
+ * 🔴 **The skeleton reserves the Today row for a dated URL** (td: the day skeleton's height off
+ * today). It is what a reload, a shared link or an arrival from another athlete shows (on ‹ with its
+ * request held the old day stayed on screen; a prefetched strip tap was not probed), and it drew
+ * today's shape, so a day other than today landed 52px taller. A race cannot prove a skeleton's
+ * height, so the navigation is a soft one with its RSC request HELD, as `day-page.spec.ts` holds a
+ * switch. It starts on the OTHER athlete's day page: from outside `/p/…` (Settings) Next shows
+ * `app/p/loading.tsx` instead, the boundary above the first segment that changes. Desktop: the
+ * switcher row (phone only) is not in play. Today is the control: same skeleton, no Today row.
+ */
+test.describe('the loading skeleton reserves the day nav the page lands with', () => {
+  test.use({ viewport: DESKTOP_VIEWPORT });
+
+  for (const [what, query] of [
+    ['today', ''],
+    ['yesterday', `?d=${isoDaysAgo(1)}`],
+  ] as const) {
+    test(`${what}: the skeleton's header ends where the landed day nav ends`, async ({ page }) => {
+      await page.goto(SEED_PROFILE_2_ROUTE, { waitUntil: 'networkidle' });
+      const target = `${SEED_PROFILE_ROUTE}${query}`;
+      const isNavigation = (request: { url(): string; headers(): Record<string, string> }) => {
+        const headers = request.headers();
+        return (
+          new URL(request.url()).pathname === SEED_PROFILE_ROUTE &&
+          'rsc' in headers &&
+          !('next-router-prefetch' in headers)
+        );
+      };
+      let release = () => {};
+      const released = new Promise<void>((resolve) => (release = resolve));
+      let markHeld = () => {};
+      const held = new Promise<void>((resolve) => (markHeld = resolve));
+      let holding = false;
+      await page.route(
+        (url) => url.pathname === SEED_PROFILE_ROUTE,
+        async (route) => {
+          if (!holding && isNavigation(route.request())) {
+            holding = true;
+            markHeld();
+            await released;
+          }
+          await route.continue();
+        },
+      );
+
+      let skeletonBottom: number;
+      try {
+        // A soft navigation, as a `<Link>` makes: the switcher's links open today, never a `?d=`.
+        await page.evaluate((href) => {
+          (window as unknown as { next: { router: { push(h: string): void } } }).next.router.push(
+            href,
+          );
+        }, target);
+        await held;
+        await expect(
+          page.locator('main[aria-busy="true"]'),
+          'the fallback is on screen',
+        ).toHaveCount(1);
+        // The skeleton's header stack: the element after its screen-reader "Loading…".
+        skeletonBottom = await page
+          .getByText('Loading…')
+          .evaluate((el) => el.nextElementSibling!.getBoundingClientRect().bottom);
+      } finally {
+        release();
+      }
+
+      await expect(page.locator('main[aria-busy="true"]')).toHaveCount(0);
+      const landed = await dayNav(page).boundingBox();
+      expect(landed).not.toBeNull();
+      expect(
+        Math.abs(landed!.y + landed!.height - skeletonBottom),
+        `the day nav lands where its skeleton ended (${what})`,
+      ).toBeLessThanOrEqual(1);
+    });
+  }
+});
+
+/**
+ * 🔴 **The arrows' row fits at 200% root text, at 360 and at 320px** (td: the day-nav arrows' row
+ * overflows at 200% text). `html { font-size: 200% }` models a browser's font-size setting, which
+ * doubles rem; it is not iOS Safari's page zoom, which shrinks the viewport instead. Before the fix
+ * both arrows were 88px wide (rem), and the date could not shrink under its longest word, so ›
+ * ended at x 365–372 on a 360px screen.
+ *
+ * Scoped to the nav: at 200% the page itself still scrolls sideways at the set tables, which are
+ * not this row's (a separate tech-debt candidate).
+ */
+test.describe('the day nav at 200% root text', () => {
+  for (const width of [NARROW_VIEWPORT.width, 320]) {
+    test(`at ${width}px the arrows stay inside the nav and keep their boxes from today to yesterday`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: NARROW_VIEWPORT.height });
+      const measure = async (query: string) => {
+        await page.goto(`${SEED_PROFILE_ROUTE}${query}`, { waitUntil: 'networkidle' });
+        // An inline style on <html>, as the L14 cases do: the CSP refuses addStyleTag.
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = '200%';
+        });
+        return dayNav(page).evaluate((nav, attr) => {
+          const box = (el: Element) => {
+            const b = el.getBoundingClientRect();
+            return { x: b.x, y: b.y, width: b.width, height: b.height, right: b.right };
+          };
+          const line = nav.querySelector(':scope > div:first-child > p')!;
+          // A word drawn on two lines is a word broken in the middle: one rect per line it touches.
+          const brokenWords: string[] = [];
+          const text = line.firstChild!;
+          const words = (text.textContent ?? '').matchAll(/\S+/g);
+          for (const word of words) {
+            const range = document.createRange();
+            range.setStart(text, word.index);
+            range.setEnd(text, word.index + word[0].length);
+            if (range.getClientRects().length > 1) brokenWords.push(word[0]);
+          }
+          return {
+            nav: box(nav),
+            prev: box(nav.querySelector(`[${attr}="prev"]`)!),
+            next: box(nav.querySelector(`[${attr}="next"]`)!),
+            brokenWords,
+            viewport: window.innerWidth,
+          };
+        }, DAY_ARROW_ATTR);
+      };
+
+      const today = await measure('');
+      const yesterday = await measure(`?d=${isoDaysAgo(1)}`);
+      for (const [day, m] of [
+        ['today', today],
+        ['yesterday', yesterday],
+      ] as const) {
+        expect(m.prev.x, `${day}: ‹ inside the nav`).toBeGreaterThanOrEqual(m.nav.x - 1);
+        expect(m.next.right, `${day}: › inside the nav`).toBeLessThanOrEqual(m.nav.right + 1);
+        expect(m.nav.right, `${day}: the nav inside the screen`).toBeLessThanOrEqual(m.viewport);
+        expect(m.prev.width, `${day}: ‹ keeps its tap target`).toBeGreaterThanOrEqual(
+          MIN_TAP_TARGET_PX,
+        );
+        // At 320 a long weekday or month may break as a last resort; at the design width none does.
+        if (width === NARROW_VIEWPORT.width) expect(m.brokenWords, `${day}: words`).toEqual([]);
+      }
+      // L14's rule at large text too: paging between days never moves an arrow, within the nav
+      // (`fromNavTop`: the switcher above it follows the shared household).
+      for (const arrow of ['prev', 'next'] as const) {
+        const [todayBox, yesterdayBox] = [
+          fromNavTop(today[arrow], today.nav),
+          fromNavTop(yesterday[arrow], yesterday.nav),
+        ];
+        for (const key of ['x', 'y', 'width', 'height'] as const) {
+          expect(
+            Math.abs(todayBox[key] - yesterdayBox[key]),
+            `${arrow}'s ${key}, today against yesterday`,
+          ).toBeLessThanOrEqual(1);
+        }
+      }
+    });
+  }
 });
