@@ -878,6 +878,10 @@ program fake's `moveWorkout`. **8b:** every other member and fake.
 
 ## PR 9 · 0d-iii — the G1a copy
 
+> **Refreshed 2026-12-04:** [§ Refresh · PR 9](#refresh--pr-9-0d-iii--2026-12-04-before-its-code)
+> carries the file table, the strings and what the code says. Where it differs from this section,
+> the refresh is the current text.
+
 The spec decided where copy lives: in the per-feature modules that hold it today (F23). So:
 
 - **The G1a strings the spec names** go into `DAY_COPY` (lane L), the builder's `*_COPY` maps
@@ -1413,6 +1417,166 @@ Both settled by the panel (2026-12-03):
 **Not open:** where the bootstrap lives (P13), what a case is (P16), the control (P17), and which
 PR owns the capability registry (P20).
 
+## Refresh · PR 9 (0d-iii) — 2026-12-04, before its code
+
+Read against `main` at `b2f8bde2`, after PR 2 (#876) merged, with PR 3 (#900) and PR 5's refresh
+(#905) open. § PR 9 stands except where this section says otherwise. Ids continue after #905's:
+facts from F56, decisions from P34, assumptions from A27. No implementation code is written until
+this section is panelled and its log is reconciled (§ Review-response log → PR 9 refresh panel).
+
+_Roadmap alignment (2026-12-04): advances `BETA1-G1` chunk 0 (PR 9) and gates PR 11's freeze and
+chunks 3a, 4a and 5a, whose screens read these strings. L17 keeps a child's weigh-in lines a plain
+difference, and no row in G1 stores a weight goal; `FUEL-1` (adults first) is the first row that
+could make a weigh-in string differ by profile kind. ADR 0010: copy is not on the wire, and L17's
+list sits in `packages/shared` so a second client is held to the same words. `ID-1`'s six items
+hold: nothing here names a login, a household, a role or an age, and the one kind-keyed rule
+(L17) reads the existing `kind`. Checked against the private roadmap; nothing to add here._
+
+**What changed from § PR 9.** Two of its premises are wrong today. **The shipped files are not
+"full of unkeyed strings":** in the three lanes' lists, six strings in three files are (F57). So
+PR 9 keys those six and the guard scans every file in the lists, and X11's stated limit, a new
+string in an existing file, is closed for JSX (P39). **"The G1a strings the spec names" are about
+20 of about 240** the accepted prototype carries for G1a (F62), and the prototype disagrees with
+the spec on nine of them (F62, P35). PR 9 carries the 20, the refusal lines for the six move words,
+and the weigh-in lines L17 governs; each lane's screen PR takes the rest from the prototype (P34).
+**`isChildProfile` has no reader in G1a** (F60, F61); this refresh recommends it waits, and asks
+(§ Open questions (PR 9), 1).
+
+### What the code says today (PR 9's ground)
+
+| #   | Fact                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Where                                                                                                                              |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| F56 | Copy lives in about 20 `*_COPY` maps. Lane L's is `DAY_COPY`; lane P's are the maps in `builder-text.ts`; **lane O has no copy module.** `BODYWEIGHT_COPY` and `NO_HOUSEHOLD_COPY` are in `lib/constants.ts`, which no lane owns                                                                                                                                                                                                                                     | `components/day/day-copy.ts`; `components/program-builder/builder-text.ts`; `lib/constants.ts`; spec frontmatter                   |
+| F57 | **Of the 56 `.tsx` files in the three lanes' lists, three show text that is not from a map:** "Weight" and "Unit" (`bodyweight-form.tsx:125`, `:151`), "Loading…" (`app/programs/loading.tsx:14`), and three `aria-label` templates in `day-nav.tsx` (`Previous day, …`, `Next day, …`, `…, not available`). No other file has JSX text with a letter, a string or template literal as a JSX child, or one in `aria-label`, `title`, `placeholder`, `alt` or `label` | A TypeScript-AST scan at `b2f8bde2` (A27)                                                                                          |
+| F58 | **The lanes' lists are machine-read** from the spec's frontmatter by `readLanes`, which nothing else can import: the script exits on import. `apps/web` already imports `.github/scripts/*.mjs` (`heavy-slot.mjs`), with `allowJs`                                                                                                                                                                                                                                   | `.github/scripts/check-feature-guides.mjs:readLanes`; `apps/web/scripts/e2e-local.ts`                                              |
+| F59 | An AST-walking source guard exists, over the same file helper the new guard needs                                                                                                                                                                                                                                                                                                                                                                                    | `apps/web/test/no-age-fields.test.ts`; `test/source-scan.ts:appSources`                                                            |
+| F60 | **No production code asks whether a profile is a child.** The one compare is `PROGRAM_READ_KIND`, in a query, whose docblock calls it a stopgap and not a rule of the domain                                                                                                                                                                                                                                                                                         | `packages/shared/src/programming.ts:PROGRAM_READ_KIND`; `queries/program-day.ts`                                                   |
+| F61 | **The prototype's weigh-in lines are one wording for every profile and carry none of L17's words:** "Since {day}: {value} ({n} lb less)", "First weigh-in", and L13's note "Check the number: {value} is {n} {unit} ({pct}%) from {ref}." with "Save {value}" and "Fix the number". G1a stores no goal and computes no rate                                                                                                                                          | `docs/prototypes/beta-1/index.html` (the `bw.*` and `sure.*` keys, about lines 2938–2943 and 3309–3425)                            |
+| F62 | **The prototype carries about 240 G1a strings with no code equivalent** (lane L about 45, P about 150, O about 45); the spec quotes about 20. They disagree in nine places, each one a behaviour a spec Delta changed after the prototype was accepted (P35)                                                                                                                                                                                                         | The prototype's `COPY` object (lines 2314–3735); spec § Acceptance criteria and § Deltas 2 and 5                                   |
+| F63 | **`NO_HOUSEHOLD_COPY` forbids "yet"** by a recorded UX finding (F6, 2026-10-28): the wrong-account case never resolves by waiting. **Spec O1 quotes "not linked yet"**, and requires that copy to be true of an adult holding only a join admission                                                                                                                                                                                                                  | `lib/constants.ts:NO_HOUSEHOLD_COPY.subhead` (docblock); spec O1                                                                   |
+| F64 | **Refusal copy has two shapes.** The day's `refusalCopy` is an exhaustive `switch` over `RowRefusal`; the builder's `nameRefusal` and `saveRefusal` fall to `SAVE_FAILED` by `default`, so a new word gets the generic line silently. None of the six move words (#876) has copy anywhere. The prototype has lines for `past_day`, `started`, `out_of_window`, `limit_reached` and `not_found`, and none for `not_scheduled`, `already_on_day` or `moved_home`       | `day-copy.ts:refusalCopy`; `builder-text.ts:nameRefusal`, `saveRefusal`; `packages/shared/src/program/actions.ts:PROGRAM_REFUSALS` |
+
+### What this refresh settles
+
+| #   | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Why                                                                                                                                                                                                                                                                        | Rejected                                                                                                                                                                               |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P34 | **What PR 9 carries:** (a) the G1a strings the spec quotes (§ The strings); (b) one line for each refusal a move or Change days can answer, typed so a missing word fails typecheck (P40); (c) the weigh-in lines L17 governs, L12 Simple's change and L13's note, so its list has the strings it rules on. **Not the prototype's other ~220:** each lane's screen PR moves its screen's strings from the prototype into its own module, under its UX panel, and the guard (P39) makes them keyed                                                                                                                                                                                                                                                                                                                                                                | The spec's lesson ("copy changed after screens existed") is met by an accepted source plus the conflicts settled before anyone builds (P35). Copy with no screen is read by no one: 220 strings landed now would be reviewed twice, here blind and again beside the screen | All ~240 here: about 500 source lines and a second review of every one; or only the spec's 20, leaving the refusal lines to be improvised per screen                                   |
+| P35 | **Where the spec and the prototype disagree, the spec wins.** Each disagreement is a behaviour a dated spec Delta changed after the prototype was accepted: the starter's two lines (Delta 2, item 3); "Home", not "My household" (Delta 5, item 4); Move back and no Undo on a move, and Change days as its own way back (Delta 2, item 1); a reason optional, so no "Pick a reason" refusal (Delta 2, item 2); moves reach `MOVE_AHEAD_DAYS`, so no "next two weeks" (Delta 2, item 6); "Moved to <day> · <reason>" (P4); "You already have a copy", with a link to the household's one copy (O2, and one live copy per household); "The Daily Five" as the starter's name (D16, carried by chunk 2w's constant, not here). "Not linked yet" is open (§ Open questions (PR 9), 2)                                                                              | The prototype was accepted before Deltas 2 and 5; the spec records each change and its date                                                                                                                                                                                | Prototype-first: it would reintroduce Undo and a required reason, both decided out                                                                                                     |
+| P36 | **Homes, by the lane that renders the line.** Lane L: `DAY_COPY` (L4's three, "Remove set n", "+ Add an extra", P4's two day-page lines, "Move back"), and `BODYWEIGHT_COPY` for L12 and L13, where the weigh-in copy already is. Lane P: a new `components/program-builder/move-copy.ts` with `MOVE_COPY` ("Move day", "Change days", the refusal lines), and `ITEM_PICKER_COPY` for P8's View. Lane O: a new `components/onboarding/onboarding-copy.ts` with `ONBOARDING_COPY`                                                                                                                                                                                                                                                                                                                                                                                 | F56. The day page draws Move back (the slicing gives lane L that call) and P4's lines; the sheets are lane P's (chunk 4a). `builder-text.ts` is 816 lines, so the move's words get a file of their own in the same folder                                                  | One `G1_COPY` file: § Alternatives already rejects a deck three lanes edit                                                                                                             |
+| P37 | **L17's list is `CHILD_WEIGH_IN_EXCLUDED_WORDS`, in `packages/shared/src/bodyweight.ts`,** from the barrel only (no client reads it, so not `/values`). It holds the spec's eleven and their inflections: cut, cutting, lose, losing, lost, drop, dropped, dropping, shed, shedding, goal, target, to go, pace, per day, per week. **Matched whole-word and case-insensitive,** so "dropdown" and "targeted" are a test author's call, not a false red. **Its first reader is PR 9's own test** of (c), which renders each line with a loss and fails on any listed word; chunk 3a's L17 test renders the screen                                                                                                                                                                                                                                                 | The spec settles the list "in the copy deck" and names one exported list; the strings it rules on land here, so the list has a reader the day it lands                                                                                                                     | A list in `apps/web`: a second client would hold its own copy of the rule                                                                                                              |
+| P38 | **`isChildProfile` is recommended to wait** for the first string that differs by kind. With one wording for every profile (F61), the selector would choose between two equal strings                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | F60, F61: no reader in G1a. The rule is held by the list and the test on a `kid` fixture, not by a branch                                                                                                                                                                  | Kept as § PR 9 has it: ceremony with a test that cannot fail. **Asked, not decided** (§ Open questions (PR 9), 1), because the spec says the wording "is keyed on the existing `kind`" |
+| P39 | **The guard scans every `.tsx` in the three lanes' lists, today's files included,** after PR 9 keys F57's six strings: "Weight" and "Unit" into `BODYWEIGHT_COPY`, "Loading…" into one `LOADING_LABEL` in `lib/constants.ts`, which the other three `loading.tsx` files that spell it read too, the three day-nav labels into `DAY_TODAY_COPY`'s module (`day-arrow.ts`). **What it flags:** JSX text with a letter; a string or template literal as a JSX child; one in `aria-label`, `aria-description`, `title`, `placeholder`, `alt` or `label`. Text of glyphs only (✓, ·, ×, —) passes. **It reads the lists through `readLanes`,** moved to `.github/scripts/lane-lists.mjs` and imported by `check-feature-guides.mjs` (a move, no change), and **asserts three lanes and at least 50 files**, so an unread frontmatter cannot pass with nothing scanned | F57 makes the whole list cheap; F58 gives one parser for both readers; F59 is the precedent for the walk                                                                                                                                                                   | Files added after PR 9 only, as § PR 9 has it: it needs a frozen list of today's files and misses a string added to one, which is most of the lanes' work                              |
+| P40 | **The refusal lines are a `Record`, not a `switch` with a default.** `MOVE_COPY.refused satisfies Record<MoveRefusal, string>`, where `MoveRefusal` is the move words plus the transport's three (`not_found`, `retry`, `invalid`) and `moved_home`, declared in `move-copy.ts` with `Extract<ProgramRefusal, …>`; Change days gets its own `Record` over the words it can answer. Lines the prototype lacks (`not_scheduled`, `already_on_day`, `moved_home`) are written here and read by the UX lens                                                                                                                                                                                                                                                                                                                                                          | F64: a `default` lets a word go silent; a `Record` over an `Extract` fails typecheck when a word is missing and when the contract drops one                                                                                                                                | The builder's `default: SAVE_FAILED` pattern                                                                                                                                           |
+
+**Its limit, restated (it replaces § PR 9's).** The guard reads JSX in the lanes' `.tsx` files. A
+sentence built in a `.ts` module or a hook and passed down as a prop is not seen, nor is a route
+outside the lists. Those are held as today, by each module's copy tests and review. X11's limit, a
+new string in an existing file, no longer applies to JSX.
+
+### The strings
+
+The spec's wording where it quotes one; otherwise the prototype's, with P35 applied. `{n}` and
+`{day}` are a function's arguments.
+
+| Key                                                                                    | Text                                                                                                                                                              | From                                   |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `DAY_COPY.asSet(n)` · `copied` · `copiedFrom(n)`                                       | "as set {n}" · "copied" · "copied from set {n}"                                                                                                                   | L4                                     |
+| `DAY_COPY.removeSet(n)`                                                                | "Remove set {n}"                                                                                                                                                  | L7                                     |
+| `DAY_COPY.addExtra`                                                                    | "+ Add an extra"                                                                                                                                                  | L11 (the "+" as "+ Add set")           |
+| `DAY_COPY.movedTo(day, reason?)` · `movedHere(day, reason?)`                           | "Moved to {day} · {reason}" · "Moved here from {day} · {reason}", the reason part only when given                                                                 | P4; the second line is the prototype's |
+| `DAY_COPY.moveBack`                                                                    | "Move back"                                                                                                                                                       | P2                                     |
+| `BODYWEIGHT_COPY.since(day, value, change)` · `more(n)` · `less(n)` · `same` · `first` | "Since {day}: {value} ({change})" · "{n} more" · "{n} less" · "the same" · "First weigh-in"                                                                       | L12 Simple; the prototype              |
+| `BODYWEIGHT_COPY.checkNumber(…)` · `saveValue(value)` · `fixNumber`                    | "Check the number: {value} is {n} ({pct}%) from {ref}." · "Save {value}" · "Fix the number"                                                                       | L13; the prototype                     |
+| `MOVE_COPY.moveDay` · `changeDays`                                                     | "Move day" · "Change days"                                                                                                                                        | P2                                     |
+| `MOVE_COPY.refused`                                                                    | one line per `MoveRefusal` (P40)                                                                                                                                  | the prototype where it has one         |
+| `ITEM_PICKER_COPY.view` · `viewLabel(n)`                                               | "View" · "View the {n} picked"                                                                                                                                    | P8                                     |
+| `ONBOARDING_COPY.householdName`                                                        | "Home"                                                                                                                                                            | O1, Delta 5 item 4                     |
+| `ONBOARDING_COPY.tryStarter` · `aiLine` · `noFailure` · `makeCopy` · `alreadyHave`     | "Try the starter" · "Drafted with AI help; every rep checked by a person." · "No set ever goes to failure." · "Make an editable copy" · "You already have a copy" | O2, Delta 2 item 3                     |
+
+**Not keys here:** "Today" (already `DAY_TODAY_COPY`), L15's "— × 20 sec" (the unit word comes
+from the app's existing formatter; A28), and "not linked yet" (open question 2).
+
+### The files
+
+| #   | File                                                                                                               | Change                                                                                                                | Owner today     |
+| --- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | --------------- |
+| 1   | `apps/web/components/day/day-copy.ts`                                                                              | EDIT: P36's lane L keys                                                                                               | lane L (list)   |
+| 2   | `apps/web/lib/constants.ts`                                                                                        | EDIT: `BODYWEIGHT_COPY`'s new keys, "Weight", "Unit"; `LOADING_LABEL`                                                 | no lane         |
+| 3   | `apps/web/app/p/[profileId]/bodyweight-form.tsx`                                                                   | EDIT: two strings to keys                                                                                             | lane L          |
+| 4   | `apps/web/app/p/[profileId]/day-arrow.ts`, `day-nav.tsx`                                                           | EDIT: three labels into `day-arrow.ts`, read by `day-nav.tsx`                                                         | lane L          |
+| 5   | `apps/web/app/programs/loading.tsx`; `app/p/loading.tsx`, `app/p/new/loading.tsx`, `app/p/[profileId]/loading.tsx` | EDIT: "Loading…" to `LOADING_LABEL` (the second spelling is the trigger, AGENTS.md)                                   | lane P; no lane |
+| 6   | `apps/web/components/program-builder/move-copy.ts` (+ `.test.ts`)                                                  | NEW: `MOVE_COPY`, `MoveRefusal`; the test pins one line per word and that no two words share one                      | lane P (folder) |
+| 7   | `apps/web/components/program-builder/builder-text.ts`                                                              | EDIT: `ITEM_PICKER_COPY.view`, `viewLabel`                                                                            | lane P          |
+| 8   | `apps/web/components/onboarding/onboarding-copy.ts` (+ `.test.ts`)                                                 | NEW: `ONBOARDING_COPY`; the test pins O2's two lines by literal                                                       | lane O (folder) |
+| 9   | `packages/shared/src/bodyweight.ts` (+ `.test.ts`)                                                                 | EDIT: `CHILD_WEIGH_IN_EXCLUDED_WORDS`, pinned by literal once                                                         | contract owner  |
+| 10  | `apps/web/lib/bodyweight-copy.test.ts`                                                                             | NEW: P37's test, each L12/L13 line rendered with a loss, against the list                                             | —               |
+| 11  | `.github/scripts/lane-lists.mjs`                                                                                   | NEW, a move: `readLanes` and its helpers, exported                                                                    | —               |
+| 12  | `.github/scripts/check-feature-guides.mjs`                                                                         | EDIT: imports row 11; its self-test (`check-feature-guides.test.sh`) is unchanged and must stay green                 | —               |
+| 13  | `apps/web/test/copy-is-keyed.test.ts`                                                                              | NEW: the guard (P39) and its self-test                                                                                | —               |
+| 14  | `docs/features/day-page.md`, `program-builder.md`                                                                  | EDIT: one line each, "copy is keyed; the guard is `copy-is-keyed.test.ts`" (`guides:check` owes them for rows 1, 3–7) | lanes L, P      |
+| 15  | changelog fragment                                                                                                 | NEW                                                                                                                   | —               |
+
+**Who shares what.** Rows 1, 3, 4, 5, 7 and 14 are lane files, edited before Gate A with no lane PR
+open on them (parallel-work gate 1), as PR 5 edits lane P's dialog. Row 2 is in no lane: L12 and
+L13's later strings go there too, so chunk 3a's plan lists it.
+
+### The guard's tests and controls
+
+**G1 · The scan.** Every `.tsx` in the three lists, as P39 says: zero findings, three lanes, at
+least 50 files.
+
+**G2 · It goes red.** The scanner is a pure function of a path and a source. Each of these, under a
+path inside a lane's list, returns a finding: JSX text ("Save"), a string literal child
+(`{'Save'}`), a template child, an `aria-label="Save set"`, and `bodyweight-form.tsx` as it is on
+`main` today. **Controls, each green:** a keyed reference (`{DAY_COPY.heading}`), glyph-only text
+(`✓`, `·`), the same planted text under a path outside every list, and a test file. A control that
+went red would mean the scanner is matching something other than copy.
+
+**G3 · It reads the lists it claims to.** With a frontmatter that declares no lanes, the scan fails
+on the lane count, not on zero findings.
+
+### Size
+
+About **120 source lines** (rows 1 to 9, 11 and 12 as changed lines): about 55 in the new keys, 25
+in `move-copy.ts`, 15 in `onboarding-copy.ts`, 20 in the list and the rekeys. Row 11 moves about 70
+lines unchanged. Tests (rows 6, 8, 9, 10, 13) are about 220 more. **Under the target**, and under §
+The PRs' ~250 because the prototype's other strings left it (P34).
+
+### Assumptions and unverified claims (PR 9)
+
+| #   | Claim                                                                                       | Status                                                                                             | Probe                                          |
+| --- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| A27 | F57's count: six strings in three files                                                     | **Measured** once, by a scratch AST scan at `b2f8bde2` with P39's rules                            | G1 on the branch is the same scan              |
+| A28 | L15's "— × 20 sec" needs no key: the unit word is the app's formatter's                     | **Unverified.** The prototype renders "s"; the spec's example says "sec"                           | Chunk 3a's L15 test, against the spec's text   |
+| A29 | The prototype's counts (F62) are about right                                                | Counted by key family, not one by one                                                              | None needed: P34 does not depend on the number |
+| A30 | A Vitest file in `apps/web/test/` can import `.github/scripts/lane-lists.mjs` and typecheck | F58's precedent is in `apps/web/scripts/`, which `tsconfig.json` includes; `test/` is included too | `pnpm typecheck` on the branch                 |
+
+### Risks (PR 9)
+
+| Risk                                                                      | Mitigation                                                                                                                                         |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A lane builds a sentence in a `.ts` helper, which the guard does not read | The stated limit; each module's copy tests and review, as today                                                                                    |
+| L13's note shows a percentage, which a reader of L17 could call a rate    | It is a difference from a reference, not a change per unit of time; P37's test fails on "per day" and "per week", not on "%". The UX lens is asked |
+| The new keys have no screen until chunks 3a, 4a and 5a                    | P34 keeps them to the spec's quotes, the refusal lines and L17's lines; the lanes' plans read them, and a screen PR that changes one says so       |
+| Moving `readLanes` breaks `guides:check`                                  | A move with no change; its self-test runs in `guards:test` on CI                                                                                   |
+| The spec and the prototype were read by one agent (F62)                   | P35's eight rows cite the Delta that decides each; the panel's UX lens reads the strings table against both                                        |
+
+### Open questions (PR 9)
+
+1. **For the maintainer: does `isChildProfile` wait?** L17 says the weigh-in wording "is keyed on
+   the existing `kind`". In G1a the wording is the same for every profile (F61), so the selector
+   would choose between two equal strings. **The recommendation:** it waits for the first string
+   that differs by kind; L17 is held by the list and its test on a `kid` fixture. The other answer
+   adds the one-line selector and a branch that returns the same line.
+2. **For the maintainer: "not linked yet" or the no-"yet" rule?** Spec O1 quotes "not linked yet";
+   `NO_HOUSEHOLD_COPY` forbids "yet" because the wrong-account case never resolves by waiting (F63).
+   **The recommendation:** the spec's phrase names the state, and the screen keeps its "Nothing is
+   linked to this account." family, which is true of an adult with no admission and of one holding
+   only a join admission, as O1 requires. Lane O's O1 PR writes any new line under that rule.
+
+**Not open:** what PR 9 carries (P34), which side wins a disagreement (P35), the homes (P36), the
+list (P37), the guard's reach (P39), the refusal `Record` (P40).
+
 ## Review-response log (adversarial panel)
 
 ### Engineering panel (round 1, 2026-11-30)
@@ -1550,6 +1714,10 @@ questions are covered by architecture's answer 2 and ChatGPT's P2s. Reconciled 2
 | R5 (mocks)       | The factories behind `action-matrix.ts`'s six boundaries are extracted and shared | That file holds none (F33). Three repeated factories are shared; two are the layer the runner crosses for real (P15)                 |
 | C1, X12          | A ✓, read back, an un-tick, a `Proxy` control, exact persisted values             | Kept (E1, E2 (a)). Added: the `transaction` cut and the refused input under the cut (E2 (b), (c))                                    |
 | A6 (assumptions) | A Server Action in Vitest against PGlite is unverified, and PR 6 is the probe     | Probed for three actions and the day's read (§ What a probe found). CI is still unverified (A12)                                     |
+
+### PR 9 refresh panel (2026-12-04)
+
+> **Not yet run.**
 
 ### ID-1's six keep-open items
 
