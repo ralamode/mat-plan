@@ -26,7 +26,6 @@ import {
   CORRECTIONS,
   CREATE_HOUSEHOLD_NAME,
   DELETE_LEGACY_MOVEMENTS_NAME,
-  DRY_RUN_TRANSACTION,
   ERASE_HOUSEHOLD_NAME,
   ERASE_SEEDED_HOUSEHOLD_NAME,
   MOVEMENTS_OWNERSHIP_REPORT_NAME,
@@ -1541,9 +1540,10 @@ async function verifyOneShotErasure(): Promise<void> {
     const dryOut: string[] = [];
     configs.length = 0;
     const dry = (await run({}, false, dryOut)).map(lineText);
+    // The literal, once, on the assertion side: comparing with the constant would be tautological.
     assert.deepEqual(
       configs,
-      [DRY_RUN_TRANSACTION],
+      [{ isolationLevel: 'repeatable read', accessMode: 'read only' }],
       'CAT-3 R0: the dry run reads in one read-only snapshot (REPEATABLE READ READ ONLY)',
     );
     const totalLine = dry.find((l) => l.startsWith('total: '));
@@ -1920,6 +1920,49 @@ async function verifyHouseholdErasure(): Promise<void> {
         assert.equal(still?.n, 1, `PRIV-3 2b: …and the household is still there (${table})`);
       }, tx);
     }
+
+    // A checkout ahead of the database: with a ledger mismatch on record, a graph table the database
+    // lacks (renamed here) fails the dry run's count, and the operator sees the migration note with
+    // the redacted SQLSTATE, not a bare failure.
+    await rolledBack(async (inner) => {
+      await inner.execute(
+        sql`DELETE FROM drizzle.__drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM drizzle.__drizzle_migrations)`,
+      );
+      const leaf = sql.identifier(graphTableName(HOUSEHOLD_GRAPH[0].table));
+      await inner.execute(sql`ALTER TABLE ${leaf} RENAME TO verify_2b_missing`);
+      await assert.rejects(
+        run(target, false, undefined, inner as unknown as Database),
+        /^migration check: the database has .*erase-household failed \(nothing committed.*\): 42P01 /s,
+        'PRIV-3 2b: a dry run on a database behind its checkout reports the migration note and the SQLSTATE',
+      );
+    }, tx);
+
+    // A migration that commits while the erasure runs: a trigger adds a ledger row as the household
+    // row goes, after the first read, so only the re-read after the core can see it.
+    await rolledBack(async (inner) => {
+      await inner.execute(
+        sql`CREATE FUNCTION verify_2b_migrate() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN INSERT INTO drizzle.__drizzle_migrations (hash, created_at) SELECT 'verify-2b-during', max(created_at) + 1 FROM drizzle.__drizzle_migrations; RETURN OLD; END $$`,
+      );
+      await inner.execute(
+        sql`CREATE TRIGGER verify_2b_migrate AFTER DELETE ON households FOR EACH ROW EXECUTE FUNCTION verify_2b_migrate()`,
+      );
+      await assert.rejects(
+        run(
+          { ...target, [EXPECT_ERASED_ROWS]: String(total) },
+          true,
+          undefined,
+          inner as unknown as Database,
+        ),
+        /a migration was applied during the erasure: rolled back, nothing erased/,
+        'PRIV-3 2b: --apply refuses when a migration commits during the erasure',
+      );
+      const [still] = rowsOf<{ n: number }>(
+        await inner.execute(
+          sql`SELECT count(*)::int AS n FROM ${schema.households} WHERE public_id = ${hPublicId}`,
+        ),
+      );
+      assert.equal(still?.n, 1, 'PRIV-3 2b: …and the household is still there (migration)');
+    }, tx);
 
     // A database error inside the erasure reaches the operator as a SQLSTATE and a constraint name
     // only: a trigger raises with a member's Clerk id in its message as the memberships go.

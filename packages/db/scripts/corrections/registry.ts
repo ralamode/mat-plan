@@ -1300,10 +1300,10 @@ type HouseholdErasure = {
 
 /**
  * The dry run's transaction: one snapshot, so its counts and its total agree, and read only, so it
- * cannot write. Exported so `db:verify` can hold the skeleton to it: PGlite ignores the config on a
- * savepoint, so the proof checks what is passed, not what PGlite does with it.
+ * cannot write. PGlite ignores the config on a savepoint, so `db:verify` checks what is passed (R0's
+ * proxy, against the literal), not what PGlite does with it.
  */
-export const DRY_RUN_TRANSACTION = {
+const DRY_RUN_TRANSACTION = {
   isolationLevel: 'repeatable read',
   accessMode: 'read only',
 } as const;
@@ -1348,15 +1348,16 @@ async function runHouseholdErasure(
         if (!scope) return [note(entry.notFound), others, ...migrationNotes];
         const refused = await entry.refusal?.(txDb, scope);
         if (refused) throw new CorrectionRefusal(refused);
-        // A checkout behind the database fails its count on a table it does not know; with a
-        // mismatch on record, that failure is the migration note, not a bare SQLSTATE.
+        // A checkout ahead of the database fails its count on a table the database does not have
+        // yet; with a mismatch on record, that failure is the migration note, not a bare SQLSTATE.
         const report = await eraseHousehold(tx as unknown as Executor, asOwnerScope(scope), {
           apply: false,
         }).catch((err: unknown) => {
-          if (migration && !(err instanceof CorrectionRefusal)) {
-            throw new CorrectionRefusal(`migration check: ${migration}; nothing erased`);
-          }
-          throw err;
+          if (!migration) throw err;
+          // Redacted like every other failure: the SQLSTATE and constraint, nothing bound.
+          throw new CorrectionRefusal(
+            `migration check: ${migration}; ${redactedFailure(entry.name, err).message}`,
+          );
         });
         return [
           ...erasureLines(report, 'would erase'),

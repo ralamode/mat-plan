@@ -445,7 +445,7 @@ dry run): <code> <constraint>`, one constant (`FAILED_AT`, `redact.ts`).
   - The entry prints R2b-8's one pointer line in both modes (`HOUSEHOLD_RUNBOOK_POINTER`), unit-tested against `runbooks.md`.
   - The migration check is read again after the core, once the deletes hold their locks. A migration that committed in between refuses.
   - The remedy text branches three ways: database ahead, checkout ahead, or the same last migration with a different count.
-  - A dry run whose core fails on a table its checkout does not know reports the migration note, not a bare SQLSTATE.
+  - A dry run whose core fails on a table the database does not have yet (a checkout ahead of it) reports the migration note, not a bare SQLSTATE.
   - Proofs added:
     - the dry run's transaction config, through R0's proxy;
     - the skeleton's timeouts before its first read, pinned from the source;
@@ -453,7 +453,7 @@ dry run): <code> <constraint>`, one constant (`FAILED_AT`, `redact.ts`).
     - the seed refusal under `--apply`;
     - the catalog compare on both join tables;
     - the preview's and the NOT FOUND lines in the leak check.
-  - Mutations `800`–`803` were granted by the board (erasure-3) and back the four new proofs.
+  - Mutations `800`–`803` were granted by the board, 2026-12-04 and back the four new proofs.
   - `542` and `544` were regenerated with `336`–`339` and `540`.
 - **Pushed back, or carried to 2b-ii:**
   - **"Nothing committed" vs "failed at `COMMIT`" told apart in code** (db-safety P2). R2b-3 chose the hedged text, and 2b-ii's step 4b reconciles an unknown outcome either way.
@@ -1158,16 +1158,10 @@ kept from the first draft.
       renaming it unless they are ok with changing the data and tell them who it affects. In the end, I
       would not want this to hurt eventual reporting"_. So: say who is affected, offer archive or rename
       first, remove only on explicit acceptance, and never delete or orphan another athlete's log rows.
-12. **A removed member's sign-in account is never deleted by a household's erasure** _(2026-12-04)_.
-    The question was whether an account marked `here: hidden` (someone removed from the household
-    before it is erased) is ever deleted by this procedure (R2b-6). It is not: it belongs to someone
-    who is not part of the family's request, the ledger records it as "kept: not part of the
-    request", and only that person's own request deletes it. This settles round 3's X5, which the log
-    left open to the maintainer.
-    PR 3b's correction and any in-app removal are held to it. **"Orphan", confirmed** _(2026-11-18)_: clearing a log's link back to a removed
-    program is not orphaning, since the log keeps its frozen names and set numbers. A program someone trained on
-    can be removed once the requester, told who it affects, accepts. The one exception to "the log keeps its frozen names" is Q12.
-13. **Q12. A typed item's frozen name may be replaced on the household's own logs, after consent**
+      PR 3b's correction and any in-app removal are held to it. **"Orphan", confirmed** _(2026-11-18)_: clearing a log's link back to a removed
+      program is not orphaning, since the log keeps its frozen names and set numbers. A program someone trained on
+      can be removed once the requester, told who it affects, accepts. The one exception to "the log keeps its frozen names" is Q12.
+12. **Q12. A typed item's frozen name may be replaced on the household's own logs, after consent**
     _(2026-11-18)_: the owner is told whose logs change and accepts; only the typed text changes, and the
     logs, sets and numbers stay. Every log of the item changes, whatever its spelling. An adult athlete
     affected is told (Q9), with no copy and no wait: nothing of theirs is deleted, and a copy would carry
@@ -1180,7 +1174,12 @@ Lane E's #505 goes first on `runbooks.md`. **Still open, lane A's:** the `verify
 asks for (D2: `ERASE_ATHLETE` derived in place, the fixture pin, three exports). If lane A declines the
 derivation while its own PRs are open, the interim is two lists tied by a deep-equal in `verifyErasure`,
 with its own mutation and a tech-debt entry to collapse them. **Open until PR 3, with lane A:** whether
-step 5's sibling proof calls the core (2R5); it stays in `verify/schema.ts` either way.
+step 5's sibling proof calls the core (2R5); it stays in `verify/schema.ts` either way. 13. **A removed member's sign-in account is never deleted by a household's erasure** _(2026-12-04)_.
+The question was whether an account marked `here: hidden` (someone removed from the household
+before it is erased) is ever deleted by this procedure (R2b-6). It is not: it belongs to someone
+who is not part of the family's request, the ledger records it as "kept: not part of the
+request", and only that person's own request deletes it. This settles round 3's X5, which the log
+left open to the maintainer.
 
 ## Review-response log (adversarial panel)
 
