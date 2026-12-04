@@ -7,6 +7,7 @@ import {
   type ProgramActions,
   type ProgramView,
   type Weekday,
+  WEEKDAYS,
 } from '@mat-plan/shared';
 import { useRouter } from 'next/navigation';
 import { useId, useRef, useState } from 'react';
@@ -166,6 +167,9 @@ export function PutOn({
         programPublicId: program.programPublicId,
         profilePublicIds: ticked.map((c) => c.profilePublicId),
         from,
+        // Every weekday: G1's dialog offers no choice of days, and the action takes only all
+        // seven until chunk 2w (`assignDraftSchema`).
+        weekdays: [...WEEKDAYS],
       });
     } catch {
       // A dropped connection is a retry, as the week editor's saves.

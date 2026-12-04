@@ -74,7 +74,14 @@ describe('an id has one spelling after the parse (C25)', () => {
     // The table is the registry's, and the registry lists the subpath; a table built from the
     // barrel's exports would silently skip what moved off it. Every subpath schema is held, except
     // the named ones that take no id (PR 3), each checked to take none.
-    const TAKES_NO_ID = new Set(['householdNameSchema', 'setupResultSchema', 'starterSlugSchema']);
+    const TAKES_NO_ID = new Set([
+      'householdNameSchema',
+      'setupResultSchema',
+      'starterSlugSchema',
+      // PR 5's receipts: days and weekdays only.
+      'moveWorkoutResultSchema',
+      'changeDaysResultSchema',
+    ]);
     const takesAnId = (schema: z.ZodType) => inputHas(schema, isUuidNode);
     const subpath = Object.entries(writes as Record<string, unknown>).filter(
       (entry): entry is [string, z.ZodType] => entry[1] instanceof z.ZodType,
@@ -84,6 +91,7 @@ describe('an id has one spelling after the parse (C25)', () => {
     // The detector's controls: it sees the id in a write that takes one, and none in a result.
     expect(takesAnId(writes.setupHouseholdSchema)).toBe(true);
     expect(takesAnId(writes.copyStarterSchema)).toBe(true);
+    expect(takesAnId(writes.moveWorkoutSchema)).toBe(true);
     expect(takesAnId(writes.setupResultSchema)).toBe(false);
     const names = READS_AN_ID.map(([name]) => name);
     for (const [name, schema] of subpath) {
@@ -173,8 +181,12 @@ describe('an id written in two cases is one id (C25)', () => {
     expect(orders([lower(A_PROGRAM), upper(A_PROGRAM)])).toBe(false);
 
     const assigns = (profilePublicIds: string[]) =>
-      assignDraftSchema.safeParse({ programPublicId: A_PROGRAM, profilePublicIds, from: A_DAY })
-        .success;
+      assignDraftSchema.safeParse({
+        programPublicId: A_PROGRAM,
+        profilePublicIds,
+        from: A_DAY,
+        weekdays: [...WEEKDAYS],
+      }).success;
     expect(assigns([lower(A_PROFILE), upper(fixtureIds.athlete('a2'))])).toBe(true);
     expect(assigns([lower(A_PROFILE), upper(A_PROFILE)])).toBe(false);
   });

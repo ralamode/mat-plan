@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { addDays, PROGRAM_REFUSAL, type ProgramActions, type ProgramView } from '@mat-plan/shared';
+import {
+  addDays,
+  PROGRAM_REFUSAL,
+  type ProgramActions,
+  type ProgramView,
+  WEEKDAYS,
+} from '@mat-plan/shared';
 import { familyProgram, familyProgramAfterTakeOff } from '@mat-plan/shared/program/fixtures';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
@@ -118,7 +124,7 @@ describe('Put someone on (FAM-1 10b)', () => {
     expect(vi.mocked(all.putOn!).mock.calls[0]![0].profilePublicIds).toEqual([off.profilePublicId]);
   });
 
-  it('Start sends who and from; the bar says it once focus is back', async () => {
+  it('Start sends who, from and every weekday; the bar says it once focus is back', async () => {
     const all = page();
     openDialog();
     fireEvent.click(box(adult.name));
@@ -129,6 +135,8 @@ describe('Put someone on (FAM-1 10b)', () => {
       programPublicId: familyProgram.programPublicId,
       profilePublicIds: [adult.profilePublicId],
       from: addDays(familyProgram.today, 1),
+      // G1 offers no choice of days: all seven, as the action takes until chunk 2w.
+      weekdays: [...WEEKDAYS],
     });
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(

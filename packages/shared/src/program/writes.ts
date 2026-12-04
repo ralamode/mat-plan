@@ -5,8 +5,8 @@ import { hiddenAtSchema } from '../hide';
 import { HOUSEHOLD_NAME_MAX, SETUP_PUBLIC_REFUSALS } from '../setup-shapes';
 import { programRefusalSchema } from './actions';
 import { dayExtraSchema, rowRefusalSchema, rowUntickSchema, SETS_WITH_AMOUNT } from './day-shapes';
-import { STARTER_SLUGS } from './program-shapes';
-import { lowerCaseUuidSchema, setNumberSchema, shortTextSchema } from './pieces';
+import { athleteWeekdaysSchema, STARTER_SLUGS, weekdayListSchema } from './program-shapes';
+import { lowerCaseUuidSchema, moveReasonSchema, setNumberSchema, shortTextSchema } from './pieces';
 
 /**
  * **Beta 1's write inputs and results** (spec K9, K11; chunk 0 plan, PR 2): the extras' three writes
@@ -16,7 +16,7 @@ import { lowerCaseUuidSchema, setNumberSchema, shortTextSchema } from './pieces'
  * barrel they cost every program and day route 480–612 B of client JavaScript (the difference
  * between #876's two heads, CI runs 46667906236 and 46676049891), because a zod schema is built
  * at module scope and is not tree-shaken. Their types are in the barrel as `export type`, which costs nothing (`./index.ts`).
- * Setup's (PR 3, below) and the move's and Change days' (PR 5) are exported from here too.
+ * Setup's (PR 3) and the move's and Change days' (PR 5, at the end) are exported from here too.
  *
  * What a day LISTS (`dayExtraSchema`, `DayPlan.extras`) is a read, and stays in `./day-shapes`.
  */
@@ -163,3 +163,85 @@ export const setupResultSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(false), reason: z.enum(SETUP_PUBLIC_REFUSALS) }),
 ]);
 export type SetupResult = z.infer<typeof setupResultSchema>;
+
+/**
+ * **Move one occurrence of a workout to another day** (Beta 1 spec K6, K14; chunk 0 plan, PR 5,
+ * P23). `clientId` is the move's `change_id`: a retry answers the first answer.
+ *
+ * **The occurrence is named by K14's key:** the athlete, the workout and `firstDueDay`, the day it
+ * was first due. The workout names its program (a workout belongs to one). A workout on a day with
+ * no `moved` is on its first due day, so `firstDueDay` is that day (`DayWorkout.moved`). **A move
+ * home is `toDay === firstDueDay`**, and is the only move that may land on a past day (inside
+ * `MISSED_MOVE_WINDOW_DAYS`). `reason` is optional and never free text.
+ *
+ * How it is refused, and in what order, is `PROGRAM_REFUSALS`' docblock (`./actions`); whether it
+ * is allowed is chunk 0 PR 8's `decideMove`. **No `movedBy`:** who moved it comes from the session.
+ */
+export const moveWorkoutSchema = z.object({
+  clientId: lowerCaseUuidSchema,
+  profilePublicId: lowerCaseUuidSchema,
+  workoutPublicId: lowerCaseUuidSchema,
+  firstDueDay: isoDaySchema,
+  toDay: isoDaySchema,
+  reason: moveReasonSchema.optional(),
+});
+export type MoveWorkout = z.infer<typeof moveWorkoutSchema>;
+
+/**
+ * What `moveWorkout` answers: **a durable receipt**, the day the occurrence left and the day it is
+ * on now (chunk 0 plan P24). Both are on the stored move, so a replay answers the same receipt
+ * whatever has changed since. A move to the day the occurrence is already on writes nothing, and
+ * answers `fromDay` equal to `toDay`. **A move home's replay** takes `fromDay` from its cleared
+ * chain's one row that was active when it was cleared (no `superseded_at`).
+ *
+ * **No `canMoveBack`, reason or id:** Move back is decided from the re-read (`DayWorkout.moved`).
+ * The toast's plain Move back sends a move to this `fromDay`; when `fromDay` is the first due day (a
+ * move home), it offers one only from the re-read's `canMoveBack`.
+ */
+export const moveWorkoutResultSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), fromDay: isoDaySchema, toDay: isoDaySchema }),
+  z.object({ ok: z.literal(false), reason: programRefusalSchema }),
+]);
+export type MoveWorkoutResult = z.infer<typeof moveWorkoutResultSchema>;
+
+/**
+ * **Change the weekdays one athlete trains a program on** (Beta 1 spec K7; chunk 0 plan P25). The
+ * weekdays are the whole new set, one to seven. **No effective day is sent:** the change applies
+ * from today, or from tomorrow when this program is logged today (the spec's rule, § The way back).
+ * `clientId` is one attempt, recorded on the weekday rows it stamps, so a retry answers the first
+ * answer.
+ */
+export const changeDaysSchema = z.object({
+  clientId: lowerCaseUuidSchema,
+  profilePublicId: lowerCaseUuidSchema,
+  programPublicId: lowerCaseUuidSchema,
+  weekdays: athleteWeekdaysSchema,
+});
+export type ChangeDays = z.infer<typeof changeDaysSchema>;
+
+/**
+ * What `changeDays` answers: the weekdays it **added** and **dropped**, each Monday first and either
+ * possibly empty, never one in both, and **`from`**, the day the change applies from (the later of
+ * its effective day and the athlete's start, as `ProgramView`'s `days.from`). Sending the set in
+ * effect answers both lists empty and writes nothing.
+ *
+ * **All or nothing** (chunk 0 plan P24): when an added weekday would make a workout regularly due
+ * on a day a move already lands it on, the whole change is refused `already_on_day`, and nothing is
+ * written. What a replay
+ * answers once its rows have been soft-deleted or purged is a stated bound in the spec, beside
+ * RG22 (chunk 0 plan § PR 11, item 4).
+ */
+export const changeDaysResultSchema = z.discriminatedUnion('ok', [
+  z
+    .object({
+      ok: z.literal(true),
+      added: weekdayListSchema,
+      dropped: weekdayListSchema,
+      from: isoDaySchema,
+    })
+    .refine((result) => result.added.every((day) => !result.dropped.includes(day)), {
+      message: 'a weekday is added or dropped, never both',
+    }),
+  z.object({ ok: z.literal(false), reason: programRefusalSchema }),
+]);
+export type ChangeDaysResult = z.infer<typeof changeDaysResultSchema>;

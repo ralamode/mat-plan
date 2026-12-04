@@ -333,6 +333,12 @@ flowchart TD
   C -->|started before today| END
 ```
 
+23. **Put on parses a required `weekdays` (one to seven) and still writes all seven weekday
+    rows** (Beta 1 chunk 0 plan P27): a draft without it, or with none, is `invalid`; the action is
+    what refuses fewer than seven, until chunk 2w's dated Put on. Every draft in `verify/program.ts`
+    goes through one file-scoped `draft()` that adds all seven, so each refusal row still tests its
+    own defect, and the seed's put-on sends all seven too.
+
 ## Changing it
 
 Since CAT-3 F1-i a fixtures database, and `db:verify`'s shared one, holds the test library and no old

@@ -74,6 +74,40 @@ describe('Household setup: owed by the setup writer (chunk 2w)', () => {
   it.todo('2w: every SETUP_REFUSALS word reaches the client as publicSetupRefusal’s, never itself');
 });
 
+// Chunk 0 PR 5 (the move and Change days shapes, chunk 0 plan § Refresh · PR 5): what a schema cannot
+// hold, owed by PR 8 (`decideMove` and the fakes) and chunk 2w (the writers and the resolver).
+describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w', () => {
+  it.todo('2w: the dated Put on deletes putOnAction’s all-seven guard, and its test (plan P27)');
+  it.todo(
+    '2w: a Change days replay looks up both stamps on soft-deleted weekday rows too, so a replay of an add dropped the same day never re-adds it (bound (a))',
+  );
+  it.todo(
+    'PR 8: decideMove answers a firstDueDay past today + MOVE_AHEAD_DAYS `invalid`, and a firstDueDay with no occurrence of W `not_found`, in P23’s order',
+  );
+  it.todo(
+    'PR 8: a move home to a day W is no longer regularly due on, with an active move row, answers `not_scheduled`, never `not_found` (RG45, P23)',
+  );
+  it.todo(
+    'PR 8: a move home’s replay after a week edit removed home answers its success (RG43); an older move’s replay answers `moved_home` (RG40)',
+  );
+  it.todo(
+    'PR 8: a move home’s replay rebuilds fromDay from its cleared chain’s row with no superseded_at (P24)',
+  );
+  it.todo(
+    'PR 8: W regularly due on D and a moved occurrence landing on D lists W once, as the moved occurrence (P28)',
+  );
+  it.todo('PR 8: the fake keeps Put on’s weekdays and returns them as ProgramView’s `days`');
+  it.todo(
+    '2w: the resolver fills `moved`, `movedAway`, both `canMoveBack`s and `days`, live workouts of live programs only',
+  );
+  it.todo(
+    'lane L: the toast offers a move home’s Move back only from the re-read’s canMoveBack, a plain one from the receipt’s fromDay (P28)',
+  );
+  it.todo(
+    'second transport: the tolerant read decides every enum on a day’s read together (the move reason with the rest), not one at a time (R6)',
+  );
+});
+
 // Chunk 0's own later PRs (the plan's PR numbers), deferred from PR 1's review.
 describe('The day shape and the tolerant read: owed by the contract owner', () => {
   it.todo('valueOriginsSchema refuses a slot repeated in `quantities`, as the writers refuse one');

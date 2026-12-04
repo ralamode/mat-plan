@@ -19,6 +19,8 @@ import {
   type RowResult,
   type RowWrite,
   type Weekday,
+  WEEKDAYS,
+  type AssignDraft,
 } from '@mat-plan/shared';
 import {
   adultProgramWithCopy,
@@ -962,6 +964,15 @@ describe('the fake DayActions: the switch and the program order', () => {
 
 // ── The program builder ─────────────────────────────────────────────────────────────────────────
 
+/**
+ * A Put on draft on every weekday, as the dialog sends one until chunk 2w (`assignDraftSchema`). The
+ * fake takes any valid set; the tests here are not about the days.
+ */
+const onEveryDay = (draft: Omit<AssignDraft, 'weekdays'>): AssignDraft => ({
+  ...draft,
+  weekdays: [...WEEKDAYS],
+});
+
 function builder(seed: Partial<FakeProgramState> = {}) {
   const start: FakeProgramState = {
     programs: [...programsList],
@@ -1565,10 +1576,23 @@ describe('the fake ProgramActions: items and athletes', () => {
       await actions.takeOff({ programPublicId, profilePublicId });
       expect(view().candidates.find((c) => c.profilePublicId === profilePublicId)?.on).toBe(true);
       expect(
-        await actions.putOn({ programPublicId, profilePublicIds: [profilePublicId], from }),
+        await actions.putOn(
+          onEveryDay({ programPublicId, profilePublicIds: [profilePublicId], from }),
+        ),
       ).toEqual({ ok: true });
       expect(view()).toEqual(familyProgram);
     }
+  });
+
+  it('the fake takes Put on with any valid weekdays: all seven is the action’s rule, not the fake’s (P27)', async () => {
+    // The control for `putOnAction`'s guard: the schema is the final contract, so lane P can build
+    // Put on with days against this fake. It does not keep the days yet (PR 8's fake does).
+    const { actions } = builder();
+    const { programPublicId } = familyProgram;
+    const off = familyProgram.candidates.find((c) => !c.on)!;
+    const draft = { programPublicId, profilePublicIds: [off.profilePublicId], from: FIXTURE_TODAY };
+    expect(await actions.putOn({ ...draft, weekdays: [1, 2, 3, 4, 5, 6] })).toEqual({ ok: true });
+    expect(await actions.putOn({ ...draft, weekdays: [] })).toEqual(refusal('invalid'));
   });
 
   it('a Put on from today is undone by Take off the same day: the start is removed', async () => {
@@ -1576,11 +1600,13 @@ describe('the fake ProgramActions: items and athletes', () => {
     const { programPublicId } = familyProgram;
     const off = familyProgram.candidates.find((c) => !c.on)!;
     expect(
-      await actions.putOn({
-        programPublicId,
-        profilePublicIds: [off.profilePublicId],
-        from: FIXTURE_TODAY,
-      }),
+      await actions.putOn(
+        onEveryDay({
+          programPublicId,
+          profilePublicIds: [off.profilePublicId],
+          from: FIXTURE_TODAY,
+        }),
+      ),
     ).toEqual({ ok: true });
     expect(view().athletes.find((a) => a.profilePublicId === off.profilePublicId)).toMatchObject({
       since: FIXTURE_TODAY,
@@ -1608,7 +1634,9 @@ describe('the fake ProgramActions: items and athletes', () => {
     expect(await takeOff()).toEqual(refusal('not_found'));
 
     for (const from of [FIXTURE_TODAY, addDays(FIXTURE_TODAY, 1)]) {
-      await actions.putOn({ programPublicId, profilePublicIds: [off.profilePublicId], from });
+      await actions.putOn(
+        onEveryDay({ programPublicId, profilePublicIds: [off.profilePublicId], from }),
+      );
       expect(await takeOff()).toEqual({ ok: true, lastDay: null });
       const after = view();
       // The double tap, and a third: the start is gone, and the answer is the first one's.
@@ -1629,15 +1657,17 @@ describe('the fake ProgramActions: items and athletes', () => {
     const other = before.candidates.find((c) => !c.on)!;
     const from = addDays(FIXTURE_TODAY, 1);
     const { programPublicId } = before;
-    expect(await actions.putOn({ programPublicId, profilePublicIds: [archived], from })).toEqual(
-      refusal('not_found'),
-    );
     expect(
-      await actions.putOn({
-        programPublicId,
-        profilePublicIds: [other.profilePublicId, archived],
-        from,
-      }),
+      await actions.putOn(onEveryDay({ programPublicId, profilePublicIds: [archived], from })),
+    ).toEqual(refusal('not_found'));
+    expect(
+      await actions.putOn(
+        onEveryDay({
+          programPublicId,
+          profilePublicIds: [other.profilePublicId, archived],
+          from,
+        }),
+      ),
     ).toEqual(refusal('not_found'));
     expect(view()).toBe(before);
     // Take off answers the same for them: they are not on the page, though their assignment exists.
@@ -1647,8 +1677,11 @@ describe('the fake ProgramActions: items and athletes', () => {
     expect(view()).toBe(before);
     // Without the archived athlete the same draft is taken.
     expect(
-      (await actions.putOn({ programPublicId, profilePublicIds: [other.profilePublicId], from }))
-        .ok,
+      (
+        await actions.putOn(
+          onEveryDay({ programPublicId, profilePublicIds: [other.profilePublicId], from }),
+        )
+      ).ok,
     ).toBe(true);
   });
 
@@ -1659,26 +1692,32 @@ describe('the fake ProgramActions: items and athletes', () => {
     const on = familyProgram.candidates.find((c) => c.on)!;
     const tomorrow = addDays(FIXTURE_TODAY, 1);
 
-    expect(await actions.putOn({ programPublicId, profilePublicIds: [], from: tomorrow })).toEqual(
-      refusal('invalid'),
-    );
     expect(
-      await actions.putOn({
-        programPublicId,
-        profilePublicIds: [off.profilePublicId],
-        from: addDays(FIXTURE_TODAY, 2),
-      }),
+      await actions.putOn(onEveryDay({ programPublicId, profilePublicIds: [], from: tomorrow })),
     ).toEqual(refusal('invalid'));
     expect(
-      await actions.putOn({ programPublicId, profilePublicIds: [newId()], from: tomorrow }),
+      await actions.putOn(
+        onEveryDay({
+          programPublicId,
+          profilePublicIds: [off.profilePublicId],
+          from: addDays(FIXTURE_TODAY, 2),
+        }),
+      ),
+    ).toEqual(refusal('invalid'));
+    expect(
+      await actions.putOn(
+        onEveryDay({ programPublicId, profilePublicIds: [newId()], from: tomorrow }),
+      ),
     ).toEqual(refusal('not_found'));
 
     expect(
-      await actions.putOn({
-        programPublicId,
-        profilePublicIds: [off.profilePublicId, on.profilePublicId],
-        from: tomorrow,
-      }),
+      await actions.putOn(
+        onEveryDay({
+          programPublicId,
+          profilePublicIds: [off.profilePublicId, on.profilePublicId],
+          from: tomorrow,
+        }),
+      ),
     ).toEqual({ ok: true });
     expect(view().athletes).toEqual([
       ...familyProgram.athletes,
@@ -2120,11 +2159,13 @@ describe('the fakes: rules found in review', () => {
     const two = adultProgramWithCopy.candidates.find((c) => c.name === 'Athlete Two')!;
     expect(two.on).toBe(false);
     expect(
-      await actions.putOn({
-        programPublicId,
-        profilePublicIds: [two.profilePublicId],
-        from: FIXTURE_TODAY,
-      }),
+      await actions.putOn(
+        onEveryDay({
+          programPublicId,
+          profilePublicIds: [two.profilePublicId],
+          from: FIXTURE_TODAY,
+        }),
+      ),
     ).toEqual({ ok: true });
     const household = adultProgramWithCopy.candidates.map((c) => c.name);
     const inOrder = (names: string[]) => household.filter((name) => names.includes(name));

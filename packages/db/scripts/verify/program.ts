@@ -187,6 +187,14 @@ export async function verifyProgram(ctx: VerifyContext): Promise<void> {
 }
 
 /** A program block, by public id, as the proofs compare it. */
+/**
+ * **A Put on draft on every weekday**, as every writer caller sends one until chunk 2w's dated Put on
+ * (`assignDraftSchema`; chunk 0 plan P27). Every draft in this file goes through it, so a row that
+ * proves a refusal still tests its own defect, not the missing `weekdays`; the two rows that test
+ * `weekdays` itself are the only ones built without it.
+ */
+const draft = <T extends object>(input: T) => ({ ...input, weekdays: [...WEEKDAYS] });
+
 async function blockRow(tx: VerifyTx, publicId: string) {
   const [row] = await tx
     .select({
@@ -3015,7 +3023,10 @@ async function verifyPutOn({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
 
     // ── A first put on: one row each, from the day given, first in their order, all seven days ──
     assert.deepEqual(
-      await tryIt(A_SCOPE, { programPublicId: P, profilePublicIds: [x, y], from: PUT_ON_TODAY }),
+      await tryIt(
+        A_SCOPE,
+        draft({ programPublicId: P, profilePublicIds: [x, y], from: PUT_ON_TODAY }),
+      ),
       { ok: true },
       'FAM-1 6c-i: put on answers ok',
     );
@@ -3049,7 +3060,7 @@ async function verifyPutOn({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
 
     // ── A replay is one effect ──
     assert.deepEqual(
-      await tryIt(A_SCOPE, { programPublicId: P, profilePublicIds: [y, x], from: tomorrow }),
+      await tryIt(A_SCOPE, draft({ programPublicId: P, profilePublicIds: [y, x], from: tomorrow })),
       { ok: true },
       'FAM-1 6c-i: putting someone on a program they are on answers ok',
     );
@@ -3061,7 +3072,7 @@ async function verifyPutOn({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
 
     // ── A second program goes last, and may start tomorrow ──
     assert.deepEqual(
-      await tryIt(A_SCOPE, { programPublicId: Q, profilePublicIds: [x], from: tomorrow }),
+      await tryIt(A_SCOPE, draft({ programPublicId: Q, profilePublicIds: [x], from: tomorrow })),
       { ok: true },
       'FAM-1 6c-i: put on from tomorrow answers ok',
     );
@@ -3079,7 +3090,10 @@ async function verifyPutOn({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
       'FAM-1 6c-i: …from tomorrow',
     );
     assert.deepEqual(
-      await tryIt(A_SCOPE, { programPublicId: Q, profilePublicIds: [x], from: PUT_ON_TODAY }),
+      await tryIt(
+        A_SCOPE,
+        draft({ programPublicId: Q, profilePublicIds: [x], from: PUT_ON_TODAY }),
+      ),
       { ok: true },
       'FAM-1 6c-i: a start still to come counts as on',
     );
@@ -3095,91 +3109,103 @@ async function verifyPutOn({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
       [
         'a start yesterday',
         A_SCOPE,
-        { programPublicId: R, profilePublicIds: [x], from: yesterday },
+        draft({ programPublicId: R, profilePublicIds: [x], from: yesterday }),
         PROGRAM_REFUSAL.invalid,
       ],
       [
         'a start two days ahead',
         A_SCOPE,
-        { programPublicId: R, profilePublicIds: [x], from: addDays(PUT_ON_TODAY, 2) },
+        draft({ programPublicId: R, profilePublicIds: [x], from: addDays(PUT_ON_TODAY, 2) }),
+        PROGRAM_REFUSAL.invalid,
+      ],
+      [
+        'no weekdays',
+        A_SCOPE,
+        { programPublicId: R, profilePublicIds: [x], from: PUT_ON_TODAY },
+        PROGRAM_REFUSAL.invalid,
+      ],
+      [
+        'an empty weekday list',
+        A_SCOPE,
+        { programPublicId: R, profilePublicIds: [x], from: PUT_ON_TODAY, weekdays: [] },
         PROGRAM_REFUSAL.invalid,
       ],
       [
         'no athlete',
         A_SCOPE,
-        { programPublicId: R, profilePublicIds: [], from: PUT_ON_TODAY },
+        draft({ programPublicId: R, profilePublicIds: [], from: PUT_ON_TODAY }),
         PROGRAM_REFUSAL.invalid,
       ],
       [
         'an athlete named twice',
         A_SCOPE,
-        { programPublicId: R, profilePublicIds: [x, x], from: PUT_ON_TODAY },
+        draft({ programPublicId: R, profilePublicIds: [x, x], from: PUT_ON_TODAY }),
         PROGRAM_REFUSAL.invalid,
       ],
       [
         'a program id that is not a uuid',
         A_SCOPE,
-        { programPublicId: 'p1', profilePublicIds: [x], from: PUT_ON_TODAY },
+        draft({ programPublicId: 'p1', profilePublicIds: [x], from: PUT_ON_TODAY }),
         PROGRAM_REFUSAL.invalid,
       ],
       [
         'another household’s program',
         A_SCOPE,
-        { programPublicId: theirs, profilePublicIds: [x], from: PUT_ON_TODAY },
+        draft({ programPublicId: theirs, profilePublicIds: [x], from: PUT_ON_TODAY }),
         PROGRAM_REFUSAL.not_found,
       ],
       [
         'a legacy block',
         A_SCOPE,
-        { programPublicId: legacy, profilePublicIds: [x], from: PUT_ON_TODAY },
+        draft({ programPublicId: legacy, profilePublicIds: [x], from: PUT_ON_TODAY }),
         PROGRAM_REFUSAL.not_found,
       ],
       [
         'a removed program',
         A_SCOPE,
-        { programPublicId: gone, profilePublicIds: [x], from: PUT_ON_TODAY },
+        draft({ programPublicId: gone, profilePublicIds: [x], from: PUT_ON_TODAY }),
         PROGRAM_REFUSAL.not_found,
       ],
       [
         'an unknown program',
         A_SCOPE,
-        { programPublicId: newId(), profilePublicIds: [x], from: PUT_ON_TODAY },
+        draft({ programPublicId: newId(), profilePublicIds: [x], from: PUT_ON_TODAY }),
         PROGRAM_REFUSAL.not_found,
       ],
       [
         'another household’s athlete beside one of ours',
         A_SCOPE,
-        { programPublicId: R, profilePublicIds: [x, b], from: PUT_ON_TODAY },
+        draft({ programPublicId: R, profilePublicIds: [x, b], from: PUT_ON_TODAY }),
         PROGRAM_REFUSAL.not_found,
       ],
       [
         'an archived athlete',
         A_SCOPE,
-        { programPublicId: R, profilePublicIds: [archived], from: PUT_ON_TODAY },
+        draft({ programPublicId: R, profilePublicIds: [archived], from: PUT_ON_TODAY }),
         PROGRAM_REFUSAL.not_found,
       ],
       [
         'a removed athlete',
         A_SCOPE,
-        { programPublicId: R, profilePublicIds: [removed], from: PUT_ON_TODAY },
+        draft({ programPublicId: R, profilePublicIds: [removed], from: PUT_ON_TODAY }),
         PROGRAM_REFUSAL.not_found,
       ],
       [
         'an unknown athlete',
         A_SCOPE,
-        { programPublicId: R, profilePublicIds: [newId()], from: PUT_ON_TODAY },
+        draft({ programPublicId: R, profilePublicIds: [newId()], from: PUT_ON_TODAY }),
         PROGRAM_REFUSAL.not_found,
       ],
       [
         'household B putting A’s athlete on its program',
         B_SCOPE,
-        { programPublicId: theirs, profilePublicIds: [x], from: PUT_ON_TODAY },
+        draft({ programPublicId: theirs, profilePublicIds: [x], from: PUT_ON_TODAY }),
         PROGRAM_REFUSAL.not_found,
       ],
       [
         'household B putting its athlete on A’s program',
         B_SCOPE,
-        { programPublicId: R, profilePublicIds: [b], from: PUT_ON_TODAY },
+        draft({ programPublicId: R, profilePublicIds: [b], from: PUT_ON_TODAY }),
         PROGRAM_REFUSAL.not_found,
       ],
     ];
@@ -3200,11 +3226,14 @@ async function verifyPutOn({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
     const z = await mustAddAthlete(tx, A_SCOPE, 'Put-on Athlete Z');
     for (const program of [P, Q]) {
       assert.deepEqual(
-        await tryIt(A_SCOPE, {
-          programPublicId: program,
-          profilePublicIds: [z],
-          from: PUT_ON_TODAY,
-        }),
+        await tryIt(
+          A_SCOPE,
+          draft({
+            programPublicId: program,
+            profilePublicIds: [z],
+            from: PUT_ON_TODAY,
+          }),
+        ),
         { ok: true },
         'FAM-1 6c-i: z goes on P, then Q',
       );
@@ -3222,7 +3251,10 @@ async function verifyPutOn({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
       'FAM-1 6c-i: z is taken off P today (the real writer, 6d-i)',
     );
     assert.deepEqual(
-      await tryIt(A_SCOPE, { programPublicId: P, profilePublicIds: [z], from: PUT_ON_TODAY }),
+      await tryIt(
+        A_SCOPE,
+        draft({ programPublicId: P, profilePublicIds: [z], from: PUT_ON_TODAY }),
+      ),
       { ok: true },
       'FAM-1 6c-i: taken off and straight back on answers ok',
     );
@@ -3246,7 +3278,10 @@ async function verifyPutOn({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
     const w = await mustAddAthlete(tx, A_SCOPE, 'Put-on Athlete W');
     const zBefore = await rowsOf(z);
     assert.deepEqual(
-      await tryIt(A_SCOPE, { programPublicId: Q, profilePublicIds: [z, w], from: PUT_ON_TODAY }),
+      await tryIt(
+        A_SCOPE,
+        draft({ programPublicId: Q, profilePublicIds: [z, w], from: PUT_ON_TODAY }),
+      ),
       { ok: true },
       'FAM-1 6c-i: put on one athlete already on and one new answers ok',
     );
@@ -3286,7 +3321,10 @@ async function verifyPutOn({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
       'FAM-1 15 PR 3: readProgramsByAthlete gives a program taken off today its last day, today',
     );
     assert.deepEqual(
-      await tryIt(A_SCOPE, { programPublicId: R, profilePublicIds: [x], from: PUT_ON_TODAY }),
+      await tryIt(
+        A_SCOPE,
+        draft({ programPublicId: R, profilePublicIds: [x], from: PUT_ON_TODAY }),
+      ),
       { ok: true },
       'FAM-1 6c-i: after a take off, put on another program answers ok',
     );
@@ -3299,7 +3337,7 @@ async function verifyPutOn({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
       'FAM-1 6c-i: …and the place the take off freed is closed up, the order kept',
     );
     assert.deepEqual(
-      await tryIt(A_SCOPE, { programPublicId: P, profilePublicIds: [x], from: tomorrow }),
+      await tryIt(A_SCOPE, draft({ programPublicId: P, profilePublicIds: [x], from: tomorrow })),
       { ok: true },
       'FAM-1 6c-i: putting them back on the program they came off today answers ok',
     );
@@ -3332,7 +3370,10 @@ async function verifyPutOn({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
       .where(eq(schema.programAssignments.id, yRow.id));
     const yBefore = (await rowsOf(y)).find((r) => r.id === yRow.id);
     assert.deepEqual(
-      await tryIt(A_SCOPE, { programPublicId: P, profilePublicIds: [y], from: PUT_ON_TODAY }),
+      await tryIt(
+        A_SCOPE,
+        draft({ programPublicId: P, profilePublicIds: [y], from: PUT_ON_TODAY }),
+      ),
       { ok: true },
       'FAM-1 6c-i: put on after a stretch that ended yesterday answers ok',
     );
@@ -3374,7 +3415,7 @@ async function verifyPutOn({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
       assert.deepEqual(
         await tryIt(
           A_SCOPE,
-          { programPublicId: program, profilePublicIds: [who], from: today },
+          draft({ programPublicId: program, profilePublicIds: [who], from: today }),
           today,
         ),
         { ok: true },
@@ -3567,7 +3608,7 @@ async function verifyPutOn({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
     // A today the writer cannot read is the caller's bug, not a refusal: it throws.
     const bad = await tryIt(
       A_SCOPE,
-      { programPublicId: R, profilePublicIds: [y], from: PUT_ON_TODAY },
+      draft({ programPublicId: R, profilePublicIds: [y], from: PUT_ON_TODAY }),
       'today',
     );
     assert.ok(
@@ -3960,7 +4001,12 @@ async function verifyReorderPrograms({ A_SCOPE, B_SCOPE }: VerifyContext): Promi
     const athlete = (name: string) => mustAddAthlete(tx, scope, `Reorder ${name}`);
     const on = async (who: string, prog: string, from = T, today = from) =>
       assert.deepEqual(
-        await putOn(exec, scope, { programPublicId: prog, profilePublicIds: [who], from }, today),
+        await putOn(
+          exec,
+          scope,
+          draft({ programPublicId: prog, profilePublicIds: [who], from }),
+          today,
+        ),
         { ok: true },
         'FAM-1 6d-ii: the proof puts an athlete on',
       );
@@ -4124,7 +4170,7 @@ async function verifyReorderPrograms({ A_SCOPE, B_SCOPE }: VerifyContext): Promi
     await putOn(
       exec,
       B_SCOPE,
-      { programPublicId: bProgram, profilePublicIds: [bAthlete], from: T },
+      draft({ programPublicId: bProgram, profilePublicIds: [bAthlete], from: T }),
       T,
     );
     const archived = await athlete('Archived');
@@ -4780,11 +4826,11 @@ async function seedViewWorld(tx: VerifyTx, world: World) {
         await putOn(
           exec,
           scope,
-          {
+          draft({
             programPublicId: ids.get(fixtureIds.program(stretch.prog))!,
             profilePublicIds: [ids.get(fixtureIds.athlete(athlete))!],
             from: stretch.from,
-          },
+          }),
           stretch.from,
         ),
         { ok: true },
@@ -4919,11 +4965,11 @@ async function verifyProgramReads({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<
       await putOn(
         exec,
         scope,
-        {
+        draft({
           programPublicId: ids.get(fixtureIds.program('p2'))!,
           profilePublicIds: [ids.get(fixtureIds.athlete('a3'))!],
           from: addDays(today, 1),
-        },
+        }),
         today,
       ),
       { ok: true },
@@ -5115,7 +5161,7 @@ async function verifyProgramReads({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<
       await putOn(
         exec,
         scope,
-        { programPublicId: p1Id, profilePublicIds: [lone], from: loneFrom },
+        draft({ programPublicId: p1Id, profilePublicIds: [lone], from: loneFrom }),
         today,
       ),
       { ok: true },
@@ -5201,7 +5247,7 @@ async function verifyTakeOff({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void>
         await putOn(
           exec,
           scope,
-          { programPublicId: program, profilePublicIds: [athlete], from },
+          draft({ programPublicId: program, profilePublicIds: [athlete], from }),
           today,
         ),
         { ok: true },
