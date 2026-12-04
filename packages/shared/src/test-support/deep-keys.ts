@@ -1,0 +1,123 @@
+/**
+ * **The one deep walker** for the contract's key proofs (Beta 1 chunk 0 plan, PR 2): the property
+ * names a JSON Schema declares at any depth, the nodes that hold a keyword, and the keys and ids a
+ * value holds at any depth. `program/read-shapes.test.ts` and `program/id-case.test.ts` read it, and
+ * a later "no shape names X" check reads it too, never a walker of its own. Test support only:
+ * nothing in the app imports it.
+ */
+
+import { uuidSchema } from '../id';
+
+type Json = Record<string, unknown>;
+
+const isObject = (value: unknown): value is Json =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Where a JSON Schema keeps a schema of its own: one schema, or a list of them. */
+const ONE_SCHEMA = ['items', 'additionalProperties', 'not', 'propertyNames'] as const;
+const SCHEMA_LISTS = ['anyOf', 'oneOf', 'allOf', 'prefixItems'] as const;
+const SCHEMA_MAPS = ['properties', '$defs', 'definitions', 'patternProperties'] as const;
+
+/** Calls `visit` with each property name declared anywhere in `schema`, and that property's schema. */
+function eachProperty(schema: unknown, visit: (name: string, property: unknown) => void): void {
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      node.forEach(walk);
+      return;
+    }
+    if (!isObject(node)) return;
+    if (isObject(node.properties)) {
+      for (const [name, property] of Object.entries(node.properties)) visit(name, property);
+    }
+    for (const key of SCHEMA_MAPS) {
+      const map = node[key];
+      if (isObject(map)) Object.values(map).forEach(walk);
+    }
+    for (const key of [...ONE_SCHEMA, ...SCHEMA_LISTS]) walk(node[key]);
+  };
+  walk(schema);
+}
+
+/**
+ * Every property name declared anywhere in `schema`: under `properties` at any depth, through
+ * `items`, `prefixItems`, `anyOf`, `oneOf`, `allOf`, `additionalProperties` (a record's values) and
+ * `$defs`. A `$ref` is not followed: its target is in `$defs`, which is walked.
+ *
+ * ⚠️ Pass it `z.toJSONSchema(schema, { io: 'input' })` for a schema with a transform (the contract's
+ * ids lower-case themselves): the output side of a transform has no JSON Schema.
+ */
+export function schemaPropertyNames(schema: unknown): Set<string> {
+  const names = new Set<string>();
+  eachProperty(schema, (name) => names.add(name));
+  return names;
+}
+
+/** The schema of every property called `name`, at any depth, in the order met. */
+export function schemaPropertiesNamed(schema: unknown, name: string): unknown[] {
+  const found: unknown[] = [];
+  eachProperty(schema, (each, property) => {
+    if (each === name) found.push(property);
+  });
+  return found;
+}
+
+/** Every key of every object in `value`, at any depth, through arrays and nested objects. */
+export function valueKeys(value: unknown): Set<string> {
+  const keys = new Set<string>();
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      node.forEach(walk);
+      return;
+    }
+    if (!isObject(node)) return;
+    for (const [key, member] of Object.entries(node)) {
+      keys.add(key);
+      walk(member);
+    }
+  };
+  walk(value);
+  return keys;
+}
+
+/**
+ * Every node of a JSON Schema, at ANY depth, for which `test` holds, with the path to it. Unlike
+ * `schemaPropertyNames` it walks every member, so a node inside a nullable's `anyOf` or a list's
+ * `items` is found too.
+ */
+export function schemaNodesWhere(schema: unknown, test: (node: Json) => boolean): string[] {
+  const paths: string[] = [];
+  const walk = (node: unknown, path: string): void => {
+    if (Array.isArray(node)) {
+      node.forEach((member, index) => walk(member, `${path}[${index}]`));
+      return;
+    }
+    if (!isObject(node)) return;
+    if (test(node)) paths.push(path);
+    for (const [key, member] of Object.entries(node)) walk(member, `${path}.${key}`);
+  };
+  walk(schema, '$');
+  return paths;
+}
+
+/** Every node that holds `keyword` (`propertyNames` finds the records). */
+export const schemaNodesWith = (schema: unknown, keyword: string) =>
+  schemaNodesWhere(schema, (node) => keyword in node);
+
+/**
+ * **A string a person types**: a `string` node with no `format` (an id, a day), no `pattern` (a
+ * hide token), no `enum` and no `const`. The control-character table holds every input that has one.
+ */
+export const isFreeText = (node: Json) =>
+  node.type === 'string' &&
+  !('format' in node || 'pattern' in node || 'enum' in node || 'const' in node);
+
+/** Whether `value` is a uuid, in either case: the app's one validator (`../id.ts`), never a second. */
+export const isUuid = (value: string) => uuidSchema.safeParse(value).success;
+
+/** Every uuid in a value, at any depth, in the order met (either case). */
+export function uuidsIn(value: unknown): string[] {
+  if (typeof value === 'string') return isUuid(value) ? [value] : [];
+  if (Array.isArray(value)) return value.flatMap(uuidsIn);
+  if (isObject(value)) return Object.values(value).flatMap(uuidsIn);
+  return [];
+}

@@ -1,15 +1,24 @@
 import { PROFILE_KIND, PROFILE_KIND_LABELS } from '@mat-plan/shared';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import {
   ADD_ATHLETE_PATH,
   ATHLETE_FORM_COPY,
   BODYWEIGHT_COPY,
   CLOSED_DAY_NOTICE,
+  MIN_TAP_TARGET_PX,
   SETTINGS_COPY,
   SETTINGS_PATH,
 } from '../lib/constants';
 import { formatDayLong } from '../lib/date';
+import {
+  DAY_ANNOUNCE_DELAY_MS,
+  DAY_ARROW_ATTR,
+  DAY_TODAY_COPY,
+} from '../app/p/[profileId]/day-arrow';
+
+import { expectLinkTargets, expectNoAxeViolations } from './a11y-checks';
+import { DESKTOP_VIEWPORT, NARROW_VIEWPORT } from './contexts';
 
 import {
   bodyweightSection,
@@ -17,9 +26,54 @@ import {
   isoDaysAgo,
   openIfCollapsed,
   SEED_PROFILE_ROUTE,
+  SEED_PROFILE_2_ROUTE,
   dayLineText,
   dayNav,
 } from './steps';
+
+/**
+ * Today's cell in the week strip: a link named for its date and ", today". Other cells can be links
+ * too (the days before it, and tomorrow while on a program), so the name is matched exactly.
+ */
+const todayCell = (page: Page) =>
+  dayNav(page).getByRole('link', { name: `${formatDayLong(isoDaysAgo(0))}, today`, exact: true });
+
+/** The Today link (L14), by the name the app gives it. */
+const todayLink = (page: Page) =>
+  dayNav(page).getByRole('link', { name: DAY_TODAY_COPY.label(isoDaysAgo(0)), exact: true });
+
+/**
+ * The arrows' boxes and the date line's x and width (not its height: today's long date wraps on
+ * some dates), at the top of the page so a scroll cannot move them. L14: the Today row must not
+ * move any of them.
+ */
+async function arrowRow(page: Page) {
+  expect(await page.evaluate(() => window.scrollY), 'measured at the top of the page').toBe(0);
+  const nav = dayNav(page);
+  const box = async (selector: string) => {
+    const b = await nav.locator(selector).boundingBox();
+    if (!b) throw new Error(`no box for ${selector}`);
+    return b;
+  };
+  const line = await box(':scope > div:first-child > p');
+  return {
+    prev: await box(`[${DAY_ARROW_ATTR}="prev"]`),
+    next: await box(`[${DAY_ARROW_ATTR}="next"]`),
+    line: { x: line.x, width: line.width },
+  };
+}
+
+/** `arrowRow` at the design width and at desktop, then the viewport put back. */
+async function arrowRowAtWidths(page: Page) {
+  const original = page.viewportSize();
+  const rows = [];
+  for (const viewport of [NARROW_VIEWPORT, DESKTOP_VIEWPORT]) {
+    await page.setViewportSize(viewport);
+    rows.push(await arrowRow(page));
+  }
+  if (original) await page.setViewportSize(original);
+  return rows;
+}
 
 /**
  * Day navigation (V1-15).
@@ -100,6 +154,9 @@ test('on no program, forward stops at today, the future renders today, and a mal
   // A disabled button rather than a missing control, so the bound is visible.
   const nav = dayNav(page);
   await expect(nav.getByRole('button', { name: /^Next day/ })).toBeDisabled();
+  // L14: no Today link on today; the same locator finds it on Yesterday below.
+  await expect(todayLink(page)).toHaveCount(0);
+  const onToday = await arrowRowAtWidths(page);
 
   // At a bound, focus stays on the arrow pressed, and the day is said (tech debt: "The route
   // announcer sometimes says the athlete, not the day"; the same arrow, maintainer 2026-11-30). By
@@ -109,12 +166,39 @@ test('on no program, forward stops at today, the future renders today, and a mal
   await page.waitForURL((u) => u.searchParams.has('d'));
   await expect(nav.getByRole('button', { name: /^Previous day/ })).toBeFocused();
   await expect(page.getByRole('status').filter({ hasText: /^Yesterday · / })).toBeAttached();
+
+  // L14: off today, the Today link shows on its own row, and the arrows and the date line stay put.
+  await expect(todayLink(page)).toBeVisible();
+  expect(await arrowRowAtWidths(page)).toEqual(onToday);
+  await expectLinkTargets(nav, 'the day nav, off today');
+  await expectNoAxeViolations(page, 'the day page, off today (the Today link)');
+  expect((await todayLink(page).boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(
+    MIN_TAP_TARGET_PX,
+  );
   // …and back: › reaches Today, where › is the bound on no program.
   await nav.getByRole('link', { name: /^Next day/ }).focus();
   await page.keyboard.press('Enter');
   await page.waitForURL((u) => !u.searchParams.has('d'));
   await expect(nav.getByRole('button', { name: /^Next day/ })).toBeFocused();
   await expect(page.getByRole('status').filter({ hasText: /^Today · / })).toBeAttached();
+
+  // L14: Today, by keyboard, from Yesterday. The link is gone on today, so focus lands on today's
+  // cell, which names the day (the island does not say it again).
+  await nav.getByRole('link', { name: /^Previous day/ }).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForURL((u) => u.searchParams.has('d'));
+  // The island has said "Yesterday · …" and still holds it: Today must drop it and say nothing.
+  const dayLine = page.getByRole('status').filter({ hasText: /^(Today|Yesterday) · / });
+  await expect(dayLine).toHaveText(/^Yesterday · /);
+  await todayLink(page).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForURL((u) => !u.searchParams.has('d'));
+  await expect(dayLineText(page, /^Today ·/)).toBeVisible();
+  await expect(todayCell(page)).toBeFocused();
+  // Quiet through a real App Router commit, not only a jsdom rerender (ChatGPT's P2-01 on #887):
+  // past the island's delay, its region holds no day line. Next's own announcer is not asserted.
+  await page.waitForTimeout(DAY_ANNOUNCE_DELAY_MS * 3);
+  await expect(dayLine).toHaveCount(0);
 
   for (const bad of [
     `?d=${isoDaysAgo(-1)}`,
@@ -143,11 +227,220 @@ test('the week strip reaches a day in two taps, and marks the one being viewed',
   // "date" read as "the current date" beside today's own ", today").
   await expect(nav.locator('[aria-current="true"]')).toHaveCount(1);
 
-  // Today's cell is a link named for its date and ", today". Other cells can be links too (the days
-  // before it, and tomorrow while the athlete is on a program), so the name is matched exactly.
-  const todayCell = nav.getByRole('link', {
-    name: `${formatDayLong(isoDaysAgo(0))}, today`,
-    exact: true,
+  await expect(todayCell(page)).toBeVisible();
+});
+
+test.describe('the Today link on a phone (L14)', () => {
+  test.use({ hasTouch: true });
+
+  test("a tap lands on today's cell with no focus ring, and its row fits at 200% text", async ({
+    page,
+  }) => {
+    await page.goto(`${SEED_PROFILE_ROUTE}?d=${isoDaysAgo(1)}`, { waitUntil: 'networkidle' });
+
+    // At the design width with doubled text, the Today row itself does not overflow. (The arrows'
+    // row above it is a separate, older question: tech debt, not L14.)
+    await page.setViewportSize(NARROW_VIEWPORT);
+    // An inline style on <html>, as movement-picker.a11y.spec.ts does: the CSP refuses addStyleTag.
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+    // Boxes, not scrollWidth: the row is `justify-end`, so a too-wide link spills off its START
+    // edge, which is never scrollable, and scrollWidth would not see it.
+    const fits = await todayLink(page).evaluate((link) => {
+      const l = link.getBoundingClientRect();
+      const r = link.parentElement!.getBoundingClientRect();
+      return l.left >= r.left && l.right <= r.right;
+    });
+    expect(fits, 'the Today link spills out of its row at 200% text').toBe(true);
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '';
+    });
+
+    // A thumb, not a keyboard: focus still moves to today's cell (the link is gone), and the
+    // programmatic focus after a touch must not draw the 3px focus-visible ring.
+    await todayLink(page).tap();
+    await page.waitForURL((u) => !u.searchParams.has('d'));
+    await expect(todayCell(page)).toBeFocused();
+    // What is painted, not only the browser's heuristic: a `focus:` (not `focus-visible:`) class
+    // would draw the ring after every tap and still leave `:focus-visible` false.
+    const ring = await todayCell(page).evaluate((el) => ({
+      focusVisible: el.matches(':focus-visible'),
+      outline: getComputedStyle(el).outlineStyle,
+    }));
+    expect(ring).toEqual({ focusVisible: false, outline: 'none' });
   });
-  await expect(todayCell).toBeVisible();
+
+  test("by keyboard on a short screen at 200% text, today's cell is scrolled into view", async ({
+    page,
+  }) => {
+    // ChatGPT's P2-03 on #887: the cell is a row ABOVE the link that held focus, so with the link at
+    // the top of a short screen it can start off the top. An arrow keeps `preventScroll`; Today
+    // lets the browser bring the cell into view.
+    await page.setViewportSize({ width: NARROW_VIEWPORT.width, height: 320 });
+    await page.goto(`${SEED_PROFILE_ROUTE}?d=${isoDaysAgo(1)}`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+    await todayLink(page).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await todayLink(page).focus();
+    await page.keyboard.press('Enter');
+    await page.waitForURL((u) => !u.searchParams.has('d'));
+    await expect(todayCell(page)).toBeFocused();
+    // Wholly visible, not a sliver: a partly hidden focused cell is the bug.
+    await expect(todayCell(page)).toBeInViewport({ ratio: 1 });
+  });
+});
+
+/**
+ * 🔴 **The skeleton reserves the Today row for a dated URL** (td: the day skeleton's height off
+ * today). It is what a reload, a shared link or an arrival from another athlete shows (on ‹ with its
+ * request held the old day stayed on screen; a prefetched strip tap was not probed), and it drew
+ * today's shape, so a day other than today landed 52px taller. A race cannot prove a skeleton's
+ * height, so the navigation is a soft one with its RSC request HELD, as `day-page.spec.ts` holds a
+ * switch. It starts on the OTHER athlete's day page: from outside `/p/…` (Settings) Next shows
+ * `app/p/loading.tsx` instead, the boundary above the first segment that changes. Desktop: the
+ * switcher row (phone only) is not in play. Today is the control: same skeleton, no Today row.
+ */
+test.describe('the loading skeleton reserves the day nav the page lands with', () => {
+  test.use({ viewport: DESKTOP_VIEWPORT });
+
+  for (const [what, query] of [
+    ['today', ''],
+    ['yesterday', `?d=${isoDaysAgo(1)}`],
+  ] as const) {
+    test(`${what}: the skeleton's header ends where the landed day nav ends`, async ({ page }) => {
+      await page.goto(SEED_PROFILE_2_ROUTE, { waitUntil: 'networkidle' });
+      const target = `${SEED_PROFILE_ROUTE}${query}`;
+      const isNavigation = (request: { url(): string; headers(): Record<string, string> }) => {
+        const headers = request.headers();
+        return (
+          new URL(request.url()).pathname === SEED_PROFILE_ROUTE &&
+          'rsc' in headers &&
+          !('next-router-prefetch' in headers)
+        );
+      };
+      let release = () => {};
+      const released = new Promise<void>((resolve) => (release = resolve));
+      let markHeld = () => {};
+      const held = new Promise<void>((resolve) => (markHeld = resolve));
+      let holding = false;
+      await page.route(
+        (url) => url.pathname === SEED_PROFILE_ROUTE,
+        async (route) => {
+          if (!holding && isNavigation(route.request())) {
+            holding = true;
+            markHeld();
+            await released;
+          }
+          await route.continue();
+        },
+      );
+
+      let skeletonBottom: number;
+      try {
+        // A soft navigation, as a `<Link>` makes: the switcher's links open today, never a `?d=`.
+        await page.evaluate((href) => {
+          (window as unknown as { next: { router: { push(h: string): void } } }).next.router.push(
+            href,
+          );
+        }, target);
+        await held;
+        await expect(
+          page.locator('main[aria-busy="true"]'),
+          'the fallback is on screen',
+        ).toHaveCount(1);
+        // The skeleton's header stack: the element after its screen-reader "Loading…".
+        skeletonBottom = await page
+          .getByText('Loading…')
+          .evaluate((el) => el.nextElementSibling!.getBoundingClientRect().bottom);
+      } finally {
+        release();
+      }
+
+      await expect(page.locator('main[aria-busy="true"]')).toHaveCount(0);
+      const landed = await dayNav(page).boundingBox();
+      expect(landed).not.toBeNull();
+      expect(
+        Math.abs(landed!.y + landed!.height - skeletonBottom),
+        `the day nav lands where its skeleton ended (${what})`,
+      ).toBeLessThanOrEqual(1);
+    });
+  }
+});
+
+/**
+ * 🔴 **The arrows' row fits at 200% root text, at 360 and at 320px** (td: the day-nav arrows' row
+ * overflows at 200% text). `html { font-size: 200% }` models a browser's font-size setting, which
+ * doubles rem; it is not iOS Safari's page zoom, which shrinks the viewport instead. Before the fix
+ * both arrows were 88px wide (rem), and the date could not shrink under its longest word, so ›
+ * ended at x 365–372 on a 360px screen.
+ *
+ * Scoped to the nav: at 200% the page itself still scrolls sideways at the set tables, which are
+ * not this row's (a separate tech-debt candidate).
+ */
+test.describe('the day nav at 200% root text', () => {
+  for (const width of [NARROW_VIEWPORT.width, 320]) {
+    test(`at ${width}px the arrows stay inside the nav and keep their boxes from today to yesterday`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: NARROW_VIEWPORT.height });
+      const measure = async (query: string) => {
+        await page.goto(`${SEED_PROFILE_ROUTE}${query}`, { waitUntil: 'networkidle' });
+        // An inline style on <html>, as the L14 cases do: the CSP refuses addStyleTag.
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = '200%';
+        });
+        return dayNav(page).evaluate((nav, attr) => {
+          const box = (el: Element) => {
+            const b = el.getBoundingClientRect();
+            return { x: b.x, y: b.y, width: b.width, height: b.height, right: b.right };
+          };
+          const line = nav.querySelector(':scope > div:first-child > p')!;
+          // A word drawn on two lines is a word broken in the middle: one rect per line it touches.
+          const brokenWords: string[] = [];
+          const text = line.firstChild!;
+          const words = (text.textContent ?? '').matchAll(/\S+/g);
+          for (const word of words) {
+            const range = document.createRange();
+            range.setStart(text, word.index);
+            range.setEnd(text, word.index + word[0].length);
+            if (range.getClientRects().length > 1) brokenWords.push(word[0]);
+          }
+          return {
+            nav: box(nav),
+            prev: box(nav.querySelector(`[${attr}="prev"]`)!),
+            next: box(nav.querySelector(`[${attr}="next"]`)!),
+            brokenWords,
+            viewport: window.innerWidth,
+          };
+        }, DAY_ARROW_ATTR);
+      };
+
+      const today = await measure('');
+      const yesterday = await measure(`?d=${isoDaysAgo(1)}`);
+      for (const [day, m] of [
+        ['today', today],
+        ['yesterday', yesterday],
+      ] as const) {
+        expect(m.prev.x, `${day}: ‹ inside the nav`).toBeGreaterThanOrEqual(m.nav.x - 1);
+        expect(m.next.right, `${day}: › inside the nav`).toBeLessThanOrEqual(m.nav.right + 1);
+        expect(m.nav.right, `${day}: the nav inside the screen`).toBeLessThanOrEqual(m.viewport);
+        expect(m.prev.width, `${day}: ‹ keeps its tap target`).toBeGreaterThanOrEqual(
+          MIN_TAP_TARGET_PX,
+        );
+        // At 320 a long weekday or month may break as a last resort; at the design width none does.
+        if (width === NARROW_VIEWPORT.width) expect(m.brokenWords, `${day}: words`).toEqual([]);
+      }
+      // L14's rule at large text too: paging between days never moves an arrow.
+      for (const arrow of ['prev', 'next'] as const) {
+        for (const key of ['x', 'y', 'width', 'height'] as const) {
+          expect(
+            Math.abs(today[arrow][key] - yesterday[arrow][key]),
+            `${arrow}'s ${key}, today against yesterday`,
+          ).toBeLessThanOrEqual(1);
+        }
+      }
+    });
+  }
 });

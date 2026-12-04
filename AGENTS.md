@@ -215,6 +215,9 @@ Deletion: [runbooks.md](./docs/runbooks.md) → "Delete a household and everyone
   - One worktree = one branch = one PR. **Remove it after the PR merges** (`git worktree remove <path>
 && git branch -D <branch>`; `-D` because a squash leaves its commits off `main`), not when it
     opens. Never remove a worktree you didn't create.
+  - **One session per PR as well.** Stop the session when its PR merges, and replace a session that
+    has sat idle for an hour instead of messaging it. Status goes in a file, not a message:
+    [docs/parallel-work.md](./docs/parallel-work.md) → "Once lanes run: sessions and messages".
   - `apps/web/.env.local` is not copied into a new worktree; **`pnpm dev` needs it**. `verify`,
     `e2e:local` and `screenshot:ephemeral` inject their own env.
   - **Guarded for Claude sessions** by a `PreToolUse` hook (`.claude/hooks/guard-main-checkout.mjs`):

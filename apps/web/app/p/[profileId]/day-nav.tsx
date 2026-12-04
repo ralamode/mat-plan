@@ -4,7 +4,12 @@ import Link from 'next/link';
 
 import { formatDayLong, formatDayShort, localWeekStartIso } from '@/lib/date';
 
-import { DAY_ARROW_ATTR, type DayArrowDirection } from './day-arrow';
+import {
+  DAY_ARROW_ATTR,
+  DAY_TODAY_ATTR,
+  DAY_TODAY_COPY,
+  type DayArrowDirection,
+} from './day-arrow';
 import { DayNavLive } from './day-nav-live';
 
 /**
@@ -113,7 +118,16 @@ export function DayNav({
   return (
     <DayNavLive day={day} title={dayTitle(day, today)}>
       <nav aria-label={DAY_NAV_LABEL} className="flex flex-col gap-2">
-        <div className="flex items-center gap-2">
+        {/* At a larger root text size this row was wider than the phone (td: the arrows' row at 200%
+          text): two 88px arrows and 32px of gaps left the date under its longest word, which pushed
+          › off the screen. So only what is not text stays in px: the arrows' WIDTH (`NAV_BOX_CLASS`)
+          and the 8px gap. At 200% that leaves the date 360 − 64 − 88 − 16 = 192px at 360, and 152px
+          at 320, over "Wednesday," (~147px); `break-words` is the net for a longer word. The arrows'
+          HEIGHT stays rem (the skeleton's bars are rem) and they sit at the top (`items-start`), so a
+          date that wraps to more lines on one day than another never moves them (the strip below
+          still moves: day-page.md invariant 28). At 100% nothing changes: the gap was 8px and the
+          arrows 44px already. */}
+        <div className="flex items-start gap-[8px]">
           <DayArrow
             to={bounds.canGoBack ? href(prev) : null}
             label={`Previous day, ${formatDayLong(prev)}`}
@@ -122,7 +136,9 @@ export function DayNav({
           />
           {/* The date itself is not a link — it is the current state, and a link to where you already
             are is a control that does nothing. */}
-          <p className="text-muted-foreground flex-1 text-center text-sm">{dayLine(day, today)}</p>
+          <p className="text-muted-foreground min-w-0 flex-1 self-center text-center text-sm break-words">
+            {dayLine(day, today)}
+          </p>
           <DayArrow
             to={bounds.canGoForward ? href(next) : null}
             label={`Next day, ${formatDayLong(next)}`}
@@ -180,10 +196,43 @@ export function DayNav({
             );
           })}
         </ul>
+
+        {/* L14: back to today from any other day, on a row of its own so the arrows never move. Not
+          rendered on today (a link to where you are does nothing). After a press, `DayNavLive` moves
+          focus to today's cell, which this link no longer sits under. */}
+        {day !== today ? (
+          <div className="flex justify-end">
+            <Link
+              href={href(today)}
+              // The arrows' reason: force-dynamic, so a prefetch buys a skeleton, not data.
+              prefetch={false}
+              // Not to the top: the person pressed this in the nav, and the island then focuses
+              // today's cell, which Next's scroll-to-top would push below the fold on a short screen
+              // at large text (external review of #887, P2-03; the e2e "short screen" case).
+              scroll={false}
+              aria-label={DAY_TODAY_COPY.label(today)}
+              {...{ [DAY_TODAY_ATTR]: '' }}
+              className={`${NAV_LINK_CLASS} px-3 text-sm font-semibold`}
+            >
+              {DAY_TODAY_COPY.text}
+            </Link>
+          </div>
+        ) : null}
       </nav>
     </DayNavLive>
   );
 }
+
+/**
+ * The day nav's control box: the arrows and the Today link share it, so they read as one set.
+ *
+ * ⚠️ **The minimum width is `MIN_TAP_TARGET_PX` in px, not `min-w-11`'s rem**, so a larger root
+ * text size does not double the arrows and squeeze the date off the row (see the arrows' row). A
+ * Tailwind class cannot read the constant, hence the literal. The height stays rem.
+ */
+const NAV_BOX_CLASS = 'flex min-h-11 min-w-[44px] items-center justify-center rounded-md border';
+/** A live link in that box (the arrows, Today). */
+const NAV_LINK_CLASS = `${TICK_FOCUS_CLASS} hover:bg-accent border-input ${NAV_BOX_CLASS}`;
 
 /**
  * One chevron.
@@ -212,8 +261,7 @@ function DayArrow({
   glyph: string;
   direction: DayArrowDirection;
 }) {
-  const base =
-    'flex min-h-11 min-w-11 items-center justify-center rounded-md border text-lg leading-none';
+  const glyphClass = 'text-lg leading-none';
   const marker = { [DAY_ARROW_ATTR]: direction };
   if (!to) {
     return (
@@ -223,7 +271,7 @@ function DayArrow({
         tabIndex={-1}
         aria-label={label}
         {...marker}
-        className={`${TICK_FOCUS_CLASS} ${base} text-muted-foreground`}
+        className={`${TICK_FOCUS_CLASS} ${NAV_BOX_CLASS} ${glyphClass} text-muted-foreground`}
       >
         {glyph}
       </button>
@@ -237,7 +285,7 @@ function DayArrow({
       prefetch={false}
       aria-label={label}
       {...marker}
-      className={`${TICK_FOCUS_CLASS} hover:bg-accent border-input ${base}`}
+      className={`${NAV_LINK_CLASS} ${glyphClass}`}
     >
       {glyph}
     </Link>

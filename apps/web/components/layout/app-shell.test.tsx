@@ -6,7 +6,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // renders it, so the hook has to answer something — any authenticated route will do. `useParams` is
 // the remembered rail's (`nav-rail-memory.tsx`): a busy fallback marks the param's athlete.
 const params = vi.hoisted(() => ({ value: {} as Record<string, string> }));
-vi.mock('next/navigation', () => ({ usePathname: () => '/p', useParams: () => params.value }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/p',
+  useParams: () => params.value,
+  // The day skeleton's Today row reads the query (`DayNavTodayRowSkeleton`); none here.
+  useSearchParams: () => new URLSearchParams(),
+}));
 // The real writer, spied, so a test can read the props the SHELL hands it (what a server render
 // serializes), not what the writer re-projects in its own effect.
 vi.mock('./nav-rail-memory', async (importOriginal) => {

@@ -82,6 +82,10 @@ globs, **feature guides included**) is the one that actually fails, and a shared
 contract and an approved prototype all pass it without noticing. When a gate fails, pick an order and
 write the reason into the roadmap's "In flight", rather than discovering it in a merge.
 
+**A lane follows the session rules** in [docs/parallel-work.md](../../../docs/parallel-work.md) →
+"Once lanes run: sessions and messages": read the board's `decisions.md` first, append status to your
+own status file instead of messaging it, and stop the session when the PR merges.
+
 Lanes also share **one machine**: one heavy local run at a time by default, held by the heavy-run slot. What to run locally and what to leave
 to CI is [AGENTS.md](../../../AGENTS.md) → "Local hooks vs CI merge-gates" ("When to run locally").
 

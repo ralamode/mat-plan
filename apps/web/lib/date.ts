@@ -161,8 +161,8 @@ export function onDayText(day: string, today: string): string {
  * never in formatting it. Feed this the LOCAL day so the header weekday matches the plan.
  */
 export function formatDayShort(iso: string): string {
-  // `Tue, Sep 22` ≈ 90px against `formatDayLong`'s ≈ 240px. The nav row carries two 44px arrows and a
-  // Today control inside 328px, so the long form does not fit off-today. Same UTC anchoring and the
+  // `Tue, Sep 22` ≈ 90px against `formatDayLong`'s ≈ 240px. The nav row carries two 44px arrows
+  // inside 328px (the Today link has its own row, L14), so the long form does not fit off-today. Same UTC anchoring and the
   // same no-timeZone-param reasoning as the long form below.
   return new Intl.DateTimeFormat('en-US', {
     weekday: 'short',

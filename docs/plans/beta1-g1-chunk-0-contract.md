@@ -348,6 +348,61 @@ file this PR edits.
 G1b, whose origin and mark are already keyed by slot; a later origin member, which an older reader
 shows as `unknown`; `basis` beside `kind`, which is decided before chunk 7 (b).
 
+## Amendment (2026-12-01): where the write schemas live
+
+_Contract owner, in #876 (PR 2); the sequencing thread raised no objection, on two conditions this
+block and #876 meet. Roadmap alignment: advances `BETA1-G1` chunk 0; changes no shape, only the
+module a shape is exported from._
+
+**What changed.** PR 2's six write schemas, in the root barrel, cost every program and day route
+480–612 B of client JavaScript: the difference between PR 2's two heads, the first with them in the
+barrel and the last with them on the subpath (CI runs 46667906236 and 46676049891). `/` and
+`/privacy` did not move. Net, PR 2 adds about 0.4 KiB per program and day route on the subpath,
+against about 0.8–1.0 KiB had the schemas stayed in the barrel (each run against #877's, which
+touches no shared code). A zod schema is built at module scope and is not tree-shaken, so the
+barrel's cost is paid on every route that imports it; that is the lesson PR 1 took for the tolerant
+reader (#865, ~600 B). So:
+
+_Corrected 2026-12-01: this block first said "+3.0 to +3.2 KiB on every program and day route, and
++739 B on `/` and `/privacy`". That was the bundle step's delta against `.github/bundle-baseline.json`,
+which lags `main`; a PR that touches no shared code (#877) showed about 2.4 KiB of the same delta.
+The decision stood on the corrected figure (sequencing thread, informed the same day)._
+
+- **Types come from the root barrel** (`@mat-plan/shared`), as `export type`, which costs nothing.
+- **A write's input and result schemas come from `@mat-plan/shared/program/writes`**
+  (`packages/shared/src/program/writes.ts`): what a Server Action, a fake or a later transport
+  parses with.
+- **Read shapes stay in the barrel** (`dayPlanSchema`, `dayExtraSchema`, `programViewSchema`, …).
+- **A client component that really parses on the client may import the subpath explicitly**, as
+  `row-values.ts` parses `rowValuesSchema` before a ✓. Allowed, not forbidden; the import pins hold
+  only the barrel to it.
+- **The proofs reach the subpath:** the registry lists its schemas, `read-shapes.test.ts` walks it
+  with the barrel and fails on a `./program/*` subpath it does not list, the id-case table is the
+  registry's, and `control-chars.test.ts` now discovers every registered input that takes text,
+  with a control for a moved write that gains one. `read-shapes.test.ts` also keeps every
+  registered input and result off the root barrel, except a frozen list of FAM-1's
+  ([tech-debt](../tech-debt.md)).
+
+| Superseded passage                                                                                                         | Now                                                                                                                                                                                                 |
+| -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PR 2's file table, row `day-shapes.ts`: "`addExtraSchema`, `removeExtraSchema`, `restoreExtraSchema`, `extraResultSchema`" | Those four are in `program/writes.ts`; `day-shapes.ts` keeps `dayExtraSchema`, `dayPlanSchema.extras` and `rowResultSchema`'s `applied`                                                             |
+| PR 2's file table, row `program-shapes.ts`: "`copyStarterSchema` … and `copyStarterResultSchema`"                          | Both are in `program/writes.ts`                                                                                                                                                                     |
+| PR 2's code block, "`// day-shapes.ts`" and "`// program-shapes.ts`"                                                       | The extras' writes and the starter's are `program/writes.ts`; the shapes themselves are as written                                                                                                  |
+| PR 3's file table, row `setup-shapes.ts` ("`setupHouseholdSchema`; `SETUP_REF…`"), and row `index.ts`: "Two export lines"  | `setupHouseholdSchema` and `setupResultSchema` are exported from `/program/writes`; the barrel takes their types and the plain constants; `householdNameSchema` follows the client-parse rule above |
+| PR 5's "**Inputs:** `moveWorkoutSchema` … and `changeDaysSchema`" and "**Results, as zod schemas.**"                       | All four schemas are exported from `/program/writes`; their types from the barrel                                                                                                                   |
+
+No PR is added, and none changes size.
+
+## Amendment (2026-12-01): the sequencing thread's rulings on #876
+
+_The sequencing thread, on PR 2's open calls. No list gains a value, so the spec needs no Delta;
+this block is the note against spec P2 and K12, which list no word for the first._
+
+| Superseded or silent passage                                                    | Now                                                                                                                                                                                                                                                           |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PR 8, `decideMove`'s order: "3. Then the refusals, in P2's order: `started`, …" | A move past `MOVE_AHEAD_DAYS` answers `invalid`, checked with the input, before steps 1 to 3: transport, then `invalid`, then `started` … `limit_reached`. RG47 gains `invalid` with `started`                                                                |
+| Spec K9, "`{ …, sets?, amount? }`" (what `amount` means)                        | Per type, in `dayExtraSchema`'s docblock: whole reps for `reps` and `weight_reps` (the load is G1b's `weight`), seconds for `time_sets`, a distance; `duration` (seconds) and `count` (a whole count) as one value with `sets: 1`; `unit` is the amount's own |
+
 ## PR 2 · 0a-ii — extras, the starter's input, the refusal words, the read-shape proof (K9, K11, K12)
 
 **Scope.** What `addExtra`, `removeExtra`, `restoreExtra` and `copyStarter` take and answer, each
@@ -371,6 +426,10 @@ registry-wide checks PR 1 could not make without the registry. No member (P5).
 | `apps/web/app/design/program/contract-exports.test.ts`     | EDIT   | The new types import from the root barrel                                                                                                                                                                                                          |
 | `docs/features/program-contract.md`                        | EDIT   | `owns:` gains the two `test-support` files. K12's authority column as a table (P8). The invariant "a read or a result carries no `movedBy` and no `clientId`"                                                                                      |
 | `docs/features/program-builder.md`                         | EDIT   | One line: the pinned list grew (`guides:check` asks for the guide when a file under `components/program-builder/` changes)                                                                                                                         |
+
+⚠️ Superseded 2026-12-01 — see § Amendment (2026-12-01): where the write schemas live. (rows `day-shapes.ts` and `program-shapes.ts`)
+
+⚠️ Superseded 2026-12-01 — see § Amendment (2026-12-01): where the write schemas live.
 
 **The shapes.**
 
@@ -512,6 +571,8 @@ on an extra; a second starter (an optional `starterSlug`); an owner-only action 
 
 ## PR 3 · 0a-iii — household setup's shapes and the soft-note constants (K13, K8)
 
+⚠️ Superseded 2026-12-01 — see § Amendment (2026-12-01): where the write schemas live. (rows `setup-shapes.ts` and `index.ts`)
+
 | Path                                                                         | Change | What and why                                                                                                                                                                                                                                                      |
 | ---------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/shared/src/setup-shapes.ts`                                        | NEW    | `HOUSEHOLD_NAME_MAX = 60`; `householdNameSchema = shortTextSchema(HOUSEHOLD_NAME_MAX)` (K13's rule is `pieces.ts:shortTextSchema`'s); `setupHouseholdSchema`; `SETUP_REFUSALS`; `SETUP_PUBLIC_REFUSALS`; `publicSetupRefusal`; `setupResultSchema`; `SetupResult` |
@@ -629,6 +690,7 @@ Its refresh carries the file table; what it must hold:
   it. So it moves to `packages/shared`, `apps/web/lib/constants.ts` re-exports it under the same
   name, and `MOVE_AHEAD_DAYS = LOOK_AHEAD_DAYS`. One literal `6`, in one file, pinned by the test
   that pins it today (`lib/entries/declared-day.test.ts`).
+- ⚠️ Superseded 2026-12-01 — see § Amendment (2026-12-01): where the write schemas live. (The next two bullets.)
 - **Inputs:** `moveWorkoutSchema` (its `clientId` is the `change_id`; `reason` is optional) and
   `changeDaysSchema`.
 - **Results, as zod schemas.** `moveWorkoutResultSchema` is a **durable receipt:** the day the
@@ -766,6 +828,8 @@ values PR 7's inventory names. The setup fake answers by K13's four-outcome tabl
 **`decideMove(facts, input, today)`** is one pure function in `packages/shared`: the write to make,
 or the refusal. The fake is its first caller; chunk 2w's writer loads the same facts under the
 profile lock and calls it. What it decides, in this order:
+
+⚠️ Superseded 2026-12-01 — see § Amendment (2026-12-01): the sequencing thread's rulings on #876. (`invalid` first.)
 
 1. **Replay first.** A `change_id` already on a move row of that occurrence is answered before any
    refusal is considered: the identical receipt for a live or superseded row, rebuilt from that

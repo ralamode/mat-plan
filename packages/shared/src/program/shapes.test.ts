@@ -232,7 +232,19 @@ describe('the constants the lanes build against (contract pins)', () => {
       'once_per_day',
       'limit_reached',
       'retry',
+      // Beta 1 (spec K12; chunk 0 plan, PR 2), appended so no earlier word moves.
+      'not_scheduled',
+      'already_on_day',
+      'past_day',
+      'started',
+      'out_of_window',
+      'moved_home',
     ]);
+    // Held out on purpose (spec Delta 2): none of these is a word, in either list.
+    for (const gone of ['reason_required', 'undo_expired', 'changed_elsewhere', 'logged_after']) {
+      expect(PROGRAM_REFUSALS).not.toContain(gone);
+      expect(ROW_REFUSALS).not.toContain(gone);
+    }
     expect(ROW_REFUSALS).toEqual([
       'program_changed',
       'not_scheduled',
@@ -700,6 +712,16 @@ describe('the row writes', () => {
     }
     expect(rowResultSchema.safeParse({ ok: false, reason: 'offline' }).success).toBe(false);
     expect(rowResultSchema.safeParse({ ok: false }).success).toBe(false);
+  });
+
+  it('RowResult carries applied: false when its values are not this write’s effect, never applied: true (P11)', () => {
+    const ok = { ok: true, entryPublicId: AN_ENTRY, values: { quantities: [] } };
+    const replayed = { ...ok, applied: false };
+    expect(rowResultSchema.parse(replayed)).toEqual(replayed);
+    // Absent on a write that took effect, and on a replay of an unchanged ✓ (ADR 0010 §5: the
+    // identical first answer); `true` is never sent, so it is refused.
+    expect(rowResultSchema.parse(ok)).not.toHaveProperty('applied');
+    expect(rowResultSchema.safeParse({ ...ok, applied: true }).success).toBe(false);
   });
 });
 

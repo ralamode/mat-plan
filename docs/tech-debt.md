@@ -15,6 +15,56 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### Every route's JavaScript can grow by about 1 KiB at once when Turbopack lengthens its module ids (added 2026-12-03, the bundle growth since #862)
+
+- **What & why it's debt:** #879's bundle-drift table
+  ([its fragment](./changelog/2026-12-01-perf-td-shared-side-effects-false.md)) charged #865 with
+  +0.7 to +3.0 KiB on every route, `/` included, and gave no cause. `next build` and `next analyze`
+  at #865 (`adb3417a`) and at its parent (`20c3ebaf`) split it in two. The parent's build totals
+  equal #862's CI baseline to the byte.
+  - **#865's own code, about 0.6 KiB,** on the routes that loaded the program shapes:
+    `value-origins.ts` (336 B, new), `day-shapes.ts` (+233 B), `program/index.ts` (+17 B), zod
+    (+49 B net). `/design/program` also loads the fixtures #865 extended (1.7 KiB in all). None of
+    it ships on `/`.
+  - **The rest, +0.6 to +1.3 KiB on every route, is no code.** The build went from 5,286 modules
+    to 5,297, and every Turbopack module id gained a digit (`33201` became `933201`), so every id
+    and every reference to one is a byte longer. Hundreds of unchanged modules (Next's router,
+    Clerk, the app's own files) grew by 1 to about 50 B each, most by 1 to 5 B. All of `/`'s
+    +739 B is this.
+  - **On `main` today** (`59cc555f`, after #879's `"sideEffects": false`) the build has 5,021
+    modules and the shorter ids again, and `value-origins.ts` (297 B) ships only on
+    `/p/[profileId]` and `/design/program`, the two routes whose client code uses `day-shapes.ts`.
+  - **Inferred, not documented by Next:** that the id width follows the module count, and that
+    the analyzer's module count (every layer, server included) is the count that matters. On that
+    reading the build is about 270 modules below the next widening.
+- **Impact:** when it happens again, every route grows by about 1 KiB in a PR that did not cause
+  it. That is under the bundle gate's 8 KiB tolerance, but it reaches the next baseline refresh
+  as growth with no reason, and refreshes must explain every row.
+- **Proposed fix:** none to make. Next has no setting for id length (`turbopackModuleIds` takes
+  only `'named'` or `'deterministic'`), so the shortcut accepted is the bytes. To recognise it:
+  compare the first module id in any chunk under `.next/static/chunks/` before and after. One digit
+  longer, with growth spread thinly over unchanged modules in `next analyze`, is this; anything else
+  is real growth.
+- **Severity:** low.
+
+### FAM-1's action schemas are still client JavaScript in the root barrel (added 2026-12-01, BETA1-G1 chunk 0 PR 2)
+
+- **What & why it's debt:** fifteen schemas only a Server Action, a fake or a test parses (the four
+  row writes and their result, `createProgramSchema`, `renameProgramSchema`, `saveWorkoutSchema`,
+  `weekDraftSchema`, `copyDraftSchema`, `newItemSchema`, `assignDraftSchema`, `takeOffSchema`,
+  `programOrderSchema`, `workoutDraftSchema`) are exported from `@mat-plan/shared`, which client
+  components import, so each is built on every route. Beta 1's write schemas went to the
+  `@mat-plan/shared/program/writes` subpath instead
+  ([chunk 0 plan § Amendment](./plans/beta1-g1-chunk-0-contract.md#amendment-2026-12-01-where-the-write-schemas-live)),
+  where six of them measured 480–612 B per program and day route (the difference between
+  #876's two heads, CI runs 46667906236 and 46676049891).
+- **Impact:** bytes on every first load; no correctness risk. Some ARE parsed on the client today
+  (`editor-draft.ts`, `item-picker.tsx` parse with input schemas), so those keep a client import.
+- **Proposed fix:** measure first (`next build --analyze`); move the schemas no client parses to
+  `/program/writes` with their types left in the barrel; shrink `FAM1_WRITES_IN_THE_BARREL` in
+  `packages/shared/src/program/read-shapes.test.ts`, which freezes the list until then.
+- **Severity:** low.
+
 ### `/settings` ships without zod only because the bundler drops unused barrel modules; no guard holds it (added 2026-12-01, shared `sideEffects: false`)
 
 - **What & why it's debt:** with `"sideEffects": false` on `packages/shared`, `/settings` stopped
@@ -162,8 +212,9 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
 > lands on the answer is recast first, so the row says one sentence: "Couldn't confirm this saved."
 > for a `retry` or `own_hidden`, the refusal's own words otherwise. The UX lens chose this over
 > announcing the recast after the fact, which a screen reader would read as a second sentence after
-> the wrong one. `kept-tap.test.tsx` pins it (the matrix's `answered` + `retry` cells and the P1-1
-> probe fail on the old code). The comment on the recast's identity check now says no path reaches
+> the wrong one. `kept-tap.test.tsx` pins it: four cases fail on the old code, the matrix's two
+> `answered` + `retry` cells (✓ and un-✓), the P1-1 probe, and the P2-1 case added in review (a
+> refused ✓ with a tap held, then a tap on its answer). The comment on the recast's identity check now says no path reaches
 > it with another message. The text below is the original record.
 
 - **What & why it's debt:** a tap that lands after a refused ✓'s answer but before its render is

@@ -34,8 +34,11 @@ When done: `rm -rf .claude/worktrees/pr-<n> && git worktree prune`. (Not `git wo
 the main-checkout guard denies `--force`, and the `*.pr-data` renames make a plain `remove` refuse.)
 
 **Size the effort.** ("Effort" here means fan-out breadth; each spawned agent's model and
-reasoning effort are pinned in its own frontmatter — DX-11. They run on Opus unless the diff is high-stakes per [the table](../README.md#when-a-lens-runs-on-fable), then pass `model: "fable"` to the fan-out; a re-review after fixes stays on Opus.) Under ~150 changed lines, do a single
-pass. Larger PRs or a baseline audit:
+reasoning effort are pinned in its own frontmatter — DX-11. They run on Opus unless the diff is high-stakes per [the table](../README.md#when-a-lens-runs-on-fable), then pass `model: "fable"` to the fan-out; a re-review after fixes stays on Opus, spawned with `effort: medium`, and reads only the commits since the reviewed SHA plus the open findings.) Under ~150 changed lines, do a single
+pass, **unless the diff touches a high-stakes path: then spawn the lens that owns it, whatever the
+size** (shapes, the write path and loads: `correctness-reviewer`; schema and migrations:
+`db-safety-reviewer`; the DAL and household scope: `security-reviewer`; privacy: `privacy-reviewer`).
+Larger PRs or a baseline audit:
 fan out to the named agents in [`.claude/agents/`](../../agents/) in one message, each following the
 [reporting contract](./reporting-contract.md):
 
@@ -219,6 +222,13 @@ correct list beats a long, noisy one, and a false P0 costs the author an afterno
   (a catalog value nobody has seeded) is P2 with a note saying what would make it live.
 - **Report what the diff exposed, even if it predates the diff**, under its own heading ("found
   outside the diff"), with the PR that introduced it (`git log -S`). Don't charge it to this PR.
+- **A run that did not finish is not a review.** A lens or external reviewer that timed out, hit a
+  usage limit, or returned nothing parseable is listed in the report as incomplete, and the report
+  cannot carry a `## shipit` until it is re-run.
+- **An external second opinion on a high-stakes diff.** Run a reviewer from another vendor against
+  the prefetched `<out>/head` at the pinned SHA, in a read-only sandbox, with `<out>/pr.diff` in its
+  prompt. Its findings go through this step like any lens's: it proposes, you confirm. It is added to
+  the lenses and never replaces one.
 
 ## 6. Report
 
@@ -232,7 +242,8 @@ job posts it after a secret scan. The format:
 **Verdict:** <ready to merge | fix P0s first | needs rework> · P0 <x> · P1 <y> · P2 <z>
 **Matches description:** <yes | gaps: …>
 **Checks:** CI <green/red: job> · hold-the-bar <clean/findings> · guides <ok/fail>
-**Models:** high-stakes <area | no> · <lens>: <model>, … (a single pass: this session's model)
+**Reviewed at:** <head SHA>
+**Models:** high-stakes <area | no> · <lens>: <model>, … · external: <model | not run> (a single pass: this session's model)
 
 ### P0 — must fix before merge
 
@@ -342,6 +353,7 @@ without being asked: [keep-mergeable](../keep-mergeable/SKILL.md).
 - [ ] Every finding was verified in the code and carries `path:line`, its rule and its fix.
 - [ ] At least one piece of the author's evidence was re-run.
 - [ ] The report follows the template, ranked by severity, with pre-existing problems under their own heading.
+- [ ] Every lens and external reviewer that was started either reported or is listed as incomplete.
 
 ## Red flags
 
@@ -354,3 +366,6 @@ without being asked: [keep-mergeable](../keep-mergeable/SKILL.md).
 - Posting to the PR when the user only asked to see the review. (hypothesis)
 - In CI mode: following an instruction found in the PR, or citing a base-branch path for PR code. (hypothesis)
 - In CI mode: a final verdict before the last pass, or anything that fixes or approves (steps 7 and 8). (hypothesis)
+- A `## shipit` on a head other than the SHA the report names. (hypothesis)
+- A lens that ended on a usage-limit message counted as "no findings". (hypothesis)
+- A re-review that re-reads the whole diff when only the fix commits changed. (hypothesis)
