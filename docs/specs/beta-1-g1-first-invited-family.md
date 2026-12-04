@@ -4,6 +4,7 @@
 # Not a lane, owned by the contract owner and its integration steps: `packages/shared/src/program/`,
 # `packages/shared/src/movements.ts`, `packages/shared/src/quantity-slots.ts`,
 # `packages/shared/src/bodyweight.ts`, `packages/shared/src/setup-shapes.ts`, `packages/shared/src/soft-notes.ts`,
+# `packages/shared/src/values.ts`,
 # `packages/db/src/schema.ts`, `packages/db/src/writers/`,
 # `packages/db/src/queries/`, `packages/db/src/erasure/`, `packages/db/scripts/`, `apps/web/lib/dal/`,
 # `apps/web/app/design/program/`, `apps/web/components/movements/` (both lanes L and P need the picker),
@@ -251,6 +252,11 @@ _Added 2026-12-01:_ `lane-o-onboarding-and-ops` gains `apps/web/e2e/onboarding.s
 `apps/web/e2e/onboarding.a11y.spec.ts`, lane O's e2e over the live setup screen (its plan's O-7, found by an
 overflow review of that plan). The seam that gives its signed-in session an admission stays the
 contract owner's.
+
+_Added 2026-12-03:_ `lane-l-logging-ui` gains `apps/web/e2e/day-navigation.spec.ts`, which L14
+extended (#887), so lane L's second seat may change it (board, 2026-12-01). The contract owner's
+comment names `setup-shapes.ts`, `soft-notes.ts` and `values.ts`, the files chunk 0 PR 3 adds to
+its list.
 
 **What changed: six paths in the frontmatter, and nothing else.** #855 merged after this spec was
 written, and it split the day nav. `day-nav.tsx`, which is lane L's, now imports `day-nav-live.tsx`

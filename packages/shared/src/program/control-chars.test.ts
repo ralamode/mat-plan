@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { TRACKING_TYPE } from '../movements';
 import { CONTRACT_SCHEMAS } from '../test-support/contract-schemas';
-import { isFreeText, schemaNodesWhere } from '../test-support/deep-keys';
+import { inputHas, isFreeText } from '../test-support/deep-keys';
 import { heavyADraft } from './fixtures';
 import {
   copyDraftSchema,
@@ -126,8 +126,7 @@ const HELD = new Set([
   'workoutDraftSchema',
   'setupHouseholdSchema',
 ]);
-const takesText = (schema: z.ZodType) =>
-  schemaNodesWhere(z.toJSONSchema(schema, { io: 'input' }), isFreeText).length > 0;
+const takesText = (schema: z.ZodType) => inputHas(schema, isFreeText);
 
 describe('every registered input that takes text is in this table', () => {
   it('finds each input with a typed text, the subpath’s included, and holds it', () => {

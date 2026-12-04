@@ -19,6 +19,6 @@ wired and no screen changes.
   `LATE_GRACE_MS` (700 ms), each judged only after the existing 300 ms double-tap window.
 - The control-character, visible-name and id-case proofs hold the new input; the id-case check on
   the writes subpath now covers the schemas that take an id, with a control.
-- Docs: the program-contract guide owns the three new shared files; the spec lists
+- Docs: the program-contract guide owns the two new shared files and `bodyweight.ts`; the spec lists
   `day-navigation.spec.ts` under lane L; the Beta 1 chart marks PR 2 done, and its builder table
   lets lane L's second seat edit the day-page guide's invariant 25.

@@ -16,11 +16,9 @@ import {
   SETUP_PUBLIC_REFUSALS,
   SETUP_REFUSALS,
   type SetupPublicRefusal,
+  type SetupRefusal,
 } from './setup-shapes';
-import {
-  HOUSEHOLD_DEFAULT_NAME,
-  HOUSEHOLD_NAME_MAX as HOUSEHOLD_NAME_MAX_ZOD_FREE,
-} from './values';
+import { HOUSEHOLD_DEFAULT_NAME } from './values';
 
 /**
  * Household setup's shapes (Beta 1 spec K12, K13; chunk 0 plan, PR 3). Which request gets which
@@ -31,9 +29,17 @@ import {
 const CLIENT_ID = '019826b4-0000-7000-8000-000000000001';
 
 describe('the household name (K13)', () => {
-  it('pins the limit, and the barrel’s is the zod-free one lane O’s field reads', () => {
+  it('pins the limit', () => {
     expect(HOUSEHOLD_NAME_MAX).toBe(60);
-    expect(HOUSEHOLD_NAME_MAX).toBe(HOUSEHOLD_NAME_MAX_ZOD_FREE);
+  });
+
+  it('counts code points, as Postgres’s char_length does, not UTF-16 units', () => {
+    const astral = '💪';
+    expect(astral.length).toBe(2);
+    expect(householdNameSchema.safeParse(astral.repeat(HOUSEHOLD_NAME_MAX)).success).toBe(true);
+    expect(householdNameSchema.safeParse(astral.repeat(HOUSEHOLD_NAME_MAX + 1)).success).toBe(
+      false,
+    );
   });
 
   it('takes 60 characters and refuses 61, a blank and an empty name', () => {
@@ -101,7 +107,7 @@ describe('setup’s refusals (K12, O1)', () => {
     }
     // The return type cannot hold an admission word.
     expectTypeOf(publicSetupRefusal).returns.toEqualTypeOf<SetupPublicRefusal>();
-    expectTypeOf<'no_admission'>().not.toExtend<SetupPublicRefusal>();
+    expectTypeOf<SetupRefusal>().not.toExtend<SetupPublicRefusal>();
   });
 
   it('a result cannot carry a writer word', () => {
@@ -133,17 +139,20 @@ describe('setupResultSchema: K13’s outcomes', () => {
     expect(setupResultSchema.safeParse({ ok: true, existed: false, joined: 'yes' }).success).toBe(
       false,
     );
-    // A G1 success without it is the normal answer, and gains no key on the way through.
-    expect(setupResultSchema.parse({ ok: true, existed: true })).toEqual({
+    // A G1 success without it is the normal answer, and gains no key on the way through (strict:
+    // `toEqual` would not see a `joined: undefined` key).
+    expect(setupResultSchema.parse({ ok: true, existed: true })).toStrictEqual({
       ok: true,
       existed: true,
     });
   });
 
   it('a failure carries a public word and nothing else', () => {
-    expect(
-      setupResultSchema.safeParse({ ok: false, reason: SETUP_PUBLIC_REFUSAL.not_linked }).success,
-    ).toBe(true);
+    const refusal = { ok: false, reason: SETUP_PUBLIC_REFUSAL.not_linked } as const;
+    // A success's keys sent with a refusal are dropped, never passed through.
+    expect(setupResultSchema.parse({ ...refusal, joined: true, existed: true })).toStrictEqual(
+      refusal,
+    );
     expect(setupResultSchema.safeParse({ ok: false }).success).toBe(false);
   });
 });
@@ -152,7 +161,7 @@ describe('STARTER_SLUGS (K11; migration (e)’s CHECK reads it)', () => {
   it('pins the list: one starter at G1, the Daily Five', () => {
     expect(STARTER_SLUGS).toEqual(['daily_five']);
     expect(STARTER_SLUG.daily_five).toBe('daily_five');
-    expect(starterSlugSchema.safeParse('daily_five').success).toBe(true);
+    expect(starterSlugSchema.safeParse(STARTER_SLUG.daily_five).success).toBe(true);
     expect(starterSlugSchema.safeParse('daily-five').success).toBe(false);
   });
 });

@@ -13,7 +13,10 @@ import { keyBySelf } from './key-by-self';
  * control characters, never in a header or a filename). The setup screen's field reads it as its
  * `maxLength` through `@mat-plan/shared/values` (lane O's plan, `beta1-g1-5a-onboarding-and-ops.md`),
  * because a client that parsed with `householdNameSchema` would load zod; that schema
- * (`@mat-plan/shared/program/writes`) is built on it. Pinned by literal in `setup-shapes.test.ts`.
+ * (`@mat-plan/shared/program/writes`) is built on it. **It counts code points** (zod's `max`, as
+ * Postgres's `char_length` does), so 60 emoji fit; an HTML `maxLength` counts UTF-16 units, which makes
+ * the field stricter than the schema, never looser. A fake counts as the schema does, never by
+ * `.length`. Pinned by literal in `setup-shapes.test.ts`.
  */
 export const HOUSEHOLD_NAME_MAX = 60;
 
@@ -31,7 +34,9 @@ export const SETUP_REFUSAL = keyBySelf(SETUP_REFUSALS);
 /**
  * **What a client is answered.** The three admission words are one outcome to a person, "not
  * linked yet" (`not_linked`), so a caller cannot learn which state an admission is in. `invalid`
- * is the input refused (the household name); `not_found` and `retry` are the transport's
+ * is the input refused: the household name, or a `clientId` this caller cannot use because another
+ * household's setup recorded it (nothing is written, and the admission stays unused; the setup
+ * writer's owed list). `not_found` and `retry` are the transport's
  * (`TRANSPORT_REFUSALS`, `./program/actions`, whose `satisfies` holds them to this list).
  */
 export const SETUP_PUBLIC_REFUSALS = ['not_linked', 'invalid', 'not_found', 'retry'] as const;

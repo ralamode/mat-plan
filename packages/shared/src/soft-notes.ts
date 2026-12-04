@@ -1,7 +1,7 @@
 /**
  * **The two graces of Beta 1's soft notes** (spec K8, L6; chunk 0 plan P9). Zod-free, and in their
  * own module rather than `./bodyweight` (where K8 names them), because they serve the soft notes
- * (the weigh-in's 8% note, `BODYWEIGHT_SOFT_CHANGE`) and the post-save ✓ (L6), not only the weigh-in.
+ * (the weigh-in's note, `BODYWEIGHT_SOFT_CHANGE`) and the post-save ✓ (L6), not only the weigh-in.
  *
  * **They are judged after the double-tap window, never instead of it.** A ✓ inside
  * `TICK_DOUBLE_TAP_MS` (`apps/web/lib/constants.ts`) of the tap before it is dropped first,
@@ -13,7 +13,7 @@
  */
 
 /**
- * After a soft note shows (the weigh-in's 8% note, L13; G1b's far-weight note, L9), a ✓ within this
+ * After a soft note shows (the weigh-in's note past `BODYWEIGHT_SOFT_CHANGE`, L13; G1b's far-weight note, L9), a ✓ within this
  * many milliseconds of the note is ignored, and a later ✓ stores the value (K8).
  */
 export const SURE_GRACE_MS = 1000;

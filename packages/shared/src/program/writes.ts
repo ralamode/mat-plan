@@ -88,10 +88,10 @@ export type ExtraResult = z.infer<typeof extraResultSchema>;
  * key on this input only if a second starter is ever offered.
  */
 export const copyStarterSchema = z.object({ clientId: lowerCaseUuidSchema });
+export type CopyStarter = z.infer<typeof copyStarterSchema>;
 
 /** A starter's slug as a write would take it (`STARTER_SLUGS`, `./program-shapes`). No input reads it at G1. */
 export const starterSlugSchema = z.enum(STARTER_SLUGS);
-export type CopyStarter = z.infer<typeof copyStarterSchema>;
 
 /**
  * What `copyStarter` answers. **`existed: true` means the household already had a live copy, made
@@ -131,7 +131,8 @@ export const setupHouseholdSchema = z.object({
 export type SetupHousehold = z.infer<typeof setupHouseholdSchema>;
 
 /**
- * **What `setupHousehold` answers: K13's outcome table.**
+ * **What `setupHousehold` answers: K13's outcome table**, trimmed to the rows a result shows; where
+ * this copy and the spec's differ, the spec wins.
  *
  * | Request                                        | Answer                                                              |
  * | ---------------------------------------------- | ------------------------------------------------------------------- |
@@ -140,6 +141,7 @@ export type SetupHousehold = z.infer<typeof setupHouseholdSchema>;
  * | A member calling again with another `clientId` | `{ ok: true, existed: true }`; nothing is made                      |
  * | Two concurrent submits                         | One household; each answers by the rows above once the first commits |
  * | The caller holds only a join admission         | `{ ok: false, reason: 'not_linked' }`; nothing is written (RG48)    |
+ * | A `clientId` another household's setup used    | By the caller's own state: a member `existed: true`; no usable admission `not_linked`; a valid create admission `invalid`. Nothing is written |
  * | Reserved, not built at G1: a join admission is used | `{ ok: true, existed: false, joined: true }`                   |
  *
  * **At G1, `existed: true` means only one thing: a member called again with another `clientId`,**

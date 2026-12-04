@@ -160,7 +160,7 @@ describe('household setup and the soft notes, from the root barrel (chunk 0 plan
     }
   });
 
-  it('reads the setup name’s limit without zod, and names the graces and the starter', () => {
+  it('imports the setup name’s limit from the values subpath, and names the graces and the starter', () => {
     expect(HOUSEHOLD_NAME_MAX).toBeGreaterThan(0);
     expect([SURE_GRACE_MS, LATE_GRACE_MS].every((ms) => ms > 0)).toBe(true);
     const slug: StarterSlug = STARTER_SLUG.daily_five;

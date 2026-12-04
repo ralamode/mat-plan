@@ -9,7 +9,7 @@ import { WEEKDAYS } from '../day';
 import { uuidSchema } from '../id';
 import { CONTRACT_SCHEMAS, EXAMPLE } from '../test-support/contract-schemas';
 import { code } from '../test-support/source-graph';
-import { isUuid, schemaNodesWhere, uuidsIn } from '../test-support/deep-keys';
+import { inputHas, isUuid, isUuidNode, uuidsIn } from '../test-support/deep-keys';
 import { dayPlanSchema } from './day-shapes';
 import { everyTypeOnce, familyProgram, fixtureIds, heavyADraft } from './fixtures';
 import { lowerCaseUuidSchema } from './pieces';
@@ -75,13 +75,12 @@ describe('an id has one spelling after the parse (C25)', () => {
     // barrel's exports would silently skip what moved off it. Every subpath schema is held, except
     // the named ones that take no id (PR 3), each checked to take none.
     const TAKES_NO_ID = new Set(['householdNameSchema', 'setupResultSchema', 'starterSlugSchema']);
-    const takesAnId = (schema: z.ZodType) =>
-      schemaNodesWhere(z.toJSONSchema(schema, { io: 'input' }), (node) => node.format === 'uuid')
-        .length > 0;
+    const takesAnId = (schema: z.ZodType) => inputHas(schema, isUuidNode);
     const subpath = Object.entries(writes as Record<string, unknown>).filter(
       (entry): entry is [string, z.ZodType] => entry[1] instanceof z.ZodType,
     );
-    expect(subpath.length).toBeGreaterThan(TAKES_NO_ID.size + 6);
+    // Every exempt name is still on the subpath, so none is a stale entry that is never visited.
+    expect(subpath.map(([name]) => name)).toEqual(expect.arrayContaining([...TAKES_NO_ID]));
     // The detector's controls: it sees the id in a write that takes one, and none in a result.
     expect(takesAnId(writes.setupHouseholdSchema)).toBe(true);
     expect(takesAnId(writes.copyStarterSchema)).toBe(true);
