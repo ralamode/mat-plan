@@ -1943,10 +1943,11 @@ stacked on PR 5 (#913), which also edits `lib/constants.ts` and this plan.
   so the per-entry floor would fail on it. It is listed in `NO_TSX_YET` instead, which fails when a
   `.tsx` appears there, so the entry moves over then.
 - **The attribute rule is wider and narrower than P39's list** (the review of #915): an attribute
-  that is always copy (`aria-label`, `title`, `alt`, `placeholder`, a `…Label` prop, `hint`, `legend`)
+  that is always copy (`aria-label`, `title`, `alt`, `placeholder`, `label`, a `…Label` prop, `hint`, `legend`, `children`)
   is flagged for any letter, not only a prose shape, so `aria-label="close"` is caught; and ids, id
   lists (`aria-describedby` and its kin), `…ClassName` props, `rel`, `target`, `method`, `accept`,
-  `media`, `name`, `form`, `htmlFor`, `key` and `data-*` are never copy, so a lane's external link or
+  `media`, `name`, `form`, `htmlFor`, `key`, `autoComplete`, `pattern`, `headers` and `data-*` are never
+  copy (`name` and `form` on a component too, a gap the review accepted), so a lane's external link or
   form field is not refused. The walk also reaches a template's `${…}`, `as`, `satisfies`, `!` and an
   array's elements. Each rule has a red or a green case; the guard reuses `appSources()` and
   `lineOf` (W14).
