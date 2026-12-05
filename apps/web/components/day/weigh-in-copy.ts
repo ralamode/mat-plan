@@ -11,8 +11,10 @@
  * (contract-refresh-3: that waits for the first line that differs by kind). L13's note carries no
  * percentage, for anyone: a share of bodyweight is how a cut is talked about (P37).
  *
- * A `day` is `formatDayShort`'s and a weight `formatValueUnit`'s, as `BODYWEIGHT_COPY.lastTime` takes
- * them; a signed `diff` ("−0.4 lb") is the caller's.
+ * A `day` is `lastTimeWhen`'s ("Tue", or "Nov 3" from a week back), as `BODYWEIGHT_COPY.lastTime`
+ * takes it, and a weight `formatValueUnit`'s; `refDay`'s `when` is the weekday as the note says it
+ * ("Tuesday"), and `refToday`'s `time` is `minutesToClock`'s. A signed `diff` ("−0.4 lb") is the
+ * caller's.
  */
 export const WEIGH_IN_COPY = {
   /** L12 Simple: "Since Tue: −0.4 lb (0.4 lb less)". `change` is `more`, `less` or `same`. */

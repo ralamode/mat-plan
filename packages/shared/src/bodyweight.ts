@@ -256,17 +256,19 @@ const excludedPattern = (word: string) => {
   return new RegExp(`\\b${endings}\\b`, 'i');
 };
 
-const EXCLUDED_PATTERNS = CHILD_WEIGH_IN_EXCLUDED_WORDS.map((word) => ({
-  word,
-  pattern: excludedPattern(word),
-}));
+/** Built on the first call, so a module that only reads the weigh-in shapes builds no RegExp. */
+let excludedPatterns: { word: string; pattern: RegExp }[] | undefined;
 
 /**
  * The excluded words a line carries, in the list's order, plus `/day`-style rates as the word they
  * match (`/day`, `/wk`, `/week`). Empty when the line is plain.
  */
 export function excludedWordsIn(line: string): string[] {
-  const found = EXCLUDED_PATTERNS.filter(({ pattern }) => pattern.test(line)).map((x) => x.word);
+  excludedPatterns ??= CHILD_WEIGH_IN_EXCLUDED_WORDS.map((word) => ({
+    word,
+    pattern: excludedPattern(word),
+  }));
+  const found = excludedPatterns.filter(({ pattern }) => pattern.test(line)).map((x) => x.word);
   const rate = PER_PERIOD.exec(line);
   return rate ? [...found, `/${rate[1]!.toLowerCase()}`] : found;
 }

@@ -1924,7 +1924,9 @@ the list and the `NO_HOUSEHOLD_COPY` move (what the UX lens reads).
 **Owed to PR 11's docs fixes, from this refresh:** a dated spec Delta saying chunk 0 keys only the
 spec's quotes and L17's lines, each screen PR moves its own prototype strings under P35, L15's unit
 is "s", and, if question 1 says wait, L17's "How it is keyed"; and `lib/constants.ts` named
-integration-only in the spec's list of non-lane files.
+integration-only in the spec's list of non-lane files. Also, from PR 9's build: spec P4's quote
+("Moved to <day> · <reason>") becomes P35's "{workout} moved to {day}", the reason only when given;
+and § The strings' "a `day` is `formatDayShort`'s" becomes `lastTimeWhen`'s ("Tue", "Nov 3").
 
 **Answered (contract-refresh-3, maintainer-confirmed 2026-12-04):** both recommendations. (1)
 `isChildProfile` waits for the first string that differs by profile kind; L17 holds through
@@ -1951,7 +1953,8 @@ stacked on PR 5 (#913), which also edits `lib/constants.ts` and this plan.
   form field is not refused. The walk also reaches a template's `${…}`, `as`, `satisfies`, `!` and an
   array's elements. Each rule has a red or a green case; the guard reuses `appSources()` and
   `lineOf` (W14).
-- **9b, as built:** the keys of § The strings, with these choices. `WEIGH_IN_COPY.refDay(when, value)`
+- **9b, as built:** the keys of § The strings, with these choices. `program-contract.md`, which owns
+  `bodyweight.ts`, names the list and its matcher (row 12 did not name that guide). `WEIGH_IN_COPY.refDay(when, value)`
   and `refToday(value, time?)` are Simple's two references (the prototype's `bw.ref.day.morning` and
   `bw.ref.today.morning`); the slot-named forms are G1b's. `movedTo` and `movedHere` take the reason
   as shown, and chunk 4a maps a `MoveReason` to its word. `excludedWordsIn` matches a single word with its own endings only ("cuts", "losing", "dropped",

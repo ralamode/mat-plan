@@ -1,7 +1,7 @@
 import { CHILD_WEIGH_IN_EXCLUDED_WORDS, excludedWordsIn, PROFILE_KIND } from '@mat-plan/shared';
 import { describe, expect, it } from 'vitest';
 
-import { formatDayShort } from '@/lib/date';
+import { formatDayShort, minutesToClock } from '@/lib/date';
 import { formatValueUnit } from '@/lib/entries/format-value-unit';
 
 import { WEIGH_IN_COPY } from './weigh-in-copy';
@@ -24,13 +24,19 @@ const KID = {
 } as const;
 
 const w = (n: number) => formatValueUnit(n, KID.unit);
-/** A dated reference, as the line shows it, and one earlier today with its time. */
+/**
+ * The references: a weekday, as `lastTimeWhen` gives it; a dated one (P37's `formatDayShort` fixture,
+ * so a date's digits are shown not to count as a figure); and one earlier today, with its time.
+ */
+const REF_WEEKDAY = 'Tue';
 const REF_DAY = formatDayShort('2026-11-17');
-const REF_TIME = '7:05';
+const REF_TIME = minutesToClock(7 * 60 + 5);
 
 /** Every line, rendered for the fixture. A new member is a type error here until it is added. */
 const RENDERED: Record<keyof typeof WEIGH_IN_COPY, string[]> = {
-  since: [WEIGH_IN_COPY.since(REF_DAY, `−${w(KID.loss)}`, WEIGH_IN_COPY.less(w(KID.loss)))],
+  since: [REF_DAY, REF_WEEKDAY].map((day) =>
+    WEIGH_IN_COPY.since(day, `−${w(KID.loss)}`, WEIGH_IN_COPY.less(w(KID.loss))),
+  ),
   sinceOther: [WEIGH_IN_COPY.sinceOther(REF_DAY, formatValueUnit(32.2, 'kg'))],
   more: [WEIGH_IN_COPY.more(w(KID.loss))],
   less: [WEIGH_IN_COPY.less(w(KID.loss))],
@@ -86,6 +92,7 @@ describe('L17: a child’s weigh-in lines stay a plain difference', () => {
   });
 
   it('renders at least one line for every member', () => {
+    expect(Object.keys(RENDERED).sort()).toEqual(Object.keys(WEIGH_IN_COPY).sort());
     for (const [key, lines] of Object.entries(RENDERED))
       expect(lines.length, key).toBeGreaterThan(0);
   });
@@ -130,10 +137,10 @@ describe('L17: a child’s weigh-in lines stay a plain difference', () => {
 
 describe('the lines (L12 Simple, L13)', () => {
   it('reads as the prototype’s, the percentage dropped', () => {
-    expect(RENDERED.since[0]).toBe('Since Tue, Nov 17: −0.4 lb (0.4 lb less)');
+    expect(RENDERED.since[1]).toBe('Since Tue: −0.4 lb (0.4 lb less)');
     expect(
       WEIGH_IN_COPY.checkNumber('77.9 lb', '7 lb', WEIGH_IN_COPY.refDay('Tuesday', '70.9 lb')),
     ).toBe('Check the number: 77.9 lb is 7 lb from Tuesday’s weigh-in, 70.9 lb.');
-    expect(RENDERED.refToday[1]).toBe('today’s earlier weigh-in at 7:05, 70.9 lb');
+    expect(RENDERED.refToday[1]).toBe(`today’s earlier weigh-in at ${REF_TIME}, 70.9 lb`);
   });
 });
