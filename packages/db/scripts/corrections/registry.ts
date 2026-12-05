@@ -36,7 +36,7 @@ import {
   liveMembershipsOf,
   parseAccountList,
 } from './accounts';
-import { CorrectionRefusal, redactedFailure } from './redact';
+import { CorrectionRefusal, FAILED_AT, redactedFailure } from './redact';
 import { note, summaryLine, type CorrectionLine } from './summary';
 import {
   correctionTargetDatabaseIsUnnamed,
@@ -1299,7 +1299,9 @@ export const ERASURE_ACCOUNT_RECHECK_NAME = 'erasure-account-recheck';
  * ```
  *
  * A `no` permits a deletion outside the database, and an empty database answers `no` for every
- * account. So it **fails closed and needs positive evidence of production**, in one
+ * account. So it **fails closed**: it refuses what it can recognise as not production, and an empty
+ * or seed-only database. The positive evidence is the operator's: the runbook compares its `target:`
+ * host and households note with the erasure's. In one
  * `REPEATABLE READ READ ONLY` transaction:
  * 1. the erasure gate, production only, on the URL and then on the `current_database()` this
  *    connection reads (`observed`): a local, preview or unnamed target, or a connection to another
@@ -1325,10 +1327,18 @@ const erasureAccountRecheck: Correction = {
       const gate = { apply: false, productionOnly: true };
       const before = erasureTargetIssue(url, null, gate);
       if (before || url === undefined) throw recheckRefusal(before ?? 'no target');
-      const ids = parseAccountList(
-        process.env[ERASE_RECHECK_ACCOUNTS_ENV],
-        ERASE_RECHECK_ACCOUNTS_ENV,
-      );
+      // The list's own refusals end "nothing written"; here, as every re-check refusal, no answer.
+      const ids = (() => {
+        try {
+          return parseAccountList(
+            process.env[ERASE_RECHECK_ACCOUNTS_ENV],
+            ERASE_RECHECK_ACCOUNTS_ENV,
+          );
+        } catch (err) {
+          if (!(err instanceof CorrectionRefusal)) throw err;
+          throw recheckRefusal(err.message.replace(/[;.] [Nn]othing written\.?$/, ''));
+        }
+      })();
       ids.forEach((id, i) => {
         if (accountIssue(id) === 'shape') {
           throw recheckRefusal(`account ${i + 1} of ${ids.length} is not a Clerk user id`);
@@ -1358,7 +1368,10 @@ const erasureAccountRecheck: Correction = {
         ];
       }, DRY_RUN_TRANSACTION);
     } catch (err) {
-      throw redactedFailure(ERASURE_ACCOUNT_RECHECK_NAME, err);
+      // Redacted (the read binds the Clerk ids), and worded as a read: a failure gave no answer.
+      const failed = redactedFailure(ERASURE_ACCOUNT_RECHECK_NAME, err);
+      if (failed instanceof CorrectionRefusal) throw failed;
+      throw recheckRefusal(failed.message.replace(` ${FAILED_AT}`, ''));
     }
   },
 };

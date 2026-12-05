@@ -1103,8 +1103,12 @@ production; `OPS-2` PR 1 deployed (§ "A household or athlete with a seed id", t
 - **The production direct string is read once and never typed into a command line.** History is the
   leak (§ "Rotate a secret"):
 
+  Paste the production DIRECT (unpooled) string after this line, then Enter; it does not echo. No
+  comment goes on the line: interactive zsh does not treat `#` as one, and an apostrophe in it opens
+  a quote that echoes whatever is pasted next.
+
   ```bash
-  read -rs PROD_DB   # paste the production DIRECT (unpooled) string, then Enter; it does not echo
+  read -rs PROD_DB
   ```
 
   Each command passes it inline as `DATABASE_URL_UNPOOLED="$PROD_DB"`, and step 8 ends with
@@ -1561,7 +1565,8 @@ production's was at the cut, and nothing has migrated since. Check it after the 
 any household, athlete, program or item removed after the branch was cut, which a family was told
 had gone. List the ledger entries whose apply date is after the cut, and run each removal again from
 its dry run. ⚠️ **Not yet possible for every entry:** the ledger holds no target for a fresh-start
-erasure (it takes none) and the general `erase-household` (`PRIV-3` 2b) is not built. If any entry
+erasure (it takes none), and `erase-household` (`PRIV-3` 2b) re-applies a household entry from its
+dry run, but nothing yet re-applies an athlete or item entry. If any entry
 after the cut cannot be re-applied, **stop**: leave the app disabled and decide with the maintainer.
 
 🔴 **After the fresh start's step 7, never restore to a point before its step 3** (§ "The fresh start").
@@ -1738,19 +1743,31 @@ unverified recipient, not on the operator producing an extract at all.
 
 **2. One sitting, one shell.** Open one terminal for steps 3 to 6, in a checkout of `main` (the
 script refuses when its migration journal and the database's ledger differ). Read the two values once,
-by hidden prompt; they are passed inline on each command and **never `export`ed**:
+by hidden prompt; they are passed inline on each command and **never `export`ed**. Run one line at a
+time and paste its value after it: first the household's `public_id`, from the ledger; then
+production's DIRECT (unpooled) string, from the Neon console. Neither echoes. No comment goes inside
+these blocks: interactive zsh does not treat `#` as one, and an apostrophe in it opens a quote that
+echoes the value pasted next, or runs it as a command into the history.
 
 ```sh
-read -rs ERASE_HOUSEHOLD_PUBLIC_ID   # the household's public_id, from the ledger; it does not echo
-read -rs PROD_DB                     # production's DIRECT (unpooled) string, from the Neon console
+read -rs ERASE_HOUSEHOLD_PUBLIC_ID
+read -rs PROD_DB
 ```
 
 The household id stays set until step 5 ends; the direct string until step 6 ends (both re-checks
-need it). **From step 3 to step 5, merges to `main` are frozen**: a migration that lands
+need it). **From step 3 to step 5, merges to `main` are frozen**, as the fresh start's step 1 freezes
+them: tell the lanes, and check the newest `migrate.yml` run on `main` is green with nothing queued.
+A migration that lands
 mid-procedure makes the script refuse, and the dry run's read locks would hold `migrate.yml`'s DDL
 back until its timeout. **Before step 4:** Precondition 1's re-confirmation, step 1 delivered or
 declined, and a restore branch cut with **no compute** — the Neon console shows no branch with
-compute. A branch with compute is a second copy of production that every check below would accept.
+compute other than production's own. A branch with compute is a second copy of production that every check below would accept.
+
+**On any stop, and whenever the shell is lost:** `unset ERASE_HOUSEHOLD_PUBLIC_ID PROD_DB` and close
+the shell. A pre-flight stop also lifts the freeze, since its remedy is a correction PR. To resume,
+start again at step 2 (`read -rs` both again), and the first command's `target:` must equal the
+recorded host. A re-check refused by the migration check after the freeze: `git pull --ff-only` in
+the same shell and run it again.
 
 **3. The dry run.**
 
@@ -1767,14 +1784,22 @@ It reads in one read-only snapshot and writes nothing. Then:
 - Record the `PERSONAL` block (step 0b) and the `households not in SEED_PUBLIC_IDS` note.
 - `NOT FOUND` means no household has that id: a mistyped id, or one already erased. Stop.
 - **Any `pre-flight (x)` line stops the procedure.** Locate its rows with the letters table below,
-  remedy them, and dry run again. Write down the `total`.
+  remedy them, and dry run again. Keep the `total` for step 4, where it is typed back; it is a count
+  of the family's rows, so it is never written to the ledger.
 
 **The pre-flight letters.** The script prints a letter and a count, never a row. Finding the rows is a
 hand read, against the same three CTEs:
 
+Open the read session in the same shell, read-only by the server, not by care:
+
+```sh
+PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=60s' psql -d "$PROD_DB" \
+  -v ON_ERROR_STOP=1 -v household_public_id="$ERASE_HOUSEHOLD_PUBLIC_ID"
+```
+
 ```sql
--- Read-only. Bind :household_public_id; every query below starts with these three CTEs.
-WITH h AS (SELECT id FROM households WHERE public_id = :household_public_id),
+-- Paste this WITH prefix before each statement below.
+WITH h AS (SELECT id FROM households WHERE public_id = :'household_public_id'),
      p AS (SELECT id FROM profiles WHERE household_id = (SELECT id FROM h)),
      b AS (SELECT id FROM program_blocks WHERE household_id = (SELECT id FROM h))
 ```
@@ -1869,35 +1894,63 @@ check takes `(j)`.
 **The (d) repoint**, because "stop" is not an answer for it: the row is legitimate app data, not
 corruption. For each other household's row on one of H's movements, repoint it to a clone of that
 movement owned by **that** household — a fresh `newId()` `public_id`, the same `slug` and `name`,
-`household_id` = that household. ⚠️ The clone carries the other household's free text as `name`
-([data-inventory.md](./privacy/data-inventory.md) §4). Rehearse it first as `BEGIN; … ROLLBACK;`
-and read the (d) query inside it (zero), then run it again with `COMMIT`, **in its own transaction
-before step 4**, and dry run again. The script re-reads (d) under its locks (`preflight.ts`), so a
-row that lands in between refuses the apply. ⛔ **Never `UPDATE movements SET household_id = NULL`**:
+`household_id` = that household; if that household already owns a movement with the slug (the
+clone's `INSERT` raises `23505`), repoint to that row instead. ⚠️ The clone carries the other
+household's free text as `name` ([data-inventory.md](./privacy/data-inventory.md) §4). It rewrites
+another family's rows, so **the restore branch is cut before it**, not only before step 4. It is the
+procedure's one hand write, in its own transaction before step 4, rehearsed first:
+
+```sql
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+SELECT current_database();   -- the production database, or ROLLBACK
+-- The clone: every column of the H movement :old, except id, with public_id and household_id replaced.
+INSERT INTO movements (public_id, household_id, slug, name /* , every other column but id */)
+  SELECT :clone_public_id, :other_household_id, slug, name /* , the same columns */ FROM movements
+   WHERE id = :old AND household_id = (SELECT id FROM households WHERE public_id = :household_public_id)
+  RETURNING id;               -- :clone
+-- The rows the (d) query located, guarded on the value they move FROM; check the row count.
+UPDATE entries SET movement_id = :clone, updated_at = now()
+ WHERE id = ANY(:located_entry_ids) AND movement_id = :old;
+UPDATE prescriptions SET movement_id = :clone, updated_at = now()
+ WHERE id = ANY(:located_prescription_ids) AND movement_id = :old;
+-- The (d) query again: it must read zero for H.
+ROLLBACK;   -- the rehearsal; then the same statements again, ending COMMIT
+```
+
+Then dry run again. The script re-reads (d) under its locks (`preflight.ts`), so a row that lands in
+between refuses the apply. ⛔ **Never `UPDATE movements SET household_id = NULL`**:
 it promotes this household's text into the global catalog, where every household is served it.
 
 **4. Apply.** Re-confirm on the verified channel (Precondition 1) immediately before.
 
 ```sh
-EXPECT_ERASED_ROWS=<the dry run's total> ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" \
+EXPECT_ERASED_ROWS=NNN ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" \
   DATABASE_URL_UNPOOLED="$PROD_DB" pnpm --filter @mat-plan/db db:correct erase-household --apply
 ```
 
-The runner's `target:` must equal step 3's. Inside one transaction the script checks the connected
+`NNN` is the dry run's total. The runner's `target:` must equal step 3's. Inside one transaction the script checks the connected
 database, the migration ledger (again after the deletes), the seed ids and the global catalog, runs
 every pre-flight again under its locks, deletes in the order below, and compares the total with the
 variable; any difference rolls everything back. **The proof is its `✓ erased … N row(s)` line, with N
 equal to the variable.** Its `PERSONAL` block and its `restore point:` line go to the ledger.
-**No `✓ erased` line means the outcome is unknown: step 4b, never "it rolled back".** A refusal
-(`✗ REFUSED`) with a reason the script names did roll back; fix what it names and dry run again.
+**No `✓ erased` line means the outcome is unknown: step 4b, never "it rolled back".** The runner
+prints `✗ REFUSED/FAILED` for both kinds of stop. A **refusal** is a reason the script names (a
+pre-flight, a total, a migration, a target): it rolled back; fix what it names and dry run again. A
+line `erase-household failed (nothing committed, unless it failed at COMMIT …): <code>` is **not** a
+refusal: step 4b.
 
 **4b. If it failed without a refusal** (a dropped connection, a timeout, a failure at `COMMIT`, or a
-run still silent after a minute past `mode: APPLY`, which you interrupt with Ctrl-C), the
+run still silent two minutes after `mode: APPLY`, which you interrupt with Ctrl-C; the runner then
+prints `failed (nothing committed, unless it failed at COMMIT …)`, not a reason of the script's), the
 ledger records the outcome as **unknown**, and nothing outside the database is touched until it is
 reconciled. Re-run the dry run in the same shell. It counts as committed only when all of these hold:
 the `target:` equals step 3's, the dry run says `NOT FOUND`, it prints no migration note, and its
 households note is step 3's with H removed. Then step 6's list is 0b's, the re-checks decide, and the
-ledger records the reconciliation and no restore point. Found: nothing committed; start again at step 3. Anything else: stop until it is explained. A failure that repeats is a bug: fix it forward in a PR,
+ledger records the reconciliation and no restore point; the held restore branch stands in for it.
+Found: nothing committed; start again at step 3, and if that later dry run says `NOT FOUND`, the
+first apply landed late (a `COMMIT` delivered after the interrupt): reconcile it as above. Anything else: stop until it is explained. A failure that repeats is a bug: fix it forward in a PR,
 move the date and tell the family. **Never a hand `DELETE`.**
 
 **5. Cross-check, after the commit.** Not the proof (step 4's line is): the dry run again, same shell,
@@ -1910,15 +1963,19 @@ with the maintainer and recorded in the ledger. Nothing is deleted by default.
 **The household's part is unconditional:** permanently delete its signed consent form **by its
 file**, from Drive and then that same file from Drive's trash (never empty the whole trash), whatever
 happens to the accounts. **The accounts' part runs the re-check first** and covers only the accounts
-step 6 will delete; a kept account keeps its waitlist entry, invitation and admission. The re-check:
+step 6 will delete; a kept account keeps its waitlist entry, invitation and admission. **A household
+whose `PERSONAL` block lists no account skips the re-check and step 6**, and the ledger records "no
+accounts". Otherwise run the re-check, pasting after the `read` line **every id of the block, hidden
+ones included, in the block's order, on one line separated by spaces**:
 
 ```sh
-read -rs ERASE_RECHECK_CLERK_USER_IDS   # step 0b's ids, from the ledger: one line, spaces between
+read -rs ERASE_RECHECK_CLERK_USER_IDS
 ERASE_RECHECK_CLERK_USER_IDS="$ERASE_RECHECK_CLERK_USER_IDS" DATABASE_URL_UNPOOLED="$PROD_DB" \
   pnpm --filter @mat-plan/db db:correct erasure-account-recheck
 ```
 
-It prints positions only (`account 2 of 3: a live membership: yes`). Its `target:` must equal step
+It prints positions only (`account 2 of 3: a live membership: yes`), in the order pasted: answer k
+is the block's k-th line. **`of N` must equal the block's number of lines; a different N stops.** Its `target:` must equal step
 3's and its households note step 5's; a difference stops step 6 until it is explained. A refusal
 gives no answer, and no answer permits no deletion. Then, for each account step 6 will delete:
 
@@ -1939,11 +1996,12 @@ Clerk dashboard. **Delete an account only if this re-check says `no` and the app
 - a `yes` is **kept**: the account is another household's sign-in as well. The ledger records "kept:
   live elsewhere";
 - **a `here: hidden` account is never deleted by this procedure**, whatever the re-check says. It
-  belongs to someone removed from H before the request, who is not part of it, and the family cannot
-  ask on their behalf. The ledger records "kept: not part of the request"; deleting it is that
-  person's own request _(maintainer, 2026-12-04)_;
+  belongs to someone removed from H before the apply (the mark is as of that run), who is not part of
+  the request. The ledger records "kept: not part of the request"; deleting it is a separate request
+  _(maintainer, 2026-12-04)_;
 - an account whose answer changed from `yes` at 5b to `no` here goes back through 5b's accounts' part
-  first.
+  first; one that changed from `no` to `yes` is kept, and the ledger records that 5b already removed
+  its waitlist entry and invitation.
 
 Clerk dashboard → each account to delete → Delete user, then read back that each is gone (record a
 failure as pending, as in 5b). The database delete does not touch Clerk. The notice says which
@@ -2123,7 +2181,10 @@ household, and this repo is public and permanent.
 | Apply date                       | What `OPS-3` replays against                                            |
 | Outcome (step 4)                 | `committed`, or `unknown` and then its 4b reconciliation                |
 | Restore point (step 4)           | The apply's `restore point:` line: where `OPS-3` restores to            |
-| Account re-checks (5b, 6)        | Each date; then each account deleted, or kept with its reason           |
+| Account re-checks (5b, 6)        | Each date and each account's answer; then each deleted, or kept and why |
+| Target host (step 3)             | The production endpoint the runs printed; never the string              |
+| Households notes (steps 3, 5)    | The two counts the re-checks are compared with                          |
+| Full copy (step 1)               | Delivered on a date, or declined                                        |
 | Restore-branch-deleted date      | Proof the held copy is gone                                             |
 | Export outcome (fresh start)     | K15: the in-app export and full copy, each taken or declined at the go  |
 | Branch name and expiry           | Which held copy exists, and until when                                  |
@@ -2153,7 +2214,7 @@ the kind of thing someone asking to be deleted does not expect to be kept. It is
 
 **When:** the household asks for one athlete's data to be removed, not the whole household's.
 [privacy/notice.md](./privacy/notice.md) → "Deleting your data" promises it. **Manual until `PRIV-3`
-scripts it**, as the household delete is; the guarded script is `PRIV-3`'s. Read
+scripts it**, as the household delete now is (`PRIV-3` PR 3 scripts this one); the guarded script is `PRIV-3`'s. Read
 ["Delete a household"](#delete-a-household-and-everyone-in-it-priv-1) first: this section reuses its
 delete order and its ledger, and says only what differs. Its apply is one explicit transaction, typed
 by hand until `PRIV-3` PR 3 scripts it: `BEGIN; SET LOCAL lock_timeout = '5s'; SET LOCAL
@@ -2187,8 +2248,9 @@ statement_timeout = '60s';`, then this section's pre-flights again inside it (an
 ### Steps
 
 **0. Record the request** in the ledger (below). Erasing an athlete deletes no sign-in account. If an
-adult athlete also asks for **their account** to go, delete their Clerk user as the household delete's
-step 6 does (record its id at the ledger first); their `household_members` row is hidden by removing
+adult athlete also asks for **their account** to go, delete their Clerk user by the Clerk-dashboard
+half of the household delete's step 6 (the dashboard, then the read-back; it has no apply mark to
+check), and record its id at the ledger first; their `household_members` row is hidden by removing
 the membership and keeps its `clerk_user_id` until the household goes.
 
 **1. Offer the athlete's export first**, in the app (`/p/<profileId>/export`, which only the
@@ -2373,8 +2435,11 @@ typed (a movement of its own) to be removed, and nothing else. The app can renam
 workout (since FAM-1 7b-ii), but delete neither, and it can neither rename nor delete a typed item, so FAM-1 7b-i's notice
 sentence tells the household to ask. **Manual until `PRIV-3` scripts it** (PR 3b scripts the program
 removal). Read ["Delete a household"](#delete-a-household-and-everyone-in-it-priv-1) first: this
-section reuses its transaction shape, its pre-flights and its delete order, restricted to one program,
-workout or item, and says only what differs.
+section reuses its pre-flights and its delete order, restricted to one program, workout or item, and
+says only what differs. Its apply is one explicit transaction, typed by hand: `BEGIN; SET LOCAL
+lock_timeout = '5s'; SET LOCAL statement_timeout = '60s';`, the target locked (step 4 below), this
+section's pre-flights again inside it (any non-zero → `ROLLBACK`), its deletes in order, its counts
+(every row 0), and `COMMIT`.
 
 ### ⛔ Preconditions
 

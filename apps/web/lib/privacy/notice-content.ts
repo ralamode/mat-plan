@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-01. This is a beta."
+            "text": "Last updated: 2026-12-04. This is a beta."
           }
         ]
       }
@@ -1623,6 +1623,20 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             "text": "Permanently, including its history"
           }
         ]
+      },
+      {
+        "term": [
+          {
+            "k": "text",
+            "text": "A sign-in account kept after your household is deleted (\"Deleting your data\")"
+          }
+        ],
+        "desc": [
+          {
+            "k": "text",
+            "text": "Held by Clerk until its holder asks for it to be deleted. Nothing removes it on its own."
+          }
+        ]
       }
     ]
   },
@@ -2160,8 +2174,35 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ", not hidden. Your\nsign-in accounts are deleted too, with two exceptions. An account that is also a member of another\nhousehold is kept, because it is that household's sign-in as well. The account of someone removed\nfrom your household before you asked is kept, because they are not part of your request; they can\nask for it to be deleted themselves."
+        "text": ", not hidden. Your\nsign-in accounts are deleted too, except in two cases. Such an account stays at Clerk as a sign-in\nonly (the details listed under \"Who else it passes through\") and holds none of your household's data:"
       }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "text",
+              "text": "an account that has joined another household by the time we delete it, because that household\nsigns in with it;"
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "text",
+              "text": "the account of someone removed from your household before it is deleted, because they are not part\nof your request. They can ask us to delete it, at the address under \"Asking for anything\"."
+            }
+          ]
+        }
+      ]
     ]
   },
   {
@@ -2398,13 +2439,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "A sign-in account kept for one of the two reasons above."
+                  "text": "A sign-in account kept for one of the two reasons above"
                 }
               ]
             },
             {
               "k": "text",
-              "text": " It is a login (an email address and a\nGoogle identity) and holds none of your household's data."
+              "text": " — a sign-in only, at Clerk, with none\nof your household's data. It stays until its holder asks for it to be deleted."
             }
           ]
         }
@@ -2458,6 +2499,40 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             {
               "k": "text",
               "text": ". A data correction\nfrom the same period also keeps a few record identifiers, and the times some weigh-ins were saved. That is being worked on, and it is a permanent\nlimitation of having built this in the open."
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "k": "h2",
+    "children": [
+      {
+        "k": "text",
+        "text": "What changed on 4 December 2026"
+      }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Deleting your household says which sign-in accounts are kept."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " Until now this notice said every\nsign-in account is deleted with the household. Two are kept: one that has joined another household,\nand one of someone removed from your household before it is deleted. See \"Deleting your data\"."
             }
           ]
         }

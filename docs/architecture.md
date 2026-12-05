@@ -981,7 +981,8 @@ left in prose. Since `PRIV-3` 2b-ii the database part is the script `erase-house
 edges carry the non-obvious constraints: **the sign-in accounts are captured before the apply**, from
 the last dry run's `PERSONAL` block (after AUTH-1 the mapping lives in the rows the apply destroys);
 **an unknown outcome is reconciled before anything outside the database is touched** (4b); and **no
-Clerk account is deleted without a re-check**, which needs positive evidence of production. A
+Clerk account is deleted without a re-check**, which refuses what it can recognise as not
+production, and whose `target:` host and households note the operator compares with the erasure's. A
 `here: hidden` account is never deleted.
 
 ```mermaid

@@ -1673,6 +1673,18 @@ const PREVIEW_URL = 'postgres://u:p@ep-verify.invalid/mat_plan_preview';
 async function verifyAccountRecheck(): Promise<void> {
   const recheck = correctionNamed(ERASURE_ACCOUNT_RECHECK_NAME);
   const NO_ANSWER = /no answer, so delete no account on this run/;
+  // Its timeouts, pinned from the source: PGlite's session already carries the same values, so no
+  // run here could tell them missing (docs/lessons.md → Database, first entry).
+  {
+    const src = readFileSync(new URL('../corrections/registry.ts', import.meta.url), 'utf8');
+    const start = src.indexOf('const erasureAccountRecheck: Correction = {');
+    const body = src.slice(start, src.indexOf('\n};\n', start));
+    const timeouts = body.indexOf('await setLocalTimeouts(tx, ');
+    assert.ok(
+      start >= 0 && timeouts >= 0 && timeouts < body.indexOf('SELECT current_database()'),
+      'PRIV-3 2b-ii: the re-check sets its timeouts before its first read',
+    );
+  }
   await rolledBack(async (tx) => {
     const asDb = tx as unknown as Database;
     // L is live; G is hidden. Four accounts, one per answer the re-check must give.
@@ -1716,8 +1728,26 @@ async function verifyAccountRecheck(): Promise<void> {
         sink,
       );
 
+    // The transaction it opens: PGlite drops the config on a savepoint, so the proof holds the entry
+    // to what it passes, against the literal (comparing with the constant would be tautological).
+    const configs: unknown[] = [];
+    const recorded = new Proxy(asDb, {
+      get(t, key, receiver) {
+        const value = Reflect.get(t, key, receiver) as unknown;
+        if (key !== 'transaction' || typeof value !== 'function') return value;
+        return (fn: unknown, ...rest: unknown[]) => {
+          configs.push(rest[0]);
+          return (value as (...a: unknown[]) => Promise<unknown>).call(t, fn, ...rest);
+        };
+      },
+    });
     const sink: string[] = [];
-    const out = (await run({}, asDb, sink)).map(lineText);
+    const out = (await run({}, recorded, sink)).map(lineText);
+    assert.deepEqual(
+      configs,
+      [{ isolationLevel: 'repeatable read', accessMode: 'read only' }],
+      'PRIV-3 2b-ii: the re-check reads in one read-only snapshot (REPEATABLE READ READ ONLY)',
+    );
     assert.deepEqual(
       out.filter((l) => l.startsWith('account ')),
       [
@@ -1740,15 +1770,29 @@ async function verifyAccountRecheck(): Promise<void> {
     }
 
     // The wrong database, by URL or by connection: refused, no answer printed.
-    for (const [url, what] of [
-      ['postgres://u:p@localhost/postgres', 'a local target'],
-      [PREVIEW_URL, 'the preview'],
-      // PGlite's database is `postgres`: a URL naming another is a connection to the wrong one.
-      ['postgres://u:p@ep-verify.invalid/mat_plan', "an observed database that is not the URL's"],
+    // Each by its own text: PGlite's database is `postgres`, so the observed-database arm alone would
+    // refuse every URL here, and a generic match could not tell the preview's flag missing.
+    for (const [url, what, reason] of [
+      [
+        'postgres://u:p@localhost/postgres',
+        'a local target',
+        /does not run against a local database; no answer, so delete no account/,
+      ],
+      [
+        PREVIEW_URL,
+        'the preview',
+        /the target is the preview database: this erasure runs against production only; no answer/,
+      ],
+      // A URL naming another database than PGlite's is a connection to the wrong one.
+      [
+        'postgres://u:p@ep-verify.invalid/mat_plan',
+        "an observed database that is not the URL's",
+        /the connected database is not the one the URL names; no answer/,
+      ],
     ] as const) {
       await assert.rejects(
         run({ DATABASE_URL_UNPOOLED: url }),
-        NO_ANSWER,
+        reason,
         `PRIV-3 2b-ii: the re-check refuses ${what}`,
       );
     }
@@ -1798,7 +1842,17 @@ async function verifyAccountRecheck(): Promise<void> {
         (e: unknown) => e as Error,
       );
       const printed = [err.message, err.stack ?? '', String(err.cause ?? '')].join('\n');
+      assert.match(
+        err.message,
+        /erasure-account-recheck failed.*: 42P01 /,
+        'PRIV-3 2b-ii: the failing re-check failed in its read, not at an earlier refusal',
+      );
       assert.ok(!/user_/.test(printed), 'PRIV-3 2b-ii: a failing re-check prints no account id');
+      assert.match(
+        err.message,
+        NO_ANSWER,
+        'PRIV-3 2b-ii: a failing re-check says it gave no answer, not "nothing committed"',
+      );
     }, tx);
   });
 }

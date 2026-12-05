@@ -241,15 +241,18 @@ describe('the runbook pointers (R2b-8)', () => {
       [...text.matchAll(/steps? ((?:\d+[a-z]?(?:, | and )?)+)/g)].flatMap((m) =>
         m[1].split(/, | and /).filter(Boolean),
       );
-    const printed = new Set([
-      ...cited(HOUSEHOLD_RUNBOOK_BEFORE),
-      ...cited(HOUSEHOLD_RUNBOOK_AFTER),
-    ]);
-    const declared = new Set<string>([
-      ...HOUSEHOLD_RUNBOOK_CITES.household,
-      ...HOUSEHOLD_RUNBOOK_CITES.consent,
-    ]);
-    expect([...printed].sort()).toEqual([...declared].sort());
+    // Per section, in order: the consent half runs from its heading to "in place of", and every
+    // other step the two lines name is the household section's.
+    const [afterHousehold, fromConsent] = HOUSEHOLD_RUNBOOK_AFTER.split(
+      `"${CONSENT_RUNBOOK_HEADING}"`,
+    );
+    expect(fromConsent, 'the consent section is named once').toBeDefined();
+    const [consentHalf, rest] = fromConsent.split(' in place of ');
+    const unique = (labels: string[]) => [...new Set(labels)];
+    expect(
+      unique([...cited(HOUSEHOLD_RUNBOOK_BEFORE), ...cited(afterHousehold), ...cited(rest ?? '')]),
+    ).toEqual([...HOUSEHOLD_RUNBOOK_CITES.household]);
+    expect(unique(cited(consentHalf))).toEqual([...HOUSEHOLD_RUNBOOK_CITES.consent]);
     expect(HOUSEHOLD_RUNBOOK_BEFORE).toContain(HOUSEHOLD_RUNBOOK_HEADING);
     expect(HOUSEHOLD_RUNBOOK_AFTER).toContain(CONSENT_RUNBOOK_HEADING);
     expect(HOUSEHOLD_RUNBOOK_AFTER).toMatch(/here: hidden is never deleted/);

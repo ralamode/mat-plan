@@ -320,7 +320,8 @@ export const HOUSEHOLD_RUNBOOK_CITES = {
 export const HOUSEHOLD_RUNBOOK_BEFORE =
   `before --apply: docs/runbooks.md → "${HOUSEHOLD_RUNBOOK_HEADING}": Precondition 1 (for an ` +
   "outside family, OPS-3's rehearsal first), step 1 (the export, and the full copy delivered or " +
-  'declined), merges to main frozen, and a restore branch cut with no compute.';
+  'declined), merges to main frozen, and a restore branch cut with no compute, the Neon console ' +
+  'showing no other branch with compute.';
 
 /** The apply's pointer: what comes after (R2b-8). A `here: hidden` account is never deleted. */
 export const HOUSEHOLD_RUNBOOK_AFTER =

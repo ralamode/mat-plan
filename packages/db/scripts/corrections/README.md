@@ -61,7 +61,7 @@ still needs its own PR. Each correction below names the row that fixes the cause
    environment _(maintainer, 2026-11-17)_. Its row records no household, ever, and no date.
    Its procedure is the runbook's (2b-ii); **`erasure-account-recheck`** is that procedure's second
    standing entry, a `report` that reads its accounts from `ERASE_RECHECK_CLERK_USER_IDS` the same
-   way and answers by position only, refusing where it cannot prove the database is production.
+   way and answers by position only, refusing what it can recognise as not production; the runbook's host comparison is the positive check.
    **`delete-legacy-movements-2026-11-20` (CAT-3 R1) departs from rules 3 and 5:** it targets by a
    predicate (`legacyMovement()`: global rows that are not catalog rows, or carry a legacy seed
    `public_id`) and deletes by the internal ids it locked, never a `public_id` given to it; and, as a
