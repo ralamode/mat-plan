@@ -17,7 +17,9 @@ import { SEED_PROFILE_ROUTE } from './steps';
  * app-wide"). Forced colours drop box-shadows, and the app draws most focus as a `ring-*` shadow, so
  * `globals.css` gives every `:focus-visible` a real outline there, offset by `--forced-focus-offset`.
  * One control of each focus treatment, then the same two with forced colours off: the rule must not
- * change the normal look.
+ * change the normal look. The athlete tiles on Home lose their `ring-1` edge and their avatar's fill
+ * the same way, so they get a 1px border there (tech debt: "Profile tiles have no edge under forced
+ * colours"); the off test checks that border is absent too.
  */
 test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -109,7 +111,7 @@ test.describe('forced colours', () => {
   });
 });
 
-test('outside forced colours the rule changes nothing: the ring-only controls keep no outline', async ({
+test('outside forced colours nothing changes: no outline on ring-only controls, no tile border', async ({
   page,
 }) => {
   await page.emulateMedia({ forcedColors: 'none' });

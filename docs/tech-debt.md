@@ -109,7 +109,9 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
     shown by its `bg-foreground` fill, so only `font-semibold` is left (added 2026-12-04, from the
     profile-tile edge fix's UX lens).
 - **Impact:** low. Forced colours exist only on Windows (a laptop or tablet), and the page's `<h1>`
-  and date line still name the athlete and the day.
+  and date line still name the athlete and the day. The theme toggle has no such backup (the chosen
+  theme shows only as bold text), but under forced colours the system replaces the theme's colours
+  anyway, so the choice changes little there.
 - **Proposed fix:** `forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]` on the four
   current markers. It stays distinct from the `Highlight` focus outline by that outline's 2px gap.
 - **Severity:** low.
