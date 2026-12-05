@@ -142,13 +142,24 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
   - **The week strip's viewed day** (`app/p/[profileId]/day-nav.tsx`): only `font-medium` is left.
   - **The nav rail's current row** (`components/layout/nav-rail.tsx`): its `border-foreground` looks
     like every other border; only `font-medium` is left.
+  - **The theme toggle's selected option** (`components/theme/theme-toggle.tsx`, on Home): it is
+    shown by its `bg-foreground` fill, so only `font-semibold` is left (added 2026-12-04, from the
+    profile-tile edge fix's UX lens).
 - **Impact:** low. Forced colours exist only on Windows (a laptop or tablet), and the page's `<h1>`
-  and date line still name the athlete and the day.
-- **Proposed fix:** `forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]` on the three
+  and date line still name the athlete and the day. The theme toggle has no such backup (the chosen
+  theme shows only as bold text), but under forced colours the system replaces the theme's colours
+  anyway, so the choice changes little there.
+- **Proposed fix:** `forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]` on the four
   current markers. It stays distinct from the `Highlight` focus outline by that outline's 2px gap.
 - **Severity:** low.
 
-### Profile tiles have no edge under forced colours (added 2026-12-01, from the forced-colours focus review)
+### Profile tiles have no edge under forced colours (added 2026-12-01, from the forced-colours focus review) — ✅ CLOSED 2026-12-04
+
+> **Closed (upkeep).** Each athlete tile on Home and its avatar circle get `forced-colors:border`
+> (`components/profiles/profile-tile.tsx`): a 1px edge, a card's weight, lighter than a band's 2px or
+> the logged tick's 4px. The avatar was in the same state, its `bg-primary` fill dropped, leaving a
+> bare initial. `e2e/forced-colors-focus.spec.ts` reads both edges' width: 1px under forced colours
+> (0px without the fix), and 0px outside them. The text below is the original record.
 
 - **What & why it's debt:** `components/profiles/profile-tile.tsx` draws the tile's boundary with
   `ring-1`, a box-shadow, which forced colours drop, so on `/p` each tile is bare text.
