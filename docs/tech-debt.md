@@ -102,7 +102,14 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   `packages/shared/src/program/read-shapes.test.ts`, which freezes the list until then.
 - **Severity:** low.
 
-### `/settings` ships without zod only because the bundler drops unused barrel modules; no guard holds it (added 2026-12-01, shared `sideEffects: false`)
+### `/settings` ships without zod only because the bundler drops unused barrel modules; no guard holds it (added 2026-12-01, shared `sideEffects: false`) — ✅ CLOSED 2026-12-04
+
+> **Closed (upkeep).** `app/settings/athlete-list.tsx` takes `PROFILE_KIND_LABELS` from
+> `@mat-plan/shared/values`, and `/settings` (its `layout` and `page`) is now one of
+> `client-routes-are-zod-free.test.ts`'s routes and roots. Before the import moved, the guard named
+> the barrel import, with one chain per zod module (`page.tsx:5 → athlete-list.tsx:3 →
+packages/shared/src/index.ts → … → zod`); after it, the guard is green and nothing else in the
+> route's client graph reaches zod. The text below is the original record.
 
 - **What & why it's debt:** with `"sideEffects": false` on `packages/shared`, `/settings` stopped
   loading zod (−158.6 KiB): its one shared value, `PROFILE_KIND_LABELS` in
