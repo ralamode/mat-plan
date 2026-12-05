@@ -59,14 +59,22 @@ const RENDERED: Record<keyof typeof WEIGH_IN_COPY, string[]> = {
 };
 
 /** The weights a line may name: the fixture's, its reference's and their difference (and the kg one). */
-const ALLOWED_FIGURES = new Set([KID.weight, KID.reference, KID.loss, 32.2]);
+const ALLOWED_FIGURES = new Set([
+  `${KID.weight} lb`,
+  `${KID.reference} lb`,
+  `${KID.loss} lb`,
+  '32.2 kg',
+]);
+
+/** A weight's unit as one spelling: `lbs` and `pounds` are `lb`, `kgs` and `kilograms` are `kg`. */
+const unitOf = (u: string) => (/^(lbs?|pounds?)$/i.test(u) ? 'lb' : 'kg');
 
 /** Figures a child's line may not carry: a weight that is not one of the allowed, or a percentage. */
 function forbiddenFigures(line: string): string[] {
-  const weights = [...line.matchAll(/(\d+(?:\.\d+)?)\s*(?:lb|kg|pounds?|kilograms?)\b/gi)]
-    .filter((m) => !ALLOWED_FIGURES.has(Number(m[1])))
+  const weights = [...line.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(lbs?|kgs?|pounds?|kilograms?)\b/gi)]
+    .filter((m) => !ALLOWED_FIGURES.has(`${Number(m[1]!.replace(/,/g, ''))} ${unitOf(m[2]!)}`))
     .map((m) => m[0]);
-  const percentages = [...line.matchAll(/\d+(?:\.\d+)?\s*%/g)].map((m) => m[0]);
+  const percentages = [...line.matchAll(/\d+(?:\.\d+)?\s*(?:%|percent\b)/gi)].map((m) => m[0]);
   return [...weights, ...percentages];
 }
 
@@ -74,6 +82,12 @@ describe('L17: a child’s weigh-in lines stay a plain difference', () => {
   it('the fixture is a child’s profile, with a loss', () => {
     expect(KID.kind).toBe('kid');
     expect(KID.weight).toBeLessThan(KID.reference);
+    expect(KID.loss).toBeCloseTo(KID.reference - KID.weight);
+  });
+
+  it('renders at least one line for every member', () => {
+    for (const [key, lines] of Object.entries(RENDERED))
+      expect(lines.length, key).toBeGreaterThan(0);
   });
 
   for (const [key, lines] of Object.entries(RENDERED)) {
@@ -93,13 +107,25 @@ describe('L17: a child’s weigh-in lines stay a plain difference', () => {
 
   // The figure clause on its own: none of these carries a listed word, so only it can fail them.
   it.each([
-    ['a rate', '0.5 lb daily'],
+    ['a rate', '0.5 lb a session'],
     ['an amount left', '3 lb more to reach 80 lb'],
+    ['an amount left, in plural units', '2 lbs more to reach 80 lbs'],
+    ['the fixture’s weight in the other unit', '70.5 kg'],
     ['a percentage', '1.2% lighter'],
+    ['a percentage in words', '1.2 percent lighter'],
   ])('the figure clause finds %s with no listed word: "%s"', (_, line) => {
     expect(excludedWordsIn(line)).toEqual([]);
     expect(forbiddenFigures(line)).not.toEqual([]);
   });
+
+  // A rate that uses only the allowed difference: the figure clause passes it, so the words must not.
+  it.each(['0.4 lb less each day', '0.4 lb daily', '0.4 lb weekly', '0.4 lb/day', '0.4 lb per wk'])(
+    'the word list finds a rate on the allowed difference: "%s"',
+    (line) => {
+      expect(forbiddenFigures(line)).toEqual([]);
+      expect(excludedWordsIn(line)).not.toEqual([]);
+    },
+  );
 });
 
 describe('the lines (L12 Simple, L13)', () => {

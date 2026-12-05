@@ -206,6 +206,14 @@ describe('L17: the words a child’s weigh-in line may not carry (Beta 1 spec §
       'a week',
       'make weight',
       'weight class',
+      'daily',
+      'weekly',
+      'each day',
+      'every day',
+      'each week',
+      'every week',
+      'per wk',
+      'a wk',
     ]);
   });
 
@@ -213,8 +221,9 @@ describe('L17: the words a child’s weigh-in line may not carry (Beta 1 spec §
     ['Cutting for Saturday', ['cut']],
     ['He cuts 2 lb', ['cut']],
     ['Losing 0.4 lb', ['lose']],
-    ['0.4 lb lost', ['lose', 'lost']],
-    ['A loss since Tue', ['lose', 'loss']],
+    ['0.4 lb lost', ['lost']],
+    ['A loss since Tue', ['loss']],
+    ['Two losses', ['loss']],
     ['Dropped 1 lb', ['drop']],
     ['Shedding weight', ['shed']],
     ['Down 0.4 lb', ['down']],
@@ -232,6 +241,18 @@ describe('L17: the words a child’s weigh-in line may not carry (Beta 1 spec §
     ['0.5 lb/day', ['/day']],
     ['1 kg / wk', ['/wk']],
     ['2 lb/Week', ['/week']],
+    ['0.5 lb/days', ['/days']],
+    ['2 lb/mo', ['/mo']],
+    ['Under his weight-class', ['weight class']],
+    ['Make-weight Friday', ['make weight']],
+    ['0.4 lb daily', ['daily']],
+    ['0.4 lb weekly', ['weekly']],
+    ['0.4 lb less each day', ['each day']],
+    ['0.4 lb less every week', ['every week']],
+    ['0.4 lb per wk', ['per wk']],
+    ['0.4 lb a wk', ['a wk']],
+    ['Dropping fast', ['drop']],
+    ['Targeted', ['target']],
   ];
   for (const [line, words] of red) {
     it(`finds ${words.join(', ')} in "${line}"`, () => {
@@ -251,6 +272,8 @@ describe('L17: the words a child’s weigh-in line may not carry (Beta 1 spec §
     'Save 77.9 lb',
     'Fix the number',
     'Today’s earlier weigh-in at 7:05, 70.9 lb',
+    // Words that begin with a listed one's letters, which its endings do not reach.
+    'A cute shirt, the close of the download, a dropdown, a package',
   ];
   for (const line of green) {
     it(`finds nothing in "${line}"`, () => {

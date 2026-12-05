@@ -1954,9 +1954,14 @@ stacked on PR 5 (#913), which also edits `lib/constants.ts` and this plan.
 - **9b, as built:** the keys of § The strings, with these choices. `WEIGH_IN_COPY.refDay(when, value)`
   and `refToday(value, time?)` are Simple's two references (the prototype's `bw.ref.day.morning` and
   `bw.ref.today.morning`); the slot-named forms are G1b's. `movedTo` and `movedHere` take the reason
-  as shown, and chunk 4a maps a `MoveReason` to its word. `excludedWordsIn` matches a single word as a
-  stem (a closing `e` dropped, any ending after), so "lose" also finds "loss" and "lost", and a
-  phrase whole. The figure clause lives in `weigh-in-copy.test.ts`, where the fixture's figures are.
+  as shown, and chunk 4a maps a `MoveReason` to its word. `excludedWordsIn` matches a single word with its own endings only ("cuts", "losing", "dropped",
+  but not "cute", "close", "dropdown" or "package"), a phrase whole with a space or a hyphen
+  between its words, and a rate written `/day`, `/days`, `/wk`, `/week`, `/mo` or `/month`. **The
+  list gains eight words P37 did not name** (the review of #917): `daily`, `weekly`, `each day`,
+  `every day`, `each week`, `every week`, `per wk` and `a wk`. A rate that uses only the allowed
+  difference ("0.4 lb less each day") passes the figure clause, so only the words can catch it, and
+  the test has red cases for exactly that. The spec calls the list placeholders the copy deck
+  settles. The figure clause lives in `weigh-in-copy.test.ts`, where the fixture's figures are.
 - **On the branch the scan found F57's eight and nothing else** (A27 confirmed), and each of G2's
   red cases goes red once, for its kind and text.
 - **Where the rekeys landed:** the day nav's seven lines are `DAY_NAV_COPY` in `day-arrow.ts`, its

@@ -201,8 +201,8 @@ export type EditBodyweightInput = z.infer<typeof editBodyweightSchema>;
 /**
  * **L17: the words a weigh-in line on a child's profile may not carry** (Beta 1 spec § Delta 2; chunk
  * 0 plan, PR 9, P37). A child's weigh-in line stays a plain difference: no cut wording, no goal, no
- * rate of descent. The spec's eleven, their inflections through {@link excludedWordsIn}'s stems, and
- * the everyday words a descent is talked about in. In `packages/shared` so a second client is held to
+ * rate of descent. The spec's eleven, their inflections through {@link excludedWordsIn}'s endings,
+ * the everyday words a descent is talked about in, and the words a rate is said with. In `packages/shared` so a second client is held to
  * the same words; from the barrel only (no client component reads it).
  *
  * Its readers: `apps/web/components/day/weigh-in-copy.test.ts` renders every weigh-in line for a
@@ -229,20 +229,32 @@ export const CHILD_WEIGH_IN_EXCLUDED_WORDS = [
   'a week',
   'make weight',
   'weight class',
+  'daily',
+  'weekly',
+  'each day',
+  'every day',
+  'each week',
+  'every week',
+  'per wk',
+  'a wk',
 ] as const;
 
-/** A rate written as a unit per period: `0.5 lb/day`, `1 kg/wk`, `/week`. */
-const PER_PERIOD = /\/\s*(day|wk|week)\b/i;
+/** A rate written as a unit per period: `0.5 lb/day`, `1 kg/wk`, `/weeks`, `/mo`. */
+const PER_PERIOD = /\/\s*(d|days?|wks?|weeks?|mo|months?)\b/i;
 
 /**
- * One word's pattern: a single word matches as a stem (a closing `e` dropped, any ending after), so
- * "cuts", "losing", "targets" and "pacing" match; a phrase matches whole, any run of spaces between
- * its words. Both start at a word boundary, case ignored.
+ * One word's pattern, from a word boundary, case ignored. A phrase matches whole, a space or a hyphen
+ * between its words ("make-weight"). A single word matches with its own endings only, so "cuts",
+ * "cutting", "losing", "dropped", "targets" and "pacing" match and "cute", "close", "download",
+ * "dropdown" and "package" do not.
  */
-const excludedPattern = (word: string) =>
-  word.includes(' ')
-    ? new RegExp(`\\b${word.split(' ').join('\\s+')}\\b`, 'i')
-    : new RegExp(`\\b${word.replace(/e$/, '')}\\w*`, 'i');
+const excludedPattern = (word: string) => {
+  if (word.includes(' ')) return new RegExp(`\\b${word.split(' ').join('[\\s-]+')}\\b`, 'i');
+  const endings = word.endsWith('e')
+    ? `${word.slice(0, -1)}(?:e|es|ed|er|ers|ing)`
+    : `${word}(?:s|es|ed|er|ers|ing|${word.at(-1)}ing|${word.at(-1)}ed|${word.at(-1)}er)?`;
+  return new RegExp(`\\b${endings}\\b`, 'i');
+};
 
 const EXCLUDED_PATTERNS = CHILD_WEIGH_IN_EXCLUDED_WORDS.map((word) => ({
   word,
