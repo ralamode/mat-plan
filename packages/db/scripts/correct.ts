@@ -91,8 +91,9 @@ try {
   }
 } catch (err) {
   console.error(
-    '\n✗ REFUSED/FAILED — if the error came from inside a single transaction it rolled back; ' +
-      're-run the dry run to see the current state.',
+    '\n✗ REFUSED/FAILED — if the error came from inside a single transaction it rolled back, ' +
+      'unless it failed at COMMIT, whose outcome is unknown until a dry run shows it; re-run the ' +
+      'dry run to see the current state.',
   );
   console.error(`  ${err instanceof Error ? err.message : String(err)}`);
   // Print the cause too. A driver/connection failure arrives as drizzle's "Failed query: …", whose
