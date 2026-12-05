@@ -357,18 +357,21 @@ export function recheckLines(
  * row in any household, seed and hidden ones included. The runbook's step 6 acts on these words, so
  * they point at it and restate nothing; `erasure-gates.test.ts` holds the step to its section.
  */
-export function recheckLastHousehold(hidden: number): CorrectionRefusal {
+export function recheckLastHousehold(hidden: number, read: number): CorrectionRefusal {
   return new CorrectionRefusal(
-    `households not in SEED_PUBLIC_IDS: live 0, hidden ${hidden}, and no account has a live ` +
+    `${RECHECK_LAST_HOUSEHOLD_PREFIX}${hidden}; none of the ${read} account(s) read has a live ` +
       `membership row; no answer. docs/runbooks.md → "${HOUSEHOLD_RUNBOOK_HEADING}": step 6 says ` +
       'which accounts this permits deleting',
   );
 }
 
+/** The refusal's opening words, which the runbook quotes; its unit test holds the two together. */
+export const RECHECK_LAST_HOUSEHOLD_PREFIX = 'households not in SEED_PUBLIC_IDS: live 0, hidden ';
+
 /**
  * A re-check refusal (R2b-6). The shared gates end "nothing erased", which is true and beside the
  * point here: the re-check's refusal means it gave no answer, and no answer permits no deletion
- * (`recheckLastHousehold`'s, below, is the runbook's one exception).
+ * (`recheckLastHousehold`'s, above, is the runbook's one exception).
  */
 export function recheckRefusal(reason: string): CorrectionRefusal {
   return new CorrectionRefusal(

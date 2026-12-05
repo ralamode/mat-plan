@@ -534,7 +534,8 @@ proof covers is the hand runbook's own SQL, which 2b-ii deletes.
     on their behalf. The notice's "Honest limitations" item 1 said a household could ask; it is
     corrected, with a line in the 5 December entry;
   - **the last household:** when step 5's households note reads `live 0, hidden 0` and the re-check
-    refuses for no live household, step 6 deletes the `here: live` accounts and keeps the
+    refuses for no live household with no live membership row for any account it read (as built
+    after the 5 December review: a live row in a seed or hidden household is the ordinary refusal), step 6 deletes the `here: live` accounts and keeps the
     `here: hidden` ones, the ledger saying why. That refusal has its own words, since
     `recheckRefusal`'s "delete no account on this run" would contradict the rule; R2b-6's "decided
     with the maintainer" is superseded by it.
@@ -596,6 +597,13 @@ Fixed in `342f5c27` and `26dc7580` unless marked otherwise.
 | Codex #911                       | The runbook's step 6 deletes every captured account                                                                                                      | **rejected** | #911's banner says not to run the script in production before 2b-ii, and step 6 keeps both kinds; 2b-ii rewrites the step                                                                |
 | Codex #911                       | The redaction proof passes if the planted error never fires                                                                                              | **accepted** | It requires `P0001`, `RAISE`'s code (in 2b-ii, the same file)                                                                                                                            |
 | Codex #911                       | An account id outside `PERSONAL` passes if its line repeats one inside                                                                                   | **accepted** | Counted per output, and none on the console (in 2b-ii)                                                                                                                                   |
+
+**Fix check, 2026-12-05** (Fable, `5e833c85..841b4546`, `P0 0 · P1 0 · P2 4`), all accepted: the
+last-household refusal prints how many ids it read, and step 6 compares that with the block; the unit
+test holds the words step 6 quotes to the refusal's own; step 3's requester check says what happens
+to a household with no sign-in account; the docblock, the guide and this note now describe the
+membership read. Also: (d)'s zero read comes after the last pair, a refused-then-`yes` account is
+kept, and any other zero-live refusal leaves the accounts to the maintainer.
 
 _Roadmap alignment (2026-12-03): advances `PRIV-3` 2b, which Beta 1 chunk 1's migration (c) waits on;
 consumes R0's gates (`CAT-3`) and O-3's runbook (`BETA1-G1`); leaves `OPS-3` (no plan) as the

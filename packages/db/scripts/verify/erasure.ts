@@ -1839,7 +1839,7 @@ async function verifyAccountRecheck(): Promise<void> {
       await inner.update(schema.householdMembers).set({ deletedAt: sql`now()` });
       await assert.rejects(
         run({}, inner as unknown as Database),
-        /^CorrectionRefusal: households not in SEED_PUBLIC_IDS: live 0, hidden [1-9]\d*, and no account has a live membership row; no answer\. docs\/runbooks\.md → "Delete a household and everyone in it": step 6 says which accounts this permits deleting$/,
+        /^CorrectionRefusal: households not in SEED_PUBLIC_IDS: live 0, hidden [1-9]\d*; none of the 4 account\(s\) read has a live membership row; no answer\. docs\/runbooks\.md → "Delete a household and everyone in it": step 6 says which accounts this permits deleting$/,
         'PRIV-3 2b-ii: the re-check refuses a database with no live household',
       );
     }, tx);

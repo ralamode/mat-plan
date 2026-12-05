@@ -1308,10 +1308,11 @@ export const ERASURE_ACCOUNT_RECHECK_NAME = 'erasure-account-recheck';
  *    connection reads (`observed`): a local, preview or unnamed target, or a connection to another
  *    database, refuses;
  * 2. the migration check (R2b-2): an unmigrated or empty database refuses;
- * 3. no live household outside `SEED_PUBLIC_IDS` refuses, in its own words, because the runbook's
- *    last-household rule acts on that refusal; otherwise the households note prints,
- *    which the runbook compares with the erasure's own;
- * 4. each id's shape (before any read), then the memberships, on that same connection.
+ * 3. each id's shape (before any read), then the memberships, on that same connection;
+ * 4. no live household outside `SEED_PUBLIC_IDS` refuses: in the ordinary words when any listed
+ *    account still has a live membership row (in a seed or hidden household), and otherwise in
+ *    `recheckLastHousehold`'s, which the runbook's last-household rule acts on; with a live
+ *    household, the households note prints, which the runbook compares with the erasure's own.
  *
  * It prints positions only (`recheckLines`), and its failures go through `redactedFailure`: the
  * membership read binds the Clerk ids, and the runner prints a thrown error's message, cause and
@@ -1366,7 +1367,7 @@ const erasureAccountRecheck: Correction = {
               'no live household outside SEED_PUBLIC_IDS, but an account still has a live membership row',
             );
           }
-          throw recheckLastHousehold(households.hidden);
+          throw recheckLastHousehold(households.hidden, ids.length);
         }
         return [
           otherHouseholdsNote(households),

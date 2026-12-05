@@ -1789,7 +1789,9 @@ It reads in one read-only snapshot and writes nothing. Then:
 - **The household is the requester's.** Find the sign-in account of the adult who signed the consent
   form (Clerk dashboard → Users, by the consent-form thread's address): the block must list that
   account `here: live`. Not listed, or `here: hidden`: stop. The id in the ledger is not the
-  requester's household, and every check after this one would accept it.
+  requester's household, and every check after this one would accept it. A household with no sign-in
+  account (no `PERSONAL` block, its count line `0`) has nothing to check against: whether to go on is
+  decided with the maintainer and recorded in the ledger, and 5b's "no accounts" applies.
 - `NOT FOUND` means no household has that id: a mistyped id, or one already erased. Stop.
 - **Any `pre-flight (x)` line stops the procedure.** Locate its rows with the letters table below,
   remedy them, and dry run again. Keep the `total` for step 4, where it is typed back; it is a count
@@ -1963,7 +1965,7 @@ ROLLBACK;
 
 Each `UPDATE`'s count must equal the rows located; the `INSERT` must return one row. Any error aborts
 the transaction: `ROLLBACK` and start the block again. Then the same block ending `COMMIT` in place
-of `ROLLBACK`, and the (d) query in the read session must read zero.
+of `ROLLBACK`. After the last pair, the (d) query in the read session must read zero.
 
 Then dry run again. The script re-reads (d) under its locks (`preflight.ts`), so a row that lands in
 between refuses the apply. ⛔ **Never `UPDATE movements SET household_id = NULL`**:
@@ -2050,15 +2052,16 @@ Clerk dashboard. **Delete an account only if this re-check says `no` and the app
   the request. The ledger records "kept: not part of the request". Only that person can ask for it to
   be deleted, never the household on their behalf _(maintainer, 2026-12-04 and 2026-12-05)_;
 - an account whose answer changed from `yes` at 5b to `no` here, or that 5b's run refused and this
-  one answers `no`, goes back through 5b's accounts' part first; one that changed from `no` to `yes`
-  is kept, and the ledger records that 5b already removed its waitlist entry and invitation;
+  one answers `no`, goes back through 5b's accounts' part first; one that changed from `no` to `yes`,
+  or that 5b's run refused and this one answers `yes`, is kept, and the ledger records that 5b already removed its waitlist entry and invitation;
 - **the last household** _(maintainer, 2026-12-05)_: step 5's note read `live 0, hidden 0`, and this
-  re-check refuses with its last-household words: `households not in SEED_PUBLIC_IDS: live 0,
-hidden 0, and no account has a live membership row`. Then no account is a member anywhere else,
-  seed and hidden households included. Delete the accounts the apply marked `here: live` (after a
-  reconciled 4b, step 0b's dry run), and keep the `here: hidden` ones, as above. The ledger records
-  "deleted: last household, no re-check possible" for each. Any other refusal, a `hidden` count
-  above 0 included, permits no deletion.
+  re-check refuses with its last-household words, `households not in SEED_PUBLIC_IDS: live 0, hidden 0; none of the N account(s) read has a live membership row`,
+  with N equal to the block's number of lines (a different N stops, as in 5b). Then no account is a
+  member anywhere else, seed and hidden households included. Delete the accounts the apply marked
+  `here: live` (after a reconciled 4b, step 0b's dry run), and keep the `here: hidden` ones, as above.
+  The ledger records "deleted: last household, no re-check possible" for each. Any other refusal, a
+  `hidden` count above 0 included, permits no deletion: the accounts wait, decided with the maintainer
+  and recorded in the ledger.
 
 **A removed person asks for their own sign-in account** (the notice offers it; the household cannot
 ask for them). Confirm it is theirs: a reply from the address Clerk holds for that account, never

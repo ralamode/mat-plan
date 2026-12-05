@@ -22,6 +22,7 @@ import {
   HOUSEHOLD_RUNBOOK_BEFORE,
   HOUSEHOLD_RUNBOOK_CITES,
   HOUSEHOLD_RUNBOOK_HEADING,
+  RECHECK_LAST_HOUSEHOLD_PREFIX,
   recheckLastHousehold,
   recheckLines,
   recheckRefusal,
@@ -259,11 +260,16 @@ describe('the runbook pointers (R2b-8)', () => {
   });
 
   it("points the re-check's last-household refusal at step 6 of the household section", () => {
-    const text = recheckLastHousehold(0).message;
+    const text = recheckLastHousehold(0, 3).message;
     expect(text).toContain(`"${HOUSEHOLD_RUNBOOK_HEADING}"`);
     expect(cited(text)).toEqual(['6']);
-    expect(section(HOUSEHOLD_RUNBOOK_HEADING)).toMatch(/^\*\*6\. /m);
-    expect(text).not.toMatch(/user_/);
+    const household = section(HOUSEHOLD_RUNBOOK_HEADING);
+    expect(household).toMatch(/^\*\*6\. /m);
+    // The words step 6 quotes are the refusal's own, with the count read written as N.
+    const flat = (s: string) => s.replace(/\s+/g, ' ');
+    expect(text.startsWith(RECHECK_LAST_HOUSEHOLD_PREFIX)).toBe(true);
+    const quoted = text.slice(0, text.indexOf(' row;') + ' row'.length).replace(' 3 ', ' N ');
+    expect(flat(household)).toContain(`\`${quoted}\``);
   });
 });
 
