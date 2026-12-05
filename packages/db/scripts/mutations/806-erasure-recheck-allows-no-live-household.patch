@@ -1,13 +1,13 @@
 diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
-index 00699a2b..05ff1273 100644
+index a12cfd4c..15b10a7a 100644
 --- a/packages/db/scripts/corrections/registry.ts
 +++ b/packages/db/scripts/corrections/registry.ts
-@@ -1345,7 +1345,7 @@ const erasureAccountRecheck: Correction = {
+@@ -1356,7 +1356,7 @@ const erasureAccountRecheck: Correction = {
          const migration = migrationIssue(await appliedMigrations(tx), checkoutMigrations());
          if (migration) throw recheckRefusal(migration);
          const households = await otherHouseholds(txDb);
 -        if (households.live === 0) {
 +        if (households.live === 0 && false) {
-           throw recheckRefusal(
-             'this database has no live household outside SEED_PUBLIC_IDS (an empty or seed-only ' +
-               'database, or the erased household was the last one: see the last-household rule in step 6 of the runbook)',
+           // Its own words, not recheckRefusal's: the runbook's last-household rule acts on this one.
+           throw new CorrectionRefusal(
+             'this database has no live household outside SEED_PUBLIC_IDS; no answer. If step 5 read ' +

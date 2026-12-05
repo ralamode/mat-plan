@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index a12cfd4c..1c2b582d 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1325,7 +1325,7 @@ const erasureAccountRecheck: Correction = {
+   async run(db) {
+     try {
+       const url = correctionTargetUrl({ kind: 'erasure' });
+-      const gate = { apply: false, productionOnly: true };
++      const gate = { apply: false, productionOnly: false };
+       const before = erasureTargetIssue(url, null, gate);
+       if (before || url === undefined) throw recheckRefusal(before ?? 'no target');
+       // The list's own refusals end "nothing written"; here, as every re-check refusal, no answer.
