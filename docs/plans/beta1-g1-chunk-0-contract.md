@@ -1950,6 +1950,12 @@ stacked on PR 5 (#913), which also edits `lib/constants.ts` and this plan.
   form field is not refused. The walk also reaches a template's `${…}`, `as`, `satisfies`, `!` and an
   array's elements. Each rule has a red or a green case; the guard reuses `appSources()` and
   `lineOf` (W14).
+- **9b, as built:** the keys of § The strings, with these choices. `WEIGH_IN_COPY.refDay(when, value)`
+  and `refToday(value, time?)` are Simple's two references (the prototype's `bw.ref.day.morning` and
+  `bw.ref.today.morning`); the slot-named forms are G1b's. `movedTo` and `movedHere` take the reason
+  as shown, and chunk 4a maps a `MoveReason` to its word. `excludedWordsIn` matches a single word as a
+  stem (a closing `e` dropped, any ending after), so "lose" also finds "loss" and "lost", and a
+  phrase whole. The figure clause lives in `weigh-in-copy.test.ts`, where the fixture's figures are.
 - **On the branch the scan found F57's eight and nothing else** (A27 confirmed), and each of G2's
   red cases goes red once, for its kind and text.
 - **Where the rekeys landed:** the day nav's seven lines are `DAY_NAV_COPY` in `day-arrow.ts`, its
