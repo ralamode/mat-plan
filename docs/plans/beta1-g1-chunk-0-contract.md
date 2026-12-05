@@ -125,8 +125,8 @@ is under 400 (AGENTS.md). A PR that is expected to reach it is flagged, with whe
 
 **Eleven PRs, twelve if PR 8 splits: the maintainer's answer (2026-11-30), and the spec's figure
 now.** _Since 2026-12-04, thirteen on this table: PR 6 was cut in two (§ Refresh · PR 6) and PR 8's
-cut is taken (§ Refresh · PR 8). With #912 (PR 12 added, PR 7 cut in two), fifteen._ If PR 7 takes its cut as well, that is one more. With chunk 0 at 11, **G1a is about 44 to 57
-PRs,** as the spec's § Chunks, in order has it. The status pointer reports this as _planned_ and
+cut is taken (§ Refresh · PR 8). With #912 (PR 12 added, PR 7 cut in two), fifteen._
+With chunk 0 at 11, **G1a is about 44 to 57 PRs,** as the spec's § Chunks, in order has it. The status pointer reports this as _planned_ and
 whatever the dry run adds as _discovered_.
 
 **A refresh** is what PRs 5 to 10 each get before their code: a dated section appended to **this
