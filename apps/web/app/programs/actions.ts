@@ -11,6 +11,7 @@ import {
   saveWorkoutSchema,
   takeOffSchema,
   TRANSPORT_REFUSALS,
+  WEEKDAYS,
   weekDraftSchema,
   weekExceedsDaySlots,
   weekRepeatsAWorkout,
@@ -177,6 +178,11 @@ export async function newItemAction(input: unknown): Promise<ProgramAnswer<'newI
 /**
  * Put athletes on a program, from today or tomorrow (FAM-1 step 15). No check of `from` here: lane
  * P's writer refuses any other day as `invalid` against the same today (`writers/program/assign.ts`).
+ *
+ * ⚠️ **`invalid` unless all seven weekdays are sent, until chunk 2w's dated Put on deletes this
+ * check** (chunk 0 plan P27). The schema takes one to seven, which is the final contract, but the
+ * deployed writer puts an athlete on every weekday whatever it is sent, so a shorter list would be
+ * accepted for days it does not get. Checked before the DAL, so nothing is read for it.
  */
 export async function putOnAction(draft: unknown): Promise<ProgramAnswer<'putOn'>> {
   return await Sentry.withServerActionInstrumentation(
@@ -186,6 +192,7 @@ export async function putOnAction(draft: unknown): Promise<ProgramAnswer<'putOn'
       if (!entry.ok) return entry;
       const parsed = assignDraftSchema.safeParse(draft);
       if (!parsed.success) return INVALID;
+      if (parsed.data.weekdays.length !== WEEKDAYS.length) return INVALID;
       const result = await putOnHouseholdProgram(parsed.data, await getActiveLocalDay());
       if (!result.ok) return { ok: false, reason: result.reason };
       refreshAssignment(parsed.data.profilePublicIds);

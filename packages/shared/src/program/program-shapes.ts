@@ -45,6 +45,24 @@ import {
 const distinct = <T>(values: readonly T[]) => new Set(values).size === values.length;
 
 /**
+ * **A set of weekdays** (0 = Sunday, `WEEKDAYS`): each at most once, so at most seven, and possibly
+ * none. The one rule for every weekday list in the contract (chunk 0 plan P26): a workout's
+ * `usedOn`, a copy's `weekdays`, and what a Change days added and dropped.
+ *
+ * **A set, not a sequence.** A list a reader shows is **Monday first** (1, 2, … 6, 0), and each
+ * schema that hands one out says so in its docblock; the schema does not refine the order, because
+ * an input sent in another order names the same days and must not be refused for it.
+ */
+export const weekdayListSchema = z.array(weekdaySchema).max(WEEKDAYS.length).refine(distinct);
+
+/**
+ * **The weekdays an athlete trains a program on** (Beta 1 spec K7): a weekday set with at least one
+ * day, since an athlete on a program on no day is not on it. Put on's `weekdays`, Change days'
+ * `weekdays`, and the program page's `days.weekdays` (chunk 0 plan P26).
+ */
+export const athleteWeekdaysSchema = weekdayListSchema.min(1);
+
+/**
  * One item on a workout card. `itemName` and `trackingType` are display: the writer re-reads both
  * from the item the id names.
  *
@@ -378,6 +396,15 @@ export const programViewSchema = z
         since: isoDaySchema,
         lastDay: isoDaySchema.nullable(),
         alsoOn: z.array(programNameSchema),
+        /**
+         * **The weekdays they train this program on** (spec K7; chunk 0 plan P30), as the Change
+         * days sheet opens with them. `from` is the day those weekdays are in effect from: the
+         * later of the day a change made now would take effect (today, or tomorrow when this
+         * program is logged today) and `since`, so an athlete who starts tomorrow has days too.
+         * `weekdays` are the ones in effect on `from`, Monday first. **Optional until chunk 2w
+         * produces it** (chunk 0 plan P2): absent reads as "not known yet", never as no days.
+         */
+        days: z.object({ weekdays: athleteWeekdaysSchema, from: isoDaySchema }).optional(),
       }),
     ),
     /**
@@ -400,7 +427,7 @@ export const programViewSchema = z
         name: workoutNameSchema,
         itemCount: z.number().int().min(0).max(MAX_WORKOUT_ITEMS),
         /** The weekdays whose slots name this workout, **Monday first** (1, 2, … 6, 0), each once. */
-        usedOn: z.array(weekdaySchema).max(WEEKDAYS.length).refine(distinct),
+        usedOn: weekdayListSchema,
         /** Where a copied workout came from. The program's name is frozen at copy time. */
         copiedFrom: z.object({ programName: programNameSchema, on: isoDaySchema }).nullable(),
       }),
@@ -490,6 +517,10 @@ export type NewItem = z.infer<typeof newItemSchema>;
 /**
  * Put someone on a program. `from` is today or tomorrow; the action checks it against its own clock.
  *
+ * **`weekdays` is the days they train it on** (spec K7; chunk 0 plan P27), one to seven, the same
+ * for every athlete put on. The schema is the final contract. ⚠️ Until chunk 2w, only all seven
+ * are accepted: `putOnAction`'s docblock says why.
+ *
  * **Someone already on it is skipped, with one exception: an athlete whose last day is today**
  * (Take off was tapped). Putting them on undoes the Take off: their last day is cleared and they
  * stay on with no gap, one stretch, whatever `from` says (maintainer, 2026-11-16). So the dialog
@@ -504,6 +535,7 @@ export const assignDraftSchema = z.object({
     .max(MAX_HOUSEHOLD_ATHLETES)
     .refine(distinct),
   from: isoDaySchema,
+  weekdays: athleteWeekdaysSchema,
 });
 export type AssignDraft = z.infer<typeof assignDraftSchema>;
 
@@ -572,7 +604,7 @@ export const copyDraftSchema = z.object({
   workoutPublicId: lowerCaseUuidSchema,
   toProgramPublicId: lowerCaseUuidSchema,
   name: workoutNameSchema.optional(),
-  weekdays: z.array(weekdaySchema).max(WEEKDAYS.length).refine(distinct),
+  weekdays: weekdayListSchema,
   label: slotLabelSchema,
 });
 export type CopyDraft = z.infer<typeof copyDraftSchema>;

@@ -17,6 +17,7 @@
  * nothing from `csv/`, so a client component can write a logged value the way its prescription reads.
  */
 export * from './pieces';
+export * from './schedule';
 export * from './program-shapes';
 export * from './day-shapes';
 export * from './value-origins';
@@ -25,9 +26,13 @@ export * from './quantity-text';
 // Beta 1's write schemas are the `/program/writes` subpath (see its header); only their types are here.
 export type {
   AddExtra,
+  ChangeDays,
+  ChangeDaysResult,
   CopyStarter,
   CopyStarterResult,
   ExtraResult,
+  MoveWorkout,
+  MoveWorkoutResult,
   RemoveExtra,
   RestoreExtra,
   SetupHousehold,

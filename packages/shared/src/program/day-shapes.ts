@@ -12,6 +12,7 @@ import { unitSchema } from '../units';
 import {
   athleteLabelSchema,
   lowerCaseUuidSchema,
+  moveReasonSchema,
   nullableNoteSchema,
   prescribedQuantitiesSchema,
   prescribedTextSchema,
@@ -206,6 +207,39 @@ export const dayExtraSchema = dayExtraFieldsSchema.refine(SETS_WITH_AMOUNT.check
 });
 export type DayExtra = z.infer<typeof dayExtraSchema>;
 
+/**
+ * **One move of a workout, as a day lists it** (spec K6, K14; chunk 0 plan P28): the occurrence's
+ * active move. `firstDueDay` is the day the occurrence was first due, which with the athlete and the
+ * workout names it (K14); `fromDay` is the day this move took it from, and `toDay` the day it is on
+ * now. A chained move (D → T1 → T2) lists one move, `fromDay` T1 and `toDay` T2. `reason` is there
+ * when the person gave one. **Who moved it is never shown** (spec § Delta 2), so no key says.
+ *
+ * **`canMoveBack` is advisory, a fact of the read it came in:** present, and `true`, where Move back
+ * would be accepted as the day was read (chunk 0 PR 8 says how it is worked out), absent otherwise.
+ * The write decides, with a refusal every screen handles. **The toast after a move** offers a plain
+ * Move back to the receipt's `fromDay`, decided from the receipt and the constants (never a past
+ * day); **a move home's Move back (when `fromDay` is the first due day) only from this flag on the
+ * re-read**, because whether the workout is still regularly due at home is a fact only the server
+ * has (P28). Where nothing was re-read, no move home is offered.
+ */
+const dayMoveSchema = z.object({
+  fromDay: isoDaySchema,
+  toDay: isoDaySchema,
+  firstDueDay: isoDaySchema,
+  reason: moveReasonSchema.optional(),
+  canMoveBack: z.literal(true).optional(),
+});
+
+/**
+ * A live workout of a live program, named as a day names it: both ids non-null, since a workout that
+ * is hidden or purged is not listed where this is used (C21).
+ */
+const liveWorkoutRefSchema = z.object({
+  programPublicId: lowerCaseUuidSchema,
+  workoutPublicId: lowerCaseUuidSchema,
+  name: workoutNameSchema,
+});
+
 const dayWorkoutSchema = z.object({
   /**
    * **An id here is one the household can use now.** `programPublicId` is non-null only for a
@@ -280,6 +314,17 @@ const dayWorkoutSchema = z.object({
   items: z.array(dayItemSchema),
   /** A superset's rest, keyed by its `group`. Only for a group that has an item in `items`. */
   restAfter: z.record(supersetGroupSchema, shortTextSchema(SLOT_LABEL_MAX)),
+  /**
+   * **Set when this workout was moved onto this day** (spec K6; chunk 0 plan P28): the move that
+   * brought it, whose `toDay` is this day. Absent on a workout that is here by the week. **When the
+   * workout is due here by the week and a moved occurrence of it lands here too, the day lists it
+   * once,** and that one entry is the moved occurrence, with `moved` set. Only a live workout of a
+   * live program carries it. **Optional until chunk 2w produces it** (chunk 0 plan P2).
+   *
+   * **An occurrence's `firstDueDay`** (K14, what `moveWorkoutSchema` names it by) is `moved.firstDueDay`
+   * here, and **the day itself for a workout with no `moved`**: an unmoved workout is on its first due day.
+   */
+  moved: dayMoveSchema.optional(),
 });
 
 /**
@@ -362,6 +407,16 @@ export const dayPlanSchema = z.object({
    * keep parsing. A removed extra is not listed.
    */
   extras: z.array(dayExtraSchema).optional(),
+  /**
+   * **The workouts moved away from this day, their home** (spec P4's "Moved to …"; chunk 0 plan
+   * P28): each occurrence first due here whose active move took it elsewhere, with that move, in
+   * the order `workouts` would list them. It is listed on its home day only, so a chained move (D →
+   * T1 → T2) reads "Moved to T2" on D, and T1 lists nothing. **A moved-away workout is not in
+   * `workouts`,** so the shipped screens neither render nor count it. **Only a live workout of a
+   * live program is listed**, which is why its ids are never `null` (C21). **Optional until chunk 2w
+   * produces it** (chunk 0 plan P2): absent reads as none.
+   */
+  movedAway: z.array(dayMoveSchema.extend(liveWorkoutRefSchema.shape)).optional(),
 });
 export type DayPlan = z.infer<typeof dayPlanSchema>;
 

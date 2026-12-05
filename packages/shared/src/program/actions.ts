@@ -40,7 +40,7 @@ import type {
  * **Beta 1's words (spec K12; chunk 0 plan, PR 2), appended after `retry`.** This docblock is the one
  * home for what each means; the guide links here and restates none of it. Each is answered by a
  * schedule write, as a program word, so `ROW_REFUSALS` gains none. The order a move checks them
- * in is `decideMove`'s (chunk 0, PR 8), not this list's.
+ * in is below, not this list's.
  *
  * - `not_scheduled`: a move home, when the workout is no longer regularly due on its home day (its
  *   assignment, its weekday or the workout itself is gone from that day), so a move home never
@@ -59,12 +59,34 @@ import type {
  * - `moved_home`: a replay of a move whose occurrence has since been moved home. Nothing changed
  *   (RG40).
  *
- * **A move further ahead than the day page opens (`MOVE_AHEAD_DAYS`, PR 5) has no word of its
- * own:** no screen offers one, so it is an input out of range and answers `invalid`. **It is
- * checked as the input is, BEFORE every word above:** a transport's `not_found` or `retry`, then
- * `invalid` (the horizon included), then `started`, `out_of_window`, `past_day`, `not_scheduled`,
- * `already_on_day`, `limit_reached`. `out_of_window` is only the past side. (Sequencing thread,
+ * **A move further ahead than the day page opens (`MOVE_AHEAD_DAYS`, `./schedule`) has no word of
+ * its own:** no screen offers one, so it is an input out of range and answers `invalid`, as does a
+ * `firstDueDay` past that horizon. `out_of_window` is only the past side. (Sequencing thread,
  * 2026-12-01; spec P2 lists no word for it.)
+ *
+ * **The order a move is answered in** (chunk 0 plan P23), written here once; PR 8's `decideMove`
+ * follows it:
+ *
+ * 1. a transport's `not_found` or `retry` (`TRANSPORT_REFUSALS`);
+ * 2. `invalid`: the input, the horizon included (a `toDay` or a `firstDueDay` past today +
+ *    `MOVE_AHEAD_DAYS`);
+ * 3. `not_found` for an id that is not theirs: an athlete or a workout the caller's household does
+ *    not hold, as for every write (ADR 0006). The workout names its program. **Ownership only:** an
+ *    archived athlete or a hidden workout of theirs passes here, so a retry still finds its move at
+ *    step 4; liveness is step 5's (a hidden workout or an archived athlete has no occurrence);
+ * 4. **a replay:** a `clientId` already on one of that athlete and program's move rows answers that
+ *    move's answer. It is looked up by `clientId`, never through what is due now, so a week edit
+ *    that removed home after a move home still answers that move home's success (RG43), and a
+ *    replay of an older move of an occurrence since moved home answers `moved_home` (RG40);
+ * 5. `not_found`: no occurrence of the workout for that athlete on `firstDueDay`. **An occurrence
+ *    with an active move row on that key exists whatever the week now says**, so a move home to a
+ *    day the workout is no longer regularly due on gets past this step and answers
+ *    `not_scheduled` (RG45), never `not_found`. With no active move row, it exists when the workout
+ *    is regularly due on `firstDueDay`;
+ * 6. a move to the day the occurrence (found at step 5) is already on: a success that writes
+ *    nothing;
+ * 7. P2's words: `started`, `out_of_window`, `past_day`, `not_scheduled`, `already_on_day`,
+ *    `limit_reached`.
  *
  * Held out on purpose (spec Delta 2), and kept out by the pinned list in `shapes.test.ts`:
  * `reason_required`, `undo_expired`, `changed_elsewhere`, `logged_after`.
