@@ -11,9 +11,8 @@ Docs only; nothing in the app changes.
 - **A screen that waits on a field marks itself in its own file,** so no lane edits a contract
   file to add one, and a test keeps live pages from importing it.
 - **The contract's test cases are listed in one file, 40 of them** (the spec added three since the
-  plan said 37). A case counts as written only when it exists and runs against the real database;
+  plan said 37). A case counts as written only when it exists, runs against the real database and calls the action it tests;
   the list is checked against the spec's own table.
-- **The coordination board stays outside the repo,** as the repo's working rules already say. The
-  next PR's spec Delta updates the two launch criteria that still name a board file.
+- **The coordination board stays outside the repo,** as the repo's working rules already say. The next PR's spec Delta rewords the launch criteria and chunk lines that still name a board file or the old ranges.
 - **Size:** about 175 source lines and 400 in the diff. Four lenses panelled it; every finding is in
   the plan's log.
