@@ -1,10 +1,11 @@
-import { globSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
-import { WEB_DIR } from './source-scan';
+import { lineOf } from './import-graph';
+import { appSources, WEB_DIR } from './source-scan';
 
 /**
  * **Every sentence a screen shows comes from a copy module, by key** (BETA1-G1 chunk 0 PR 9, P39;
@@ -15,24 +16,27 @@ import { WEB_DIR } from './source-scan';
  *
  * - JSX text with a letter in it, once entities are decoded;
  * - a string or template literal with a letter, reached from a JSX child;
- * - in any attribute but {@link NOT_COPY_ATTRIBUTES}, a **prose-shaped** string or template: a space
- *   inside a static part, a leading capital, or a closing `.`, `…`, `!` or `?`. So `aria-label`,
- *   `title`, `ariaLabel`, `hint` and `legend` are covered, and an id or a key-shaped value is not.
+ * - in an attribute that is always copy ({@link isCopyAttribute}: `aria-label`, `title`, `alt`,
+ *   `placeholder`, a `…Label` prop, `hint`, `legend`), any literal with a letter;
+ * - in any other attribute but {@link isNotCopyAttribute}'s (classes, styles, ids and id lists, link
+ *   and form plumbing, `data-*`, SVG geometry), a **prose-shaped** literal: a space inside a static
+ *   part, a leading capital, or a closing `.`, `…`, `!` or `?`. So an id or a key-shaped value passes.
  *
- * It walks through `?:` (the branches), `&&`, `||`, `??`, `+` and parentheses, and reads a template's
- * static parts only. It never walks into a call: `fmt(d, 'short')`'s argument is not copy.
+ * It walks through `?:` (the branches), `&&`, `||`, `??`, `+`, parentheses, `as`, `satisfies`, `!`,
+ * an array's elements and a template's `${…}`, and reads a template's static parts as its text. It
+ * never walks into a call: `fmt(d, 'short')`'s argument is not copy.
  *
  * **Its limit:** a sentence built outside JSX (a `.ts` module, a hook, a local `const`, an
- * `announce()` argument) is not seen, nor is a file outside the constant. Those are held by each
- * module's copy tests and by review. Plan: `docs/plans/beta1-g1-chunk-0-contract.md` → § Refresh ·
- * PR 9 (P39).
+ * `announce()` argument, a callback's returned string, an object passed as a prop) is not seen, nor
+ * is a file outside the constant. Those are held by each module's copy tests and by review. Plan:
+ * `docs/plans/beta1-g1-chunk-0-contract.md` → § Refresh · PR 9 (P39).
  */
 
 /**
  * Where the rule reaches, relative to `apps/web`: a directory (ending in `/`) or one file, each a
  * literal path (no glob, so `[profileId]` is not a character class). It starts as the three G1 lanes'
- * UI entries that hold a `.tsx`, and **widens toward `I18N-1`'s "every user-facing path"; it does not narrow when the
- * lanes end**: it is the rule's reach, not a copy of the lanes' lists.
+ * UI entries that hold a `.tsx`, and **widens toward `I18N-1`'s "every user-facing path"; it does not
+ * narrow when the lanes end**: it is the rule's reach, not a copy of the lanes' lists.
  */
 export const COPY_KEYED_PATHS = [
   // Lane L (logging).
@@ -43,7 +47,7 @@ export const COPY_KEYED_PATHS = [
   'app/p/[profileId]/bodyweight-section.tsx',
   'app/p/[profileId]/day-nav.tsx',
   'app/p/[profileId]/day-nav-live.tsx',
-  // Lane P (programs). Its `app/programs/how-to/` holds a route handler and no `.tsx`.
+  // Lane P (programs).
   'components/program-builder/',
   'app/programs/[programId]/',
   'app/programs/layout.tsx',
@@ -56,20 +60,34 @@ export const COPY_KEYED_PATHS = [
   'app/settings/',
 ] as const;
 
-/** Attributes whose value is never copy: classes, styles, image sources and SVG geometry. */
-const NOT_COPY_ATTRIBUTES = new Set([
-  'className',
-  'style',
-  'sizes',
-  'srcSet',
-  'd',
-  'viewBox',
-  'points',
-  'transform',
-]);
+/**
+ * A lane's entries that hold no `.tsx` today, so the floor cannot be asked of them. Each must stay
+ * empty of `.tsx`: the first one added goes red here, and the entry moves to {@link COPY_KEYED_PATHS}.
+ */
+const NO_TSX_YET = ['app/programs/how-to/'] as const;
+
+const reaches = (entry: string, file: string) =>
+  entry.endsWith('/') ? file.startsWith(entry) : file === entry;
+
+/** Attributes whose value is always copy: any letter in it is a sentence a person reads or hears. */
+const isCopyAttribute = (name: string) =>
+  /^(aria-label|aria-description|aria-valuetext|aria-roledescription|title|alt|placeholder|hint|legend)$/.test(
+    name,
+  ) || /Label$/.test(name);
+
+/**
+ * Attributes whose value is never copy: classes and styles, ids and lists of ids, link and form
+ * plumbing, `data-*`, image sources and SVG geometry.
+ */
+const isNotCopyAttribute = (name: string) =>
+  /^(className|style|sizes|srcSet|d|viewBox|points|transform|id|key|name|form|htmlFor|rel|target|method|accept|media|aria-describedby|aria-labelledby|aria-controls|aria-owns|aria-errormessage)$/.test(
+    name,
+  ) ||
+  /ClassName$/.test(name) ||
+  /^data-/.test(name);
 
 export type CopyFinding = {
-  /** `text`: JSX text. `child`: a literal reached from a JSX child. `attribute`: a prose value. */
+  /** `text`: JSX text. `child`: a literal reached from a JSX child. `attribute`: a copy value. */
   kind: 'text' | 'child' | 'attribute';
   /** The static text, with `${…}` where a template has a placeholder. */
   text: string;
@@ -95,36 +113,51 @@ function staticParts(node: ts.Expression): string[] | null {
   return null;
 }
 
-/** The literals an expression can render: through `?:`'s branches, `&&`, `||`, `??`, `+`, `( )`. */
+const WALKED_OPERATORS = new Set([
+  ts.SyntaxKind.AmpersandAmpersandToken,
+  ts.SyntaxKind.BarBarToken,
+  ts.SyntaxKind.QuestionQuestionToken,
+  ts.SyntaxKind.PlusToken,
+]);
+
+/**
+ * The literals an expression can render: through `?:`'s branches, `&&`, `||`, `??`, `+`, `( )`,
+ * `as`, `satisfies`, `!`, an array's elements and a template's `${…}`; never into a call.
+ */
 function renderedLiterals(node: ts.Expression): ts.Expression[] {
-  if (ts.isParenthesizedExpression(node)) return renderedLiterals(node.expression);
+  if (
+    ts.isParenthesizedExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isSatisfiesExpression(node) ||
+    ts.isNonNullExpression(node)
+  ) {
+    return renderedLiterals(node.expression);
+  }
   if (ts.isConditionalExpression(node)) {
     return [...renderedLiterals(node.whenTrue), ...renderedLiterals(node.whenFalse)];
   }
   if (ts.isBinaryExpression(node)) {
-    const op = node.operatorToken.kind;
-    if (
-      op === ts.SyntaxKind.AmpersandAmpersandToken ||
-      op === ts.SyntaxKind.BarBarToken ||
-      op === ts.SyntaxKind.QuestionQuestionToken ||
-      op === ts.SyntaxKind.PlusToken
-    ) {
-      return [...renderedLiterals(node.left), ...renderedLiterals(node.right)];
-    }
-    return [];
+    return WALKED_OPERATORS.has(node.operatorToken.kind)
+      ? [...renderedLiterals(node.left), ...renderedLiterals(node.right)]
+      : [];
+  }
+  if (ts.isArrayLiteralExpression(node)) {
+    return node.elements.flatMap((e) => (ts.isSpreadElement(e) ? [] : renderedLiterals(e)));
+  }
+  if (ts.isTemplateExpression(node)) {
+    return [node, ...node.templateSpans.flatMap((s) => renderedLiterals(s.expression))];
   }
   return staticParts(node) ? [node] : [];
 }
 
 const shown = (parts: string[]) => parts.join('${…}');
+const hasLetter = (parts: string[]) => LETTER.test(parts.join(''));
 
 /** A space inside a static part, a leading capital, or a closing `.`, `…`, `!` or `?`. */
 function isProseShaped(parts: string[]): boolean {
-  const whole = parts.join('');
-  if (!LETTER.test(whole)) return false;
+  if (!hasLetter(parts)) return false;
   if (parts.some((p) => /\S\s+\S|^\s+\S|\S\s+$/.test(p))) return true;
-  const first = parts[0] ?? '';
-  return /^\p{Lu}/u.test(first) || /[.…!?]$/.test(parts.at(-1) ?? '');
+  return /^\p{Lu}/u.test(parts[0] ?? '') || /[.…!?]$/.test(parts.at(-1) ?? '');
 }
 
 /** The scanner: a pure function of one source, so its red cases need no file. */
@@ -137,12 +170,13 @@ export function unkeyedCopy(source: string, fileName = 'scan.tsx'): CopyFinding[
     ts.ScriptKind.TSX,
   );
   const found: CopyFinding[] = [];
-  const at = (node: ts.Node) => file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1;
+  const add = (kind: CopyFinding['kind'], text: string, node: ts.Node) =>
+    found.push({ kind, text, line: lineOf(file, node) });
 
   const visit = (node: ts.Node): void => {
     if (ts.isJsxText(node)) {
       const text = decodeEntities(node.text).trim();
-      if (LETTER.test(text)) found.push({ kind: 'text', text, line: at(node) });
+      if (LETTER.test(text)) add('text', text, node);
     } else if (
       ts.isJsxExpression(node) &&
       node.expression &&
@@ -150,20 +184,17 @@ export function unkeyedCopy(source: string, fileName = 'scan.tsx'): CopyFinding[
     ) {
       for (const literal of renderedLiterals(node.expression)) {
         const parts = staticParts(literal)!;
-        if (LETTER.test(parts.join(''))) {
-          found.push({ kind: 'child', text: shown(parts), line: at(literal) });
-        }
+        if (hasLetter(parts)) add('child', shown(parts), literal);
       }
     } else if (ts.isJsxAttribute(node) && node.initializer) {
       const name = node.name.getText(file);
       const value = node.initializer;
       const expression = ts.isJsxExpression(value) ? value.expression : value;
-      if (!NOT_COPY_ATTRIBUTES.has(name) && expression && ts.isExpression(expression)) {
+      if (!isNotCopyAttribute(name) && expression && ts.isExpression(expression)) {
+        const isCopy = isCopyAttribute(name) ? hasLetter : isProseShaped;
         for (const literal of renderedLiterals(expression)) {
           const parts = staticParts(literal)!;
-          if (isProseShaped(parts)) {
-            found.push({ kind: 'attribute', text: shown(parts), line: at(literal) });
-          }
+          if (isCopy(parts)) add('attribute', shown(parts), literal);
         }
       }
     }
@@ -173,23 +204,30 @@ export function unkeyedCopy(source: string, fileName = 'scan.tsx'): CopyFinding[
   return found;
 }
 
-/** Every `.tsx` the rule reaches, relative to `apps/web`, tests excluded. */
-function scannedFiles(): string[] {
-  return globSync('**/*.tsx', { cwd: WEB_DIR })
-    .filter((f) => !/(^|\/)(node_modules|\.next)\//.test(f))
-    .filter((f) => !/\.test\.tsx$/.test(f))
-    .filter((f) => COPY_KEYED_PATHS.some((p) => (p.endsWith('/') ? f.startsWith(p) : f === p)))
-    .sort();
-}
+/** Every `.tsx` under `apps/web`, relative to it, tests excluded (`appSources()`'s list). */
+const appTsx = () =>
+  appSources()
+    .filter((f) => f.endsWith('.tsx'))
+    .map((f) => relative(WEB_DIR, f));
+
+/** Every `.tsx` the rule reaches. */
+const scannedFiles = () => appTsx().filter((f) => COPY_KEYED_PATHS.some((p) => reaches(p, f)));
 
 describe('every sentence a screen shows is keyed (G1)', () => {
   it('each entry in COPY_KEYED_PATHS reaches at least one file', () => {
     const files = scannedFiles();
     for (const entry of COPY_KEYED_PATHS) {
-      const reached = files.filter((f) =>
-        entry.endsWith('/') ? f.startsWith(entry) : f === entry,
-      );
-      expect(reached.length, entry).toBeGreaterThan(0);
+      expect(files.filter((f) => reaches(entry, f)).length, entry).toBeGreaterThan(0);
+    }
+  });
+
+  it('an entry that holds no .tsx yet still holds none (it joins COPY_KEYED_PATHS when it does)', () => {
+    const files = appTsx();
+    for (const entry of NO_TSX_YET) {
+      expect(
+        files.filter((f) => reaches(entry, f)),
+        entry,
+      ).toEqual([]);
     }
   });
 
@@ -225,6 +263,21 @@ describe('the scanner goes red once, for the right reason (G2)', () => {
       'attribute',
       '${…} for ${…}',
     ],
+    ['after ||', "<p>{x || 'None'}</p>", 'child', 'None'],
+    ['either side of +', "<p>{'Set ' + n}</p>", 'child', 'Set '],
+    ['inside parentheses', "<p>{('Save')}</p>", 'child', 'Save'],
+    ['a fragment’s child', "<>{'Save'}</>", 'child', 'Save'],
+    ['through as', "<p>{'Save' as string}</p>", 'child', 'Save'],
+    ['an array’s element', "<p>{['Save', x]}</p>", 'child', 'Save'],
+    ['a leading capital alone', '<Field info="Saved" />', 'attribute', 'Saved'],
+    ['a closing stop alone', '<Field info="saved." />', 'attribute', 'saved.'],
+    [
+      'one lowercase word in a copy attribute',
+      '<button aria-label="close" />',
+      'attribute',
+      'close',
+    ],
+    ['a placeholder', '<input placeholder="search" />', 'attribute', 'search'],
   ];
   for (const [name, source, kind, text] of red) {
     it(`flags ${name}`, () => {
@@ -233,6 +286,13 @@ describe('the scanner goes red once, for the right reason (G2)', () => {
       ]);
     });
   }
+
+  it('reads a literal inside a template’s ${…}', () => {
+    expect(unkeyedCopy("<p>{`${n} ${n === 1 ? 'set' : 'sets'}`}</p>").map((f) => f.text)).toEqual([
+      'set',
+      'sets',
+    ]);
+  });
 
   it('visits both branches of a ternary', () => {
     expect(unkeyedCopy("<p>{p ? 'Saving' : 'Save'}</p>").map((f) => f.text)).toEqual([
@@ -253,6 +313,11 @@ describe('the scanner goes red once, for the right reason (G2)', () => {
     ['an id template', '<input id={`${ids}-name`} />'],
     ['letters only inside ${}', '<p>{`${COPY.a}${COPY.b}`}</p>'],
     ['a key-shaped value', '<input type="text" inputMode="decimal" autoComplete="off" />'],
+    ['a link’s rel', '<a rel="noopener noreferrer" target="_blank" />'],
+    ['a list of ids', '<input aria-describedby={`${id}-hint ${id}-error`} />'],
+    ['a class prop', '<Field inputClassName="px-2 py-1" />'],
+    ['form plumbing', '<form method="POST" />'],
+    ['a data attribute', '<div data-state="open now" />'],
   ];
   for (const [name, source] of green) {
     it(`leaves ${name} alone`, () => {

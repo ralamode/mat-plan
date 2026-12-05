@@ -5,8 +5,8 @@ P39; `I18N-1`'s first step). Nothing a person sees changes.
 
 - **The guard.** `apps/web/test/copy-is-keyed.test.ts` reads every `.tsx` under `COPY_KEYED_PATHS`
   (the three G1 lanes' screens) and fails on JSX text, a string or template reached from a JSX child,
-  or a sentence-shaped attribute value, written in place instead of read from a copy module. It walks
-  through `?:`, `&&`, `||`, `??` and `+`, which the ESLint rule `I18N-1` planned misses. Its red and
+  or copy in an attribute, written in place instead of read from a copy module. It walks a ternary's
+  branches and what follows `&&`, which the ESLint rule `I18N-1` planned misses. Its red and
   green cases test the scanner on its own. It runs before push as a filesystem scanner.
 - **The eight strings it found are keys now:** the weigh-in form's "Weight" and "Unit", the day
   nav's arrow names, week-strip cells and date-line words (`DAY_NAV_COPY`), the settings row's export
