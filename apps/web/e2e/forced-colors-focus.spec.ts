@@ -6,6 +6,7 @@ import {
   APP_HOME_PATH,
   ATHLETE_FORM_COPY,
   NAV_RAIL_COPY,
+  SETTINGS_COPY,
   THEME_COPY,
 } from '../lib/constants';
 
@@ -44,6 +45,20 @@ async function focusOf(page: Page, control: Locator, of?: string) {
 }
 
 const OUTLINED = { focusVisible: true, style: 'solid', width: '3px' };
+
+/** The first athlete's tile on Home: a link in the athletes' list (the add tile is the last). */
+const athleteTile = (page: Page) =>
+  page.getByRole('list', { name: SETTINGS_COPY.athletes }).getByRole('link').first();
+
+/**
+ * The top border width of the tile and of its avatar (the tile's first `span`). Only the width:
+ * Preflight's `border: 0 solid` makes every style solid, and the system picks the colour.
+ */
+const edgesOf = (tile: Locator) =>
+  tile.evaluate((el) => {
+    const width = (e: Element) => getComputedStyle(e).borderTopWidth;
+    return { tile: width(el), avatar: width(el.querySelector(':scope > span')!) };
+  });
 
 test.describe('forced colours', () => {
   test.beforeEach(async ({ page }) => {
@@ -85,6 +100,13 @@ test.describe('forced colours', () => {
     const light = page.getByRole('radio', { name: THEME_COPY.option('light'), exact: true });
     expect(await focusOf(page, light, 'label')).toEqual({ ...OUTLINED, offset: '2px' });
   });
+
+  test("an athlete's tile and its avatar keep an edge (their ring and fill are dropped)", async ({
+    page,
+  }) => {
+    await page.goto(APP_HOME_PATH, { waitUntil: 'networkidle' });
+    expect(await edgesOf(athleteTile(page))).toEqual({ tile: '1px', avatar: '1px' });
+  });
 });
 
 test('outside forced colours the rule changes nothing: the ring-only controls keep no outline', async ({
@@ -100,4 +122,6 @@ test('outside forced colours the rule changes nothing: the ring-only controls ke
   await page.goto(APP_HOME_PATH, { waitUntil: 'networkidle' });
   const light = page.getByRole('radio', { name: THEME_COPY.option('light'), exact: true });
   expect((await focusOf(page, light, 'label')).style).toBe('none');
+  // Nor the tiles' forced-colours edge: the ring draws the tile, and the fill the avatar.
+  expect(await edgesOf(athleteTile(page))).toEqual({ tile: '0px', avatar: '0px' });
 });
