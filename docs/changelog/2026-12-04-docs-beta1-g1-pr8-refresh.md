@@ -11,6 +11,7 @@ Docs only; nothing in the app changes.
   new actions with their fakes.
 - **The fakes now decide from the athlete's schedule,** not from the one screen they show, so a set
   ticked in the preview counts when a move is refused.
-- **Two questions go to the maintainer:** what a move to a day outside an athlete's time on a
-  program answers, and whether an un-ticked set counts as "logged today" when training days change.
+- **Two questions were answered by the maintainer (2026-12-05):** a move to a day outside an
+  athlete's time on a program is refused as "not scheduled", and an un-ticked set still counts as
+  "logged today" when training days change.
 - Four lenses panelled it; every finding is in the plan's log.
