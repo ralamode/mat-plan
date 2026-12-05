@@ -1939,9 +1939,17 @@ privacy notice's address, not at replying to the invitation. PR 11's Delta rewor
 9a, is the new strings, L17's list and the `NO_HOUSEHOLD_COPY` move (what the UX lens reads). 9a is
 stacked on PR 5 (#913), which also edits `lib/constants.ts` and this plan.
 
-- **9a's `COPY_KEYED_PATHS` has sixteen entries, not the lanes' seventeen `.tsx`-bearing ones:**
-  `app/programs/how-to/` holds a route handler and no `.tsx`, so the per-entry floor would fail on it.
-  A `.tsx` added there later is covered by adding the entry back.
+- **`app/programs/how-to/` is not in `COPY_KEYED_PATHS`:** it holds a route handler and no `.tsx`,
+  so the per-entry floor would fail on it. It is listed in `NO_TSX_YET` instead, which fails when a
+  `.tsx` appears there, so the entry moves over then.
+- **The attribute rule is wider and narrower than P39's list** (the review of #915): an attribute
+  that is always copy (`aria-label`, `title`, `alt`, `placeholder`, a `…Label` prop, `hint`, `legend`)
+  is flagged for any letter, not only a prose shape, so `aria-label="close"` is caught; and ids, id
+  lists (`aria-describedby` and its kin), `…ClassName` props, `rel`, `target`, `method`, `accept`,
+  `media`, `name`, `form`, `htmlFor`, `key` and `data-*` are never copy, so a lane's external link or
+  form field is not refused. The walk also reaches a template's `${…}`, `as`, `satisfies`, `!` and an
+  array's elements. Each rule has a red or a green case; the guard reuses `appSources()` and
+  `lineOf` (W14).
 - **On the branch the scan found F57's eight and nothing else** (A27 confirmed), and each of G2's
   red cases goes red once, for its kind and text.
 - **Where the rekeys landed:** the day nav's seven lines are `DAY_NAV_COPY` in `day-arrow.ts`, its
