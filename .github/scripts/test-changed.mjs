@@ -67,6 +67,7 @@ export const REQUIRED_SCANNERS = [
   'apps/web/app/tenancy-is-not-cached.test.ts',
   'apps/web/test/bypass-is-contained.test.ts',
   'apps/web/test/client-routes-are-zod-free.test.ts',
+  'apps/web/test/copy-is-keyed.test.ts',
   'packages/db/src/writers/no-bare-unhide.test.ts',
   'apps/web/lib/privacy/notice-content.test.ts',
   IMPORT_PINS_GUARD,

@@ -810,8 +810,8 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
   },
   'bodyweight-rejected': async (page) => {
     const section = page.getByRole('region', { name: 'Bodyweight' });
-    await section.getByLabel('Unit').selectOption('kg');
-    await section.getByLabel('Weight', { exact: true }).fill('845');
+    await section.getByLabel(BODYWEIGHT_COPY.unitLabel).selectOption('kg');
+    await section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true }).fill('845');
     await section.getByRole('button', { name: BODYWEIGHT_COPY.logLabel }).click();
     await section.getByRole('alert').waitFor();
   },
@@ -858,7 +858,7 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
       await page.getByLabel(/^Weight \(/).fill('');
       await page.getByRole('button', { name: BODYWEIGHT_COPY.clearLabel }).click();
     }
-    await page.getByLabel('Weight', { exact: true }).waitFor();
+    await page.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true }).waitFor();
   },
   'bodyweight-editing-refused': async (page) => {
     const section = page.getByRole('region', { name: BODYWEIGHT_COPY.heading });
@@ -960,7 +960,7 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await page.keyboard.press('Tab');
     const weight = page
       .getByRole('region', { name: BODYWEIGHT_COPY.heading, exact: true })
-      .getByLabel('Weight', { exact: true });
+      .getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true });
     await weight.focus();
     await weight.evaluate((el) => {
       if (!el.matches(':focus-visible')) throw new Error('the Weight field is not focus-visible');

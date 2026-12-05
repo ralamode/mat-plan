@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   EXPORT_CSV_LABEL,
+  exportCsvLabelFor,
   NAV_LINK_CLASS,
   NOTHING_TO_EXPORT,
   athleteExportPath,
@@ -65,11 +66,9 @@ describe('ExportControl', () => {
         hasHistory
         canExport
         surface="settings"
-        ariaLabel={`${EXPORT_CSV_LABEL} for A`}
+        ariaLabel={exportCsvLabelFor('A')}
       />,
     );
-    expect(container.querySelector('a')?.getAttribute('aria-label')).toBe(
-      `${EXPORT_CSV_LABEL} for A`,
-    );
+    expect(container.querySelector('a')?.getAttribute('aria-label')).toBe(exportCsvLabelFor('A'));
   });
 });

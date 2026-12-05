@@ -649,7 +649,7 @@ gantt
   PR 5 0b-ii move and Change days shapes               :active, c05, after c02 c04, 1d
   PR 7 0d-i fixtures                                   :        c07, after c03 c05, 1d
   PR 8 0d-ii members, fakes, decideMove                :        c08, after c07, 1d
-  PR 9 0d-iii copy and the copy guard                  :        c09, after c02, 1d
+  PR 9 0d-iii copy and the copy guard                  :active, c09, after c02, 1d
   PR 10 0e-ii board, ranges, RG register               :        c10, after c06 c07 c08, 1d
   PR 11 0e-i and 0f - the freeze                       :crit,   c11, after c03 c09 c10, 1d
   Contract frozen (Gate A)                             :milestone, ga, after c11, 0d

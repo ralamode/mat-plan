@@ -562,6 +562,8 @@ contract's `quantityText` (C1, #436).
 
 ## Changing it
 
+**A sentence on this screen is a key, never inline JSX** (BETA1-G1 chunk 0 PR 9): `apps/web/test/copy-is-keyed.test.ts` reads every `.tsx` under its `COPY_KEYED_PATHS` and fails on JSX text, a literal child, or a prose-shaped attribute value written in place. A sentence built in a `.ts` helper is not seen; its module's copy test holds it. A route's skeleton says `LOADING_LABEL` (`lib/constants.ts`). The day nav's words are `DAY_NAV_COPY`, beside `DAY_TODAY_COPY` in `day-arrow.ts`.
+
 On a fixtures database (CI, `e2e:local`, and the preview once it is reset) no old built-in exists
 since CAT-3 F1-i: the fixture world's items whose names the test library lacks are the household's own
 under the world's names, and four resolve to test-library rows. A spec finds a row by its workout, list

@@ -204,7 +204,7 @@ test('the weigh-in is accessible as an empty form AND as a receipt, at 360px (V1
   await page.setViewportSize(NARROW_VIEWPORT);
   await page.goto(`${SEED_PROFILE_2_ROUTE}?d=${isoDaysAgo(1)}`, { waitUntil: 'networkidle' });
   const section = bodyweightSection(page);
-  const input = section.getByLabel('Weight', { exact: true });
+  const input = section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true });
 
   // A retry reuses the DB, so the first attempt's receipt is already there — only the first attempt
   // can (and therefore must) see the empty form.
@@ -240,7 +240,7 @@ test('the weigh-in is accessible as an empty form AND as a receipt, at 360px (V1
     // nothing — so it cannot break the disjoint (profile, day) rule. A slipped decimal in the NON-default
     // unit: React 19 resets uncontrolled fields when a form action settles, even on `{ ok: false }`,
     // which emptied the input and snapped the unit back — so a kg user retyping `84.5` saved 84.5 lb.
-    const unit = section.getByLabel('Unit', { exact: true });
+    const unit = section.getByLabel(BODYWEIGHT_COPY.unitLabel, { exact: true });
     const otherUnit = BODYWEIGHT_UNITS.find((u) => u !== DEFAULT_BODYWEIGHT_UNIT)!;
     const slipped = '845'; // 84.5 with the decimal point dropped
     expect(Number(slipped)).toBeGreaterThan(BODYWEIGHT_BOUNDS[otherUnit].max);

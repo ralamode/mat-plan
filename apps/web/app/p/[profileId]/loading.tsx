@@ -1,6 +1,7 @@
 import { DayNavTodayRowSkeleton, RememberedSwitcher } from '@/components/layout/nav-rail-memory';
 import { AppShell } from '@/components/layout/app-shell';
 import { Skeleton } from '@/components/ui/skeleton';
+import { LOADING_LABEL } from '@/lib/constants';
 
 /**
  * The day subtree's Suspense fallback (`UI-5`).
@@ -33,7 +34,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 export default function Loading() {
   return (
     <AppShell busy>
-      <span className="sr-only">Loading…</span>
+      <span className="sr-only">{LOADING_LABEL}</span>
       {/*
         🔴 **These bars mirror the day page's HEADER, measured, not the picker's.** This file was
         first written by copying `app/p/loading.tsx`'s picker skeleton, which is the shape it exists

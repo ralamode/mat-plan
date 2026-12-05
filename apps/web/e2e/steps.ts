@@ -152,7 +152,7 @@ export async function logBodyweight(
   // A retry, or a day an earlier spec logged, arrives with the weight folded to one line (12c-iii).
   await openIfCollapsed(section, BODYWEIGHT_COPY.heading);
   const saved = loggedWeight(page, value);
-  const input = section.getByLabel('Weight', { exact: true });
+  const input = section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true });
 
   if ((await input.count()) > 0) {
     await input.fill(value);
