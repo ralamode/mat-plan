@@ -335,7 +335,10 @@ runbook, "Remove one program, workout or typed item on request".
 
 Ask, and your household is deleted: every profile, every logged session, every set, every weigh-in,
 every readiness note and your program — **permanently removed from the database**, not hidden. Your
-sign-in accounts are deleted too.
+sign-in accounts are deleted too, with two exceptions. An account that is also a member of another
+household is kept, because it is that household's sign-in as well. The account of someone removed
+from your household before you asked is kept, because they are not part of your request; they can
+ask for it to be deleted themselves.
 
 Because this cannot be undone, both of the steps below stay in place:
 
@@ -364,6 +367,8 @@ Because this cannot be undone, both of the steps below stay in place:
   your list are ones your own household typed: a name that is not already in the list is stored as
   your household's own, no other household sees it, and it is deleted with your household. Please type only the name of an exercise there, **never a person's name or
   anything personal.**
+- **A sign-in account kept for one of the two reasons above.** It is a login (an email address and a
+  Google identity) and holds none of your household's data.
 - **Any export you downloaded.** That copy is yours and outside our reach.
 - **The public source code.** The project is open source. Some early test data — including two
   children's first names — was committed to it before this review, and **removing a name from the current code does not remove it from the history**. A data correction

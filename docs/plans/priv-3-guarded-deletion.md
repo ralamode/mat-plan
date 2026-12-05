@@ -498,6 +498,36 @@ non-aborting edges against `pg_constraint`, and D2's 19-entry table is the graph
 The shipped graph has 21 tables ([the erasure guide](../features/erasure.md) → The map). What no
 proof covers is the hand runbook's own SQL, which 2b-ii deletes.
 
+**As built, 2b-ii** (2026-12-04, stacked on #911). The files table above, with these differences:
+
+- **The re-check refuses when no _live_ household remains outside `SEED_PUBLIC_IDS`**, not when none
+  remains at all. A database holding only hidden households is no more evidence of production than an
+  empty one, and the refusal is the safe direction.
+- **Its id check is `accountIssue`'s shape only.** The fixture check refuses a binding on a remote
+  database; the re-check binds nothing, and the fixture id never holds a production membership.
+- **R2b-8's pointers are two lines**, `HOUSEHOLD_RUNBOOK_BEFORE` (the dry run) and
+  `HOUSEHOLD_RUNBOOK_AFTER` (the apply), citing the labels in `HOUSEHOLD_RUNBOOK_CITES`. The unit test
+  holds each label to its section of `runbooks.md` and to the printed text, in both directions.
+- **The runbook carries what 2b-i carried to it:** merges are frozen from step 3, so the dry run is
+  inside the freeze; a run still silent a minute after `mode: APPLY` is a 4b case; 4b records no
+  restore point for an unacknowledged `COMMIT`.
+- **A membership hidden during the pause is `here: hidden`, and kept.** Step 6's rule does not ask
+  when it was hidden; keeping is the safe direction, and that person can ask for their own deletion.
+  This is put to the maintainer in the PR.
+- **"Erase one athlete" now states the transaction shape** it borrowed from the household runbook,
+  whose `BEGIN … COMMIT` this PR deletes. It stays hand-typed until PR 3.
+- **The (d) locating query counts the direction the core refuses** (another household's row on H's
+  movement). H's own row on another household's movement goes with H.
+- **Mutations:**
+  - `805`–`807` are the re-check's, from the erasure block;
+  - the fourth in the files table, the `catch` rethrowing unredacted, waits for a number asked of the board on 2026-12-04. Its proof is in `db:verify`;
+  - `272`, `278`, `756` and `757` were regenerated on the new context.
+- **The notice's wording** (`notice.md`, the household paragraph and "What remains afterwards") is
+  shipped as proposed and put to the maintainer; `apps/web/lib/privacy/notice-content.ts`
+  is regenerated from it.
+- **The walk** (the consent-withdrawal section's last bullet) is the maintainer's, on a preview
+  household; this PR records none.
+
 _Roadmap alignment (2026-12-03): advances `PRIV-3` 2b, which Beta 1 chunk 1's migration (c) waits on;
 consumes R0's gates (`CAT-3`) and O-3's runbook (`BETA1-G1`); leaves `OPS-3` (no plan) as the
 precondition Q7 already makes it; `INVITE-1`'s join admissions are a reason R2b-6's re-check exists;

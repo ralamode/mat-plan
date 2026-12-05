@@ -2160,7 +2160,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ", not hidden. Your\nsign-in accounts are deleted too."
+        "text": ", not hidden. Your\nsign-in accounts are deleted too, with two exceptions. An account that is also a member of another\nhousehold is kept, because it is that household's sign-in as well. The account of someone removed\nfrom your household before you asked is kept, because they are not part of your request; they can\nask for it to be deleted themselves."
       }
     ]
   },
@@ -2385,6 +2385,26 @@ export const NOTICE_BLOCKS: readonly Block[] = [
                   "text": "never a person's name or\nanything personal."
                 }
               ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "A sign-in account kept for one of the two reasons above."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " It is a login (an email address and a\nGoogle identity) and holds none of your household's data."
             }
           ]
         }

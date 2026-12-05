@@ -11,6 +11,11 @@ only way a notice about minors' health data is worth anything.
 > "Refresh · PR 2b"): the standing `erase-household` entry is built, not used in production. Nothing
 > new is stored, received or kept; its `PERSONAL` output goes to the existing deletion ledger. The
 > ledger's fields, and a removed member's account outliving the erasure, are 2b-ii's edits.
+> 🔴 **§5 / §8 re-read 2026-12-04 for `PRIV-3` 2b-ii**: the household runbook now runs the script, and
+> `erasure-account-recheck` reads live memberships to decide each account (positions only, nothing
+> stored). §5 says which sign-in accounts outlive a household's erasure; §8 names the ledger's new
+> fields (the two marks, the re-checks' answers, the restore point, the outcome). Nothing new is
+> received or sent anywhere.
 > 🔴 **§1a / §2 re-read 2026-12-01 for `BETA1-G1`** (lane O's O4 test): every column of the
 > household tables is now named in §1a, or is an `id` or a content-free foreign key. No column,
 > processor, reader, export or retention changed; the description caught up with what was stored.
@@ -833,6 +838,17 @@ account**: the accounts step 7 binds are kept (K15); its dry run counts live and
 and an account whose only membership was hidden is decided at the go and recorded in the ledger. It prints counts
 only. The notice's sentences changed at the fresh start's close-out.
 
+**The standing household erasure** (`erase-household`, `PRIV-3` 2b, the runbook's steps 3–5) hard-deletes
+one household on request through the same core. **Not every sign-in account goes with it**
+(`PRIV-3` 2b-ii): before step 6 deletes any, `erasure-account-recheck` asks whether each still has a
+live membership. **Two kinds outlive the household:** an account that is a live member of another
+household (it is that household's sign-in as well), and **the account of someone removed from the
+household before the request** (`here: hidden`), which is never deleted by this procedure: that
+person is not part of the request, and only their own request deletes it _(maintainer, 2026-12-04)_.
+The ledger records each as kept, with its reason. ⚠️ A removed member's hidden `household_members`
+row in **another** household keeps its `clerk_user_id` after their account is deleted elsewhere
+(from #654): that household's erasure removes it.
+
 **The fresh start's step 5** (`delete-legacy-movements-2026-11-20`, `CAT-3` R1, built 2026-11-20, run
 in production at the fresh start, 2026-11-26) hard-deletes the **old global movements**, never a household's own typed movements, which
 it never selects. It removes the global rows that are not catalog rows, or carry a legacy seed
@@ -1191,8 +1207,10 @@ the whole retention statement.
 | **A deletion-ledger entry**                                         | Until the restore window that made it necessary has passed. See below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 ⚠️ **The deletion ledger is a store of personal data that the deletion procedure creates**
-([runbooks.md](../runbooks.md) → the ledger). It holds a household `public_id`, Clerk user ids and the
-channel that verified the request — data about an identifiable family, and a permanent record that
+([runbooks.md](../runbooks.md) → the ledger). It holds a household `public_id`, Clerk user ids with their two marks (`here: live|hidden`,
+`elsewhere: yes|no`), each account's re-check answers and whether it was deleted or kept (and why),
+the apply's restore point (a time and a WAL position), the outcome (`committed`, or `unknown` and its
+reconciliation) and the channel that verified the request — data about an identifiable family, and a permanent record that
 they asked to be deleted, unless it is cleared. **An athlete entry** (FAM-1 step 5, "Erase one
 athlete") holds the profile `public_id`, the verifying channel and the dates, and no Clerk ids unless
 the adult athlete also asked for their sign-in account to go. **An item entry** ("Remove one program, workout or typed item on request") holds the removed
