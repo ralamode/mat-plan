@@ -32,6 +32,7 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Proposed fix:** none planned. Close it only if a double hold is ever observed with every taker
   alive throughout. Taking the guard with `flock` instead of link-and-rename would remove the gap,
   but `flock` has no portable form in Node.
+- **Severity:** low.
 
 ### The DB proofs run PostgreSQL 18.7, and production's major is not recorded (added 2026-12-04, the PGlite pin)
 
