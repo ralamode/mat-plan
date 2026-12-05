@@ -19,7 +19,7 @@ import {
   UNIT_DIMENSION,
 } from '@mat-plan/shared';
 import { CATALOG_SLUGS } from '@mat-plan/shared/catalog/data';
-import { eq, sql, type SQL } from 'drizzle-orm';
+import { eq, notInArray, sql, type SQL } from 'drizzle-orm';
 
 import { schema, type Database } from '../../src/client';
 import {
@@ -28,10 +28,12 @@ import {
   DELETE_LEGACY_MOVEMENTS_NAME,
   ERASE_HOUSEHOLD_NAME,
   ERASE_SEEDED_HOUSEHOLD_NAME,
+  ERASURE_ACCOUNT_RECHECK_NAME,
   MOVEMENTS_OWNERSHIP_REPORT_NAME,
 } from '../corrections/registry';
 import { CREATE_HOUSEHOLD_ACCOUNTS_ENV } from '../corrections/accounts';
 import {
+  ERASE_RECHECK_ACCOUNTS_ENV,
   ERASURE_TARGET_ENV,
   EXPECT_ERASED_ROWS,
   PERSONAL_HEADING,
@@ -123,6 +125,7 @@ export async function verifyErasure(ctx: VerifyContext): Promise<void> {
   await verifyTimeoutsHold();
   await verifyOneShotErasure();
   await verifyHouseholdErasure();
+  await verifyAccountRecheck();
   await verifyLegacyMovementDeletion();
   await verifyFreshStartCounts();
 }
@@ -1663,6 +1666,142 @@ const NO_2B_ENV = {
   [ERASURE_TARGET_ENV.athlete]: undefined,
 } as const;
 const PREVIEW_URL = 'postgres://u:p@ep-verify.invalid/mat_plan_preview';
+
+// `PRIV-3` 2b-ii, R2b-6: the account re-check. Its `no` permits a Clerk deletion outside the
+// database, so every proof here is either the right answer by position, or a refusal that prints no
+// answer at all. Inside `rolledBack`, so nothing persists.
+async function verifyAccountRecheck(): Promise<void> {
+  const recheck = correctionNamed(ERASURE_ACCOUNT_RECHECK_NAME);
+  const NO_ANSWER = /no answer, so delete no account on this run/;
+  await rolledBack(async (tx) => {
+    const asDb = tx as unknown as Database;
+    // L is live; G is hidden. Four accounts, one per answer the re-check must give.
+    const L_SCOPE = householdScopeForScript(await newHousehold(tx, 'recheck-2b-l'));
+    const G_SCOPE = householdScopeForScript(await newHousehold(tx, 'recheck-2b-g'));
+    const ids = {
+      liveInLive: 'user_verify2biiLive',
+      hiddenOnly: 'user_verify2biiHidden',
+      liveInHidden: 'user_verify2biiInHidden',
+      none: 'user_verify2biiNone',
+    };
+    for (const [scope, clerkUserId] of [
+      [L_SCOPE, ids.liveInLive],
+      [L_SCOPE, ids.hiddenOnly],
+      [G_SCOPE, ids.liveInHidden],
+    ] as const) {
+      await insertHouseholdMember(asTx(tx), scope, {
+        publicId: newId(),
+        clerkUserId,
+        role: HOUSEHOLD_ROLE.member,
+      });
+    }
+    await tx
+      .update(schema.householdMembers)
+      .set({ deletedAt: sql`now()` })
+      .where(eq(schema.householdMembers.clerkUserId, ids.hiddenOnly));
+    await tx
+      .update(schema.households)
+      .set({ deletedAt: sql`now()` })
+      .where(eq(schema.households.name, 'recheck-2b-g'));
+    const list = [ids.liveInLive, ids.hiddenOnly, ids.liveInHidden, ids.none].join(' ');
+    const run = (env: Record<string, string | undefined>, on: Database = asDb, sink?: string[]) =>
+      withEnv(
+        {
+          ...NO_2B_ENV,
+          DATABASE_URL_UNPOOLED: REMOTE,
+          [ERASE_RECHECK_ACCOUNTS_ENV]: list,
+          ...env,
+        },
+        () => recheck.run(on, false),
+        sink,
+      );
+
+    const sink: string[] = [];
+    const out = (await run({}, asDb, sink)).map(lineText);
+    assert.deepEqual(
+      out.filter((l) => l.startsWith('account ')),
+      [
+        'account 1 of 4: a live membership: yes',
+        'account 2 of 4: a live membership: no',
+        'account 3 of 4: a live membership: yes',
+        'account 4 of 4: a live membership: no',
+      ],
+      'PRIV-3 2b-ii: the re-check answers yes for a live membership, also in a hidden household, and no otherwise',
+    );
+    assert.ok(
+      out.some((l) => /^households not in SEED_PUBLIC_IDS: live \d+, hidden \d+$/.test(l)),
+      'PRIV-3 2b-ii: the re-check prints the households note the runbook compares',
+    );
+    for (const text of [...out, ...sink]) {
+      assert.ok(
+        !/user_/.test(text) && !UUID.test(text),
+        'PRIV-3 2b-ii: the re-check prints positions only, no account id and no public_id',
+      );
+    }
+
+    // The wrong database, by URL or by connection: refused, no answer printed.
+    for (const [url, what] of [
+      ['postgres://u:p@localhost/postgres', 'a local target'],
+      [PREVIEW_URL, 'the preview'],
+      // PGlite's database is `postgres`: a URL naming another is a connection to the wrong one.
+      ['postgres://u:p@ep-verify.invalid/mat_plan', "an observed database that is not the URL's"],
+    ] as const) {
+      await assert.rejects(
+        run({ DATABASE_URL_UNPOOLED: url }),
+        NO_ANSWER,
+        `PRIV-3 2b-ii: the re-check refuses ${what}`,
+      );
+    }
+
+    // The input: empty, and a malformed id, by position.
+    await assert.rejects(
+      run({ [ERASE_RECHECK_ACCOUNTS_ENV]: undefined }),
+      new RegExp(`^CorrectionRefusal: set ${ERASE_RECHECK_ACCOUNTS_ENV} `),
+      "PRIV-3 2b-ii: an empty list refuses, naming the re-check's variable",
+    );
+    await assert.rejects(
+      run({ [ERASE_RECHECK_ACCOUNTS_ENV]: `${ids.none} not-an-id` }),
+      /account 2 of 2 is not a Clerk user id; no answer/,
+      'PRIV-3 2b-ii: a malformed id refuses by position',
+    );
+
+    // An unmigrated database: the ledger's last row gone.
+    await rolledBack(async (inner) => {
+      await inner.execute(
+        sql`DELETE FROM drizzle.__drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM drizzle.__drizzle_migrations)`,
+      );
+      await assert.rejects(
+        run({}, inner as unknown as Database),
+        NO_ANSWER,
+        'PRIV-3 2b-ii: the re-check refuses a migration mismatch',
+      );
+    }, tx);
+
+    // No live household outside the seed: an empty database answers "no" for every account.
+    await rolledBack(async (inner) => {
+      await inner
+        .update(schema.households)
+        .set({ deletedAt: sql`now()` })
+        .where(notInArray(schema.households.publicId, [...SEED_PUBLIC_IDS]));
+      await assert.rejects(
+        run({}, inner as unknown as Database),
+        /no live household outside SEED_PUBLIC_IDS.*no answer/,
+        'PRIV-3 2b-ii: the re-check refuses a database with no live household',
+      );
+    }, tx);
+
+    // A failing membership read binds the Clerk ids: printed, they must not be.
+    await rolledBack(async (inner) => {
+      await inner.execute(sql`ALTER TABLE household_members RENAME TO verify_2bii_missing`);
+      const err = await run({}, inner as unknown as Database).then(
+        () => assert.fail('PRIV-3 2b-ii: the re-check fails when its read fails'),
+        (e: unknown) => e as Error,
+      );
+      const printed = [err.message, err.stack ?? '', String(err.cause ?? '')].join('\n');
+      assert.ok(!/user_/.test(printed), 'PRIV-3 2b-ii: a failing re-check prints no account id');
+    }, tx);
+  });
+}
 
 async function verifyHouseholdErasure(): Promise<void> {
   // The skeleton's timeouts, pinned from the source: PGlite's session already carries the same

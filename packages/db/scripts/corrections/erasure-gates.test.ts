@@ -17,8 +17,13 @@ import {
   erasureRefusal,
   erasureTargetIssue,
   erasureTargetOf,
+  CONSENT_RUNBOOK_HEADING,
+  HOUSEHOLD_RUNBOOK_AFTER,
+  HOUSEHOLD_RUNBOOK_BEFORE,
+  HOUSEHOLD_RUNBOOK_CITES,
   HOUSEHOLD_RUNBOOK_HEADING,
-  HOUSEHOLD_RUNBOOK_POINTER,
+  recheckLines,
+  recheckRefusal,
   isPreviewTarget,
   migrationIssue,
   parseExpectedRows,
@@ -206,12 +211,66 @@ const member = (clerkUserId: string, hidden: boolean, liveElsewhere: boolean) =>
   liveElsewhere,
 });
 
-describe('the runbook pointer (R2b-8)', () => {
-  it('names a heading that exists in docs/runbooks.md', () => {
-    const runbooks = readFileSync(new URL('../../../../docs/runbooks.md', import.meta.url), 'utf8');
-    expect(runbooks).toMatch(new RegExp(`^## ${HOUSEHOLD_RUNBOOK_HEADING} `, 'm'));
-    expect(HOUSEHOLD_RUNBOOK_POINTER).toContain(HOUSEHOLD_RUNBOOK_HEADING);
-    expect(HOUSEHOLD_RUNBOOK_POINTER).toMatch(/here: hidden is never deleted/);
+describe('the runbook pointers (R2b-8)', () => {
+  const runbooks = readFileSync(new URL('../../../../docs/runbooks.md', import.meta.url), 'utf8');
+  /** The text of the `## ` section whose heading starts with `heading`, up to the next `## `. */
+  const section = (heading: string) => {
+    const start = runbooks.search(new RegExp(`^## ${heading} `, 'm'));
+    expect(start, `"${heading}" is a heading in docs/runbooks.md`).toBeGreaterThanOrEqual(0);
+    const next = runbooks.slice(start + 3).search(/^## /m);
+    return runbooks.slice(start, next < 0 ? undefined : start + 3 + next);
+  };
+  const escaped = (label: string) => label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  it('cites only step labels that exist under their heading', () => {
+    const household = section(HOUSEHOLD_RUNBOOK_HEADING);
+    expect(household).toMatch(/^### ⛔ Precondition 1 /m);
+    for (const label of HOUSEHOLD_RUNBOOK_CITES.household) {
+      expect(household, `step ${label}`).toMatch(new RegExp(`^\\*\\*${escaped(label)}\\. `, 'm'));
+    }
+    const consent = section(CONSENT_RUNBOOK_HEADING);
+    for (const label of HOUSEHOLD_RUNBOOK_CITES.consent) {
+      expect(consent, `consent step ${label}`).toMatch(
+        new RegExp(`^${escaped(label)}\\. \\*\\*`, 'm'),
+      );
+    }
+  });
+
+  it('names every cited label in the text it prints, and no other step', () => {
+    const cited = (text: string) =>
+      [...text.matchAll(/steps? ((?:\d+[a-z]?(?:, | and )?)+)/g)].flatMap((m) =>
+        m[1].split(/, | and /).filter(Boolean),
+      );
+    const printed = new Set([
+      ...cited(HOUSEHOLD_RUNBOOK_BEFORE),
+      ...cited(HOUSEHOLD_RUNBOOK_AFTER),
+    ]);
+    const declared = new Set<string>([
+      ...HOUSEHOLD_RUNBOOK_CITES.household,
+      ...HOUSEHOLD_RUNBOOK_CITES.consent,
+    ]);
+    expect([...printed].sort()).toEqual([...declared].sort());
+    expect(HOUSEHOLD_RUNBOOK_BEFORE).toContain(HOUSEHOLD_RUNBOOK_HEADING);
+    expect(HOUSEHOLD_RUNBOOK_AFTER).toContain(CONSENT_RUNBOOK_HEADING);
+    expect(HOUSEHOLD_RUNBOOK_AFTER).toMatch(/here: hidden is never deleted/);
+  });
+});
+
+describe('the account re-check (R2b-6)', () => {
+  it('answers by position, never by id', () => {
+    const lines = recheckLines(['user_a', 'user_b'], new Set(['user_b']));
+    expect(lines.map(lineText)).toEqual([
+      'account 1 of 2: a live membership: no',
+      'account 2 of 2: a live membership: yes',
+    ]);
+  });
+
+  it('says a refusal gave no answer, in place of "nothing erased"', () => {
+    const refusal = recheckRefusal('the target is the preview database: x; nothing erased');
+    expect(refusal).toBeInstanceOf(CorrectionRefusal);
+    expect(refusal.message).toBe(
+      'the target is the preview database: x; no answer, so delete no account on this run',
+    );
   });
 });
 

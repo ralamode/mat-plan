@@ -303,14 +303,62 @@ export function erasureLines(
 /** The runbook section `erase-household` belongs to; its unit test holds the heading to the file. */
 export const HOUSEHOLD_RUNBOOK_HEADING = 'Delete a household and everyone in it';
 
+/** The consent-withdrawal section, whose steps 6–8 replace step 7 for a withdrawal (R2b-8). */
+export const CONSENT_RUNBOOK_HEADING = 'A family withdraws consent';
+
 /**
- * `erase-household`'s one pointer line (R2b-8; 2b-ii adds the step labels). Until 2b-ii the hand
- * procedure is the one to follow, and no account on the `PERSONAL` list is deleted on its say-so.
+ * The step labels `erase-household`'s pointers cite, by section (R2b-8). The output points at the
+ * runbook and restates nothing; `erasure-gates.test.ts` holds each label to its section of
+ * `docs/runbooks.md` and to the text below, so a renumber turns it red.
  */
-export const HOUSEHOLD_RUNBOOK_POINTER =
-  `runbook: docs/runbooks.md → "${HOUSEHOLD_RUNBOOK_HEADING}"; until PRIV-3 2b-ii its hand ` +
-  'procedure is the one to follow. Delete no sign-in account from this list alone; an account ' +
-  'marked here: hidden is never deleted by this procedure.';
+export const HOUSEHOLD_RUNBOOK_CITES = {
+  household: ['1', '5', '5b', '6', '7'],
+  consent: ['6', '7', '8'],
+} as const;
+
+/** The dry run's pointer: what must be done before `--apply` (R2b-8). */
+export const HOUSEHOLD_RUNBOOK_BEFORE =
+  `before --apply: docs/runbooks.md → "${HOUSEHOLD_RUNBOOK_HEADING}": Precondition 1 (for an ` +
+  "outside family, OPS-3's rehearsal first), step 1 (the export, and the full copy delivered or " +
+  'declined), merges to main frozen, and a restore branch cut with no compute.';
+
+/** The apply's pointer: what comes after (R2b-8). A `here: hidden` account is never deleted. */
+export const HOUSEHOLD_RUNBOOK_AFTER =
+  `next: docs/runbooks.md → "${HOUSEHOLD_RUNBOOK_HEADING}": steps 5, 5b and 6, then step 7; for a ` +
+  `consent withdrawal, "${CONSENT_RUNBOOK_HEADING}" steps 6, 7 and 8 in place of step 7. Delete a ` +
+  'sign-in account only as step 6 allows; one marked here: hidden is never deleted.';
+
+/**
+ * The variable `erasure-account-recheck` reads its accounts from (R2b-6): the ids of the last dry
+ * run's `PERSONAL` block, from the private ledger, by hidden prompt, passed inline, never exported.
+ */
+export const ERASE_RECHECK_ACCOUNTS_ENV = 'ERASE_RECHECK_CLERK_USER_IDS';
+
+/**
+ * The re-check's answer, by position only (R2b-6): `yes` is any live membership row, whatever its
+ * household's state, the wider set and so the safe direction when the question is "may this account
+ * be deleted". No id and no household is printed.
+ */
+export function recheckLines(
+  ids: readonly string[],
+  withLiveMembership: ReadonlySet<string>,
+): CorrectionLine[] {
+  return ids.map((id, i) =>
+    note(
+      `account ${i + 1} of ${ids.length}: a live membership: ${withLiveMembership.has(id) ? 'yes' : 'no'}`,
+    ),
+  );
+}
+
+/**
+ * A re-check refusal (R2b-6). The shared gates end "nothing erased", which is true and beside the
+ * point here: the re-check's refusal means it gave no answer, and no answer permits no deletion.
+ */
+export function recheckRefusal(reason: string): CorrectionRefusal {
+  return new CorrectionRefusal(
+    `${reason.replace(/; nothing erased$/, '')}; no answer, so delete no account on this run`,
+  );
+}
 
 /** The heading of the one block that prints sign-in account ids (R2b-5). */
 export const PERSONAL_HEADING = 'PERSONAL — private ledger only; never in a PR, issue or commit';
