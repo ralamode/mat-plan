@@ -1307,7 +1307,8 @@ export const ERASURE_ACCOUNT_RECHECK_NAME = 'erasure-account-recheck';
  *    connection reads (`observed`): a local, preview or unnamed target, or a connection to another
  *    database, refuses;
  * 2. the migration check (R2b-2): an unmigrated or empty database refuses;
- * 3. no live household outside `SEED_PUBLIC_IDS` refuses; otherwise the households note prints,
+ * 3. no live household outside `SEED_PUBLIC_IDS` refuses, in its own words, because the runbook's
+ *    last-household rule acts on that refusal; otherwise the households note prints,
  *    which the runbook compares with the erasure's own;
  * 4. each id's shape (before any read), then the memberships, on that same connection.
  *
@@ -1356,9 +1357,11 @@ const erasureAccountRecheck: Correction = {
         if (migration) throw recheckRefusal(migration);
         const households = await otherHouseholds(txDb);
         if (households.live === 0) {
-          throw recheckRefusal(
-            'this database has no live household outside SEED_PUBLIC_IDS (an empty or seed-only ' +
-              'database, or the erased household was the last one: decide the accounts with the maintainer)',
+          // Its own words, not recheckRefusal's: the runbook's last-household rule acts on this one.
+          throw new CorrectionRefusal(
+            'this database has no live household outside SEED_PUBLIC_IDS; no answer. If step 5 read ' +
+              '"live 0, hidden 0", the erased household was the last one, and the runbook\'s step 6 ' +
+              'says which accounts to delete; otherwise delete no account on this run',
           );
         }
         const live = await liveMembershipsOf(tx as unknown as Executor, ids);

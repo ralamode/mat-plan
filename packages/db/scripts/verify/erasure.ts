@@ -1837,7 +1837,7 @@ async function verifyAccountRecheck(): Promise<void> {
         .where(notInArray(schema.households.publicId, [...SEED_PUBLIC_IDS]));
       await assert.rejects(
         run({}, inner as unknown as Database),
-        /no live household outside SEED_PUBLIC_IDS.*no answer/,
+        /no live household outside SEED_PUBLIC_IDS; no answer\. If step 5 read .*step 6 says which accounts to delete; otherwise delete no account on this run$/,
         'PRIV-3 2b-ii: the re-check refuses a database with no live household',
       );
     }, tx);

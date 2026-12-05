@@ -1994,8 +1994,9 @@ move the date and tell the family. **Never a hand `DELETE`.**
 **5. Cross-check, after the commit.** Not the proof (step 4's line is): the dry run again, same shell,
 same `target:`, prints `NOT FOUND`, and its households note is step 3's with H removed. Then
 `unset ERASE_HOUSEHOLD_PUBLIC_ID`; the direct string stays for 5b and 6. A households note of zero
-live households means H was the last one: the re-check will refuse, and the accounts are decided
-with the maintainer and recorded in the ledger. Nothing is deleted by default.
+live households means H was the last one, and the re-check will refuse. When the note reads
+`live 0, hidden 0` (so step 3's read `live 1, hidden 0`), step 6 follows its last-household rule. Any other zero-live note stops 5b's accounts' part and step 6 until it is decided with the
+maintainer and recorded in the ledger. Nothing is deleted by default.
 
 **5b. The stores outside the database: the signed form, the waitlist, any invitation** (BETA1-G1).
 **The household's part is unconditional:** permanently delete its signed consent form **by its
@@ -2015,7 +2016,8 @@ ERASE_RECHECK_CLERK_USER_IDS="$ERASE_RECHECK_CLERK_USER_IDS" DATABASE_URL_UNPOOL
 It prints positions only (`account 2 of 3: a live membership: yes`), in the order pasted: answer k
 is the block's k-th line. **`of N` must equal the block's number of lines; a different N stops.** Its `target:` must equal step
 3's and its households note step 5's; a difference stops step 6 until it is explained. A refusal
-gives no answer, and no answer permits no deletion. Then, for each account step 6 will delete:
+gives no answer, and no answer permits no deletion, except under step 6's last-household rule. Then,
+for each account step 6 will delete:
 
 - remove any Clerk waitlist entry (Clerk dashboard → Waitlist);
 - revoke any pending Clerk invitation (Clerk dashboard → Users → Invitations);
@@ -2035,11 +2037,16 @@ Clerk dashboard. **Delete an account only if this re-check says `no` and the app
   live elsewhere";
 - **a `here: hidden` account is never deleted by this procedure**, whatever the re-check says. It
   belongs to someone removed from H before the apply (the mark is as of that run), who is not part of
-  the request. The ledger records "kept: not part of the request"; deleting it is a separate request
-  _(maintainer, 2026-12-04)_;
+  the request. The ledger records "kept: not part of the request". Only that person can ask for it to
+  be deleted, never the household on their behalf _(maintainer, 2026-12-04 and 2026-12-05)_;
 - an account whose answer changed from `yes` at 5b to `no` here goes back through 5b's accounts' part
   first; one that changed from `no` to `yes` is kept, and the ledger records that 5b already removed
-  its waitlist entry and invitation.
+  its waitlist entry and invitation;
+- **the last household** _(maintainer, 2026-12-05)_: when step 5's note read `live 0, hidden 0` and
+  this re-check refuses because the database has no live household outside `SEED_PUBLIC_IDS`, no
+  account can be a member anywhere else. Delete the accounts the apply marked `here: live`, and keep
+  the `here: hidden` ones, as above. The ledger records "deleted: last household, no re-check
+  possible" for each. Any other refusal still permits no deletion.
 
 Clerk dashboard → each account to delete → Delete user, then read back that each is gone (record a
 failure as pending, as in 5b). The database delete does not touch Clerk. The notice says which

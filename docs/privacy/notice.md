@@ -141,10 +141,11 @@ still works.
    everyone in the household typed, with no way to withdraw it from one person — rotating it meant
    everyone had to learn a new one. **Signing in with your own Google account is now the only way in**,
    so access is per-person for the first time. **Removing someone from the household stops them**: the
-   app works out whose data you get from who you are. Deleting their sign-in account at Clerk also
-   works. Ask for either. ⚠️ **Removing someone hides their membership record rather than erasing it,
-   so it keeps their account identifier until the whole household is deleted** — deleting their Clerk
-   account is the lever that leaves nothing behind. And signing in still does not mean the app records
+   app works out whose data you get from who you are. Ask, and we remove them. ⚠️ **Removing someone
+   hides their membership record rather than erasing it, so it keeps their account identifier until
+   the whole household is deleted.** Their sign-in account at Clerk is theirs: **only they can ask for
+   it to be deleted**, not the household on their behalf, and deleting it is what leaves nothing
+   behind. And signing in still does not mean the app records
    **who** did what. See the limitation below.
 2. **Separating one family's data from another's is done in the parts that read your log** (new in
    this version): who you are signed in as decides which household's data the app will show you, and
@@ -384,6 +385,9 @@ Because this cannot be undone, both of the steps below stay in place:
 - **Deleting your household says which sign-in accounts are kept.** Until now this notice said every
   sign-in account is deleted with the household. Two are kept: one that has joined another household,
   and one of someone removed from your household before it is deleted. See "Deleting your data".
+- **Only the person removed from a household can ask for their sign-in account to be deleted.** "Honest
+  limitations during the beta" used to say a household could ask for that too. It cannot: the account
+  is that person's, not the household's.
 
 ## What changed on 26 November 2026
 

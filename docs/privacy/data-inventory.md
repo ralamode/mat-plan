@@ -844,8 +844,8 @@ one household on request through the same core. **Not every sign-in account goes
 live membership. **Two kinds outlive the household:** an account that is a live member of another
 household (it is that household's sign-in as well), and **the account of someone removed from the
 household before it is erased** (`here: hidden`, as of the apply), which is never deleted by this procedure: that
-person is not part of the request, so deleting it is a separate request _(maintainer, 2026-12-04;
-who may make it is put to the maintainer)_.
+person is not part of the request, and only they can ask for it to be deleted, never the household on
+their behalf _(maintainer, 2026-12-04 and 2026-12-05)_.
 The ledger records each as kept, with its reason. ⚠️ A removed member's hidden `household_members`
 row in **another** household keeps its `clerk_user_id` after their account is deleted elsewhere
 (from #654): that household's erasure removes it.

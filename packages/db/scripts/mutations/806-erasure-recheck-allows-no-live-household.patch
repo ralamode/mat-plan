@@ -10,4 +10,4 @@ index 00699a2b..05ff1273 100644
 +        if (households.live === 0 && false) {
            throw recheckRefusal(
              'this database has no live household outside SEED_PUBLIC_IDS (an empty or seed-only ' +
-               'database, or the erased household was the last one: decide the accounts with the maintainer)',
+               'database, or the erased household was the last one: see the last-household rule in step 6 of the runbook)',
