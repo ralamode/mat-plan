@@ -5,10 +5,12 @@ import {
   BODYWEIGHT_CONTEXTS,
   BODYWEIGHT_SOFT_CHANGE,
   BODYWEIGHT_UNITS,
+  CHILD_WEIGH_IN_EXCLUDED_WORDS,
   DEFAULT_BODYWEIGHT_CONTEXT,
   DEFAULT_BODYWEIGHT_UNIT,
   IMPLAUSIBLE_BODYWEIGHT_MESSAGE,
   editBodyweightSchema,
+  excludedWordsIn,
   logBodyweightSchema,
   type BodyweightUnit,
 } from './bodyweight';
@@ -181,4 +183,125 @@ describe('the default weigh-in slot (V1-24 PR 1d)', () => {
     expect(DEFAULT_BODYWEIGHT_CONTEXT).toBe('morning');
     expect(BODYWEIGHT_CONTEXTS).toContain(DEFAULT_BODYWEIGHT_CONTEXT);
   });
+});
+
+describe('L17: the words a child’s weigh-in line may not carry (Beta 1 spec § Delta 2)', () => {
+  it('is the spec’s eleven, with the everyday descent words', () => {
+    expect(CHILD_WEIGH_IN_EXCLUDED_WORDS).toEqual([
+      'cut',
+      'lose',
+      'loss',
+      'lost',
+      'drop',
+      'shed',
+      'down',
+      'goal',
+      'target',
+      'pace',
+      'left',
+      'to go',
+      'per day',
+      'per week',
+      'a day',
+      'a week',
+      'make weight',
+      'weight class',
+      'daily',
+      'weekly',
+      'each day',
+      'every day',
+      'each week',
+      'every week',
+      'per wk',
+      'a wk',
+      'monthly',
+      'a month',
+      'per month',
+      'each month',
+      'every month',
+      'a practice',
+      'per practice',
+      'each practice',
+      'a session',
+      'per session',
+      'each session',
+      'downward',
+      'cutback',
+      'making weight',
+      'made weight',
+    ]);
+  });
+
+  const red: [string, string[]][] = [
+    ['Cutting for Saturday', ['cut']],
+    ['He cuts 2 lb', ['cut']],
+    ['Losing 0.4 lb', ['lose']],
+    ['0.4 lb lost', ['lost']],
+    ['A loss since Tue', ['loss']],
+    ['Two losses', ['loss']],
+    ['Dropped 1 lb', ['drop']],
+    ['Shedding weight', ['shed']],
+    ['Down 0.4 lb', ['down']],
+    ['GOAL reached', ['goal']],
+    ['On target', ['target']],
+    ['Pacing well', ['pace']],
+    ['2 lb left', ['left']],
+    ['3 lb to   go', ['to go']],
+    ['0.5 lb per day', ['per day']],
+    ['1 lb per week', ['per week']],
+    ['0.5 lb a day', ['a day']],
+    ['1 lb a week', ['a week']],
+    ['Make weight by Friday', ['make weight']],
+    ['Under his weight class', ['weight class']],
+    ['0.5 lb/day', ['/day']],
+    ['1 kg / wk', ['/wk']],
+    ['2 lb/Week', ['/week']],
+    ['0.5 lb/days', ['/days']],
+    ['2 lb/mo', ['/mo']],
+    ['Under his weight-class', ['weight class']],
+    ['Make-weight Friday', ['make weight']],
+    ['0.4 lb daily', ['daily']],
+    ['0.4 lb weekly', ['weekly']],
+    ['0.4 lb less each day', ['each day']],
+    ['0.4 lb less every week', ['every week']],
+    ['0.4 lb per wk', ['per wk']],
+    ['0.4 lb a wk', ['a wk']],
+    ['Dropping fast', ['drop']],
+    ['Targeted', ['target']],
+    ['Trending downwards', ['downward']],
+    ['A cutback', ['cutback']],
+    ['Making weight Friday', ['making weight']],
+    ['Made weight', ['made weight']],
+    ['0.4 lb monthly', ['monthly']],
+    ['0.4 lb every month', ['every month']],
+    ['0.4 lb per practice', ['per practice']],
+    ['0.4 lb a session', ['a session']],
+    ['2 lb/month', ['/month']],
+  ];
+  for (const [line, words] of red) {
+    it(`finds ${words.join(', ')} in "${line}"`, () => {
+      expect(excludedWordsIn(line)).toEqual(words);
+    });
+  }
+
+  // Each G1a weigh-in line's shape: the controls that the matcher does not fire on a plain line.
+  const green = [
+    'Since Tue: −0.4 lb (0.4 lb less)',
+    'Since Tue: +0.4 lb (0.4 lb more)',
+    'Tue: 71.5 kg (another unit)',
+    'the same',
+    'First weigh-in',
+    'Check the number: 77.9 lb is 7 lb from Tue’s weigh-in, 70.9 lb.',
+    'Did you mean kg? If so, tap Fix the number, switch the unit, then ✓.',
+    'Save 77.9 lb',
+    'Fix the number',
+    'Today’s earlier weigh-in at 7:05, 70.9 lb',
+    // Words that begin with a listed one's letters, which its endings do not reach.
+    'A cute shirt, the close of the download, a dropdown, a package',
+  ];
+  for (const line of green) {
+    it(`finds nothing in "${line}"`, () => {
+      expect(excludedWordsIn(line)).toEqual([]);
+    });
+  }
 });

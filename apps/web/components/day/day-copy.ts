@@ -1,6 +1,6 @@
 import { localWeekday, ROW_REFUSAL, type DayPlan, type RowRefusal } from '@mat-plan/shared';
 
-import { BUILDER_COPY, weekdayName } from '@/components/program-builder/builder-text';
+import { BUILDER_COPY, SAVE_FAILED, weekdayName } from '@/components/program-builder/builder-text';
 import {
   ATHLETE_SWITCHER_LABEL,
   NOT_SAVED_RELOAD,
@@ -78,6 +78,30 @@ export const DAY_COPY = {
   minHeader: 'Min',
   setAdded: (name: string) => `${name}: set added`,
   setLabel: (name: string, set: number) => `${name} set ${set}`,
+  /**
+   * L4 (BETA1-G1 chunk 0 PR 9): a new set's values copied from the one before it, and how the row
+   * says so: "as set 2", "copied", "copied from set 2".
+   */
+  asSet: (n: number) => `as set ${n}`,
+  copied: 'copied',
+  copiedFrom: (n: number) => `copied from set ${n}`,
+  /** L7: the control that removes a set, named for its row ({@link DAY_COPY.setLabel}'s words). */
+  removeSet: (item: string, n: number) => `Remove ${DAY_COPY.setLabel(item, n)}`,
+  /** L11: adds an extra to the day. */
+  addExtra: '+ Add an extra',
+  /**
+   * P4 (and P35): the old day's line names the workout that left it, and the new day's line says
+   * where it came from; each adds the reason only when one was given. `day` is `formatDayShort`'s;
+   * `reason` is the reason as shown.
+   */
+  movedTo: (workout: string, day: string, reason?: string) =>
+    reason ? `${workout} moved to ${day} · ${reason}` : `${workout} moved to ${day}`,
+  goTo: (day: string) => `Go to ${day}`,
+  movedHere: (day: string, reason?: string) =>
+    reason ? `Moved here from ${day} · ${reason}` : `Moved here from ${day}`,
+  /** P2: the toast's way back after a move, and its name with the day it goes back to. */
+  moveBack: 'Move back',
+  moveBackLabel: (day: string) => `Move back to ${day}`,
   /** A row logged against a prescription the program has since changed (D7; v12's wording). */
   loggedAgainst: (text: string) => `Logged rows were against ${text}.`,
   superset: (letter: string) => `Superset ${letter}`,
@@ -140,8 +164,6 @@ export const DAY_COPY = {
   },
 } as const;
 
-/** "Couldn't save. Try again.": a ✓ and a reorder say the same thing when the server refuses. */
-const SAVE_FAILED = 'Couldn’t save. Try again.';
 const STALE = 'This changed since the page loaded.';
 const NOT_FOUND_COPY = NOT_SAVED_RELOAD;
 

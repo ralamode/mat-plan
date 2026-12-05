@@ -1924,7 +1924,9 @@ the list and the `NO_HOUSEHOLD_COPY` move (what the UX lens reads).
 **Owed to PR 11's docs fixes, from this refresh:** a dated spec Delta saying chunk 0 keys only the
 spec's quotes and L17's lines, each screen PR moves its own prototype strings under P35, L15's unit
 is "s", and, if question 1 says wait, L17's "How it is keyed"; and `lib/constants.ts` named
-integration-only in the spec's list of non-lane files.
+integration-only in the spec's list of non-lane files. Also, from PR 9's build: spec P4's quote
+("Moved to <day> · <reason>") becomes P35's "{workout} moved to {day}", the reason only when given;
+and § The strings' "a `day` is `formatDayShort`'s" becomes `lastTimeWhen`'s ("Tue", "Nov 3").
 
 **Answered (contract-refresh-3, maintainer-confirmed 2026-12-04):** both recommendations. (1)
 `isChildProfile` waits for the first string that differs by profile kind; L17 holds through
@@ -1951,6 +1953,22 @@ stacked on PR 5 (#913), which also edits `lib/constants.ts` and this plan.
   form field is not refused. The walk also reaches a template's `${…}`, `as`, `satisfies`, `!` and an
   array's elements. Each rule has a red or a green case; the guard reuses `appSources()` and
   `lineOf` (W14).
+- **9b, as built:** the keys of § The strings, with these choices. `program-contract.md`, which owns
+  `bodyweight.ts`, names the list and its matcher (row 12 did not name that guide). `WEIGH_IN_COPY.refDay(when, value)`
+  and `refToday(value, time?)` are Simple's two references (the prototype's `bw.ref.day.morning` and
+  `bw.ref.today.morning`); the slot-named forms are G1b's. `movedTo` and `movedHere` take the reason
+  as shown, and chunk 4a maps a `MoveReason` to its word. `excludedWordsIn` matches a single word with its own endings only ("cuts", "losing", "dropped",
+  but not "cute", "close", "dropdown" or "package"), a phrase whole with a space or a hyphen
+  between its words, and a rate written `/d`, `/day`, `/wk`, `/week`, `/mo` or `/month` (each
+  plural too). **The
+  list gains 25 words P37 did not name** (the reviews of #917), and this supersedes P37's row: the
+  rate words for a day, a week, a month, a practice and a session (`daily`, `each day`, `per
+practice`, `a session` and their kin), and `downward`, `cutback`, `making weight` and `made
+weight`, which the closed endings no longer reach. P37's figure-only red case "0.5 lb daily" is
+  now caught by a word, so the test's is "0.5 lb between practices". A rate that uses only the allowed
+  difference ("0.4 lb less each day") passes the figure clause, so only the words can catch it, and
+  the test has red cases for exactly that. The spec calls the list placeholders the copy deck
+  settles. The figure clause lives in `weigh-in-copy.test.ts`, where the fixture's figures are.
 - **On the branch the scan found F57's eight and nothing else** (A27 confirmed), and each of G2's
   red cases goes red once, for its kind and text.
 - **Where the rekeys landed:** the day nav's seven lines are `DAY_NAV_COPY` in `day-arrow.ts`, its

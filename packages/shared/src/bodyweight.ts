@@ -197,3 +197,93 @@ export const editBodyweightSchema = bodyweightValueShape
   .superRefine(checkBodyweightBound);
 
 export type EditBodyweightInput = z.infer<typeof editBodyweightSchema>;
+
+/**
+ * **L17: the words a weigh-in line on a child's profile may not carry** (Beta 1 spec § Delta 2; chunk
+ * 0 plan, PR 9, P37). A child's weigh-in line stays a plain difference: no cut wording, no goal, no
+ * rate of descent. The spec's eleven, their inflections through {@link excludedWordsIn}'s endings,
+ * the everyday words a descent is talked about in, and the words a rate is said with. In `packages/shared` so a second client is held to
+ * the same words; from the barrel only (no client component reads it).
+ *
+ * Its readers: `apps/web/components/day/weigh-in-copy.test.ts` renders every weigh-in line for a
+ * `kid` fixture with a loss and fails on any match. Chunk 3a's L17 test extends it, and G1b's lines
+ * join it. ⚠️ Every G1a weigh-in line is one wording for every profile (contract-refresh-3:
+ * `isChildProfile` waits for the first line that differs by kind), so the list holds them all.
+ */
+export const CHILD_WEIGH_IN_EXCLUDED_WORDS = [
+  'cut',
+  'lose',
+  'loss',
+  'lost',
+  'drop',
+  'shed',
+  'down',
+  'goal',
+  'target',
+  'pace',
+  'left',
+  'to go',
+  'per day',
+  'per week',
+  'a day',
+  'a week',
+  'make weight',
+  'weight class',
+  'daily',
+  'weekly',
+  'each day',
+  'every day',
+  'each week',
+  'every week',
+  'per wk',
+  'a wk',
+  'monthly',
+  'a month',
+  'per month',
+  'each month',
+  'every month',
+  'a practice',
+  'per practice',
+  'each practice',
+  'a session',
+  'per session',
+  'each session',
+  'downward',
+  'cutback',
+  'making weight',
+  'made weight',
+] as const;
+
+/** A rate written as a unit per period: `/d`, `/day(s)`, `/wk(s)`, `/week(s)`, `/mo`, `/month(s)`. */
+const PER_PERIOD = /\/\s*(d|days?|wks?|weeks?|mo|months?)\b/i;
+
+/**
+ * One word's pattern, from a word boundary, case ignored. A phrase matches whole, a space or a hyphen
+ * between its words ("make-weight"). A single word matches with its own endings only, so "cuts",
+ * "cutting", "losing", "dropped", "targets" and "pacing" match and "cute", "close", "download",
+ * "dropdown" and "package" do not.
+ */
+const excludedPattern = (word: string) => {
+  if (word.includes(' ')) return new RegExp(`\\b${word.split(' ').join('[\\s-]+')}\\b`, 'i');
+  const endings = word.endsWith('e')
+    ? `${word.slice(0, -1)}(?:e|es|ed|er|ers|ing)`
+    : `${word}(?:s|es|ed|er|ers|ing|${word.at(-1)}ing|${word.at(-1)}ed|${word.at(-1)}er)?`;
+  return new RegExp(`\\b${endings}\\b`, 'i');
+};
+
+/** Built on the first call, so a module that only reads the weigh-in shapes builds no RegExp. */
+let excludedPatterns: { word: string; pattern: RegExp }[] | undefined;
+
+/**
+ * The excluded words a line carries, in the list's order, plus `/day`-style rates as the word they
+ * match (`/day`, `/wk`, `/month`, …). Empty when the line is plain.
+ */
+export function excludedWordsIn(line: string): string[] {
+  excludedPatterns ??= CHILD_WEIGH_IN_EXCLUDED_WORDS.map((word) => ({
+    word,
+    pattern: excludedPattern(word),
+  }));
+  const found = excludedPatterns.filter(({ pattern }) => pattern.test(line)).map((x) => x.word);
+  const rate = PER_PERIOD.exec(line);
+  return rate ? [...found, `/${rate[1]!.toLowerCase()}`] : found;
+}

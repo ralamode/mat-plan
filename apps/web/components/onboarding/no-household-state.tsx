@@ -1,4 +1,4 @@
-import { NO_HOUSEHOLD_COPY } from '@/lib/constants';
+import { NO_HOUSEHOLD_COPY } from './onboarding-copy';
 
 /**
  * "This account has no household" (AUTH-1 1c-2) — the state `PickerEmptyState` must stop absorbing.

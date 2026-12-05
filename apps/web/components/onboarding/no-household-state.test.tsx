@@ -3,7 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { NO_HOUSEHOLD_COPY } from '@/lib/constants';
+import { NO_HOUSEHOLD_COPY } from './onboarding-copy';
 import { code, WEB_DIR } from '@/test/source-scan';
 
 import { NoHouseholdState } from './no-household-state';
