@@ -1004,7 +1004,7 @@ export const CREATE_HOUSEHOLD_NAME = 'create-household-2026-11-17';
  * is how the household's adult accounts get a household to sign in to. The app cannot create one.
  *
  * ```
- * read -rs ids        # paste EVERY id on ONE line, separated by spaces, then Enter
+ * read -rs ids        (no comment on this line: paste EVERY id on ONE line, spaces between)
  * CREATE_HOUSEHOLD_CLERK_USER_IDS="$ids" pnpm --filter @mat-plan/db db:correct create-household-2026-11-17
  * CREATE_HOUSEHOLD_CLERK_USER_IDS="$ids" pnpm --filter @mat-plan/db db:correct create-household-2026-11-17 --apply
  * unset ids
@@ -1178,7 +1178,7 @@ export const ERASE_SEEDED_HOUSEHOLD_NAME = 'erase-seeded-household-2026-11-19';
  *
  * ```
  * DATABASE_URL_UNPOOLED=… pnpm --filter @mat-plan/db db:correct erase-seeded-household-2026-11-19
- * EXPECT_ERASED_ROWS=<the dry run's total> DATABASE_URL_UNPOOLED=… … --apply
+ * EXPECT_ERASED_ROWS=NNN DATABASE_URL_UNPOOLED=… … --apply   (NNN: the dry run's total)
  * ```
  *
  * - **No target input.** It resolves `SEED_HOUSEHOLD_PUBLIC_ID` itself, live or hidden, and erases
@@ -1230,7 +1230,7 @@ export const ERASE_HOUSEHOLD_NAME = 'erase-household';
  * read -rs ERASE_HOUSEHOLD_PUBLIC_ID; read -rs DB
  * ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" DATABASE_URL_UNPOOLED="$DB" \
  *   pnpm --filter @mat-plan/db db:correct erase-household
- * EXPECT_ERASED_ROWS=<the dry run's total> ERASE_HOUSEHOLD_PUBLIC_ID=… DATABASE_URL_UNPOOLED=… … --apply
+ * EXPECT_ERASED_ROWS=NNN ERASE_HOUSEHOLD_PUBLIC_ID=… DATABASE_URL_UNPOOLED=… … --apply
  * ```
  *
  * - **The target comes from the environment** (D1), read by a hidden prompt and passed inline, never a
@@ -1294,7 +1294,7 @@ export const ERASURE_ACCOUNT_RECHECK_NAME = 'erasure-account-recheck';
  * Clerk dashboard (`docs/runbooks.md` → "Delete a household and everyone in it", step 6).
  *
  * ```
- * read -rs ERASE_RECHECK_CLERK_USER_IDS   # the ids, from the private ledger, never typed
+ * read -rs ERASE_RECHECK_CLERK_USER_IDS   (no comment on this line: the ids, from the ledger)
  * ERASE_RECHECK_CLERK_USER_IDS="$…" DATABASE_URL_UNPOOLED="$…" pnpm --filter @mat-plan/db db:correct erasure-account-recheck
  * ```
  *

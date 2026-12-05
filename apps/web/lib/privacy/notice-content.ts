@@ -1634,7 +1634,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "Held by Clerk until its holder asks for it to be deleted. Nothing removes it on its own."
+            "text": "Held by Clerk until its holder asks for it to be deleted, or, for one that joined another household, until that household is deleted. Nothing else removes it."
           }
         ]
       }

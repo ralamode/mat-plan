@@ -1103,7 +1103,8 @@ production; `OPS-2` PR 1 deployed (§ "A household or athlete with a seed id", t
 - **The production direct string is read once and never typed into a command line.** History is the
   leak (§ "Rotate a secret"):
 
-  Paste the production DIRECT (unpooled) string after this line, then Enter; it does not echo. No
+  Run the `read` line below, then paste the production DIRECT (unpooled) string and press Enter; it
+  does not echo. No
   comment goes on the line: interactive zsh does not treat `#` as one, and an apostrophe in it opens
   a quote that echoes whatever is pasted next.
 
@@ -1763,11 +1764,12 @@ back until its timeout. **Before step 4:** Precondition 1's re-confirmation, ste
 declined, and a restore branch cut with **no compute** — the Neon console shows no branch with
 compute other than production's own. A branch with compute is a second copy of production that every check below would accept.
 
-**On any stop, and whenever the shell is lost:** `unset ERASE_HOUSEHOLD_PUBLIC_ID PROD_DB` and close
-the shell. A pre-flight stop also lifts the freeze, since its remedy is a correction PR. To resume,
-start again at step 2 (`read -rs` both again), and the first command's `target:` must equal the
-recorded host. A re-check refused by the migration check after the freeze: `git pull --ff-only` in
-the same shell and run it again.
+**On any stop, and whenever the shell is lost:** for a pre-flight stop, locate its rows first (below);
+then `unset ERASE_HOUSEHOLD_PUBLIC_ID PROD_DB PROD_DB_PASSWORD ERASE_RECHECK_CLERK_USER_IDS` and close
+the shell. A pre-flight whose remedy is a correction PR lifts the freeze; (d)'s remedy is the hand
+write below, done inside it. To resume, `read -rs PROD_DB` again, and the household id too unless
+step 5 has ended; the first command's `target:` must equal the recorded host. A re-check refused by
+the migration check after the freeze: `git pull --ff-only` in the same shell and run it again.
 
 **3. The dry run.**
 
@@ -1790,12 +1792,30 @@ It reads in one read-only snapshot and writes nothing. Then:
 **The pre-flight letters.** The script prints a letter and a count, never a row. Finding the rows is a
 hand read, against the same three CTEs:
 
-Open the read session in the same shell, read-only by the server, not by care:
+Open the read session in the same shell. It needs `psql` 15 or later (`\getenv`; on a Mac,
+`brew install libpq`), which only a pre-flight stop needs, so check `psql --version` at step 2. The
+connection string never goes on a command line, where `ps` shows it: the host, database and role go
+there (none is secret; take them from the Neon console, the host equal to the recorded `target:`),
+and the password is read by its own hidden prompt and passed inline, as every other value here is.
+Run the `read` line, paste the role's password, then the second command:
 
 ```sh
-PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=60s' psql -d "$PROD_DB" \
-  -v ON_ERROR_STOP=1 -v household_public_id="$ERASE_HOUSEHOLD_PUBLIC_ID"
+read -rs PROD_DB_PASSWORD
+PGPASSWORD="$PROD_DB_PASSWORD" ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" \
+  PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=60s' \
+  psql 'host=HOST dbname=DBNAME user=ROLE sslmode=require'
 ```
+
+Its first three lines, before any query; the session is read-only by the server, and these prove it:
+
+```sql
+\getenv household_public_id ERASE_HOUSEHOLD_PUBLIC_ID
+\conninfo
+SHOW transaction_read_only;
+```
+
+`\conninfo`'s host must equal the recorded `target:`, and `SHOW` must print `on`. Otherwise `\q` and
+stop: the read-only option did not reach the server.
 
 ```sql
 -- Paste this WITH prefix before each statement below.
@@ -1898,26 +1918,44 @@ movement owned by **that** household — a fresh `newId()` `public_id`, the same
 clone's `INSERT` raises `23505`), repoint to that row instead. ⚠️ The clone carries the other
 household's free text as `name` ([data-inventory.md](./privacy/data-inventory.md) §4). It rewrites
 another family's rows, so **the restore branch is cut before it**, not only before step 4. It is the
-procedure's one hand write, in its own transaction before step 4, rehearsed first:
+procedure's one hand write, in its own transaction before step 4, rehearsed first.
+
+It runs in a **write session**: the read session's command without `default_transaction_read_only=on`
+in `PGOPTIONS` (keep `statement_timeout`), and the same first lines, where `SHOW` now prints `off`
+and `\conninfo`'s host must still equal the recorded `target:`. Set, with `\set`, the values the (d)
+query located: `old` (H's movement id), `other_household_id`, `located_entry_ids` and
+`located_prescription_ids` (each `'{1,2}'`), and `clone_public_id` (a fresh `newId()`). First, the
+other household's own movement with that slug, if any:
+
+```sql
+SELECT id FROM movements
+ WHERE household_id = :other_household_id AND slug = (SELECT slug FROM movements WHERE id = :old);
+```
+
+A row: `\set clone <its id>`, and skip the `INSERT` below. None: the `INSERT` makes the clone. Then:
 
 ```sql
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-SELECT current_database();   -- the production database, or ROLLBACK
--- The clone: every column of the H movement :old, except id, with public_id and household_id replaced.
-INSERT INTO movements (public_id, household_id, slug, name /* , every other column but id */)
-  SELECT :clone_public_id, :other_household_id, slug, name /* , the same columns */ FROM movements
-   WHERE id = :old AND household_id = (SELECT id FROM households WHERE public_id = :household_public_id)
-  RETURNING id;               -- :clone
--- The rows the (d) query located, guarded on the value they move FROM; check the row count.
+INSERT INTO movements (public_id, household_id, slug, name, pattern, unit_default, is_bodyweight,
+                       tracking_type, modality, video_url, cues, created_at, updated_at, deleted_at)
+  SELECT :'clone_public_id', :other_household_id, slug, name, pattern, unit_default, is_bodyweight,
+         tracking_type, modality, video_url, cues, now(), now(), deleted_at
+    FROM movements
+   WHERE id = :old
+     AND household_id = (SELECT id FROM households WHERE public_id = :'household_public_id')
+  RETURNING id AS clone \gset
 UPDATE entries SET movement_id = :clone, updated_at = now()
- WHERE id = ANY(:located_entry_ids) AND movement_id = :old;
+ WHERE id = ANY(:'located_entry_ids'::bigint[]) AND movement_id = :old;
 UPDATE prescriptions SET movement_id = :clone, updated_at = now()
- WHERE id = ANY(:located_prescription_ids) AND movement_id = :old;
--- The (d) query again: it must read zero for H.
-ROLLBACK;   -- the rehearsal; then the same statements again, ending COMMIT
+ WHERE id = ANY(:'located_prescription_ids'::bigint[]) AND movement_id = :old;
+ROLLBACK;
 ```
+
+Each `UPDATE`'s count must equal the rows located; the `INSERT` must return one row. Any error aborts
+the transaction: `ROLLBACK` and start the block again. Then the same block ending `COMMIT` in place
+of `ROLLBACK`, and the (d) query in the read session must read zero.
 
 Then dry run again. The script re-reads (d) under its locks (`preflight.ts`), so a row that lands in
 between refuses the apply. ⛔ **Never `UPDATE movements SET household_id = NULL`**:
@@ -1942,8 +1980,8 @@ line `erase-household failed (nothing committed, unless it failed at COMMIT …)
 refusal: step 4b.
 
 **4b. If it failed without a refusal** (a dropped connection, a timeout, a failure at `COMMIT`, or a
-run still silent two minutes after `mode: APPLY`, which you interrupt with Ctrl-C; the runner then
-prints `failed (nothing committed, unless it failed at COMMIT …)`, not a reason of the script's), the
+run still silent two minutes after `mode: APPLY`, which you interrupt with Ctrl-C; the first three
+print the `failed (…)` line, and an interrupted run prints nothing, which is 4b all the same), the
 ledger records the outcome as **unknown**, and nothing outside the database is touched until it is
 reconciled. Re-run the dry run in the same shell. It counts as committed only when all of these hold:
 the `target:` equals step 3's, the dry run says `NOT FOUND`, it prints no migration note, and its
@@ -2006,7 +2044,7 @@ Clerk dashboard. **Delete an account only if this re-check says `no` and the app
 Clerk dashboard → each account to delete → Delete user, then read back that each is gone (record a
 failure as pending, as in 5b). The database delete does not touch Clerk. The notice says which
 accounts are kept and why ([notice.md](./privacy/notice.md) → "Deleting your data"). Then
-`unset PROD_DB ERASE_RECHECK_CLERK_USER_IDS` and close the shell.
+`unset PROD_DB PROD_DB_PASSWORD ERASE_RECHECK_CLERK_USER_IDS` and close the shell.
 
 **7. Close out.** Record completion in the ledger, delete the held restore branch once the 7-day
 window has passed, and tell the household it is done — pointing them at
@@ -2214,7 +2252,7 @@ the kind of thing someone asking to be deleted does not expect to be kept. It is
 
 **When:** the household asks for one athlete's data to be removed, not the whole household's.
 [privacy/notice.md](./privacy/notice.md) → "Deleting your data" promises it. **Manual until `PRIV-3`
-scripts it**, as the household delete now is (`PRIV-3` PR 3 scripts this one); the guarded script is `PRIV-3`'s. Read
+PR 3 scripts it**, as 2b scripted the household delete. Read
 ["Delete a household"](#delete-a-household-and-everyone-in-it-priv-1) first: this section reuses its
 delete order and its ledger, and says only what differs. Its apply is one explicit transaction, typed
 by hand until `PRIV-3` PR 3 scripts it: `BEGIN; SET LOCAL lock_timeout = '5s'; SET LOCAL

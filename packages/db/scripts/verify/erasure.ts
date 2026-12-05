@@ -1679,7 +1679,8 @@ async function verifyAccountRecheck(): Promise<void> {
     const src = readFileSync(new URL('../corrections/registry.ts', import.meta.url), 'utf8');
     const start = src.indexOf('const erasureAccountRecheck: Correction = {');
     const body = src.slice(start, src.indexOf('\n};\n', start));
-    const timeouts = body.indexOf('await setLocalTimeouts(tx, ');
+    // A live line, not a commented-out one.
+    const timeouts = body.search(/^\s*await setLocalTimeouts\(tx, /m);
     assert.ok(
       start >= 0 && timeouts >= 0 && timeouts < body.indexOf('SELECT current_database()'),
       'PRIV-3 2b-ii: the re-check sets its timeouts before its first read',
@@ -1800,8 +1801,15 @@ async function verifyAccountRecheck(): Promise<void> {
     // The input: empty, and a malformed id, by position.
     await assert.rejects(
       run({ [ERASE_RECHECK_ACCOUNTS_ENV]: undefined }),
-      new RegExp(`^CorrectionRefusal: set ${ERASE_RECHECK_ACCOUNTS_ENV} `),
-      "PRIV-3 2b-ii: an empty list refuses, naming the re-check's variable",
+      new RegExp(
+        `^CorrectionRefusal: set ${ERASE_RECHECK_ACCOUNTS_ENV} .*; no answer, so delete no account on this run$`,
+      ),
+      "PRIV-3 2b-ii: an empty list refuses, naming the re-check's variable, with no answer",
+    );
+    await assert.rejects(
+      run({ [ERASE_RECHECK_ACCOUNTS_ENV]: `${ids.none} ${ids.none}` }),
+      /account 2 of 2 repeats account 1; no answer, so delete no account on this run$/,
+      'PRIV-3 2b-ii: a repeated id refuses by position, with no answer',
     );
     await assert.rejects(
       run({ [ERASE_RECHECK_ACCOUNTS_ENV]: `${ids.none} not-an-id` }),
@@ -1851,6 +1859,11 @@ async function verifyAccountRecheck(): Promise<void> {
       assert.match(
         err.message,
         NO_ANSWER,
+        'PRIV-3 2b-ii: a failing re-check says it gave no answer, not "nothing committed"',
+      );
+      assert.doesNotMatch(
+        err.message,
+        /nothing committed/,
         'PRIV-3 2b-ii: a failing re-check says it gave no answer, not "nothing committed"',
       );
     }, tx);

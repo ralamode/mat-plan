@@ -243,10 +243,9 @@ describe('the runbook pointers (R2b-8)', () => {
       );
     // Per section, in order: the consent half runs from its heading to "in place of", and every
     // other step the two lines name is the household section's.
-    const [afterHousehold, fromConsent] = HOUSEHOLD_RUNBOOK_AFTER.split(
-      `"${CONSENT_RUNBOOK_HEADING}"`,
-    );
-    expect(fromConsent, 'the consent section is named once').toBeDefined();
+    const halves = HOUSEHOLD_RUNBOOK_AFTER.split(`"${CONSENT_RUNBOOK_HEADING}"`);
+    expect(halves, 'the consent section is named once').toHaveLength(2);
+    const [afterHousehold, fromConsent] = halves;
     const [consentHalf, rest] = fromConsent.split(' in place of ');
     const unique = (labels: string[]) => [...new Set(labels)];
     expect(

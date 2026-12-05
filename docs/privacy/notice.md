@@ -225,7 +225,7 @@ Clerk's own usage reporting is switched off in this app's code rather than left 
 | Database backups                                                              | Point-in-time recovery: 6 hours. See below for the separate 7-day restore point.                                                                                       |
 | An export you have downloaded                                                 | Yours — we cannot keep or delete it                                                                                                                                    |
 | The public source code                                                        | Permanently, including its history                                                                                                                                     |
-| A sign-in account kept after your household is deleted ("Deleting your data") | Held by Clerk until its holder asks for it to be deleted. Nothing removes it on its own.                                                                               |
+| A sign-in account kept after your household is deleted ("Deleting your data") | Held by Clerk until its holder asks for it to be deleted, or, for one that joined another household, until that household is deleted. Nothing else removes it.         |
 
 ⚠️ **Right now, "delete" means "hidden".** The app has no Delete button yet. You can **clear a
 weigh-in or a wrestling practice** on today or yesterday (tap Change, empty the field, tap its Clear button): that
