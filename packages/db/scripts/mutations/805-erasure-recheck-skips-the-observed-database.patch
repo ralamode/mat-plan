@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index 00699a2b..2131adb4 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1340,7 +1340,7 @@ const erasureAccountRecheck: Correction = {
+         const [{ name } = { name: '' }] = rowsOf<{ name: string }>(
+           await tx.execute(sql`SELECT current_database() AS name`),
+         );
+-        const during = erasureTargetIssue(url, name, gate);
++        const during = erasureTargetIssue(url, null, gate);
+         if (during) throw recheckRefusal(during);
+         const migration = migrationIssue(await appliedMigrations(tx), checkoutMigrations());
+         if (migration) throw recheckRefusal(migration);
