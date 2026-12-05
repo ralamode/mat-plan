@@ -844,6 +844,9 @@ export const BODYWEIGHT_COPY = {
   dayTaken: 'A weight is already logged for this day.',
   /** The section heading in EVERY state — a noun that is true over a form, a row, or nothing. */
   heading: 'Bodyweight',
+  /** The weigh-in form's two field labels; the amend's input name builds on the first. */
+  weightLabel: 'Weight',
+  unitLabel: 'Unit',
   /** The ✓'s accessible name (V1-24 3b-bw): the glyph alone says nothing to a screen reader. */
   logLabel: 'Log bodyweight',
   /** An empty ✓, refused in the browser before any request (plan W3). */
@@ -992,7 +995,7 @@ export const AMEND_COPY = {
   cancelLabel: inlineCancelLabel,
   /** The amend input's accessible name. The unit is in it because the visible unit is a sibling
    *  `<span>` a screen reader would otherwise never pair with the number. */
-  valueLabel: (unit: string) => `Weight (${unit})`,
+  valueLabel: (unit: string) => `${BODYWEIGHT_COPY.weightLabel} (${unit})`,
 } as const;
 
 /**
@@ -1032,6 +1035,12 @@ export { LOOK_AHEAD_DAYS };
  * or a request whose day is malformed or not open yet. Its own constant because three places say it.
  */
 export const NOT_SAVED_RELOAD = 'Not saved. Reload the page.';
+
+/**
+ * What a screen reader hears while a route's skeleton shows: every `loading.tsx` and the picker's
+ * how-to panel, one spelling (BETA1-G1 chunk 0 PR 9).
+ */
+export const LOADING_LABEL = 'Loading…';
 
 /** The day page's day arrows and date line: `day-nav.tsx`'s `<nav>`, and how a test finds it. */
 export const DAY_NAV_LABEL = 'Change day';
@@ -1431,6 +1440,9 @@ export const SETTINGS_COPY = {
  * more than the zip contains.
  */
 export const EXPORT_CSV_LABEL = '↓ Export CSV';
+
+/** The settings row's export control, named for its athlete; it contains the visible label (SC 2.5.3). */
+export const exportCsvLabelFor = (name: string) => `${EXPORT_CSV_LABEL} for ${name}`;
 
 /**
  * The Undo button's visible label, and the attribute the island finds it by (PROF-1 b).

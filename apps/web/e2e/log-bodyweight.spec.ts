@@ -56,7 +56,9 @@ test('picks a profile then logs a bodyweight in its scoped Today', async ({ page
   // line and is named "Bodyweight, 72.5 lb" (FAM-1 12c-iii).
   await expect(bodyweightSection(page)).toBeVisible();
   // V1-24 3b-life-b B3: the bodyweight ✓ fills while a typed weight waits to be sent.
-  const weightField = bodyweightSection(page).getByLabel('Weight', { exact: true });
+  const weightField = bodyweightSection(page).getByLabel(BODYWEIGHT_COPY.weightLabel, {
+    exact: true,
+  });
   if ((await weightField.count()) > 0) {
     const weightTick = bodyweightSection(page).getByRole('button', {
       name: BODYWEIGHT_COPY.logLabel,

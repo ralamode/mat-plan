@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import {
   ANNOUNCE_AFTER_FOCUS_MS,
   athleteEditPath,
-  EXPORT_CSV_LABEL,
+  exportCsvLabelFor,
   NAME_WRAP_CLASS,
   SETTINGS_COPY,
   SETTINGS_PATH,
@@ -327,7 +327,7 @@ export function AthleteList({
                       hasHistory={a.hasHistory}
                       canExport={canExport}
                       // SC 2.5.3: the accessible name must CONTAIN the visible text.
-                      ariaLabel={`${EXPORT_CSV_LABEL} for ${a.name}`}
+                      ariaLabel={exportCsvLabelFor(a.name)}
                       surface="settings"
                     />
                   </>

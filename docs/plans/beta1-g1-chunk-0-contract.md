@@ -1926,6 +1926,31 @@ spec's quotes and L17's lines, each screen PR moves its own prototype strings un
 is "s", and, if question 1 says wait, L17's "How it is keyed"; and `lib/constants.ts` named
 integration-only in the spec's list of non-lane files.
 
+**Answered (contract-refresh-3, maintainer-confirmed 2026-12-04):** both recommendations. (1)
+`isChildProfile` waits for the first string that differs by profile kind; L17 holds through
+`CHILD_WEIGH_IN_EXCLUDED_WORDS` and its `kid`-fixture test, and PR 11's Delta rewords L17's "How it
+is keyed" and Delta 2 item 5. (2) "Not linked yet" names O1's outcome only; the screen keeps
+"Nothing is linked to this account." (F6's no-"yet" rule stands), and its last line points at the
+privacy notice's address, not at replying to the invitation. PR 11's Delta rewords O1's quote.
+
+### As built (PR 9, 2026-12-04)
+
+**Cut in two, by § Size's rule:** 9a is the guard, F57's rekeys and `LOADING_LABEL`; 9b, stacked on
+9a, is the new strings, L17's list and the `NO_HOUSEHOLD_COPY` move (what the UX lens reads). 9a is
+stacked on PR 5 (#913), which also edits `lib/constants.ts` and this plan.
+
+- **9a's `COPY_KEYED_PATHS` has sixteen entries, not the lanes' seventeen `.tsx`-bearing ones:**
+  `app/programs/how-to/` holds a route handler and no `.tsx`, so the per-entry floor would fail on it.
+  A `.tsx` added there later is covered by adding the entry back.
+- **On the branch the scan found F57's eight and nothing else** (A27 confirmed), and each of G2's
+  red cases goes red once, for its kind and text.
+- **Where the rekeys landed:** the day nav's seven lines are `DAY_NAV_COPY` in `day-arrow.ts`, its
+  "Today" from `DAY_TODAY_COPY`; the form's labels are `BODYWEIGHT_COPY.weightLabel` and
+  `unitLabel`, and `AMEND_COPY.valueLabel` builds on the first; the settings row's export name is
+  `exportCsvLabelFor`, beside `EXPORT_CSV_LABEL`. Row 11's tests read them. The e2e regexes that
+  match a prefix (`/^Previous day/`, `/^Today ·/`) are left: each pins what a person hears, and a
+  constant would make them match whatever the code says.
+
 ## Review-response log (adversarial panel)
 
 ### Engineering panel (round 1, 2026-11-30)
