@@ -5,10 +5,12 @@ import {
   BODYWEIGHT_CONTEXTS,
   BODYWEIGHT_SOFT_CHANGE,
   BODYWEIGHT_UNITS,
+  CHILD_WEIGH_IN_EXCLUDED_WORDS,
   DEFAULT_BODYWEIGHT_CONTEXT,
   DEFAULT_BODYWEIGHT_UNIT,
   IMPLAUSIBLE_BODYWEIGHT_MESSAGE,
   editBodyweightSchema,
+  excludedWordsIn,
   logBodyweightSchema,
   type BodyweightUnit,
 } from './bodyweight';
@@ -181,4 +183,78 @@ describe('the default weigh-in slot (V1-24 PR 1d)', () => {
     expect(DEFAULT_BODYWEIGHT_CONTEXT).toBe('morning');
     expect(BODYWEIGHT_CONTEXTS).toContain(DEFAULT_BODYWEIGHT_CONTEXT);
   });
+});
+
+describe('L17: the words a child’s weigh-in line may not carry (Beta 1 spec § Delta 2)', () => {
+  it('is the spec’s eleven, with the everyday descent words', () => {
+    expect(CHILD_WEIGH_IN_EXCLUDED_WORDS).toEqual([
+      'cut',
+      'lose',
+      'loss',
+      'lost',
+      'drop',
+      'shed',
+      'down',
+      'goal',
+      'target',
+      'pace',
+      'left',
+      'to go',
+      'per day',
+      'per week',
+      'a day',
+      'a week',
+      'make weight',
+      'weight class',
+    ]);
+  });
+
+  const red: [string, string[]][] = [
+    ['Cutting for Saturday', ['cut']],
+    ['He cuts 2 lb', ['cut']],
+    ['Losing 0.4 lb', ['lose']],
+    ['0.4 lb lost', ['lose', 'lost']],
+    ['A loss since Tue', ['lose', 'loss']],
+    ['Dropped 1 lb', ['drop']],
+    ['Shedding weight', ['shed']],
+    ['Down 0.4 lb', ['down']],
+    ['GOAL reached', ['goal']],
+    ['On target', ['target']],
+    ['Pacing well', ['pace']],
+    ['2 lb left', ['left']],
+    ['3 lb to   go', ['to go']],
+    ['0.5 lb per day', ['per day']],
+    ['1 lb per week', ['per week']],
+    ['0.5 lb a day', ['a day']],
+    ['1 lb a week', ['a week']],
+    ['Make weight by Friday', ['make weight']],
+    ['Under his weight class', ['weight class']],
+    ['0.5 lb/day', ['/day']],
+    ['1 kg / wk', ['/wk']],
+    ['2 lb/Week', ['/week']],
+  ];
+  for (const [line, words] of red) {
+    it(`finds ${words.join(', ')} in "${line}"`, () => {
+      expect(excludedWordsIn(line)).toEqual(words);
+    });
+  }
+
+  // Each G1a weigh-in line's shape: the controls that the matcher does not fire on a plain line.
+  const green = [
+    'Since Tue: −0.4 lb (0.4 lb less)',
+    'Since Tue: +0.4 lb (0.4 lb more)',
+    'Tue: 71.5 kg (another unit)',
+    'the same',
+    'First weigh-in',
+    'Check the number: 77.9 lb is 7 lb from Tue’s weigh-in, 70.9 lb.',
+    'Did you mean kg? If so, tap Fix the number, switch the unit, then ✓.',
+    'Save 77.9 lb',
+    'Fix the number',
+    'Today’s earlier weigh-in at 7:05, 70.9 lb',
+  ];
+  for (const line of green) {
+    it(`finds nothing in "${line}"`, () => {
+      expect(excludedWordsIn(line)).toEqual([]);
+    });
+  }
 });
