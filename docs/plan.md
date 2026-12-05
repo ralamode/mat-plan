@@ -2705,7 +2705,7 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   section (`N` = 30 days). **The purge window is after Beta 0** _(maintainer, 2026-11-19: "After
   Beta 0 (Recommended)")_, to be looked at again before any outside family's data is held: its gate,
   `V1-9b` B1-3, was cut on 2026-11-15, so nothing had said which release it belongs to. ✅ **2b-i built `erase-household`** (2026-12-04): the entry, its gate and
-  proofs; the hand runbook stands until 2b-ii rewrites it around the entry.
+  proofs. ✅ **2b-ii rewrote the runbook around it** (2026-12-04): `erasure-account-recheck` decides each sign-in account before step 6, an unknown outcome is reconciled at step 4b, and no step types a `DELETE`.
 
   📐 **This row also hosts the fresh start's household creation** (the
   [CAT-3 spec](./specs/cat-3-movement-library.md)'s chunk RC, given to `PRIV-3`'s owner): a guarded

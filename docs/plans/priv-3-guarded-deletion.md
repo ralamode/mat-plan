@@ -498,6 +498,72 @@ non-aborting edges against `pg_constraint`, and D2's 19-entry table is the graph
 The shipped graph has 21 tables ([the erasure guide](../features/erasure.md) → The map). What no
 proof covers is the hand runbook's own SQL, which 2b-ii deletes.
 
+**As built, 2b-ii** (2026-12-04, stacked on #911). The files table above, with these differences:
+
+- **The re-check refuses when no _live_ household remains outside `SEED_PUBLIC_IDS`**, not when none
+  remains at all. A database holding only hidden households is no more evidence of production than an
+  empty one, and the refusal is the safe direction.
+- **Its id check is `accountIssue`'s shape only.** The fixture check refuses a binding on a remote
+  database; the re-check binds nothing, and the fixture id never holds a production membership.
+- **R2b-8's pointers are two lines**, `HOUSEHOLD_RUNBOOK_BEFORE` (the dry run) and
+  `HOUSEHOLD_RUNBOOK_AFTER` (the apply), citing the labels in `HOUSEHOLD_RUNBOOK_CITES`. The unit test
+  holds each label to its section of `runbooks.md` and to the printed text, in both directions.
+- **The runbook carries what 2b-i carried to it:** merges are frozen from step 3, so the dry run is
+  inside the freeze; a run still silent two minutes after `mode: APPLY` is a 4b case; 4b records no
+  restore point for an unacknowledged `COMMIT`.
+- **A membership hidden during the pause is `here: hidden`, and kept.** Step 6's rule does not ask
+  when it was hidden; keeping is the safe direction, and that person can ask for their own deletion.
+  This is put to the maintainer in the PR.
+- **"Erase one athlete" now states the transaction shape** it borrowed from the household runbook,
+  whose `BEGIN … COMMIT` this PR deletes. It stays hand-typed until PR 3.
+- **The (d) locating query counts the direction the core refuses** (another household's row on H's
+  movement). H's own row on another household's movement goes with H.
+- **Mutations:**
+  - `805`–`807` are the re-check's, from the erasure block;
+  - four more wait for numbers asked of the board on 2026-12-04: the files table's fourth (the
+    `catch` rethrowing unredacted), and the panel's three (no read-only snapshot, no timeouts, the
+    gate allowing the preview). Each proof is in `db:verify`, and each was probed RED by hand;
+  - `272`, `278`, `756` and `757` were regenerated on the new context.
+- **The notice's wording** (`notice.md`, the household paragraph and "What remains afterwards") is
+  shipped as proposed and put to the maintainer; `apps/web/lib/privacy/notice-content.ts`
+  is regenerated from it.
+- **The walk** (the consent-withdrawal section's last bullet) is the maintainer's, on a preview
+  household; this PR records none.
+
+**Review panel, 2b-ii** (2026-12-04; UX on Opus, privacy, DB-safety and correctness on Fable). No P0.
+
+| Lens        | Finding (short)                                                                        | Verdict      | Resolution                                                                                                                                                          |
+| ----------- | -------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UX          | The notice's exceptions read as a paragraph; "before you asked" misses the pause       | **accepted** | A two-item list, "before it is deleted", the address to ask at                                                                                                      |
+| Privacy     | A kept account "holds a login" understates what Clerk holds                            | **accepted** | Points at the notice's own list of Clerk's sign-in details                                                                                                          |
+| Privacy     | A kept account has no retention answer                                                 | **accepted** | Retention rows in the notice and the inventory §8: until its holder asks                                                                                            |
+| Privacy     | The notice changes a promise with no date or change entry                              | **accepted** | Last updated 2026-12-04 and a "What changed" entry                                                                                                                  |
+| Privacy     | The ledger omits the target host, households notes, copy delivery, each answer         | **accepted** | Ledger rows and the inventory's field list; the dry run's total is typed back, never recorded                                                                       |
+| Privacy/DB  | "Positive evidence of production" overstates the gate                                  | **accepted** | Reworded in the code, architecture and README: the operator's host comparison is the positive check                                                                 |
+| Privacy     | "The family cannot ask on their behalf" contradicts the 1 November notice entry        | **deferred** | The runbook's claim is removed; which rule stands is put to the maintainer                                                                                          |
+| Privacy     | The last household has no rule                                                         | **deferred** | A rule is proposed to the maintainer; the plan's "decided with the maintainer" stands until then                                                                    |
+| DB-safety   | The item-removal section points at the deleted transaction block                       | **accepted** | It states its own `BEGIN; SET LOCAL …; COMMIT` shape                                                                                                                |
+| DB-safety   | The (d) repoint lost its timeouts, guard and restore-branch order                      | **accepted** | Written out: timeouts, `current_database()`, from-value guard, `23505` rule, rehearsal, branch cut first                                                            |
+| DB-safety   | Nothing proves the re-check's snapshot or timeouts                                     | **accepted** | `db:verify` pins both; mutation numbers asked                                                                                                                       |
+| DB-safety   | 4b: a late `COMMIT`, a one-minute interrupt, the refusal/failure discriminator         | **accepted** | Two minutes; the `failed (nothing committed …` line is named; a later `NOT FOUND` is reconciled by 4b                                                               |
+| DB-safety   | The freeze has no actor; stops leave the shell holding secrets                         | **accepted** | Points at the fresh start's step 1; an unset-and-close rule and a re-entry rule                                                                                     |
+| DB-safety   | The locating queries are read-only by comment only                                     | **accepted** | A `psql` line with `default_transaction_read_only=on`                                                                                                               |
+| DB-safety   | Three stale sentences (restore replay, athlete "manual until", the compute check)      | **accepted** | Reworded                                                                                                                                                            |
+| Correctness | `read -rs` lines with a comment echo the pasted secret in interactive zsh              | **accepted** | No comment inside any `read -rs` block (the fresh start's too); `EXPECT_ERASED_ROWS=NNN`                                                                            |
+| Correctness | The preview refusal matched a generic regex and could not fail on its flag             | **accepted** | Each wrong-database refusal matched by its own text                                                                                                                 |
+| Correctness | Nothing ties "account k of N" to an id                                                 | **accepted** | Paste every id in the block's order; answer k is line k; a different N stops                                                                                        |
+| Correctness | The pointer test compared unions, not sections                                         | **accepted** | Per section, in order                                                                                                                                               |
+| Correctness | The redaction proof did not pin that the read failed                                   | **accepted** | It matches the `42P01` failure line                                                                                                                                 |
+| Correctness | No "no accounts" branch; a `no`→`yes` flip; the athlete's Clerk step                   | **accepted** | One sentence each                                                                                                                                                   |
+| Re-review   | The read-only `psql` line put the production string on argv; `psql` was unstated       | **accepted** | Host, database and role on argv; the password by its own hidden prompt; `\getenv`; `\conninfo` and `SHOW transaction_read_only` prove the session; `psql` 15+ named |
+| Re-review   | The (d) repoint could not run in a read-only session; elided columns; `23505` aborts   | **accepted** | A stated write session, the full column list, a slug lookup before the `INSERT`, `\gset`, quoted variables                                                          |
+| Re-review   | The stop rule unset what the pre-flight read still needs; (d) does not lift the freeze | **accepted** | Locate first, then unset all four values; (d) stays inside the freeze; re-entry reads the household id only before step 5 ends                                      |
+| Re-review   | An interrupted run prints no `failed (…)` line                                         | **accepted** | Said so in 4b                                                                                                                                                       |
+| Re-review   | The list-wrap and failure-wording assertions could not fail                            | **accepted** | Matched to their end text, a repeated-id case, a `doesNotMatch` on "nothing committed"; the source pin skips commented lines                                        |
+| Re-review   | The kept-account retention row is wrong for the live-elsewhere case                    | **accepted** | Split by case in the notice and the inventory; the inventory's "only their own request" softened                                                                    |
+| Re-review   | After a reconciled 4b, the mark is the last dry run's                                  | **rejected** | A window of minutes inside the freeze; recorded here rather than adding a step                                                                                      |
+| Correctness | The households note's counts could be pinned                                           | **rejected** | Other proofs' households share the verify database; a pinned count would couple unrelated proofs                                                                    |
+
 _Roadmap alignment (2026-12-03): advances `PRIV-3` 2b, which Beta 1 chunk 1's migration (c) waits on;
 consumes R0's gates (`CAT-3`) and O-3's runbook (`BETA1-G1`); leaves `OPS-3` (no plan) as the
 precondition Q7 already makes it; `INVITE-1`'s join admissions are a reason R2b-6's re-check exists;

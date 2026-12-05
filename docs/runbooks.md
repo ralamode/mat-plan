@@ -1103,8 +1103,13 @@ production; `OPS-2` PR 1 deployed (§ "A household or athlete with a seed id", t
 - **The production direct string is read once and never typed into a command line.** History is the
   leak (§ "Rotate a secret"):
 
+  Run the `read` line below, then paste the production DIRECT (unpooled) string and press Enter; it
+  does not echo. No
+  comment goes on the line: interactive zsh does not treat `#` as one, and an apostrophe in it opens
+  a quote that echoes whatever is pasted next.
+
   ```bash
-  read -rs PROD_DB   # paste the production DIRECT (unpooled) string, then Enter; it does not echo
+  read -rs PROD_DB
   ```
 
   Each command passes it inline as `DATABASE_URL_UNPOOLED="$PROD_DB"`, and step 8 ends with
@@ -1561,7 +1566,8 @@ production's was at the cut, and nothing has migrated since. Check it after the 
 any household, athlete, program or item removed after the branch was cut, which a family was told
 had gone. List the ledger entries whose apply date is after the cut, and run each removal again from
 its dry run. ⚠️ **Not yet possible for every entry:** the ledger holds no target for a fresh-start
-erasure (it takes none) and the general `erase-household` (`PRIV-3` 2b) is not built. If any entry
+erasure (it takes none), and `erase-household` (`PRIV-3` 2b) re-applies a household entry from its
+dry run, but nothing yet re-applies an athlete or item entry. If any entry
 after the cut cannot be re-applied, **stop**: leave the app disabled and decide with the maintainer.
 
 🔴 **After the fresh start's step 7, never restore to a point before its step 3** (§ "The fresh start").
@@ -1644,18 +1650,14 @@ CI failure ever mentions either, something has been added to GitHub Actions secr
 [privacy/notice.md](./privacy/notice.md) → "Deleting your data" is what was promised; this is how it
 is kept.
 
-**Why manual:** the app has **no delete path at any level** — not for an entry, not for a profile, not
-for a household. Beta 1 makes this self-serve behind step-up; `PRIV-3` makes it a guarded script.
-Until then it is typed by hand, which is why every guard below is written out rather than assumed.
-
-> 🚧 **The script exists, `erase-household` (`PRIV-3` 2b-i), and the procedure below is still the one
-> to follow until `PRIV-3` 2b-ii rewrites this section around it.** Do not run it in production
-> before then: the account re-check that must precede any Clerk deletion ships with 2b-ii. Until
-> then, step 6 below deletes neither the account of someone removed from the household before the
-> request nor an account that is a live member of another household _(maintainer, 2026-12-04)_.
+**Why a script and a procedure:** the app has **no delete path at any level** — not for an entry,
+not for a profile, not for a household. The database part is a guarded script, `erase-household`
+(`PRIV-3` 2b), which counts, refuses and deletes in one transaction; the parts outside the database
+(the export, the consent form, the Clerk accounts) and the decisions (who asked, which accounts go)
+stay with the operator, step by step below. No step types a `DELETE`.
 
 > ⚠️ **This is the most destructive procedure in the repo and it is irreversible by design.** Read
-> both preconditions before you open a SQL editor.
+> both preconditions before step 3.
 
 ### ⛔ Precondition 1 — verify the requester through the verified channel
 
@@ -1695,20 +1697,33 @@ Then:
 
 ### ⛔ Precondition 2 — a household with a seed id is not deleted here
 
-Refuse if the household's `public_id` is in `SEED_PUBLIC_IDS`: the seeded household is removed by
-`CAT-3`'s fresh start, not by this procedure. See ["A household or athlete with a seed id
+The script refuses a household whose `public_id` is in `SEED_PUBLIC_IDS`, or that holds a live profile
+whose `public_id` is: the seeded household is removed by `CAT-3`'s fresh start, not by this
+procedure. See ["A household or athlete with a seed id
 (`OPS-2`)"](#a-household-or-athlete-with-a-seed-id-ops-2) for why (older seed code can re-create it)
 and the check that goes with it. A household created through the app is not in the seed and is
 unaffected; since `OPS-2` PR 1 production's seed writes no household at all.
 
 ### Steps
 
+The procedure runs two entries of `db:correct` (`packages/db/scripts/corrections/registry.ts`):
+`erase-household`, which counts, refuses and deletes, and `erasure-account-recheck`, which says
+whether each sign-in account still has a live membership. Both read the **direct** string only, refuse
+a local target, refuse the preview for anything that writes or decides, and check the migration ledger
+against the checkout. The dry run prints the step labels this section must be done to before
+`--apply`, and the apply prints the ones that come after: they point here and restate nothing.
+**Every value they print about the family stays in the operator's terminal and the private ledger**
+(corrections README rule 9).
+
 **0. Record the request.** In the deletion ledger (below), before anything else.
 
-**0b. Record the household's Clerk user ids — before the transaction.** After `AUTH-1` the
-Clerk↔household mapping lives in exactly the rows step 4 destroys. If step 6 is interrupted or
-forgotten you are left with orphan Clerk accounts — an email address and a Google identity — and
-nothing in the database to find them by. Capture them now; the ledger is the recovery path.
+**0b. Record the household's sign-in accounts — from the last dry run before `--apply`.** After
+`AUTH-1` the Clerk↔household mapping lives in exactly the rows step 4 destroys. If step 6 is
+interrupted or forgotten you are left with orphan Clerk accounts — an email address and a Google
+identity — and nothing in the database to find them by. The dry run's `PERSONAL` block lists each
+account with two marks: `here: live|hidden` (its membership of H, as of the run) and
+`elsewhere: yes|no` (a live membership of another household). Write that block to the ledger at
+step 3; **a dry run re-run after a remedy replaces it.** It is step 6's list and the recovery path.
 
 **1. The household exports its own data, in the app, while it still has access.**
 `/p/<profileId>/export` per athlete, **downloaded by the household's owner** (only an owner login gets
@@ -1727,262 +1742,325 @@ it is delivered, delete your local copy and record the date in the ledger.
 asked.** That is the rule: the prohibition is on sending a minor's training history to an
 unverified recipient, not on the operator producing an extract at all.
 
-**2. Resolve the household by `public_id`** — never by name, never by internal `bigint` id (corrections
-README rule 3). Confirm you are on the **production** database:
+**2. One sitting, one shell.** Open one terminal for steps 3 to 6, in a checkout of `main` (the
+script refuses when its migration journal and the database's ledger differ). Read the two values once,
+by hidden prompt; they are passed inline on each command and **never `export`ed**. Run one line at a
+time and paste its value after it: first the household's `public_id`, from the ledger; then
+production's DIRECT (unpooled) string, from the Neon console. Neither echoes. No comment goes inside
+these blocks: interactive zsh does not treat `#` as one, and an apostrophe in it opens a quote that
+echoes the value pasted next, or runs it as a command into the history.
 
-```sql
-SELECT current_database(), inet_server_addr();
-SELECT id, public_id, name FROM households WHERE public_id = :household_public_id;
+```sh
+read -rs ERASE_HOUSEHOLD_PUBLIC_ID
+read -rs PROD_DB
 ```
 
-**3. Dry run — count every table, and run the pre-flight integrity checks.**
+The household id stays set until step 5 ends; the direct string until step 6 ends (both re-checks
+need it). **From step 3 to step 5, merges to `main` are frozen**, as the fresh start's step 1 freezes
+them: tell the lanes, and check the newest `migrate.yml` run on `main` is green with nothing queued.
+A migration that lands
+mid-procedure makes the script refuse, and the dry run's read locks would hold `migrate.yml`'s DDL
+back until its timeout. **Before step 4:** Precondition 1's re-confirmation, step 1 delivered or
+declined, and a restore branch cut with **no compute** — the Neon console shows no branch with
+compute other than production's own. A branch with compute is a second copy of production that every check below would accept.
+
+**On any stop, and whenever the shell is lost:** for a pre-flight stop, locate its rows first (below);
+then `unset ERASE_HOUSEHOLD_PUBLIC_ID PROD_DB PROD_DB_PASSWORD ERASE_RECHECK_CLERK_USER_IDS` and close
+the shell. A pre-flight whose remedy is a correction PR lifts the freeze; (d)'s remedy is the hand
+write below, done inside it. To resume, `read -rs PROD_DB` again, and the household id too unless
+step 5 has ended; the first command's `target:` must equal the recorded host. A re-check refused by
+the migration check after the freeze: `git pull --ff-only` in the same shell and run it again.
+
+**3. The dry run.**
+
+```sh
+ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" DATABASE_URL_UNPOOLED="$PROD_DB" \
+  pnpm --filter @mat-plan/db db:correct erase-household
+```
+
+It reads in one read-only snapshot and writes nothing. Then:
+
+- **Check the runner's `target:` host against the production project's endpoint in the Neon console,
+  and record it.** Steps 4, 5 and both re-checks must print the same host.
+- No `migration check:` line. One means the checkout and the database disagree; it says which way.
+- Record the `PERSONAL` block (step 0b) and the `households not in SEED_PUBLIC_IDS` note.
+- `NOT FOUND` means no household has that id: a mistyped id, or one already erased. Stop.
+- **Any `pre-flight (x)` line stops the procedure.** Locate its rows with the letters table below,
+  remedy them, and dry run again. Keep the `total` for step 4, where it is typed back; it is a count
+  of the family's rows, so it is never written to the ledger.
+
+**The pre-flight letters.** The script prints a letter and a count, never a row. Finding the rows is a
+hand read, against the same three CTEs:
+
+Open the read session in the same shell. It needs `psql` 15 or later (`\getenv`; on a Mac,
+`brew install libpq`), which only a pre-flight stop needs, so check `psql --version` at step 2. The
+connection string never goes on a command line, where `ps` shows it: the host, database and role go
+there (none is secret; take them from the Neon console, the host equal to the recorded `target:`),
+and the password is read by its own hidden prompt and passed inline, as every other value here is.
+Run the `read` line, paste the role's password, then the second command:
+
+```sh
+read -rs PROD_DB_PASSWORD
+PGPASSWORD="$PROD_DB_PASSWORD" ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" \
+  PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=60s' \
+  psql 'host=HOST dbname=DBNAME user=ROLE sslmode=require'
+```
+
+Its first three lines, before any query; the session is read-only by the server, and these prove it:
 
 ```sql
--- Counts. NOTE: no `deleted_at IS NULL` anywhere — a soft-deleted leftover must be counted,
--- or the step-5 proof passes on a household that still holds rows.
-WITH h AS (SELECT id FROM households WHERE public_id = :household_public_id),
+\getenv household_public_id ERASE_HOUSEHOLD_PUBLIC_ID
+\conninfo
+SHOW transaction_read_only;
+```
+
+`\conninfo`'s host must equal the recorded `target:`, and `SHOW` must print `on`. Otherwise `\q` and
+stop: the read-only option did not reach the server.
+
+```sql
+-- Paste this WITH prefix before each statement below.
+WITH h AS (SELECT id FROM households WHERE public_id = :'household_public_id'),
      p AS (SELECT id FROM profiles WHERE household_id = (SELECT id FROM h)),
-     b AS (SELECT id FROM program_blocks WHERE household_id = (SELECT id FROM h)),
-     s AS (SELECT id FROM sessions WHERE profile_id IN (SELECT id FROM p)),
-     e AS (SELECT id FROM entries WHERE profile_id IN (SELECT id FROM p))
-SELECT 'profiles' t, count(*) FROM p
-UNION ALL SELECT 'entries', count(*) FROM e
-UNION ALL SELECT 'entry_sets', count(*) FROM entry_sets WHERE entry_id IN (SELECT id FROM e)
-UNION ALL SELECT 'entry_set_quantities', count(*) FROM entry_set_quantities
-  WHERE entry_set_id IN (SELECT id FROM entry_sets WHERE entry_id IN (SELECT id FROM e))
-UNION ALL SELECT 'sessions', count(*) FROM s
-UNION ALL SELECT 'supersets', count(*) FROM supersets WHERE session_id IN (SELECT id FROM s)
-UNION ALL SELECT 'day_readiness', count(*) FROM day_readiness WHERE profile_id IN (SELECT id FROM p)
-UNION ALL SELECT 'ramp_targets', count(*) FROM ramp_targets WHERE profile_id IN (SELECT id FROM p)
-UNION ALL SELECT 'program_blocks', count(*) FROM b
-UNION ALL SELECT 'prescriptions', count(*) FROM prescriptions WHERE block_id IN (SELECT id FROM b)
--- FAM-1 4a-i: the week template and the workouts, both scoped by block (no deleted_at filter here
--- either: a hidden slot or workout is still a row the delete must remove).
-UNION ALL SELECT 'block_day_workouts', count(*) FROM block_day_workouts WHERE block_id IN (SELECT id FROM b)
-UNION ALL SELECT 'workouts', count(*) FROM workouts WHERE block_id IN (SELECT id FROM b)
--- FAM-1 5: assignments whose athlete AND program are H's, and their weekdays; targets the same way.
--- The same predicates step 4 deletes by. A row straddling two households is counted by neither, and
--- pre-flights (a) and (h) find it first.
-UNION ALL SELECT 'program_assignments', count(*) FROM program_assignments
-  WHERE profile_id IN (SELECT id FROM p) AND block_id IN (SELECT id FROM b)
-UNION ALL SELECT 'program_assignment_weekdays', count(*) FROM program_assignment_weekdays
-  WHERE assignment_id IN (SELECT id FROM program_assignments
-    WHERE profile_id IN (SELECT id FROM p) AND block_id IN (SELECT id FROM b))
-UNION ALL SELECT 'prescription_targets', count(*) FROM prescription_targets
-  WHERE profile_id IN (SELECT id FROM p) AND prescription_id IN
-    (SELECT id FROM prescriptions WHERE block_id IN (SELECT id FROM b))
--- FAM-1 4b: a template prescription's typed targets, scoped through the prescription (no
--- deleted_at filter: a hidden quantity still refuses its prescription's delete).
-UNION ALL SELECT 'prescription_quantities', count(*) FROM prescription_quantities
-  WHERE prescription_id IN (SELECT id FROM prescriptions WHERE block_id IN (SELECT id FROM b))
--- TEN-2a: `movements` is no longer purely global. A row with `household_id = H` is free text THIS
--- household typed; a row with `household_id IS NULL` is seeded reference data owned by nobody and
--- must SURVIVE. Counted here because the counts are the proof, and step 5 has nothing to compare
--- against without it.
-UNION ALL SELECT 'movements', count(*) FROM movements WHERE household_id = (SELECT id FROM h)
--- CAT-3 A1: a movement's equipment and muscles, scoped through H's own movements. Zero today (no
--- writer makes one for a household movement); a library movement's rows have household_id NULL on
--- their movement and must SURVIVE.
-UNION ALL SELECT 'movement_equipment', count(*) FROM movement_equipment
-  WHERE movement_id IN (SELECT id FROM movements WHERE household_id = (SELECT id FROM h))
-UNION ALL SELECT 'movement_muscles', count(*) FROM movement_muscles
-  WHERE movement_id IN (SELECT id FROM movements WHERE household_id = (SELECT id FROM h))
--- AUTH-1 1b: the 19th per-household table when it was added. Its FK to `households` is NO ACTION, so a live row here
--- aborts step 14 and rolls the whole transaction back. Counted for the same reason as `movements` —
--- the counts are the proof, and 4d has nothing to compare against without it.
-UNION ALL SELECT 'household_members', count(*) FROM household_members
-  WHERE household_id = (SELECT id FROM h);
+     b AS (SELECT id FROM program_blocks WHERE household_id = (SELECT id FROM h))
 ```
 
-**Pre-flight integrity — every one of these must return 0, or STOP.** `entries.session_id`,
-`entries.superset_id`, `prescription_targets.prescription_id` and, since FAM-1 4a-ii,
-`sessions.workout_id` and `entries.prescription_id` are **unscoped FKs, enforced by the
-writers and not by the schema** (`schema.ts` says so above `supersets`). A stray cross-household row
-either aborts the transaction half-way or makes this procedure delete a row about another family's
-child:
+| Letter | What it found                                                                                 | Remedy                                                                                               |
+| ------ | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| (a)    | A prescription target whose athlete and prescription are in different households, either in H | A correction hard-deletes the target (a row about the other family's child, which no writer makes)   |
+| (b)    | An entry of an athlete outside H in one of H's sessions                                       | A correction repoints or hides the entry                                                             |
+| (c)    | An entry of an athlete outside H in one of H's supersets                                      | A correction repoints or hides the entry                                                             |
+| (d)    | Another household's entry or prescription on one of H's movements                             | The repoint below, in its own transaction                                                            |
+| (e)    | Another household's workout copied from one of H's                                            | A correction clears both provenance columns on the other household's row                             |
+| (f)    | Another household's session naming one of H's workouts                                        | A correction clears both `workout_id` and `workout_name` on that session                             |
+| (g)    | Another household's entry naming one of H's prescriptions                                     | A correction clears `prescription_id`, `prescribed_snapshot` and the superset's `prescription_group` |
+| (h)    | An assignment whose athlete and program are in different households, either in H              | A correction hard-deletes the assignment and its weekday rows                                        |
+| (i)    | _Retired from the procedure:_ an entry in another profile's session. A diagnostic, not a gate | None here; see below                                                                                 |
+
+Every remedy except (d)'s repoint is a **guarded correction** (AGENTS.md → "Start here"), never a
+hand write, and the defect that made the row gets its own PR: no writer makes any of these rows. None
+of the queries filters `deleted_at`, because a hidden row still holds its foreign key.
 
 ```sql
--- (a) a prescription_target straddling households — BOTH directions (prescription ∈ H but
---       profile ∉ H, or profile ∈ H but prescription ∉ H). Step 8 deletes only a target whose
---       athlete AND prescription are H's, so it leaves this row, and the delete of the parent it
---       points into (step 9 or 12) aborts 23503. This pre-flight finds it first.
--- (b) an ENTRY belonging to a profile OUTSIDE H that references one of H's sessions
---       (entries.session_id is independent of entries.profile_id)
--- (c) an ENTRY belonging to a profile OUTSIDE H that references one of H's supersets:
---       FROM entries e
---       JOIN supersets s   ON s.id    = e.superset_id
---       JOIN sessions sess ON sess.id = s.session_id
---       WHERE sess.profile_id IN (SELECT id FROM p) AND e.profile_id NOT IN (SELECT id FROM p)
+-- (a) preflight.ts targetsAcrossHouseholds, either side in H.
+SELECT t.id FROM prescription_targets t
+  JOIN prescriptions x ON x.id = t.prescription_id
+  JOIN program_blocks pb ON pb.id = x.block_id
+  JOIN profiles pr ON pr.id = t.profile_id
+ WHERE pb.household_id <> pr.household_id
+   AND (t.profile_id IN (SELECT id FROM p) OR pb.id IN (SELECT id FROM b));
+-- (b) preflight.ts strayEntriesInSessions.
+SELECT e.id FROM entries e
+ WHERE e.profile_id NOT IN (SELECT id FROM p)
+   AND e.session_id IN (SELECT s.id FROM sessions s WHERE s.profile_id IN (SELECT id FROM p));
+-- (c) preflight.ts strayEntriesInSupersets. `supersets` has no profile column, so the inverse
+--     ("a superset of an outside profile") cannot exist; this is the direction that does.
+SELECT e.id FROM entries e
+ WHERE e.profile_id NOT IN (SELECT id FROM p)
+   AND e.superset_id IN (SELECT ss.id FROM supersets ss JOIN sessions s ON s.id = ss.session_id
+                          WHERE s.profile_id IN (SELECT id FROM p));
+-- (d) queries/movement-ownership.ts, the census's two joins narrowed as movementRefsIntoHousehold
+--     narrows them: another household's rows on H's movements. (H's own row on another household's
+--     movement is deleted with H, and nothing aborts, so it is not counted.)
+SELECT 'entry' AS kind, e.id FROM entries e
+  JOIN profiles pr ON pr.id = e.profile_id JOIN movements m ON m.id = e.movement_id
+ WHERE m.household_id = (SELECT id FROM h) AND m.household_id <> pr.household_id
+UNION ALL
+SELECT 'prescription', x.id FROM prescriptions x
+  JOIN program_blocks pb ON pb.id = x.block_id JOIN movements m ON m.id = x.movement_id
+ WHERE m.household_id = (SELECT id FROM h) AND m.household_id <> pb.household_id;
+-- (e) preflight.ts workoutCopiesAcross.
+SELECT w.id FROM workouts w
+  JOIN program_blocks pb ON pb.id = w.block_id
+  JOIN workouts src ON src.id = w.copied_from_workout_id
+  JOIN program_blocks sb ON sb.id = src.block_id
+ WHERE pb.household_id <> sb.household_id AND sb.id IN (SELECT id FROM b);
+-- (f) preflight.ts sessionsOnForeign.
+SELECT s.id FROM sessions s
+  JOIN profiles pr ON pr.id = s.profile_id
+  JOIN workouts w ON w.id = s.workout_id
+  JOIN program_blocks pb ON pb.id = w.block_id
+ WHERE pr.household_id <> pb.household_id AND pb.id IN (SELECT id FROM b);
+-- (g) preflight.ts entriesOnForeign.
+SELECT e.id FROM entries e
+  JOIN profiles pr ON pr.id = e.profile_id
+  JOIN prescriptions x ON x.id = e.prescription_id
+  JOIN program_blocks pb ON pb.id = x.block_id
+ WHERE pr.household_id <> pb.household_id AND pb.id IN (SELECT id FROM b);
+-- (h) preflight.ts assignmentsAcross, either side in H.
+SELECT a.id FROM program_assignments a
+  JOIN profiles pr ON pr.id = a.profile_id
+  JOIN program_blocks pb ON pb.id = a.block_id
+ WHERE pr.household_id <> pb.household_id
+   AND (a.profile_id IN (SELECT id FROM p) OR pb.id IN (SELECT id FROM b));
+-- (i) Retired; a diagnostic only (see below). Any household.
+SELECT e.id FROM entries e JOIN sessions s ON s.id = e.session_id WHERE s.profile_id <> e.profile_id;
 ```
+
+**Why (e), (f) and (g) stop the procedure although nothing aborts.** Their pointers are
+`ON DELETE SET NULL`, so the delete would rewrite another household's row **silently** and leave H's
+typed text (a workout's name, a prescription's snapshot) on another family's child's log. The
+decision is to keep none of H's text (ADR 0007 A2 §8). `db:verify` proves each join finds a planted
+row (`verify/schema.ts` → FAM-1 4a-i and 4a-ii); it runs on PGlite, so the script's count is the
+check against real rows.
+
+**(i) left the procedure** (`PRIV-3` 2b-ii). It finds every entry in a session of another profile. Only
+one of its cases stops an erasure — an entry of an athlete outside H in a session of H — and (b) finds
+that one. Its other cases do not: an entry of H in another household's session is H's own row and
+goes with H, and an entry and a session of two athletes of H both go. Those are app invariants, which
+the day resolver guards (`verify/day-plan.ts` → "FAM-1 12a (i)", mutation 242). The letter is never
+reused: four code comments still cite "runbook pre-flight (i)" in this sense, and migration (c)'s new
+check takes `(j)`.
+
+**The (d) repoint**, because "stop" is not an answer for it: the row is legitimate app data, not
+corruption. For each other household's row on one of H's movements, repoint it to a clone of that
+movement owned by **that** household — a fresh `newId()` `public_id`, the same `slug` and `name`,
+`household_id` = that household; if that household already owns a movement with the slug (the
+clone's `INSERT` raises `23505`), repoint to that row instead. ⚠️ The clone carries the other
+household's free text as `name` ([data-inventory.md](./privacy/data-inventory.md) §4). It rewrites
+another family's rows, so **the restore branch is cut before it**, not only before step 4. It is the
+procedure's one hand write, in its own transaction before step 4, rehearsed first.
+
+It runs in a **write session**: the read session's command without `default_transaction_read_only=on`
+in `PGOPTIONS` (keep `statement_timeout`), and the same first lines, where `SHOW` now prints `off`
+and `\conninfo`'s host must still equal the recorded `target:`. Set, with `\set`, the values the (d)
+query located: `old` (H's movement id), `other_household_id`, `located_entry_ids` and
+`located_prescription_ids` (each `'{1,2}'`), and `clone_public_id` (a fresh `newId()`). First, the
+other household's own movement with that slug, if any:
 
 ```sql
--- (d) TEN-2a: an ENTRY or a PRESCRIPTION of H referencing a movement owned by ANOTHER household.
---       `entries.movement_id` and `prescriptions.movement_id` are unscoped FKs too, and nothing in
---       the schema stops them crossing. Both directions, because both abort step 4:
---         H's row -> a movement with household_id NOT IN (NULL, H)  → step 11 misses it, and
---                                                                     DELETE FROM households aborts
---         ¬H's row -> a movement with household_id = H              → step 11 deletes a movement
---                                                                     another family's row needs
---       FROM entries e JOIN movements m ON m.id = e.movement_id
---       WHERE e.profile_id IN (SELECT id FROM p)
---         AND m.household_id IS NOT NULL AND m.household_id <> (SELECT id FROM h)
---       (and the mirror, plus the same pair over `prescriptions` joined through `b`)
+SELECT id FROM movements
+ WHERE household_id = :other_household_id AND slug = (SELECT slug FROM movements WHERE id = :old);
 ```
 
-```sql
--- (e) FAM-1 4a-i: a WORKOUT of ANOTHER household copied from one of H's workouts. Its pointer is
---       `ON DELETE SET NULL`, so step 9b would rewrite that household's row SILENTLY, and its
---       `copied_from_program_name` is H's typed text, which the delete would leave behind.
---       The writer refuses a cross-household copy, so a row here is a defect: STOP, and clear both
---       provenance columns on the other household's row with a correction before this procedure.
---       SELECT w.id FROM workouts w
---         JOIN program_blocks b  ON b.id  = w.block_id
---         JOIN workouts src      ON src.id = w.copied_from_workout_id
---         JOIN program_blocks sb ON sb.id = src.block_id
---        WHERE sb.household_id = (SELECT id FROM h) AND b.household_id <> sb.household_id
---       (`db:verify` proves this join finds a planted row, `verify/schema.ts` → FAM-1 4a-i; it runs on
---       PGlite, never on production, so THIS is the check against real rows.)
--- (f) FAM-1 4a-ii: a SESSION of ANOTHER household naming one of H's workouts. Step 9b would SET NULL
---       its `workout_id` silently, and its `workout_name` (H's typed text) would stay on another
---       family's child's session, and from step 14 in their export. Step 11b's writer refuses it:
---       `programBlockOfProfile` in the workout lookup, proved by `verify/day.ts` 4d and mutation
---       111. So a row here is a defect: STOP, and with a correction clear BOTH `workout_id` and `workout_name` on
---       that session (the pairing CHECK allows both NULL) before this procedure.
---       SELECT s.id FROM sessions s
---         JOIN profiles pr ON pr.id = s.profile_id
---         JOIN workouts w ON w.id = s.workout_id
---         JOIN program_blocks b ON b.id = w.block_id
---        WHERE b.household_id = (SELECT id FROM h) AND pr.household_id <> b.household_id
--- (g) FAM-1 4a-ii: an ENTRY of ANOTHER household naming one of H's prescriptions. Step 9 would SET
---       NULL its `prescription_id`, and its `prescribed_snapshot` (rendered from H's prescription) and
---       its superset's `prescription_group` (H's label) would stay. A defect for the same reason:
---       STOP, and with a correction clear `prescription_id`, `prescribed_snapshot` and the superset's
---       `prescription_group` on those rows; the decision is to keep none of H's text (A2 §8).
---       Step 11b's writer refuses it: the prescription must be in the workout it names, and the
---       workout in the profile's own household (`verify/day.ts` 6c and 4d, mutations 112 and 111).
---       SELECT e.id FROM entries e
---         JOIN profiles pr ON pr.id = e.profile_id
---         JOIN prescriptions x ON x.id = e.prescription_id
---         JOIN program_blocks b ON b.id = x.block_id
---        WHERE b.household_id = (SELECT id FROM h) AND pr.household_id <> b.household_id
---       (`db:verify` proves both joins find a planted row, `verify/schema.ts` → FAM-1 4a-ii.)
--- (h) FAM-1 5: an ASSIGNMENT whose athlete and program are in DIFFERENT households, either side in H.
---       Steps 9c/9d delete only an assignment whose athlete AND block are H's, so they leave this
---       row, and the delete of the parent it points into (step 10 or 12) aborts 23503. This
---       pre-flight finds it first.
---       STOP; with a correction hard-delete the stray assignment and its weekday rows (it is a row about
---       the other family's child, and no writer can make one: 6c refuses it). No deleted_at filter.
---       SELECT a.id FROM program_assignments a
---         JOIN profiles pr ON pr.id = a.profile_id
---         JOIN program_blocks b ON b.id = a.block_id
---        WHERE (pr.household_id = (SELECT id FROM h) OR b.household_id = (SELECT id FROM h))
---          AND pr.household_id <> b.household_id
---       (`db:verify` → FAM-1 5 flags a planted one, hidden too.)
--- (i) FAM-1 12a: an ENTRY in a SESSION of ANOTHER profile (any household). The session's frozen
---       `workout_name` would reach that entry's athlete's day. No writer makes one: the row writer
---       creates or re-selects the session by `workoutSessionSlot(profile, day, workout)`. The day
---       resolver refuses it on the read side: its logged branch keeps a row only when
---       `entries.session_id IS NULL OR sessions.profile_id = the athlete`, proved by
---       `verify/day-plan.ts` → "FAM-1 12a (i)" and mutation 242. A row here is a defect: STOP, and
---       with a correction repoint or hide the entry before this procedure.
---       SELECT e.id FROM entries e JOIN sessions s ON s.id = e.session_id
---        WHERE s.profile_id <> e.profile_id
---       (`db:verify` proves this join finds a planted row, `verify/day-plan.ts` → FAM-1 12a (i).)
-```
-
-🔴 **Why (d) exists, and why it STAYS although `TEN-2c` closed the writer that minted it.** `TEN-2a`
-wrote that global-first and the backfill rules prevent a (d) row _"by construction"_. **That was wrong,
-and `TEN-2b` measured it:** while the non-partial `movements_slug_unique` lived, at most one row per
-slug existed in the whole table, so two households could not both hold one — and when household B typed
-a name household A typed first, `findOrCreateMovement`'s `23505` fallback handed B **A's row** (chosen
-deliberately over failing B's write forever), so the entry B then wrote **was** a (d) row.
-
-✅ **`TEN-2c` (migration `0017`) removed that mechanism.** The non-partial constraint is gone, B holds
-its own row, and the fallback is unreachable, so **no new (d) row can be minted**. `db:verify` asserts
-the consequence rather than the old hazard: this pre-flight reads **ZERO** across `entries` **and**
-`prescriptions`, and step 11's `DELETE FROM movements` **completes** instead of aborting `23503` — both
-assertions **inverted rather than retired**, through one shared definition of _referenced_
-(`packages/db/src/queries/movement-ownership.ts`), which is also what the pre-2c hand-written check
-missed: it covered `entries` and not `prescriptions`.
-
-⚠️ **So (d) is still load-bearing — for the STOCK, not the flow.** Three reasons it stays: any reference
-the fallback **already** minted is real data and outlives the code path; `db:verify` runs on PGlite and
-never against production; and **`TEN-2c-1`'s split backfill creates (d)-shaped work on purpose** (the
-clone-and-repoint below is that split performed by hand). Measure it, do not assume it — the
-report-only correction `movements-ownership-2026-10-11` (`pnpm --filter @mat-plan/db db:correct`) prints
-this exact count against production, as aggregate counts only. ✅ **It read ZERO on 2026-10-13** (the
-`TEN-2d` census: 0 `entries`, 0 `prescriptions`), so this pre-flight has nothing to repair today —
-⚠️ **a dated zero, not an invariant.** `packages/db/src/schema.ts` → the `movements` docblock says the
-same. Nothing enforces it in the database.
-
-⚠️ **What to do on a non-zero (d) — because "do not proceed" is not an answer here.** The row is
-legitimate app data, not corruption, so it cannot simply be deleted:
-
-- **¬H's rows pointing at a movement owned by H** (the second direction): **repoint them**, inside the
-  step-4 transaction and before step 11, to a ¬H-owned clone of that movement — a fresh `newId()`
-  `public_id`, the same `slug`/`name`, `household_id` = that household. This is `TEN-2c-1`'s split
-  performed by hand for one row; **`TEN-2c-1`** automates it (it was `TEN-2c`'s until the split moved
-  to its own row). ⚠️ The clone carries the **other** household's free text as `name` — see
-  [data-inventory.md](./privacy/data-inventory.md) §4.
-- **H's rows pointing at a movement owned by ¬H** (the first direction): nothing to do — step 11 does
-  not select that movement and must not. H's entries go at step 3; the foreign movement survives,
-  correctly.
-- ⛔ **Never `UPDATE movements SET household_id = NULL`** to clear the block. See step 11.
-
-With one household the count is zero by arithmetic. ✅ **`TEN-2d` — the arc's only mechanical
-production-side gate, the row that `VALIDATE`d `movements_global_row_has_pattern` and deleted the
-`23505` fallback — landed 2026-10-13**, so it is no longer an outstanding invite precondition; the
-invite now waits on `AUTH-1` and the self-serve step ([beta-1](./milestones/beta-1.md)), plus
-`TEN-2c-1`'s pre-invite re-measure. (`TEN-2c` closed the window that minted these rows; it did not make
-a live database clean — which is why this repair step stays.)
-
-⚠️ **(c) is the direction that actually exists.** `supersets` has no profile column — it is
-household-scoped by construction through its session — so "a superset owned by an outside profile" is
-not a row that can exist. The reachable defect is the inverse: an **entry** from outside H pointing at
-one of H's supersets. Checking the impossible direction instead would leave exactly the
-mid-transaction abort that step 3 exists to pre-empt.
-
-Write them all out against the same CTEs and read the numbers. (a)–(c) and (e)–(i) must be zero. For
-(d), follow the repoint above rather than stopping; for (e)–(i), STOP and clear the other household's
-copies of H's text (or, for (h), the stray assignment; for (i), the stray entry) with a correction
-first, as each says.
-
-**4. Apply — one explicit transaction, and re-check inside it.**
-
-⚠️ **This procedure creates its own write window between steps 3 and 4**: step 1 has the household
-using the app, and precondition 1 adds a 7-day pause. ⚠️ **`1d` changed the reason but not the
-window:** per-person revocation now exists (remove the `household_members` row), so the operator CAN
-close the window for one person — but not for the household being deleted without locking out the very
-people who may still want to cancel. So step 3's
-numbers are stale by construction, and re-checking inside the transaction is the only mechanism
-available.
+A row: `\set clone <its id>`, and skip the `INSERT` below. None: the `INSERT` makes the clone. Then:
 
 ```sql
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
--- 4a. Re-run step 3's PRE-FLIGHT INTEGRITY checks, here, inside the transaction.
---     Any non-zero → ROLLBACK: a cross-household row may have landed since step 3.
--- 4b. Re-run step 3's COUNT block. Numbers may be HIGHER than step 3 — the household kept
---     logging, which is expected. Anything that looks wrong → ROLLBACK.
--- 4c. The 21 DELETEs, in the order below, against the same CTE shape.
--- 4d. Re-run the COUNT block once more. Every row must read 0.
-
-COMMIT;   -- or ROLLBACK, if 4a was non-zero or any number surprised you
+INSERT INTO movements (public_id, household_id, slug, name, pattern, unit_default, is_bodyweight,
+                       tracking_type, modality, video_url, cues, created_at, updated_at, deleted_at)
+  SELECT :'clone_public_id', :other_household_id, slug, name, pattern, unit_default, is_bodyweight,
+         tracking_type, modality, video_url, cues, now(), now(), deleted_at
+    FROM movements
+   WHERE id = :old
+     AND household_id = (SELECT id FROM households WHERE public_id = :'household_public_id')
+  RETURNING id AS clone \gset
+UPDATE entries SET movement_id = :clone, updated_at = now()
+ WHERE id = ANY(:'located_entry_ids'::bigint[]) AND movement_id = :old;
+UPDATE prescriptions SET movement_id = :clone, updated_at = now()
+ WHERE id = ANY(:'located_prescription_ids'::bigint[]) AND movement_id = :old;
+ROLLBACK;
 ```
 
-A `40P01` (a deadlock with an app write on the same athlete) has rolled the whole transaction back;
-re-run it from `BEGIN`. `PRIV-3` 2a's core (`src/erasure/erase.ts`, used from 2b) locks programs
-before athletes, the program writers' order, so it cannot deadlock with them (except on a program
-created while it runs); it can still deadlock with a log write (which takes the session before the athlete), or hit its `lock_timeout`. Postgres
-aborts one side; if it is the erasure, re-run from the dry run.
+Each `UPDATE`'s count must equal the rows located; the `INSERT` must return one row. Any error aborts
+the transaction: `ROLLBACK` and start the block again. Then the same block ending `COMMIT` in place
+of `ROLLBACK`, and the (d) query in the read session must read zero.
 
-**The order is child-before-parent and is not arbitrary.** `entries` carries FKs to **both**
-`sessions` and `supersets`, so it must precede both — the non-obvious one, confirmed against
-`packages/db/src/schema.ts` by two independent reviews. The same list is code in
+Then dry run again. The script re-reads (d) under its locks (`preflight.ts`), so a row that lands in
+between refuses the apply. ⛔ **Never `UPDATE movements SET household_id = NULL`**:
+it promotes this household's text into the global catalog, where every household is served it.
+
+**4. Apply.** Re-confirm on the verified channel (Precondition 1) immediately before.
+
+```sh
+EXPECT_ERASED_ROWS=NNN ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" \
+  DATABASE_URL_UNPOOLED="$PROD_DB" pnpm --filter @mat-plan/db db:correct erase-household --apply
+```
+
+`NNN` is the dry run's total. The runner's `target:` must equal step 3's. Inside one transaction the script checks the connected
+database, the migration ledger (again after the deletes), the seed ids and the global catalog, runs
+every pre-flight again under its locks, deletes in the order below, and compares the total with the
+variable; any difference rolls everything back. **The proof is its `✓ erased … N row(s)` line, with N
+equal to the variable.** Its `PERSONAL` block and its `restore point:` line go to the ledger.
+**No `✓ erased` line means the outcome is unknown: step 4b, never "it rolled back".** The runner
+prints `✗ REFUSED/FAILED` for both kinds of stop. A **refusal** is a reason the script names (a
+pre-flight, a total, a migration, a target): it rolled back; fix what it names and dry run again. A
+line `erase-household failed (nothing committed, unless it failed at COMMIT …): <code>` is **not** a
+refusal: step 4b.
+
+**4b. If it failed without a refusal** (a dropped connection, a timeout, a failure at `COMMIT`, or a
+run still silent two minutes after `mode: APPLY`, which you interrupt with Ctrl-C; the first three
+print the `failed (…)` line, and an interrupted run prints nothing, which is 4b all the same), the
+ledger records the outcome as **unknown**, and nothing outside the database is touched until it is
+reconciled. Re-run the dry run in the same shell. It counts as committed only when all of these hold:
+the `target:` equals step 3's, the dry run says `NOT FOUND`, it prints no migration note, and its
+households note is step 3's with H removed. Then step 6's list is 0b's, the re-checks decide, and the
+ledger records the reconciliation and no restore point; the held restore branch stands in for it.
+Found: nothing committed; start again at step 3, and if that later dry run says `NOT FOUND`, the
+first apply landed late (a `COMMIT` delivered after the interrupt): reconcile it as above. Anything else: stop until it is explained. A failure that repeats is a bug: fix it forward in a PR,
+move the date and tell the family. **Never a hand `DELETE`.**
+
+**5. Cross-check, after the commit.** Not the proof (step 4's line is): the dry run again, same shell,
+same `target:`, prints `NOT FOUND`, and its households note is step 3's with H removed. Then
+`unset ERASE_HOUSEHOLD_PUBLIC_ID`; the direct string stays for 5b and 6. A households note of zero
+live households means H was the last one: the re-check will refuse, and the accounts are decided
+with the maintainer and recorded in the ledger. Nothing is deleted by default.
+
+**5b. The stores outside the database: the signed form, the waitlist, any invitation** (BETA1-G1).
+**The household's part is unconditional:** permanently delete its signed consent form **by its
+file**, from Drive and then that same file from Drive's trash (never empty the whole trash), whatever
+happens to the accounts. **The accounts' part runs the re-check first** and covers only the accounts
+step 6 will delete; a kept account keeps its waitlist entry, invitation and admission. **A household
+whose `PERSONAL` block lists no account skips the re-check and step 6**, and the ledger records "no
+accounts". Otherwise run the re-check, pasting after the `read` line **every id of the block, hidden
+ones included, in the block's order, on one line separated by spaces**:
+
+```sh
+read -rs ERASE_RECHECK_CLERK_USER_IDS
+ERASE_RECHECK_CLERK_USER_IDS="$ERASE_RECHECK_CLERK_USER_IDS" DATABASE_URL_UNPOOLED="$PROD_DB" \
+  pnpm --filter @mat-plan/db db:correct erasure-account-recheck
+```
+
+It prints positions only (`account 2 of 3: a live membership: yes`), in the order pasted: answer k
+is the block's k-th line. **`of N` must equal the block's number of lines; a different N stops.** Its `target:` must equal step
+3's and its households note step 5's; a difference stops step 6 until it is explained. A refusal
+gives no answer, and no answer permits no deletion. Then, for each account step 6 will delete:
+
+- remove any Clerk waitlist entry (Clerk dashboard → Waitlist);
+- revoke any pending Clerk invitation (Clerk dashboard → Users → Invitations);
+- 🚧 remove any unused admission for that adult's address, and only theirs: _owed by the admit
+  correction's PR (chunk 2w), which fills this in and walks it_.
+
+**Read each back** (the file absent from Drive and its trash, the entry absent, the invitation no
+longer usable, the admission gone) and record each as a date in the ledger, never the address. A step
+that fails is recorded as pending and retried without re-running step 4. **Step 6 waits until all of
+5b reads back,** because 5b finds its targets through the Clerk users step 6 deletes.
+
+**6. Delete the Clerk users that the rule allows.** Run the re-check again, immediately before the
+Clerk dashboard. **Delete an account only if this re-check says `no` and the apply marked it
+`here: live`** (after a reconciled 4b, step 0b's dry run did). Then:
+
+- a `yes` is **kept**: the account is another household's sign-in as well. The ledger records "kept:
+  live elsewhere";
+- **a `here: hidden` account is never deleted by this procedure**, whatever the re-check says. It
+  belongs to someone removed from H before the apply (the mark is as of that run), who is not part of
+  the request. The ledger records "kept: not part of the request"; deleting it is a separate request
+  _(maintainer, 2026-12-04)_;
+- an account whose answer changed from `yes` at 5b to `no` here goes back through 5b's accounts' part
+  first; one that changed from `no` to `yes` is kept, and the ledger records that 5b already removed
+  its waitlist entry and invitation.
+
+Clerk dashboard → each account to delete → Delete user, then read back that each is gone (record a
+failure as pending, as in 5b). The database delete does not touch Clerk. The notice says which
+accounts are kept and why ([notice.md](./privacy/notice.md) → "Deleting your data"). Then
+`unset PROD_DB PROD_DB_PASSWORD ERASE_RECHECK_CLERK_USER_IDS` and close the shell.
+
+**7. Close out.** Record completion in the ledger, delete the held restore branch once the 7-day
+window has passed, and tell the household it is done — pointing them at
+[notice.md](./privacy/notice.md) → "Deleting your data", which holds the **single** list of what
+remains. Do not restate that list here; one list, one place. For a consent withdrawal, that
+section's steps 6–8 replace this step.
+
+### What the script deletes, and in what order (reference)
+
+The order is child-before-parent and is not arbitrary. It is code in
 [`packages/db/src/erasure/graph.ts`](../packages/db/src/erasure/graph.ts) (`HOUSEHOLD_GRAPH`, rows
-1-21 in this order), which `db:verify` holds against the catalog:
+1-21 in this order), which `db:verify` holds against the catalog (`PRIV-3` P1 and P2: every
+per-household table is in it, child before parent, and every foreign key that does not abort is
+accounted for). This table is its reading copy; the row numbers are the "step 11" and "step 13" that
+code and migrations cite. `entries` carries FKs to **both** `sessions` and `supersets`, so it precedes
+both.
 
 | #   | Table                         | Scoped by                                                                                 |
 | --- | ----------------------------- | ----------------------------------------------------------------------------------------- |
@@ -2040,8 +2118,7 @@ then 14 **commit** and leave zero rows for H; it does not run this whole table. 
 graph in `packages/db/src/erasure/graph.ts` (`PRIV-3` P1 and P2): every per-household table is in it,
 child before parent, and every foreign key that does not abort is accounted for. Rows 8 and 9d are
 `AND` so that a row straddling two households is left and its parent's delete aborts `23503`, instead
-of another family's row being deleted (pre-flights (a) and (h) refuse it first). This hand table is
-replaced by the guarded script in `PRIV-3` PR 2b.
+of another family's row being deleted (pre-flights (a) and (h) refuse it first).
 
 🔴 **Step 11 (`movements`) is new at `TEN-2a`, and without it this whole procedure aborts.** Migration
 `0015` added `movements.household_id` with `ON DELETE NO ACTION`, so from the first non-NULL value the
@@ -2049,10 +2126,6 @@ final `DELETE FROM households` raises **`23503`** and strands the operator mid-p
 `NOT VALID` does **not** disarm it — `NOT VALID` skips the validation scan, it does not skip the
 referential triggers. Step 11 must run **after 3 and 9** (`entries.movement_id` and
 `prescriptions.movement_id` both reference it) and **before 12/13**.
-
-```sql
-DELETE FROM movements WHERE household_id = (SELECT id FROM h);
-```
 
 ⚠️ **`household_id IS NULL` rows are NOT H's and must survive** — they are the seeded catalog, owned
 by no household. The predicate is `household_id = H`, never `IS NULL OR = H`.
@@ -2085,7 +2158,7 @@ one of H's movements and it was **not** repointed, this `DELETE` raises **`23503
 operator mid-procedure. ✅ **`db:verify` now asserts the `DELETE` COMPLETES** — the assertion was
 `expectRejectedBy(entries_movement_id_movements_id_fk, …)` until `TEN-2c` inverted it — which proves
 the **writer** can no longer produce such a row, **not** that a live database holds none. Do the
-repoint in step 3 regardless.
+(d) repoint before step 4 regardless.
 
 One household today, so none of the three can arise yet; they become real at the invite. ✅
 **`TEN-2d` landed 2026-10-13**, so the arc's mechanical gate is discharged and `TEN-2c-1` did not have
@@ -2097,23 +2170,6 @@ because a dated zero is not an invariant.
 **`deleted_at` appears in no `WHERE`.** This is the documented inversion of corrections README rules 2
 and 5: for a deletion, existence _is_ the guard, and soft-deleted rows are exactly what must go.
 
-**5. Verify, after the commit.** Re-run the step-3 counts — **all zero, `movements` included** — and
-then confirm the catalog's **seeded** rows are still there:
-
-```sql
--- H owns nothing any more…
-SELECT count(*) FROM movements WHERE household_id = :h_id;              -- must be 0
--- …and the global reference catalog survived (TEN-2a: `household_id IS NULL` = owned by nobody).
-SELECT count(*) FROM movements WHERE household_id IS NULL;              -- must be > 0
--- …and so did the library's equipment and muscles (CAT-3 A1): each count must EQUAL the one read
--- before step 4. A 10a/10b typed with `OR household_id IS NULL` passes every check above and deletes
--- these, for every household. Zero until CAT-3 A2 seeds them.
-SELECT count(*) FROM movement_equipment
-  WHERE movement_id IN (SELECT id FROM movements WHERE household_id IS NULL);
-SELECT count(*) FROM movement_muscles
-  WHERE movement_id IN (SELECT id FROM movements WHERE household_id IS NULL);
-```
-
 Every FK except the two cascades and three `ON DELETE SET NULL` pointers is `NO ACTION`, so a table
 this procedure missed would have aborted the transaction rather than silently orphaning rows; that is
 a real safety property, not a hope. The three SET NULL pointers (`workouts.copied_from_workout_id`,
@@ -2122,36 +2178,17 @@ procedure, because their child rows are deleted first (steps 3, 5, 9b); a cross-
 what pre-flight (e)–(g) catches, since SET NULL would rewrite it silently — and
 `movements.household_id` is exactly that property firing, which is why step 11 exists.
 
-**5b. The stores outside the database: the signed form, the waitlist, any invitation** (BETA1-G1).
-Before step 6, because the waitlist entry and a pending invitation are keyed by email, which the
-database no longer holds: find them from the Clerk users recorded at step 0b. Then, on the apply day:
-
-- permanently delete the household's signed consent form **by its file**: from Drive, then that
-  same file from Drive's trash (never empty the whole trash);
-- remove any Clerk waitlist entry for those adults (Clerk dashboard → Waitlist);
-- revoke any pending Clerk invitation for them (Clerk dashboard → Users → Invitations);
-- 🚧 remove any unused admission for those adults' addresses, and only theirs: _owed by the admit
-  correction's PR (chunk 2w), which fills this in and walks it_.
-
-**Read each back** (the file absent from Drive and its trash, the entry absent, the invitation no
-longer usable, the admission gone) and record each as a date in the ledger, never the address. A step that fails is
-recorded as pending and retried without re-running step 4. **Step 6 waits until all of 5b reads
-back,** because 5b finds its targets through the Clerk users step 6 deletes.
-
-**6. Delete the Clerk users.** Clerk dashboard → each user id recorded at step 0b → Delete user, then
-read back that each is gone (record a failure as pending, as in 5b). The database delete does not
-touch Clerk. Sign-in has been on since `AUTH-1` 1c-3b and the shared gate
-was retired at 1d, so this step is live, and the notice promises the sign-in accounts are deleted.
-
-**7. Close out.** Record completion in the ledger, delete the held restore branch once the 7-day
-window has passed, and tell the household it is done — pointing them at
-[notice.md](./privacy/notice.md) → "Deleting your data", which holds the **single** list of what
-remains. Do not restate that list here; one list, one place.
+A `40P01` (a deadlock with an app write on the same athlete) has rolled the whole transaction back;
+re-run the dry run, then the apply. `PRIV-3` 2a's core (`src/erasure/erase.ts`, which the script runs) locks programs
+before athletes, the program writers' order, so it cannot deadlock with them (except on a program
+created while it runs); it can still deadlock with a log write (which takes the session before the athlete), or hit its `lock_timeout`. Postgres
+aborts one side; if it is the erasure, re-run from the dry run.
 
 ### Safety
 
-One explicit transaction, so a partial failure rolls back whole. Targeted by `public_id`. Idempotent
-by nature — a second run finds nothing. Every FK into these tables is `NO ACTION` except five, each
+One transaction, the script's, so a partial failure rolls back whole; the one outcome it cannot
+report is a failure at `COMMIT`, which is step 4b. Targeted by `public_id`. Idempotent by nature — a
+second run finds nothing and says `NOT FOUND`. Every FK into these tables is `NO ACTION` except five, each
 named with its guard in `NON_ABORTING_EDGES` (`packages/db/src/erasure/graph.ts`): two cascades
 (`entry_sets`, `entry_set_quantities`) and three `SET NULL` keys guarded by pre-flights (e), (f) and
 (g). So a table this procedure missed aborts the transaction rather than silently orphaning rows.
@@ -2172,18 +2209,25 @@ credentials. It must not go in `docs/`, in the corrections **Applied** table, or
 repository: _"household X asked to be deleted on date Y"_ is personal data about an identifiable
 household, and this repo is public and permanent.
 
-| Field                            | Why                                                                    |
-| -------------------------------- | ---------------------------------------------------------------------- |
-| Request date                     | The clock for the 7-day window                                         |
-| Household `public_id`            | The target, never a name                                               |
-| **The channel that verified it** | Precondition 1's audit trail                                           |
-| Clerk user ids (step 0b)         | Recovery if step 6 fails after the rows are gone                       |
-| Apply date                       | What `OPS-3` replays against                                           |
-| Restore-branch-deleted date      | Proof the held copy is gone                                            |
-| Export outcome (fresh start)     | K15: the in-app export and full copy, each taken or declined at the go |
-| Branch name and expiry           | Which held copy exists, and until when                                 |
-| Form deleted (step 5b)           | The date the signed form left Drive and its trash; no copy kept        |
-| Waitlist and invitation cleared  | The date, or "none found"; never an address                            |
+| Field                            | Why                                                                     |
+| -------------------------------- | ----------------------------------------------------------------------- |
+| Request date                     | The clock for the 7-day window                                          |
+| Household `public_id`            | The target, never a name                                                |
+| **The channel that verified it** | Precondition 1's audit trail                                            |
+| Grain                            | `household`; the athlete and item sections write their own              |
+| Sign-in accounts (step 0b)       | The last dry run's `PERSONAL` block, ids with both marks: step 6's list |
+| Apply date                       | What `OPS-3` replays against                                            |
+| Outcome (step 4)                 | `committed`, or `unknown` and then its 4b reconciliation                |
+| Restore point (step 4)           | The apply's `restore point:` line: where `OPS-3` restores to            |
+| Account re-checks (5b, 6)        | Each date and each account's answer; then each deleted, or kept and why |
+| Target host (step 3)             | The production endpoint the runs printed; never the string              |
+| Households notes (steps 3, 5)    | The two counts the re-checks are compared with                          |
+| Full copy (step 1)               | Delivered on a date, or declined                                        |
+| Restore-branch-deleted date      | Proof the held copy is gone                                             |
+| Export outcome (fresh start)     | K15: the in-app export and full copy, each taken or declined at the go  |
+| Branch name and expiry           | Which held copy exists, and until when                                  |
+| Form deleted (step 5b)           | The date the signed form left Drive and its trash; no copy kept         |
+| Waitlist and invitation cleared  | The date, or "none found"; never an address                             |
 
 **No names, no email bodies, no counts of a child's rows.** The invariant `OPS-3` must honour: a
 per-household restore **replays this ledger before the data is served.**
@@ -2208,9 +2252,12 @@ the kind of thing someone asking to be deleted does not expect to be kept. It is
 
 **When:** the household asks for one athlete's data to be removed, not the whole household's.
 [privacy/notice.md](./privacy/notice.md) → "Deleting your data" promises it. **Manual until `PRIV-3`
-scripts it**, as the household delete is; the guarded script is `PRIV-3`'s. Read
+PR 3 scripts it**, as 2b scripted the household delete. Read
 ["Delete a household"](#delete-a-household-and-everyone-in-it-priv-1) first: this section reuses its
-transaction shape and its ledger, and says only what differs.
+delete order and its ledger, and says only what differs. Its apply is one explicit transaction, typed
+by hand until `PRIV-3` PR 3 scripts it: `BEGIN; SET LOCAL lock_timeout = '5s'; SET LOCAL
+statement_timeout = '60s';`, then this section's pre-flights again inside it (any non-zero →
+`ROLLBACK`), its counts, its deletes in order, its counts once more (every row 0), and `COMMIT`.
 
 ### ⛔ Preconditions
 
@@ -2239,8 +2286,9 @@ transaction shape and its ledger, and says only what differs.
 ### Steps
 
 **0. Record the request** in the ledger (below). Erasing an athlete deletes no sign-in account. If an
-adult athlete also asks for **their account** to go, delete their Clerk user as the household delete's
-step 6 does (record its id at the ledger first); their `household_members` row is hidden by removing
+adult athlete also asks for **their account** to go, delete their Clerk user by the Clerk-dashboard
+half of the household delete's step 6 (the dashboard, then the read-back; it has no apply mark to
+check), and record its id at the ledger first; their `household_members` row is hidden by removing
 the membership and keeps its `clerk_user_id` until the household goes.
 
 **1. Offer the athlete's export first**, in the app (`/p/<profileId>/export`, which only the
@@ -2425,8 +2473,11 @@ typed (a movement of its own) to be removed, and nothing else. The app can renam
 workout (since FAM-1 7b-ii), but delete neither, and it can neither rename nor delete a typed item, so FAM-1 7b-i's notice
 sentence tells the household to ask. **Manual until `PRIV-3` scripts it** (PR 3b scripts the program
 removal). Read ["Delete a household"](#delete-a-household-and-everyone-in-it-priv-1) first: this
-section reuses its transaction shape, its pre-flights and its delete order, restricted to one program,
-workout or item, and says only what differs.
+section reuses its pre-flights and its delete order, restricted to one program, workout or item, and
+says only what differs. Its apply is one explicit transaction, typed by hand: `BEGIN; SET LOCAL
+lock_timeout = '5s'; SET LOCAL statement_timeout = '60s';`, the target locked (step 4 below), this
+section's pre-flights again inside it (any non-zero → `ROLLBACK`), its deletes in order, its counts
+(every row 0), and `COMMIT`.
 
 ### ⛔ Preconditions
 
@@ -2954,8 +3005,9 @@ still honoured, but tell the maintainer first.
    pause, and nothing they have changes before the apply day.
 4. **On the apply day, run the chosen runbook up to and including its verification step** (Delete a
    household step 5, or Erase one athlete's). Do not run its close-out: step 8 here is the close-out.
-   For a household, that includes steps 0b, 5b (the form, the waitlist, any invitation, each read
-   back) and 6 (delete the Clerk users, only after 5b is read back).
+   For a household, that includes steps 0b, 5b (the form, then the account re-check and each
+   account's waitlist entry and invitation, each read back) and 6 (the re-check again, then the Clerk
+   users its rule allows, only after 5b is read back).
 5. **One child only, on the apply day:** permanently delete the **old form file** (by its file, in
    Drive, then that same file in Drive's trash; never empty the whole trash). If the re-signed form
    has not come back, the erasure still runs.
@@ -2970,7 +3022,7 @@ still honoured, but tell the maintainer first.
    is the remaining household's mail. The withdrawal thread is kept only until close-out.
 7. **Read back** every store outside the database before closing: the form absent from Drive and
    its trash; the waitlist entry absent; the invitation no longer usable; the mailbox and the operator's
-   copies searched again and clear; for a household, the Clerk users gone. A store that failed is recorded as pending in the ledger and retried, without
+   copies searched again and clear; for a household, the Clerk users gone, except an account kept by step 6's rule. A store that failed is recorded as pending in the ledger and retried, without
    re-running the database erasure. The family is not told it is done until every applicable store
    reads back.
 8. **Close out:** record completion in the ledger, delete the held restore branch once its window
@@ -3005,7 +3057,7 @@ A checklist, not a second "what remains" list: that list is [notice.md](./privac
 | A used admission (spec K13)                                     | Step 4, once migration (d) adds admissions to the erasure graph                                                        | Stays: it belongs to the household                                                                          |
 | An unused admission and a pending Clerk invitation              | Delete a household step 5b (the admission is owed by the admit correction's PR)                                        | Not touched                                                                                                 |
 | The signed form, in Drive and Drive's trash                     | Delete a household step 5b                                                                                             | Step 5: the old form; the re-signed one stays                                                               |
-| Clerk accounts and their sessions                               | Delete a household steps 0b and 6 (deleting a user ends its sessions)                                                  | Not touched                                                                                                 |
+| Clerk accounts and their sessions                               | Delete a household steps 0b, 5b and 6; an account kept by step 6's rule stays (deleting a user ends its sessions)      | Not touched                                                                                                 |
 | Clerk's own sign-in logs                                        | Not reached: Clerk's retention after a user is deleted is a console read still owed (inventory §8)                     | Not touched                                                                                                 |
 | A Clerk waitlist entry                                          | Delete a household step 5b                                                                                             | Not touched                                                                                                 |
 | The maintainer's mailbox                                        | Step 6                                                                                                                 | Step 6, for that child                                                                                      |
@@ -3035,9 +3087,10 @@ On the verified channel, with no child's name and no logged value in any message
 - The stores outside the database are dashboard acts; step 7's readback is their only evidence, and
   the ledger records it.
 - Admissions are the spec's, not yet the code's. Neither the table nor the admit correction exists.
-- This section was walked as a read-only dry run of Delete a household's step 3 on a non-seed
-  preview household; Precondition 2 of that runbook is rewritten by `PRIV-3` 2b, and the full walk is
-  recorded after 2b lands.
+- The household erasure's dry run is walked on a non-seed preview household with the script, by the
+  maintainer (it needs the preview's direct string; an agent session never runs an erasure entry
+  against a remote database), and `--apply` is rehearsed on PGlite by `db:verify` only. Its record
+  keeps only the `would erase … row(s)` lines and the total.
 
 ## A library movement is withdrawn (BETA1-G1 O5)
 
