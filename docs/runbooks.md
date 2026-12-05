@@ -1723,7 +1723,9 @@ interrupted or forgotten you are left with orphan Clerk accounts — an email ad
 identity — and nothing in the database to find them by. The dry run's `PERSONAL` block lists each
 account with two marks: `here: live|hidden` (its membership of H, as of the run) and
 `elsewhere: yes|no` (a live membership of another household). Write that block to the ledger at
-step 3; **a dry run re-run after a remedy replaces it.** It is step 6's list and the recovery path.
+step 3; **a dry run re-run after a remedy replaces it.** It is the recovery path, and step 6's list
+only when step 4b reconciled an unknown outcome: after a confirmed apply, **the apply's block is the
+one list** for 5b and 6, its order and its marks both.
 
 **1. The household exports its own data, in the app, while it still has access.**
 `/p/<profileId>/export` per athlete, **downloaded by the household's owner** (only an owner login gets
@@ -1784,6 +1786,10 @@ It reads in one read-only snapshot and writes nothing. Then:
   and record it.** Steps 4, 5 and both re-checks must print the same host.
 - No `migration check:` line. One means the checkout and the database disagree; it says which way.
 - Record the `PERSONAL` block (step 0b) and the `households not in SEED_PUBLIC_IDS` note.
+- **The household is the requester's.** Find the sign-in account of the adult who signed the consent
+  form (Clerk dashboard → Users, by the consent-form thread's address): the block must list that
+  account `here: live`. Not listed, or `here: hidden`: stop. The id in the ledger is not the
+  requester's household, and every check after this one would accept it.
 - `NOT FOUND` means no household has that id: a mistyped id, or one already erased. Stop.
 - **Any `pre-flight (x)` line stops the procedure.** Locate its rows with the letters table below,
   remedy them, and dry run again. Keep the `total` for step 4, where it is typed back; it is a count
@@ -1861,13 +1867,14 @@ SELECT e.id FROM entries e
 -- (d) queries/movement-ownership.ts, the census's two joins narrowed as movementRefsIntoHousehold
 --     narrows them: another household's rows on H's movements. (H's own row on another household's
 --     movement is deleted with H, and nothing aborts, so it is not counted.)
-SELECT 'entry' AS kind, e.id FROM entries e
+SELECT 'entry' AS kind, e.id, m.id AS old, pr.household_id AS other_household_id FROM entries e
   JOIN profiles pr ON pr.id = e.profile_id JOIN movements m ON m.id = e.movement_id
  WHERE m.household_id = (SELECT id FROM h) AND m.household_id <> pr.household_id
 UNION ALL
-SELECT 'prescription', x.id FROM prescriptions x
+SELECT 'prescription', x.id, m.id, pb.household_id FROM prescriptions x
   JOIN program_blocks pb ON pb.id = x.block_id JOIN movements m ON m.id = x.movement_id
- WHERE m.household_id = (SELECT id FROM h) AND m.household_id <> pb.household_id;
+ WHERE m.household_id = (SELECT id FROM h) AND m.household_id <> pb.household_id
+ ORDER BY old, other_household_id, kind;
 -- (e) preflight.ts workoutCopiesAcross.
 SELECT w.id FROM workouts w
   JOIN program_blocks pb ON pb.id = w.block_id
@@ -1922,9 +1929,10 @@ procedure's one hand write, in its own transaction before step 4, rehearsed firs
 
 It runs in a **write session**: the read session's command without `default_transaction_read_only=on`
 in `PGOPTIONS` (keep `statement_timeout`), and the same first lines, where `SHOW` now prints `off`
-and `\conninfo`'s host must still equal the recorded `target:`. Set, with `\set`, the values the (d)
-query located: `old` (H's movement id), `other_household_id`, `located_entry_ids` and
-`located_prescription_ids` (each `'{1,2}'`), and `clone_public_id` (a fresh `newId()`). First, the
+and `\conninfo`'s host must still equal the recorded `target:`. Run the block below once per (`old`,
+`other_household_id`) pair the (d) query returned. Set, with `\set`, that pair, the pair's
+`located_entry_ids` and `located_prescription_ids` (its `entry` and `prescription` ids, each
+`'{1,2}'`), and `clone_public_id` (a fresh `newId()`). First, the
 other household's own movement with that slug, if any:
 
 ```sql
@@ -1985,8 +1993,9 @@ print the `failed (…)` line, and an interrupted run prints nothing, which is 4
 ledger records the outcome as **unknown**, and nothing outside the database is touched until it is
 reconciled. Re-run the dry run in the same shell. It counts as committed only when all of these hold:
 the `target:` equals step 3's, the dry run says `NOT FOUND`, it prints no migration note, and its
-households note is step 3's with H removed. Then step 6's list is 0b's, the re-checks decide, and the
-ledger records the reconciliation and no restore point; the held restore branch stands in for it.
+households note is step 3's with H removed. Then step 6's list is 0b's, its marks as of that dry run
+(the ledger says so), the re-checks decide, and the ledger records the reconciliation and no restore
+point; the held restore branch stands in for it.
 Found: nothing committed; start again at step 3, and if that later dry run says `NOT FOUND`, the
 first apply landed late (a `COMMIT` delivered after the interrupt): reconcile it as above. Anything else: stop until it is explained. A failure that repeats is a bug: fix it forward in a PR,
 move the date and tell the family. **Never a hand `DELETE`.**
@@ -1995,7 +2004,7 @@ move the date and tell the family. **Never a hand `DELETE`.**
 same `target:`, prints `NOT FOUND`, and its households note is step 3's with H removed. Then
 `unset ERASE_HOUSEHOLD_PUBLIC_ID`; the direct string stays for 5b and 6. A households note of zero
 live households means H was the last one, and the re-check will refuse. When the note reads
-`live 0, hidden 0` (so step 3's read `live 1, hidden 0`), step 6 follows its last-household rule. Any other zero-live note stops 5b's accounts' part and step 6 until it is decided with the
+`live 0, hidden 0`, step 6 follows its last-household rule. Any other zero-live note stops 5b's accounts' part and step 6 until it is decided with the
 maintainer and recorded in the ledger. Nothing is deleted by default.
 
 **5b. The stores outside the database: the signed form, the waitlist, any invitation** (BETA1-G1).
@@ -2004,8 +2013,9 @@ file**, from Drive and then that same file from Drive's trash (never empty the w
 happens to the accounts. **The accounts' part runs the re-check first** and covers only the accounts
 step 6 will delete; a kept account keeps its waitlist entry, invitation and admission. **A household
 whose `PERSONAL` block lists no account skips the re-check and step 6**, and the ledger records "no
-accounts". Otherwise run the re-check, pasting after the `read` line **every id of the block, hidden
-ones included, in the block's order, on one line separated by spaces**:
+accounts". Otherwise run the re-check, pasting after the `read` line **every id of the apply's block
+(after a reconciled 4b, step 0b's), hidden ones included, in that block's order, on one line
+separated by spaces**:
 
 ```sh
 read -rs ERASE_RECHECK_CLERK_USER_IDS
@@ -2039,14 +2049,23 @@ Clerk dashboard. **Delete an account only if this re-check says `no` and the app
   belongs to someone removed from H before the apply (the mark is as of that run), who is not part of
   the request. The ledger records "kept: not part of the request". Only that person can ask for it to
   be deleted, never the household on their behalf _(maintainer, 2026-12-04 and 2026-12-05)_;
-- an account whose answer changed from `yes` at 5b to `no` here goes back through 5b's accounts' part
-  first; one that changed from `no` to `yes` is kept, and the ledger records that 5b already removed
-  its waitlist entry and invitation;
-- **the last household** _(maintainer, 2026-12-05)_: when step 5's note read `live 0, hidden 0` and
-  this re-check refuses because the database has no live household outside `SEED_PUBLIC_IDS`, no
-  account can be a member anywhere else. Delete the accounts the apply marked `here: live`, and keep
-  the `here: hidden` ones, as above. The ledger records "deleted: last household, no re-check
-  possible" for each. Any other refusal still permits no deletion.
+- an account whose answer changed from `yes` at 5b to `no` here, or that 5b's run refused and this
+  one answers `no`, goes back through 5b's accounts' part first; one that changed from `no` to `yes`
+  is kept, and the ledger records that 5b already removed its waitlist entry and invitation;
+- **the last household** _(maintainer, 2026-12-05)_: step 5's note read `live 0, hidden 0`, and this
+  re-check refuses with its last-household words: `households not in SEED_PUBLIC_IDS: live 0,
+hidden 0, and no account has a live membership row`. Then no account is a member anywhere else,
+  seed and hidden households included. Delete the accounts the apply marked `here: live` (after a
+  reconciled 4b, step 0b's dry run), and keep the `here: hidden` ones, as above. The ledger records
+  "deleted: last household, no re-check possible" for each. Any other refusal, a `hidden` count
+  above 0 included, permits no deletion.
+
+**A removed person asks for their own sign-in account** (the notice offers it; the household cannot
+ask for them). Confirm it is theirs: a reply from the address Clerk holds for that account, never
+the address the request arrived from. Then, in one shell, the re-check on that one id; delete it in
+the Clerk dashboard only on `no`, read back that it is gone, and record the date in the ledger. A
+`yes` is another household's sign-in: tell them so, and delete nothing. The hidden membership row
+keeps the id until its household is erased.
 
 Clerk dashboard → each account to delete → Delete user, then read back that each is gone (record a
 failure as pending, as in 5b). The database delete does not touch Clerk. The notice says which

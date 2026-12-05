@@ -63,6 +63,7 @@ import {
   personalLines,
   preflightNotes,
   recheckLines,
+  recheckLastHousehold,
   recheckRefusal,
   restorePointLine,
   seedTargetIssue,
@@ -1356,15 +1357,17 @@ const erasureAccountRecheck: Correction = {
         const migration = migrationIssue(await appliedMigrations(tx), checkoutMigrations());
         if (migration) throw recheckRefusal(migration);
         const households = await otherHouseholds(txDb);
-        if (households.live === 0) {
-          // Its own words, not recheckRefusal's: the runbook's last-household rule acts on this one.
-          throw new CorrectionRefusal(
-            'this database has no live household outside SEED_PUBLIC_IDS; no answer. If step 5 read ' +
-              '"live 0, hidden 0", the erased household was the last one, and the runbook\'s step 6 ' +
-              'says which accounts to delete; otherwise delete no account on this run',
-          );
-        }
         const live = await liveMembershipsOf(tx as unknown as Executor, ids);
+        if (households.live === 0) {
+          // The count leaves out seed households, and a hidden household's membership row can still
+          // be live: either is a membership the normal path answers `yes` for, so no rule acts on it.
+          if (live.length > 0) {
+            throw recheckRefusal(
+              'no live household outside SEED_PUBLIC_IDS, but an account still has a live membership row',
+            );
+          }
+          throw recheckLastHousehold(households.hidden);
+        }
         return [
           otherHouseholdsNote(households),
           ...recheckLines(ids, new Set(live.map((m) => m.clerkUserId))),

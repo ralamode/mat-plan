@@ -1829,7 +1829,23 @@ async function verifyAccountRecheck(): Promise<void> {
       );
     }, tx);
 
-    // No live household outside the seed: an empty database answers "no" for every account.
+    // No live household outside the seed: an empty database answers "no" for every account. With
+    // every membership hidden as well, it is the last-household refusal (runbook step 6's rule).
+    await rolledBack(async (inner) => {
+      await inner
+        .update(schema.households)
+        .set({ deletedAt: sql`now()` })
+        .where(notInArray(schema.households.publicId, [...SEED_PUBLIC_IDS]));
+      await inner.update(schema.householdMembers).set({ deletedAt: sql`now()` });
+      await assert.rejects(
+        run({}, inner as unknown as Database),
+        /^CorrectionRefusal: households not in SEED_PUBLIC_IDS: live 0, hidden [1-9]\d*, and no account has a live membership row; no answer\. docs\/runbooks\.md → "Delete a household and everyone in it": step 6 says which accounts this permits deleting$/,
+        'PRIV-3 2b-ii: the re-check refuses a database with no live household',
+      );
+    }, tx);
+
+    // …but a live membership row, in a seed or a hidden household, is one the answer would count:
+    // then no rule acts, and the refusal is the ordinary one.
     await rolledBack(async (inner) => {
       await inner
         .update(schema.households)
@@ -1837,8 +1853,8 @@ async function verifyAccountRecheck(): Promise<void> {
         .where(notInArray(schema.households.publicId, [...SEED_PUBLIC_IDS]));
       await assert.rejects(
         run({}, inner as unknown as Database),
-        /no live household outside SEED_PUBLIC_IDS; no answer\. If step 5 read .*step 6 says which accounts to delete; otherwise delete no account on this run$/,
-        'PRIV-3 2b-ii: the re-check refuses a database with no live household',
+        /an account still has a live membership row; no answer, so delete no account on this run$/,
+        'PRIV-3 2b-ii: with no live household, a live membership row still gives no answer',
       );
     }, tx);
 
@@ -2190,7 +2206,8 @@ async function verifyHouseholdErasure(): Promise<void> {
       );
       assert.ok(
         failure instanceof Error &&
-          /^erase-household failed \(nothing committed/.test(failure.message),
+          // P0001 is RAISE EXCEPTION's own code: the planted error, not an earlier one, was redacted.
+          /^erase-household failed \(nothing committed[^)]*\): P0001\b/.test(failure.message),
         'PRIV-3 2b: a database error inside the erasure prints only its code and constraint',
       );
       const shown = [failure.message, failure.stack ?? '', String(failure.cause ?? '')].join('\n');
@@ -2245,13 +2262,23 @@ async function verifyHouseholdErasure(): Promise<void> {
       kMembers.length,
       "PRIV-3 2b: another household's membership of a removed member is untouched",
     );
-    const inPersonal = new Set([...personal(dry), ...personal(applied)]);
     const again = await texts(run(target, false));
-    for (const line of [...previewDry, ...dry, ...dryOut, ...applied, ...appliedOut, ...again]) {
-      assert.ok(
-        !UUID.test(line) && (!/user_/.test(line) || inPersonal.has(line.replace(/^\s*–\s/, ''))),
-        `PRIV-3 2b: no public_id is printed, and an account id only under PERSONAL: ${line.slice(0, 40)}`,
+    // Counted, not matched against a set: a second copy of a PERSONAL line elsewhere must fail too.
+    const withId = (lines: readonly string[]) => lines.filter((l) => /user_/.test(l));
+    for (const out of [previewDry, dry, applied, again]) {
+      assert.deepEqual(
+        withId(out),
+        personal(out),
+        'PRIV-3 2b: an account id is printed only in the PERSONAL block, once per account',
       );
+    }
+    assert.deepEqual(
+      withId([...dryOut, ...appliedOut]),
+      [],
+      'PRIV-3 2b: no account id reaches the console',
+    );
+    for (const line of [...previewDry, ...dry, ...dryOut, ...applied, ...appliedOut, ...again]) {
+      assert.ok(!UUID.test(line), `PRIV-3 2b: no public_id is printed: ${line.slice(0, 40)}`);
     }
 
     // Once the household is gone: a dry run says NOT FOUND and prints the households note; --apply

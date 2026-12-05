@@ -982,7 +982,8 @@ edges carry the non-obvious constraints: **the sign-in accounts are captured bef
 the last dry run's `PERSONAL` block (after AUTH-1 the mapping lives in the rows the apply destroys);
 **an unknown outcome is reconciled before anything outside the database is touched** (4b); and **no
 Clerk account is deleted without a re-check**, which refuses what it can recognise as not
-production, and whose `target:` host and households note the operator compares with the erasure's. A
+production (when H was the last household, its own last-household refusal is the check: no other
+household and no live membership row), and whose `target:` host and households note the operator compares with the erasure's. A
 `here: hidden` account is never deleted.
 
 ```mermaid
@@ -1020,7 +1021,7 @@ sequenceDiagram
   OP->>PG: erasure-account-recheck (5b): a live membership? positions only
   OP->>CH: the form, the waitlist, invitations of accounts to delete (read back)
   OP->>PG: erasure-account-recheck again (6)
-  OP->>CLK: delete only "no" + here: live; keep the rest, with the reason
+  OP->>CLK: delete only "no" (or the last-household refusal) + here: live, keep the rest, with the reason
   OP->>LED: apply date · outcome · restore point · each account deleted or kept
   OP->>PG: delete the restore branch (T+7 after apply)
   OP->>LED: branch-deleted date, then clear the entry

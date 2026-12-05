@@ -841,7 +841,9 @@ only. The notice's sentences changed at the fresh start's close-out.
 **The standing household erasure** (`erase-household`, `PRIV-3` 2b, the runbook's steps 3–5) hard-deletes
 one household on request through the same core. **Not every sign-in account goes with it**
 (`PRIV-3` 2b-ii): before step 6 deletes any, `erasure-account-recheck` asks whether each still has a
-live membership. **Two kinds outlive the household:** an account that is a live member of another
+live membership. When the household was the last one, it refuses instead, and step 6 deletes the
+`here: live` accounts only if the refusal itself shows no other household, live or hidden, and no
+live membership row for any of them _(maintainer, 2026-12-05)_. **Two kinds outlive the household:** an account that is a live member of another
 household (it is that household's sign-in as well), and **the account of someone removed from the
 household before it is erased** (`here: hidden`, as of the apply), which is never deleted by this procedure: that
 person is not part of the request, and only they can ask for it to be deleted, never the household on

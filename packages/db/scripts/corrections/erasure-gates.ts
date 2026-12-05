@@ -352,8 +352,23 @@ export function recheckLines(
 }
 
 /**
+ * The re-check's one refusal that is not `recheckRefusal`'s (the last-household rule, maintainer
+ * 2026-12-05): no live household outside the seed, and no account in the list has a live membership
+ * row in any household, seed and hidden ones included. The runbook's step 6 acts on these words, so
+ * they point at it and restate nothing; `erasure-gates.test.ts` holds the step to its section.
+ */
+export function recheckLastHousehold(hidden: number): CorrectionRefusal {
+  return new CorrectionRefusal(
+    `households not in SEED_PUBLIC_IDS: live 0, hidden ${hidden}, and no account has a live ` +
+      `membership row; no answer. docs/runbooks.md → "${HOUSEHOLD_RUNBOOK_HEADING}": step 6 says ` +
+      'which accounts this permits deleting',
+  );
+}
+
+/**
  * A re-check refusal (R2b-6). The shared gates end "nothing erased", which is true and beside the
- * point here: the re-check's refusal means it gave no answer, and no answer permits no deletion.
+ * point here: the re-check's refusal means it gave no answer, and no answer permits no deletion
+ * (`recheckLastHousehold`'s, below, is the runbook's one exception).
  */
 export function recheckRefusal(reason: string): CorrectionRefusal {
   return new CorrectionRefusal(

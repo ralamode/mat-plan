@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-04. This is a beta."
+            "text": "Last updated: 2026-12-05. This is a beta."
           }
         ]
       }
@@ -856,7 +856,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ", not the household on their behalf, and deleting it is what leaves nothing\nbehind. And signing in still does not mean the app records\n"
+              "text": ", not the household on their behalf. Deleting it removes the account at Clerk;\nthe hidden record keeps its identifier until that household is deleted. And signing in still does not mean the app records\n"
             },
             {
               "k": "strong",
@@ -2523,7 +2523,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "children": [
       {
         "k": "text",
-        "text": "What changed on 4 December 2026"
+        "text": "What changed on 5 December 2026"
       }
     ]
   },

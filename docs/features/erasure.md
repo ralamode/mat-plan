@@ -22,7 +22,7 @@ read it. **PR 1 shipped the list and its proofs; PR 2a the delete core at househ
 (`eraseHousehold`), with its pre-flights and proofs. Two entries call it: `CAT-3` R0's one-shot
 and, since `PRIV-3` 2b-i, the standing `erase-household`, over one shared skeleton. Since 2b-ii the
 household runbook runs that entry, and `erasure-account-recheck` decides each sign-in account before
-step 6; the athlete grain (PR 3) is planned. The flow is [architecture.md](../architecture.md) → "The
+step 6 (for the last household, its own refusal does); the athlete grain (PR 3) is planned. The flow is [architecture.md](../architecture.md) → "The
 erasure graph".
 
 ## The map

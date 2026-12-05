@@ -13,10 +13,12 @@
 - Step 6 deletes a sign-in account only when the re-check, run again immediately before the Clerk
   dashboard, says it has no live membership and the erasure marked it a live member of the household.
   An account that is another household's sign-in too is kept, and so is the account of someone
-  removed from the household before it is deleted.
+  removed from the household before it is deleted. When the household was the last one, the
+  re-check refuses with its own words, and only when it finds no other household and no live
+  membership row for any account does step 6 delete the live members' accounts.
 - A failure without a refusal (a dropped connection, a timeout, a failure at commit) is now an
   unknown outcome, reconciled by a dry run before anything outside the database is touched.
 - `erase-household`'s output now points at the runbook's steps by label, before and after
   `--apply`; a unit test fails if a cited step is renumbered.
-- The privacy notice says which sign-in accounts a household's deletion keeps, and why (wording
-  awaiting the maintainer's decision). The data inventory and the deletion ledger's fields match.
+- The privacy notice says which sign-in accounts a household's deletion keeps, and why, and
+  that only a removed person can ask for their own sign-in account to be deleted. The data inventory and the deletion ledger's fields match.

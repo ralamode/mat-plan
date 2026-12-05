@@ -22,6 +22,7 @@ import {
   HOUSEHOLD_RUNBOOK_BEFORE,
   HOUSEHOLD_RUNBOOK_CITES,
   HOUSEHOLD_RUNBOOK_HEADING,
+  recheckLastHousehold,
   recheckLines,
   recheckRefusal,
   isPreviewTarget,
@@ -221,6 +222,10 @@ describe('the runbook pointers (R2b-8)', () => {
     return runbooks.slice(start, next < 0 ? undefined : start + 3 + next);
   };
   const escaped = (label: string) => label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const cited = (text: string) =>
+    [...text.matchAll(/steps? ((?:\d+[a-z]?(?:, | and )?)+)/g)].flatMap((m) =>
+      m[1].split(/, | and /).filter(Boolean),
+    );
 
   it('cites only step labels that exist under their heading', () => {
     const household = section(HOUSEHOLD_RUNBOOK_HEADING);
@@ -237,10 +242,6 @@ describe('the runbook pointers (R2b-8)', () => {
   });
 
   it('names every cited label in the text it prints, and no other step', () => {
-    const cited = (text: string) =>
-      [...text.matchAll(/steps? ((?:\d+[a-z]?(?:, | and )?)+)/g)].flatMap((m) =>
-        m[1].split(/, | and /).filter(Boolean),
-      );
     // Per section, in order: the consent half runs from its heading to "in place of", and every
     // other step the two lines name is the household section's.
     const halves = HOUSEHOLD_RUNBOOK_AFTER.split(`"${CONSENT_RUNBOOK_HEADING}"`);
@@ -255,6 +256,14 @@ describe('the runbook pointers (R2b-8)', () => {
     expect(HOUSEHOLD_RUNBOOK_BEFORE).toContain(HOUSEHOLD_RUNBOOK_HEADING);
     expect(HOUSEHOLD_RUNBOOK_AFTER).toContain(CONSENT_RUNBOOK_HEADING);
     expect(HOUSEHOLD_RUNBOOK_AFTER).toMatch(/here: hidden is never deleted/);
+  });
+
+  it("points the re-check's last-household refusal at step 6 of the household section", () => {
+    const text = recheckLastHousehold(0).message;
+    expect(text).toContain(`"${HOUSEHOLD_RUNBOOK_HEADING}"`);
+    expect(cited(text)).toEqual(['6']);
+    expect(section(HOUSEHOLD_RUNBOOK_HEADING)).toMatch(/^\*\*6\. /m);
+    expect(text).not.toMatch(/user_/);
   });
 });
 
