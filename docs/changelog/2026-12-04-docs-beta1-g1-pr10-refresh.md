@@ -14,5 +14,5 @@ Docs only; nothing in the app changes.
   plan said 37). A case counts as written only when it exists, runs against the real database and calls the action it tests;
   the list is checked against the spec's own table.
 - **The coordination board stays outside the repo,** as the repo's working rules already say. The next PR's spec Delta rewords the launch criteria and chunk lines that still name a board file or the old ranges.
-- **Size:** about 185 source lines and 400 in the diff. Four lenses panelled it; every finding is in
-  the plan's log.
+- **Size:** about 195 source lines and 430 in the diff. Four lenses panelled it, and an independent
+  (Codex) read followed; every finding is in the plan's log.
