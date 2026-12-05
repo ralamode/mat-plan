@@ -830,20 +830,33 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ": the\napp works out whose data you get from who you are. Deleting their sign-in account at Clerk also\nworks. Ask for either. ⚠️ "
+              "text": ": the\napp works out whose data you get from who you are. Ask, and we remove them. ⚠️ "
             },
             {
               "k": "strong",
               "children": [
                 {
                   "k": "text",
-                  "text": "Removing someone hides their membership record rather than erasing it,\nso it keeps their account identifier until the whole household is deleted"
+                  "text": "Removing someone\nhides their membership record rather than erasing it, so it keeps their account identifier until\nthe whole household is deleted."
                 }
               ]
             },
             {
               "k": "text",
-              "text": " — deleting their Clerk\naccount is the lever that leaves nothing behind. And signing in still does not mean the app records\n"
+              "text": " Their sign-in account at Clerk is theirs: "
+            },
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "only they can ask for\nit to be deleted"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": ", not the household on their behalf, and deleting it is what leaves nothing\nbehind. And signing in still does not mean the app records\n"
             },
             {
               "k": "strong",
@@ -2533,6 +2546,26 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             {
               "k": "text",
               "text": " Until now this notice said every\nsign-in account is deleted with the household. Two are kept: one that has joined another household,\nand one of someone removed from your household before it is deleted. See \"Deleting your data\"."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Only the person removed from a household can ask for their sign-in account to be deleted."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " \"Honest\nlimitations during the beta\" used to say a household could ask for that too. It cannot: the account\nis that person's, not the household's."
             }
           ]
         }

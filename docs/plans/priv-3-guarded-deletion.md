@@ -520,13 +520,21 @@ proof covers is the hand runbook's own SQL, which 2b-ii deletes.
   movement). H's own row on another household's movement goes with H.
 - **Mutations:**
   - `805`–`807` are the re-check's, from the erasure block;
-  - four more wait for numbers asked of the board on 2026-12-04: the files table's fourth (the
-    `catch` rethrowing unredacted), and the panel's three (no read-only snapshot, no timeouts, the
-    gate allowing the preview). Each proof is in `db:verify`, and each was probed RED by hand;
+  - `808`–`811` _(board, 2026-12-05)_: the files table's fourth (the `catch` keeping the
+    unredacted database error as its cause), and the panel's three (no read-only snapshot, no
+    timeouts, the gate allowing the preview);
   - `272`, `278`, `756` and `757` were regenerated on the new context.
 - **The notice's wording** (`notice.md`, the household paragraph and "What remains afterwards") is
-  shipped as proposed and put to the maintainer; `apps/web/lib/privacy/notice-content.ts`
-  is regenerated from it.
+  approved as proposed _(maintainer, 2026-12-05)_; `apps/web/lib/privacy/notice-content.ts` is
+  regenerated from it. With it:
+  - **only the removed person** may ask for their sign-in account to be deleted, never the household
+    on their behalf. The notice's "Honest limitations" item 1 said a household could ask; it is
+    corrected, with a line in the 4 December entry;
+  - **the last household:** when step 5's households note reads `live 0, hidden 0` and the re-check
+    refuses for no live household, step 6 deletes the `here: live` accounts and keeps the
+    `here: hidden` ones, the ledger saying why. That refusal has its own words, since
+    `recheckRefusal`'s "delete no account on this run" would contradict the rule; R2b-6's "decided
+    with the maintainer" is superseded by it.
 - **The walk** (the consent-withdrawal section's last bullet) is the maintainer's, on a preview
   household; this PR records none.
 
@@ -540,8 +548,8 @@ proof covers is the hand runbook's own SQL, which 2b-ii deletes.
 | Privacy     | The notice changes a promise with no date or change entry                              | **accepted** | Last updated 2026-12-04 and a "What changed" entry                                                                                                                  |
 | Privacy     | The ledger omits the target host, households notes, copy delivery, each answer         | **accepted** | Ledger rows and the inventory's field list; the dry run's total is typed back, never recorded                                                                       |
 | Privacy/DB  | "Positive evidence of production" overstates the gate                                  | **accepted** | Reworded in the code, architecture and README: the operator's host comparison is the positive check                                                                 |
-| Privacy     | "The family cannot ask on their behalf" contradicts the 1 November notice entry        | **deferred** | The runbook's claim is removed; which rule stands is put to the maintainer                                                                                          |
-| Privacy     | The last household has no rule                                                         | **deferred** | A rule is proposed to the maintainer; the plan's "decided with the maintainer" stands until then                                                                    |
+| Privacy     | "The family cannot ask on their behalf" contradicts the 1 November notice entry        | **accepted** | The maintainer: only the removed person may ask (2026-12-05); the notice's limitation item 1 is corrected                                                           |
+| Privacy     | The last household has no rule                                                         | **accepted** | The maintainer approved the proposed rule (2026-12-05); runbook steps 5 and 6, the refusal's own text                                                               |
 | DB-safety   | The item-removal section points at the deleted transaction block                       | **accepted** | It states its own `BEGIN; SET LOCAL …; COMMIT` shape                                                                                                                |
 | DB-safety   | The (d) repoint lost its timeouts, guard and restore-branch order                      | **accepted** | Written out: timeouts, `current_database()`, from-value guard, `23505` rule, rehearsal, branch cut first                                                            |
 | DB-safety   | Nothing proves the re-check's snapshot or timeouts                                     | **accepted** | `db:verify` pins both; mutation numbers asked                                                                                                                       |
