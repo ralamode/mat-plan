@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+
+import { NO_HOUSEHOLD_COPY, ONBOARDING_COPY } from './onboarding-copy';
+
+/** The onboarding screens' words (BETA1-G1 chunk 0 PR 9; spec O1, O2; plan P35, P36). */
+const strings = (copy: Record<string, unknown>) =>
+  Object.values(copy).filter((v): v is string => typeof v === 'string');
+
+describe('O2: the starter says how it was made', () => {
+  it('pins its two lines, as the spec quotes them', () => {
+    expect(ONBOARDING_COPY.aiLine).toBe('Drafted with AI help; every rep checked by a person.');
+    expect(ONBOARDING_COPY.noFailure).toBe('No set ever goes to failure.');
+  });
+
+  it('never says "not by AI" (the prototype’s struck keys, P35)', () => {
+    for (const line of [...strings(ONBOARDING_COPY), ...strings(NO_HOUSEHOLD_COPY)]) {
+      expect(line).not.toMatch(/not\s+by\s+AI/i);
+    }
+  });
+});
+
+describe('O1: the no-household screen promises nothing (F6, W26; contract-refresh-3)', () => {
+  it('never says "yet": the wrong account never resolves by waiting', () => {
+    for (const line of strings(NO_HOUSEHOLD_COPY)) expect(line).not.toMatch(/\byet\b/i);
+    expect(NO_HOUSEHOLD_COPY.subhead).toBe('Nothing is linked to this account.');
+  });
+
+  it('sends the reader to the privacy notice, not to a reply to the invitation', () => {
+    expect(NO_HOUSEHOLD_COPY.next).toMatch(/privacy notice/);
+    expect(NO_HOUSEHOLD_COPY.next).not.toMatch(/repl/i);
+    expect(NO_HOUSEHOLD_COPY.wrongAccount).not.toMatch(/\bfix\b/i);
+  });
+});
