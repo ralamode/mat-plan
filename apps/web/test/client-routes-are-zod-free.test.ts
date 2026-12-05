@@ -17,7 +17,8 @@ import {
 } from './import-graph';
 
 /**
- * 🔴 **The client code of the seven lightest routes never loads zod** (docs/plans/td-bundle-zod-free-client.md).
+ * 🔴 **The client code of the seven lightest routes never loads zod**
+ * (docs/plans/td-bundle-zod-free-client.md).
  *
  * Every route's layout renders `theme-provider.tsx`, a client component that imports
  * `lib/constants.ts`. When `constants.ts` took five values from the `@mat-plan/shared` barrel, every
@@ -26,13 +27,15 @@ import {
  * come from `@mat-plan/shared/values`, whose modules import no zod. This guard keeps it that way.
  *
  * - **Roots:** the server files of `/`, `/privacy`, `/_not-found`, `/design/tokens`, `/p`,
- *   `/settings` and `/sign-in` (each Next special file in each route's directory chain: `layout`, `page`, `loading`,
- *   `error`, `not-found`, …), plus the shell (`components/layout/app-shell.tsx`). The list is checked
- *   against the disk, so a new `loading.tsx` on one of these routes fails until it is listed. The
- *   routes past the picker load zod on purpose, for their forms, so they are not roots. `/settings`
- *   is the exception: its client code has needed no zod since `packages/shared` declared
- *   `sideEffects: false` (2026-12-01), and it joined the roots on 2026-12-04 so that one barrel
- *   import of a value from a zod module is named here, not found as a bundle-gate row.
+ *   `/settings` and `/sign-in` (each Next special file in each route's directory chain: `layout`,
+ *   `page`, `loading`, `error`, `not-found`, …), plus the shell
+ *   (`components/layout/app-shell.tsx`). The list is checked against the disk, so a new
+ *   `loading.tsx` on one of these routes fails until it is listed. The routes past the picker load
+ *   zod on purpose, for their forms, so they are not roots. `/settings` is the exception: its forms
+ *   post to Server Actions and parse nothing in the browser. It stopped loading zod when
+ *   `packages/shared` declared `sideEffects: false` (2026-12-01), and joined the roots on
+ *   2026-12-04, so that a barrel import of a value from a zod module is named here rather than
+ *   found as a bundle-gate row.
  * - **The walk** (`runtimeClosure`, `./import-graph`): every runtime edge (`static`, `re-export`,
  *   `star`, `require`). From the first `'use client'` module on, everything reached is client code,
  *   `packages/shared` included. It stops at a `'use server'` module, which a client imports as
