@@ -237,9 +237,24 @@ export const CHILD_WEIGH_IN_EXCLUDED_WORDS = [
   'every week',
   'per wk',
   'a wk',
+  'monthly',
+  'a month',
+  'per month',
+  'each month',
+  'every month',
+  'a practice',
+  'per practice',
+  'each practice',
+  'a session',
+  'per session',
+  'each session',
+  'downward',
+  'cutback',
+  'making weight',
+  'made weight',
 ] as const;
 
-/** A rate written as a unit per period: `0.5 lb/day`, `1 kg/wk`, `/weeks`, `/mo`. */
+/** A rate written as a unit per period: `/d`, `/day(s)`, `/wk(s)`, `/week(s)`, `/mo`, `/month(s)`. */
 const PER_PERIOD = /\/\s*(d|days?|wks?|weeks?|mo|months?)\b/i;
 
 /**
@@ -261,7 +276,7 @@ let excludedPatterns: { word: string; pattern: RegExp }[] | undefined;
 
 /**
  * The excluded words a line carries, in the list's order, plus `/day`-style rates as the word they
- * match (`/day`, `/wk`, `/week`). Empty when the line is plain.
+ * match (`/day`, `/wk`, `/month`, …). Empty when the line is plain.
  */
 export function excludedWordsIn(line: string): string[] {
   excludedPatterns ??= CHILD_WEIGH_IN_EXCLUDED_WORDS.map((word) => ({

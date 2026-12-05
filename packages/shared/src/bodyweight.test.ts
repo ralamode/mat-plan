@@ -214,6 +214,21 @@ describe('L17: the words a child’s weigh-in line may not carry (Beta 1 spec §
       'every week',
       'per wk',
       'a wk',
+      'monthly',
+      'a month',
+      'per month',
+      'each month',
+      'every month',
+      'a practice',
+      'per practice',
+      'each practice',
+      'a session',
+      'per session',
+      'each session',
+      'downward',
+      'cutback',
+      'making weight',
+      'made weight',
     ]);
   });
 
@@ -253,6 +268,15 @@ describe('L17: the words a child’s weigh-in line may not carry (Beta 1 spec §
     ['0.4 lb a wk', ['a wk']],
     ['Dropping fast', ['drop']],
     ['Targeted', ['target']],
+    ['Trending downwards', ['downward']],
+    ['A cutback', ['cutback']],
+    ['Making weight Friday', ['making weight']],
+    ['Made weight', ['made weight']],
+    ['0.4 lb monthly', ['monthly']],
+    ['0.4 lb every month', ['every month']],
+    ['0.4 lb per practice', ['per practice']],
+    ['0.4 lb a session', ['a session']],
+    ['2 lb/month', ['/month']],
   ];
   for (const [line, words] of red) {
     it(`finds ${words.join(', ')} in "${line}"`, () => {

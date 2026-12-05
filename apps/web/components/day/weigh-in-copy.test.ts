@@ -73,11 +73,18 @@ const ALLOWED_FIGURES = new Set([
 ]);
 
 /** A weight's unit as one spelling: `lbs` and `pounds` are `lb`, `kgs` and `kilograms` are `kg`. */
-const unitOf = (u: string) => (/^(lbs?|pounds?)$/i.test(u) ? 'lb' : 'kg');
+const unitOf = (u: string) =>
+  /^(lbs?|pounds?)$/i.test(u) ? 'lb' : /^(kgs?|kilograms?)$/i.test(u) ? 'kg' : 'oz';
 
-/** Figures a child's line may not carry: a weight that is not one of the allowed, or a percentage. */
+/**
+ * Figures a child's line may not carry: a weight that is not one of the allowed, or a percentage.
+ * ⚠️ A number written in words ("two pounds") or as a fraction ("½ lb") is not read: the lines
+ * take their weights from `formatValueUnit`, which writes digits.
+ */
 function forbiddenFigures(line: string): string[] {
-  const weights = [...line.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(lbs?|kgs?|pounds?|kilograms?)\b/gi)]
+  const weights = [
+    ...line.matchAll(/(\d[\d,]*(?:\.\d+)?)[\s-]*(lbs?|kgs?|pounds?|kilograms?|oz|ounces?)\b/gi),
+  ]
     .filter((m) => !ALLOWED_FIGURES.has(`${Number(m[1]!.replace(/,/g, ''))} ${unitOf(m[2]!)}`))
     .map((m) => m[0]);
   const percentages = [...line.matchAll(/\d+(?:\.\d+)?\s*(?:%|percent\b)/gi)].map((m) => m[0]);
@@ -114,7 +121,10 @@ describe('L17: a child’s weigh-in lines stay a plain difference', () => {
 
   // The figure clause on its own: none of these carries a listed word, so only it can fail them.
   it.each([
-    ['a rate', '0.5 lb a session'],
+    ['a rate', '0.5 lb between practices'],
+    ['a hyphenated amount', 'a 3-lb cushion by Friday'],
+    ['ounces', '8 oz lighter by Friday'],
+    ['a thousands comma', '1,000 lb'],
     ['an amount left', '3 lb more to reach 80 lb'],
     ['an amount left, in plural units', '2 lbs more to reach 80 lbs'],
     ['the fixture’s weight in the other unit', '70.5 kg'],
@@ -126,13 +136,18 @@ describe('L17: a child’s weigh-in lines stay a plain difference', () => {
   });
 
   // A rate that uses only the allowed difference: the figure clause passes it, so the words must not.
-  it.each(['0.4 lb less each day', '0.4 lb daily', '0.4 lb weekly', '0.4 lb/day', '0.4 lb per wk'])(
-    'the word list finds a rate on the allowed difference: "%s"',
-    (line) => {
-      expect(forbiddenFigures(line)).toEqual([]);
-      expect(excludedWordsIn(line)).not.toEqual([]);
-    },
-  );
+  it.each([
+    '0.4 lb less each day',
+    '0.4 lb daily',
+    '0.4 lb weekly',
+    '0.4 lb/day',
+    '0.4 lb per wk',
+    '0.4 lb per practice',
+    '0.4 lb monthly',
+  ])('the word list finds a rate on the allowed difference: "%s"', (line) => {
+    expect(forbiddenFigures(line)).toEqual([]);
+    expect(excludedWordsIn(line)).not.toEqual([]);
+  });
 });
 
 describe('the lines (L12 Simple, L13)', () => {

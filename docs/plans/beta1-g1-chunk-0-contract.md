@@ -1959,9 +1959,13 @@ stacked on PR 5 (#913), which also edits `lib/constants.ts` and this plan.
   `bw.ref.today.morning`); the slot-named forms are G1b's. `movedTo` and `movedHere` take the reason
   as shown, and chunk 4a maps a `MoveReason` to its word. `excludedWordsIn` matches a single word with its own endings only ("cuts", "losing", "dropped",
   but not "cute", "close", "dropdown" or "package"), a phrase whole with a space or a hyphen
-  between its words, and a rate written `/day`, `/days`, `/wk`, `/week`, `/mo` or `/month`. **The
-  list gains eight words P37 did not name** (the review of #917): `daily`, `weekly`, `each day`,
-  `every day`, `each week`, `every week`, `per wk` and `a wk`. A rate that uses only the allowed
+  between its words, and a rate written `/d`, `/day`, `/wk`, `/week`, `/mo` or `/month` (each
+  plural too). **The
+  list gains 25 words P37 did not name** (the reviews of #917), and this supersedes P37's row: the
+  rate words for a day, a week, a month, a practice and a session (`daily`, `each day`, `per
+practice`, `a session` and their kin), and `downward`, `cutback`, `making weight` and `made
+weight`, which the closed endings no longer reach. P37's figure-only red case "0.5 lb daily" is
+  now caught by a word, so the test's is "0.5 lb between practices". A rate that uses only the allowed
   difference ("0.4 lb less each day") passes the figure clause, so only the words can catch it, and
   the test has red cases for exactly that. The spec calls the list placeholders the copy deck
   settles. The figure clause lives in `weigh-in-copy.test.ts`, where the fixture's figures are.
