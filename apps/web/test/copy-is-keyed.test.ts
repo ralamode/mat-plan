@@ -17,7 +17,7 @@ import { appSources, WEB_DIR } from './source-scan';
  * - JSX text with a letter in it, once entities are decoded;
  * - a string or template literal with a letter, reached from a JSX child;
  * - in an attribute that is always copy ({@link isCopyAttribute}: `aria-label`, `title`, `alt`,
- *   `placeholder`, a `…Label` prop, `hint`, `legend`), any literal with a letter;
+ *   `placeholder`, `label`, a `…Label` prop, `hint`, `legend`, `children`), any literal with a letter;
  * - in any other attribute but {@link isNotCopyAttribute}'s (classes, styles, ids and id lists, link
  *   and form plumbing, `data-*`, SVG geometry), a **prose-shaped** literal: a space inside a static
  *   part, a leading capital, or a closing `.`, `…`, `!` or `?`. So an id or a key-shaped value passes.
@@ -71,7 +71,7 @@ const reaches = (entry: string, file: string) =>
 
 /** Attributes whose value is always copy: any letter in it is a sentence a person reads or hears. */
 const isCopyAttribute = (name: string) =>
-  /^(aria-label|aria-description|aria-valuetext|aria-roledescription|title|alt|placeholder|hint|legend)$/.test(
+  /^(aria-label|aria-description|aria-valuetext|aria-roledescription|title|alt|placeholder|label|hint|legend|children)$/.test(
     name,
   ) || /Label$/.test(name);
 
@@ -80,7 +80,7 @@ const isCopyAttribute = (name: string) =>
  * plumbing, `data-*`, image sources and SVG geometry.
  */
 const isNotCopyAttribute = (name: string) =>
-  /^(className|style|sizes|srcSet|d|viewBox|points|transform|id|key|name|form|htmlFor|rel|target|method|accept|media|aria-describedby|aria-labelledby|aria-controls|aria-owns|aria-errormessage)$/.test(
+  /^(className|style|sizes|srcSet|d|viewBox|points|transform|id|key|name|form|htmlFor|rel|target|method|accept|media|aria-describedby|aria-labelledby|aria-controls|aria-owns|aria-errormessage|autoComplete|pattern|headers)$/.test(
     name,
   ) ||
   /ClassName$/.test(name) ||
@@ -278,6 +278,15 @@ describe('the scanner goes red once, for the right reason (G2)', () => {
       'close',
     ],
     ['a placeholder', '<input placeholder="search" />', 'attribute', 'search'],
+    ['one word in a title', '<svg title="check" />', 'attribute', 'check'],
+    ['one word in an alt', '<img alt="logo" />', 'attribute', 'logo'],
+    ['one word in a label prop', '<Field label="weight" />', 'attribute', 'weight'],
+    ['one word in a …Label prop', '<Field unitLabel="kg" />', 'attribute', 'kg'],
+    ['one word in a hint', '<Field hint="day" />', 'attribute', 'day'],
+    ['one word in a legend', '<Fieldset legend="unit" />', 'attribute', 'unit'],
+    ['one word in a children prop', '<Field children="none" />', 'attribute', 'none'],
+    ['through satisfies', "<p>{'Save' satisfies string}</p>", 'child', 'Save'],
+    ['through !', "<p>{('Save' as string | undefined)!}</p>", 'child', 'Save'],
   ];
   for (const [name, source, kind, text] of red) {
     it(`flags ${name}`, () => {
@@ -318,6 +327,9 @@ describe('the scanner goes red once, for the right reason (G2)', () => {
     ['a class prop', '<Field inputClassName="px-2 py-1" />'],
     ['form plumbing', '<form method="POST" />'],
     ['a data attribute', '<div data-state="open now" />'],
+    ['an empty alt (decorative)', '<img alt="" />'],
+    ['field plumbing', '<input autoComplete="username webauthn" pattern="\\d+ \\d+" />'],
+    ['a cell’s headers', '<td headers="a b" />'],
   ];
   for (const [name, source] of green) {
     it(`leaves ${name} alone`, () => {
