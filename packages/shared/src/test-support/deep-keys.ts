@@ -6,6 +6,8 @@
  * nothing in the app imports it.
  */
 
+import { z } from 'zod';
+
 import { uuidSchema } from '../id';
 
 type Json = Record<string, unknown>;
@@ -110,6 +112,16 @@ export const schemaNodesWith = (schema: unknown, keyword: string) =>
 export const isFreeText = (node: Json) =>
   node.type === 'string' &&
   !('format' in node || 'pattern' in node || 'enum' in node || 'const' in node);
+
+/** A node that is an id: a `uuid` string (`lowerCaseUuidSchema`, `uuidSchema`). */
+export const isUuidNode = (node: Json) => node.type === 'string' && node.format === 'uuid';
+
+/**
+ * Whether a schema ACCEPTS, at any depth, a node for which `test` holds (its input side). The
+ * control-character table's discovery (`isFreeText`) and the id-case exemption (`isUuidNode`) read it.
+ */
+export const inputHas = (schema: z.ZodType, test: (node: Json) => boolean) =>
+  schemaNodesWhere(z.toJSONSchema(schema, { io: 'input' }), test).length > 0;
 
 /** Whether `value` is a uuid, in either case: the app's one validator (`../id.ts`), never a second. */
 export const isUuid = (value: string) => uuidSchema.safeParse(value).success;

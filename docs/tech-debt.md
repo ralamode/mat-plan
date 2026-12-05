@@ -15,6 +15,24 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### The heavy-run lock's crashed-stealer recovery has one untested gap (added 2026-12-04, the race-test fix)
+
+- **What & why it's debt:** `pid-lock.mjs` clears a stale lock only under a steal guard. A guard
+  left by a stealer that crashed is moved aside and checked, and is put back if someone retook it
+  in between. Its own comment names the residual: a fourth taker that links a guard inside that
+  put-back gap. It needs a stealer to crash mid-steal and four takers within microseconds, and the
+  guard holder re-checks that the guard is still its own before it clears anything.
+  `heavy-slot.test.sh` covers a crashed stealer's guard and three live takers racing, but not that
+  gap. One assumption is untested too: a holder is alive only while `ps -o lstart=` reads the
+  start time it recorded, so a misread (a wall-clock step on Linux, say) would make a live holder
+  look dead. The flaky "three takers racing" failure was most likely the test's fixed hold time, not this
+  (lessons.md → CI).
+- **Impact:** at worst two heavy runs share the machine once. The lock is best-effort and not a
+  security boundary (`pid-lock.mjs` header).
+- **Proposed fix:** none planned. Close it only if a double hold is ever observed with every taker
+  alive throughout. Taking the guard with `flock` instead of link-and-rename would remove the gap,
+  but `flock` has no portable form in Node.
+
 ### The DB proofs run PostgreSQL 18.7, and production's major is not recorded (added 2026-12-04, the PGlite pin)
 
 - **What & why it's debt:** `db:verify`, the mutation proof and the case-table runner all run on

@@ -6,6 +6,7 @@ import { QUANTITY_SLOT } from '../quantity-slots';
 import { EXAMPLE } from '../test-support/contract-schemas';
 import { PROGRAM_REFUSAL, TRANSPORT_REFUSALS, type TransportRefusal } from './actions';
 import { dayExtraSchema, ROW_REFUSALS, rowResultSchema, rowUntickSchema } from './day-shapes';
+import { STARTER_SLUG } from './program-shapes';
 import {
   addExtraSchema,
   copyStarterResultSchema,
@@ -147,9 +148,10 @@ describe('what an extra write answers', () => {
 describe('copyStarter', () => {
   it('takes a clientId and nothing else: G1 has one starter', () => {
     expect(Object.keys(copyStarterSchema.shape)).toEqual(['clientId']);
-    expect(copyStarterSchema.parse({ clientId: A_CLIENT_ID, starterSlug: 'daily-five' })).toEqual({
-      clientId: A_CLIENT_ID,
-    });
+    // Even a real slug is dropped: no input reads one at G1.
+    expect(
+      copyStarterSchema.parse({ clientId: A_CLIENT_ID, starterSlug: STARTER_SLUG.daily_five }),
+    ).toStrictEqual({ clientId: A_CLIENT_ID });
   });
 
   it('answers the copy, and whether the household already had it (P12)', () => {

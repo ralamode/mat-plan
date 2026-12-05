@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BODYWEIGHT_BOUNDS,
   BODYWEIGHT_CONTEXTS,
+  BODYWEIGHT_SOFT_CHANGE,
   BODYWEIGHT_UNITS,
   DEFAULT_BODYWEIGHT_CONTEXT,
   DEFAULT_BODYWEIGHT_UNIT,
@@ -32,6 +33,10 @@ const valueErrors = (value: string, unit: string) => {
 describe('logBodyweightSchema — the plausibility bound (V1-24 PR 1a)', () => {
   it('pins the bound itself (the plan: 20–500 lb, 10–230 kg)', () => {
     expect(BODYWEIGHT_BOUNDS).toEqual({ lb: { min: 20, max: 500 }, kg: { min: 10, max: 230 } });
+  });
+
+  it('pins the soft note’s threshold beside it (Beta 1 spec K8: 8%)', () => {
+    expect(BODYWEIGHT_SOFT_CHANGE).toBe(0.08);
   });
 
   // Every unit, both edges, both sides of each edge — generated from the SAME constant the schema

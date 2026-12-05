@@ -13,7 +13,7 @@
 
 import { seedPublicId } from './catalog-seed';
 
-/** The root household (named `HOUSEHOLD_DEFAULT_NAME`, in `enums.ts`). */
+/** The root household (named `HOUSEHOLD_DEFAULT_NAME`, in `values.ts`). */
 export const SEED_HOUSEHOLD_PUBLIC_ID = seedPublicId('010');
 
 // The the kid profiles under the root household (V1-3). SEED_PROFILE_PUBLIC_ID keeps the v0 id.

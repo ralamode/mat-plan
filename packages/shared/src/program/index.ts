@@ -30,4 +30,6 @@ export type {
   ExtraResult,
   RemoveExtra,
   RestoreExtra,
+  SetupHousehold,
+  SetupResult,
 } from './writes';

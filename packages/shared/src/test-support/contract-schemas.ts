@@ -38,6 +38,7 @@ import {
   saveWorkoutSchema,
   setNumberSchema,
   slotLabelSchema,
+  STARTER_SLUG,
   supersetGroupSchema,
   supersetSchema,
   takeOffSchema,
@@ -65,9 +66,14 @@ import {
   copyStarterResultSchema,
   copyStarterSchema,
   extraResultSchema,
+  householdNameSchema,
   removeExtraSchema,
   restoreExtraSchema,
+  setupHouseholdSchema,
+  setupResultSchema,
+  starterSlugSchema,
 } from '../program/writes';
+import { HOUSEHOLD_DEFAULT_NAME } from '../enums';
 import { TRACKING_TYPE } from '../movements';
 import { QUANTITY_SLOT } from '../quantity-slots';
 
@@ -286,6 +292,12 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     class: 'input',
     example: { ...AN_UNTICK, clientId: A_CLIENT_ID },
   },
+  {
+    name: 'setupHouseholdSchema',
+    schema: setupHouseholdSchema,
+    class: 'input',
+    example: { clientId: A_CLIENT_ID, name: HOUSEHOLD_DEFAULT_NAME },
+  },
 
   // Results
   {
@@ -306,11 +318,29 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     class: 'result',
     example: { ok: true, programPublicId: A_PROGRAM, existed: false },
   },
+  {
+    name: 'setupResultSchema',
+    schema: setupResultSchema,
+    class: 'result',
+    example: { ok: true, existed: false },
+  },
 
   // Pieces
   { name: 'lowerCaseUuidSchema', schema: lowerCaseUuidSchema, class: 'piece', example: A_PROGRAM },
   { name: 'programNameSchema', schema: programNameSchema, class: 'piece', example: 'Spring' },
   { name: 'workoutNameSchema', schema: workoutNameSchema, class: 'piece', example: 'Heavy A' },
+  {
+    name: 'householdNameSchema',
+    schema: householdNameSchema,
+    class: 'piece',
+    example: HOUSEHOLD_DEFAULT_NAME,
+  },
+  {
+    name: 'starterSlugSchema',
+    schema: starterSlugSchema,
+    class: 'piece',
+    example: STARTER_SLUG.daily_five,
+  },
   { name: 'supersetGroupSchema', schema: supersetGroupSchema, class: 'piece', example: 'a' },
   { name: 'slotLabelSchema', schema: slotLabelSchema, class: 'piece', example: 'Morning' },
   { name: 'targetRepsSchema', schema: targetRepsSchema, class: 'piece', example: '8' },
