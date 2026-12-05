@@ -27,7 +27,8 @@ Chunk 0 stores nothing and shows nothing. It has no migration, no writer and no 
   most of the files), listed under Product & Spec in [roadmap.md](../roadmap.md)'s "In flight".
   Nothing moves on the roadmap with this plan PR; the row moves in PR 11.
 - **Milestone:** [Beta 1](../milestones/beta-1.md), gate 1, release G1a.
-- **This plan is:** chunk 0 of the spec's chunk order, as eleven PRs (twelve if PR 8 splits).
+- **This plan is:** chunk 0 of the spec's chunk order, as eleven PRs (twelve if PR 8 splits); thirteen
+  since 2026-12-04 (§ The PRs).
 - **Next:** chunk 1 (migrations (a)–(e)), chunk 2 (the thin slice) and chunk 2w (the writers), all
   the contract owner's. The lanes start at Gate A, which is chunk 0 merged (spec § Lanes: two gates).
 - **Gated by:** #859 merging (this plan is stacked on it). #859's external review is answered: the
@@ -123,8 +124,8 @@ is under 400 (AGENTS.md). A PR that is expected to reach it is flagged, with whe
 | 11  | **0e-i + 0f** | The guide moves, the docs fixes, the roadmap row, and the freeze (docs only)                                                           | 0      | all                     |                                                                                                                                         |
 
 **Eleven PRs, twelve if PR 8 splits: the maintainer's answer (2026-11-30), and the spec's figure
-now.** _Since 2026-12-04, thirteen: PR 6 was cut in two (§ Refresh · PR 6) and PR 8's cut is taken
-(§ Refresh · PR 8)._ If PR 7 takes its cut as well, that is one more. With chunk 0 at 11, **G1a is about 44 to 57
+now.** _Since 2026-12-04, thirteen on this table: PR 6 was cut in two (§ Refresh · PR 6) and PR 8's
+cut is taken (§ Refresh · PR 8). With #912 (PR 12 added, PR 7 cut in two), fifteen._ If PR 7 takes its cut as well, that is one more. With chunk 0 at 11, **G1a is about 44 to 57
 PRs,** as the spec's § Chunks, in order has it. The status pointer reports this as _planned_ and
 whatever the dry run adds as _discovered_.
 
@@ -2387,6 +2388,7 @@ or #913's branch before its verdict. Rows merge findings that two lenses made.
 | N35 | P2: "the seven members, optional" against P61; § Who calls what has no pointer                                            | **accepted** | Row 6; a pointer at § Who calls what                                                                                                               |
 | N36 | P2: P58's pin would block a Server Action calling the horizon check                                                       | **accepted** | P54 names the callers: 2w's writer in `packages/db`, which the pin allows, and a fake                                                              |
 | N37 | P2: the PR count and the chart's statuses are stale; row 8 names a PR the table lacks; F75's cite                         | **accepted** | § The PRs' count (thirteen since 2026-12-04); the chart's title, PR 3 and PR 6 done; row 8 names PR 12 (#912); F75 cites where the fakes are built |
+| N38 | Re-review at `db54dc42`, P2: "thirteen" leaves out #912's PR 12 and PR 7's cut, and line 30 still says eleven             | **accepted** | The count says thirteen on this table, fifteen with #912; line 30 points at it                                                                     |
 
 ### ID-1's six keep-open items
 
