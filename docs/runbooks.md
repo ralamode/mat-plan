@@ -1969,7 +1969,7 @@ false: **stop**, and decide with the maintainer (repointing would change how tha
 are logged, sets or a check). None: the `INSERT` makes the clone. Then:
 
 ```sql
-SELECT pg_backend_pid() AS write_pid \gset
+SELECT pg_backend_pid() AS write_pid;
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
@@ -1993,8 +1993,8 @@ the transaction: `ROLLBACK` and start the block again. Then the same block **wit
 read each count again, and type `COMMIT;` only if every one matches; otherwise `ROLLBACK;`, run the
 (d) query again (the app can change a row in between), and start over. After the last pair, the (d)
 query in the read session must read zero. **No reply to `COMMIT;`** (the connection dropped): the
-outcome is unknown, and the pair's `\set` values went with the session (note the `write_pid` the
-block printed before it is lost). In the read session, first wait until the dropped session has
+outcome is unknown, and the pair's `\set` values went with the session (the block's first line
+printed its `write_pid`: note it each time). In the read session, first wait until the dropped session has
 ended, so its `COMMIT` is decided: `SELECT count(*) FROM pg_stat_activity WHERE pid = <write_pid>`
 must read `0` (repeat it until it does). Then `\set` the pair's `old`, `located_entry_ids` and
 `located_prescription_ids` again, and `clone`: for a reused movement, its id; for a clone,
