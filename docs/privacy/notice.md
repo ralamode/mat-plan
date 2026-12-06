@@ -1,6 +1,6 @@
 # Privacy notice — mat-plan
 
-**Last updated: 2026-12-05. This is a beta.**
+**Last updated: 2026-12-06. This is a beta.**
 
 mat-plan is a training log for young athletes. It records what a child did in a session — the
 movements, the sets and reps, the weight lifted, and their bodyweight when they weigh in. That is
@@ -384,7 +384,7 @@ Because this cannot be undone, both of the steps below stay in place:
   from the same period also keeps a few record identifiers, and the times some weigh-ins were saved. That is being worked on, and it is a permanent
   limitation of having built this in the open.
 
-## What changed on 5 December 2026
+## What changed on 6 December 2026
 
 - **Deleting your household says which sign-in accounts are kept.** Until now this notice said every
   sign-in account is deleted with the household. Two are kept: one that has joined another household,
