@@ -69,6 +69,9 @@ describe('ExportControl', () => {
         ariaLabel={exportCsvLabelFor('A')}
       />,
     );
-    expect(container.querySelector('a')?.getAttribute('aria-label')).toBe(exportCsvLabelFor('A'));
+    const link = container.querySelector('a');
+    expect(link?.getAttribute('aria-label')).toBe(exportCsvLabelFor('A'));
+    // SC 2.5.3, checked against what renders, not against the helper that built the name.
+    expect(link?.getAttribute('aria-label')).toContain(link?.textContent?.trim());
   });
 });

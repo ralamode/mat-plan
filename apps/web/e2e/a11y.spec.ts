@@ -31,6 +31,7 @@ import {
   SEED_PROFILE_ROUTE,
   loggedWeight,
   changePrefix,
+  AMEND_WEIGHT_FIELD,
 } from './steps';
 import {
   DESKTOP_VIEWPORT,
@@ -276,11 +277,11 @@ test('the weigh-in is accessible as an empty form AND as a receipt, at 360px (V1
   // passes all three (the tap-target check measures height only), hence the same-line measurement
   // below. The width argument: `single-value-amend.tsx`.
   await section.getByRole('button', { name: changePrefix(BODYWEIGHT_COPY.changeSubject) }).click();
-  await expect(section.getByLabel(/^Weight \(/)).toBeVisible();
+  await expect(section.getByLabel(AMEND_WEIGHT_FIELD)).toBeVisible();
   await expectNoAxeViolations(page, 'weigh-in (editing)');
   // Emptied, the ✓ is named Clear (same look; the hint says a blank clears; the row drops its tint
   // while editing).
-  const editorField = section.getByLabel(/^Weight \(/);
+  const editorField = section.getByLabel(AMEND_WEIGHT_FIELD);
   await editorField.fill('');
   const clear = section.getByRole('button', { name: BODYWEIGHT_COPY.clearLabel, exact: true });
   await expect(clear).toBeVisible();

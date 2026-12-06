@@ -59,6 +59,7 @@ import {
   PRACTICE_MINUTES,
   SEED_PROFILE_ROUTE,
   dayLineText,
+  AMEND_WEIGHT_FIELD,
 } from '../e2e/steps';
 import { captureScreenshot, routeSlug } from './capture';
 import { DAY_COPY, PROGRAM_COPY } from '../components/day/day-copy';
@@ -844,7 +845,7 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
   'bodyweight-clear-armed': async (page) => {
     await openBodyweight(page);
     await page.getByRole('button', { name: changePrefix(BODYWEIGHT_COPY.changeSubject) }).click();
-    await page.getByLabel(/^Weight \(/).fill('');
+    await page.getByLabel(AMEND_WEIGHT_FIELD).fill('');
     await page.getByRole('button', { name: BODYWEIGHT_COPY.clearLabel }).waitFor();
     // Shoot it settled, not mid-transition (`transition-all`).
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
@@ -855,7 +856,7 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     const change = page.getByRole('button', { name: changePrefix(BODYWEIGHT_COPY.changeSubject) });
     if ((await change.count()) > 0) {
       await change.click();
-      await page.getByLabel(/^Weight \(/).fill('');
+      await page.getByLabel(AMEND_WEIGHT_FIELD).fill('');
       await page.getByRole('button', { name: BODYWEIGHT_COPY.clearLabel }).click();
     }
     await page.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true }).waitFor();
@@ -866,7 +867,7 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await section
       .getByRole('button', { name: changePrefix(BODYWEIGHT_COPY.changeSubject) })
       .click();
-    await section.getByLabel(/^Weight \(/).fill('845');
+    await section.getByLabel(AMEND_WEIGHT_FIELD).fill('845');
     await section.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel, exact: true }).click();
     await section.getByRole('alert').waitFor();
   },

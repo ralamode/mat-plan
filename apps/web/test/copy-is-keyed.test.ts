@@ -20,7 +20,9 @@ import { appSources, WEB_DIR } from './source-scan';
  *   `placeholder`, `label`, a `…Label` prop, `hint`, `legend`, `children`), any literal with a letter;
  * - in any other attribute but {@link isNotCopyAttribute}'s (classes, styles, ids and id lists, link
  *   and form plumbing, `data-*`, SVG geometry), a **prose-shaped** literal: a space inside a static
- *   part, a leading capital, or a closing `.`, `…`, `!` or `?`. So an id or a key-shaped value passes.
+ *   part, a leading capital, or a closing `.`, `…`, `!` or `?`. So an id or a key-shaped value passes;
+ * - either of the last two in a property of an object literal spread as attributes
+ *   (`{...{ title: 'Save' }}`), by the property's name.
  *
  * It walks through `?:` (the branches), `&&`, `||`, `??`, `+`, parentheses, `as`, `satisfies`, `!`,
  * an array's elements and a template's `${…}`, and reads a template's static parts as its text. It
@@ -76,11 +78,11 @@ const isCopyAttribute = (name: string) =>
   ) || /Label$/.test(name);
 
 /**
- * Attributes whose value is never copy: classes and styles, ids and lists of ids, link and form
- * plumbing, `data-*`, image sources and SVG geometry.
+ * Attributes whose value is never copy: classes and styles, ids and lists of ids, `role` (a list of
+ * role tokens), link and form plumbing, `data-*`, image sources and SVG geometry.
  */
 const isNotCopyAttribute = (name: string) =>
-  /^(className|style|sizes|srcSet|d|viewBox|points|transform|id|key|name|form|htmlFor|rel|target|method|accept|media|aria-describedby|aria-labelledby|aria-controls|aria-owns|aria-errormessage|autoComplete|pattern|headers)$/.test(
+  /^(className|style|sizes|srcSet|d|viewBox|points|transform|id|key|name|role|form|htmlFor|rel|target|method|accept|media|aria-describedby|aria-labelledby|aria-controls|aria-owns|aria-errormessage|autoComplete|pattern|headers)$/.test(
     name,
   ) ||
   /ClassName$/.test(name) ||
@@ -96,12 +98,54 @@ export type CopyFinding = {
 
 const LETTER = /\p{L}/u;
 
-/** Entities decode to what they show; a named one counts as a glyph (`&middot;`, `&nbsp;`). */
+/**
+ * Named entities that show a glyph, never a letter: spacing, dashes, dots, quotes, arrows and signs.
+ * Any other named entity counts as a letter (`&agrave;` is "à"), so an unlisted one errs toward red.
+ */
+const GLYPH_ENTITIES = new Set([
+  'nbsp',
+  'ensp',
+  'emsp',
+  'thinsp',
+  'zwj',
+  'zwnj',
+  'middot',
+  'bull',
+  'hellip',
+  'mdash',
+  'ndash',
+  'minus',
+  'times',
+  'divide',
+  'plusmn',
+  'deg',
+  'amp',
+  'lt',
+  'gt',
+  'quot',
+  'apos',
+  'lsquo',
+  'rsquo',
+  'ldquo',
+  'rdquo',
+  'laquo',
+  'raquo',
+  'rarr',
+  'larr',
+  'uarr',
+  'darr',
+  'harr',
+  'copy',
+  'reg',
+  'trade',
+]);
+
+/** Entities decode to what they show: a number to its character, a named one by {@link GLYPH_ENTITIES}. */
 function decodeEntities(text: string): string {
   return text
     .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
     .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(Number(dec)))
-    .replace(/&[a-z][a-z0-9]*;/gi, ' ');
+    .replace(/&([a-z][a-z0-9]*);/gi, (_, name: string) => (GLYPH_ENTITIES.has(name) ? ' ' : 'x'));
 }
 
 /** A literal's static parts, or null for anything that is not a string or template literal. */
@@ -173,10 +217,18 @@ export function unkeyedCopy(source: string, fileName = 'scan.tsx'): CopyFinding[
   const add = (kind: CopyFinding['kind'], text: string, node: ts.Node) =>
     found.push({ kind, text, line: lineOf(file, node) });
 
+  const attribute = (name: string, expression: ts.Expression) => {
+    if (isNotCopyAttribute(name)) return;
+    const isCopy = isCopyAttribute(name) ? hasLetter : isProseShaped;
+    for (const literal of renderedLiterals(expression)) {
+      const parts = staticParts(literal)!;
+      if (isCopy(parts)) add('attribute', shown(parts), literal);
+    }
+  };
+
   const visit = (node: ts.Node): void => {
     if (ts.isJsxText(node)) {
-      const text = decodeEntities(node.text).trim();
-      if (LETTER.test(text)) add('text', text, node);
+      if (LETTER.test(decodeEntities(node.text))) add('text', node.text.trim(), node);
     } else if (
       ts.isJsxExpression(node) &&
       node.expression &&
@@ -187,14 +239,17 @@ export function unkeyedCopy(source: string, fileName = 'scan.tsx'): CopyFinding[
         if (hasLetter(parts)) add('child', shown(parts), literal);
       }
     } else if (ts.isJsxAttribute(node) && node.initializer) {
-      const name = node.name.getText(file);
       const value = node.initializer;
       const expression = ts.isJsxExpression(value) ? value.expression : value;
-      if (!isNotCopyAttribute(name) && expression && ts.isExpression(expression)) {
-        const isCopy = isCopyAttribute(name) ? hasLetter : isProseShaped;
-        for (const literal of renderedLiterals(expression)) {
-          const parts = staticParts(literal)!;
-          if (isCopy(parts)) add('attribute', shown(parts), literal);
+      if (expression && ts.isExpression(expression)) attribute(node.name.getText(file), expression);
+    } else if (ts.isJsxSpreadAttribute(node) && ts.isObjectLiteralExpression(node.expression)) {
+      // `{...{ placeholder: 'Name' }}` is the attribute written another way.
+      for (const property of node.expression.properties) {
+        if (
+          ts.isPropertyAssignment(property) &&
+          (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))
+        ) {
+          attribute(property.name.text, property.initializer);
         }
       }
     }
@@ -287,6 +342,19 @@ describe('the scanner goes red once, for the right reason (G2)', () => {
     ['one word in a children prop', '<Field children="none" />', 'attribute', 'none'],
     ['through satisfies', "<p>{'Save' satisfies string}</p>", 'child', 'Save'],
     ['through !', "<p>{('Save' as string | undefined)!}</p>", 'child', 'Save'],
+    [
+      'a copy attribute in a literal spread',
+      "<input {...{ placeholder: 'name' }} />",
+      'attribute',
+      'name',
+    ],
+    [
+      'a prose prop in a literal spread',
+      "<Field {...{ info: 'Pick a day' }} />",
+      'attribute',
+      'Pick a day',
+    ],
+    ['a letter written as a named entity', '<span>&agrave;</span>', 'text', '&agrave;'],
   ];
   for (const [name, source, kind, text] of red) {
     it(`flags ${name}`, () => {
@@ -330,6 +398,10 @@ describe('the scanner goes red once, for the right reason (G2)', () => {
     ['an empty alt (decorative)', '<img alt="" />'],
     ['field plumbing', '<input autoComplete="username webauthn" pattern="\\d+ \\d+" />'],
     ['a cell’s headers', '<td headers="a b" />'],
+    ['a role fallback list', '<button role="switch checkbox" />'],
+    ['a spread of props', '<input {...props} />'],
+    ['plumbing in a literal spread', "<input {...{ className: 'px-2 py-1', id: 'a b' }} />"],
+    ['glyph entities', '<p>&nbsp;&mdash;&hellip;&rarr;</p>'],
   ];
   for (const [name, source] of green) {
     it(`leaves ${name} alone`, () => {
