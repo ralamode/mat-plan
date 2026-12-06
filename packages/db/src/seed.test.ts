@@ -1,8 +1,12 @@
+import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
 
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { CATALOG_MOVEMENTS } from '@mat-plan/shared/catalog/data';
 import { CATALOG_FIXTURE } from '@mat-plan/shared/catalog/fixture';
+import { type ClientBase, Pool } from 'pg';
+
+import { createDbPool } from './client';
 
 import {
   assertFixturesTargetAllowed,
@@ -101,6 +105,64 @@ describe('resolveSeedOptions: what db:seed decides before it connects', () => {
 });
 
 /**
+ * The seed's session timeouts ride `createDbPool`'s `onConnect`, which works only because pg-pool
+ * awaits it before a new connection's first query (3.13+; an older pg-pool ignores the option, and
+ * the timeouts would silently stop applying). These two prove it on the installed pg-pool, the
+ * `Pool` `client.ts` builds, with a stub client and no database: the order, and that a failing hook
+ * rejects the caller's connect instead of hanging. The seed's own shape is pinned by the passthrough
+ * test below and the source pin further down.
+ */
+describe('the installed pg-pool awaits onConnect before a connection is used', () => {
+  class StubClient extends EventEmitter {
+    static log: string[] = [];
+    connect(callback: (err?: Error) => void) {
+      setImmediate(() => callback());
+    }
+    query(text: string) {
+      StubClient.log.push(`start ${text}`);
+      return new Promise((resolve) =>
+        setTimeout(() => {
+          StubClient.log.push(`end ${text}`);
+          resolve({ rows: [] });
+        }, 20),
+      );
+    }
+    end(callback?: () => void) {
+      callback?.();
+    }
+  }
+  const stubPool = (onConnect: (client: ClientBase) => Promise<unknown>) =>
+    new Pool({ Client: StubClient as never, onConnect });
+
+  it('runs the hook to completion before the first query', async () => {
+    StubClient.log = [];
+    const pool = stubPool((client) => client.query('SET'));
+    const client = await pool.connect();
+    await client.query('SELECT');
+    client.release();
+    expect(StubClient.log).toEqual(['start SET', 'end SET', 'start SELECT', 'end SELECT']);
+  });
+
+  it('a hook that fails rejects the connect with its error, no query runs', async () => {
+    StubClient.log = [];
+    const pool = stubPool(async () => {
+      throw new Error('SET refused');
+    });
+    await expect(pool.connect()).rejects.toThrow('SET refused');
+    expect(StubClient.log).toEqual([]);
+  });
+});
+
+describe('createDbPool passes onConnect to the pool', () => {
+  it('sets it when given, and leaves it unset otherwise', () => {
+    const onConnect = async () => undefined;
+    const pool = createDbPool('postgres://u:p@localhost:5432/db', { onConnect });
+    expect(pool.options.onConnect).toBe(onConnect);
+    expect(createDbPool('postgres://u:p@localhost:5432/db').options.onConnect).toBeUndefined();
+  });
+});
+
+/**
  * The CALL SITE, pinned by source (as `seed-fixtures-is-contained.test.ts` pins the harness): the
  * unit tests above prove `resolveSeedOptions`, and this proves `db:seed` decides through it and
  * nothing else. Without it, `seed(createDb(pool), { fixtures: true })` in the script would pass
@@ -111,11 +173,12 @@ describe('scripts/seed.ts decides through resolveSeedOptions', () => {
 
   it('resolves its options from the environment and the URL it connects with', () => {
     expect(script).toContain('const options = resolveSeedOptions(process.env, url);');
-    expect(script).toContain('createDbPool(url)');
-    // OPS-2 PR 1: every connection the seed opens bounds its waits.
+    expect(script).toContain('createDbPool(url, {');
+    // OPS-2 PR 1: every connection the seed opens bounds its waits, through the awaited hook.
     expect(script).toContain(
-      `client.query("SET lock_timeout = '5s'; SET statement_timeout = '60s'")`,
+      `onConnect: (client) => client.query("SET lock_timeout = '5s'; SET statement_timeout = '60s'")`,
     );
+    expect(script).not.toContain("pool.on('connect'");
   });
 
   it('passes exactly those options to seed(), and calls seed() once', () => {
