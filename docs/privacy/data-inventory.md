@@ -7,6 +7,10 @@ walking `packages/db/src/schema.ts` and the third-party call sites — **not fro
 only way a notice about minors' health data is worth anything.
 
 > **Derived at `38f62de`, 2026-10-07** (PRIV-1, [plan](../plans/priv-1-privacy-review.md)).
+> 🔴 **§5 / §8 re-read 2026-12-04 for `PRIV-3` 2b-i** ([plan](../plans/priv-3-guarded-deletion.md) →
+> "Refresh · PR 2b"): the standing `erase-household` entry is built, not used in production. Nothing
+> new is stored, received or kept; its `PERSONAL` output goes to the existing deletion ledger. The
+> ledger's fields, and a removed member's account outliving the erasure, are 2b-ii's edits.
 > 🔴 **§7 re-read 2026-12-04 for Sentry's build telemetry** (#909): `withSentryConfig` now sets
 > `telemetry: false`, so the bundler plugin no longer reports each production build's configuration
 > to sentry.io. Sentry receives less; that report never carried personal data. No new processor,

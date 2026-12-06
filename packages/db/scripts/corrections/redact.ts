@@ -43,15 +43,20 @@ function fieldOn(source: unknown, key: keyof typeof FIELD_SHAPE): string {
   return typeof value === 'string' && FIELD_SHAPE[key](value) ? value : 'unknown';
 }
 
+/** What a failure that is not a refusal says about the transaction (see `redactedFailure`). */
+export const FAILED_AT = '(nothing committed, unless it failed at COMMIT: re-run the dry run)';
+
 /**
  * What a correction rethrows from its one `catch`.
  *
  * - A `CorrectionRefusal` is returned unchanged: its message is already safe, and it is the operator's
  *   answer.
  * - Anything else becomes a NEW error, with no `cause`, whose message is
- *   `<name> failed (nothing committed): <code> <constraint>`. "Nothing committed" rather than
- *   "rolled back": a connection that never opened has nothing to roll back, and both are true of the
- *   one transaction a correction runs in. Both are read from `err.cause` (drizzle
+ *   `<name> failed (nothing committed, unless it failed at COMMIT: re-run the dry run): <code>
+ *   <constraint>`. "Nothing committed" rather than "rolled back": a connection that never opened has
+ *   nothing to roll back, and both are true of the one transaction a correction runs in, except when
+ *   the failure is at `COMMIT` itself (a dropped connection), whose outcome is unknown until a dry run
+ *   shows it (`PRIV-3` 2b, R2b-3: the runbook's step 4b reconciles it). Both are read from `err.cause` (drizzle
  *   wraps the driver's error and has no `code` of its own), or from `err` when nothing wraps it.
  *   Neither holds a bound parameter, and the constraint is what tells a lost race
  *   (`uq_household_members_clerk_user`) from anything else. ⚠️ **Nothing else is read**: not the
@@ -64,6 +69,6 @@ export function redactedFailure(name: string, err: unknown): Error {
   if (err instanceof CorrectionRefusal) return err;
   const source = (err as { cause?: unknown } | null | undefined)?.cause ?? err;
   return new Error(
-    `${name} failed (nothing committed): ${fieldOn(source, 'code')} ${fieldOn(source, 'constraint')}`,
+    `${name} failed ${FAILED_AT}: ${fieldOn(source, 'code')} ${fieldOn(source, 'constraint')}`,
   );
 }

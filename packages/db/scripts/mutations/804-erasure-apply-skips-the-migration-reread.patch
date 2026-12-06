@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index 7e82e293..29f92212 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1412,7 +1412,7 @@ async function runHouseholdErasure(
+       if (lost) throw new CorrectionRefusal(lost);
+       // Read again once the deletes hold their locks: a migration that committed between the first
+       // read and the core's walk is the one the check exists for (db-safety, #911).
+-      if (migrationIssue(await appliedMigrations(tx), ledger)) {
++      if (migrationIssue(await appliedMigrations(tx), ledger) && false) {
+         throw new CorrectionRefusal(
+           'a migration was applied during the erasure: rolled back, nothing erased; re-run the dry run',
+         );

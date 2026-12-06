@@ -422,6 +422,50 @@ About 300 lines of code and tests, and one runbook line.
 | `docs/runbooks.md`, `docs/features/erasure.md`                                             | EDIT       | One line each: the entry exists, the hand procedure stands until 2b-ii; the guide's map and its "🚧 Nothing calls the core yet" line                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `docs/plan.md`, `docs/milestones/beta-1.md`                                                | EDIT       | The `PRIV-3` row's "needs a `--household` flag" paragraph re-worded, as Q1 promised                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
+**As built, 2b-i (2026-12-04).** Where the code differs from the table above, or the table
+miscounted:
+
+- **The runbook got three edits, not one line:** the pointer at the top of "Delete a household and
+  everyone in it" (which also says not to run the entry in production before 2b-ii), and the
+  one-shot section's "If `--apply` refuses or fails, nothing was erased" and its quoted failure text,
+  which R2b-3's wording change made false. The guide's intro line and its `erasure-gates.ts` map row
+  both changed. So "One line each" undercounts.
+- **The failure text** is `<name> failed (nothing committed, unless it failed at COMMIT: re-run the
+dry run): <code> <constraint>`, one constant (`FAILED_AT`, `redact.ts`).
+- **`erasureRefusal(err, { name, subject })`** takes the entry's name too, for `redactedFailure`.
+- **The seed refusal runs in both modes**, after the household is resolved, so a dry run on the
+  seeded household refuses rather than printing a total nobody may apply.
+- **The catalog compare holds id sets, not counts**, so a lost row and a concurrent seed's added row
+  cannot cancel out.
+- **The `PERSONAL` block** prints a count line with no heading when the household has no account,
+  and against the preview. The dry run's migration note prints only on a mismatch.
+- **Mutation `756`** drops the apply's account lines (the whole `PERSONAL` block), and **`757`**
+  blanks the live profiles' ids; each reddens the assertion its row names.
+- **From #911's review (privacy and correctness on Fable, DB safety on Fable):**
+  - The entry prints R2b-8's one pointer line in both modes (`HOUSEHOLD_RUNBOOK_POINTER`), unit-tested against `runbooks.md`.
+  - The migration check is read again after the core, once the deletes hold their locks. A migration that committed in between refuses.
+  - The remedy text branches three ways: database ahead, checkout ahead, or the same last migration with a different count.
+  - A dry run whose core fails on a table the database does not have yet (a checkout ahead of it) reports the migration note, not a bare SQLSTATE.
+  - Proofs added:
+    - the dry run's transaction config, through R0's proxy;
+    - the skeleton's timeouts before its first read, pinned from the source;
+    - a database error through the entry's `catch`, which prints no id;
+    - the seed refusal under `--apply`;
+    - the catalog compare on both join tables;
+    - the preview's and the NOT FOUND lines in the leak check.
+  - Mutations `800`–`803` were granted by the board on 2026-12-04, and back the four new proofs.
+  - **From the re-review:**
+    - the dry-run config is pinned as a literal on the assertion side;
+    - the migration re-read has its own proof (a trigger adds a ledger row as the household row goes), backed by mutation `804`, taken from the erasure lane's block, which leaves 2b-ii `805`–`807`;
+    - the dry run's migration note carries the redacted SQLSTATE, with a proof: a renamed graph table on a database behind the checkout.
+  - `542` and `544` were regenerated with `336`–`339` and `540`.
+- **Pushed back, or carried to 2b-ii:**
+  - **"Nothing committed" vs "failed at `COMMIT`" told apart in code** (db-safety P2). R2b-3 chose the hedged text, and 2b-ii's step 4b reconciles an unknown outcome either way.
+  - **The dry run inside the merge freeze** (it holds `ACCESS SHARE` for the transaction). A runbook line, so 2b-ii.
+  - **The restore point on an unacknowledged `COMMIT`**, and a hang after `mode: APPLY`. Both are 2b-ii's step 4b.
+  - **When a membership was hidden.** The mark says "as of this run". Whether one hidden after the request is part of it is 2b-ii's step 6.
+  - **A hidden membership in another household keeps a deleted account's id** (from #654). This goes to 2b-ii's inventory edit.
+
 ### PR 2b-ii's files
 
 About 120 lines of code and tests, plus the runbook rewrite.
@@ -1134,7 +1178,12 @@ Lane E's #505 goes first on `runbooks.md`. **Still open, lane A's:** the `verify
 asks for (D2: `ERASE_ATHLETE` derived in place, the fixture pin, three exports). If lane A declines the
 derivation while its own PRs are open, the interim is two lists tied by a deep-equal in `verifyErasure`,
 with its own mutation and a tech-debt entry to collapse them. **Open until PR 3, with lane A:** whether
-step 5's sibling proof calls the core (2R5); it stays in `verify/schema.ts` either way.
+step 5's sibling proof calls the core (2R5); it stays in `verify/schema.ts` either way. 13. **A removed member's sign-in account is never deleted by a household's erasure** _(2026-12-04)_.
+The question was whether an account marked `here: hidden` (someone removed from the household
+before it is erased) is ever deleted by this procedure (R2b-6). It is not: it belongs to someone
+who is not part of the family's request, the ledger records it as "kept: not part of the
+request", and only that person's own request deletes it. This settles round 3's X5, which the log
+left open to the maintainer.
 
 ## Review-response log (adversarial panel)
 

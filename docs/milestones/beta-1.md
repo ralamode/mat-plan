@@ -579,9 +579,9 @@ criterion below. 27 to 34 PRs; its spec has the order.
    retroactively makes B0's rollback claim true. Highest leverage item on the list.
 2. **`V1-24` 3b has no plan and sits in the middle of the `V1-9b` chain** (B1-3 waits on it). It is
    the one unplanned thing inside the gate.
-3. **`PRIV-3` needs a runner change with its own plan** — `Correction.run` takes no target, so it
-   needs `--household <public_id>`; and no household id may be committed, because that plus the public
-   Applied table would publish a register of who asked to be erased.
+3. **`PRIV-3`'s target comes from the environment, not a flag** (Q1, 2026-11-17; built in 2b-i) —
+   no runner change; and no household id may be committed, because that plus the public Applied
+   table would publish a register of who asked to be erased.
 
 ### Velocity, measured — and why not to trust it too far
 

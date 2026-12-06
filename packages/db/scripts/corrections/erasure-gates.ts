@@ -3,17 +3,46 @@ import {
   hasHostOverride,
   isLocalDbHost,
   namesPreviewDatabase,
+  SEED_PUBLIC_IDS,
+  uuidSchema,
 } from '@mat-plan/shared';
 
+import {
+  ErasureCountMismatch,
+  ErasureForeignRow,
+  ErasurePreflightRefused,
+  ErasureTargetNotFound,
+  type ErasureReport,
+} from '../../src/erasure/erase';
+import { CorrectionRefusal, redactedFailure } from './redact';
+import { note, type CorrectionLine } from './summary';
+
 /**
- * The gates of the fresh start's one-shot erasure (CAT-3 R0; plan
- * `docs/plans/priv-3-fresh-start-prep.md`, D1). Pure, so every branch is unit-tested here
- * (`erasure-gates.test.ts`) rather than only through a database.
+ * The gates and the output of both household erasures: the fresh start's one-shot
+ * (`erase-seeded-household-2026-11-19`, CAT-3 R0; plan `docs/plans/priv-3-fresh-start-prep.md`, D1)
+ * and the standing `erase-household` (`PRIV-3` 2b; `docs/plans/priv-3-guarded-deletion.md` →
+ * "Refresh · PR 2b"). Pure, so every branch is unit-tested here (`erasure-gates.test.ts`) rather than
+ * only through a database. Importing the core's error classes opens no connection
+ * (`movement-gates.ts` is the precedent).
  *
  * 🔴 **There is no positive test for production**: its database is named `mat_plan`, like a local
  * one. So the gate refuses everything it CAN recognise as not production, before connecting (the URL)
- * and again on the connection that writes (`current_database()`).
+ * and again on the connection that writes (`current_database()`). A Neon branch of production cannot
+ * be told apart from it by name, so it is not a supported target: an apply is rehearsed by
+ * `db:verify` on PGlite, nowhere else (R2b-1).
  */
+
+/**
+ * The environment variables an erasure reads its target from (D1: by a hidden prompt, never a flag).
+ * Distinct from the claim's `HOUSEHOLD_PUBLIC_ID`, so a value left over from a claim never reaches an
+ * erasure. `athlete` is `PRIV-3` PR 3's; `erase-household` refuses while it is set (R2b-4).
+ */
+export const ERASURE_TARGET_ENV = {
+  household: 'ERASE_HOUSEHOLD_PUBLIC_ID',
+  athlete: 'ERASE_ATHLETE_PUBLIC_ID',
+} as const;
+
+const LOCAL_REFUSAL = 'this erasure does not run against a local database; nothing erased';
 
 /**
  * The total the dry run printed, which `--apply` must be given back. A number with no personal data.
@@ -25,16 +54,24 @@ import {
 export const EXPECT_ERASED_ROWS = 'EXPECT_ERASED_ROWS';
 
 /**
- * Why the one-shot erasure must not run against this target, or `null` when it may.
+ * Why this erasure must not run against this target, or `null` when it may (`PRIV-3` 2b, R2b-1).
  *
  * - `url`: the target from `correctionTargetUrl({ kind: 'erasure' })` (the direct string only).
  * - `observed`: `current_database()` on the connection that writes, or `null` before connecting.
+ *   A dry run never reads it: it writes nothing, and the check guards the one connection that writes.
+ * - `productionOnly`: R0's one-shot (`true`) refuses the preview in both modes. `erase-household`
+ *   (`false`) lets its DRY RUN read the preview, which writes nothing and shows only what that string
+ *   already lets its operator read; its `--apply` refuses the preview like R0's.
+ *
+ * The checks, in R0's order: unset, unparseable, not `postgres:`, empty host, a socket path, loopback
+ * in any spelling, a host override, no database name, the preview, then `observed`.
  *
  * Every message is fixed text: no part of the URL, which holds a password, is ever echoed.
  */
-export function seededHouseholdErasureIssue(
+export function erasureTargetIssue(
   url: string | undefined,
   observed: string | null,
+  { apply, productionOnly }: { apply: boolean; productionOnly: boolean },
 ): string | null {
   if (url === undefined || url === '') {
     return 'DATABASE_URL_UNPOOLED is not set: this erasure reads the direct string only; nothing erased';
@@ -44,25 +81,34 @@ export function seededHouseholdErasureIssue(
   if (hasHostOverride(url)) {
     return 'the target URL carries a host override (host= or hostaddr=); nothing erased';
   }
-  if (isLocalDbHost(url)) {
-    return 'the target is a local database: this erasure runs against production only; nothing erased';
-  }
+  if (isLocalDbHost(url)) return LOCAL_REFUSAL;
   const named = databaseNameOf(url);
   if (named === null) {
     return 'the target URL names no database, so which one would be written is unknown; nothing erased';
   }
-  if (namesPreviewDatabase(named)) {
-    return 'the target is the preview database: this erasure runs against production only; nothing erased';
+  const previewRefused = productionOnly || apply;
+  if (previewRefused && namesPreviewDatabase(named)) {
+    return productionOnly
+      ? 'the target is the preview database: this erasure runs against production only; nothing erased'
+      : 'the target is the preview database: --apply does not run against the preview; nothing erased';
   }
   if (observed !== null) {
-    if (namesPreviewDatabase(observed)) {
-      return 'the connected database is the preview: this erasure runs against production only; nothing erased';
+    if (previewRefused && namesPreviewDatabase(observed)) {
+      return productionOnly
+        ? 'the connected database is the preview: this erasure runs against production only; nothing erased'
+        : 'the connected database is the preview: --apply does not run against the preview; nothing erased';
     }
     if (observed !== named) {
       return 'the connected database is not the one the URL names; nothing erased';
     }
   }
   return null;
+}
+
+/** Whether the URL names the preview database: the `PERSONAL` block then prints counts only. */
+export function isPreviewTarget(url: string): boolean {
+  const named = databaseNameOf(url);
+  return named !== null && namesPreviewDatabase(named);
 }
 
 /**
@@ -115,9 +161,7 @@ function hostIssueOf(url: string): string | null {
   if (decoded.includes('/')) {
     return "the target URL's host is a unix socket path; nothing erased";
   }
-  if (looksLocal(parsed.hostname)) {
-    return 'the target is a local database: this erasure runs against production only; nothing erased';
-  }
+  if (looksLocal(parsed.hostname)) return LOCAL_REFUSAL;
   return null;
 }
 
@@ -128,4 +172,230 @@ function hostIssueOf(url: string): string | null {
 export function parseExpectedRows(raw: string | undefined): number | null {
   if (raw === undefined || !/^\d{1,9}$/.test(raw.trim())) return null;
   return Number(raw.trim());
+}
+
+/**
+ * The household id `erase-household` erases, from the environment, or a refusal (R2b-4). Parsed by
+ * `uuidSchema` (lower-cased; braces, no hyphens and padding refused). Every refusal is fixed text
+ * that never echoes the value.
+ */
+export function erasureTargetOf(
+  env: Readonly<Record<string, string | undefined>>,
+): { ok: true; publicId: string } | { ok: false; refusal: string } {
+  const athlete = env[ERASURE_TARGET_ENV.athlete];
+  if (athlete !== undefined && athlete !== '') {
+    return {
+      ok: false,
+      refusal: `${ERASURE_TARGET_ENV.athlete} is set beside ${ERASURE_TARGET_ENV.household}: one target per sitting; nothing erased`,
+    };
+  }
+  const raw = env[ERASURE_TARGET_ENV.household];
+  if (raw === undefined || raw === '') {
+    return {
+      ok: false,
+      refusal: `${ERASURE_TARGET_ENV.household} is not set: read it with read -rs and pass it inline; nothing erased`,
+    };
+  }
+  const parsed = uuidSchema.safeParse(raw);
+  return parsed.success
+    ? { ok: true, publicId: parsed.data }
+    : {
+        ok: false,
+        refusal: `${ERASURE_TARGET_ENV.household} is not a household id (a hyphenated UUID); nothing erased`,
+      };
+}
+
+/**
+ * Precondition 2, enforced (R2b-4): the household's stored `public_id`, or a LIVE profile's, in
+ * `SEED_PUBLIC_IDS` refuses. A hidden profile does not: it is erased like any row. Unreachable in
+ * production since the fresh start; kept because it costs one read and the preview's dry run meets the
+ * seeded household, which the seed re-creates there.
+ */
+export function seedTargetIssue(stored: {
+  household: string;
+  liveProfiles: readonly string[];
+}): string | null {
+  return [stored.household, ...stored.liveProfiles].some((id) => SEED_PUBLIC_IDS.has(id))
+    ? "a seed household or a live seed profile is not erased here (runbook: 'A household or athlete with a seed id'); nothing erased"
+    : null;
+}
+
+/** The applied-migrations ledger, `drizzle.__drizzle_migrations`, or this checkout's journal. */
+export type MigrationState = { readonly count: number; readonly last: number };
+
+/**
+ * Whether the database and this checkout are on one graph (R2b-2, db-safety S2): the ledger's row
+ * count and `max(created_at)` against the bundled journal's entry count and last `when`. A checkout
+ * older than the database would walk a graph without a newer table, and a `SET NULL` edge into it
+ * would null another household's column silently. Both sides are numbers (`pg` returns `bigint` as a
+ * string; the caller converts). The count arm is stricter than drizzle's own guard, which compares
+ * only the last timestamp.
+ */
+export function migrationIssue(db: MigrationState, checkout: MigrationState): string | null {
+  if (db.count === checkout.count && db.last === checkout.last) return null;
+  const both =
+    `the database has ${db.count} applied migration(s), the last at ${db.last}; this checkout's ` +
+    `journal has ${checkout.count}, the last at ${checkout.last}`;
+  if (db.last > checkout.last) {
+    return (
+      `${both}. The database is ahead of this checkout: fetch main and run from the commit whose ` +
+      `journal ends at ${db.last} (git log -S'${db.last}' -- packages/db/migrations/meta/_journal.json)`
+    );
+  }
+  if (db.last < checkout.last) {
+    return (
+      `${both}. This checkout has a migration the database has not applied: wait for migrate.yml, ` +
+      `or run from the commit whose journal ends at ${db.last}`
+    );
+  }
+  return `${both}. They agree on the last migration but not on the count: stop; no checkout fixes this`;
+}
+
+/** The global catalog's ids: `movements` with no household, and their two join tables' rows. */
+export type CatalogIds = {
+  readonly movements: readonly number[];
+  readonly movementEquipment: readonly number[];
+  readonly movementMuscles: readonly number[];
+};
+
+/**
+ * A household erasure never removes a global row (R2b-2). Any id present before the core and missing
+ * after it refuses, which rolls the erasure back. A concurrent seed can only add rows, so an addition
+ * is not a refusal. Defence behind P7 and mutations 318 and 319, which prove the predicates.
+ */
+export function catalogLossIssue(before: CatalogIds, after: CatalogIds): string | null {
+  const lost = (Object.keys(before) as (keyof CatalogIds)[]).filter((k) => {
+    const kept = new Set(after[k]);
+    return before[k].some((id) => !kept.has(id));
+  });
+  return lost.length === 0
+    ? null
+    : `aborted: the erasure removed global catalog rows (${lost.join(', ')}); rolled back, nothing erased`;
+}
+
+/** The pre-flights that would refuse `--apply`: letters and counts only. */
+export function preflightNotes(report: ErasureReport): CorrectionLine[] {
+  const failing = Object.entries(report.preflights).filter(([, n]) => n > 0);
+  return failing.length === 0
+    ? []
+    : [
+        note(
+          `pre-flight ${failing.map(([c, n]) => `(${c}) ${n}`).join(', ')}: --apply WILL refuse ` +
+            'until another household stops depending on these rows',
+        ),
+      ];
+}
+
+export const tablesWithRows = (report: ErasureReport) =>
+  report.counts.filter((c) => c.rows > 0).length;
+
+/** Counts only: one CHANGE per table that has rows, then the total as a note. No id of any kind. */
+export function erasureLines(
+  report: ErasureReport,
+  verb: 'would erase' | 'erased',
+): CorrectionLine[] {
+  return [
+    ...report.counts.filter((c) => c.rows > 0).map((c) => `${verb} ${c.rows} ${c.table} row(s)`),
+    note(`total: ${report.total} row(s)`),
+  ];
+}
+
+/** The runbook section `erase-household` belongs to; its unit test holds the heading to the file. */
+export const HOUSEHOLD_RUNBOOK_HEADING = 'Delete a household and everyone in it';
+
+/**
+ * `erase-household`'s one pointer line (R2b-8; 2b-ii adds the step labels). Until 2b-ii the hand
+ * procedure is the one to follow, and no account on the `PERSONAL` list is deleted on its say-so.
+ */
+export const HOUSEHOLD_RUNBOOK_POINTER =
+  `runbook: docs/runbooks.md → "${HOUSEHOLD_RUNBOOK_HEADING}"; until PRIV-3 2b-ii its hand ` +
+  'procedure is the one to follow. Delete no sign-in account from this list alone; an account ' +
+  'marked here: hidden is never deleted by this procedure.';
+
+/** The heading of the one block that prints sign-in account ids (R2b-5). */
+export const PERSONAL_HEADING = 'PERSONAL — private ledger only; never in a PR, issue or commit';
+
+/**
+ * The household's sign-in accounts, for the deletion ledger (R2b-5): one line per Clerk id with two
+ * marks, never another household's name or id.
+ *
+ * - `here: live | hidden`: `hidden` means the membership here is soft-deleted AS OF THIS RUN. Such an
+ *   account is never deleted by the household erasure: it belongs to someone removed from the
+ *   household, not part of the family's request _(maintainer, 2026-12-04)_. An id with both a hidden
+ *   and a live row here prints once, as `live`. ⚠️ The mark does not say WHEN the row was hidden;
+ *   2b-ii's runbook decides a membership hidden after the request.
+ * - `elsewhere: yes | no`: a live membership in another household, as the core measures it.
+ *
+ * Against the preview (`preview: true`) it prints counts only, so no `user_` id leaves a dry run that
+ * is not production's. Positions, never ids, are the only thing any OTHER line may carry.
+ */
+export function personalLines(
+  members: ErasureReport['members'],
+  { preview }: { preview: boolean },
+): CorrectionLine[] {
+  const byId = new Map<string, { hidden: boolean; liveElsewhere: boolean }>();
+  for (const m of members) {
+    const seen = byId.get(m.clerkUserId);
+    byId.set(m.clerkUserId, {
+      hidden: (seen?.hidden ?? true) && m.hidden,
+      liveElsewhere: m.liveElsewhere,
+    });
+  }
+  const accounts = [...byId.values()];
+  const count = (f: (a: (typeof accounts)[number]) => boolean) => accounts.filter(f).length;
+  if (preview || accounts.length === 0) {
+    return [
+      note(
+        `sign-in accounts: ${accounts.length} (here: live ${count((a) => !a.hidden)}, hidden ` +
+          `${count((a) => a.hidden)}; elsewhere: yes ${count((a) => a.liveElsewhere)})` +
+          (preview && accounts.length > 0 ? '; ids are printed against production only' : ''),
+      ),
+    ];
+  }
+  return [
+    note(PERSONAL_HEADING),
+    ...[...byId].map(([id, a]) =>
+      note(
+        `  ${id}  here: ${a.hidden ? 'hidden' : 'live'}  elsewhere: ${a.liveElsewhere ? 'yes' : 'no'}`,
+      ),
+    ),
+  ];
+}
+
+/** The core's restore point, as `--apply` prints it (R2b-2). Not an identifier. */
+export function restorePointLine(report: ErasureReport): CorrectionLine[] {
+  return report.restorePoint
+    ? [note(`restore point: ${report.restorePoint.at} LSN ${report.restorePoint.walLsn}`)]
+    : [];
+}
+
+/**
+ * What an erasure entry rethrows from its one `catch` (R2b-3): the core's typed errors become
+ * refusals built from their fixed fields; anything else goes through `redactedFailure`, which prints
+ * a SQLSTATE and a constraint name only. `subject` is `'the seeded household'` or `'the household'`.
+ */
+export function erasureRefusal(
+  err: unknown,
+  { name, subject }: { name: string; subject: string },
+): Error {
+  if (err instanceof ErasurePreflightRefused) {
+    return new CorrectionRefusal(
+      `pre-flight (${err.check}) found ${err.count} row(s) another household depends on; nothing erased`,
+    );
+  }
+  if (err instanceof ErasureCountMismatch) {
+    return new CorrectionRefusal(
+      `aborted: ${err.table} expected ${err.expected} row(s), got ${err.actual} (rows changed ` +
+        'during the erasure); rolled back, nothing erased; re-run the dry run',
+    );
+  }
+  if (err instanceof ErasureForeignRow) {
+    return new CorrectionRefusal(
+      `aborted: a deleted ${err.table} row was not ${subject}'s; rolled back, nothing erased`,
+    );
+  }
+  if (err instanceof ErasureTargetNotFound) {
+    return new CorrectionRefusal(`${subject} is not here; nothing erased`);
+  }
+  return redactedFailure(name, err);
 }
