@@ -218,7 +218,7 @@ another slot, or a second one in the same slot, is the writer's to refuse.
 
 - **A move's refusals come in one order, written once in `PROGRAM_REFUSALS`' docblock** with what
   each word means. A screen needs two facts from it: a day past `MOVE_AHEAD_DAYS` is `invalid`
-  (checked after a retry is recognised, so a retry still gets its receipt), and P2's words come
+  (checked after a retry is recognised, so a retry of a move that wrote still gets its receipt), and P2's words come
   last, `started` first.
 - **An extra's `amount` is one number per set, and its `unit` is the amount's own**, never the
   item's log unit. Per type: no amount for `check`; whole reps for `reps` and `weight_reps` (the

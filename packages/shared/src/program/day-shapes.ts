@@ -221,9 +221,11 @@ export type DayExtra = z.infer<typeof dayExtraSchema>;
  * day); **a move home's Move back (when `fromDay` is the first due day) only from this flag on the
  * re-read**, because whether the workout is still regularly due at home is a fact only the server
  * has (P28). **The flag is the active move's,** so the toast reads it only when the re-read's move
- * has the receipt's `fromDay` and `toDay`: a replayed D → T1 whose occurrence has since moved on to
- * T2 re-reads T1 → T2, whose flag offers a return to T1, not D. Where nothing was re-read, or the
- * move does not match, no move home is offered.
+ * has the request's `firstDueDay` and the receipt's `fromDay` and `toDay`: a replayed D → T1 whose
+ * occurrence has since moved on to T2 re-reads T1 → T2, whose flag offers a return to T1, not D, and
+ * another occurrence of the workout can carry the same two days. Where nothing was re-read, or the
+ * move does not match, no move home is offered. **A receipt whose `fromDay` equals its `toDay`** (a
+ * move to the day it was already on) offers no Move back at all.
  */
 const dayMoveSchema = z.object({
   fromDay: isoDaySchema,

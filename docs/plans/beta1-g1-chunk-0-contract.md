@@ -398,10 +398,10 @@ No PR is added, and none changes size.
 _The sequencing thread, on PR 2's open calls. No list gains a value, so the spec needs no Delta;
 this block is the note against spec P2 and K12, which list no word for the first._
 
-| Superseded or silent passage                                                    | Now                                                                                                                                                                                                                                                           |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PR 8, `decideMove`'s order: "3. Then the refusals, in P2's order: `started`, …" | A move past `MOVE_AHEAD_DAYS` answers `invalid`, checked with the input, before steps 1 to 3: transport, then `invalid`, then `started` … `limit_reached`. RG47 gains `invalid` with `started`                                                                |
-| Spec K9, "`{ …, sets?, amount? }`" (what `amount` means)                        | Per type, in `dayExtraSchema`'s docblock: whole reps for `reps` and `weight_reps` (the load is G1b's `weight`), seconds for `time_sets`, a distance; `duration` (seconds) and `count` (a whole count) as one value with `sets: 1`; `unit` is the amount's own |
+| Superseded or silent passage                                                    | Now                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PR 8, `decideMove`'s order: "3. Then the refusals, in P2's order: `started`, …" | A move past `MOVE_AHEAD_DAYS` answers `invalid`, checked after the replay lookup (changed again 2026-12-05: P23 and `PROGRAM_REFUSALS`' docblock, which is canonical): transport, then `invalid`, then `started` … `limit_reached`. RG47 gains `invalid` with `started` |
+| Spec K9, "`{ …, sets?, amount? }`" (what `amount` means)                        | Per type, in `dayExtraSchema`'s docblock: whole reps for `reps` and `weight_reps` (the load is G1b's `weight`), seconds for `time_sets`, a distance; `duration` (seconds) and `count` (a whole count) as one value with `sets: 1`; `unit` is the amount's own           |
 
 ## Amendment (2026-12-03): PR 3 as built
 
@@ -856,7 +856,7 @@ values PR 7's inventory names. The setup fake answers by K13's four-outcome tabl
 or the refusal. The fake is its first caller; chunk 2w's writer loads the same facts under the
 profile lock and calls it. What it decides, in this order:
 
-⚠️ Superseded 2026-12-01 — see § Amendment (2026-12-01): the sequencing thread's rulings on #876. (`invalid` first.)
+⚠️ Superseded 2026-12-01 — see § Amendment (2026-12-01): the sequencing thread's rulings on #876. (`invalid` first.) Changed again 2026-12-05: the horizon is checked after the replay lookup; the order is `PROGRAM_REFUSALS`' docblock (P23).
 
 1. **Replay first.** A `change_id` already on a move row of that occurrence is answered before any
    refusal is considered: the identical receipt for a live or superseded row, rebuilt from that
@@ -2101,12 +2101,12 @@ five P1 and two P2; all seven are accepted as R18 to R24.
 
 **Changes this refresh makes to earlier rows:**
 
-| Row                                                                   | It said                                                               | The refresh says                                                                                                                                                                                                               |
-| --------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| § PR 5, "pinned by the test that pins it today"                       | `LOOK_AHEAD_DAYS` pinned in `declared-day.test.ts`                    | Pinned in `schedule.test.ts`, beside it (P22)                                                                                                                                                                                  |
-| § PR 5, the all-seven guard in "`putOnAction` and the fake's `putOn`" | Both                                                                  | The action only (P27, R13)                                                                                                                                                                                                     |
-| § PR 5, Reads                                                         | A moved-in workout says its day; the source day lists what moved away | On home; live workouts only (P28)                                                                                                                                                                                              |
-| `PROGRAM_REFUSALS`' order docblock                                    | transport, `invalid`, `started` …                                     | `invalid` for the input; `not_found` for an id not theirs; replay; `invalid` for a day past the horizon; `not_found` for no such occurrence; a move to the day it is on; then P2's words. The docblock is canonical (P23, R20) |
+| Row                                                                   | It said                                                               | The refresh says                                                                                                                                                                                                                          |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| § PR 5, "pinned by the test that pins it today"                       | `LOOK_AHEAD_DAYS` pinned in `declared-day.test.ts`                    | Pinned in `schedule.test.ts`, beside it (P22)                                                                                                                                                                                             |
+| § PR 5, the all-seven guard in "`putOnAction` and the fake's `putOn`" | Both                                                                  | The action only (P27, R13)                                                                                                                                                                                                                |
+| § PR 5, Reads                                                         | A moved-in workout says its day; the source day lists what moved away | On home; live workouts only (P28)                                                                                                                                                                                                         |
+| `PROGRAM_REFUSALS`' order docblock                                    | transport, `invalid`, `started` …                                     | transport; `invalid` for the input; `not_found` for an id not theirs; replay; `invalid` for a day past the horizon; `not_found` for no such occurrence; a move to the day it is on; then P2's words. The docblock is canonical (P23, R20) |
 
 ### PR 9 refresh panel (2026-12-04)
 

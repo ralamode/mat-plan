@@ -81,7 +81,10 @@ import type {
  * 5. `invalid`: the horizon, a `toDay` or a `firstDueDay` past today + `MOVE_AHEAD_DAYS`. **It
  *    follows the replay lookup** because today is the caller's local day (the time-zone cookie): a
  *    retry from a device whose day is one behind the first call's must still answer its receipt
- *    (§ Replay contract), not `invalid`. A new move is checked against it as before;
+ *    (§ Replay contract), not `invalid`. A new move is checked against it as before. **A move to the
+ *    day the occurrence is already on stored nothing** (step 7), so it has no receipt to find: its
+ *    retry across a day change is a new request and may answer `invalid` (nothing was written either
+ *    time);
  * 6. `not_found`: no occurrence of the workout for that athlete on `firstDueDay`. **An occurrence
  *    with an active move row on that key exists whatever the week now says**, so a move home to a
  *    day the workout is no longer regularly due on gets past this step and answers

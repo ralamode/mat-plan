@@ -93,7 +93,7 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
     'PR 8: a move home to a day W is no longer regularly due on, with an active move row, answers `not_scheduled`, never `not_found` (RG45, P23)',
   );
   it.todo(
-    'PR 8: a move to the firstDueDay of a W not due there, with no move row, answers `not_found`, never the no-op success; a workout or athlete not the caller’s answers `not_found` before the replay lookup (the order’s steps 3, 5, 6)',
+    'PR 8: a move to the firstDueDay of a W not due there, with no move row, answers `not_found`, never the no-op success; a workout or athlete not the caller’s answers `not_found` before the replay lookup (the order’s steps 3, 6, 7)',
   );
   it.todo(
     'PR 8: a move retried after its athlete was archived or its workout hidden still answers its receipt (step 3 checks ownership, not liveness); a new move of it answers `not_found` (step 6)',
@@ -102,7 +102,7 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
     'PR 8: a move home’s replay after a week edit removed home answers its success (RG43); an older move’s replay answers `moved_home` (RG40)',
   );
   it.todo(
-    'PR 8: a move to the last day inside MOVE_AHEAD_DAYS, retried with today one day earlier (a time-zone change), answers its receipt, never `invalid`; a new move to that day from the earlier today answers `invalid` (the order’s step 5)',
+    'PR 8: a move to the last day inside MOVE_AHEAD_DAYS, retried with today one day earlier (a time-zone change), answers its receipt, never `invalid`; a new move to that day from the earlier today answers `invalid`, and so does the retry of a move to the day it was already on, which stored nothing (the order’s step 5)',
   );
   it.todo(
     'PR 8: a move home’s replay rebuilds fromDay from its cleared chain’s row with no superseded_at (P24)',
@@ -115,7 +115,7 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
     '2w: the resolver fills `moved` (its toDay the day), `movedAway` (its firstDueDay the day), both `canMoveBack`s and `days`, live workouts of live programs only',
   );
   it.todo(
-    'lane L: the toast offers a move home’s Move back only from the re-read’s canMoveBack, a plain one from the receipt’s fromDay; a move retried after a lost response and a week edit shows no Move back; a re-read whose active move is a later one (D → T1 replayed after T1 → T2) shows no move home either, because its flag is that later move’s (P28, R21, RG45)',
+    'lane L: the toast offers a move home’s Move back only from the re-read’s canMoveBack, a plain one from the receipt’s fromDay; a move retried after a lost response and a week edit shows no Move back; a re-read whose active move is a later one (D → T1 replayed after T1 → T2), or another occurrence’s with the same two days, shows no move home either; a receipt whose fromDay equals its toDay offers no Move back at all (P28, R21, RG45)',
   );
   it.todo(
     'second transport: the tolerant read decides every enum on a day’s read together (the move reason with the rest), not one at a time (R6)',
