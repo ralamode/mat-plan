@@ -3153,9 +3153,10 @@ On the verified channel, with no child's name and no logged value in any message
 - The stores outside the database are dashboard acts; step 7's readback is their only evidence, and
   the ledger records it.
 - Admissions are the spec's, not yet the code's. Neither the table nor the admit correction exists.
-- The household erasure's dry run is walked on a non-seed preview household with the script, by the
-  maintainer (it needs the preview's direct string; an agent session never runs an erasure entry
-  against a remote database), and `--apply` is rehearsed on PGlite by `db:verify` only. Its record
+- The household erasure's dry run was walked once, by the maintainer, on a throwaway branch of the
+  preview project where the seed household was given new ids (2026-12-05, #916: the preview holds no
+  other household, and nothing in the app creates one); an agent session never runs an erasure entry
+  against a remote database. `--apply` is rehearsed on PGlite by `db:verify` only. Its record
   keeps only the `would erase … row(s)` lines and the total.
 
 ## A library movement is withdrawn (BETA1-G1 O5)

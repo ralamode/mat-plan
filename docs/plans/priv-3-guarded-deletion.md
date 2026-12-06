@@ -539,8 +539,10 @@ proof covers is the hand runbook's own SQL, which 2b-ii deletes.
     `here: hidden` ones, the ledger saying why. That refusal has its own words, since
     `recheckRefusal`'s "delete no account on this run" would contradict the rule; R2b-6's "decided
     with the maintainer" is superseded by it.
-- **The walk** (the consent-withdrawal section's last bullet) is the maintainer's, on a preview
-  household; this PR records none.
+- **The walk** (the consent-withdrawal section's last bullet) is the maintainer's. The preview holds
+  no non-seed household and nothing in the app creates one, so it ran on a throwaway branch of the
+  preview project with the seed household's ids changed there (erasure-8, maintainer 2026-12-05):
+  198 rows would be erased, no pre-flight, no migration line. The PR records only those lines.
 
 **Review panel, 2b-ii** (2026-12-04; UX on Opus, privacy, DB-safety and correctness on Fable). No P0.
 
