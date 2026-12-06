@@ -1,5 +1,6 @@
 import { AppShell } from '@/components/layout/app-shell';
 import { Skeleton } from '@/components/ui/skeleton';
+import { LOADING_LABEL } from '@/lib/constants';
 
 /**
  * The Suspense fallback for the program builder's pages (FAM-1 7b-i), as `app/p/loading.tsx` is the
@@ -11,7 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 export default function Loading() {
   return (
     <AppShell busy current="programs">
-      <span className="sr-only">Loading…</span>
+      <span className="sr-only">{LOADING_LABEL}</span>
       <div className="flex flex-col gap-2">
         <Skeleton className="h-5 w-24" />
         <Skeleton className="h-8 w-40" />

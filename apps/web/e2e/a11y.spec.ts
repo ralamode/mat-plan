@@ -31,6 +31,7 @@ import {
   SEED_PROFILE_ROUTE,
   loggedWeight,
   changePrefix,
+  AMEND_WEIGHT_FIELD,
 } from './steps';
 import {
   DESKTOP_VIEWPORT,
@@ -204,7 +205,7 @@ test('the weigh-in is accessible as an empty form AND as a receipt, at 360px (V1
   await page.setViewportSize(NARROW_VIEWPORT);
   await page.goto(`${SEED_PROFILE_2_ROUTE}?d=${isoDaysAgo(1)}`, { waitUntil: 'networkidle' });
   const section = bodyweightSection(page);
-  const input = section.getByLabel('Weight', { exact: true });
+  const input = section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true });
 
   // A retry reuses the DB, so the first attempt's receipt is already there — only the first attempt
   // can (and therefore must) see the empty form.
@@ -240,7 +241,7 @@ test('the weigh-in is accessible as an empty form AND as a receipt, at 360px (V1
     // nothing — so it cannot break the disjoint (profile, day) rule. A slipped decimal in the NON-default
     // unit: React 19 resets uncontrolled fields when a form action settles, even on `{ ok: false }`,
     // which emptied the input and snapped the unit back — so a kg user retyping `84.5` saved 84.5 lb.
-    const unit = section.getByLabel('Unit', { exact: true });
+    const unit = section.getByLabel(BODYWEIGHT_COPY.unitLabel, { exact: true });
     const otherUnit = BODYWEIGHT_UNITS.find((u) => u !== DEFAULT_BODYWEIGHT_UNIT)!;
     const slipped = '845'; // 84.5 with the decimal point dropped
     expect(Number(slipped)).toBeGreaterThan(BODYWEIGHT_BOUNDS[otherUnit].max);
@@ -276,11 +277,11 @@ test('the weigh-in is accessible as an empty form AND as a receipt, at 360px (V1
   // passes all three (the tap-target check measures height only), hence the same-line measurement
   // below. The width argument: `single-value-amend.tsx`.
   await section.getByRole('button', { name: changePrefix(BODYWEIGHT_COPY.changeSubject) }).click();
-  await expect(section.getByLabel(/^Weight \(/)).toBeVisible();
+  await expect(section.getByLabel(AMEND_WEIGHT_FIELD)).toBeVisible();
   await expectNoAxeViolations(page, 'weigh-in (editing)');
   // Emptied, the ✓ is named Clear (same look; the hint says a blank clears; the row drops its tint
   // while editing).
-  const editorField = section.getByLabel(/^Weight \(/);
+  const editorField = section.getByLabel(AMEND_WEIGHT_FIELD);
   await editorField.fill('');
   const clear = section.getByRole('button', { name: BODYWEIGHT_COPY.clearLabel, exact: true });
   await expect(clear).toBeVisible();

@@ -1,4 +1,4 @@
-import { movementCount } from '@/lib/constants';
+import { LOADING_LABEL, movementCount } from '@/lib/constants';
 import { APP_LOCALE } from '@/lib/i18n/locale';
 import { formatList, plural, quote } from '@/lib/i18n/plural';
 
@@ -116,7 +116,7 @@ export const MOVEMENT_PICKER_COPY = {
   howTo: 'How to',
   howToFor: (name: string) => `How to do ${name}`,
   howToHide: 'Hide',
-  howToLoading: 'Loading…',
+  howToLoading: LOADING_LABEL,
   howToFailed: "Couldn't load the steps.",
   howToRetry: 'Try again',
   howToNone: 'No steps for this movement yet.',

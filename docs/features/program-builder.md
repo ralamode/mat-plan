@@ -496,6 +496,8 @@ start`. #593 stopped those prefetches; whether the route now reaches `networkidl
 
 ## Changing it
 
+**A sentence on this screen is a key, never inline JSX** (BETA1-G1 chunk 0 PR 9): `apps/web/test/copy-is-keyed.test.ts` reads every `.tsx` under its `COPY_KEYED_PATHS` and fails on JSX text, a literal child, or a prose-shaped attribute value written in place. A sentence built in a `.ts` helper is not seen; its module's copy test holds it. A route's skeleton says `LOADING_LABEL` (`lib/constants.ts`).
+
 Start from the step's row in the plan (§5) and its prototype states (§8). A screen step gets a UX
 panel before it is built ([AGENTS.md](../../AGENTS.md) → "UI PR rules"). Re-run `pnpm test`, and
 `pnpm e2e:local e2e/program-preview-a11y.spec.ts` for the screens on the preview route.

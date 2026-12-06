@@ -59,6 +59,7 @@ import {
   PRACTICE_MINUTES,
   SEED_PROFILE_ROUTE,
   dayLineText,
+  AMEND_WEIGHT_FIELD,
 } from '../e2e/steps';
 import { captureScreenshot, routeSlug } from './capture';
 import { DAY_COPY, PROGRAM_COPY } from '../components/day/day-copy';
@@ -810,8 +811,8 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
   },
   'bodyweight-rejected': async (page) => {
     const section = page.getByRole('region', { name: 'Bodyweight' });
-    await section.getByLabel('Unit').selectOption('kg');
-    await section.getByLabel('Weight', { exact: true }).fill('845');
+    await section.getByLabel(BODYWEIGHT_COPY.unitLabel).selectOption('kg');
+    await section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true }).fill('845');
     await section.getByRole('button', { name: BODYWEIGHT_COPY.logLabel }).click();
     await section.getByRole('alert').waitFor();
   },
@@ -844,7 +845,7 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
   'bodyweight-clear-armed': async (page) => {
     await openBodyweight(page);
     await page.getByRole('button', { name: changePrefix(BODYWEIGHT_COPY.changeSubject) }).click();
-    await page.getByLabel(/^Weight \(/).fill('');
+    await page.getByLabel(AMEND_WEIGHT_FIELD).fill('');
     await page.getByRole('button', { name: BODYWEIGHT_COPY.clearLabel }).waitFor();
     // Shoot it settled, not mid-transition (`transition-all`).
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
@@ -855,10 +856,10 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     const change = page.getByRole('button', { name: changePrefix(BODYWEIGHT_COPY.changeSubject) });
     if ((await change.count()) > 0) {
       await change.click();
-      await page.getByLabel(/^Weight \(/).fill('');
+      await page.getByLabel(AMEND_WEIGHT_FIELD).fill('');
       await page.getByRole('button', { name: BODYWEIGHT_COPY.clearLabel }).click();
     }
-    await page.getByLabel('Weight', { exact: true }).waitFor();
+    await page.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true }).waitFor();
   },
   'bodyweight-editing-refused': async (page) => {
     const section = page.getByRole('region', { name: BODYWEIGHT_COPY.heading });
@@ -866,7 +867,7 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await section
       .getByRole('button', { name: changePrefix(BODYWEIGHT_COPY.changeSubject) })
       .click();
-    await section.getByLabel(/^Weight \(/).fill('845');
+    await section.getByLabel(AMEND_WEIGHT_FIELD).fill('845');
     await section.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel, exact: true }).click();
     await section.getByRole('alert').waitFor();
   },
@@ -960,7 +961,7 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await page.keyboard.press('Tab');
     const weight = page
       .getByRole('region', { name: BODYWEIGHT_COPY.heading, exact: true })
-      .getByLabel('Weight', { exact: true });
+      .getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true });
     await weight.focus();
     await weight.evaluate((el) => {
       if (!el.matches(':focus-visible')) throw new Error('the Weight field is not focus-visible');

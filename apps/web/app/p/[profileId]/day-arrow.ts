@@ -26,6 +26,21 @@ export const DAY_TODAY_COPY = {
 } as const;
 
 /**
+ * The day nav's other words (BETA1-G1 chunk 0 PR 9): the arrows' names, the week strip's cells for a
+ * screen reader, and the date line's relative words. Each takes the ISO day, or the date as the line
+ * prints it; "Today" is {@link DAY_TODAY_COPY}'s, so the line and the link spell it once.
+ */
+export const DAY_NAV_COPY = {
+  previous: (day: string) => `Previous day, ${formatDayLong(day)}`,
+  next: (day: string) => `Next day, ${formatDayLong(day)}`,
+  todayCell: (day: string) => `${formatDayLong(day)}, today`,
+  unavailable: (day: string) => `${formatDayLong(day)}, not available`,
+  today: (date: string) => `${DAY_TODAY_COPY.text} · ${date}`,
+  yesterday: (date: string) => `Yesterday · ${date}`,
+  tomorrow: (date: string) => `Tomorrow · ${date}`,
+} as const;
+
+/**
  * How long after a page turn the day is said. ⚠️ **Unmeasured.** It is an ORDERING margin behind
  * Next's assertive route alert, which fires in the commit that shows the new day; whether an engine
  * queues or drops a polite change spoken during that alert is the device check owed by the plan

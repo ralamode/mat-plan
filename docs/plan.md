@@ -2809,6 +2809,12 @@ new user features.
 > handles the singular, which is how PR 3's first draft shipped `` `${n} match` + 'es' `` — one
 > string for every `n`, announcing _"1 matches some of your words"_. Review read the code and missed
 > it; reading the OUTPUT found it. Named categories make a missing form a missing key.
+>
+> ✅ **First step taken (BETA1-G1 chunk 0 PR 9, 2026-12-04):** `apps/web/test/copy-is-keyed.test.ts`
+> fails on a sentence written inline in JSX in every `.tsx` under its `COPY_KEYED_PATHS`, which starts
+> as the G1 lanes' screens and widens toward every user-facing path. The ESLint rule this row would
+> reach for, `react/jsx-no-literals`, misses a string in a ternary's branch or after `&&`; the rule
+> this row adopts must cover both, as the guard does.
 
 - Extract all display copy — page/section text, form labels + placeholders, button text, empty/error
   states, and zod **validation messages** — into typed message catalogs (`en` first).

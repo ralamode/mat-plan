@@ -63,7 +63,7 @@ const statusText = () => screen.getByRole('status').textContent;
 const clientId = () =>
   document.querySelector<HTMLInputElement>('input[name="clientId"]')?.value ?? null;
 const logButton = () => screen.getByRole('button', { name: BODYWEIGHT_COPY.logLabel });
-const field = () => screen.getByLabelText('Weight') as HTMLInputElement;
+const field = () => screen.getByLabelText(BODYWEIGHT_COPY.weightLabel) as HTMLInputElement;
 
 describe('BodyweightSection — its states', () => {
   it('is headed "Bodyweight", and named so, in EVERY state (folded too)', () => {
@@ -122,7 +122,9 @@ describe('BodyweightSection — its states', () => {
 
   it('the unit select starts on the last weigh-in’s unit', () => {
     render(section({ last: { value: 38, unit: 'kg', day: '2026-09-29' } }));
-    expect((screen.getByLabelText('Unit') as HTMLSelectElement).value).toBe('kg');
+    expect((screen.getByLabelText(BODYWEIGHT_COPY.unitLabel) as HTMLSelectElement).value).toBe(
+      'kg',
+    );
   });
 
   it('one weight → ✓ 84.5 lb, read as "Logged 84.5 lb", and a Change control', () => {
@@ -132,7 +134,7 @@ describe('BodyweightSection — its states', () => {
     expect(screen.getByText(BODYWEIGHT_COPY.logged).className).toContain('sr-only');
     expect(screen.getByText(shown(w), { exact: false })).toBeTruthy();
     // THE half that stops the second submit: no create form.
-    expect(screen.queryByLabelText('Weight')).toBeNull();
+    expect(screen.queryByLabelText(BODYWEIGHT_COPY.weightLabel)).toBeNull();
     expect(screen.queryByRole('button', { name: BODYWEIGHT_COPY.logLabel })).toBeNull();
     expect(
       screen.getByRole('button', { name: changeLabel(BODYWEIGHT_COPY.changeSubject, shown(w)) }),
@@ -172,7 +174,7 @@ describe('BodyweightSection — its states', () => {
   it('a read-only day with nothing → "Nothing logged.", not a bare heading', () => {
     render(section({ writable: false }));
     expect(screen.getByText(BODYWEIGHT_COPY.noneOnClosedDay)).toBeTruthy();
-    expect(screen.queryByLabelText('Weight')).toBeNull();
+    expect(screen.queryByLabelText(BODYWEIGHT_COPY.weightLabel)).toBeNull();
   });
 });
 
