@@ -159,7 +159,8 @@ Build the body from the PR template: Description (what, why, backlog id, plan li
 tested (with boundary cases for endpoints), Test configuration, Screenshots, Diagram. Rules:
 
 - **Mermaid** for any schema, flow or model change: an ERD or flowchart that matches
-  `docs/architecture.md`. **No backticks inside node labels**, which breaks the Mermaid lexer.
+  `docs/architecture.md`. The `pr-mermaid` check parses it on every description edit; the
+  traps it catches are in `docs/lessons.md` → Mermaid.
 - **Mermaid progress chart** on a milestone PR, copied from the milestone file with this step marked
   (above). The two diagrams answer different questions — one is the shape of the change, the other is
   how much milestone is left — so a PR can owe both.

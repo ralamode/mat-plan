@@ -1,0 +1,298 @@
+# DX-20 — a CI check that every Mermaid diagram in a PR description parses
+
+> Backlog: [plan.md](../plan.md) row DX-20. Branch: `chore/dx-20-pr-mermaid-check`.
+
+## Where this sits
+
+- **Developer tooling**, no milestone. The board asked for it on 2026-12-05, after #916's sequence
+  diagram did not render because a message held a `;`. Until now a script outside the repo
+  (Mermaid's own parser under jsdom) has been run by hand after every PR post. This PR moves that
+  check into the repo and runs it on every pull request.
+- Roadmap alignment (2026-12-05): checked against the private roadmap; nothing to add here. No
+  `docs/plan.md` or `docs/roadmap.md` row owns PR-description checks
+  (`git grep -in "mermaid\|pr description\|pr body" -- docs/plan.md docs/roadmap.md` finds only the
+  roadmap's own diagram). `docs/roadmap.md`: no item moves.
+
+## Goal
+
+A pull request whose description holds a Mermaid block that GitHub cannot render gets a red check,
+naming the block and the parser's message. Today the only signal is a pink "Unable to render rich
+display" box that someone has to open the PR and notice. [lessons.md](../lessons.md) → the Mermaid
+entry (`docs/lessons.md:198-228`) lists four ways this has broken, every one found by eye after posting.
+
+## Acceptance
+
+- plan.md DX-20: _"Every Mermaid block in a pull request's description is parsed by the Mermaid
+  version GitHub renders with, on every PR event that can change it; a block that does not parse
+  fails a check that names the block and the parser's message."_
+- Done when:
+  - opening a PR, pushing to it, or **editing its description** runs the check;
+  - a description with a `;` in a sequence message, a backtick in a label, a `\"` in a label or a
+    `gantt` keyword in a task name fails, and the log names the block and its line in the description;
+  - a description with no Mermaid, or only valid Mermaid, passes;
+  - the job reads the description from the event payload: no secret, no API call, `contents: read`;
+  - the self-test runs on every PR in the same workflow, and each case asserts the exact summary line
+    and exit code, so a crash (exit 3) can never pass as a failing diagram (exit 1).
+
+## Decisions (the handoff's questions)
+
+| Question                        | Answer                                                                                                                                                                                                            | Why                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Where do the dependencies live? | **Their own package, `.github/mermaid-check/`**, with its own `pnpm-workspace.yaml` (so it is its own root) and `pnpm-lock.yaml`. Not a root devDependency.                                                       | Mermaid's tree is ~150 packages and ~220 MB. As a root devDependency every full install would carry it: `quality`, `e2e`, each mutation shard, `metrics.yml`, Vercel's build, every worktree, and `migrate.yml`, the Production job that holds the database credential (`migrate.yml:80, 91`). Only this job needs it. |
+| Which Mermaid?                  | **Exactly 12.3.0**, the version GitHub renders with (Probes).                                                                                                                                                     | A check on a different version accepts or rejects differently. The board's script ran 11.17.2.                                                                                                                                                                                                                         |
+| Which event and job?            | **A new workflow**, `.github/workflows/pr-mermaid.yml`, on `pull_request` types `opened, edited, reopened, synchronize`.                                                                                          | `ci.yml` listens to the default types, which exclude `edited`. Adding it there would re-run all of CI on every description edit, and its `cancel-in-progress` group would cancel a running `quality` (`ci.yml:19-21`).                                                                                                 |
+| Required or advisory?           | **Advisory.** Not in the "Protect Main" ruleset.                                                                                                                                                                  | Only `quality` and `gitleaks` are required (AGENTS.md → CI checks). The review-pr shipit bar ("CI green") covers it, as it does `e2e`. Requiring it is a ruleset setting, the maintainer's; the job name `pr-mermaid` is chosen to stay stable if it ever is.                                                          |
+| Body from the payload?          | **Yes**, from `$GITHUB_EVENT_PATH`.                                                                                                                                                                               | No API call and no `${{ github.event.pull_request.body }}` in a `run:` line (that is script injection).                                                                                                                                                                                                                |
+| Supply chain                    | See "Supply chain".                                                                                                                                                                                               | SECURITY.md → Supply chain.                                                                                                                                                                                                                                                                                            |
+| Action pins                     | The three actions `ci.yml` uses, same SHAs and comments (`ci.yml:38, 287, 290`), duplicated on purpose (the ruling at `metrics.yml:59-64`). `actions:check --resolve` runs on this PR because a workflow changed. | SEC-2.                                                                                                                                                                                                                                                                                                                 |
+
+## Probes (2026-12-05)
+
+- **GitHub's Mermaid is 12.3.0.** GitHub's viewer (`viewscreen.githubusercontent.com/markdown/mermaid`)
+  loads one bundle, `mermaidMarkdown-<hash>.js`, whose render call passes its version:
+  `renderer.draw(e,t,"12.3.0",C)`. Re-probe: `curl` the viewer page, `curl` the bundle it names,
+  `grep -o 'draw(e,t,"[0-9.]*"'`. The steps go in the lessons entry.
+- **Under 12.3.0 + jsdom 31.0.1:** all four lessons traps fail, with GitHub's messages, and the 24
+  diagrams in `docs/architecture.md`, `docs/roadmap.md` and `docs/milestones/beta-1.md` pass, in
+  under a second.
+- **Mermaid needs a DOM to parse:** without one, every flowchart and gantt fails with
+  `DOMPurify.addHook is not a function`.
+- **An `%%{init}%%` directive in one block changes the global config** for the next
+  (`mermaidAPI.getConfig()` differs after the parse). GitHub renders each block on its own, so the
+  script re-initialises before every block. (Mid-build: only theme keys change; see below.)
+- **A hostile label** (`<img src=… onerror=…><script>…</script>`) parses without running a script
+  under the jsdom options below.
+- **markdown-it (`commonmark` preset)** finds a fence inside a block quote and inside a list item,
+  ignores one inside an HTML comment, and treats a `mermaid` fence inside a longer outer fence as
+  content. The board's regex missed the first two and wrongly counted the last two. A fence inside
+  `<details>` with no blank line before it is swallowed by the HTML block, as CommonMark says.
+- **`minimumReleaseAge: 10080` (7 days) in the package's own `pnpm-workspace.yaml` works:** with it,
+  pnpm 11.13.1 locked `dompurify` 3.5.0 and `@iconify/utils` 3.1.7, not the 3.5.1 (2026-12-02) and
+  3.1.8 (2026-12-05) that Mermaid's caret ranges would otherwise take. No package in the tree has a
+  build script (`pendingBuilds: []`).
+- _Unverified:_ whether GitHub renders an info string of `Mermaid` (capital M). The script matches
+  `mermaid` exactly, as the lessons traps were all seen with lower case.
+
+## File-by-file changes
+
+| Path                                                    | Change | What & why                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `.github/mermaid-check/package.json`                    | NEW    | `private`, `type: module`; exact pins `mermaid 12.3.0`, `jsdom 31.0.1`, `markdown-it 15.0.3`; scripts `check` and `test`.                                                                                                                                                                                                            |
+| `.github/mermaid-check/pnpm-workspace.yaml`             | NEW    | Makes the folder its own pnpm root (`packages: []`) and sets `minimumReleaseAge: 10080`, with the reason.                                                                                                                                                                                                                            |
+| `.github/mermaid-check/pnpm-lock.yaml`                  | NEW    | Generated. Prettier already ignores every `pnpm-lock.yaml`.                                                                                                                                                                                                                                                                          |
+| `.github/mermaid-check/check-mermaid.mjs`               | NEW    | The checker (shape below).                                                                                                                                                                                                                                                                                                           |
+| `.github/mermaid-check/check-mermaid.test.sh`           | NEW    | Self-test (below).                                                                                                                                                                                                                                                                                                                   |
+| `.github/workflows/pr-mermaid.yml`                      | NEW    | The workflow (below).                                                                                                                                                                                                                                                                                                                |
+| `.github/dependabot.yml`                                | EDIT   | A second `npm` entry for `/.github/mermaid-check`, the same cooldowns, ignoring every Mermaid version: it follows GitHub's renderer, not npm. The comment says this also mutes Mermaid security PRs, names the stand-in (the lessons re-probe runs `pnpm audit` there) and the condition that moves the pin, then points at lessons. |
+| `AGENTS.md`                                             | EDIT   | "CI checks": one clause, the PR Mermaid check runs on description edits and is not required. "Diagrams in the PR description": one clause pointing at the check.                                                                                                                                                                     |
+| `.claude/skills/ship-pr/SKILL.md`                       | EDIT   | The restated backtick trap (`:161-162`) becomes a pointer: the check runs on the PR, traps are in lessons → Mermaid.                                                                                                                                                                                                                 |
+| `docs/lessons.md`                                       | EDIT   | The Mermaid entry's "the check that caught both" line points at the check; the re-probe and how to run the check on a file.                                                                                                                                                                                                          |
+| `docs/tech-debt.md`                                     | EDIT   | One row: Mermaid in tracked markdown (`docs/**`) is not checked (alternative D), and the root workspace has no `minimumReleaseAge`.                                                                                                                                                                                                  |
+| `docs/plan.md`                                          | EDIT   | The DX-20 row, linking this plan.                                                                                                                                                                                                                                                                                                    |
+| `docs/changelog/<date>-chore-dx-20-pr-mermaid-check.md` | NEW    | Fragment.                                                                                                                                                                                                                                                                                                                            |
+
+Size: code and tests ~250 lines (script ~110, self-test ~100, workflow ~45), the lockfile its own
+generated file, docs ~40, this plan.
+
+### The workflow
+
+```yaml
+# PR Mermaid (DX-20, docs/plans/dx-20-pr-mermaid-check.md): parses every Mermaid block in the PR
+# description with the Mermaid version GitHub renders with. Advisory, not a required check.
+# Its own workflow because it must run on `edited`, which ci.yml does not listen to (and should
+# not: an edit would re-run, and cancel, all of CI).
+# The description is untrusted (any fork). It is read from the event payload file, never through
+# ${{ }} in a run line. Never switch this to pull_request_target: install and the script would run
+# a fork's code with a write token.
+name: PR Mermaid
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  pr-mermaid:
+    name: pr-mermaid
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@<ci.yml's SHA> # v7.0.1
+        with: { persist-credentials: false }
+      # These setup steps repeat ci.yml's on purpose: metrics.yml:59-64.
+      - name: Setup pnpm
+        uses: pnpm/action-setup@<ci.yml's SHA> # v6.1.1
+      - name: Setup Node
+        uses: actions/setup-node@<ci.yml's SHA> # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: .github/mermaid-check/pnpm-lock.yaml
+      - name: Install (frozen lockfile)
+        run: pnpm --dir .github/mermaid-check install --frozen-lockfile
+      - name: Self-test
+        run: pnpm --dir .github/mermaid-check test
+      - name: Mermaid in the PR description
+        run: pnpm --dir .github/mermaid-check check --event "$GITHUB_EVENT_PATH"
+```
+
+- **No job-level `if:`** that skips title-only edits: a skipped run is the newest result for the head
+  commit and would hide an earlier failure. Every `edited` event costs one small job (~30 s).
+- `synchronize` is needed although a push cannot change the body: checks attach to the head commit.
+- `cache-dependency-path` keys the pnpm cache on this package's lockfile, so this job never saves a
+  partial store under the key `ci.yml`'s jobs restore.
+- _Unverified until the build:_ `pnpm --dir <folder> install` uses the folder's own
+  `pnpm-workspace.yaml` and not the repo root's. Probe: after the install,
+  `.github/mermaid-check/node_modules/mermaid` exists and the root has no `node_modules`.
+
+### The script's shape
+
+- **Sources** (`node:util` `parseArgs`): `--event <path>` (CI) or `--file <path>` (repeatable; local,
+  any markdown, e.g. `gh pr view <n> --json body -q .body > f`). No `gh` mode: the board's own script
+  keeps covering comments until the board decides.
+- `--event` requires `pull_request` to be an object with a `body` key (which may be `null`, meaning
+  empty); anything else exits 2. If `GITHUB_RUN_ATTEMPT` is greater than 1 it exits 2 with "a re-run
+  replays the description as it was when the event fired; edit the description to re-check", so a
+  re-run of an old green run cannot hide a newer red one.
+- **Fences** come from `markdown-it` (`commonmark` preset): every `fence` token whose info string's
+  first word is `mermaid`, with its document line from `token.map`.
+- **Parsing:** jsdom set up once, `new JSDOM('<!doctype html><html><body></body></html>',
+{ pretendToBeVisual: true })` and no other options (no `runScripts`, no `resources`, no `url`); its
+  globals installed before Mermaid is imported. Before each block,
+  `mermaid.initialize({ startOnLoad: false, securityLevel: 'strict' })`, so one block's `%%{init}%%`
+  cannot change the next. Parse only; nothing renders.
+- **Output:** every string from the description passes through one `clean()` that strips C0/C1
+  control characters (keeps `\n` and `\t`) and the bidi controls. In CI (`GITHUB_ACTIONS=true`) the
+  per-block report is printed between `::stop-commands::<crypto.randomUUID()>` and `::<token>::`, so
+  nothing in a description or a parser message can act as a workflow command, `##[...]` forms
+  included. After the window, one `::error::<f> of <n> Mermaid block(s) in the PR description do not
+parse` with no description text in it, and the summary line `<n> mermaid block(s), <f> failing`.
+- **Exit codes:** 0 all parse (or none); 1 at least one fails; 2 usage or payload error; 3 the
+  checker itself crashed (a top-level `catch`), so a broken install never reads as a broken diagram.
+
+## Supply chain
+
+- **New:** Mermaid 12.3.0 and its tree (~150 packages, ~220 MB), plus `markdown-it` 15.0.3
+  (2026-10-16). jsdom is already in the repo (`apps/web/package.json:63`), here pinned to the same
+  version. Every package is **installed only by this one job** and by a developer who runs it; no
+  other job, deploy or worktree install sees it, the root lockfile does not change, and nothing
+  under `apps/` or `packages/` imports it.
+- **Minimum age:** `minimumReleaseAge: 10080` in the package's own config applies to every
+  resolution there, the first add included (Probes). The root workspace has no such setting; adding
+  it there is a separate change (tech-debt row).
+- **Build scripts:** none in the tree; pnpm 11 blocks any that appears unless listed, and this
+  package lists none. A Mermaid-tree package must never get an `allowBuilds` entry.
+- **Dependabot:** jsdom and markdown-it get version PRs with the 7-day cooldown. Mermaid is ignored,
+  which also mutes its security PRs; the stand-in is `pnpm audit` in this folder as part of the
+  re-probe. The dev tree is not audit-gated anywhere (SECURITY.md).
+- **Untrusted input:** a fork's description. The job has `contents: read`, no secrets (a fork's
+  `pull_request` run gets none), `persist-credentials: false`, a 5-minute timeout, and parses without
+  rendering. GitHub caps a description at 65,536 characters. A fork can rewrite the workflow or the
+  script on its own PR; that only makes an advisory check lie, the residual `ci.yml:296-299`
+  already accepts.
+
+## Test plan
+
+`check-mermaid.test.sh` (bash, no network), fixtures inline. **Every case asserts the exit code and
+the exact summary line**, so an import failure (exit 3, no summary) fails every case.
+
+1. no Mermaid → exit 0, `0 mermaid block(s), 0 failing`;
+2. valid flowchart, sequence, ER and gantt → exit 0, `4 …, 0 failing`;
+3. the four lessons traps, one block each → exit 1, `4 …, 4 failing`, and each block's document line
+   is named. This is the case that fails if the parser accepts everything;
+4. a broken block inside a 4-backtick outer fence and inside an HTML comment → exit 0, `0 …`;
+5. a block in a block quote, one in a list item, CRLF line endings → found and parsed;
+6. a label full of HTML (`<img onerror>`, `<script>`) parses. That no script runs rests on the JSDOM
+   options, not on this case (see Mid-build checks);
+7. injection: a failing block whose first line and parser message carry `::warning::x`,
+   `a ##[error]x`, `%0A::notice::x`, a terminal escape and a bidi override, run with
+   `GITHUB_ACTIONS=true` → no stdout line outside the stop-commands window starts with `::` (after
+   trimming) other than the script's own, none contains `##[`, and no escape or bidi character
+   reaches stdout;
+8. `--event`: `"body": null` → exit 0; `{}` → exit 2; a missing file → exit 2;
+   `GITHUB_RUN_ATTEMPT=2` → exit 2.
+
+Local: `pnpm --dir .github/mermaid-check install --frozen-lockfile`, then
+`pnpm --dir .github/mermaid-check test` and `… check --file docs/architecture.md`.
+CI: the workflow's Self-test step on every PR, then the check on this PR's own description (which
+carries a diagram).
+
+## Risks / rollback
+
+- **GitHub moves off 12.3.0.** A check that rejects what GitHub renders teaches people to ignore it;
+  one that accepts what GitHub rejects misses. Mitigation: the exact pin, the re-probe in lessons,
+  and a bump being a PR that re-runs it. An automated drift check is out of scope.
+- **jsdom is not a browser.** Parse does not lay out or render; the probes cover the four diagram
+  types this repo uses.
+- **A second lockfile.** One more `directory` for Dependabot and one more install path, the price of
+  keeping ~150 packages out of every other job.
+- Rollback: delete the workflow. Nothing else depends on it.
+
+## Alternatives considered
+
+- **A. A step in `ci.yml`'s `quality`.** Rejected: `edited` on all of CI (Decisions).
+- **B. Mermaid as a root devDependency** (the first draft). Rejected by four lenses: every install
+  in the repo, Vercel's and the Production migrator's included, pays for one advisory job, and its
+  self-test cannot run in `guards:test`, which runs before install (`ci.yml:321-328`).
+- **C. `npm install mermaid@x jsdom@y` in the job.** Rejected: transitive versions float, no lockfile,
+  no minimum age.
+- **D. Lint Mermaid in `docs/**/*.md` too.** Worth doing (`docs/architecture.md` carried two broken
+  diagrams on main until 2026-12-01). The script's `--file` mode makes it a second step in this
+  workflow, triggered on `docs/**` paths. A tech-debt row, not this PR.
+- **E. Check comments, via `issue_comment`.** Rejected for CI: such a run attaches to the default
+  branch, never to the PR's head. Comments stay with the board's script for now.
+- **F. A hand-written CommonMark fence scanner** (the first draft). Rejected after the markdown-it
+  probe: block quotes, list items and HTML comments are the cases a scanner gets wrong.
+- **G. Read the live body through the API** to defeat a stale re-run. Rejected for a token and a
+  network call; refusing a re-run attempt does the same job offline.
+
+## Out-of-scope / deferred
+
+- Mermaid in tracked markdown (alternative D): tech-debt row.
+- `minimumReleaseAge` for the root workspace: named in the same row.
+- Making the check required (a ruleset change, the maintainer's).
+- The board's `tools/check-pr-mermaid.mjs` (outside the repo) still runs Mermaid 11.17.2. The desk
+  is told, with the 12.3.0 finding.
+
+## Open questions
+
+None.
+
+## Review-response log (adversarial panel)
+
+> Panel cost: correctness 101k · 4m52s, scope 79k · 2m11s, architecture 98k · 3m00s, reuse 106k ·
+> 3m01s, security 114k · 4m59s.
+> Models: high-stakes no · every lens: opus (frontmatter).
+
+### Engineering panel (round 1, on the first draft)
+
+| #   | Lens                                       | Critique (short)                                                                                                   | Verdict             | Resolution                                                                                                                |
+| --- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 1   | all five                                   | Self-test in `guards:test`, which runs before install (`ci.yml:321-328`): red `quality` on every PR                | **accepted**        | Self-test runs in the new workflow after its own install.                                                                 |
+| 2   | Correctness, Reuse, Security               | Copied-script "can fail" case passes on an import crash (bare specifiers do not resolve from a temp dir)           | **accepted**        | Case dropped (scope: case 3 already fails an accept-all parser); exit 3 for a crash; every case asserts the summary line. |
+| 3   | Scope, Correctness, Security, Architecture | Root devDependency: ~220 MB in every install, Vercel and the Production migrator included                          | **accepted**        | Own package under `.github/mermaid-check/` (was alternative B). Drops the jsdom catalog move and the `--filter` probe.    |
+| 4   | Security                                   | Adding Mermaid bypasses the 7-day age; two caret ranges reach this week's releases                                 | **accepted**        | `minimumReleaseAge: 10080` in the package's config; probed (dompurify 3.5.0, iconify 3.1.7).                              |
+| 5   | Security, Reuse                            | Only `::error::` escaped; body text and parser messages can inject workflow commands (`TrimStart`, `##[` anywhere) | **accepted**        | Untrusted output inside a random `stop-commands` window; the one annotation carries no body text; test case 8.            |
+| 6   | Scope, Architecture, Security              | `--pr` mode: untested network path, consumer out of scope, strangers' comments printed raw                         | **accepted**        | Dropped. `--file` covers local use; control characters stripped from all output anyway.                                   |
+| 7   | Correctness                                | Re-running an old green run masks a newer red                                                                      | **accepted**        | Exit 2 on `GITHUB_RUN_ATTEMPT > 1` (alternative G rejected).                                                              |
+| 8   | Correctness                                | Payload without `pull_request` passes as 0 blocks                                                                  | **accepted**        | Exit 2; test case 9.                                                                                                      |
+| 9   | Correctness, Security                      | Scanner disagrees with GitHub (block quotes, lists, HTML comments)                                                 | **accepted**        | markdown-it, probed; cases 4-5.                                                                                           |
+| 10  | Security                                   | `%%{init}%%` bleeds into the next block                                                                            | **accepted**        | Probed true; re-initialise per block; case 6.                                                                             |
+| 11  | Security                                   | jsdom and Mermaid options unspecified for hostile HTML                                                             | **accepted**        | Options pinned in the plan; case 7.                                                                                       |
+| 12  | Security                                   | Ignoring Mermaid in Dependabot mutes security PRs                                                                  | **accepted**        | Said in the entry; `pnpm audit` in the re-probe as the stand-in.                                                          |
+| 13  | Security                                   | Production-job exposure unstated                                                                                   | **accepted**        | Moot under the own package; Supply chain says so.                                                                         |
+| 14  | Architecture                               | Workflow lacks header, step names, ci.yml's concurrency form, a stable job name                                    | **accepted**        | All four; job name `pr-mermaid`.                                                                                          |
+| 15  | Architecture                               | Script name matches the board's copy and won't fit docs linting                                                    | **accepted**        | `check-mermaid.mjs`.                                                                                                      |
+| 16  | Architecture, Scope                        | Tech-debt row and roadmap line missing; contradictions (cooldown, B wording)                                       | **accepted**        | Table rows added; contradictions gone with the rewrite.                                                                   |
+| 17  | Reuse                                      | Workflow should call through pnpm, not `node`                                                                      | **accepted**        | `pnpm --dir … check` / `test`.                                                                                            |
+| 18  | Reuse                                      | Re-probe procedure in two homes                                                                                    | **accepted**        | Lessons holds it; Dependabot's comment points there.                                                                      |
+| 19  | Reuse                                      | ship-pr restates a trap                                                                                            | **accepted**        | Pointer to lessons and the check. The same restatement in `db-migration/SKILL.md:173` is pre-existing and left.           |
+| 20  | Reuse                                      | Board copy diverges (11.17.2, regex); retirement undated                                                           | **partly accepted** | The desk is told with the 12.3.0 finding; editing board files is the desk's call, not this PR's.                          |
+| 21  | Correctness                                | Install-cost measurement skewed by a cold cache; Vercel uncounted                                                  | **moot**            | No root install change.                                                                                                   |
+| 22  | Scope                                      | Defer tilde, indent and unclosed-fence cases                                                                       | **accepted**        | markdown-it owns them; no hand-written cases.                                                                             |
+| 23  | Reuse                                      | Extract a shared log-escaping helper (third copy)                                                                  | **rejected**        | No escaping is written: the stop-commands window replaces it, and the one annotation has fixed text.                      |
+| 24  | Correctness                                | `--fail-if-no-match` on the filtered install                                                                       | **moot**            | No `--filter`.                                                                                                            |
+| —   | NITs                                       | `ci.yml:37` → `:38`; `verify_deps` env does nothing here; timeout 5 min                                            | **accepted**        | Fixed / dropped / set.                                                                                                    |

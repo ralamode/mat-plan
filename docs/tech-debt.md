@@ -15,6 +15,21 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### Mermaid in tracked docs is not checked, and the root workspace has no minimum release age (added 2026-12-05, DX-20)
+
+- **What & why it's debt:** DX-20's `pr-mermaid` check parses diagrams in PR descriptions only.
+  `docs/architecture.md`, `docs/roadmap.md` and the milestone files hold the repo's diagrams, and
+  `architecture.md` carried two that GitHub could not render until 2026-12-01. Separately, the
+  root `pnpm-workspace.yaml` has no `minimumReleaseAge`: Dependabot's 7-day cooldown covers its
+  PRs, but a hand-run `pnpm add` resolves whatever was published a minute ago. DX-20's own package
+  sets 7 days.
+- **Impact:** a broken doc diagram is found by eye; a hand-added dependency can lock a release from
+  inside the window the cooldown exists for.
+- **Proposed fix:** a second step in `.github/workflows/pr-mermaid.yml`, on `docs/**` paths, running
+  `check-mermaid.mjs --file` over the changed markdown. `minimumReleaseAge: 10080` in the root
+  `pnpm-workspace.yaml`, after checking what Dependabot and `pnpm install --frozen-lockfile` do with it.
+- **Severity:** low.
+
 ### The heavy-run lock's crashed-stealer recovery has one untested gap (added 2026-12-04, the race-test fix)
 
 - **What & why it's debt:** `pid-lock.mjs` clears a stale lock only under a steal guard. A guard

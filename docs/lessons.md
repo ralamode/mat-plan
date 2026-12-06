@@ -226,6 +226,18 @@ movement'`), which `architecture.md:99` already does and which renders. ⚠️ *
       out of task names.** (#863, 2026-12-01)
     - The check that caught both: open the file on GitHub after pushing and look for the pink
       "Unable to render rich display" box.
+  - **Since DX-20 the `pr-mermaid` check parses every block in a PR description** with the Mermaid
+    version GitHub renders with (12.3.0 on 2026-12-05), on open, push and every description edit.
+    Comments and tracked docs are not checked by CI: before posting, write the body to a file and
+    run `pnpm --dir .github/mermaid-check install --frozen-lockfile` once, then
+    `pnpm --dir .github/mermaid-check check --file <file>`.
+    - **When GitHub moves Mermaid (the re-probe):** fetch GitHub's viewer with `curl -sL`,
+      `https://viewscreen.githubusercontent.com/markdown/mermaid`. It names one
+      `/static/assets/mermaidMarkdown-<hash>.js`; `curl` that from the same host and
+      `grep -o 'draw(e,t,"[0-9.]*"'` prints GitHub's version. If it differs from
+      `.github/mermaid-check/package.json`, bump the pin in a PR (Dependabot ignores Mermaid there on
+      purpose), run `pnpm --dir .github/mermaid-check audit` and the self-test, and check that
+      the traps above still fail. (DX-20, 2026-12-05)
 
 - **A red "Build Failed" on Vercel for a branch that contains no app — `The specified Root Directory
 "apps/web" does not exist`.** → Vercel builds **every pushed branch** by default, and the

@@ -1968,6 +1968,15 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   SHA, treats an unfinished lens as incomplete, and re-reviews only the fix commits. Docs-shaped, no
   plan.
 
+- **DX-20 — a PR whose description holds a Mermaid diagram GitHub cannot render gets a red check.**
+  _(board, 2026-12-05, after #916's sequence diagram did not render.)_ Every Mermaid block in a pull
+  request's description is parsed by the Mermaid version GitHub renders with, on every PR event that
+  can change it; a block that does not parse fails a check that names the block and the parser's
+  message. ✅ `.github/workflows/pr-mermaid.yml` (advisory, its own workflow so a description edit
+  re-runs it) runs `.github/mermaid-check/`, its own package with Mermaid pinned to GitHub's 12.3.0
+  and a 7-day minimum release age. [Plan](./plans/dx-20-pr-mermaid-check.md), five lenses.
+  Tracked docs are not checked yet ([tech-debt](./tech-debt.md)).
+
 - **PERF-1 — measure Web Vitals from real use, and budget the client bundle.** _(maintainer,
   2026-11-13; [principles](./principles.md) → Fast is a feature.)_ The budget (p75 mobile: LCP < 2.5 s ·
   INP < 200 ms · CLS < 0.1) is written in AGENTS.md and ADR 0001 but nothing measures it. **(a)** Land
