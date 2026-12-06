@@ -1,0 +1,12 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index a12cfd4c..f165730d 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1346,7 +1346,6 @@ const erasureAccountRecheck: Correction = {
+         }
+       });
+       return await db.transaction(async (tx) => {
+-        await setLocalTimeouts(tx, '60s');
+         const txDb = tx as unknown as Database;
+         const [{ name } = { name: '' }] = rowsOf<{ name: string }>(
+           await tx.execute(sql`SELECT current_database() AS name`),

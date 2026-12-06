@@ -1,10 +1,10 @@
 diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
-index 9ec3f099..5c1f5e7d 100644
+index 00699a2b..d041dd06 100644
 --- a/packages/db/scripts/corrections/registry.ts
 +++ b/packages/db/scripts/corrections/registry.ts
-@@ -891,6 +891,7 @@ const createHousehold: Correction = {
-       }
-       const ids = parseAccountList(process.env[CREATE_HOUSEHOLD_ACCOUNTS_ENV]);
+@@ -1061,6 +1061,7 @@ const createHousehold: Correction = {
+         CREATE_HOUSEHOLD_ACCOUNTS_ENV,
+       );
        const n = ids.length;
 +      console.log(ids[0]);
        ids.forEach((id, i) => {

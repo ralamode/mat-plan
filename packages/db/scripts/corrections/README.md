@@ -59,8 +59,9 @@ still needs its own PR. Each correction below names the row that fixes the cause
    claim's does: no runner change and no flag. ✅ **Amended 2026-12-04 (`PRIV-3` 2b-i):** this
    paragraph used to say it needed a `--household <public_id>` flag; `PRIV-3` Q1 settled the
    environment _(maintainer, 2026-11-17)_. Its row records no household, ever, and no date.
-   ⚠️ **Not run in production before `PRIV-3` 2b-ii**, which adds the account re-check that must
-   precede any Clerk deletion; until then the hand runbook is the procedure.
+   Its procedure is the runbook's (2b-ii); **`erasure-account-recheck`** is that procedure's second
+   standing entry, a `report` that reads its accounts from `ERASE_RECHECK_CLERK_USER_IDS` the same
+   way and answers by position only, refusing what it can recognise as not production; the runbook's host comparison is the positive check.
    **`delete-legacy-movements-2026-11-20` (CAT-3 R1) departs from rules 3 and 5:** it targets by a
    predicate (`legacyMovement()`: global rows that are not catalog rows, or carry a legacy seed
    `public_id`) and deletes by the internal ids it locked, never a `public_id` given to it; and, as a
@@ -107,6 +108,7 @@ before it is run, so a row lands here as `pending` and is dated in a follow-up c
 | `erase-seeded-household-2026-11-19`  | The fresh start deletes the seeded household and everything in it (K7)                             | PRIV-3 · CAT-3 R0 | `pending`              |
 | `delete-legacy-movements-2026-11-20` | The fresh start replaces the old global movements with the catalog, and the app cannot delete them | PRIV-3 · CAT-3 R1 | `pending`              |
 | `erase-household`                    | A household asked to be deleted, with everyone in it; never names one                              | PRIV-3            | standing — never dated |
+| `erasure-account-recheck`            | Before a household erasure deletes a sign-in account: does it still have a live membership?        | PRIV-3            | standing — never dated |
 
 ⚠️ **`household-claim-2026-10-25` carries NEITHER target in this table, deliberately.** It takes a
 household `public_id` and a Clerk user id from the **environment**, and both are personal data in a
