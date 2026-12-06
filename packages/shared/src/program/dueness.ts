@@ -17,7 +17,10 @@ import { MISSED_MOVE_WINDOW_DAYS, MOVE_AHEAD_DAYS, type MoveReason } from './sch
  * here takes a `DayPlan` or a `ProgramView`.
  */
 
-/** One assignment of the athlete to a program. `lastDay` is inclusive, as the database holds it. */
+/**
+ * One assignment of the athlete to a program. `lastDay` is inclusive, as the database holds it.
+ * **Live rows only**: a soft-deleted assignment is never a fact, as the resolver's read skips it.
+ */
 export type ScheduleAssignment = {
   assignmentId: string;
   programPublicId: string;
@@ -42,7 +45,9 @@ export type ScheduleWeekdayRow = {
  * A program the athlete is on, or was. `workouts` holds its **live** workouts, in the program's
  * own order; `week` names each weekday's workouts in slot order. A hidden workout is in neither
  * list, so it is due nowhere (C21). `order` is the program's place among the athlete's current
- * programs (`DayPlan.programs[].order`), `null` for one they have since left.
+ * programs (`DayPlan.programs[].order`), `null` for one they have since left. A hidden program is
+ * on no day (`assignmentsOn`), and the resolver counts it as no current program either (PR 7b's
+ * builder owes that).
  */
 export type ScheduleProgram = {
   programPublicId: string;
@@ -118,7 +123,11 @@ function liveProgramOf(facts: ScheduleFacts, workoutPublicId: string) {
   );
 }
 
-/** The athlete's assignment to this program whose period covers `day`, if any. */
+/**
+ * The athlete's assignment to this program whose period covers `day`, if any: **the row only.** A
+ * hidden program's row is still returned; a caller that asks whether the athlete is on the program
+ * adds the live parent (`liveProgramOf`, or `assignmentsOn`, which leaves it out).
+ */
 export function assignmentOn(
   facts: ScheduleFacts,
   programPublicId: string,

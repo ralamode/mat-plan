@@ -125,8 +125,10 @@ describe('workoutDueOn: the regular branch', () => {
     });
     expect(workoutDueOn(facts, W, D)).toBe(false);
     expect(workoutDueOn(facts, Y, D)).toBe(true);
-    // Nor is the athlete on it that day: the resolver's join leaves a hidden program out.
+    // Nor is the athlete on it that day: the resolver's join leaves a hidden program out. The row
+    // itself is still found; `assignmentOn` answers the row only.
     expect(assignmentsOn(facts, D).map((a) => a.assignmentId)).toEqual(['b']);
+    expect(assignmentOn(facts, A, D)?.assignmentId).toBe('a');
   });
 
   it('lists a program once on a day two of its rows cover (no constraint refuses the overlap)', () => {

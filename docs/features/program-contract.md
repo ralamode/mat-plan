@@ -754,9 +754,10 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
     plan P45, P46). `program/dueness.ts` holds it: `workoutDueOn`'s two branches, each with its
     live-parent conjuncts, home's eligibility (`regularlyDueOn`, which ignores W's own move), the
     day's occurrences in P42's order (programs in the day's order, `assignmentsOn`: the current
-    ones by rank, then those since left by the covering row, as the resolver ranks them), and the
+    ones by rank, then those since left by the covering row, a hidden one on no day, as the
+    resolver reads them), and the
     movable list. It takes one athlete's
-    `ScheduleFacts` (live weekday rows only, sets live or un-ticked), never a `DayPlan` or a
+    `ScheduleFacts` (live assignment and weekday rows only, sets live or un-ticked), never a `DayPlan` or a
     `ProgramView`. The fixture builder converts its world once, in `assignmentsOf` (the one place
     a world's `to`, the first day off, becomes `lastDay`; `factsOf` builds on it), and reads due-ness from it, so a fixture
     and the rule cannot disagree; `fixtures.snapshot.test.ts` froze the main fixtures before the
