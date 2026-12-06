@@ -298,9 +298,12 @@ export const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g
  * **The weigh-in editor's field, whatever unit it names**: `AMEND_COPY.valueLabel`'s own text before
  * the unit, escaped, never re-typed (`Weight (`), so a reworded label moves every locator with it.
  */
-export const AMEND_WEIGHT_FIELD = new RegExp(
-  `^${escapeRegExp(AMEND_COPY.valueLabel('\u0000').split('\u0000')[0]!)}`,
-);
+export const AMEND_WEIGHT_FIELD = (() => {
+  const prefix = AMEND_COPY.valueLabel('\u0000').split('\u0000')[0]!;
+  // An empty prefix would be `/^/`, which matches every labelled field.
+  if (!prefix) throw new Error('AMEND_COPY.valueLabel no longer starts with fixed text');
+  return new RegExp(`^${escapeRegExp(prefix)}`);
+})();
 
 /**
  * Adds an athlete through `/p/new`, as a parent does (PROF-1 a-1u); they land on their day page.

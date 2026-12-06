@@ -22,7 +22,9 @@ import { appSources, WEB_DIR } from './source-scan';
  *   and form plumbing, `data-*`, SVG geometry), a **prose-shaped** literal: a space inside a static
  *   part, a leading capital, or a closing `.`, `…`, `!` or `?`. So an id or a key-shaped value passes;
  * - either of the last two in a property of an object literal spread as attributes
- *   (`{...{ title: 'Save' }}`), by the property's name.
+ *   (`{...{ title: 'Save' }}`, also behind `?:`, `&&`, `||`, `??` or parentheses), by the property's
+ *   name; a computed name is read as an attribute that is not copy, so a prose-shaped value is red.
+ *   A spread of anything else (`{...props}`, a call) is not read.
  *
  * It walks through `?:` (the branches), `&&`, `||`, `??`, `+`, parentheses, `as`, `satisfies`, `!`,
  * an array's elements and a template's `${…}`, and reads a template's static parts as its text. It
@@ -138,13 +140,40 @@ const GLYPH_ENTITIES = new Set([
   'copy',
   'reg',
   'trade',
+  'le',
+  'ge',
+  'ne',
+  'infin',
+  'frac12',
+  'frac14',
+  'frac34',
+  'sup2',
+  'prime',
+  'Prime',
+  'permil',
+  'lrm',
+  'rlm',
+  'shy',
+  'sbquo',
+  'bdquo',
+  'lsaquo',
+  'rsaquo',
+  'dagger',
+  'euro',
+  'pound',
+  'cent',
+  'sect',
+  'para',
 ]);
+
+/** A numeric entity's character; one past Unicode's last code point shows U+FFFD, never a letter. */
+const fromCodePoint = (n: number) => (n <= 0x10ffff ? String.fromCodePoint(n) : '\ufffd');
 
 /** Entities decode to what they show: a number to its character, a named one by {@link GLYPH_ENTITIES}. */
 function decodeEntities(text: string): string {
   return text
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(Number(dec)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => fromCodePoint(Number(dec)))
     .replace(/&([a-z][a-z0-9]*);/gi, (_, name: string) => (GLYPH_ENTITIES.has(name) ? ' ' : 'x'));
 }
 
@@ -192,6 +221,31 @@ function renderedLiterals(node: ts.Expression): ts.Expression[] {
     return [node, ...node.templateSpans.flatMap((s) => renderedLiterals(s.expression))];
   }
   return staticParts(node) ? [node] : [];
+}
+
+/**
+ * The object literals a JSX spread can apply: through `( )`, `as`, `satisfies`, `!`, `?:`'s branches
+ * and either side of `&&`, `||` and `??` (`{...(busy ? { title: 'Saving…' } : {})}`).
+ */
+function spreadObjects(node: ts.Expression): ts.ObjectLiteralExpression[] {
+  if (
+    ts.isParenthesizedExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isSatisfiesExpression(node) ||
+    ts.isNonNullExpression(node)
+  ) {
+    return spreadObjects(node.expression);
+  }
+  if (ts.isConditionalExpression(node)) {
+    return [...spreadObjects(node.whenTrue), ...spreadObjects(node.whenFalse)];
+  }
+  if (ts.isBinaryExpression(node)) {
+    return node.operatorToken.kind === ts.SyntaxKind.PlusToken ||
+      !WALKED_OPERATORS.has(node.operatorToken.kind)
+      ? []
+      : [...spreadObjects(node.left), ...spreadObjects(node.right)];
+  }
+  return ts.isObjectLiteralExpression(node) ? [node] : [];
 }
 
 const shown = (parts: string[]) => parts.join('${…}');
@@ -242,14 +296,17 @@ export function unkeyedCopy(source: string, fileName = 'scan.tsx'): CopyFinding[
       const value = node.initializer;
       const expression = ts.isJsxExpression(value) ? value.expression : value;
       if (expression && ts.isExpression(expression)) attribute(node.name.getText(file), expression);
-    } else if (ts.isJsxSpreadAttribute(node) && ts.isObjectLiteralExpression(node.expression)) {
-      // `{...{ placeholder: 'Name' }}` is the attribute written another way.
-      for (const property of node.expression.properties) {
-        if (
-          ts.isPropertyAssignment(property) &&
-          (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))
-        ) {
-          attribute(property.name.text, property.initializer);
+    } else if (ts.isJsxSpreadAttribute(node)) {
+      // `{...{ placeholder: 'Name' }}` is the attribute written another way. A computed name
+      // (`{...{ [ATTR]: '' }}`) is not known, so it gets the rule of an attribute that is not.
+      for (const object of spreadObjects(node.expression)) {
+        for (const property of object.properties) {
+          if (!ts.isPropertyAssignment(property)) continue;
+          const name =
+            ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)
+              ? property.name.text
+              : '';
+          attribute(name, property.initializer);
         }
       }
     }
@@ -355,6 +412,19 @@ describe('the scanner goes red once, for the right reason (G2)', () => {
       'Pick a day',
     ],
     ['a letter written as a named entity', '<span>&agrave;</span>', 'text', '&agrave;'],
+    [
+      'a copy attribute in a conditional spread',
+      "<button {...(p ? { title: 'Saving…' } : {})} />",
+      'attribute',
+      'Saving…',
+    ],
+    ['a spread after &&', "<button {...(x && { 'aria-label': 'close' })} />", 'attribute', 'close'],
+    [
+      'a prose value under a computed name',
+      "<b {...{ [A]: 'Pick a day' }} />",
+      'attribute',
+      'Pick a day',
+    ],
   ];
   for (const [name, source, kind, text] of red) {
     it(`flags ${name}`, () => {
@@ -401,7 +471,9 @@ describe('the scanner goes red once, for the right reason (G2)', () => {
     ['a role fallback list', '<button role="switch checkbox" />'],
     ['a spread of props', '<input {...props} />'],
     ['plumbing in a literal spread', "<input {...{ className: 'px-2 py-1', id: 'a b' }} />"],
-    ['glyph entities', '<p>&nbsp;&mdash;&hellip;&rarr;</p>'],
+    ['glyph entities', '<p>&nbsp;&mdash;&hellip;&rarr;&le;&frac12;&prime;</p>'],
+    ['an empty value under a computed name', "<p {...{ [DAY_TODAY_ATTR]: '' }} />"],
+    ['a numeric entity past Unicode', '<p>&#x110000;</p>'],
   ];
   for (const [name, source] of green) {
     it(`leaves ${name} alone`, () => {
