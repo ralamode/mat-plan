@@ -134,6 +134,9 @@ file** with that PR's file table, panelled by lenses scaled to its risk, and rec
 below. PRs 5 and 6 are named above because their tables hold open choices. PRs 1 to 4 are specified
 here and need none.
 
+⚠️ Superseded 2026-12-06 — see § The refreshes: each refresh is now its own file, with its
+own log.
+
 ### The order, and why
 
 ```mermaid
@@ -448,7 +451,7 @@ which is canonical, now has eight steps:
 
 A move to the day the occurrence is already on stores nothing, so its retry across a day change
 has no receipt and may answer `invalid`. That is a stated bound: nothing is written on either call.
-This changes three sentences of § Refresh · PR 8, which merged first (#918):
+This changes three sentences of [§ Refresh · PR 8](./beta1-g1-chunk-0-refresh-pr-8.md), which merged first (#918):
 
 | Row                          | It said                                                                                     | Now                                                                                                                                                                   |
 | ---------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -827,6 +830,10 @@ answer, not a Server Action).
 
 ## PR 7 · 0d-i — the fixtures, and one rule for what is due
 
+> **Refreshed 2026-12-04:** [§ Refresh · PR 7](./beta1-g1-chunk-0-refresh-pr-7.md)
+> carries 0b-iii (PR 12), PR 7's cut, the file table and what the code says. Where it differs from
+> this section, the refresh is the current text.
+
 - **One shared, pure dueness-and-fold function,** in `packages/shared/src/program/`: given an
   athlete's assignments, weekday periods and moves, which move of an occurrence is active, and
   whether a workout is due on a day (the spec's `workoutDueOn`, both branches). **Its first caller
@@ -1171,7 +1178,7 @@ transcribing the Beta 1 prototype's seed.
 Each refresh is its own file, written before its PR's code and dated: the section as it merged, and
 its panel's review-response log. They were split out of this plan on 2026-12-06, so that two
 refreshes, or a refresh and an as-built note, no longer edit one file. An amendment to a refresh
-goes in its file.
+goes in its file; § Amendment (2026-12-05) predates the split and stays in this plan.
 
 | PR           | Refresh                                                                  | Written    |
 | ------------ | ------------------------------------------------------------------------ | ---------- |

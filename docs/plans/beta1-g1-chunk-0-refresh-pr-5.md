@@ -1,8 +1,13 @@
 # BETA1-G1 chunk 0 · Refresh · PR 5 (0b-ii) — 2026-12-03, before its code
 
 > Part of [the chunk 0 plan](./beta1-g1-chunk-0-contract.md), moved here unchanged on 2026-12-06 so
-> that each refresh is its own file. A `§` reference this file does not hold is a section of the
-> plan. This refresh's panel rows are at the end, in § Review-response log.
+> that each refresh is its own file; anything added since is dated. A `§` reference this file does
+> not hold is a section of the plan, or of another refresh (the plan's § The refreshes lists them).
+> This refresh's panel rows are at the end, in § Review-response log.
+
+> **Amended on the plan, 2026-12-05:** [§ Amendment (2026-12-05)](./beta1-g1-chunk-0-contract.md#amendment-2026-12-05-pr-5-as-built-the-move-horizon-after-the-replay-lookup)
+> records PR 5 as built: `PROGRAM_REFUSALS`' order has eight steps, the horizon fifth, after the
+> replay lookup. § As built's "seven numbered steps" below predates it.
 
 ## Refresh · PR 5 (0b-ii) — 2026-12-03, before its code
 

@@ -1,8 +1,9 @@
 # BETA1-G1 chunk 0 · Refresh · PR 8 (0d-ii) — 2026-12-04, before its code
 
 > Part of [the chunk 0 plan](./beta1-g1-chunk-0-contract.md), moved here unchanged on 2026-12-06 so
-> that each refresh is its own file. A `§` reference this file does not hold is a section of the
-> plan. This refresh's panel rows are at the end, in § Review-response log.
+> that each refresh is its own file; anything added since is dated. A `§` reference this file does
+> not hold is a section of the plan, or of another refresh (the plan's § The refreshes lists them).
+> This refresh's panel rows are at the end, in § Review-response log.
 
 > **Amended on the plan, 2026-12-05:** [§ Amendment (2026-12-05)](./beta1-g1-chunk-0-contract.md#amendment-2026-12-05-pr-5-as-built-the-move-horizon-after-the-replay-lookup)
 > puts the move horizon fifth of eight steps, after the replay lookup. It changes F79, P54 and one
@@ -212,7 +213,7 @@ for a `toDay` outside the occurrence's assignment, with Move back following it, 
 days' effective day, a live or un-ticked set counting as "logged today", as a move's `started` does
 (maintainer, 2026-12-05).
 
-**Overlap:** #912 inserted its section and its log rows at the same two places in this file, and
+**Overlap:** #912 inserted its section and its log rows at the same two places in this file (the plan, before the 2026-12-06 split), and
 edited the PR table, the order chart and the milestone's chart. This PR merged `main` in after #912
 landed and kept both: row 8 and PR 8's two nodes and bars sit after PR 12 and PR 7, and the count
 is fifteen.

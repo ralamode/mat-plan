@@ -1,8 +1,9 @@
 # BETA1-G1 chunk 0 · Refresh · PR 9 (0d-iii) — 2026-12-04, before its code
 
 > Part of [the chunk 0 plan](./beta1-g1-chunk-0-contract.md), moved here unchanged on 2026-12-06 so
-> that each refresh is its own file. A `§` reference this file does not hold is a section of the
-> plan. This refresh's panel rows are at the end, in § Review-response log.
+> that each refresh is its own file; anything added since is dated. A `§` reference this file does
+> not hold is a section of the plan, or of another refresh (the plan's § The refreshes lists them).
+> This refresh's panel rows are at the end, in § Review-response log.
 
 ## Refresh · PR 9 (0d-iii) — 2026-12-04, before its code
 

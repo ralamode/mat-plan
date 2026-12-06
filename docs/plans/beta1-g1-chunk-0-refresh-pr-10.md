@@ -1,19 +1,20 @@
 # BETA1-G1 chunk 0 · Refresh · PR 10 (0e-ii) — 2026-12-04, before its code
 
 > Part of [the chunk 0 plan](./beta1-g1-chunk-0-contract.md), moved here unchanged on 2026-12-06 so
-> that each refresh is its own file. A `§` reference this file does not hold is a section of the
-> plan. This refresh's panel rows are at the end, in § Review-response log.
+> that each refresh is its own file; anything added since is dated. A `§` reference this file does
+> not hold is a section of the plan, or of another refresh (the plan's § The refreshes lists them).
+> This refresh's panel rows are at the end, in § Review-response log.
 
 ## Amendment (2026-12-06): erasure's mutation block is 800–823
 
 The board grew erasure's `db:mutations` block twice after this refresh merged: to 800–815 for #916's
 last-household membership proof, then to 800–823 for PRIV-3 PR 3 (maintainer, 2026-12-05). Blocks
-only grow by appending a range (P66), so nothing else moves. PR 10's `lanes.ts` encodes 800–823.
+only grow by appending a range (P66), so nothing else moves. PR 10's `lanes.ts` must encode 800–823.
 
-| Where                                   | It said                      | Now                          |
-| --------------------------------------- | ---------------------------- | ---------------------------- |
-| § What changed from § PR 10, the ranges | "erasure's 800–811 included" | "erasure's 800–823 included" |
-| P66, **`erasure`**                      | 755–759 and 800–811          | 755–759 and 800–823          |
+| Where                                   | It said                                     | Now                                         |
+| --------------------------------------- | ------------------------------------------- | ------------------------------------------- |
+| § What changed from § PR 10, the ranges | "erasure's 800–811 included"                | "erasure's 800–823 included"                |
+| P66, **`erasure`**                      | "755–759 and 800–811, 22500–22999, a45–a49" | "755–759 and 800–823, 22500–22999, a45–a49" |
 
 ## Refresh · PR 10 (0e-ii) — 2026-12-04, before its code
 
