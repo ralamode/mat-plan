@@ -46,6 +46,7 @@ export const INERT = [
   /^\.claude\//, // agent tooling: skills, settings
   /^\.github\/(ISSUE_TEMPLATE|PULL_REQUEST_TEMPLATE)/,
   /^\.github\/SECURITY\.md$/,
+  /^\.github\/mermaid-check\//, // DX-20's PR-description parser: its own package; the app never imports it
   /^LICENSE$/,
   /^\.github\/.*\.(png|jpe?g|gif|svg|webp|ico)$/i, // images in docs/ are covered by docs/ above
 ];
