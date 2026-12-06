@@ -281,7 +281,8 @@ none` is not an answer. The PR template carries the lines and the reasoning.
 - **Diagrams in the PR description.** A PR that changes a **pivotal flow, data model or schema**
   embeds a Mermaid diagram (ERD for a schema, flowchart/sequence for a flow) — the pivotal one or two.
   Reuse and update [docs/architecture.md](./docs/architecture.md), the diagram home; the two must
-  agree. First in the description, revisions as PR comments.
+  agree. First in the description, revisions as PR comments. The `pr-mermaid` check parses the
+  description's diagrams on every edit; the traps are in [lessons.md](./docs/lessons.md) → Mermaid.
 - **Milestone PRs also embed a progress chart.** A PR in a cross-PR milestone
   ([docs/milestones/](./docs/milestones/)) copies the milestone's canonical Mermaid step chart, done
   steps ✅ and this PR's step given a `style` line. The milestone doc owns the chart; if the order
@@ -376,6 +377,8 @@ movement picker.
   scanning), so a green PR says nothing about it.
   **The sign-in drift check is NOT a PR check** (`signin-drift.yml`: weekly against production, on
   demand, and on a PR only when its own files change); a red scheduled run opens one issue.
+  **The PR Mermaid check (`pr-mermaid`) runs on every PR but is NOT required**: its own workflow,
+  re-run on every description edit, with its own dependencies (DX-20).
   ⚠️ **The Neon-branch apply — a prod-shaped migration rehearsal on PRs — is NOT wired**
   ([tech-debt](./docs/tech-debt.md) → "last unwired CI gate"). Never cite an unwired gate as a safety
   argument.

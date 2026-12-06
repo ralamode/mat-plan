@@ -1,0 +1,14 @@
+{
+  "name": "mermaid-check",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node check-mermaid.mjs",
+    "test": "bash check-mermaid.test.sh"
+  },
+  "dependencies": {
+    "jsdom": "31.0.1",
+    "markdown-it": "15.0.3",
+    "mermaid": "12.3.0"
+  }
+}

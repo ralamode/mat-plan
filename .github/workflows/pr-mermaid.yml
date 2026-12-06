@@ -1,0 +1,70 @@
+name: PR Mermaid
+
+# Parses every Mermaid block in the pull request's description with the Mermaid version GitHub
+# renders with, so a diagram whose syntax GitHub would reject (the "Unable to render rich display"
+# box) turns this check red instead (DX-20, docs/plans/dx-20-pr-mermaid-check.md). A syntax check:
+# nothing is laid out or rendered. ADVISORY: not a required check.
+#
+# - Its own workflow because it must run on `edited` (a description edit), which ci.yml does not
+#   listen to and should not: an edit would re-run all of CI and cancel a running `quality`.
+# - `synchronize` too, although a push cannot change the description: a check attaches to the head
+#   commit, and a new head with no run shows no result.
+# - No job-level `if:` that skips title-only edits: a skipped run would be the newest result for the
+#   head commit and hide an earlier failure. Each edit costs one small job.
+# - Its dependencies are its own package (.github/mermaid-check/, own lockfile, 7-day minimum release
+#   age), so no other job, deploy or worktree install carries Mermaid's tree.
+#
+# Threat model: the description is untrusted (any fork, any Dependabot release note). The script
+# reads it from the event payload FILE, never through ${{ }} in a run line, and prints it inside a
+# random stop-commands window. A fork's `pull_request` run gets a read-only token and no secrets.
+# NEVER switch this to `pull_request_target`: the install and the script would then run a fork's code
+# with a write token. A fork can still edit this file or the script on its own PR, which only makes an
+# advisory check lie (the residual ci.yml's own guards accept).
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+# A new event cancels this PR's older run. The attempt is in the key so a re-run of an old run
+# (refused by the script: it replays the old description) can never cancel a newer event's run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.run_attempt }}
+  cancel-in-progress: true
+
+jobs:
+  pr-mermaid:
+    name: pr-mermaid
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The setup steps repeat ci.yml's on purpose: metrics.yml's comment on its setup block has the
+      # ruling (a local composite action would fail `pnpm actions:check`).
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nothing here pushes; don't leave a credential in .git/config.
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+          # Keyed on this package's lockfile, so this job never saves a partial store under the key
+          # ci.yml's jobs restore.
+          cache-dependency-path: .github/mermaid-check/pnpm-lock.yaml
+
+      - name: Install (frozen lockfile)
+        run: pnpm --dir .github/mermaid-check install --frozen-lockfile
+
+      - name: Self-test
+        run: pnpm --dir .github/mermaid-check test
+
+      - name: Mermaid in the PR description
+        run: pnpm --dir .github/mermaid-check check --event "$GITHUB_EVENT_PATH"

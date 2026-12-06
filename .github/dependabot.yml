@@ -80,6 +80,32 @@ updates:
       prefix: chore
       include: scope
 
+  # The PR Mermaid check's own package (DX-20; .github/workflows/pr-mermaid.yml). Its own entry
+  # because it is its own pnpm root with its own lockfile, outside the workspace above.
+  - package-ecosystem: npm
+    directory: '/.github/mermaid-check'
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    # The root entry's cooldowns: majors wait longer, and stay out of the group, because they need reading.
+    cooldown:
+      default-days: 7
+      semver-patch-days: 7
+      semver-minor-days: 7
+      semver-major-days: 14
+    ignore:
+      # Mermaid follows the version GitHub RENDERS with, not npm: a check on a different version
+      # accepts or rejects differently from the PR page. This also mutes Mermaid's security PRs; the
+      # stand-in is the `pnpm audit` in the re-probe. RETIRE WHEN: never while the check exists; move
+      # the pin by the re-probe in docs/lessons.md → "A Mermaid diagram in a PR description fails".
+      - dependency-name: 'mermaid'
+    groups:
+      mermaid-check:
+        update-types: ['minor', 'patch']
+    commit-message:
+      prefix: chore
+      include: scope
+
   - package-ecosystem: github-actions
     directory: '/'
     schedule:

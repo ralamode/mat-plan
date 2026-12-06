@@ -1,0 +1,9 @@
+# The PR Mermaid check's own pnpm root (DX-20, docs/plans/dx-20-pr-mermaid-check.md). Its own root, so
+# Mermaid's ~150 packages are installed only by .github/workflows/pr-mermaid.yml and never by the
+# repo's other installs (CI jobs, Vercel, the production migrator, every worktree).
+packages: []
+
+# Resolve nothing published in the last 7 days (in minutes), the same soak Dependabot's cooldown
+# gives the root (.github/dependabot.yml). It applies to every resolution here, the first add
+# included. No package in this tree may ever be added to an allowBuilds list.
+minimumReleaseAge: 10080
