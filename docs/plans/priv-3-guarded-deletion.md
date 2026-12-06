@@ -679,9 +679,9 @@ add here._
 
 ## Refresh · PR 3 (2026-12-05)
 
-> Drafted against #916's head `c91ac4b3`. Six lenses reviewed it; § "Review-response log (refresh ·
-> PR 3)" at the end of this section records every finding. Two proposals wait on the maintainer
-> (erasure-9) and are marked where they apply.
+> Drafted against #916's head `c91ac4b3`. Six lenses reviewed it, then three fix checks reviewed
+> `cae07b72`; § "Review-response log (refresh · PR 3)" at the end of this section records every
+> finding. The maintainer answered erasure-9 as proposed (2026-12-05); see § "Decided (erasure-9)".
 
 **Why a refresh.** D7 and § PR 3 predate the code they now sit beside: the core at household grain
 (`erase.ts:261-265`, the option deferred at `:79-80`), `ATHLETE_GRAPH` (`graph.ts:94-113`), P8
@@ -691,43 +691,41 @@ runbook's (`runbooks.md:2340-2362`); D3's letters; the Acceptance bullet for PR 
 
 ### R3-0. Two PRs, in order, both before migration (c)
 
-- **3-i, the core at athlete grain:** R3-1, R3-2 and R3-8. Two commits: the pure move of step 5's
-  proof into `verify/erasure.ts`, `eraseAthlete` included, then the swap to the core (S2). Nothing
-  outside `db:verify` uses the athlete grain yet.
-- **3-ii, the entry and the procedure:** R3-3 to R3-7 and R3-10. Each PR is about 1.2–1.6k diff
-  lines, judged from #520, #654 and #911; no third PR (S1).
-- **No athlete erasure is applied between 3-i and 3-ii** (C7). 3-i deletes `eraseAthlete`, the hand
-  SQL's proof; the script that replaces the hand SQL is 3-ii.
+- **3-i, the core at athlete grain:** R3-1, R3-2, R3-8. Two commits: the pure move of step 5's proof
+  into `verify/erasure.ts`, `eraseAthlete` included, then the swap to the core (S2).
+- **3-ii, the entry and the procedure:** R3-3 to R3-7, R3-10. Each PR is about 1.2–1.6k diff lines,
+  judged from #520, #654 and #911; no third PR (S1).
+- **No athlete erasure is applied between 3-i and 3-ii** (C7): 3-i deletes the hand SQL's proof.
 
 ### R3-1. The core: a required `grain` on `eraseHousehold` (3-i)
 
 `eraseHousehold(exec, scope: OwnerScope, { apply, grain })`, where `grain` is
 `{ kind: 'household' } | { kind: 'athlete'; profilePublicId: string }`. It is required on the core's
-options and on `HouseholdErasure` (R3-3), so a caller that forgets it does not compile (D1, A1). 3b can
-add a kind. Household callers pass one named `HOUSEHOLD_GRAIN`: `registry.ts:1463, 1518` and ten calls
-in `verify/erasure.ts`. _Rejected:_ an optional `athlete?`, which erases the whole household when it is
-missing; a sibling `eraseAthlete`, which would copy the lock and `RETURNING` loops, so their mutations
-(284–288, 331) would prove one copy only.
+options and on `HouseholdErasure` (R3-3), so a caller that forgets it does not compile (D1, A1).
+Household callers pass `HOUSEHOLD_GRAIN`: `registry.ts:1463, 1518` and ten calls in
+`verify/erasure.ts`. _Rejected:_ an optional `athlete?` (missing, it erases the household); a sibling
+`eraseAthlete`, whose copied loops mutations 284–288 and 331 would not prove.
 
 - **Resolve.** `athleteInHousehold(profilePublicId, scope)` in `ownership.ts`: the `public_id` and
   `inHousehold(scope)` (`:124-126`), no `deleted_at`. `isLiveProfile` (`:173-179`) becomes it plus
   `isNull(deletedAt)`, same argument order (U1, A7). No row throws a fifth typed error,
-  `ErasureAthleteNotInHousehold`, with fixed text and no id.
+  `ErasureAthleteNotInHousehold`, fixed text, no id. The core resolves again after the lock statement
+  and throws the same, as the household grain re-checks after its locks (`erase.ts:284`) (DF2).
 - **One row predicate.** `rowsFor` (`erase.ts:228-230`) takes the grain: the household rows AND, at
   athlete grain, the table's `ATHLETE_GRAPH` scope for P. Lock, count and delete all call it (C1, D3,
   U2). The household conjunct keeps a broken athlete scope inside H; the athlete scope keeps the walk
   off H's other athletes. _Rejected:_ D2's `householdRows(scope, athlete?)`, which edits all 21
   predicates and the graph mutations (260–270, 318, 319) when P8 already holds the two forms equal.
 - **Lock.** The one existing statement (`erase.ts:279-283`), over `LOCK_ORDER` filtered by
-  `isAthleteGrain`: P's `profiles` row first, no household-grain row. With no block lock the core cannot
-  deadlock with the program writers (`:57-63`); the log-write deadlock (`:64-68`) remains: re-run from
-  the dry run. `verifyLocks` (`verify/erasure.ts:728-780`) pins from source that both grains lock
-  through `rowsFor` in that one `FOR UPDATE` statement, and that the athlete list starts with
-  `profiles` and holds no household-grain table.
-- **Walk.** `ATHLETE_GRAPH`, in its order (P2 holds it to the graph's athlete-grain tables), each
-  table's graph entry found by name. The guard against a missing table is `tablesReachableFromProfiles`
-  (`vs:2448-2452`), so migration (c) must give `workout_moves` an `ATHLETE_GRAPH` scope (C3, S3, A3,
-  D7). "A table with no scope throws" is dropped: walking the list, it could never fire.
+  `isAthleteGrain`: P's `profiles` row first, no household-grain row. It takes no block lock. A
+  `40P01` (deadlock), with a program writer or a log write (`:64-68`), aborts the whole transaction,
+  and the operator re-runs from the dry run (DF3). `verifyLocks` (`verify/erasure.ts:728-780`) pins
+  from source that both grains lock through `rowsFor` in that one `FOR UPDATE` statement, that the
+  athlete list starts with `profiles` and holds no household-grain table, and that the re-resolve
+  follows the lock (DF2).
+- **Walk.** `ATHLETE_GRAPH` in its order (P2), each table's graph entry found by name. The guard
+  against a missing table is `tablesReachableFromProfiles` (`vs:2448-2452`), so migration (c) must
+  give `workout_moves` an `ATHLETE_GRAPH` scope (C3, S3, A3, D7).
 - **Owner check on every walked table** (C2, D5). Beside the household-column check
   (`erase.ts:302-310`), each athlete-grain `RETURNING` returns the row's owner, which must be P, else
   `ErasureForeignRow`: the `profile_id` column; for `profiles`, its `id`, in exactly one row; for
@@ -739,20 +737,21 @@ missing; a sibling `eraseAthlete`, which would copy the lock and `RETURNING` loo
   iterates the grain's list, so a letter missing from the record refuses instead of passing. Not
   (d)–(g): each guards a household-grain row's delete, and the only non-aborting keys into athlete-grain
   tables are two cascades inside the graph (`graph.ts:250-255`).
-- **Report.** `ErasureReport` carries `grain`, and `preflights` is typed per grain, not `Partial`.
-  `members` is empty: the athlete grain deletes no membership (D7).
+- **Report.** `ErasureReport` carries `grain`; `preflights` is typed per grain, not `Partial`;
+  `members` is empty (D7). At athlete grain it carries `blocks`, the sorted `public_id`s from
+  `blocksOnlyThisAthleteWasOn`, read under the lock in both modes (CX3).
 
 ### R3-2. The athlete pre-flights and the report (3-i)
 
-`preflight.ts:24-25` calls step 5's checks interim until PR 3. One join per shape: the core and P6's
-views read the same rows, so a mutation on a letter reaches both.
+`preflight.ts:24-25` calls step 5's checks interim until PR 3. One join per shape, so a mutation on a
+letter reaches both the core and P6's views.
 
-| Today (`vs` = `verify/schema.ts`)                                                                 | In 3-i                                                                                                                                                                    |
-| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| —                                                                                                 | **New** in `preflight.ts`: `athletePreflightRows(exec, athlete: IdIn)`, ids per letter `{ a, b, c, h }` from the shapes at `:65-91`; the core counts them                 |
-| `strayEntriesInAthletesSessions` (`vs:2337`), `athleteRowsOnAnotherHouseholdsProgram` (`vs:2347`) | Test-local in `verify/erasure.ts`, as (b) ∪ (c) and (a) ∪ (h) of the above (U7). `shapeIds` (`preflight.ts:128-129`) goes if nothing else reads it                        |
-| `blocksOnlyThisAthleteWasOn` (`vs:2321`)                                                          | `preflight.ts`, filtered through `templateBlockIn(scope)` (`ownership.ts:598-603`), not a raw household id (U4). Whether it also returns `public_id`s is 3-ii's call (S5) |
-| `othersOnTheseBlocks` (`vs:2359`)                                                                 | Stays, with `export`, for P6. It moves once, into `preflight.ts`, in 3b (A7)                                                                                              |
+| Today (`vs` = `verify/schema.ts`)                                                                 | In 3-i                                                                                                                                                                           |
+| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| —                                                                                                 | **New** in `preflight.ts`: `athletePreflightRows(exec, athlete: IdIn)`, ids per letter `{ a, b, c, h }` from the shapes at `:65-91`; the core counts them                        |
+| `strayEntriesInAthletesSessions` (`vs:2337`), `athleteRowsOnAnotherHouseholdsProgram` (`vs:2347`) | Test-local in `verify/erasure.ts`, as (b) ∪ (c) and (a) ∪ (h) of the above (U7). `shapeIds` (`preflight.ts:128-129`) goes if nothing else reads it                               |
+| `blocksOnlyThisAthleteWasOn` (`vs:2321`)                                                          | `preflight.ts`, filtered through `templateBlockIn(scope)` (`ownership.ts:598-603`), not a raw household id (U4). It returns `public_id`s only: no name, no internal id (S5, PV2) |
+| `othersOnTheseBlocks` (`vs:2359`)                                                                 | Stays, with `export`, for P6. It moves once, into `preflight.ts`, in 3b (A7)                                                                                                     |
 
 ### R3-3. One skeleton: `HouseholdErasure` gains `grain` (3-ii)
 
@@ -763,27 +762,32 @@ views read the same rows, so a mutation on a letter reaches both.
   `resolve` returns the scope or which one was missing; the household entry only ever returns the
   first. The athlete entry resolves the household by `householdScopeByPublicId` (`:1125-1135`), then
   the athlete by `athleteInHousehold`. The dry run prints the note and exits 0 (`:1458`); `--apply`
-  refuses (`:1510-1514`). One text could not tell a mistyped household from a committed erasure.
+  refuses (`:1510-1514`). One text could not tell a mistyped household from a committed one.
 - **One wording map, keyed by grain** (U6): the subject in refusals, `ErasureForeignRow`'s owner, and
   the two pre-flight texts that say "another household" (`erasure-gates.ts:283-284, 450`), which say
   "another athlete or household" at athlete grain, since (b) and (c) are usually a sibling's entries.
-- **What the athlete entry prints.** No account block: no membership is deleted. The block shape is
-  extracted from `personalLines` (`erasure-gates.ts:399-430`) (U6), with its rule: against the
-  preview, counts only.
+- **What the athlete entry prints.** No account block. The block shape is extracted from
+  `personalLines` (`erasure-gates.ts:399-430`) (U6), with its rule: against the preview, counts only.
   - `kind`, on its own line, in both modes (V4).
-  - In the dry run, under `PERSONAL_HEADING` (`:383`), the profile's `name`, for the operator to
-    compare with the verified request: the restated total does not bind the athlete (D6). The name
-    never goes in the ledger.
-  - In the dry run, under its own heading, the blocks only P was on (V2).
+  - Dry run, under `COMPARE_HEADING` ("COMPARE WITH THE REQUEST — record nowhere"), never
+    `PERSONAL_HEADING` (`:383`), whose block the runbook copies into the ledger (`runbooks.md:2293`)
+    (PV1): the profile's `name` (production only) and the last 8 characters of its `public_id`, to
+    compare with the request (D6). Neither appears in `--apply` output or any refusal text.
+  - Dry run, under its own heading, the `blocks` (V2): `public_id`s only, never a name or internal id
+    (PV2), and their digest (SHA-256 of the sorted ids, 12 hex characters; `none` when empty).
+  - **`--apply` restates both** (CX1, CX3): `EXPECT_ATHLETE_ID_TAIL` and `EXPECT_ATHLETE_BLOCKS`,
+    beside `EXPECT_ERASED_ROWS` (`erasure-gates.ts:54`). The tail is checked against the resolved
+    athlete before the core runs (siblings can share a name, a `kind` and a total); the digest against
+    the report's `blocks` before the commit. A mismatch refuses, naming the variable, never the value.
 
   The rest is shared: the skeleton's mutations (338, 540, 758, 759, 800–804) cover both entries.
 
 ### R3-4. The targets (3-ii)
 
 Both `ERASURE_TARGET_ENV` variables (`erasure-gates.ts:40-43`), by hidden prompt, parsed by
-`uuidSchema`; a missing or malformed one refuses naming the variable, never the value. `erasureTargetOf`
-(`:182-206`) is unchanged; the parse becomes one private helper both read. A hidden athlete of H is
-erased; another household's is NOT FOUND: step 2's "assert their household" (`runbooks.md:2376-2384`).
+`uuidSchema` in one private helper; a missing or malformed one refuses naming the variable, never the
+value. `erasureTargetOf` (`:182-206`) is unchanged. A hidden athlete of H is erased (CX7); another
+household's is NOT FOUND: step 2's "assert their household" (`runbooks.md:2376-2384`).
 
 ### R3-5. The requester gate (3-ii)
 
@@ -819,41 +823,50 @@ The pointer test (`erasure-gates.test.ts:216-260`) gains the athlete section.
 | The catalog-completeness check (`vs:2448-2452`)                                           | Stays, against `ATHLETE_GRAPH_TABLES`                                                                                                                          | —    |
 | `runbookEraseAthleteLists` (`vs:2305-2314`) and the runbook-order checks (`vs:2453-2464`) | Deleted with mutation 200, the runbook's table and count block, for a pointer at the household's reference table (`runbooks.md:2132-2140`; P2 keeps its order) | 3-ii |
 
-- **P6 keeps step 5's fixture households** (A and B) unless the PR writes a reason (S2). What it adds
-  reuses `populateEveryGraphTable`, `stillThere` and `householdOf` (`verify/erasure.ts:246-270, 678`)
-  (U3). `probeEntryBase` (`vs:493`) gains `export`.
+- **P6 keeps step 5's households** (A and B) unless the PR writes a reason (S2), and reuses
+  `populateEveryGraphTable`, `stillThere`, `householdOf` (`verify/erasure.ts:246-270, 678`) (U3).
 - **Each letter planted alone, in a savepoint**, refuses as `ErasurePreflightRefused` naming it, as P4
   does (`verify/erasure.ts:1195-1230`) (C4). Step 5 plants (b), (c) and (h) (`vs:3108-3116, 3224`); P6
   adds (a), a target of P on another household's prescription.
-- **3-ii adds the entry-level survivor proof:** through `--apply`, the sibling, the household's
-  programs and its household row survive (D1).
+- **Known counts** (CX4): P6 plants a known number of P's rows per graph table; the dry run's counts
+  and the `RETURNING` totals must equal them, so a shared `rowsFor` cannot hide a cascaded undercount.
+- **3-ii's entry proof**, through `--apply`: the sibling, H's programs and H survive (D1); a hidden,
+  non-seed athlete is erased (CX7); a stale tail or digest refuses (CX1, CX3). The name is absent
+  from `--apply` output, the preview and every refusal (PV1); the blocks heading holds no program
+  name or internal id (PV2).
 
 ### R3-9. Mutations
 
-813–815 are the last of the erasure block (`800`–`815`). The rest are numbered by the board
-(erasure-9, Q4). Every `.expect` is confirmed by `db:mutations` before it is committed; where a row
-names two candidates, that run decides.
+The erasure block is `800`–`823` (816–823 granted by erasure-9 Q4, 2026-12-05); 813–823 are this
+refresh's, so 3b's one mutation takes a new board number. Every `.expect` is confirmed
+by `db:mutations` before it is committed; where a row names two candidates, that run decides.
 
-| #                           | PR   | Patches                                                                                                                            | Turns red                                                                                                    |
-| --------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| 813                         | 3-i  | `athlete-scope-passes-the-parent`: `entry_sets`' athlete scope dropped (H's entry sets) and its owner-through-parent check skipped | P6: "the sibling's rows are exactly as they were"                                                            |
-| 814                         | 3-i  | `athlete-resolve-drops-the-household`: the core's resolve uses `eq(profiles.publicId, …)` in place of `athleteInHousehold`         | P6: H's id with K's athlete refuses with `ErasureAthleteNotInHousehold`                                      |
-| NN (board range, erasure-9) | 3-i  | `athlete-lock-skips-rowsfor`: the lock statement reads `householdRowsOf`, not `rowsFor`                                            | `verifyLocks`' source pin                                                                                    |
-| NN (board range, erasure-9) | 3-i  | `athlete-superset-scope-widens`: `supersets`' athlete scope dropped                                                                | P6's apply: `ErasureForeignRow` on `supersets`, the message pinned                                           |
-| 815                         | 3-ii | `requester-gate-ignores-kind`: the entry never reads the profile's `kind`                                                          | The entry's proof: `adult` on a child profile refuses                                                        |
-| NN (board range, erasure-9) | 3-ii | `erase-athlete-drops-the-grain`: the entry passes `HOUSEHOLD_GRAIN`                                                                | The skeleton's grain refusal, or the entry's survivor proof                                                  |
-| NN (board range, erasure-9) | 3-ii | `erase-athlete-resolver-skips-the-athlete`: the entry's resolve returns H's scope without `athleteInHousehold`                     | The entry's proof: K's athlete under H's id prints "athlete not in this household"; the core refuses instead |
-| 200                         | 3-ii | Deleted                                                                                                                            | Its check goes (R3-8)                                                                                        |
-| 109 (regenerated)           | 3-i  | Unchanged: `ATHLETE_GRAPH`'s target scope, by prescription                                                                         | The owner check on `prescription_targets`; P8 (`verify/erasure.ts:646-650`) first if B shares one            |
-| 201 (regenerated)           | 3-i  | `athletePreflightRows`: (c) dropped                                                                                                | P6's superset control, or P6's apply first: a missing letter now refuses                                     |
-| 204 (regenerated)           | 3-i  | `blocksOnlyThisAthleteWasOn`: the `templateBlockIn` filter dropped                                                                 | P6's "never lists another household's program"                                                               |
-| 205 (regenerated)           | 3-i  | `athletePreflightRows`: (h) dropped                                                                                                | P6's stray assignment, with 201's caveat                                                                     |
+| #                 | PR   | Patches                                                                                                                            | Turns red                                                                                                    |
+| ----------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| 813               | 3-i  | `athlete-scope-passes-the-parent`: `entry_sets`' athlete scope dropped (H's entry sets) and its owner-through-parent check skipped | P6: "the sibling's rows are exactly as they were"                                                            |
+| 814               | 3-i  | `athlete-resolve-drops-the-household`: the core's resolve uses `eq(profiles.publicId, …)` in place of `athleteInHousehold`         | P6: H's id with K's athlete refuses with `ErasureAthleteNotInHousehold`                                      |
+| 816               | 3-i  | `athlete-lock-skips-rowsfor`: the lock statement reads `householdRowsOf`, not `rowsFor`                                            | `verifyLocks`' source pin                                                                                    |
+| 817               | 3-i  | `athlete-quantities-scope-widens`: `entry_set_quantities`' athlete scope dropped, nothing else                                     | P6's apply: `ErasureForeignRow` on `entry_set_quantities`, the message pinned (DF1)                          |
+| 818               | 3-i  | `athlete-skips-the-resolve-after-lock`: the re-resolve after the lock removed                                                      | `verifyLocks`' source pin of the order (DF2)                                                                 |
+| 815               | 3-ii | `requester-gate-ignores-kind`: the entry never reads the profile's `kind`                                                          | The entry's proof: `adult` on a child profile refuses                                                        |
+| 819               | 3-ii | `erase-athlete-drops-the-grain`: the entry passes `HOUSEHOLD_GRAIN`                                                                | The skeleton's grain refusal, or the entry's survivor proof                                                  |
+| 820               | 3-ii | `erase-athlete-resolver-skips-the-athlete`: the entry's resolve returns H's scope without `athleteInHousehold`                     | The entry's proof: K's athlete under H's id prints "athlete not in this household"; the core refuses instead |
+| 821               | 3-ii | `erase-athlete-resolver-skips-hidden`: the entry's resolve uses `isLiveProfile`                                                    | The entry's proof: the hidden, non-seed athlete is erased (CX7)                                              |
+| 822               | 3-ii | `erase-athlete-ignores-the-id-tail`: the `EXPECT_ATHLETE_ID_TAIL` check removed                                                    | The entry's proof: a sibling's tail refuses (CX1)                                                            |
+| 823               | 3-ii | `erase-athlete-ignores-the-blocks`: the `EXPECT_ATHLETE_BLOCKS` check removed                                                      | The entry's proof: a stale digest refuses (CX3)                                                              |
+| 200               | 3-ii | Deleted                                                                                                                            | Its check goes (R3-8)                                                                                        |
+| 109 (regenerated) | 3-i  | Unchanged: `ATHLETE_GRAPH`'s target scope, by prescription                                                                         | The owner check on `prescription_targets`; P8 (`verify/erasure.ts:646-650`) first if B shares one            |
+| 201 (regenerated) | 3-i  | `athletePreflightRows`: (c)'s query returns an empty list; the key stays (CX5)                                                     | P6's (c) planted alone no longer refuses                                                                     |
+| 204 (regenerated) | 3-i  | `blocksOnlyThisAthleteWasOn`: the `templateBlockIn` filter dropped                                                                 | P6's "never lists another household's program"                                                               |
+| 205 (regenerated) | 3-i  | `athletePreflightRows`: (h)'s query returns an empty list; the key stays (CX5)                                                     | P6's stray assignment, (h) planted alone, no longer refuses                                                  |
 
-P6 now runs after P8. 814 patches the core's call, never the shared leaf: `isLiveProfile` is built on
-`athleteInHousehold` (U1), so a patched leaf would turn an earlier module red first. Every patch whose
-context 3-i edits is regenerated, `.expect` unchanged: likely 279, 284–288, 330 and 331 (`erase.ts`),
-280–283, 289 and 333 (`preflight.ts`), 542 and 803 (the core's call sites), 206 if its `export` moves
-the context, and those on `isLiveProfile`'s body. `db:mutations` decides the list before commit.
+817 replaces a `supersets` widening that aborts with `23503` on the sibling's `entries.superset_id`
+(`schema.ts:431`) before the owner check; 817's leaf reaches its owner through two parents (DF1).
+
+P6 runs after P8. 814 patches the core's call, never the shared leaf, which `isLiveProfile` is built on
+(U1). Every patch whose context 3-i edits is regenerated, `.expect` unchanged: likely 279, 284–288,
+330, 331 (`erase.ts`), 280–283, 289, 333 (`preflight.ts`), 542, 803 (call sites), 206, and those on
+`isLiveProfile`'s body. `db:mutations` decides the list before commit.
 
 ### R3-10. The runbook (3-ii)
 
@@ -864,105 +877,104 @@ the context, and those on `isLiveProfile`'s body. `db:mutations` decides the lis
 - **Step 2:** one sitting, one shell; `read -rs` for the two ids and the direct string, one line each,
   no comment in the block (`:1753-1764`); `ERASE_REQUESTER` inline. The household id is the
   requester's, from the verified request.
-- **Step 3, the dry run.** Record the `target:` host. Compare the `PERSONAL` name and the `kind` line
-  with the request (D6); a kind refusal goes to the maintainer (V4). Put the blocks report to the
-  household at the start of the pause. A `pre-flight` line stops; its locating queries (`:2405-2422`)
-  stay as reference for 2b-ii's read-only session (`:1809-1829`). Report parts 2 and 3 (`:2433-2453`)
-  stay read-only hand queries until 3b.
-- **Step 4, the apply:** `EXPECT_ERASED_ROWS=NNN … --apply`; the `✓ erased` line is its proof. A
-  failure without a refusal follows the household's 4b (`:2039-2050`): outcome unknown; committed only
-  when a dry run in the same shell shows the same `target:`, no migration note and "athlete not in this
-  household"; a FOUND may be a late commit, reconciled the same way at the next dry run (C5, D8).
-- **"Remove" waits for 3b** _(pending the maintainer (erasure-9))_ (D2, S4, V3). An athlete whose
+- **Step 3, the dry run.** Record the `target:` host. Compare the name, the id tail and `kind` with
+  the request (D6); copy the name and tail nowhere (PV1). A kind refusal goes to the maintainer (V4).
+  Put the blocks, `public_id`s only (PV2), to the household; keep the digest for step 4. A
+  `pre-flight` line stops; its locating queries (`:2405-2422`) stay for 2b-ii's read-only session
+  (`:1809-1829`). Report parts 2 and 3 (`:2433-2453`) stay read-only hand queries until 3b.
+- **Step 4, the apply:** `EXPECT_ERASED_ROWS=NNN EXPECT_ATHLETE_BLOCKS=… --apply`, the id tail by
+  `read -rs` as the ids are; the `✓ erased` line is its proof. A failure without a refusal follows the
+  household's 4b (`:2039-2050`): outcome unknown; committed only when a dry run in the same shell shows
+  the same `target:`, no migration note and "athlete not in this household"; a FOUND may be a late
+  commit, reconciled the same way at the next dry run (C5, D8). "Athlete not in this household" from
+  `--apply` (the core's re-resolve) means already erased or moved: reconcile the same way (DF2). A
+  `40P01` or a `lock_timeout` rolls back: re-run from the dry run (DF3).
+- **"Remove" waits for 3b** _(maintainer, 2026-12-05, erasure-9 Q1)_ (D2, S4, V3). An athlete whose
   household answered "remove" for a listed program or item is not erased until 3b ships, and the
   household is told; "keep" answers, and athletes with no program of their own, go ahead. Step 4b goes
   with the hand SQL; D7 is unchanged. _Rejected:_ an interim hand 4b after the scripted commit, a hand
   delete on production with no proof.
 - **Removed:** step 2's resolve SQL (`:2379-2384`), the count block (`:2390-2403`), step 4's table
-  (`:2462-2477`) and the sentence pinning them (`:2387-2388`) (A5). **Step 5:** the dry run prints
-  "athlete not in this household"; `unset` every value.
+  (`:2462-2477`), the sentence pinning them (`:2387-2388`) (A5). **Step 5:** "athlete not in this
+  household"; `unset` every value.
 - **The ledger** (`:2538-2543`) gains what the script prints, as the household's (`:2289-2308`): grain
-  `athlete`, the outcome, the restore point, the target host. _Pending the maintainer (erasure-9)_ (V1,
+  `athlete`, the outcome, the restore point, the target host; inventory §8
+  (`data-inventory.md:1242-1244`) says so either way (PV3). _Decided (maintainer, 2026-12-05, erasure-9 Q2)_ (V1,
   V2): also the requesting household's `public_id`, from the verified request (steps 0–1), never from
-  the profile row, and the dry run's block list with the keep-or-remove answers, kept as long as the
-  entry; inventory §8 (`data-inventory.md:1242-1244`) and `notice.md:325-327` change with it.
-  _Rejected:_ re-deriving the household from the requester's membership at each sitting, which fails at
-  `OPS-3`'s replay once the membership is gone.
-- Migration (c) adds `workout_moves` to the step tables (`beta1-g1-chunk-1-migrations.md:489-490`);
-  after 3-ii there is one, the household's.
+  the profile row, and the dry run's block list with the keep-or-remove answers: program `public_id`s
+  and answers only, never a name or an internal id (PV2), kept as long as the entry; §8 and
+  `notice.md:325-327` add both. Re-deriving the household at each sitting fails at `OPS-3`'s replay.
+- Migration (c)'s `workout_moves` row goes in the household's table, the only one after 3-ii
+  (`beta1-g1-chunk-1-migrations.md:489-490`).
 
 ### R3-11. PR 3b, and what migration (c) owes
 
-**3b** moves `othersOnTheseBlocks` once, into `preflight.ts` (206 regenerated), re-checks the dry run's
-recorded block list under its own locks (D7) and, if Q1 holds, ends R3-10's wait. **Migration (c)**
-owes, sent to chunk 1's owner through the board (A3): an `ATHLETE_GRAPH` scope for `workout_moves`, and
-at athlete grain either a pre-flight letter or a recorded "the FK abort suffices".
+**3b** moves `othersOnTheseBlocks` into `preflight.ts` (206 regenerated) and, if Q1 holds, ends R3-10's
+wait. **Migration (c)** owes, through the board to chunk 1's owner (A3): an `ATHLETE_GRAPH` scope for
+`workout_moves`, and at athlete grain a pre-flight letter or a recorded "the FK abort suffices".
 
 ### PR 3-i's files (supersedes the table in § PR 3)
 
 About 1.2–1.6k diff lines, the move included.
 
-| Path                                                                  | Change                | What                                                                                                                                                                                     |
-| --------------------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/db/src/erasure/erase.ts`                                    | EDIT                  | R3-1: `grain`, `HOUSEHOLD_GRAIN`, `rowsFor`, the lock, the walk, the owner check, `ErasureAthleteNotInHousehold`, the refusal loop, the report; `:79-80`; `ErasureForeignRow`'s docblock |
-| `packages/db/src/erasure/graph.ts`                                    | EDIT                  | The "verify-only" docblock (`:87-88`)                                                                                                                                                    |
-| `packages/db/src/erasure/preflight.ts`                                | EDIT                  | `ATHLETE_PREFLIGHT_CHECKS`, `athletePreflightRows`, `blocksOnlyThisAthleteWasOn` (R3-2); the "interim" docblock (`:24-25`); `shapeIds` if unused                                         |
-| `packages/db/src/writers/ownership.ts`, `docs/features/write-path.md` | EDIT                  | `athleteInHousehold`; `isLiveProfile` composed from it (U1). Lane A's file; the guide owns `writers/`                                                                                    |
-| `packages/db/scripts/corrections/registry.ts`                         | EDIT                  | `HOUSEHOLD_GRAIN` at `:1463` and `:1518`                                                                                                                                                 |
-| `packages/db/scripts/verify/schema.ts`                                | EDIT                  | R3-8's 3-i rows; `probeEntryBase` and `othersOnTheseBlocks` exported                                                                                                                     |
-| `packages/db/scripts/verify/erasure.ts`                               | EDIT                  | P6 (R3-8); `verifyLocks`' athlete pins; the two test-local views; `HOUSEHOLD_GRAIN` at the ten core calls                                                                                |
-| `packages/db/scripts/mutations/`                                      | NEW; REGENERATE; EDIT | 813, 814 and two NN (R3-9); the regenerated patches; `README.md`'s rows and the note on 109 (`:626`)                                                                                     |
-| `docs/features/erasure.md`                                            | EDIT                  | The map's `erase.ts` and `preflight.ts` rows; invariants 5 (step 5's proof is P6), 7 (the athlete lock list) and 8 (the athlete letters) (A5)                                            |
-| `docs/architecture.md`                                                | EDIT                  | The core's "re-run pre-flights a to h" (`:1049`): a, b, c and h at athlete grain (A5)                                                                                                    |
-| `docs/runbooks.md`                                                    | EDIT                  | `:2521-2532`'s citations of `eraseAthlete` and "FAM-1 5", to P6                                                                                                                          |
+| Path                                                                  | Change                | What                                                                                                                                                                                                                               |
+| --------------------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/db/src/erasure/erase.ts`                                    | EDIT                  | R3-1: `grain`, `HOUSEHOLD_GRAIN`, `rowsFor`, the lock, the re-resolve after it, the walk, the owner check, `ErasureAthleteNotInHousehold`, the refusal loop, the report and its `blocks`; `:79-80`; `ErasureForeignRow`'s docblock |
+| `packages/db/src/erasure/graph.ts`                                    | EDIT                  | The "verify-only" docblock (`:87-88`)                                                                                                                                                                                              |
+| `packages/db/src/erasure/preflight.ts`                                | EDIT                  | `ATHLETE_PREFLIGHT_CHECKS`, `athletePreflightRows`, `blocksOnlyThisAthleteWasOn` (R3-2); the "interim" docblock (`:24-25`); `shapeIds` if unused                                                                                   |
+| `packages/db/src/writers/ownership.ts`, `docs/features/write-path.md` | EDIT                  | `athleteInHousehold`; `isLiveProfile` composed from it (U1). Lane A's file; the guide owns `writers/`                                                                                                                              |
+| `packages/db/scripts/corrections/registry.ts`                         | EDIT                  | `HOUSEHOLD_GRAIN` at `:1463` and `:1518`                                                                                                                                                                                           |
+| `packages/db/scripts/verify/schema.ts`                                | EDIT                  | R3-8's 3-i rows; `probeEntryBase` and `othersOnTheseBlocks` exported                                                                                                                                                               |
+| `packages/db/scripts/verify/erasure.ts`                               | EDIT                  | P6 (R3-8), its known counts per table; `verifyLocks`' athlete pins, the re-resolve's order included; the two test-local views; `HOUSEHOLD_GRAIN` at the ten core calls                                                             |
+| `packages/db/scripts/mutations/`                                      | NEW; REGENERATE; EDIT | 813, 814 and 816–818 (R3-9); the regenerated patches; `README.md`'s rows and the note on 109 (`:626`)                                                                                                                              |
+| `docs/features/erasure.md`                                            | EDIT                  | The map's `erase.ts` and `preflight.ts` rows; invariants 5 (step 5's proof is P6), 7 (the athlete lock list) and 8 (the athlete letters) (A5)                                                                                      |
+| `docs/architecture.md`                                                | EDIT                  | The core's "re-run pre-flights a to h" (`:1049`): a, b, c and h at athlete grain (A5)                                                                                                                                              |
+| `docs/runbooks.md`                                                    | EDIT                  | `:2521-2532`'s citations of `eraseAthlete` and "FAM-1 5", to P6                                                                                                                                                                    |
 
 ### PR 3-ii's files
 
 About 1.2–1.6k diff lines, the runbook rewrite included.
 
-| Path                                                                           | Change            | What                                                                                                                                                                                                                                              |
-| ------------------------------------------------------------------------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/db/scripts/corrections/erasure-gates.ts` + `.test.ts`                | EDIT              | The athlete target parse (R3-4); `requesterIssue` (R3-5); the seed gate over a list and its heading constant (R3-6); the wording map, the block shape, the athlete pointers and their test, `ErasureAthleteNotInHousehold`'s mapping (R3-3, R3-7) |
-| `packages/db/scripts/corrections/registry.ts`                                  | EDIT              | `erase-athlete`; `HouseholdErasure.grain`, the two NOT FOUND texts, the grain refusal (R3-3)                                                                                                                                                      |
-| `packages/db/scripts/verify/erasure.ts`                                        | EDIT              | The entry on PGlite through `withEnv`, both modes: both NOT FOUND texts; each variable missing or malformed; the requester and seed refusals; the survivor proof; the preview's counts; no `public_id` outside its heading, no `user_` id         |
-| `packages/db/scripts/verify/schema.ts`, `packages/db/src/erasure/graph.ts`     | EDIT              | R3-8's 3-ii row; `graph.ts`'s docblock pins on the runbook's table and count block (`:83-85`) (A5)                                                                                                                                                |
-| `packages/db/scripts/mutations/`                                               | NEW; DELETE; EDIT | 815 and two NN (R3-9); 200; `README.md`                                                                                                                                                                                                           |
-| `packages/db/scripts/corrections/README.md`                                    | EDIT              | `erase-athlete`'s Applied row, `standing — never dated` (D5); rule 8's standing-entry sentence (`:57`) names it                                                                                                                                   |
-| `docs/runbooks.md`, `docs/privacy/data-inventory.md`, `docs/privacy/notice.md` | EDIT              | R3-10; §8's athlete entry fields and the notice's ledger sentence, as erasure-9 Q2 decides                                                                                                                                                        |
-| `docs/features/erasure.md`, `docs/architecture.md`                             | EDIT              | "the athlete grain (PR 3) is planned" and "still by hand" (`erasure.md`); "`erase-athlete` … planned" and its flowchart node (`architecture.md:1043, 1051`)                                                                                       |
+| Path                                                                           | Change            | What                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------ | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/db/scripts/corrections/erasure-gates.ts` + `.test.ts`                | EDIT              | The athlete target parse (R3-4); `requesterIssue` (R3-5); the seed gate over a list and its heading constant (R3-6); the wording map, the block shape, `COMPARE_HEADING`, `EXPECT_ATHLETE_ID_TAIL`, `EXPECT_ATHLETE_BLOCKS` and the digest, the athlete pointers and their test, `ErasureAthleteNotInHousehold`'s mapping (R3-3, R3-7) |
+| `packages/db/scripts/corrections/registry.ts`                                  | EDIT              | `erase-athlete`; `HouseholdErasure.grain`, the two NOT FOUND texts, the grain refusal, the tail and digest checks (R3-3)                                                                                                                                                                                                               |
+| `packages/db/scripts/verify/erasure.ts`                                        | EDIT              | The entry on PGlite through `withEnv`, both modes: both NOT FOUND texts; each variable missing or malformed; the requester and seed refusals; R3-8's entry proof; the preview's counts; no `public_id` outside its heading, no `user_` id                                                                                              |
+| `packages/db/scripts/verify/schema.ts`, `packages/db/src/erasure/graph.ts`     | EDIT              | R3-8's 3-ii row; `graph.ts`'s docblock pins on the runbook's table and count block (`:83-85`) (A5)                                                                                                                                                                                                                                     |
+| `packages/db/scripts/mutations/`                                               | NEW; DELETE; EDIT | 815 and 819–823 (R3-9); 200; `README.md`                                                                                                                                                                                                                                                                                               |
+| `packages/db/scripts/corrections/README.md`                                    | EDIT              | `erase-athlete`'s Applied row, `standing — never dated` (D5); rule 8's standing-entry sentence (`:57`) names it                                                                                                                                                                                                                        |
+| `docs/runbooks.md`, `docs/privacy/data-inventory.md`, `docs/privacy/notice.md` | EDIT              | R3-10; §8's athlete entry gains grain, outcome, restore point and target host either way (PV3); Q2's two fields and the notice's sentence (erasure-9 Q2)                                                                                                                                                                               |
+| `docs/features/erasure.md`, `docs/architecture.md`                             | EDIT              | "the athlete grain (PR 3) is planned" and "still by hand" (`erasure.md`); "`erase-athlete` … planned" and its flowchart node (`architecture.md:1043, 1051`)                                                                                                                                                                            |
 
-### Open for the maintainer (erasure-9)
+### Decided (erasure-9)
 
-1. **Does "remove" wait for 3b?** Proposed: yes (R3-10); the alternative is an interim hand 4b after
-   the scripted commit. `runbooks.md:2524` says PR 3 scripts report parts 2 and 3; their removals
-   become 3b's.
-2. **The athlete ledger's two new fields** (R3-10): the requesting household's `public_id`, from the
-   verified request, and the dry run's block list with the answers. 3-ii then edits inventory §8 and
-   `notice.md:325-327` to say the record holds both, and round 2's 2S26 (the replay resolves the
-   household from the restored profile) is superseded. The alternative, re-deriving the household at
-   each sitting, fails at replay.
-3. **The 2026-11-17 ruling** (§ File-by-file changes). Clause 1, step 5's proofs stay in
-   `verify/schema.ts`, was made for PR 1; § PR 3 and chunk 1's plan
-   (`beta1-g1-chunk-1-migrations.md:189-192`) expect the move, so it
-   is settled. Clause 2, every edit to that file is lane A's to agree and the board's to order, is the
-   question: does lane A agree to 3-i's move and two `export`s, and where does the board order 3-i?
-4. **Mutation numbers beyond 813–815:** this refresh's four (R3-9) and 3b's, from the board.
+_Answered by the maintainer, 2026-12-05, all four as proposed:_
+
+1. **"Remove" waits for 3b.** "Keep" answers, and athletes with no program of their own, go ahead
+   through the script; the household is told when it waits. `runbooks.md:2524`'s promise that PR 3
+   scripts report parts 2 and 3 moves to 3b.
+2. **The athlete ledger adds two fields:** the requesting household's `public_id`, from the verified
+   request, and the dry run's block list with each keep-or-remove answer (program `public_id`s and
+   answers only, never a name or an internal id). Inventory §8 and `notice.md:325-327` change in
+   3-ii. This supersedes round 2's 2S26 (the replay resolved the household from the restored profile).
+3. **The 2026-11-17 ruling:** its first clause bound PR 1 only. PR 3-i moves step 5's proof into
+   `verify/erasure.ts` before chunk 1's migrations start; lane A is told when its session starts.
+4. **Mutations 816–823 are granted**; the erasure block is `800`–`823`.
 
 **`ID-1`'s six keep-open items** (`plan.md:1519-1561`):
 
-| #   | Item                                                          | This refresh                                                                                                                                                                                                          |
-| --- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | The principal is a login, never a profile                     | Not touched: an operator script, no session, no column                                                                                                                                                                |
-| 2   | Every access decision goes through `getHouseholdScope()`      | Not touched in the app: the scope is minted by `householdScopeByPublicId` → `householdScopeForScript`; `athleteInHousehold` composes `inHousehold`                                                                    |
-| 3   | "Two memberships throws" is Beta 0's invariant, not the model | Not touched: the athlete grain reads and deletes no membership                                                                                                                                                        |
-| 4   | Nothing pins an athlete to a household                        | Holds: no key or index. _Pending erasure-9 Q2:_ the ledger would record the requesting household as a fact of the request; a replay after a move refuses ("athlete not in this household"), it never erases elsewhere |
-| 5   | No age-based permission logic; `birthdate` is `ID-1`'s        | The requester gate reads `profiles.kind`, never `birthdate`, and lives in `scripts/`: a known reader `ID-1`'s policy module must absorb (round 2)                                                                     |
-| 6   | Household roles stay a shared const plus a CHECK              | Not touched: the requester values come from `HOUSEHOLD_ROLE` and `PROFILE_KIND`                                                                                                                                       |
+| #   | Item                                                          | This refresh                                                                                                                                                                                             |
+| --- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | The principal is a login, never a profile                     | Not touched: an operator script, no session, no column                                                                                                                                                   |
+| 2   | Every access decision goes through `getHouseholdScope()`      | Not touched in the app: the scope is minted by `householdScopeByPublicId` → `householdScopeForScript`; `athleteInHousehold` composes `inHousehold`                                                       |
+| 3   | "Two memberships throws" is Beta 0's invariant, not the model | Not touched: the athlete grain reads and deletes no membership                                                                                                                                           |
+| 4   | Nothing pins an athlete to a household                        | Holds: no key or index. _Erasure-9 Q2:_ the ledger records the requesting household as a fact of the request; a replay after a move refuses ("athlete not in this household"), it never erases elsewhere |
+| 5   | No age-based permission logic; `birthdate` is `ID-1`'s        | A permission that turns on `profiles.kind`, in an operator script (`scripts/`) rather than an auth chunk; recorded for `ID-1`'s policy module to absorb (round 2, PV4). It reads no `birthdate`          |
+| 6   | Household roles stay a shared const plus a CHECK              | Not touched: the requester values come from `HOUSEHOLD_ROLE` and `PROFILE_KIND`                                                                                                                          |
 
 _Roadmap alignment (2026-12-05): advances `PRIV-3` PR 3 (Beta 0, remaining-path item 8), which Beta 1
-chunk 1's migration (c) waits on; scripts FAM-1 step 5 and adds no policy; sends migration (c) what it
-owes through the board; answers `ID-1`'s six items in the table above; checked against the private
-roadmap; nothing to add here._
+chunk 1's migration (c) waits on; scripts FAM-1 step 5; answers `ID-1`'s six items above; checked
+against the private roadmap; nothing to add here._
 
 ### Review-response log (refresh · PR 3)
 
@@ -978,31 +990,23 @@ roadmap; nothing to add here._
 | D3  | accepted | One lock statement through `rowsFor`, pinned (R3-1)                                           |
 | D4  | accepted | `ATHLETE_PREFLIGHT_CHECKS`; the loop iterates the grain's list (R3-1)                         |
 | D5  | accepted | The owner check on every walked table (R3-1)                                                  |
-| D6  | accepted | The name under `PERSONAL` in the dry run, never in the ledger (R3-3)                          |
+| D6  | accepted | The name in the dry run, never in the ledger; its heading moved by PV1 (R3-3)                 |
 | D7  | accepted | The vacuous throw dropped; 813 re-aimed (R3-1, R3-9)                                          |
-| D8  | accepted | With C5                                                                                       |
 | V1  | proposed | The household `public_id` and the block list in the ledger (R3-10, Q2)                        |
 | V2  | accepted | Its own heading (R3-3); its ledger home and retention go with V1                              |
-| V3  | proposed | With D2                                                                                       |
 | V4  | accepted | `kind` printed in both modes; a kind refusal goes to the maintainer (R3-3, R3-5)              |
 | V5  | accepted | The `ID-1` table; item 5 as round 2 wrote it                                                  |
 | V6  | accepted | A hidden seed profile goes with its household; the runbook says so (R3-6)                     |
-| C1  | accepted | With D3                                                                                       |
 | C2  | accepted | With D5; the message pinned in `.expect`s                                                     |
-| C3  | accepted | With D7                                                                                       |
 | C4  | accepted | Each letter alone in a savepoint; the (a) plant added (R3-8)                                  |
 | C5  | accepted | Two NOT FOUND texts; step 4 carries the household's 4b conditions (R3-3, R3-10)               |
-| C6  | rejected | Below                                                                                         |
+| C6  | rejected | Reversed by CX3                                                                               |
 | C7  | accepted | No athlete erasure between 3-i and 3-ii (R3-0)                                                |
-| C8  | accepted | With D4                                                                                       |
 | S1  | accepted | Honest sizes from #520, #654, #911; no third PR (R3-0)                                        |
 | S2  | accepted | The move, then the core, as two commits; P6 keeps step 5's households (R3-0, R3-8)            |
-| S3  | accepted | With D7                                                                                       |
-| S4  | proposed | With D2                                                                                       |
-| S5  | accepted | The block report's return shape is 3-ii's (R3-2)                                              |
-| S6  | accepted | Repetition trimmed; the section, this log included, is about 345 lines                        |
+| S5  | accepted | The block report's return shape: settled by PV2, `public_id`s only (R3-2)                     |
+| S6  | accepted | Repetition trimmed; the section, both logs included, is about 380 lines                       |
 | S7  | accepted | The base SHA; the plan's header lists 3-i and 3-ii                                            |
-| A1  | accepted | With D1                                                                                       |
 | A2  | accepted | With D4; the report carries `grain`                                                           |
 | A3  | accepted | With D7; and what migration (c) owes, sent through the board (R3-11)                          |
 | A4  | accepted | Q3 asks both clauses of the 2026-11-17 ruling                                                 |
@@ -1018,11 +1022,42 @@ roadmap; nothing to add here._
 | U7  | accepted | The two interim checks test-local; `shapeIds` dropped if unused (R3-2)                        |
 | U8  | accepted | With D4: a per-grain type, not `Partial`                                                      |
 
-**NITs** (S5, S6, S7, U7, A6, A7, C7, V6 and the Test plan's P6 entry): all accepted and in the text;
-P6's entry carries a superseded banner.
+**Folded into another finding:** D8 (C5), V3 and S4 (D2), C1 (D3), C3 and S3 (D7), C8 (D4), A1 (D1).
+**NITs** (S5–S7, U7, A6, A7, C7, V6, the Test plan's P6 entry): in the text; P6's entry is bannered.
 
-**Rejected: C6**, compute the block list inside the apply. It is moot once "remove" waits for 3b: the
-list is the dry run's, recorded in the ledger, and 3b re-checks it under its own locks.
+**C6, rejected then reversed by CX3.** The first answer held the list moot once "remove" waits for
+3b. CX3 showed the answers bind only if `--apply` erases against the same list, so it recomputes the
+blocks under the lock and refuses on a different digest (R3-3).
+
+### Fix checks (2026-12-05, `cae07b72`)
+
+Each finding was verified against the code. `P0 · P1 · P2`, ids PV, DF, CX:
+
+- Privacy: 0 · 2 · 2.
+- DB-safety: 0 · 1 · 2.
+- Codex read: 0 · 4 · 3.
+
+| #   | Verdict  | Resolution                                                                                                                                            |
+| --- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PV1 | accepted | The name and id tail under `COMPARE_HEADING`, never `PERSONAL`; absence pinned (R3-3, R3-8, R3-10)                                                    |
+| PV2 | accepted | Blocks heading and ledger field: program `public_id`s and answers only (R3-2, R3-3, R3-10, Q2)                                                        |
+| PV3 | accepted | The §8 edit is unconditional; Q2's fields go on top (R3-10, 3-ii files)                                                                               |
+| PV4 | accepted | `ID-1` item 5 names the `kind` permission plainly                                                                                                     |
+| DF1 | accepted | The widening mutation re-aimed at `entry_set_quantities` (817); `ErasureForeignRow` pinned (R3-9)                                                     |
+| DF2 | accepted | The core re-resolves after the lock (`erase.ts:284`'s pattern); pinned, 818; reconcile (R3-1, R3-10)                                                  |
+| DF3 | accepted | Softened (R3-1, R3-10). Not cited: `assign.ts:34, 61` orders block before profile, but no writer in `writers/program/` touches `prescription_targets` |
+| CX1 | accepted | The id tail printed and restated as `EXPECT_ATHLETE_ID_TAIL`; 822 (R3-3)                                                                              |
+| CX2 | rejected | Below                                                                                                                                                 |
+| CX3 | accepted | Blocks recomputed under the lock, digest restated as `EXPECT_ATHLETE_BLOCKS`; 823; reverses C6 (R3-3)                                                 |
+| CX4 | accepted | P6 plants known counts per table and asserts both modes against them (R3-8)                                                                           |
+| CX5 | accepted | 201 and 205 return an empty list; the key stays (R3-9)                                                                                                |
+| CX6 | accepted | With DF1; 813 stays as the end-state proof                                                                                                            |
+| CX7 | accepted | The entry erases a hidden, non-seed athlete; 821 resolves on `isLiveProfile` (R3-8, R3-9)                                                             |
+
+**Rejected for this PR: CX2**, a writable production clone that keeps the database name passes the
+database gate. That gate is 2b's, inherited unchanged (R2b-1, approved by the maintainer) and shared
+by both entries; changing it here forks it or widens 3-ii into 2b. Follow-up for the shared gate, to
+be logged with the board; R3 is unchanged.
 
 ## Goal
 
