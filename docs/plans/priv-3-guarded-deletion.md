@@ -657,6 +657,12 @@ rows still point at the old movement (both `0`: committed; both the located coun
 fallback summary carries the `tracking_type` condition, and a `23505` after the lookup looks again;
 the pre-repoint disclosure says "may stay".
 
+**Codex, 2026-12-05** (`d1309d16`, `P0 0 · P1 1 · P2 1`), all accepted: the read-back waits until the
+dropped session's backend (`write_pid`, printed at the block's start) has ended, so its `COMMIT` is
+decided, and counts the located rows now on the new movement rather than those left on the old one
+(an app change between could zero the old count without a commit); a `23505` is read by its
+constraint: the household-slug index means look again, the `public_id` one a fresh id.
+
 _Roadmap alignment (2026-12-03): advances `PRIV-3` 2b, which Beta 1 chunk 1's migration (c) waits on;
 consumes R0's gates (`CAT-3`) and O-3's runbook (`BETA1-G1`); leaves `OPS-3` (no plan) as the
 precondition Q7 already makes it; `INVITE-1`'s join admissions are a reason R2b-6's re-check exists;

@@ -1932,8 +1932,9 @@ corruption. For each other household's row on one of H's movements, repoint it t
 movement owned by **that** household — a fresh `newId()` `public_id`, the same `slug` and `name`,
 `video_url` and `cues` left NULL, `household_id` = that household; if that household already owns a
 movement with the slug and the same `tracking_type`, repoint to that row instead (a different
-`tracking_type` stops, below; an `INSERT` that raises `23505` means one appeared since the lookup:
-`ROLLBACK` and look again). ⚠️ The clone's `name` is H's free text, and it may stay with that
+`tracking_type` stops, below; an `INSERT` that raises `23505` on `uq_movements_household_slug` means
+one appeared since the lookup: `ROLLBACK` and look again; on the `public_id` constraint, `ROLLBACK`
+and set a fresh `clone_public_id`). ⚠️ The clone's `name` is H's free text, and it may stay with that
 household so its log still reads: the one
 thing of H's the erasure leaves, as the notice's "Movement names" says _(maintainer, 2026-12-05)_
 ([data-inventory.md](./privacy/data-inventory.md) §5). It rewrites
@@ -1968,6 +1969,7 @@ false: **stop**, and decide with the maintainer (repointing would change how tha
 are logged, sets or a check). None: the `INSERT` makes the clone. Then:
 
 ```sql
+SELECT pg_backend_pid() AS write_pid \gset
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
@@ -1991,19 +1993,24 @@ the transaction: `ROLLBACK` and start the block again. Then the same block **wit
 read each count again, and type `COMMIT;` only if every one matches; otherwise `ROLLBACK;`, run the
 (d) query again (the app can change a row in between), and start over. After the last pair, the (d)
 query in the read session must read zero. **No reply to `COMMIT;`** (the connection dropped): the
-outcome is unknown, and the pair's `\set` values went with the session. In the read session, `\set`
-the pair's `old`, `located_entry_ids` and `located_prescription_ids` again, then:
+outcome is unknown, and the pair's `\set` values went with the session (note the `write_pid` the
+block printed before it is lost). In the read session, first wait until the dropped session has
+ended, so its `COMMIT` is decided: `SELECT count(*) FROM pg_stat_activity WHERE pid = <write_pid>`
+must read `0` (repeat it until it does). Then `\set` the pair's `old`, `located_entry_ids` and
+`located_prescription_ids` again, and `clone`: for a reused movement, its id; for a clone,
+`SELECT id AS clone FROM movements WHERE public_id = :'clone_public_id' \gset`, where no row means
+the pair did not commit (run it again with a fresh `clone_public_id`). Then:
 
 ```sql
 SELECT (SELECT count(*) FROM entries
-         WHERE id = ANY(:'located_entry_ids'::bigint[]) AND movement_id = :old) AS entries_left,
+         WHERE id = ANY(:'located_entry_ids'::bigint[]) AND movement_id = :clone) AS entries_moved,
        (SELECT count(*) FROM prescriptions
-         WHERE id = ANY(:'located_prescription_ids'::bigint[]) AND movement_id = :old) AS prescriptions_left;
+         WHERE id = ANY(:'located_prescription_ids'::bigint[]) AND movement_id = :clone) AS prescriptions_moved;
 ```
 
-Both `0`: the pair committed (its transaction is all or nothing); record it and go on to the next
-pair. Both equal to the counts located: it did not commit; run the pair again with a fresh
-`clone_public_id`. Anything else: the app changed a row in between; run the (d) query again first.
+Both equal to the counts located: the pair committed (its transaction is all or nothing); record it
+and go on to the next pair. Both `0` on a reused movement: it did not commit; run the pair again.
+Anything else: the app changed a row in between; run the (d) query again before anything.
 
 Then dry run again. The script re-reads (d) under its locks (`preflight.ts`), so a row that lands in
 between refuses the apply. ⛔ **Never `UPDATE movements SET household_id = NULL`**:
