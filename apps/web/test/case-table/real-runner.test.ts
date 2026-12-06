@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { WEEKDAYS } from '@mat-plan/shared';
 import { DAY_PLAN_FIXTURE_SOURCES } from '@mat-plan/shared/program/fixtures';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -233,6 +234,7 @@ describe('E1, the write case, and its controls (one ordered scenario: a file run
           programPublicId: t.programNamed!(PROGRAM),
           profilePublicIds: [plan.profilePublicId],
           from: plan.today,
+          weekdays: [...WEEKDAYS],
         }),
       logRow: () =>
         t.day.logRow({

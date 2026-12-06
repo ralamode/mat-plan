@@ -68,7 +68,7 @@ import {
   saveWorkout,
   takeOff,
 } from '@mat-plan/db';
-import { emptyWeek, TRACKING_TYPE } from '@mat-plan/shared';
+import { emptyWeek, TRACKING_TYPE, WEEKDAYS } from '@mat-plan/shared';
 
 import { db } from '../db';
 import { getHouseholdScope } from '../household';
@@ -332,7 +332,12 @@ describe('the program DAL (FAM-1 7a-ii): week, copy, new item', () => {
 describe('the program DAL (FAM-1 15): Put on and Take off', () => {
   const TODAY = '2026-11-21';
   const ATHLETE = '019826b4-0000-7000-8000-000000000001';
-  const draft = () => ({ programPublicId: PROGRAM_ID, profilePublicIds: [ATHLETE], from: TODAY });
+  const draft = () => ({
+    programPublicId: PROGRAM_ID,
+    profilePublicIds: [ATHLETE],
+    from: TODAY,
+    weekdays: [...WEEKDAYS],
+  });
   const off = () => ({ programPublicId: PROGRAM_ID, profilePublicId: ATHLETE });
   const ids = { programPublicId: PROGRAM_ID, profilePublicIds: [ATHLETE] };
 

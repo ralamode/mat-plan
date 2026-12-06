@@ -9,12 +9,13 @@ import {
   MIN_TAP_TARGET_PX,
   SETTINGS_COPY,
   SETTINGS_PATH,
+  LOADING_LABEL,
 } from '../lib/constants';
-import { formatDayLong } from '../lib/date';
 import {
   DAY_ANNOUNCE_DELAY_MS,
   DAY_ARROW_ATTR,
   DAY_TODAY_COPY,
+  DAY_NAV_COPY,
 } from '../app/p/[profileId]/day-arrow';
 
 import { expectLinkTargets, expectNoAxeViolations } from './a11y-checks';
@@ -36,7 +37,7 @@ import {
  * too (the days before it, and tomorrow while on a program), so the name is matched exactly.
  */
 const todayCell = (page: Page) =>
-  dayNav(page).getByRole('link', { name: `${formatDayLong(isoDaysAgo(0))}, today`, exact: true });
+  dayNav(page).getByRole('link', { name: DAY_NAV_COPY.todayCell(isoDaysAgo(0)), exact: true });
 
 /** The Today link (L14), by the name the app gives it. */
 const todayLink = (page: Page) =>
@@ -139,7 +140,7 @@ test('yesterday KEEPS its forms — the UI must not be stricter than the server'
   await openIfCollapsed(section, BODYWEIGHT_COPY.heading);
   await expect(
     section
-      .getByLabel('Weight', { exact: true })
+      .getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true })
       .or(section.getByRole('button', { name: changePrefix(BODYWEIGHT_COPY.changeSubject) })),
   ).toBeVisible();
   await expect(page.getByText(CLOSED_DAY_NOTICE)).toHaveCount(0);
@@ -368,7 +369,7 @@ test.describe('the loading skeleton reserves the day nav the page lands with', (
         ).toHaveCount(1);
         // The skeleton's header stack: the element after its screen-reader "Loading…".
         skeletonBottom = await page
-          .getByText('Loading…')
+          .getByText(LOADING_LABEL)
           .evaluate((el) => el.nextElementSibling!.getBoundingClientRect().bottom);
       } finally {
         release();

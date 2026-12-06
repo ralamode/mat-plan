@@ -15,6 +15,7 @@ import {
   hasSetRows,
   itemUnit,
   lowerCaseUuidSchema,
+  moveReasonSchema,
   TRACKING_TYPE_FIELDS,
   nullableNoteSchema,
   prescribedQuantitiesSchema,
@@ -43,6 +44,24 @@ import {
  * in case are the same id here, as they are to Postgres (contract change C25).
  */
 const distinct = <T>(values: readonly T[]) => new Set(values).size === values.length;
+
+/**
+ * **A set of weekdays** (0 = Sunday, `WEEKDAYS`): each at most once, so at most seven, and possibly
+ * none. The one rule for every weekday list in the contract (chunk 0 plan P26): a workout's
+ * `usedOn`, a copy's `weekdays`, and what a Change days added and dropped.
+ *
+ * **A set, not a sequence.** A list a reader shows is **Monday first** (1, 2, … 6, 0), and each
+ * schema that hands one out says so in its docblock; the schema does not refine the order, because
+ * an input sent in another order names the same days and must not be refused for it.
+ */
+export const weekdayListSchema = z.array(weekdaySchema).max(WEEKDAYS.length).refine(distinct);
+
+/**
+ * **The weekdays an athlete trains a program on** (Beta 1 spec K7): a weekday set with at least one
+ * day, since an athlete on a program on no day is not on it. Put on's `weekdays`, Change days'
+ * `weekdays`, and the program page's `days.weekdays` (chunk 0 plan P26).
+ */
+export const athleteWeekdaysSchema = weekdayListSchema.min(1);
 
 /**
  * One item on a workout card. `itemName` and `trackingType` are display: the writer re-reads both
@@ -341,6 +360,93 @@ export const programRefSchema = z.object({
 });
 
 /**
+ * A live workout of a live program, named as a day names it: both ids non-null, since a workout that
+ * is hidden or purged is not listed where this is used (C21). A day's `movedAway` and the
+ * occurrences list (`occurrenceSchema`) both extend it (chunk 0 plan P28, P41).
+ */
+export const liveWorkoutRefSchema = z.object({
+  programPublicId: lowerCaseUuidSchema,
+  workoutPublicId: lowerCaseUuidSchema,
+  name: workoutNameSchema,
+});
+
+/**
+ * **One occurrence of a workout, as Move day and the missed-workout sheet list it** (Beta 1 spec
+ * K14, § Workout occurrences; chunk 0 plan 0b-iii, P41). **Listed is not movable:** today's started
+ * one is listed so a sheet can say why it stays, and one moved into the window from a first due
+ * day before today − `MISSED_MOVE_WINDOW_DAYS` is listed and too old; the write decides.
+ * `firstDueDay` names it with the athlete and the workout, as `moveWorkoutSchema` does. `onDay` is where it sits: its first due day,
+ * or its active move's `toDay`, so moved or not is `onDay !== firstDueDay` and no flag says it.
+ * `programName` is there because the athlete may be on programs the screen does not name.
+ *
+ * - `fromDay` is the active move's: the day it left, which is `firstDueDay` for a first move and
+ *   an earlier destination for a chained one (added to P41's keys, maintainer, 2026-12-05,
+ *   question contract-shapes-2).
+ * - `reason` is the active move's, when the person gave one.
+ * - `fromDay`, `reason` and `canMoveBack` are on a moved occurrence only (`onDay !==
+ *   firstDueDay`), and a moved one always has `fromDay`. The schema does not hold that pairing; it
+ *   is the producer's, proved by chunk 2w's case table (owed).
+ * - `started`: a set of it is logged, live or un-ticked, on `onDay` (RG38). Present and `true`, or
+ *   absent; the list reaches days whose rows are not on the read, so it needs saying here, where a
+ *   day's own workouts do not (P32).
+ * - `canMoveBack`: `dayMoveSchema`'s flag with its meaning (`./day-shapes`): Move back of the
+ *   **active** move, a return to its `fromDay`. The program page's toast reads it, for a move home, by the day
+ *   toast's rule: only from the re-read entry with the request's `workoutPublicId` and
+ *   `firstDueDay` whose `fromDay` and `onDay` are the receipt's `fromDay` and `toDay`. A chain that
+ *   came back to `onDay` (D → T1 → T2 → T1) then has `fromDay` T2, so it offers no Move back to D.
+ */
+export const occurrenceSchema = liveWorkoutRefSchema.extend({
+  programName: programNameSchema,
+  firstDueDay: isoDaySchema,
+  onDay: isoDaySchema,
+  fromDay: isoDaySchema.optional(),
+  reason: moveReasonSchema.optional(),
+  started: z.literal(true).optional(),
+  canMoveBack: z.literal(true).optional(),
+});
+export type Occurrence = z.infer<typeof occurrenceSchema>;
+
+/**
+ * **One athlete's occurrences, as Move day lists them** (chunk 0 plan P42–P44), the same list on a day's read and on
+ * the program view.
+ *
+ * - **Which:** every occurrence of the athlete's, across every program they are on, that sits on a
+ *   day up to today + `MOVE_AHEAD_DAYS`, and either sits on or after today −
+ *   `MISSED_MOVE_WINDOW_DAYS` or was first due on or after it (`./schedule`). A past day's started
+ *   occurrence is left out; today's is listed, so a sheet can say why it stays. An archived
+ *   athlete's list is `[]`. Live workouts of live programs only (C21).
+ * - **A day with W regularly due and W moved in lists W once, the moved occurrence** (P28), so a
+ *   workout appears at most once per `onDay`; the first refine below holds that. The same workout
+ *   on two days is two occurrences, so two entries; **one occurrence (workout and `firstDueDay`,
+ *   K14's key) sits on one day, so it is listed once**, the second refine.
+ * - **Order:** `onDay`; then the athlete's program order (`DayPlan.programs`', a program since left
+ *   after the current ones); then, within a program, its regularly due workouts in that weekday's
+ *   slot order, its moved-in ones by `firstDueDay`, then the program's `workouts` order. The
+ *   missed-workout sheet reads the entries with `onDay` before today, `onDay` descending, then this
+ *   order.
+ * - **Two known gaps in Move day's destination rows** (P43): its "full" counts a day's entries with
+ *   `onDay !== firstDueDay`, while the cap counts active move rows, so a move whose assignment
+ *   ended or whose workout was removed is counted by the write and not listed, and the sheet can
+ *   offer a day the write answers `limit_reached`, which is the recovery. Its "logged" reads
+ *   `started`, so a set of a workout no longer due, or an extra, is not seen, and no refusal
+ *   catches it: the sheet, opened from today's day page, reads `logged` from the day's own rows
+ *   (P43). Opened from the program page, whose read holds no rows, the gap stands unless chunk 4a
+ *   reads today's `DayPlan` as well (owed).
+ * - **No `.max`** (P44): nothing caps how many programs an athlete is on, so a product of the caps
+ *   would refuse valid data.
+ */
+export const occurrencesSchema = z
+  .array(occurrenceSchema)
+  .refine(
+    (list) => distinct(list.map((o) => `${o.workoutPublicId} ${o.onDay}`)),
+    'a workout is listed at most once on a day',
+  )
+  .refine(
+    (list) => distinct(list.map((o) => `${o.workoutPublicId} ${o.firstDueDay}`)),
+    'an occurrence is listed once',
+  );
+
+/**
  * The Programs list: each program, in the household's order, and the athletes on it. **An archived
  * athlete is not named** (C36): as every list of a household. A program with only an archived
  * athlete on it still has its entry, with no names.
@@ -378,6 +484,22 @@ export const programViewSchema = z
         since: isoDaySchema,
         lastDay: isoDaySchema.nullable(),
         alsoOn: z.array(programNameSchema),
+        /**
+         * **The weekdays they train this program on** (spec K7; chunk 0 plan P30), as the Change
+         * days sheet opens with them. `from` is the day those weekdays are in effect from: the
+         * later of the day a change made now would take effect (today, or tomorrow when this
+         * program is logged today) and `since`, so an athlete who starts tomorrow has days too.
+         * `weekdays` are the ones in effect on `from`, Monday first. **Optional until chunk 2w
+         * produces it** (chunk 0 plan P2): absent reads as "not known yet", never as no days.
+         */
+        days: z.object({ weekdays: athleteWeekdaysSchema, from: isoDaySchema }).optional(),
+        /**
+         * **Their occurrences, as Move day lists them, as of `today`** (chunk 0 plan P43): what Move day, opened
+         * from this athlete's row, lists and counts its destination days from. Every program
+         * they are on, not only this one. **Absent means not computed** (before chunk 2w), `[]`
+         * means none.
+         */
+        occurrences: occurrencesSchema.optional(),
       }),
     ),
     /**
@@ -400,7 +522,7 @@ export const programViewSchema = z
         name: workoutNameSchema,
         itemCount: z.number().int().min(0).max(MAX_WORKOUT_ITEMS),
         /** The weekdays whose slots name this workout, **Monday first** (1, 2, … 6, 0), each once. */
-        usedOn: z.array(weekdaySchema).max(WEEKDAYS.length).refine(distinct),
+        usedOn: weekdayListSchema,
         /** Where a copied workout came from. The program's name is frozen at copy time. */
         copiedFrom: z.object({ programName: programNameSchema, on: isoDaySchema }).nullable(),
       }),
@@ -490,6 +612,10 @@ export type NewItem = z.infer<typeof newItemSchema>;
 /**
  * Put someone on a program. `from` is today or tomorrow; the action checks it against its own clock.
  *
+ * **`weekdays` is the days they train it on** (spec K7; chunk 0 plan P27), one to seven, the same
+ * for every athlete put on. The schema is the final contract. ⚠️ Until chunk 2w, only all seven
+ * are accepted: `putOnAction`'s docblock says why.
+ *
  * **Someone already on it is skipped, with one exception: an athlete whose last day is today**
  * (Take off was tapped). Putting them on undoes the Take off: their last day is cleared and they
  * stay on with no gap, one stretch, whatever `from` says (maintainer, 2026-11-16). So the dialog
@@ -504,6 +630,7 @@ export const assignDraftSchema = z.object({
     .max(MAX_HOUSEHOLD_ATHLETES)
     .refine(distinct),
   from: isoDaySchema,
+  weekdays: athleteWeekdaysSchema,
 });
 export type AssignDraft = z.infer<typeof assignDraftSchema>;
 
@@ -572,7 +699,7 @@ export const copyDraftSchema = z.object({
   workoutPublicId: lowerCaseUuidSchema,
   toProgramPublicId: lowerCaseUuidSchema,
   name: workoutNameSchema.optional(),
-  weekdays: z.array(weekdaySchema).max(WEEKDAYS.length).refine(distinct),
+  weekdays: weekdayListSchema,
   label: slotLabelSchema,
 });
 export type CopyDraft = z.infer<typeof copyDraftSchema>;

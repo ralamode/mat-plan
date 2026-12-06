@@ -1,13 +1,21 @@
 import type { z } from 'zod';
 
+import { addDays, WEEKDAYS } from '../day';
+
 import {
   assignDraftSchema,
   athleteLabelSchema,
+  athleteWeekdaysSchema,
   copyDraftSchema,
   createProgramSchema,
   dayExtraSchema,
+  liveWorkoutRefSchema,
+  occurrenceSchema,
+  occurrencesSchema,
   dayPlanSchema,
   lowerCaseUuidSchema,
+  MOVE_REASON,
+  moveReasonSchema,
   newItemSchema,
   nullableNoteSchema,
   ON_PROGRAM,
@@ -47,6 +55,7 @@ import {
   valueOriginSchema,
   valueOriginsSchema,
   weekDaysSchema,
+  weekdayListSchema,
   weekDraftSchema,
   workoutDraftItemSchema,
   workoutDraftSchema,
@@ -63,10 +72,14 @@ import {
 import { tolerantDayPlanSchema } from '../program/tolerant';
 import {
   addExtraSchema,
+  changeDaysResultSchema,
+  changeDaysSchema,
   copyStarterResultSchema,
   copyStarterSchema,
   extraResultSchema,
   householdNameSchema,
+  moveWorkoutResultSchema,
+  moveWorkoutSchema,
   removeExtraSchema,
   restoreExtraSchema,
   setupHouseholdSchema,
@@ -115,6 +128,7 @@ export const EXAMPLE = {
   entry: fixtureIds.entry(1),
   clientId: fixtureIds.entry(7001),
   day: FIXTURE_TODAY,
+  laterDay: addDays(FIXTURE_TODAY, 2),
   hideToken: '2026-11-14T15:04:05.123456Z',
 } as const;
 
@@ -126,6 +140,7 @@ const {
   entry: AN_ENTRY,
   clientId: A_CLIENT_ID,
   day: A_DAY,
+  laterDay: A_LATER_DAY,
   hideToken: A_HIDE_TOKEN,
 } = EXAMPLE;
 
@@ -156,6 +171,16 @@ const AN_EXTRA = {
   entryPublicId: AN_ENTRY,
   sets: null,
   amount: null,
+} as const;
+const AN_OCCURRENCE = {
+  programPublicId: A_PROGRAM,
+  workoutPublicId: A_WORKOUT,
+  name: 'Heavy A',
+  programName: 'Spring',
+  firstDueDay: A_DAY,
+  onDay: A_LATER_DAY,
+  reason: MOVE_REASON.travel,
+  canMoveBack: true,
 } as const;
 const AN_UNTICK = { profilePublicId: A_PROFILE, day: A_DAY, entryPublicId: AN_ENTRY };
 
@@ -205,7 +230,12 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     name: 'assignDraftSchema',
     schema: assignDraftSchema,
     class: 'input',
-    example: { programPublicId: A_PROGRAM, profilePublicIds: [A_PROFILE], from: A_DAY },
+    example: {
+      programPublicId: A_PROGRAM,
+      profilePublicIds: [A_PROFILE],
+      from: A_DAY,
+      weekdays: [...WEEKDAYS],
+    },
   },
   {
     name: 'takeOffSchema',
@@ -298,6 +328,30 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     class: 'input',
     example: { clientId: A_CLIENT_ID, name: HOUSEHOLD_DEFAULT_NAME },
   },
+  {
+    name: 'moveWorkoutSchema',
+    schema: moveWorkoutSchema,
+    class: 'input',
+    example: {
+      clientId: A_CLIENT_ID,
+      profilePublicId: A_PROFILE,
+      workoutPublicId: A_WORKOUT,
+      firstDueDay: A_DAY,
+      toDay: A_LATER_DAY,
+      reason: MOVE_REASON.travel,
+    },
+  },
+  {
+    name: 'changeDaysSchema',
+    schema: changeDaysSchema,
+    class: 'input',
+    example: {
+      clientId: A_CLIENT_ID,
+      profilePublicId: A_PROFILE,
+      programPublicId: A_PROGRAM,
+      weekdays: [1, 3, 5],
+    },
+  },
 
   // Results
   {
@@ -323,6 +377,18 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     schema: setupResultSchema,
     class: 'result',
     example: { ok: true, existed: false },
+  },
+  {
+    name: 'moveWorkoutResultSchema',
+    schema: moveWorkoutResultSchema,
+    class: 'result',
+    example: { ok: true, fromDay: A_DAY, toDay: A_LATER_DAY },
+  },
+  {
+    name: 'changeDaysResultSchema',
+    schema: changeDaysResultSchema,
+    class: 'result',
+    example: { ok: true, added: [5], dropped: [2], from: A_DAY },
   },
 
   // Pieces
@@ -375,7 +441,28 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     example: { group: 'a', order: 1 },
   },
   { name: 'onProgramSchema', schema: onProgramSchema, class: 'piece', example: ON_PROGRAM.yes },
+  {
+    name: 'moveReasonSchema',
+    schema: moveReasonSchema,
+    class: 'piece',
+    example: MOVE_REASON.competition,
+  },
+  { name: 'weekdayListSchema', schema: weekdayListSchema, class: 'piece', example: [] },
+  { name: 'athleteWeekdaysSchema', schema: athleteWeekdaysSchema, class: 'piece', example: [0] },
   { name: 'dayExtraSchema', schema: dayExtraSchema, class: 'piece', example: AN_EXTRA },
+  {
+    name: 'liveWorkoutRefSchema',
+    schema: liveWorkoutRefSchema,
+    class: 'piece',
+    example: { programPublicId: A_PROGRAM, workoutPublicId: A_WORKOUT, name: 'Heavy A' },
+  },
+  { name: 'occurrenceSchema', schema: occurrenceSchema, class: 'piece', example: AN_OCCURRENCE },
+  {
+    name: 'occurrencesSchema',
+    schema: occurrencesSchema,
+    class: 'piece',
+    example: [AN_OCCURRENCE],
+  },
   {
     name: 'rowRefusalSchema',
     schema: rowRefusalSchema,

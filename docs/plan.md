@@ -2714,7 +2714,7 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   section (`N` = 30 days). **The purge window is after Beta 0** _(maintainer, 2026-11-19: "After
   Beta 0 (Recommended)")_, to be looked at again before any outside family's data is held: its gate,
   `V1-9b` B1-3, was cut on 2026-11-15, so nothing had said which release it belongs to. ✅ **2b-i built `erase-household`** (2026-12-04): the entry, its gate and
-  proofs; the hand runbook stands until 2b-ii rewrites it around the entry.
+  proofs. ✅ **2b-ii rewrote the runbook around it** (2026-12-04): `erasure-account-recheck` decides each sign-in account before step 6, an unknown outcome is reconciled at step 4b, and no step types a `DELETE`.
 
   📐 **This row also hosts the fresh start's household creation** (the
   [CAT-3 spec](./specs/cat-3-movement-library.md)'s chunk RC, given to `PRIV-3`'s owner): a guarded
@@ -2818,6 +2818,12 @@ new user features.
 > handles the singular, which is how PR 3's first draft shipped `` `${n} match` + 'es' `` — one
 > string for every `n`, announcing _"1 matches some of your words"_. Review read the code and missed
 > it; reading the OUTPUT found it. Named categories make a missing form a missing key.
+>
+> ✅ **First step taken (BETA1-G1 chunk 0 PR 9, 2026-12-04):** `apps/web/test/copy-is-keyed.test.ts`
+> fails on a sentence written inline in JSX in every `.tsx` under its `COPY_KEYED_PATHS`, which starts
+> as the G1 lanes' screens and widens toward every user-facing path. The ESLint rule this row would
+> reach for, `react/jsx-no-literals`, misses a string in a ternary's branch or after `&&`; the rule
+> this row adopts must cover both, as the guard does.
 
 - Extract all display copy — page/section text, form labels + placeholders, button text, empty/error
   states, and zod **validation messages** — into typed message catalogs (`en` first).

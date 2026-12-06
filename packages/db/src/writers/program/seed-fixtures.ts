@@ -302,7 +302,12 @@ async function seedWorld(
         await putOn(
           tx,
           scope,
-          { programPublicId, profilePublicIds: [profilePublicId], from: stretch.from },
+          {
+            programPublicId,
+            profilePublicIds: [profilePublicId],
+            from: stretch.from,
+            weekdays: [...WEEKDAYS],
+          },
           stretch.from,
         ),
         `${athlete} on ${stretch.prog}`,

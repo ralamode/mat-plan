@@ -27,6 +27,7 @@ import { PROGRAMS_PATH } from '../components/program-builder/routes';
 import {
   ADD_ATHLETE_PATH,
   APP_HOME_PATH,
+  AMEND_COPY,
   ATHLETE_FORM_COPY,
   BODYWEIGHT_COPY,
   changeLabel,
@@ -152,7 +153,7 @@ export async function logBodyweight(
   // A retry, or a day an earlier spec logged, arrives with the weight folded to one line (12c-iii).
   await openIfCollapsed(section, BODYWEIGHT_COPY.heading);
   const saved = loggedWeight(page, value);
-  const input = section.getByLabel('Weight', { exact: true });
+  const input = section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true });
 
   if ((await input.count()) > 0) {
     await input.fill(value);
@@ -292,6 +293,17 @@ export async function settled(button: Locator, pressed: boolean) {
 
 /** Text for a `RegExp`, with its special characters escaped (a name can hold `(`, `+`, `.`). */
 export const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * **The weigh-in editor's field, whatever unit it names**: `AMEND_COPY.valueLabel`'s own text before
+ * the unit, escaped, never re-typed (`Weight (`), so a reworded label moves every locator with it.
+ */
+export const AMEND_WEIGHT_FIELD = (() => {
+  const prefix = AMEND_COPY.valueLabel('\u0000').split('\u0000')[0]!;
+  // An empty prefix would be `/^/`, which matches every labelled field.
+  if (!prefix) throw new Error('AMEND_COPY.valueLabel no longer starts with fixed text');
+  return new RegExp(`^${escapeRegExp(prefix)}`);
+})();
 
 /**
  * Adds an athlete through `/p/new`, as a parent does (PROF-1 a-1u); they land on their day page.

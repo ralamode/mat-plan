@@ -2,7 +2,9 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { APP_HOME_PATH, HOME_LINK, NO_HOUSEHOLD_COPY } from '@/lib/constants';
+import { APP_HOME_PATH, HOME_LINK } from '@/lib/constants';
+
+import { NO_HOUSEHOLD_COPY } from './onboarding-copy';
 
 import { NoHouseholdPage } from './no-household-page';
 

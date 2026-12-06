@@ -12,6 +12,7 @@ import { unitSchema } from '../units';
 import {
   athleteLabelSchema,
   lowerCaseUuidSchema,
+  moveReasonSchema,
   nullableNoteSchema,
   prescribedQuantitiesSchema,
   prescribedTextSchema,
@@ -25,7 +26,7 @@ import {
   supersetSchema,
   workoutNameSchema,
 } from './pieces';
-import { programRefSchema } from './program-shapes';
+import { liveWorkoutRefSchema, occurrencesSchema, programRefSchema } from './program-shapes';
 import { valueOriginsSchema } from './value-origins';
 
 /**
@@ -206,6 +207,34 @@ export const dayExtraSchema = dayExtraFieldsSchema.refine(SETS_WITH_AMOUNT.check
 });
 export type DayExtra = z.infer<typeof dayExtraSchema>;
 
+/**
+ * **One move of a workout, as a day lists it** (spec K6, K14; chunk 0 plan P28): the occurrence's
+ * active move. `firstDueDay` is the day the occurrence was first due, which with the athlete and the
+ * workout names it (K14); `fromDay` is the day this move took it from, and `toDay` the day it is on
+ * now. A chained move (D → T1 → T2) lists one move, `fromDay` T1 and `toDay` T2. `reason` is there
+ * when the person gave one. **Who moved it is never shown** (spec § Delta 2), so no key says.
+ *
+ * **`canMoveBack` is advisory, a fact of the read it came in:** present, and `true`, where Move back
+ * would be accepted as the day was read (chunk 0 PR 8 says how it is worked out), absent otherwise.
+ * The write decides, with a refusal every screen handles. **The toast after a move** offers a plain
+ * Move back to the receipt's `fromDay`, decided from the receipt and the constants (never a past
+ * day); **a move home's Move back (when `fromDay` is the first due day) only from this flag on the
+ * re-read**, because whether the workout is still regularly due at home is a fact only the server
+ * has (P28). **The flag is the active move's,** so the toast reads it only when the re-read's move
+ * has the request's `firstDueDay` and the receipt's `fromDay` and `toDay`: a replayed D → T1 whose
+ * occurrence has since moved on to T2 re-reads T1 → T2, whose flag offers a return to T1, not D, and
+ * another occurrence of the workout can carry the same two days. Where nothing was re-read, or the
+ * move does not match, no move home is offered. **A receipt whose `fromDay` equals its `toDay`** (a
+ * move to the day it was already on) offers no Move back at all.
+ */
+const dayMoveSchema = z.object({
+  fromDay: isoDaySchema,
+  toDay: isoDaySchema,
+  firstDueDay: isoDaySchema,
+  reason: moveReasonSchema.optional(),
+  canMoveBack: z.literal(true).optional(),
+});
+
 const dayWorkoutSchema = z.object({
   /**
    * **An id here is one the household can use now.** `programPublicId` is non-null only for a
@@ -280,6 +309,17 @@ const dayWorkoutSchema = z.object({
   items: z.array(dayItemSchema),
   /** A superset's rest, keyed by its `group`. Only for a group that has an item in `items`. */
   restAfter: z.record(supersetGroupSchema, shortTextSchema(SLOT_LABEL_MAX)),
+  /**
+   * **Set when this workout was moved onto this day** (spec K6; chunk 0 plan P28): the move that
+   * brought it, whose `toDay` is this day. Absent on a workout that is here by the week. **When the
+   * workout is due here by the week and a moved occurrence of it lands here too, the day lists it
+   * once,** and that one entry is the moved occurrence, with `moved` set. Only a live workout of a
+   * live program carries it. **Optional until chunk 2w produces it** (chunk 0 plan P2).
+   *
+   * **An occurrence's `firstDueDay`** (K14, what `moveWorkoutSchema` names it by) is `moved.firstDueDay`
+   * here, and **the day itself for a workout with no `moved`**: an unmoved workout is on its first due day.
+   */
+  moved: dayMoveSchema.optional(),
 });
 
 /**
@@ -287,7 +327,9 @@ const dayWorkoutSchema = z.object({
  *
  * `workouts` is in the page's order: the day's programs in `programs`' order (the athlete's own;
  * a program since left comes last), then each program's week order (plan D8; a label never
- * sorts), then any workout that left the week, those in the order their first row that day was
+ * sorts): its regularly due workouts in that weekday's slot order, then the ones moved in, by
+ * first due day and then the program's `workouts` order (chunk 0 plan P42, as `occurrencesSchema`
+ * orders them); then any workout that left the week, those in the order their first row that day was
  * logged, whichever program they are in. **On a closed day a workout
  * with no logged row is absent**; a writable or future day lists every scheduled workout.
  * Bodyweight, Life and the "Day cleared" banner are not here: they are lane S's own sections,
@@ -362,6 +404,26 @@ export const dayPlanSchema = z.object({
    * keep parsing. A removed extra is not listed.
    */
   extras: z.array(dayExtraSchema).optional(),
+  /**
+   * **The workouts moved away from this day, their home** (spec P4's "Moved to …"; chunk 0 plan
+   * P28): each occurrence first due here whose active move took it elsewhere, with that move, in
+   * the order `workouts` would list them. It is listed on its home day only, so a chained move (D →
+   * T1 → T2) reads "Moved to T2" on D, and T1 lists nothing. **A moved-away workout is not in
+   * `workouts`,** so the shipped screens neither render nor count it. **Only a live workout of a
+   * live program is listed**, which is why its ids are never `null` (C21). **Optional until chunk 2w
+   * produces it** (chunk 0 plan P2): absent reads as none.
+   */
+  movedAway: z.array(dayMoveSchema.extend(liveWorkoutRefSchema.shape)).optional(),
+  /**
+   * **The athlete's occurrences, as Move day lists them, as of `today`** (chunk 0 plan P43): the list Move day and
+   * the missed-workout sheet read, the program view's own. **Set on every day a card can open Move
+   * day** (yesterday, today and the days up to `MOVE_AHEAD_DAYS` ahead), always the list as of
+   * `today` whichever of those days is read, and **absent on every other day**. Absent also means
+   * not computed (before chunk 2w); `[]` means none. The sheet reads the entries with `onDay`
+   * before today, most recent first; Move day reads the athlete's entries of its program for its
+   * list, and all of them for the destination rows (with the two gaps `occurrencesSchema` states).
+   */
+  occurrences: occurrencesSchema.optional(),
 });
 export type DayPlan = z.infer<typeof dayPlanSchema>;
 

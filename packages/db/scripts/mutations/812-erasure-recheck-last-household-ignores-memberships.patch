@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index b7e259f4..4ccd4dff 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1361,7 +1361,7 @@ const erasureAccountRecheck: Correction = {
+         if (households.live === 0) {
+           // The count leaves out seed households, and a hidden household's membership row can still
+           // be live: either is a membership the normal path answers `yes` for, so no rule acts on it.
+-          if (live.length > 0) {
++          if (live.length > 0 && false) {
+             throw recheckRefusal(
+               'no live household outside SEED_PUBLIC_IDS, but an account still has a live membership row',
+             );

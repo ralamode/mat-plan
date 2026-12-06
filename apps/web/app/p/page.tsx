@@ -22,13 +22,13 @@ import { getActiveLocalDay } from '@/lib/active-timezone';
 import { clerkIsConfigured } from '@/lib/clerk';
 import {
   NAV_ROW_CLASS,
-  NO_HOUSEHOLD_COPY,
   PICKER_COPY,
   PICKER_EMPTY_COPY,
   SETTINGS_COPY,
   SETTINGS_PATH,
   SIGN_OUT_COPY,
 } from '@/lib/constants';
+import { NO_HOUSEHOLD_COPY } from '@/components/onboarding/onboarding-copy';
 import { HOUSEHOLD_STATE, householdState } from '@/lib/dal/household';
 import { getProgramsByAthlete } from '@/lib/dal/program/reads';
 import { listHouseholdAthletes, listProfiles } from '@/lib/dal/profiles';

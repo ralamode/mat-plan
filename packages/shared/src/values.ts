@@ -23,6 +23,17 @@ export type { ProfileKind } from './profile-kinds';
 // routes a result by.
 export { HOUSEHOLD_NAME_MAX, SETUP_PUBLIC_REFUSAL, SETUP_PUBLIC_REFUSALS } from './setup-shapes';
 export type { SetupPublicRefusal } from './setup-shapes';
+// A move's limits and reasons (Beta 1 chunk 0 PR 5): the day page's look-ahead, which
+// `apps/web/lib/constants.ts` re-exports, and what the move sheet offers.
+export {
+  LOOK_AHEAD_DAYS,
+  MAX_MOVED_ONTO_DAY,
+  MISSED_MOVE_WINDOW_DAYS,
+  MOVE_AHEAD_DAYS,
+  MOVE_REASON,
+  MOVE_REASONS,
+} from './program/schedule';
+export type { MoveReason } from './program/schedule';
 
 /**
  * How many athletes one household may hold _(maintainer, 2026-11-09: **25**)_.

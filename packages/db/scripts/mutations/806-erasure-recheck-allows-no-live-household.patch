@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index b7e259f4..33cd0848 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1358,7 +1358,7 @@ const erasureAccountRecheck: Correction = {
+         if (migration) throw recheckRefusal(migration);
+         const households = await otherHouseholds(txDb);
+         const live = await liveMembershipsOf(tx as unknown as Executor, ids);
+-        if (households.live === 0) {
++        if (households.live === 0 && false) {
+           // The count leaves out seed households, and a hidden household's membership row can still
+           // be live: either is a membership the normal path answers `yes` for, so no rule acts on it.
+           if (live.length > 0) {

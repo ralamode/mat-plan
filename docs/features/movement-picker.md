@@ -412,6 +412,8 @@ A test plan that promised these would be claiming coverage it cannot deliver, wh
 
 ## Changing it
 
+`howToLoading` is `LOADING_LABEL` (`lib/constants.ts`), the one spelling every route's skeleton says (BETA1-G1 chunk 0 PR 9).
+
 The contract is [pick-1-movement-picker.md](../plans/pick-1-movement-picker.md) — read its
 **§ Amendment** and **§ UX panel, round 2** first; the second is where the eight gaps in Decision 8
 were decided, and each is marked `panel 2 · N` in the component. `MOV-1` imports `movementNameKey`;
