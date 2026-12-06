@@ -6,17 +6,22 @@
 //   node check-mermaid.mjs --event "$GITHUB_EVENT_PATH"   # CI: the PR description in the payload
 //   node check-mermaid.mjs --file a.md [--file b.md …]    # local: any markdown, e.g.
 //                                                         #   gh pr view <n> --json body -q .body > f
+// Through `pnpm --dir .github/mermaid-check check --file <path>`, a relative path is read against the
+// directory pnpm was called from (INIT_CWD), not the package's.
 //
 // Exit codes: 0 every block parses (or there are none) · 1 at least one block does not parse ·
-//             2 usage or payload error (a re-run attempt included, see below) · 3 the checker crashed.
-// A crash has its own code so a broken install never reads as a broken diagram.
+//             2 usage or payload error (a re-run attempt included, see below) · 3 the checker crashed
+// (a rejected main(), an uncaught exception or an unhandled rejection). A crash has its own code so a
+// broken install never reads as a broken diagram. Every third-party import is dynamic, inside main().
 //
-// The description is untrusted (any fork, any Dependabot release note). Everything printed from it
-// goes through clean(), and in CI the per-block report sits inside a stop-commands window with a
-// random token, so no text from a description or a parser message can act as a workflow command.
-// Every third-party import is dynamic, inside main(), so a missing package exits 3, not 1.
+// The description is untrusted (any fork, any Dependabot release note). In CI the whole run, from
+// before the first import to the end, sits inside one stop-commands window with a random token, so
+// nothing a description, a parser message or third-party code prints can act as a workflow command;
+// only the closing marker, the one numbers-only annotation and the summary come after it. What this
+// script prints from a description also goes through clean().
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 // C0/C1 controls (keeping \t and \n) and every Bidi_Control character (U+061C, U+200E-200F,
@@ -25,10 +30,26 @@ const UNSAFE =
   /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 const clean = (s) => String(s).replace(UNSAFE, '');
 
-// Mermaid's defaults for this check. Applied before EVERY block: a %%{init}%% directive in one block
-// otherwise changes the global config the next block parses under (probed), and GitHub renders each
-// block on its own.
+// Mermaid's config for this check, set once. A block's %%{init}%% directive does not carry over to
+// the next block: mermaid.parse() resets the config to this before applying a block's directives
+// (mermaid 12.3.0, processAndSetConfigs).
 const BASE_CONFIG = { startOnLoad: false, securityLevel: 'strict' };
+
+const inActions = process.env.GITHUB_ACTIONS === 'true';
+const token = randomUUID();
+let windowOpen = false;
+function openWindow() {
+  if (inActions) {
+    console.log(`::stop-commands::${token}`);
+    windowOpen = true;
+  }
+}
+function closeWindow() {
+  if (windowOpen) {
+    console.log(`::${token}::`);
+    windowOpen = false;
+  }
+}
 
 class UsageError extends Error {}
 
@@ -51,9 +72,11 @@ function readSources(argv, env) {
   if (values.event !== undefined && files.length > 0) {
     throw new UsageError('give --event or --file, not both');
   }
+  // pnpm runs a script in the package's directory; INIT_CWD is where it was called from.
+  const base = env.npm_lifecycle_event === 'check' && env.INIT_CWD ? env.INIT_CWD : process.cwd();
   const read = (path) => {
     try {
-      return readFileSync(path, 'utf8');
+      return readFileSync(resolve(base, path), 'utf8');
     } catch (e) {
       throw new UsageError(`cannot read ${path}: ${e.code ?? e.message}`);
     }
@@ -64,7 +87,7 @@ function readSources(argv, env) {
   // report green for a description that has since been edited into a broken one.
   if (Number(env.GITHUB_RUN_ATTEMPT ?? '1') > 1) {
     throw new UsageError(
-      'a re-run replays the description as it was when the event fired; edit the description to re-check',
+      'a re-run replays the description as it was when the event fired; edit the description or push to re-check',
     );
   }
   let event;
@@ -88,7 +111,7 @@ function readSources(argv, env) {
 function mermaidBlocks(md, text) {
   const lang = (t) => md.utils.unescapeAll(t.info).trim().split(/\s+/)[0];
   return md
-    .parse(text.replace(/\r\n?/g, '\n'), {})
+    .parse(text, {}) // markdown-it normalises CR and CRLF itself
     .filter((t) => t.type === 'fence' && lang(t) === 'mermaid')
     .map((t) => ({ line: t.map[0] + 1, code: t.content.replace(/\n$/, '') }));
 }
@@ -117,11 +140,8 @@ async function loadParser() {
     }
   }
   const mermaid = (await import('mermaid')).default;
-  return {
-    // Outside the per-block try below: a failure here is the checker's, not the diagram's.
-    reset: () => mermaid.initialize(BASE_CONFIG),
-    parse: (code) => mermaid.parse(code),
-  };
+  mermaid.initialize(BASE_CONFIG); // outside any per-block try: its failure is the checker's
+  return mermaid;
 }
 
 async function main(argv, env) {
@@ -137,7 +157,6 @@ async function main(argv, env) {
     for (const { line, code } of mermaidBlocks(md, text)) {
       i += 1;
       blocks += 1;
-      mermaid.reset();
       try {
         await mermaid.parse(code);
       } catch (e) {
@@ -152,35 +171,39 @@ async function main(argv, env) {
     }
   }
 
-  const inActions = env.GITHUB_ACTIONS === 'true';
-  if (report.length > 0) {
-    const token = randomUUID();
-    if (inActions) console.log(`::stop-commands::${token}`);
-    for (const r of report) console.log(clean(r));
-    if (inActions) {
-      console.log(`::${token}::`);
-      console.log(
-        `::error::${report.length} of ${blocks} Mermaid block(s) do not parse; the log above names each one`,
-      );
-    }
-  }
-  console.log(`${blocks} mermaid block(s), ${report.length} failing`);
-  return report.length > 0 ? 1 : 0;
+  for (const r of report) console.log(clean(r));
+  return { blocks, failing: report.length };
 }
 
 // process.exitCode, never process.exit(): stdout to a pipe can be asynchronous (macOS), and exit()
 // would cut off the report, the window's closing marker and the summary.
+let crashed = false;
+function crash(e) {
+  crashed = true;
+  console.error(`check-mermaid crashed: ${clean(e?.stack ?? e)}`);
+  process.exitCode = 3;
+  closeWindow();
+}
+process.on('uncaughtException', crash);
+process.on('unhandledRejection', crash);
+
+openWindow();
 main(process.argv.slice(2), process.env).then(
-  (code) => {
-    process.exitCode = code;
+  ({ blocks, failing }) => {
+    if (crashed) return;
+    closeWindow();
+    if (inActions && failing > 0) {
+      console.log(
+        `::error::${failing} of ${blocks} Mermaid block(s) do not parse; the log above names each one`,
+      );
+    }
+    console.log(`${blocks} mermaid block(s), ${failing} failing`);
+    process.exitCode = failing > 0 ? 1 : 0;
   },
   (e) => {
-    if (e instanceof UsageError) {
-      console.error(`check-mermaid: ${clean(e.message)}`);
-      process.exitCode = 2;
-      return;
-    }
-    console.error(`check-mermaid crashed: ${clean(e?.stack ?? e)}`);
-    process.exitCode = 3;
+    if (!(e instanceof UsageError)) return crash(e);
+    console.error(`check-mermaid: ${clean(e.message)}`);
+    process.exitCode = 2;
+    closeWindow();
   },
 );

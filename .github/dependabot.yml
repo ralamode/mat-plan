@@ -87,8 +87,12 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 2
+    # The root entry's cooldowns: majors wait longer, and stay out of the group, because they need reading.
     cooldown:
       default-days: 7
+      semver-patch-days: 7
+      semver-minor-days: 7
+      semver-major-days: 14
     ignore:
       # Mermaid follows the version GitHub RENDERS with, not npm: a check on a different version
       # accepts or rejects differently from the PR page. This also mutes Mermaid's security PRs; the
@@ -97,7 +101,7 @@ updates:
       - dependency-name: 'mermaid'
     groups:
       mermaid-check:
-        patterns: ['*']
+        update-types: ['minor', 'patch']
     commit-message:
       prefix: chore
       include: scope

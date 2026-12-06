@@ -97,7 +97,7 @@ gantt
 ${F}
 EOF
 # The third trap must hold a backslash-quote inside the label, the way the lessons entry shows it.
-sed -i.bak 's/T\["'"'"'Add "x" as/T["'"'"'Add \\"x\\" as/' "$TMP/traps.md" && rm -f "$TMP/traps.md.bak"
+if grep -qF 'Add \"x\" as' "$TMP/traps.md"; then ok 'trap 3 fixture holds a backslash-quote'; else bad 'trap 3 fixture lacks the backslash-quote'; fi
 run 'the four lessons traps fail' 1 '4 mermaid block(s), 4 failing' -- --file "$TMP/traps.md"
 has 'trap 1 (; in a sequence message) is named with its line' 'block 1 at line 3 (sequenceDiagram)'
 has 'trap 2 (backtick in a label) is named with its line' 'block 2 at line 9 (flowchart TD)'
@@ -216,8 +216,26 @@ printf '{}' > "$TMP/empty.json"
 run 'a payload with no pull_request is a usage error' 2 '' -- --event "$TMP/empty.json"
 run 'a missing payload file is a usage error' 2 '' -- --event "$TMP/nope.json"
 OUT="$(GITHUB_RUN_ATTEMPT=2 node check-mermaid.mjs --event "$TMP/null-body.json" 2>&1)"
-if [ $? = 2 ] && printf '%s' "$OUT" | grep -qF 'edit the description to re-check'; then ok 'a re-run attempt is refused'; else bad "a re-run attempt is not refused: $OUT"; fi
+if [ $? = 2 ] && printf '%s' "$OUT" | grep -qF 'edit the description or push to re-check'; then ok 'a re-run attempt is refused'; else bad "a re-run attempt is not refused: $OUT"; fi
 run 'no arguments is a usage error' 2 '' --
+
+# 9. Through `pnpm … check`, a relative --file is read from the caller's directory (INIT_CWD), not the
+#    package's. Simulated with the variables pnpm sets, so no install runs here.
+mkdir -p "$TMP/caller"
+cp "$TMP/valid.md" "$TMP/caller/rel.md"
+OUT="$(npm_lifecycle_event=check INIT_CWD="$TMP/caller" node check-mermaid.mjs --file rel.md 2>&1)"
+if [ $? = 0 ] && [ "$(printf '%s\n' "$OUT" | tail -n 1)" = '4 mermaid block(s), 0 failing' ]; then ok 'a relative path is read from the caller'; else bad "a relative path is not read from the caller: $OUT"; fi
+
+# 10. In CI a usage error is windowed too: stdout holds only the open and close markers.
+OUT="$(GITHUB_ACTIONS=true node check-mermaid.mjs --file "$TMP/nope.md" 2>/dev/null)"
+code=$?
+if [ "$code" = 2 ] && [ "$(printf '%s\n' "$OUT" | wc -l | tr -d ' ')" = 2 ] &&
+  printf '%s\n' "$OUT" | head -n 1 | grep -qE '^::stop-commands::[0-9a-f-]{36}$' &&
+  [ "$(printf '%s\n' "$OUT" | tail -n 1)" = "::$(printf '%s\n' "$OUT" | head -n 1 | sed 's/^::stop-commands:://')::" ]; then
+  ok 'a usage error in CI opens and closes the window'
+else
+  bad "a usage error in CI is not windowed (exit $code): $OUT"
+fi
 
 echo "check-mermaid self-test: $pass passed, $fail failed"
 [ "$fail" = 0 ]

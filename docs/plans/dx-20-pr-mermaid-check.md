@@ -58,9 +58,10 @@ entry (`docs/lessons.md:198-228`) lists four ways this has broken, every one fou
   under a second.
 - **Mermaid needs a DOM to parse:** without one, every flowchart and gantt fails with
   `DOMPurify.addHook is not a function`.
-- **An `%%{init}%%` directive in one block changes the global config** for the next
-  (`mermaidAPI.getConfig()` differs after the parse). GitHub renders each block on its own, so the
-  script re-initialises before every block. (Mid-build: only theme keys change; see below.)
+- **An `%%{init}%%` directive does not carry over to the next block.** The first probe read the
+  config after a parse and saw it changed; what matters is what the next parse sees, and
+  `mermaid.parse()` resets the config before applying a block's directives (12.3.0,
+  `processAndSetConfigs`). So the script initialises once (Mid-build checks; round 3, C2).
 - **A hostile label** (`<img src=… onerror=…><script>…</script>`) parses without running a script
   under the jsdom options below.
 - **markdown-it (`commonmark` preset)** finds a fence inside a block quote and inside a list item,
@@ -155,23 +156,26 @@ jobs:
   keeps covering comments until the board decides.
 - `--event` requires `pull_request` to be an object with a `body` key (which may be `null`, meaning
   empty); anything else exits 2. If `GITHUB_RUN_ATTEMPT` is greater than 1 it exits 2 with "a re-run
-  replays the description as it was when the event fired; edit the description to re-check", so a
+  replays the description as it was when the event fired; edit the description or push to re-check", so a
   re-run of an old green run cannot hide a newer red one.
 - **Fences** come from `markdown-it` (`commonmark` preset): every `fence` token whose info string's
   first word is `mermaid`, with its document line from `token.map`.
 - **Parsing:** jsdom set up once, `new JSDOM('<!doctype html><html><body></body></html>',
 { pretendToBeVisual: true })` and no other options (no `runScripts`, no `resources`, no `url`); its
-  globals installed before Mermaid is imported. Before each block,
-  `mermaid.initialize({ startOnLoad: false, securityLevel: 'strict' })`, so one block's `%%{init}%%`
-  cannot change the next. Parse only; nothing renders.
+  globals installed before Mermaid is imported. `mermaid.initialize({ startOnLoad: false,
+securityLevel: 'strict' })` once, outside any per-block `try`. Parse only; nothing renders.
 - **Output:** every string from the description passes through one `clean()` that strips C0/C1
-  control characters (keeps `\n` and `\t`) and the bidi controls. In CI (`GITHUB_ACTIONS=true`) the
-  per-block report is printed between `::stop-commands::<crypto.randomUUID()>` and `::<token>::`, so
-  nothing in a description or a parser message can act as a workflow command, `##[...]` forms
-  included. After the window, one `::error::<f> of <n> Mermaid block(s) in the PR description do not
-parse` with no description text in it, and the summary line `<n> mermaid block(s), <f> failing`.
+  control characters (keeps `\n` and `\t`) and every Bidi_Control character. In CI
+  (`GITHUB_ACTIONS=true`) the whole run, from before the first import, is printed between
+  `::stop-commands::<crypto.randomUUID()>` and `::<token>::`, so nothing in a description, a parser
+  message or third-party output can act as a workflow command, `##[...]` forms included (round 3,
+  S1). After the window, one `::error::<f> of <n> Mermaid block(s) do not parse; the log above names
+each one` with no description text in it, and the summary line `<n> mermaid block(s), <f> failing`.
 - **Exit codes:** 0 all parse (or none); 1 at least one fails; 2 usage or payload error; 3 the
-  checker itself crashed (a top-level `catch`), so a broken install never reads as a broken diagram.
+  checker itself crashed (a rejected `main()`, an uncaught exception or an unhandled rejection), so a
+  broken install never reads as a broken diagram. `process.exitCode`, never `process.exit()`.
+- **Paths:** through `pnpm --dir .github/mermaid-check check --file <path>`, a relative path is read
+  from the caller's directory (`INIT_CWD`), not the package's (round 3, C1).
 
 ## Supply chain
 
@@ -275,13 +279,13 @@ None.
 | 2   | Correctness, Reuse, Security               | Copied-script "can fail" case passes on an import crash (bare specifiers do not resolve from a temp dir)           | **accepted**        | Case dropped (scope: case 3 already fails an accept-all parser); exit 3 for a crash; every case asserts the summary line. |
 | 3   | Scope, Correctness, Security, Architecture | Root devDependency: ~220 MB in every install, Vercel and the Production migrator included                          | **accepted**        | Own package under `.github/mermaid-check/` (was alternative B). Drops the jsdom catalog move and the `--filter` probe.    |
 | 4   | Security                                   | Adding Mermaid bypasses the 7-day age; two caret ranges reach this week's releases                                 | **accepted**        | `minimumReleaseAge: 10080` in the package's config; probed (dompurify 3.5.0, iconify 3.1.7).                              |
-| 5   | Security, Reuse                            | Only `::error::` escaped; body text and parser messages can inject workflow commands (`TrimStart`, `##[` anywhere) | **accepted**        | Untrusted output inside a random `stop-commands` window; the one annotation carries no body text; test case 8.            |
+| 5   | Security, Reuse                            | Only `::error::` escaped; body text and parser messages can inject workflow commands (`TrimStart`, `##[` anywhere) | **accepted**        | Untrusted output inside a random `stop-commands` window; the one annotation carries no body text; test case 7.            |
 | 6   | Scope, Architecture, Security              | `--pr` mode: untested network path, consumer out of scope, strangers' comments printed raw                         | **accepted**        | Dropped. `--file` covers local use; control characters stripped from all output anyway.                                   |
 | 7   | Correctness                                | Re-running an old green run masks a newer red                                                                      | **accepted**        | Exit 2 on `GITHUB_RUN_ATTEMPT > 1` (alternative G rejected).                                                              |
-| 8   | Correctness                                | Payload without `pull_request` passes as 0 blocks                                                                  | **accepted**        | Exit 2; test case 9.                                                                                                      |
+| 8   | Correctness                                | Payload without `pull_request` passes as 0 blocks                                                                  | **accepted**        | Exit 2; test case 8.                                                                                                      |
 | 9   | Correctness, Security                      | Scanner disagrees with GitHub (block quotes, lists, HTML comments)                                                 | **accepted**        | markdown-it, probed; cases 4-5.                                                                                           |
-| 10  | Security                                   | `%%{init}%%` bleeds into the next block                                                                            | **accepted**        | Probed true; re-initialise per block; case 6.                                                                             |
-| 11  | Security                                   | jsdom and Mermaid options unspecified for hostile HTML                                                             | **accepted**        | Options pinned in the plan; case 7.                                                                                       |
+| 10  | Security                                   | `%%{init}%%` bleeds into the next block                                                                            | **accepted**        | Superseded in round 3 (C2): `parse()` already resets.                                                                     |
+| 11  | Security                                   | jsdom and Mermaid options unspecified for hostile HTML                                                             | **accepted**        | Options pinned in the plan; case 6.                                                                                       |
 | 12  | Security                                   | Ignoring Mermaid in Dependabot mutes security PRs                                                                  | **accepted**        | Said in the entry; `pnpm audit` in the re-probe as the stand-in.                                                          |
 | 13  | Security                                   | Production-job exposure unstated                                                                                   | **accepted**        | Moot under the own package; Supply chain says so.                                                                         |
 | 14  | Architecture                               | Workflow lacks header, step names, ci.yml's concurrency form, a stable job name                                    | **accepted**        | All four; job name `pr-mermaid`.                                                                                          |
@@ -311,3 +315,37 @@ None.
 
 Each new assertion was shown to fail with its guard removed (resume marker, `unescapeAll`, the body
 type check, the directional marks: 1 failing check each); the suite is 29 checks.
+
+### Mid-build checks (2026-12-05)
+
+- **"A hostile label runs no script" cannot be asserted from outside jsdom.** A script in jsdom
+  would run in the window's context, which has no Node `process` or `require`, so no marker the test
+  could observe would ever be set. Case 6 claims only that such a label parses; the no-script
+  property rests on the JSDOM options in `check-mermaid.mjs`, which a reviewer reads. The security
+  lens's egress probe (round 3) found no request for any of nine kinds of hostile label.
+- **The fixtures for block quotes and list items first used a label wrapped wholly in backticks**,
+  which is valid Mermaid (a markdown string). The trap is backticks around part of a label; the
+  fixtures now use the real traps.
+- **The new Dependabot entry groups jsdom and markdown-it minors and patches into one PR**
+  (`mermaid-check`, `open-pull-requests-limit: 2`), so this package costs at most one extra PR a week.
+- **Each guard was shown to matter.** With each guard removed in place and the self-test re-run, it
+  went red, and the original was restored byte for byte before the next: parsing (10 failing checks),
+  the window never opened (2), a usage error leaving it open (1), the closing marker (1), the re-run
+  refusal (1), `clean()` (3), the payload check (1), the body type check (1), every fence treated as
+  Mermaid (2), decoding the info string (1), stripping directional marks (1), reading a relative path
+  from the caller (1). A late uncaught exception exits 3 with the window closed (probed).
+
+### Fresh review (round 3, on b07a02e9: correctness and security lenses, Opus)
+
+| #   | Lens        | Critique (short)                                                                                                    | Verdict      | Resolution                                                                                                                                  |
+| --- | ----------- | ------------------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1  | Correctness | `pnpm --dir … check --file <relative>` reads against the package directory, so the lessons command fails            | **accepted** | A relative path resolves against `INIT_CWD` when pnpm runs the `check` script; case 9.                                                      |
+| C2  | Correctness | The per-block re-init does nothing (`parse()` resets first); its comment and the log's case 6 are wrong             | **accepted** | Initialised once; comment, Probes bullet and log row 10 corrected.                                                                          |
+| C3  | Correctness | The CRLF `replace` is dead (markdown-it normalises line endings)                                                    | **accepted** | Removed; the CRLF case now tests markdown-it end to end.                                                                                    |
+| C4  | Correctness | The trap-3 `sed` never matches; its comment misstates it                                                            | **accepted** | Replaced by an assertion that the fixture holds `\"`.                                                                                       |
+| C5  | Correctness | Log and PR body drift: no Mid-build section, wrong case numbers, annotation text, `clean()` count                   | **accepted** | Section added (it had been lost to a table re-pad), case numbers and text corrected, PR body updated.                                       |
+| C6  | Correctness | An uncaught exception or unhandled rejection exits 1, not 3                                                         | **accepted** | Process handlers set exit 3 and close the window; a late result cannot overwrite it. Probed.                                                |
+| C7  | Correctness | Re-run message says only "edit the description"                                                                     | **accepted** | "edit the description or push".                                                                                                             |
+| C8  | Correctness | `.github/mermaid-check/**` is not `INERT` in `changed-scopes.mjs`, so a Dependabot bump there runs every scoped job | **deferred** | Cost only; changing the scope guard is its own change. Added to the tech-debt row.                                                          |
+| S1  | Security    | Third-party output during parsing, usage and crash output sit outside the window                                    | **accepted** | The window opens before the first import and closes after the last output; case 10 checks a windowed usage error.                           |
+| S2  | Security    | The Dependabot entry gives majors 7 days and groups them; transitive age under Dependabot unverified                | **accepted** | Root's cooldowns (majors 14 days) and a minor/patch-only group. Checking the first Dependabot PR's transitive ages is in the tech-debt row. |
