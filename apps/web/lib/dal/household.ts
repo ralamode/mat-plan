@@ -191,7 +191,7 @@ export const getHouseholdScope = cache(async (): Promise<HouseholdScope | null> 
  * is the one a PERSON now reaches: an invited parent whose account was never linked, the wrong
  * Google account, or the maintainer before the claim correction.
  *
- * `constants.ts`'s `NO_HOUSEHOLD_COPY` argues that all of those causes deliberately share ONE screen
+ * `components/onboarding/onboarding-copy.ts`'s `NO_HOUSEHOLD_COPY` argues that all of those causes deliberately share ONE screen
  * **because the telemetry carries the cause**. That argument is only true if the telemetry actually
  * distinguishes them — a single `no_household` for both "the database is empty" and "this account
  * has no membership" collapses a deployment fault and a per-person one into the same dashboard row,

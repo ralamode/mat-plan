@@ -411,12 +411,12 @@ and in the pending-screen list (chunk 0 PR 10); a zod-free `HOUSEHOLD_NAME_MAX` 
 builder-form promotion (lane P); `setupHousehold` required on `SetupActions` (PR 8); a result-preloaded preview state for
 each `SetupResult` and `CopyStarterResult`, because the fake's `fail=next` yields only `retry` (if the
 board offers only that, the other states are listed as owed by lane O's a11y spec); and, from the
-contract owner, two edits to files lane O does not own: `NO_HOUSEHOLD_COPY`'s docblock in
-`lib/constants.ts` becomes the one home of the causes list, both the environment-level five and the
+contract owner, two edits: `NO_HOUSEHOLD_COPY`'s docblock (in
+`components/onboarding/onboarding-copy.ts` since chunk 0 PR 9) becomes the one home of the causes list, both the environment-level five and the
 admission-level six, each with why the copy holds, with the copies in `no-household-state.tsx`, its
 test, `app/p/new/page.tsx:47`, `lib/dal/household.ts:350` and its test turned into pointers; and
 (for O-8) `PICKER_EMPTY_COPY`'s "It doesn't write the plan", reworded to the true limit, the app
-never sets weights. Lane O edits none of those files.
+never sets weights. Lane O edits none of those, though the first now sits in its folder.
 
 ### O-7 · lane O's e2e over the live screen
 

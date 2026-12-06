@@ -1,7 +1,9 @@
 import Link from 'next/link';
 
 import { NoHouseholdState } from '@/components/onboarding/no-household-state';
-import { APP_HOME_PATH, HOME_LINK, NAV_LINK_CLASS, NO_HOUSEHOLD_COPY } from '@/lib/constants';
+import { APP_HOME_PATH, HOME_LINK, NAV_LINK_CLASS } from '@/lib/constants';
+
+import { NO_HOUSEHOLD_COPY } from './onboarding-copy';
 
 /**
  * The no-household screen for a page that is NOT the picker (`/settings`, `/p/new`): a way back to
