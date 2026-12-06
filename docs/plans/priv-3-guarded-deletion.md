@@ -610,9 +610,18 @@ privacy (`P0 0 · P1 1 · P2 4`), all accepted. The notice no longer says flat t
 sees a typed name (the copy is listed in the receiving household's movements), and allows for the
 receiving household already having its own movement of that slug; "only `slug` and `name`" is now
 "no other text" (the fixed values are copied); the inventory's §5 and §8 row carry the exception.
-The privacy P1, no removal route and the household never told: the household is told before the
-repoint and can use the existing Q12 rename first, so the copy carries a neutral name; it is told
-again at step 4 and step 7; the ledger gains a nameless "(d) repoint" field.
+The privacy P1, the household never told: it is told before the repoint, at step 4 and at step 7,
+and the ledger gains a nameless "(d) repoint" field. Its other half, no removal route, is the
+maintainer's answer itself (the name stays, erasure-7): the other household's log rows already keep
+the name they were logged with (`entries.movement_name`), so removing it would rewrite another
+family's log.
+
+**Fix check, 2026-12-05** (Fable, `4f1e4424..32512094`, `P0 0 · P1 2 · P2 4`): the first fix offered
+the Q12 rename before the repoint, and both P1s show it cannot work: Q12's own stop refuses while the
+(d) rows exist, and its `UPDATE entries` is scoped to H, so the other household's log keeps the name.
+The offer is withdrawn, which also retires two P2s (a neutral slug colliding in the other household;
+Q12's ledger fields). Accepted: the notice says the other household already sees the name in its
+log, not only after the deletion; the changelog's "name only" and the inventory's header now match.
 
 _Roadmap alignment (2026-12-03): advances `PRIV-3` 2b, which Beta 1 chunk 1's migration (c) waits on;
 consumes R0's gates (`CAT-3`) and O-3's runbook (`BETA1-G1`); leaves `OPS-3` (no plan) as the

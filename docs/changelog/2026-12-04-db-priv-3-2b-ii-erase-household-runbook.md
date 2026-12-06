@@ -23,5 +23,5 @@
 - The privacy notice says which sign-in accounts a household's deletion keeps, and why, and
   that only a removed person can ask for their own sign-in account to be deleted. The data inventory and the deletion ledger's fields match.
 - When another household's log uses one of the erased household's movements, the runbook gives that
-  household its own copy with the movement's name only (no video link or cues), and the notice says
+  household its own copy with the movement's name as its only text (no video link or cues), and the notice says
   that name stays with that household.

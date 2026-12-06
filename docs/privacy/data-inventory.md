@@ -15,11 +15,11 @@ only way a notice about minors' health data is worth anything.
 > `erasure-account-recheck` reads live memberships to decide each account (positions only, nothing
 > stored). §5 says which sign-in accounts outlive a household's erasure; §8 names the ledger's new
 > fields (the two marks, the re-checks' answers, the restore point, the outcome). Nothing new is
-> received or sent anywhere. §4: the runbook's (d) repoint, for another household's row on one of the
+> received or sent anywhere. §4 and §5: the runbook's (d) repoint, for another household's row on one of the
 > erased household's movements, gives that household its own copy of the movement, or repoints to
 > its own movement of the same `slug` when it has one. The copy's only text is the `slug` and `name`;
-> `video_url` and `cues` stay NULL _(maintainer, 2026-12-05)_, and the fixed values (`tracking_type`,
-> `pattern`, `unit_default`, `is_bodyweight`) are copied so the log reads the same. The name is the
+> `video_url` and `cues` stay NULL _(maintainer, 2026-12-05)_, and the other columns, which hold
+> fixed values and no text, are copied so the log reads the same. The name is the
 > one text of the erased household's that can outlive it, now listed in that household's own
 > movements; the notice's "Movement names" says so.
 > 🔴 **§1a / §2 re-read 2026-12-01 for `BETA1-G1`** (lane O's O4 test): every column of the
@@ -861,9 +861,10 @@ row in **another** household keeps its `clerk_user_id` after their account is de
 **One typed name can outlive the household too** _(maintainer, 2026-12-05)_: when, through a fault in
 the app, another household's log already uses one of its movements, the runbook's (d) repoint gives
 that household its own copy (name and slug, no other text), listed in its movements and kept as its
-own. The household is told before the repoint and can have the name replaced with a neutral one
-first (the runbook's Q12 rename), so the copy carries that; it is told again at the re-confirm and
-the close-out. The ledger records whether a repoint ran, never the name.
+own. That household's log rows already keep the name they were logged with
+(`entries.movement_name`), so it saw the name before the erasure; nothing in the procedure removes it
+from that log. The household is told before the repoint, at the re-confirm and at the close-out, and
+the ledger records whether a repoint ran, never the name.
 
 **The fresh start's step 5** (`delete-legacy-movements-2026-11-20`, `CAT-3` R1, built 2026-11-20, run
 in production at the fresh start, 2026-11-26) hard-deletes the **old global movements**, never a household's own typed movements, which

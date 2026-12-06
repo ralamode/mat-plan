@@ -2429,7 +2429,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " Every name the app supplies is written by the project. The only other names in\nyour list are ones your own household typed: a name that is not already in the list is stored as\nyour household's own, and it is deleted with your household. No other household sees it, with one\nexception: if, through a fault in the app, another household's log already uses one of those names when your\nhousehold is deleted, that household's log keeps the name, as that household's own, so the log\nstill reads. Nothing else you wrote goes with it. Please type only the name of an exercise there, "
+              "text": " Every name the app supplies is written by the project. The only other names in\nyour list are ones your own household typed: a name that is not already in the list is stored as\nyour household's own, and it is deleted with your household. No other household sees it, with one\nexception: if, through a fault in the app, another household's log uses one of those names, that\nhousehold sees it in its log, and when your household is deleted it keeps the name, as its own, so\nits log still reads. Nothing else you wrote goes with it. Please type only the name of an exercise there, "
             },
             {
               "k": "strong",
@@ -2565,7 +2565,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " \"Movement\nnames\" said every name your household typed is deleted with it, and that no other household sees\nit. Such a name can stay: if, through a fault in the app, another household's log already uses it,\nthat log keeps the name, as that household's own, so it still reads. We tell you before we delete."
+              "text": " \"Movement\nnames\" said every name your household typed is deleted with it, and that no other household sees\nit. Such a name can stay: if, through a fault in the app, another household's log uses it, that\nhousehold already sees it, and keeps it as its own when yours is deleted, so its log still reads.\nWe tell you before we delete."
             }
           ]
         }

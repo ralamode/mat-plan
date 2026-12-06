@@ -1931,11 +1931,11 @@ thing of H's the erasure leaves, as the notice's "Movement names" says _(maintai
 ([data-inventory.md](./privacy/data-inventory.md) §5). It rewrites
 another family's rows, so **the restore branch is cut before it**, not only before step 4. It is the
 procedure's one hand write, in its own transaction before step 4, rehearsed first. Before it runs,
-tell the household that a name it typed will stay with another household's log because of a fault in
-the app, never which household. If it wants that text gone, replace the item's name first, as in "A
-typed item's name, replaced on its logs (Q12)", and the copy carries the neutral name. Tell it again
-at step 4's re-confirm and at step 7. The ledger's "(d) repoint" field says `ran, N movement(s)` or
-`none`, and whether a name was replaced first; never a name.
+tell the household that a name it typed stays with another household's log because of a fault in
+the app, never which household: each of those log rows already keeps the name it was logged with
+(`entries.movement_name`), and the copy keeps it listed there. Nothing here removes it from that log
+_(maintainer, 2026-12-05)_. Tell it again at step 4's re-confirm and at step 7. The ledger's
+"(d) repoint" field says `ran, N movement(s)` or `none`, never a name.
 
 It runs in a **write session**: the read session's command without `default_transaction_read_only=on`
 in `PGOPTIONS` (keep `statement_timeout`), and the same first lines, where `SHOW` now prints `off`
@@ -2261,7 +2261,7 @@ household, and this repo is public and permanent.
 | Account re-checks (5b, 6)        | Each date and each account's answer; then each deleted, or kept and why |
 | Target host (step 3)             | The production endpoint the runs printed; never the string              |
 | Households notes (steps 3, 5)    | The two counts the re-checks are compared with                          |
-| (d) repoint (step 3)             | `ran, N movement(s)` or `none`; a name replaced first or not; no name   |
+| (d) repoint (step 3)             | `ran, N movement(s)` or `none`; never a name; the household was told    |
 | Full copy (step 1)               | Delivered on a date, or declined                                        |
 | Restore-branch-deleted date      | Proof the held copy is gone                                             |
 | Export outcome (fresh start)     | K15: the in-app export and full copy, each taken or declined at the go  |
