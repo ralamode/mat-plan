@@ -237,5 +237,23 @@ else
   bad "a usage error in CI is not windowed (exit $code): $OUT"
 fi
 
+# 11. A crash (here a throw from a timer the checker does not own) exits 3, and nothing printed after
+#     it, the crash text or a report, lands outside a stop-commands window.
+for delay in 0 300; do
+  OUT="$(GITHUB_ACTIONS=true node --import "data:text/javascript,setTimeout(()=>{throw new Error('late-$delay')},$delay)" \
+    check-mermaid.mjs --file "$TMP/traps.md" 2>/dev/null)"
+  code=$?
+  outside="$(printf '%s\n' "$OUT" | awk '
+    /^::stop-commands::/ { tok = substr($0, 18); inwin = 1; next }
+    inwin && $0 == "::" tok "::" { inwin = 0; next }
+    !inwin { print }')"
+  if [ "$code" = 3 ] && printf '%s\n' "$OUT" | grep -qF "late-$delay" &&
+    ! printf '%s\n' "$outside" | grep -qE 'late-|FAIL|crashed'; then
+    ok "a crash after ${delay}ms exits 3 with everything after it windowed"
+  else
+    bad "a crash after ${delay}ms: exit $code, outside the window: $(printf '%s' "$outside" | head -c 300)"
+  fi
+done
+
 echo "check-mermaid self-test: $pass passed, $fail failed"
 [ "$fail" = 0 ]

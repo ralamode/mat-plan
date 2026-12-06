@@ -349,3 +349,13 @@ type check, the directional marks: 1 failing check each); the suite is 29 checks
 | C8  | Correctness | `.github/mermaid-check/**` is not `INERT` in `changed-scopes.mjs`, so a Dependabot bump there runs every scoped job | **deferred** | Cost only; changing the scope guard is its own change. Added to the tech-debt row.                                                          |
 | S1  | Security    | Third-party output during parsing, usage and crash output sit outside the window                                    | **accepted** | The window opens before the first import and closes after the last output; case 10 checks a windowed usage error.                           |
 | S2  | Security    | The Dependabot entry gives majors 7 days and groups them; transitive age under Dependabot unverified                | **accepted** | Root's cooldowns (majors 14 days) and a minor/patch-only group. Checking the first Dependabot PR's transitive ages is in the tech-debt row. |
+
+### Re-review of the fix commit (dde33dc8, correctness lens, Opus, medium)
+
+Seven of the eight round-3 fixes confirmed (relative paths checked with real pnpm 11.13.1, the
+Dependabot group shape valid). Two new P2s, both accepted and fixed:
+
+| #   | Critique (short)                                                                               | Verdict      | Resolution                                                                                                                                         |
+| --- | ---------------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | After a crash, `crash()` closed the window and `main()` went on to print its report outside it | **accepted** | After a crash the window is reopened if needed and never closed; the report is skipped; in CI the crash text goes to stdout, the markers' stream.  |
+| R2  | The crash handlers had no test                                                                 | **accepted** | Case 11: a timer throw at 0 ms and 300 ms exits 3, and nothing after it lands outside a window. With the old behaviour restored it fails 2 checks. |

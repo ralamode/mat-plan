@@ -171,18 +171,22 @@ async function main(argv, env) {
     }
   }
 
-  for (const r of report) console.log(clean(r));
+  if (!crashed) for (const r of report) console.log(clean(r));
   return { blocks, failing: report.length };
 }
 
 // process.exitCode, never process.exit(): stdout to a pipe can be asynchronous (macOS), and exit()
 // would cut off the report, the window's closing marker and the summary.
 let crashed = false;
+// After a crash nothing is trusted to finish in order, so the window is (re)opened and never closed:
+// whatever still prints, the crash text or a report main() goes on to print, stays inside it. In CI
+// the crash text goes to stdout, the same stream as the window's markers, so their order holds.
 function crash(e) {
   crashed = true;
-  console.error(`check-mermaid crashed: ${clean(e?.stack ?? e)}`);
   process.exitCode = 3;
-  closeWindow();
+  if (!windowOpen) openWindow();
+  const say = inActions ? console.log : console.error;
+  say(`check-mermaid crashed: ${clean(e?.stack ?? e)}`);
 }
 process.on('uncaughtException', crash);
 process.on('unhandledRejection', crash);
