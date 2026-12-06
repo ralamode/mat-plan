@@ -16,7 +16,13 @@ import {
   type Occurrence,
   type ProgramView,
 } from './program-shapes';
-import { MISSED_MOVE_WINDOW_DAYS, MOVE_AHEAD_DAYS, MOVE_REASON, MOVE_REASONS } from './schedule';
+import {
+  MAX_MOVED_ONTO_DAY,
+  MISSED_MOVE_WINDOW_DAYS,
+  MOVE_AHEAD_DAYS,
+  MOVE_REASON,
+  MOVE_REASONS,
+} from './schedule';
 import {
   changeDaysResultSchema,
   changeDaysSchema,
@@ -254,7 +260,7 @@ describe('the reads: a move on a day, and an athlete’s weekdays (P28, P30)', (
   });
 });
 
-describe('the movable occurrences: one list per athlete, on a day and on the program page (0b-iii)', () => {
+describe('the occurrences Move day lists: one list per athlete, on a day and on the program page (0b-iii)', () => {
   const anOccurrence: Occurrence = {
     programPublicId: A_PROGRAM,
     workoutPublicId: A_WORKOUT,
@@ -301,9 +307,12 @@ describe('the movable occurrences: one list per athlete, on a day and on the pro
   });
 
   it('has no cap: a long list parses (P44)', () => {
-    // P44 rejected a product of the caps; one past it must parse.
+    // P44 rejected a product of the caps; one past it must parse. No product truly bounds the
+    // list (a program since left is not counted in MAX_ORDER_PROGRAMS), so this is a floor.
     const length =
-      MAX_ORDER_PROGRAMS * MAX_DAY_SLOTS * (MISSED_MOVE_WINDOW_DAYS + 1 + MOVE_AHEAD_DAYS) + 1;
+      (MAX_ORDER_PROGRAMS * MAX_DAY_SLOTS + MAX_MOVED_ONTO_DAY) *
+        (MISSED_MOVE_WINDOW_DAYS + 1 + MOVE_AHEAD_DAYS) +
+      1;
     const long = Array.from({ length }, (_, i) => ({
       ...anOccurrence,
       firstDueDay: addDays(TODAY, i),
@@ -341,7 +350,7 @@ describe('the movable occurrences: one list per athlete, on a day and on the pro
     expect(occurrenceSchema.safeParse({ ...moved, reason: null }).success).toBe(false);
   });
 
-  it('a workout is listed at most once on a day, and on two days twice', () => {
+  it('a workout is listed at most once on a day, and an occurrence once', () => {
     expect(occurrencesSchema.safeParse([anOccurrence, { ...anOccurrence }]).success).toBe(false);
     expect(
       occurrencesSchema.safeParse([

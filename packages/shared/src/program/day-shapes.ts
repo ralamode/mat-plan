@@ -415,7 +415,7 @@ export const dayPlanSchema = z.object({
    */
   movedAway: z.array(dayMoveSchema.extend(liveWorkoutRefSchema.shape)).optional(),
   /**
-   * **The athlete's movable occurrences, as of `today`** (chunk 0 plan P43): the list Move day and
+   * **The athlete's occurrences, as Move day lists them, as of `today`** (chunk 0 plan P43): the list Move day and
    * the missed-workout sheet read, the program view's own. **Set on every day a card can open Move
    * day** (yesterday, today and the days up to `MOVE_AHEAD_DAYS` ahead), always the list as of
    * `today` whichever of those days is read, and **absent on every other day**. Absent also means

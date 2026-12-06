@@ -132,10 +132,10 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
     '2w: the resolver lists `fromDay`, `reason` and `canMoveBack` on a moved occurrence only (onDay ≠ firstDueDay), `fromDay` always on one (the active move’s); the case table proves the pairing the schema does not refuse (0b-iii)',
   );
   it.todo(
-    'chunk 4a (lane P): the program page’s toast offers a move’s Move back only from the re-read entry with the request’s workoutPublicId and firstDueDay whose fromDay and onDay are the receipt’s fromDay and toDay (the day toast’s rule); a chained return (D → T1 → T2 → T1) offers none; any refusal is handled (0b-iii; contract-shapes-2)',
+    'chunk 4a (lane P): the program page’s toast offers a move home’s Move back only from `canMoveBack` on the re-read entry with the request’s workoutPublicId and firstDueDay whose fromDay and onDay are the receipt’s fromDay and toDay, and a plain one from the receipt’s fromDay (the day toast’s rule); a chained return (D → T1 → T2 → T1) offers no move home to D; any refusal is handled (0b-iii; contract-shapes-2)',
   );
   it.todo(
-    'chunk 4a (lane P): the missed-workout sheet reads `occurrences` with onDay before today, most recent first; Move day reads its program’s entries and counts destination rows from all of them, reading `logged` from today’s own rows (no refusal catches it, P43); the sheet says why a past workout with an un-ticked set is not listed (it counts as started, RG38)',
+    'chunk 4a (lane P): the missed-workout sheet reads `occurrences` with onDay before today, most recent first; Move day reads its program’s entries and counts destination rows from all of them, reading `logged` from today’s own rows when opened from the day (no refusal catches it, P43); opened from the program page, whose read holds no rows, the gap stands unless 4a reads today’s DayPlan too; the sheet says why a past workout with an un-ticked set is not listed (it counts as started, RG38)',
   );
   it.todo(
     'second transport: the tolerant read decides every enum on a day’s read together (the move reason with the rest), not one at a time (R6)',

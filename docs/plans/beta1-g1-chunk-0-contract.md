@@ -2037,11 +2037,15 @@ export const occurrenceSchema = liveWorkoutRefSchema.extend({
   programName: programNameSchema,
   firstDueDay: isoDaySchema,
   onDay: isoDaySchema, // its first due day, or the active move's toDay
+  fromDay: isoDaySchema.optional(), // the active move's (as built, #923; contract-shapes-2)
   reason: moveReasonSchema.optional(), // the active move's
   started: z.literal(true).optional(), // a set logged, live or un-ticked, on onDay
   canMoveBack: z.literal(true).optional(), // P28's flag, on a moved occurrence
 });
-export const occurrencesSchema = z.array(occurrenceSchema).refine(oneEntryPerWorkoutAndDay);
+export const occurrencesSchema = z
+  .array(occurrenceSchema)
+  .refine(oneEntryPerWorkoutAndDay)
+  .refine(oneEntryPerOccurrence); // as built, #923 (P42's note)
 // programViewSchema.athletes[] gains   occurrences: occurrencesSchema.optional()
 // program/day-shapes.ts: dayPlanSchema gains   occurrences: occurrencesSchema.optional()
 ```
@@ -2056,7 +2060,7 @@ fake (P5).
 
 **Its tests.** Exact keys; `started: false` refused; a `null` id refused; `reason` takes
 `MOVE_REASONS` only; two entries with one `(workoutPublicId, onDay)` refused, and the same workout on
-two days parses. A `started` key on an entry of an unknown shape is stripped, as zod strips (nothing
+two days parses _(as built: when they are two occurrences; one occurrence on two days is refused)_. A `started` key on an entry of an unknown shape is stripped, as zod strips (nothing
 in `program/` is strict). **Control:** a `DayPlan` and a `ProgramView` without `occurrences` still
 parse, and with `[]`.
 

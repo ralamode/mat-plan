@@ -362,7 +362,7 @@ export const programRefSchema = z.object({
 /**
  * A live workout of a live program, named as a day names it: both ids non-null, since a workout that
  * is hidden or purged is not listed where this is used (C21). A day's `movedAway` and the
- * movable-occurrences list both extend it (chunk 0 plan P28, P41).
+ * occurrences list (`occurrenceSchema`) both extend it (chunk 0 plan P28, P41).
  */
 export const liveWorkoutRefSchema = z.object({
   programPublicId: lowerCaseUuidSchema,
@@ -390,7 +390,7 @@ export const liveWorkoutRefSchema = z.object({
  *   absent; the list reaches days whose rows are not on the read, so it needs saying here, where a
  *   day's own workouts do not (P32).
  * - `canMoveBack`: `dayMoveSchema`'s flag with its meaning (`./day-shapes`): Move back of the
- *   **active** move, a return to its `fromDay`. The program page's toast reads it by the day
+ *   **active** move, a return to its `fromDay`. The program page's toast reads it, for a move home, by the day
  *   toast's rule: only from the re-read entry with the request's `workoutPublicId` and
  *   `firstDueDay` whose `fromDay` and `onDay` are the receipt's `fromDay` and `toDay`. A chain that
  *   came back to `onDay` (D → T1 → T2 → T1) then has `fromDay` T2, so it offers no Move back to D.
@@ -429,7 +429,9 @@ export type Occurrence = z.infer<typeof occurrenceSchema>;
  *   ended or whose workout was removed is counted by the write and not listed, and the sheet can
  *   offer a day the write answers `limit_reached`, which is the recovery. Its "logged" reads
  *   `started`, so a set of a workout no longer due, or an extra, is not seen, and no refusal
- *   catches it: the sheet, opened from today, reads `logged` from the day's own rows (P43).
+ *   catches it: the sheet, opened from today's day page, reads `logged` from the day's own rows
+ *   (P43). Opened from the program page, whose read holds no rows, the gap stands unless chunk 4a
+ *   reads today's `DayPlan` as well (owed).
  * - **No `.max`** (P44): nothing caps how many programs an athlete is on, so a product of the caps
  *   would refuse valid data.
  */
@@ -492,7 +494,7 @@ export const programViewSchema = z
          */
         days: z.object({ weekdays: athleteWeekdaysSchema, from: isoDaySchema }).optional(),
         /**
-         * **Their movable occurrences, as of `today`** (chunk 0 plan P43): what Move day, opened
+         * **Their occurrences, as Move day lists them, as of `today`** (chunk 0 plan P43): what Move day, opened
          * from this athlete's row, lists and counts its destination days from. Every program
          * they are on, not only this one. **Absent means not computed** (before chunk 2w), `[]`
          * means none.

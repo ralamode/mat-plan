@@ -227,7 +227,7 @@ describe('a read or a result carries no movedBy and no clientId (K12, L5)', () =
 
   it('reaches a move on a day in all three places, the ones inside a list included (PR 5, 0b-iii)', () => {
     // `canMoveBack` is on a moved-in workout (inside `workouts`), on a moved-away one (inside
-    // `movedAway`, an optional list) and on a movable occurrence (inside `occurrences`, another):
+    // `movedAway`, an optional list) and on an occurrence (inside `occurrences`, another):
     // a walker that stopped at an optional or an array misses one.
     const day = jsonOf(contract.dayPlanSchema);
     const holders = schemaNodesWhere(
@@ -246,7 +246,7 @@ describe('a read or a result carries no movedBy and no clientId (K12, L5)', () =
     expect(namesOf(contract.dayPlanSchema).has('movedBy')).toBe(false);
   });
 
-  it('reaches the movable occurrences on the program view, inside its athletes (0b-iii)', () => {
+  it('reaches the occurrences on the program view, inside its athletes (0b-iii)', () => {
     const view = jsonOf(contract.programViewSchema);
     const holders = schemaNodesWhere(
       view,
