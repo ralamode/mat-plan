@@ -14,7 +14,7 @@ import {
   type Occurrence,
   type ProgramView,
 } from './program-shapes';
-import { MOVE_REASON } from './schedule';
+import { MOVE_REASON, MOVE_REASONS } from './schedule';
 import {
   changeDaysResultSchema,
   changeDaysSchema,
@@ -221,8 +221,14 @@ describe('the reads: a move on a day, and an athlete’s weekdays (P28, P30)', (
   });
 
   it('a moved workout’s reason is one of the five', () => {
-    const odd = { ...day, workouts: [{ ...first, moved: { ...fromYesterday, reason: 'sick' } }] };
-    expect(dayPlanSchema.safeParse(odd).success).toBe(false);
+    const withReason = (reason: unknown) => ({
+      ...day,
+      workouts: [{ ...first, moved: { ...fromYesterday, reason } }],
+    });
+    for (const reason of MOVE_REASONS) {
+      expect(dayPlanSchema.safeParse(withReason(reason)).success, reason).toBe(true);
+    }
+    expect(dayPlanSchema.safeParse(withReason('sick')).success).toBe(false);
   });
 
   const [athlete, ...others] = familyProgram.athletes;
@@ -262,7 +268,7 @@ describe('the movable occurrences: one list per athlete, on a day and on the pro
     canMoveBack: true,
   };
 
-  it('takes exactly its keys, the four optional ones included', () => {
+  it('takes exactly its keys, the three optional ones included', () => {
     expect(Object.keys(occurrenceSchema.shape).sort()).toEqual(
       [
         'canMoveBack',
@@ -282,6 +288,21 @@ describe('the movable occurrences: one list per athlete, on a day and on the pro
     expect(occurrenceSchema.parse(moved)).toStrictEqual(moved);
   });
 
+  it('needs its program’s name, its first due day and the day it is on', () => {
+    for (const key of ['programName', 'firstDueDay', 'onDay'] as const) {
+      const { [key]: _gone, ...without } = anOccurrence;
+      expect(occurrenceSchema.safeParse(without).success, key).toBe(false);
+    }
+  });
+
+  it('has no cap: a long list parses (P44)', () => {
+    const long = Array.from({ length: 500 }, (_, i) => ({
+      ...anOccurrence,
+      onDay: addDays(TODAY, i),
+    }));
+    expect(occurrencesSchema.safeParse(long).success).toBe(true);
+  });
+
   it('started and Move back are true or absent, never false', () => {
     expect(occurrenceSchema.safeParse({ ...anOccurrence, started: false }).success).toBe(false);
     expect(occurrenceSchema.safeParse({ ...moved, canMoveBack: false }).success).toBe(false);
@@ -297,6 +318,7 @@ describe('the movable occurrences: one list per athlete, on a day and on the pro
   });
 
   it('a reason is one of the five', () => {
+    expect(occurrenceSchema.shape.reason.unwrap().options).toEqual([...MOVE_REASONS]);
     expect(occurrenceSchema.safeParse({ ...moved, reason: 'injury' }).success).toBe(false);
     expect(occurrenceSchema.safeParse({ ...moved, reason: null }).success).toBe(false);
   });
@@ -346,6 +368,12 @@ describe('the movable occurrences: one list per athlete, on a day and on the pro
     expect(
       dayPlanSchema.safeParse({ ...todayTwoPrograms, occurrences: [anOccurrence, anOccurrence] })
         .success,
+    ).toBe(false);
+    expect(
+      programViewSchema.safeParse({
+        ...familyProgram,
+        athletes: [{ ...athlete, occurrences: [anOccurrence, anOccurrence] }, ...others],
+      }).success,
     ).toBe(false);
   });
 });

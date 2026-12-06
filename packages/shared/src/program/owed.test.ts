@@ -12,6 +12,10 @@ import { describe, it } from 'vitest';
  * - lane B: `apps/web/components/program-builder/owed.test.ts`
  * - lane C: `apps/web/components/day/owed.test.ts`
  *
+ * **A lane without a file of its own (lane P since #633, lane L until it makes one) keeps its
+ * contract-read lines here** until it does, each tagged with the lane; the PR that proves one
+ * deletes it here and owes the guide, under the seam rule below.
+ *
  * **Lanes A and S have no guide of their own, so their lines live here, under the seam rule**
  * (plan §6): this file is the contract's, a PR that deletes a line owes
  * [program-contract.md](../../../../docs/features/program-contract.md), and such PRs merge one at
@@ -122,6 +126,12 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
   );
   it.todo(
     'PR 8: the fakes return `occurrences` on a re-read after a move, the moved occurrence listed once on its new day (0b-iii)',
+  );
+  it.todo(
+    '2w: the resolver lists `reason` and `canMoveBack` on a moved occurrence only (onDay ≠ firstDueDay); the case table proves the pairing the schema does not refuse (0b-iii)',
+  );
+  it.todo(
+    'chunk 4a (lane P): the program page’s toast offers a move home’s Move back only from a re-read occurrence whose firstDueDay is the receipt’s fromDay and whose onDay is its toDay, and handles `not_scheduled` (0b-iii; contract-shapes-2)',
   );
   it.todo(
     'chunk 4a (lane P): the missed-workout sheet reads `occurrences` with onDay before today, most recent first; Move day reads its program’s entries and counts destination rows from all of them; the sheet says why a past workout with an un-ticked set is not listed (it counts as started, RG38)',

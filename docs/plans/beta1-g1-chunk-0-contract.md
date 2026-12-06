@@ -2130,11 +2130,11 @@ values (7b, P49). Chunk 0 is then 14 PRs (PR 6 was two), 15 with PR 8's cut.
 
 ### Assumptions and unverified claims (PR 7)
 
-| #   | Claim                                                                                                                                         | How it is checked                                                                                 |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| A30 | PR 5's code lands the shapes § Refresh · PR 5 names, with `liveWorkoutRefSchema` in `program-shapes.ts` (P41)                                 | 0b-iii is cut from a `main` holding PR 5's code; a difference is that refresh's amendment         |
-| A31 | A render equality in jsdom is stable for the shipped screens (no time or random ids)                                                          | `pending-render.test.tsx`'s control renders one fixture twice and compares                        |
-| A32 | A program page's `occurrences` is small at real use (an athlete on two programs: about 30 entries for two weeks), so it rides the page's read | Chunk 2w measures the program page's payload at the 25-athlete worst case before the screen ships |
+| #   | Claim                                                                                                                                                                                                                   | How it is checked                                                                                 |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| A30 | PR 5's code lands the shapes § Refresh · PR 5 names, with `liveWorkoutRefSchema` in `program-shapes.ts` (P41) _(as built, 2026-12-05: #913 wrote it in `day-shapes.ts`; 0b-iii, #923, moves it to `program-shapes.ts`)_ | 0b-iii is cut from a `main` holding PR 5's code; a difference is that refresh's amendment         |
+| A31 | A render equality in jsdom is stable for the shipped screens (no time or random ids)                                                                                                                                    | `pending-render.test.tsx`'s control renders one fixture twice and compares                        |
+| A32 | A program page's `occurrences` is small at real use (an athlete on two programs: about 30 entries for two weeks), so it rides the page's read                                                                           | Chunk 2w measures the program page's payload at the 25-athlete worst case before the screen ships |
 
 ### Risks (PR 7)
 

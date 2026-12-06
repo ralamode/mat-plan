@@ -327,8 +327,9 @@ const dayWorkoutSchema = z.object({
  *
  * `workouts` is in the page's order: the day's programs in `programs`' order (the athlete's own;
  * a program since left comes last), then each program's week order (plan D8; a label never
- * sorts) with the workouts moved in after it, by their first due day (chunk 0 plan P42, as
- * `occurrencesSchema` orders them), then any workout that left the week, those in the order their first row that day was
+ * sorts): its regularly due workouts in that weekday's slot order, then the ones moved in, by
+ * first due day and then the program's `workouts` order (chunk 0 plan P42, as `occurrencesSchema`
+ * orders them); then any workout that left the week, those in the order their first row that day was
  * logged, whichever program they are in. **On a closed day a workout
  * with no logged row is absent**; a writable or future day lists every scheduled workout.
  * Bodyweight, Life and the "Day cleared" banner are not here: they are lane S's own sections,
@@ -420,7 +421,7 @@ export const dayPlanSchema = z.object({
    * `today` whichever of those days is read, and **absent on every other day**. Absent also means
    * not computed (before chunk 2w); `[]` means none. The sheet reads the entries with `onDay`
    * before today, most recent first; Move day reads the athlete's entries of its program for its
-   * list, and all of them for the destination rows.
+   * list, and all of them for the destination rows (with the two gaps `occurrencesSchema` states).
    */
   occurrences: occurrencesSchema.optional(),
 });

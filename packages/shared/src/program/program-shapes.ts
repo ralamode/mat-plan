@@ -371,18 +371,26 @@ export const liveWorkoutRefSchema = z.object({
 });
 
 /**
- * **One movable occurrence of a workout** (Beta 1 spec K14, § Workout occurrences; chunk 0 plan
- * 0b-iii, P41): what Move day and the missed-workout sheet list. `firstDueDay` names it with the
+ * **One occurrence of a workout, as Move day and the missed-workout sheet list it** (Beta 1 spec
+ * K14, § Workout occurrences; chunk 0 plan 0b-iii, P41). **Listed is not movable:** today's started
+ * one is listed so a sheet can say why it stays, and one first due before today −
+ * `MISSED_MOVE_WINDOW_DAYS` is listed and too old; the write decides. `firstDueDay` names it with the
  * athlete and the workout, as `moveWorkoutSchema` does. `onDay` is where it sits: its first due day,
  * or its active move's `toDay`, so moved or not is `onDay !== firstDueDay` and no flag says it.
  * `programName` is there because the athlete may be on programs the screen does not name.
  *
- * - `reason` is the active move's, when the person gave one.
+ * - `reason` is the active move's, when the person gave one. It and `canMoveBack` are on a moved
+ *   occurrence only (`onDay !== firstDueDay`); the schema does not refuse them on an unmoved one,
+ *   so that pairing is the producer's, proved by chunk 2w's case table (owed).
  * - `started`: a set of it is logged, live or un-ticked, on `onDay` (RG38). Present and `true`, or
  *   absent; the list reaches days whose rows are not on the read, so it needs saying here, where a
  *   day's own workouts do not (P32).
- * - `canMoveBack`: `dayMoveSchema`'s flag with its meaning (`./day-shapes`), on a moved occurrence:
- *   the read a move home from the program page decides from.
+ * - `canMoveBack`: `dayMoveSchema`'s flag with its meaning (`./day-shapes`): Move back of the
+ *   **active** move, a return to that move's `fromDay`, which this entry does not carry. So the
+ *   program page's toast reads it for a move home only when its receipt's `fromDay` is this
+ *   entry's `firstDueDay` and its `toDay` is this entry's `onDay`. Even then a chain that came back
+ *   to `onDay` (D → T1 → T2 → T1) carries a flag for T2, not D; the write's `not_scheduled` is the
+ *   recovery. Whether the entry should carry `fromDay` to close that is question contract-shapes-2.
  */
 export const occurrenceSchema = liveWorkoutRefSchema.extend({
   programName: programNameSchema,
@@ -406,9 +414,16 @@ export type Occurrence = z.infer<typeof occurrenceSchema>;
  * - **A day with W regularly due and W moved in lists W once, the moved occurrence** (P28), so a
  *   workout appears at most once per `onDay`; the refine below holds that. The same workout on two
  *   days is two entries.
- * - **Order:** `onDay`; then the athlete's program order; then, within a program, its regularly due
- *   workouts in that weekday's slot order, its moved-in ones by `firstDueDay`, then the program's
- *   `workouts` order.
+ * - **Order:** `onDay`; then the athlete's program order (`DayPlan.programs`', a program since left
+ *   after the current ones); then, within a program, its regularly due workouts in that weekday's
+ *   slot order, its moved-in ones by `firstDueDay`, then the program's `workouts` order. The
+ *   missed-workout sheet reads the entries with `onDay` before today, `onDay` descending, then this
+ *   order.
+ * - **Two known gaps in Move day's destination rows** (P43): its "full" counts a day's entries with
+ *   `onDay !== firstDueDay`, while the cap counts active move rows, so a move whose assignment
+ *   ended or whose workout was removed is counted by the write and not listed, and the sheet can
+ *   offer a day the write answers `limit_reached`. Its "logged" reads `started`, so a set of a
+ *   workout no longer due, or an extra, is not seen. Both are recovered by the write's refusal.
  * - **No `.max`** (P44): nothing caps how many programs an athlete is on, so a product of the caps
  *   would refuse valid data.
  */
