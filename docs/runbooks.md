@@ -1932,13 +1932,13 @@ thing of H's the erasure leaves, as the notice's "Movement names" says _(maintai
 another family's rows, so **the restore branch is cut before it**, not only before step 4. It is the
 procedure's one hand write, in its own transaction before step 4, rehearsed first. **Before it runs,
 confirm on the verified channel that the household still wants to be deleted**, and tell it that a
-name it typed stays with another household because of a fault in the app, never which household. The
-copy stays even if the household cancels later: it is that household's row now, and its log needs
-it. That household's entries already store the name they were logged with (`entries.movement_name`; a
-prescription has no name column), though its app hides those rows until the repoint; the copy puts
-the name in its movement list and on its day page. Nothing here removes it _(maintainer,
-2026-12-05)_. Tell the household again at step 4's re-confirm and at step 7. The ledger's
-"(d) repoint" field says `ran, N movement(s)` or `none`, never a name.
+name it typed may stay with another household because of a fault in the app, never which household.
+The copy can then show in that household's app; nothing here removes it _(maintainer, 2026-12-05)_.
+Tell the household again at step 4's re-confirm and at the close-out (step 7, or a consent
+withdrawal's step 8). The ledger's "(d) repoint" field says `ran, N movement(s)` or `none`, never a
+name. **A cancel after the repoint:** the copy stays (it is that household's row now, and its records
+need it); record the ledger's outcome as `cancelled after the (d) repoint`, and delete the restore
+branch 7 days after the repoint, with its deleted date, as step 7 does.
 
 It runs in a **write session**: the read session's command without `default_transaction_read_only=on`
 in `PGOPTIONS` (keep `statement_timeout`), and the same first lines, where `SHOW` now prints `off`
@@ -1975,8 +1975,10 @@ ROLLBACK;
 ```
 
 Each `UPDATE`'s count must equal the rows located; the `INSERT` must return one row. Any error aborts
-the transaction: `ROLLBACK` and start the block again. Then the same block ending `COMMIT` in place
-of `ROLLBACK`. After the last pair, the (d) query in the read session must read zero.
+the transaction: `ROLLBACK` and start the block again. Then the same block **without its last line**:
+read each count again, and type `COMMIT;` only if every one matches; otherwise `ROLLBACK;`, run the
+(d) query again (the app can change a row in between), and start over. After the last pair, the (d)
+query in the read session must read zero.
 
 Then dry run again. The script re-reads (d) under its locks (`preflight.ts`), so a row that lands in
 between refuses the apply. ⛔ **Never `UPDATE movements SET household_id = NULL`**:
@@ -3069,7 +3071,9 @@ still honoured, but tell the maintainer first.
    re-running the database erasure. The family is not told it is done until every applicable store
    reads back.
 8. **Close out:** record completion in the ledger, delete the held restore branch once its window
-   has passed (the chosen runbook's rule), delete the withdrawal thread, and send the last message.
+   has passed (the chosen runbook's rule), delete the withdrawal thread, and send the last message
+   (for a household whose (d) repoint ran, it says again that a name it typed may stay with another
+   household).
 
 ### Before setup (no household yet)
 

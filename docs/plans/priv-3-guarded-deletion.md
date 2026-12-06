@@ -630,6 +630,16 @@ given before the deletion; a prescription has no name column, so the runbook say
 repoint runs only after the household re-confirms, and the copy stays if it cancels later; the
 inventory's §8 ledger list names the "(d) repoint" field.
 
+**Codex, 2026-12-05** (`67ab8a81..f4c40256`, `P0 0 · P1 3 · P2 5`), all accepted. The notice now
+says only that the other household **may** keep the name (a prescription has no name column, and a
+repoint onto that household's own movement of the slug keeps its own name), and no longer that its
+records already hold the name or that a copy is always made. A cancel after the repoint has its own
+ledger outcome and restore-branch deletion. The repoint's real run leaves `COMMIT` to be typed after
+the counts are read. The inventory names the export path (the slug, before the repoint),
+prescription-only repoints and "the only columns from typed text". A consent withdrawal's close-out
+says it too. The fix check above overstated the day resolver: it hides the rows on the day page,
+not in the export.
+
 _Roadmap alignment (2026-12-03): advances `PRIV-3` 2b, which Beta 1 chunk 1's migration (c) waits on;
 consumes R0's gates (`CAT-3`) and O-3's runbook (`BETA1-G1`); leaves `OPS-3` (no plan) as the
 precondition Q7 already makes it; `INVITE-1`'s join admissions are a reason R2b-6's re-check exists;

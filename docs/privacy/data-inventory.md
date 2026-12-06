@@ -17,11 +17,10 @@ only way a notice about minors' health data is worth anything.
 > fields (the two marks, the re-checks' answers, the restore point, the outcome). Nothing new is
 > received or sent anywhere. §4 and §5: the runbook's (d) repoint, for another household's row on one of the
 > erased household's movements, gives that household its own copy of the movement, or repoints to
-> its own movement of the same `slug` when it has one. The copy's only text is the `slug` and `name`;
-> `video_url` and `cues` stay NULL _(maintainer, 2026-12-05)_, and the other columns, which hold
-> fixed values and no text, are copied so the log reads the same. The name is the
-> one text of the erased household's that can outlive it, now listed in that household's own
-> movements; the notice's "Movement names" says so.
+> its own movement of the same `slug` when it has one. Of the copied columns only `slug` and `name`
+> come from the household's typed text; `video_url` and `cues` stay NULL _(maintainer, 2026-12-05)_,
+> and the rest hold fixed values. A prescription-only repoint can newly give the other household the
+> name; the notice's "Movement names" says it may stay.
 > 🔴 **§1a / §2 re-read 2026-12-01 for `BETA1-G1`** (lane O's O4 test): every column of the
 > household tables is now named in §1a, or is an `id` or a content-free foreign key. No column,
 > processor, reader, export or retention changed; the description caught up with what was stored.
@@ -860,13 +859,15 @@ row in **another** household keeps its `clerk_user_id` after their account is de
 
 **One typed name can outlive the household too** _(maintainer, 2026-12-05)_: when, through a fault in
 the app, another household's log already uses one of its movements, the runbook's (d) repoint gives
-that household its own copy (name and slug, no other text), listed in its movements and kept as its
-own. That household's entries already store the name they were logged with
-(`entries.movement_name`), though its app hides those rows until the repoint, which then shows the
-name in its movement list and day page; nothing in the procedure removes it. The repoint runs only
-after the household confirms it still wants to be deleted, and the copy stays if it cancels later.
-The household is told before the repoint, at the re-confirm and at the close-out, and the ledger
-records whether a repoint ran, never the name.
+that household its own copy (its `slug` and `name` are the only columns from typed text), or
+repoints to that household's own movement of the same slug; the copy is kept as that household's
+own. Before the repoint, that household's entries already store the name they were logged with
+(`entries.movement_name`; a prescription has no name column), and its monthly export already shows
+the slug (`export-month.ts` joins the movement by id), though its day page hides those rows. After
+it, the copy can show the name in its app. Nothing in the procedure removes it. The repoint runs only
+after the household re-confirms, and the copy stays if it cancels later. The household is told
+before the repoint, at the re-confirm and at the close-out, and the ledger records whether a repoint
+ran, never the name.
 
 **The fresh start's step 5** (`delete-legacy-movements-2026-11-20`, `CAT-3` R1, built 2026-11-20, run
 in production at the fresh start, 2026-11-26) hard-deletes the **old global movements**, never a household's own typed movements, which
@@ -1230,8 +1231,8 @@ the whole retention statement.
 ([runbooks.md](../runbooks.md) → the ledger). It holds a household `public_id`, Clerk user ids with their two marks (`here: live|hidden`,
 `elsewhere: yes|no`), each account's re-check answers and whether it was deleted or kept (and why),
 the apply's restore point (a time and a WAL position), the target host, the households notes,
-whether the (d) repoint ran (never a name), the full copy's delivery date, the outcome (`committed`, or `unknown` and its
-reconciliation) and the channel that verified the request — data about an identifiable family, and a permanent record that
+whether the (d) repoint ran (never a name), the full copy's delivery date, the outcome (`committed`, `unknown` and its reconciliation, or
+`cancelled after the (d) repoint`) and the channel that verified the request — data about an identifiable family, and a permanent record that
 they asked to be deleted, unless it is cleared. **An athlete entry** (FAM-1 step 5, "Erase one
 athlete") holds the profile `public_id`, the verifying channel and the dates, and no Clerk ids unless
 the adult athlete also asked for their sign-in account to go. **An item entry** ("Remove one program, workout or typed item on request") holds the removed

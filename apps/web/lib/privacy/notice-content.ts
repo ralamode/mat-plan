@@ -902,7 +902,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ":\nevery name the app supplies is written by the project, and the only other names in your list are\nones your own household typed, which no other household sees, except in the one case \"Movement\nnames\" below describes. "
+              "text": ":\nevery name the app supplies is written by the project, and the other names in your list were typed\nby your own household, which no other household sees, except in the one case \"Movement names\"\nbelow describes. "
             },
             {
               "k": "strong",
@@ -2429,7 +2429,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " Every name the app supplies is written by the project. The only other names in\nyour list are ones your own household typed: a name that is not already in the list is stored as\nyour household's own, and it is deleted with your household. No other household sees it, with one\nexception: if, through a fault in the app, another household's log or program uses one of those\nnames, that household's records already hold it, and before we delete your household we give that\nhousehold its own copy of the name, so its log still reads. Nothing else you wrote goes with it. Please type only the name of an exercise there, "
+              "text": " Every name the app supplies is written by the project. The other names in your\nlist were typed by your household: a name that is not already in the list is stored as your\nhousehold's own, and it is deleted with your household. No other household sees it, with one\nexception: if, through a fault in the app, another household's records use one of those names,\nthat household may keep the name when we delete your household, so its records still read. We tell\nyou first. Nothing else you wrote goes with it. Please type only the name of an exercise there, "
             },
             {
               "k": "strong",
@@ -2565,7 +2565,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " \"Movement\nnames\" said every name your household typed is deleted with it, and that no other household sees\nit. Such a name can stay: if, through a fault in the app, another household's log or program uses\nit, we give that household its own copy before we delete yours, so its log still reads. We tell you\nfirst."
+              "text": " \"Movement\nnames\" said every name your household typed is deleted with it, and that no other household sees\nit. Such a name can stay: if, through a fault in the app, another household's records use it, that\nhousehold may keep it when yours is deleted. We tell you first."
             }
           ]
         }
