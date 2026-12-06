@@ -88,6 +88,9 @@ case_ "DX-20's Mermaid parser is inert for build, e2e and the import pins, but r
 mkdir -p "$R/.github/mermaid-check" && printf '{}\n' >"$R/.github/mermaid-check/package.json"
 case_ "a package.json under .github/mermaid-check/ still runs the import pins (any-depth package.json)" "true false false true"
 
+mkdir -p "$R/.github/mermaid-check" && printf 'x\n' >"$R/.github/mermaid-check/pnpm-lock.yaml"
+case_ "its own lockfile is not the root lockfile (a transitive Dependabot bump)" "true false false false"
+
 printf 'png' >"$R/docs/shot.png"
 case_ "an image under docs/ is inert" "false false false false"
 

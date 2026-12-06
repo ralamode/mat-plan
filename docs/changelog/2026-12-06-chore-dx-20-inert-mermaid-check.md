@@ -7,7 +7,7 @@
   package, most often) skips `next build` and the Playwright smoke. The app never imports that
   folder; it has its own package and lockfile.
 - **What still runs:** the mutation proof, as for every `.github/` change, and the import pins when
-  a `package.json` changes (any depth). `changed-scopes.test.sh` pins both with a case each, and each
-  case fails without the new entry.
-- **Tech debt:** the `INERT` clause leaves "Mermaid in tracked docs is not checked…"; the rest of
-  that row stands.
+  a `package.json` changes (any depth). `changed-scopes.test.sh` pins the folder's script, its
+  `package.json` and its own lockfile with a case each; the first two fail without the new entry.
+- **Tech debt:** in "Mermaid in tracked docs is not checked…", the `INERT` clause is replaced by
+  one saying the mutation proof still runs there; the rest of that row stands.

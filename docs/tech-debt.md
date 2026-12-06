@@ -28,8 +28,11 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Proposed fix:** a second step in `.github/workflows/pr-mermaid.yml`, on `docs/**` paths, running
   `check-mermaid.mjs --file` over the changed markdown. `minimumReleaseAge: 10080` in the root
   `pnpm-workspace.yaml`, after checking what Dependabot and `pnpm install --frozen-lockfile` do with it.
-- **Also:** nothing yet shows that Dependabot's own pnpm honours `.github/mermaid-check/`'s
-  `minimumReleaseAge` for transitive versions. On its first PR there, compare each new
+- **Also:** a change under `.github/mermaid-check/` still runs the mutation proof, because
+  `changed-scopes.mjs`'s `MUTATION_TRIGGERS` matches all of `.github/`, though that folder is neither
+  what a patch applies to nor what runs the gate (build and e2e skip since it joined `INERT`). And
+  nothing yet shows that Dependabot's own pnpm honours that folder's `minimumReleaseAge` for
+  transitive versions. On its first PR there, compare each new
   lockfile version's publish time (`registry.npmjs.org/<name>` → `.time[<version>]`) with the PR's.
 - **Severity:** low.
 
