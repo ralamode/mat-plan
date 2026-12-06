@@ -24,15 +24,16 @@ import { fixtureBindIsAllowed } from './target-url';
 export const CREATE_HOUSEHOLD_ACCOUNTS_ENV = 'CREATE_HOUSEHOLD_CLERK_USER_IDS';
 
 /**
- * The accounts in `raw`, split on any whitespace. Refuses (with counts and positions only) when the
- * list is empty or names one account twice: a repeated id is an operator's paste error, and binding
- * it once would hide that the other account they meant is missing.
+ * The accounts in `raw` (read from the variable `envName`), split on any whitespace. Refuses (with
+ * counts and positions only) when the list is empty or names one account twice: a repeated id is an
+ * operator's paste error, and acting on it once would hide that the other account they meant is
+ * missing. `envName` is the variable the refusal tells the operator to set (`PRIV-3` 2b-ii, R2b-6).
  */
-export function parseAccountList(raw: string | undefined): string[] {
+export function parseAccountList(raw: string | undefined, envName: string): string[] {
   const ids = (raw ?? '').split(/\s+/).filter((id) => id.length > 0);
   if (ids.length === 0) {
     throw new CorrectionRefusal(
-      `set ${CREATE_HOUSEHOLD_ACCOUNTS_ENV} for this one command: one or more Clerk user ids, ` +
+      `set ${envName} for this one command: one or more Clerk user ids, ` +
         'on ONE line separated by spaces, read with `read -rs` (never typed inline, never ' +
         'exported). Nothing written.',
     );

@@ -1,10 +1,10 @@
 diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
-index 9ec3f099..b122a125 100644
+index 00699a2b..59fd12c2 100644
 --- a/packages/db/scripts/corrections/registry.ts
 +++ b/packages/db/scripts/corrections/registry.ts
-@@ -891,22 +891,6 @@ const createHousehold: Correction = {
-       }
-       const ids = parseAccountList(process.env[CREATE_HOUSEHOLD_ACCOUNTS_ENV]);
+@@ -1061,21 +1061,6 @@ const createHousehold: Correction = {
+         CREATE_HOUSEHOLD_ACCOUNTS_ENV,
+       );
        const n = ids.length;
 -      ids.forEach((id, i) => {
 -        const issue = accountIssue(id);
@@ -21,7 +21,6 @@ index 9ec3f099..b122a125 100644
 -          );
 -        }
 -      });
--
+ 
        return await db.transaction(async (tx) => {
          const live = await liveMembershipsOf(tx, ids);
-         const bound = new Set(live.map((m) => m.clerkUserId));

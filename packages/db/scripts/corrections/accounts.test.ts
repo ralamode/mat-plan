@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Database } from '../../src/client';
 import { accountIssue, CREATE_HOUSEHOLD_ACCOUNTS_ENV, parseAccountList } from './accounts';
-import { CorrectionRefusal } from './redact';
+import { CorrectionRefusal, FAILED_AT } from './redact';
 import { CORRECTIONS, CREATE_HOUSEHOLD_NAME } from './registry';
 
 /**
@@ -47,7 +47,7 @@ describe('parseAccountList', () => {
     ['a newline', `${A}\n${B}`],
     ['a tab and surrounding whitespace', `  ${A}\t${B}\n`],
   ])('splits on %s', (_label, raw) => {
-    expect(parseAccountList(raw)).toEqual([A, B]);
+    expect(parseAccountList(raw, CREATE_HOUSEHOLD_ACCOUNTS_ENV)).toEqual([A, B]);
   });
 
   it.each([
@@ -55,11 +55,17 @@ describe('parseAccountList', () => {
     ['empty', ''],
     ['whitespace only', ' \n\t '],
   ])('refuses a list that is %s, naming the variable', (_label, raw) => {
-    expect(refusalOf(() => parseAccountList(raw)).message).toContain(CREATE_HOUSEHOLD_ACCOUNTS_ENV);
+    expect(refusalOf(() => parseAccountList(raw, CREATE_HOUSEHOLD_ACCOUNTS_ENV)).message).toContain(
+      CREATE_HOUSEHOLD_ACCOUNTS_ENV,
+    );
+    // The refusal names the variable its caller reads (PRIV-3 2b-ii, R2b-6), not create-household's.
+    expect(refusalOf(() => parseAccountList(raw, 'OTHER_ENV')).message).toMatch(/^set OTHER_ENV /);
   });
 
   it('refuses a repeated account by POSITION, never by id', () => {
-    const refusal = refusalOf(() => parseAccountList(`${A} ${B} ${A}`));
+    const refusal = refusalOf(() =>
+      parseAccountList(`${A} ${B} ${A}`, CREATE_HOUSEHOLD_ACCOUNTS_ENV),
+    );
     expect(refusal.message).toBe('account 3 of 3 repeats account 1; nothing written');
     expect(refusal.message).not.toContain(A);
   });
@@ -118,7 +124,7 @@ describe('create-household: the catch is wired (D9)', () => {
     expect(thrown).toBeInstanceOf(Error);
     const err = thrown as Error;
     expect(err.message).toBe(
-      `${CREATE_HOUSEHOLD_NAME} failed (nothing committed): 23505 uq_household_members_clerk_user`,
+      `${CREATE_HOUSEHOLD_NAME} failed ${FAILED_AT}: 23505 uq_household_members_clerk_user`,
     );
     expect(err.cause).toBeUndefined();
     for (const text of [err.message, String(err.cause ?? ''), err.stack ?? '']) {

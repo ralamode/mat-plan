@@ -650,9 +650,9 @@ group a training day's entries. Full column detail in [spec.md](./spec.md) §4a.
 session → `household_members` → household. It holds Clerk's own `user_…` and **no email** — the
 address lives in Clerk, which is the point of using Clerk. One partial unique index on
 `clerk_user_id WHERE deleted_at IS NULL` is **both** the one-live-household-per-account rule and the
-resolver's access path. ⚠️ Its FK to `households` is `ON DELETE NO ACTION`, which makes it the **19th**
-table in the deletion runbook's hand-maintained order — step 13, before `households`, or the whole
-delete transaction aborts.
+resolver's access path. ⚠️ Its FK to `households` is `ON DELETE NO ACTION`, which made it the **19th**
+table in the deletion order — `HOUSEHOLD_GRAPH`, the runbook's reference step 13, before `households`,
+or the whole delete transaction aborts.
 
 ⚠️ **`households` is the authz root for everything that hangs off `profiles` — and two of the three
 catalogs hang off nothing.** Global is right for `activity_types` and `metric_definitions` (seeded,
@@ -977,9 +977,14 @@ flowchart LR
 
 The procedure is [runbooks.md](./runbooks.md) → "Delete a household and everyone in it"; this is its
 shape. It spans three systems and is irreversible, which is why the ordering is drawn rather than
-left in prose. Two edges carry the non-obvious constraints: **Clerk ids are captured before the
-transaction** (after AUTH-1 the mapping lives in the rows the transaction destroys), and **`entries`
-is deleted before `sessions` and `supersets`** (it holds FKs to both).
+left in prose. Since `PRIV-3` 2b-ii the database part is the script `erase-household`, and three
+edges carry the non-obvious constraints: **the sign-in accounts are captured before the apply**, from
+the last dry run's `PERSONAL` block (after AUTH-1 the mapping lives in the rows the apply destroys);
+**an unknown outcome is reconciled before anything outside the database is touched** (4b); and **no
+Clerk account is deleted without a re-check**, which refuses what it can recognise as not
+production (when H was the last household, its own last-household refusal is the check: no other
+household and no live membership row), and whose `target:` host and households note the operator compares with the erasure's. A
+`here: hidden` account is never deleted.
 
 ```mermaid
 sequenceDiagram
@@ -996,21 +1001,28 @@ sequenceDiagram
   Note over OP,CH: never the address that asked
   OP->>CH: scheduled for T+7, here is how to cancel
   OP->>LED: request date · household public_id · channel
-  OP->>CLK: read user ids
-  OP->>LED: Clerk user ids (BEFORE the transaction)
   CH->>APP: household exports its own data
   Note over OP,CH: export is PARTIAL — offer a full extract
-  OP->>PG: cut restore branch (whole DB — not a per-household net)
-  OP->>CH: re-confirm, immediately before applying
-  OP->>PG: dry run — counts + cross-household pre-flight
-  alt any pre-flight count non-zero
-    PG-->>OP: STOP
+  OP->>PG: erase-household dry run (read only): counts, pre-flights, PERSONAL block
+  OP->>LED: PERSONAL block (both marks) · target host · households note
+  alt any pre-flight non-zero
+    PG-->>OP: STOP: locate (letters table), correct, dry run again
   else clean
-    OP->>PG: BEGIN · re-check · 12 DELETEs · re-count · COMMIT
+    OP->>PG: cut restore branch, no compute (whole DB — not a per-household net)
+    OP->>CH: re-confirm, immediately before applying
+    OP->>PG: --apply with the dry run's total: one transaction, graph order
     Note over PG: entries BEFORE sessions and supersets<br/>no deleted_at in any WHERE
+    alt ✓ erased N row(s)
+      PG-->>OP: PERSONAL block · restore point
+    else no ✓ line (4b)
+      OP->>PG: dry run again: NOT FOUND + households note, or start again
+    end
   end
-  OP->>CLK: delete the users
-  OP->>LED: apply date
+  OP->>PG: erasure-account-recheck (5b): a live membership? positions only
+  OP->>CH: the form, the waitlist, invitations of accounts to delete (read back)
+  OP->>PG: erasure-account-recheck again (6)
+  OP->>CLK: delete only "no" (or the last-household refusal) + here: live, keep the rest, with the reason
+  OP->>LED: apply date · outcome · restore point · each account deleted or kept
   OP->>PG: delete the restore branch (T+7 after apply)
   OP->>LED: branch-deleted date, then clear the entry
   OP->>CH: done + what remains (notice → Deleting your data)
@@ -1024,18 +1036,18 @@ restores _everyone_).
 
 ### 8a. The erasure graph — one list, read by every deletion (PRIV-3)
 
-`PRIV-3` turns the step-4 table above into code: `HOUSEHOLD_GRAPH` in
+`PRIV-3` turns the runbook's delete order into code: `HOUSEHOLD_GRAPH` in
 `packages/db/src/erasure/graph.ts`, proved against the catalog by `db:verify` (P1, P2, P7, P8 in
-`packages/db/scripts/verify/erasure.ts`). The guide is [erasure.md](./features/erasure.md). Only the
-graph and the core (2a) exist, and so does the fresh start's one-shot erasure (CAT-3 R0, a third caller);
-the two corrections and the ledger replay are planned (PRIV-3 2b and 3). The athlete grain is the graph's 11 tables reachable from `profiles`, which is `ATHLETE_GRAPH`.
+`packages/db/scripts/verify/erasure.ts`). The guide is [erasure.md](./features/erasure.md). The graph,
+the core (2a), the fresh start's one-shot erasure (CAT-3 R0) and the standing `erase-household` (2b)
+exist; `erase-athlete` and the ledger replay are planned (PRIV-3 3 and `OPS-3`). The athlete grain is the graph's 11 tables reachable from `profiles`, which is `ATHLETE_GRAPH`.
 
 ```mermaid
 flowchart TD
   G["HOUSEHOLD_GRAPH<br/>21 tables, child before parent<br/>11 of them athlete grain"]
   P["db:verify P1 P2 P7 P8<br/>the catalog and a household in every table"]
   C["delete core (PRIV-3 2a)<br/>lock the parent rows<br/>re-run pre-flights a to h<br/>delete in graph order"]
-  EH["erase-household (planned, PRIV-3 2b)<br/>household grain: all 21"]
+  EH["erase-household (PRIV-3 2b)<br/>household grain: all 21"]
   EA["erase-athlete (planned, PRIV-3 3)<br/>athlete grain: the 11"]
   L["deletion ledger<br/>grain and public id"]
   OS["erase-seeded-household (CAT-3 R0)<br/>the fresh start, once, production only,<br/>tied to its dry run's total"]
