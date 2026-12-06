@@ -512,9 +512,9 @@ proof covers is the hand runbook's own SQL, which 2b-ii deletes.
 - **The runbook carries what 2b-i carried to it:** merges are frozen from step 3, so the dry run is
   inside the freeze; a run still silent two minutes after `mode: APPLY` is a 4b case; 4b records no
   restore point for an unacknowledged `COMMIT`.
-- **A membership hidden during the pause is `here: hidden`, and kept.** Step 6's rule does not ask
-  when it was hidden; keeping is the safe direction, and that person can ask for their own deletion.
-  This is put to the maintainer in the PR.
+- **A membership hidden during the pause is `here: hidden`, and kept** _(maintainer, 2026-12-05)_.
+  Step 6's rule does not ask when it was hidden; keeping is the safe direction, and that person can
+  ask for their own deletion.
 - **"Erase one athlete" now states the transaction shape** it borrowed from the household runbook,
   whose `BEGIN … COMMIT` this PR deletes. It stays hand-typed until PR 3.
 - **The (d) locating query counts the direction the core refuses** (another household's row on H's
@@ -524,8 +524,8 @@ proof covers is the hand runbook's own SQL, which 2b-ii deletes.
   - `808`–`811` _(board, 2026-12-05)_: the files table's fourth (the `catch` keeping the
     unredacted database error as its cause), and the panel's three (no read-only snapshot, no
     timeouts, the gate allowing the preview);
-  - `812` (asked of the board, erasure-6): the last-household refusal given although an account
-    still has a live membership row;
+  - `812` _(maintainer, 2026-12-05; the block is now `800`–`815`)_: the last-household refusal
+    given although an account still has a live membership row;
   - `272`, `278`, `756` and `757` were regenerated on the new context.
 - **The notice's wording** (`notice.md`, the household paragraph and "What remains afterwards") is
   approved as proposed _(maintainer, 2026-12-05)_; `apps/web/lib/privacy/notice-content.ts` is
@@ -588,7 +588,7 @@ Fixed in `342f5c27` and `26dc7580` unless marked otherwise.
 | Codex #916                       | The household id comes from the ledger, never tied to the requester                                                                                      | **accepted** | Step 3: the requester's own account must be in the `PERSONAL` block, `here: live`, or stop                                                                                               |
 | Codex #916                       | The re-check's order is the dry run's while step 6 uses the apply's marks                                                                                | **accepted** | After a confirmed apply, the apply's block is the one list; after a reconciled 4b, step 0b's, as the earlier re-review row decided                                                       |
 | Codex #916                       | The (d) locator returns neither the movement nor the other household                                                                                     | **accepted** | Both columns, ordered by pair; the repoint runs once per pair                                                                                                                            |
-| Codex #916                       | The (d) clone copies H's `name`, `video_url` and `cues` into another household, against the notice                                                       | **open**     | Predates 2b-ii (the plan's (d) decision); put to the maintainer in #916's "Needs a decision"                                                                                             |
+| Codex #916                       | The (d) clone copies H's `name`, `video_url` and `cues` into another household, against the notice                                                       | **accepted** | The clone copies `slug` and `name` only; `video_url` and `cues` are NULL; one sentence in the notice _(maintainer, 2026-12-05)_                                                          |
 | Privacy                          | "Only they can ask" has no procedure                                                                                                                     | **accepted** | A runbook paragraph: confirmed from the account's own address, re-checked, deleted only on `no`                                                                                          |
 | Privacy                          | "Deleting it leaves nothing behind" is untrue: the hidden row keeps the id                                                                               | **accepted** | The notice says so                                                                                                                                                                       |
 | Privacy, correctness             | The rule is missing from the inventory, architecture, the guide, the plan and the fragment                                                               | **accepted** | One sentence in each                                                                                                                                                                     |

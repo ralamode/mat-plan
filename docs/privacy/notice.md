@@ -370,7 +370,9 @@ Because this cannot be undone, both of the steps below stay in place:
   address of an athlete's page (it carries their internal identifier, not a name) for 24 hours.
 - **Movement names.** Every name the app supplies is written by the project. The only other names in
   your list are ones your own household typed: a name that is not already in the list is stored as
-  your household's own, no other household sees it, and it is deleted with your household. Please type only the name of an exercise there, **never a person's name or
+  your household's own, no other household sees it, and it is deleted with your household. If, through
+  a fault, another household's log already uses one of those names, that household keeps a copy of the
+  name so its log still reads; nothing else of yours goes with it. Please type only the name of an exercise there, **never a person's name or
   anything personal.**
 - **A sign-in account kept for one of the two reasons above** — a sign-in only, at Clerk, with none
   of your household's data. It stays until its holder asks for it to be deleted.
@@ -385,6 +387,9 @@ Because this cannot be undone, both of the steps below stay in place:
 - **Deleting your household says which sign-in accounts are kept.** Until now this notice said every
   sign-in account is deleted with the household. Two are kept: one that has joined another household,
   and one of someone removed from your household before it is deleted. See "Deleting your data".
+- **A movement name another household's log already uses stays with that household.** "Movement
+  names" said every name your household typed is deleted with it. One can stay: a name another
+  household's log uses through a fault keeps that log readable, as a copy owned by that household.
 - **Only the person removed from a household can ask for their sign-in account to be deleted.** "Honest
   limitations during the beta" used to say a household could ask for that too. It cannot: the account
   is that person's, not the household's.

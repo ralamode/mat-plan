@@ -15,7 +15,10 @@ only way a notice about minors' health data is worth anything.
 > `erasure-account-recheck` reads live memberships to decide each account (positions only, nothing
 > stored). §5 says which sign-in accounts outlive a household's erasure; §8 names the ledger's new
 > fields (the two marks, the re-checks' answers, the restore point, the outcome). Nothing new is
-> received or sent anywhere.
+> received or sent anywhere. §4: the runbook's (d) repoint, for another household's row on one of the
+> erased household's movements, gives that household its own copy of the movement with the `slug`
+> and `name` only; `video_url` and `cues` stay NULL _(maintainer, 2026-12-05)_. The name is the one
+> text of the erased household's that outlives it; the notice's "Movement names" says so.
 > 🔴 **§1a / §2 re-read 2026-12-01 for `BETA1-G1`** (lane O's O4 test): every column of the
 > household tables is now named in §1a, or is an `id` or a content-free foreign key. No column,
 > processor, reader, export or retention changed; the description caught up with what was stored.

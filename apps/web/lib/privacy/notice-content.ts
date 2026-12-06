@@ -2429,7 +2429,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " Every name the app supplies is written by the project. The only other names in\nyour list are ones your own household typed: a name that is not already in the list is stored as\nyour household's own, no other household sees it, and it is deleted with your household. Please type only the name of an exercise there, "
+              "text": " Every name the app supplies is written by the project. The only other names in\nyour list are ones your own household typed: a name that is not already in the list is stored as\nyour household's own, no other household sees it, and it is deleted with your household. If, through\na fault, another household's log already uses one of those names, that household keeps a copy of the\nname so its log still reads; nothing else of yours goes with it. Please type only the name of an exercise there, "
             },
             {
               "k": "strong",
@@ -2546,6 +2546,26 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             {
               "k": "text",
               "text": " Until now this notice said every\nsign-in account is deleted with the household. Two are kept: one that has joined another household,\nand one of someone removed from your household before it is deleted. See \"Deleting your data\"."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "A movement name another household's log already uses stays with that household."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " \"Movement\nnames\" said every name your household typed is deleted with it. One can stay: a name another\nhousehold's log uses through a fault keeps that log readable, as a copy owned by that household."
             }
           ]
         }

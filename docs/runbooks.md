@@ -1923,9 +1923,11 @@ check takes `(j)`.
 **The (d) repoint**, because "stop" is not an answer for it: the row is legitimate app data, not
 corruption. For each other household's row on one of H's movements, repoint it to a clone of that
 movement owned by **that** household — a fresh `newId()` `public_id`, the same `slug` and `name`,
-`household_id` = that household; if that household already owns a movement with the slug (the
-clone's `INSERT` raises `23505`), repoint to that row instead. ⚠️ The clone carries the other
-household's free text as `name` ([data-inventory.md](./privacy/data-inventory.md) §4). It rewrites
+`video_url` and `cues` left NULL, `household_id` = that household; if that household already owns a
+movement with the slug (the clone's `INSERT` raises `23505`), repoint to that row instead. ⚠️ The
+clone's `name` is H's free text, and it stays with that household so its log still reads: the one
+thing of H's the erasure leaves, as the notice's "Movement names" says _(maintainer, 2026-12-05)_
+([data-inventory.md](./privacy/data-inventory.md) §4). It rewrites
 another family's rows, so **the restore branch is cut before it**, not only before step 4. It is the
 procedure's one hand write, in its own transaction before step 4, rehearsed first.
 
@@ -1951,7 +1953,7 @@ SET LOCAL statement_timeout = '60s';
 INSERT INTO movements (public_id, household_id, slug, name, pattern, unit_default, is_bodyweight,
                        tracking_type, modality, video_url, cues, created_at, updated_at, deleted_at)
   SELECT :'clone_public_id', :other_household_id, slug, name, pattern, unit_default, is_bodyweight,
-         tracking_type, modality, video_url, cues, now(), now(), deleted_at
+         tracking_type, modality, NULL, NULL, now(), now(), deleted_at
     FROM movements
    WHERE id = :old
      AND household_id = (SELECT id FROM households WHERE public_id = :'household_public_id')
