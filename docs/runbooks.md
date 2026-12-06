@@ -1656,6 +1656,12 @@ not for a profile, not for a household. The database part is a guarded script, `
 (the export, the consent form, the Clerk accounts) and the decisions (who asked, which accounts go)
 stay with the operator, step by step below. No step types a `DELETE`.
 
+> 🚧 **The script exists, `erase-household` (`PRIV-3` 2b-i), and the procedure below is still the one
+> to follow until `PRIV-3` 2b-ii rewrites this section around it.** Do not run it in production
+> before then: the account re-check that must precede any Clerk deletion ships with 2b-ii. Until
+> then, step 6 below deletes neither the account of someone removed from the household before the
+> request nor an account that is a live member of another household _(maintainer, 2026-12-04)_.
+
 > ⚠️ **This is the most destructive procedure in the repo and it is irreversible by design.** Read
 > both preconditions before step 3.
 

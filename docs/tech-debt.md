@@ -15,6 +15,43 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### The heavy-run lock's crashed-stealer recovery has one untested gap (added 2026-12-04, the race-test fix)
+
+- **What & why it's debt:** `pid-lock.mjs` clears a stale lock only under a steal guard. A guard
+  left by a stealer that crashed is moved aside and checked, and is put back if someone retook it
+  in between. Its own comment names the residual: a fourth taker that links a guard inside that
+  put-back gap. It needs a stealer to crash mid-steal and four takers within microseconds, and the
+  guard holder re-checks that the guard is still its own before it clears anything.
+  `heavy-slot.test.sh` covers a crashed stealer's guard and three live takers racing, but not that
+  gap. One assumption is untested too: a holder is alive only while `ps -o lstart=` reads the
+  start time it recorded, so a misread (a wall-clock step on Linux, say) would make a live holder
+  look dead. The flaky "three takers racing" failure was most likely the test's fixed hold time, not this
+  (lessons.md → CI).
+- **Impact:** at worst two heavy runs share the machine once. The lock is best-effort and not a
+  security boundary (`pid-lock.mjs` header).
+- **Proposed fix:** none planned. Close it only if a double hold is ever observed with every taker
+  alive throughout. Taking the guard with `flock` instead of link-and-rename would remove the gap,
+  but `flock` has no portable form in Node.
+- **Severity:** low.
+
+### The DB proofs run PostgreSQL 18.7, and production's major is not recorded (added 2026-12-04, the PGlite pin)
+
+- **What & why it's debt:** `db:verify`, the mutation proof and the case-table runner all run on
+  PGlite, and each PGlite 0.x minor bundles a different PostgreSQL major: 0.5.17 is 18.7, 0.6.0 is
+  19.0. #897's weekly group moved the repo to 0.6.0 without anyone choosing PG 19. The catalog now
+  holds `~0.5.17` (`pnpm-workspace.yaml`), and `.github/dependabot.yml` ignores PGlite `>=0.6.0`
+  and gives its patches their own PR, so a Postgres major is a deliberate change. Three Postgres
+  runtimes remain, on two majors: PGlite 18.7, `pnpm e2e:local`'s embedded Postgres 18, and CI's
+  `e2e` service `postgres:17`. The preview database measured 18.7
+  ([scale-3](./plans/scale-3-statement-timeout.md)); **production's major has not been read.**
+- **Impact:** a statement only a newer major accepts passes `db:verify` and fails only where it is
+  deployed, or in `e2e`, which is not a required check. A behaviour difference between majors is
+  caught by nothing.
+- **Proposed fix:** read production's major once, read-only (`SHOW server_version`), and record it
+  here and in the PGlite comment in `pnpm-workspace.yaml`. Take PGlite 0.6 when production runs
+  PostgreSQL 19 (the catalog range and the Dependabot `ignore` together); move CI's `postgres:17` to production's major in its own PR.
+- **Severity:** low.
+
 ### Every route's JavaScript can grow by about 1 KiB at once when Turbopack lengthens its module ids (added 2026-12-03, the bundle growth since #862)
 
 - **What & why it's debt:** #879's bundle-drift table
@@ -65,7 +102,14 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   `packages/shared/src/program/read-shapes.test.ts`, which freezes the list until then.
 - **Severity:** low.
 
-### `/settings` ships without zod only because the bundler drops unused barrel modules; no guard holds it (added 2026-12-01, shared `sideEffects: false`)
+### `/settings` ships without zod only because the bundler drops unused barrel modules; no guard holds it (added 2026-12-01, shared `sideEffects: false`) — ✅ CLOSED 2026-12-04
+
+> **Closed (upkeep).** `app/settings/athlete-list.tsx` takes `PROFILE_KIND_LABELS` from
+> `@mat-plan/shared/values`, and `/settings` (its `layout` and `page`) is now one of
+> `client-routes-are-zod-free.test.ts`'s routes and roots. Before the import moved, the guard named
+> the barrel import, with one chain per zod module (`page.tsx:5 → athlete-list.tsx:3 →
+packages/shared/src/index.ts → … → zod`); after it, the guard is green and nothing else in the
+> route's client graph reaches zod. The text below is the original record.
 
 - **What & why it's debt:** with `"sideEffects": false` on `packages/shared`, `/settings` stopped
   loading zod (−158.6 KiB): its one shared value, `PROFILE_KIND_LABELS` in
@@ -105,13 +149,24 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
   - **The week strip's viewed day** (`app/p/[profileId]/day-nav.tsx`): only `font-medium` is left.
   - **The nav rail's current row** (`components/layout/nav-rail.tsx`): its `border-foreground` looks
     like every other border; only `font-medium` is left.
+  - **The theme toggle's selected option** (`components/theme/theme-toggle.tsx`, on Home): it is
+    shown by its `bg-foreground` fill, so only `font-semibold` is left (added 2026-12-04, from the
+    profile-tile edge fix's UX lens).
 - **Impact:** low. Forced colours exist only on Windows (a laptop or tablet), and the page's `<h1>`
-  and date line still name the athlete and the day.
-- **Proposed fix:** `forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]` on the three
+  and date line still name the athlete and the day. The theme toggle has no such backup (the chosen
+  theme shows only as bold text), but under forced colours the system replaces the theme's colours
+  anyway, so the choice changes little there.
+- **Proposed fix:** `forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]` on the four
   current markers. It stays distinct from the `Highlight` focus outline by that outline's 2px gap.
 - **Severity:** low.
 
-### Profile tiles have no edge under forced colours (added 2026-12-01, from the forced-colours focus review)
+### Profile tiles have no edge under forced colours (added 2026-12-01, from the forced-colours focus review) — ✅ CLOSED 2026-12-04
+
+> **Closed (upkeep).** Each athlete tile on Home and its avatar circle get `forced-colors:border`
+> (`components/profiles/profile-tile.tsx`): a 1px edge, a card's weight, lighter than a band's 2px or
+> the logged tick's 4px. The avatar was in the same state, its `bg-primary` fill dropped, leaving a
+> bare initial. `e2e/forced-colors-focus.spec.ts` reads both edges' width: 1px under forced colours
+> (0px without the fix), and 0px outside them. The text below is the original record.
 
 - **What & why it's debt:** `components/profiles/profile-tile.tsx` draws the tile's boundary with
   `ring-1`, a box-shadow, which forced colours drop, so on `/p` each tile is bare text.
@@ -1280,14 +1335,13 @@ success.` Harmless there — nothing referenced the files yet.
 
 ### Sentry ships without source maps, so stack frames are minified (V1-14a)
 
-- **What & why:** `next.config.ts` sets `sourcemaps.disable: true` and `pnpm-workspace.yaml` sets
-  `'@sentry/cli': false`. Uploading source maps requires `@sentry/cli`, whose postinstall pulls a ~20MB
-  binary into **every** install including CI (which never uploads) — the same complaint already logged
-  against `@embedded-postgres` below — and would make a production build depend on that binary plus an
-  auth token.
+- **What & why:** `next.config.ts` sets `sourcemaps.disable: true`. Uploading source maps would make a
+  production build depend on an auth token and an upload call. The original second reason, the
+  `@sentry/cli` postinstall's ~20MB binary, no longer applies: the uploader now ships as the pure-JS
+  `sentry` package with no install script, so its `allowBuilds` entry was removed (2026-12-04).
 - **Impact:** Sentry stack traces point at bundled/minified frames. Diagnosis is slower, not impossible;
   server frames retain function names reasonably well.
-- **Proposed fix:** flip BOTH switches together and add `SENTRY_AUTH_TOKEN`/`SENTRY_ORG`/
+- **Proposed fix:** flip `sourcemaps.disable` and add `SENTRY_AUTH_TOKEN`/`SENTRY_ORG`/
   `SENTRY_PROJECT` — worth doing the first time a real incident is hard to read, not before.
 - **Severity:** low (a legibility cost on a 3-user app).
 
