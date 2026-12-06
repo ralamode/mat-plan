@@ -1908,7 +1908,8 @@ SELECT e.id FROM entries e JOIN sessions s ON s.id = e.session_id WHERE s.profil
 **Why (e), (f) and (g) stop the procedure although nothing aborts.** Their pointers are
 `ON DELETE SET NULL`, so the delete would rewrite another household's row **silently** and leave H's
 typed text (a workout's name, a prescription's snapshot) on another family's child's log. The
-decision is to keep none of H's text (ADR 0007 A2 §8). `db:verify` proves each join finds a planted
+decision is to keep none of H's text (ADR 0007 A2 §8); the (d) repoint's name, below, is the one
+exception _(maintainer, 2026-12-05)_. `db:verify` proves each join finds a planted
 row (`verify/schema.ts` → FAM-1 4a-i and 4a-ii); it runs on PGlite, so the script's count is the
 check against real rows.
 
@@ -1927,9 +1928,14 @@ movement owned by **that** household — a fresh `newId()` `public_id`, the same
 movement with the slug (the clone's `INSERT` raises `23505`), repoint to that row instead. ⚠️ The
 clone's `name` is H's free text, and it stays with that household so its log still reads: the one
 thing of H's the erasure leaves, as the notice's "Movement names" says _(maintainer, 2026-12-05)_
-([data-inventory.md](./privacy/data-inventory.md) §4). It rewrites
+([data-inventory.md](./privacy/data-inventory.md) §5). It rewrites
 another family's rows, so **the restore branch is cut before it**, not only before step 4. It is the
-procedure's one hand write, in its own transaction before step 4, rehearsed first.
+procedure's one hand write, in its own transaction before step 4, rehearsed first. Before it runs,
+tell the household that a name it typed will stay with another household's log because of a fault in
+the app, never which household. If it wants that text gone, replace the item's name first, as in "A
+typed item's name, replaced on its logs (Q12)", and the copy carries the neutral name. Tell it again
+at step 4's re-confirm and at step 7. The ledger's "(d) repoint" field says `ran, N movement(s)` or
+`none`, and whether a name was replaced first; never a name.
 
 It runs in a **write session**: the read session's command without `default_transaction_read_only=on`
 in `PGOPTIONS` (keep `statement_timeout`), and the same first lines, where `SHOW` now prints `off`
@@ -1973,7 +1979,8 @@ Then dry run again. The script re-reads (d) under its locks (`preflight.ts`), so
 between refuses the apply. ⛔ **Never `UPDATE movements SET household_id = NULL`**:
 it promotes this household's text into the global catalog, where every household is served it.
 
-**4. Apply.** Re-confirm on the verified channel (Precondition 1) immediately before.
+**4. Apply.** Re-confirm on the verified channel (Precondition 1) immediately before, and say so if
+the (d) repoint ran (a name it typed stays with another household's log).
 
 ```sh
 EXPECT_ERASED_ROWS=NNN ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" \
@@ -2080,7 +2087,8 @@ accounts are kept and why ([notice.md](./privacy/notice.md) → "Deleting your d
 **7. Close out.** Record completion in the ledger, delete the held restore branch once the 7-day
 window has passed, and tell the household it is done — pointing them at
 [notice.md](./privacy/notice.md) → "Deleting your data", which holds the **single** list of what
-remains. Do not restate that list here; one list, one place. For a consent withdrawal, that
+remains. Do not restate that list here; one list, one place. If the (d) repoint ran, say again that
+a name it typed stays with another household's log. For a consent withdrawal, that
 section's steps 6–8 replace this step.
 
 ### What the script deletes, and in what order (reference)
@@ -2253,6 +2261,7 @@ household, and this repo is public and permanent.
 | Account re-checks (5b, 6)        | Each date and each account's answer; then each deleted, or kept and why |
 | Target host (step 3)             | The production endpoint the runs printed; never the string              |
 | Households notes (steps 3, 5)    | The two counts the re-checks are compared with                          |
+| (d) repoint (step 3)             | `ran, N movement(s)` or `none`; a name replaced first or not; no name   |
 | Full copy (step 1)               | Delivered on a date, or declined                                        |
 | Restore-branch-deleted date      | Proof the held copy is gone                                             |
 | Export outcome (fresh start)     | K15: the in-app export and full copy, each taken or declined at the go  |

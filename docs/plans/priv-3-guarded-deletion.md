@@ -588,7 +588,7 @@ Fixed in `342f5c27` and `26dc7580` unless marked otherwise.
 | Codex #916                       | The household id comes from the ledger, never tied to the requester                                                                                      | **accepted** | Step 3: the requester's own account must be in the `PERSONAL` block, `here: live`, or stop                                                                                               |
 | Codex #916                       | The re-check's order is the dry run's while step 6 uses the apply's marks                                                                                | **accepted** | After a confirmed apply, the apply's block is the one list; after a reconciled 4b, step 0b's, as the earlier re-review row decided                                                       |
 | Codex #916                       | The (d) locator returns neither the movement nor the other household                                                                                     | **accepted** | Both columns, ordered by pair; the repoint runs once per pair                                                                                                                            |
-| Codex #916                       | The (d) clone copies H's `name`, `video_url` and `cues` into another household, against the notice                                                       | **accepted** | The clone copies `slug` and `name` only; `video_url` and `cues` are NULL; one sentence in the notice _(maintainer, 2026-12-05)_                                                          |
+| Codex #916                       | The (d) clone copies H's `name`, `video_url` and `cues` into another household, against the notice                                                       | **accepted** | The clone's only text is `slug` and `name`; `video_url` and `cues` are NULL; one sentence in the notice _(maintainer, 2026-12-05)_                                                       |
 | Privacy                          | "Only they can ask" has no procedure                                                                                                                     | **accepted** | A runbook paragraph: confirmed from the account's own address, re-checked, deleted only on `no`                                                                                          |
 | Privacy                          | "Deleting it leaves nothing behind" is untrue: the hidden row keeps the id                                                                               | **accepted** | The notice says so                                                                                                                                                                       |
 | Privacy, correctness             | The rule is missing from the inventory, architecture, the guide, the plan and the fragment                                                               | **accepted** | One sentence in each                                                                                                                                                                     |
@@ -604,6 +604,15 @@ test holds the words step 6 quotes to the refusal's own; step 3's requester chec
 to a household with no sign-in account; the docblock, the guide and this note now describe the
 membership read. Also: (d)'s zero read comes after the last pair, a refused-then-`yes` account is
 kept, and any other zero-live refusal leaves the accounts to the maintainer.
+
+**Item 6 applied, 2026-12-05** (`4f1e4424`), then reviewed: Codex (`P0 0 · P1 1 · P2 2`) and Fable
+privacy (`P0 0 · P1 1 · P2 4`), all accepted. The notice no longer says flat that no other household
+sees a typed name (the copy is listed in the receiving household's movements), and allows for the
+receiving household already having its own movement of that slug; "only `slug` and `name`" is now
+"no other text" (the fixed values are copied); the inventory's §5 and §8 row carry the exception.
+The privacy P1, no removal route and the household never told: the household is told before the
+repoint and can use the existing Q12 rename first, so the copy carries a neutral name; it is told
+again at step 4 and step 7; the ledger gains a nameless "(d) repoint" field.
 
 _Roadmap alignment (2026-12-03): advances `PRIV-3` 2b, which Beta 1 chunk 1's migration (c) waits on;
 consumes R0's gates (`CAT-3`) and O-3's runbook (`BETA1-G1`); leaves `OPS-3` (no plan) as the
