@@ -30,6 +30,7 @@ import {
   unitSchema,
   unitsOfDimension,
 } from '../units';
+import { MOVE_REASONS } from './schedule';
 
 /**
  * FAM-1's contract, chunk 0a: the pieces every shape in this directory is built from
@@ -635,3 +636,9 @@ export function entryUnitFor(trackingType: TrackingType, prescribedUnit: Unit | 
   }
   return prescribedUnit;
 }
+
+/**
+ * A move's reason, when one is given (K6): a word of `MOVE_REASONS` (`./schedule`), never free
+ * text. The move's input takes it, and a day's read shows it where a move is listed.
+ */
+export const moveReasonSchema = z.enum(MOVE_REASONS);

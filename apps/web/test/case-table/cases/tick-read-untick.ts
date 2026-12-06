@@ -1,4 +1,4 @@
-import { hiddenAtSchema, newId, type RowValues } from '@mat-plan/shared';
+import { hiddenAtSchema, newId, type RowValues, WEEKDAYS } from '@mat-plan/shared';
 import { expect } from 'vitest';
 
 import { type Case, itemNamed, rowOf } from '../case';
@@ -52,6 +52,7 @@ export const tickReadUntick: Case = {
       programPublicId: programNamed(PROGRAM),
       profilePublicIds: [before.profilePublicId],
       from: before.today,
+      weekdays: [...WEEKDAYS],
     });
     expect(put).toStrictEqual({ ok: true });
     const onIt = await t.readDay();

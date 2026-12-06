@@ -4,6 +4,7 @@ import {
   MAX_DAY_SLOTS,
   PROGRAM_REFUSAL,
   TRACKING_TYPE,
+  WEEKDAYS,
 } from '@mat-plan/shared';
 import { heavyADraft } from '@mat-plan/shared/program/fixtures';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -120,6 +121,7 @@ const putOnInput = () => ({
   programPublicId: PROGRAM_ID,
   profilePublicIds: [PROFILE_ID, OTHER_PROFILE_ID],
   from: TODAY,
+  weekdays: [...WEEKDAYS],
 });
 const takeOffInput = () => ({ programPublicId: PROGRAM_ID, profilePublicId: PROFILE_ID });
 
@@ -252,6 +254,14 @@ describe('the program actions (FAM-1 7a-i, 7a-ii)', () => {
       () => putOnAction({ ...putOnInput(), profilePublicIds: [PROFILE_ID, PROFILE_ID] }),
     ],
     ['put on, a start that is not a day', () => putOnAction({ ...putOnInput(), from: 'today' })],
+    ['put on, an empty weekday list', () => putOnAction({ ...putOnInput(), weekdays: [] })],
+    [
+      'put on, no weekdays at all (a tab from before the change)',
+      () => {
+        const { weekdays: _, ...stale } = putOnInput();
+        return putOnAction(stale);
+      },
+    ],
     [
       'take off, an athlete id that is not a uuid',
       () => takeOffAction({ ...takeOffInput(), profilePublicId: 'x' }),
@@ -466,6 +476,27 @@ describe('Put on and Take off (FAM-1 15)', () => {
   it('Put on answers ok and nothing else, whatever the DAL adds', async () => {
     vi.mocked(putOnHouseholdProgram).mockResolvedValueOnce({ ok: true, internalId: 4 } as never);
     expect(await putOnAction(putOnInput())).toEqual({ ok: true });
+  });
+
+  it('Put on answers invalid for fewer than seven weekdays, before the DAL, until chunk 2w (P27)', async () => {
+    // The schema takes one to seven; the deployed writer puts an athlete on all seven whatever it
+    // is sent, so the action refuses a shorter list rather than accept days it would not give.
+    const sixDays = WEEKDAYS.filter((day) => day !== 0);
+    expect(await putOnAction({ ...putOnInput(), weekdays: sixDays })).toEqual({
+      ok: false,
+      reason: PROGRAM_REFUSAL.invalid,
+    });
+    expect(await putOnAction({ ...putOnInput(), weekdays: [3] })).toEqual({
+      ok: false,
+      reason: PROGRAM_REFUSAL.invalid,
+    });
+    expect(putOnHouseholdProgram).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+    // The control: all seven, in any order, reach the DAL.
+    expect(await putOnAction({ ...putOnInput(), weekdays: [...WEEKDAYS].reverse() })).toEqual({
+      ok: true,
+    });
+    expect(putOnHouseholdProgram).toHaveBeenCalledTimes(1);
   });
 
   it('a success revalidates the builder, Home and the day page of every athlete it names', async () => {

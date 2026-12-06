@@ -333,6 +333,11 @@ flowchart TD
   C -->|started before today| END
 ```
 
+23. **Put on parses a required `weekdays` (one to seven) and still writes all seven weekday
+    rows** (Beta 1 chunk 0 plan P27); only all seven are accepted until chunk 2w (`putOnAction`'s
+    docblock). Every draft in `verify/program.ts` goes through one file-scoped `draft()`, so each
+    refusal row still tests its own defect; two rows test `weekdays` itself.
+
 ## Changing it
 
 Since CAT-3 F1-i a fixtures database, and `db:verify`'s shared one, holds the test library and no old

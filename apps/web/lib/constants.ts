@@ -1,6 +1,7 @@
 import type { DayClearRefusal, PracticeMinutesProblem } from '@mat-plan/shared';
 import {
   ACTIVITY_TYPE_KEYS,
+  LOOK_AHEAD_DAYS,
   MAX_HOUSEHOLD_ATHLETES,
   PRACTICE_MINUTES_MAX,
   PRACTICE_MINUTES_MIN,
@@ -1020,11 +1021,11 @@ export const movementCount = (n: number) =>
 export const itemCountText = (n: number) => plural(n, { one: `${n} item`, other: `${n} items` });
 
 /**
- * How far past today the day page looks ahead (FAM-1 12c; maintainer, 2026-11-17: "6 days ahead",
- * the rest of the coming week). The forward arrow and the week strip stop at today plus this, and a
- * later `?d=` renders today. Look-ahead is read-only, so this bounds a view, never a write.
+ * How far past today the day page looks ahead. Defined in `@mat-plan/shared` (`program/schedule.ts`,
+ * where its docblock is), because a move is bounded by it too (`MOVE_AHEAD_DAYS`); re-exported
+ * here, so the day page's readers import it where they always have.
  */
-export const LOOK_AHEAD_DAYS = 6;
+export { LOOK_AHEAD_DAYS };
 
 /**
  * A write that cannot say what happened and needs the page's fresh data: a row or entry that is gone,

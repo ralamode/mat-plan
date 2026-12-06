@@ -397,7 +397,8 @@ flowchart LR
       `'use server'` module exports only async functions.
     - **Put on and Take off** (15 PR 1) read today in the action (`getActiveLocalDay`) and hand it
       to the DAL and lane P's writer, which is the one check of `from` (today or tomorrow); the
-      action does not check it again. A success revalidates the builder, Home and the day page of
+      action does not check it again. ⚠️ **Until chunk 2w, Put on takes only all seven weekdays**
+      (`putOnAction`'s docblock says why); the dialog sends all seven and offers no choice of days. A success revalidates the builder, Home and the day page of
       each athlete named. Take off answers the writer's `lastDay`, never its own. A `not_found`
       reports the program, then the first athlete id (input order) not among the household's
       athletes, archived ones included (`reportAssignMiss`, one `listHouseholdAthletes` read): an

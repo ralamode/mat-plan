@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 const ACTIVE_TODAY = '2026-11-21';
 vi.mock('@/lib/active-timezone', () => ({ getActiveLocalDay: async () => ACTIVE_TODAY }));
 
+import { addDays } from '@mat-plan/shared';
+
 import { LOOK_AHEAD_DAYS, NOT_SAVED_RELOAD } from '@/lib/constants';
 
 import {
@@ -43,11 +45,12 @@ describe('resolveViewedDay', () => {
     expect(isWritableDay('2026-10-05', TODAY)).toBe(false);
   });
 
-  // The look-ahead horizon (maintainer, 2026-11-17: "6 days ahead"): +6 renders, +7 is today.
+  // The look-ahead horizon (maintainer, 2026-11-17): the horizon itself renders, a day past it is today.
   it('renders up to LOOK_AHEAD_DAYS ahead, and today past it', () => {
-    expect(LOOK_AHEAD_DAYS).toBe(6);
-    expect(resolveViewedDay('2026-10-06', TODAY, FLOOR)).toBe('2026-10-06'); // +6
-    expect(resolveViewedDay('2026-10-07', TODAY, FLOOR)).toBe(TODAY); // +7
+    // The value is pinned where it is defined (`packages/shared/src/program/schedule.test.ts`).
+    const horizon = addDays(TODAY, LOOK_AHEAD_DAYS);
+    expect(resolveViewedDay(horizon, TODAY, FLOOR)).toBe(horizon);
+    expect(resolveViewedDay(addDays(horizon, 1), TODAY, FLOOR)).toBe(TODAY);
     expect(resolveViewedDay('9999-12-31', TODAY, FLOOR)).toBe(TODAY);
   });
 
