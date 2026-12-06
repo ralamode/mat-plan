@@ -21,6 +21,8 @@ import {
   supersetLabels,
   TRACKING_TYPE,
   type AddExtra,
+  type ChangeDays,
+  type ChangeDaysResult,
   type CopyStarter,
   type CopyStarterResult,
   type DayExtra,
@@ -29,6 +31,9 @@ import {
   type DayRow,
   type DayWorkout,
   type ExtraResult,
+  type MoveReason,
+  type MoveWorkout,
+  type MoveWorkoutResult,
   type ProgramList,
   type ProgramResult,
   type ProgramListEntry,
@@ -62,7 +67,15 @@ import {
 // Its own subpath, never the root barrel: no screen reads another build's day yet, and the barrel
 // is client JavaScript on every route that imports it.
 import { tolerantDayPlanSchema } from '@mat-plan/shared/program/tolerant';
-import { HOUSEHOLD_NAME_MAX } from '@mat-plan/shared/values';
+import {
+  HOUSEHOLD_NAME_MAX,
+  LOOK_AHEAD_DAYS,
+  MAX_MOVED_ONTO_DAY,
+  MISSED_MOVE_WINDOW_DAYS,
+  MOVE_AHEAD_DAYS,
+  MOVE_REASON,
+  MOVE_REASONS,
+} from '@mat-plan/shared/values';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 /**
@@ -285,5 +298,37 @@ describe('the helpers, with the arguments the lanes pass', () => {
     expectTypeOf(MONDAY_FIRST).toEqualTypeOf<readonly Weekday[]>();
     const view: ProgramView = familyProgram;
     expect(MONDAY_FIRST.map((weekday) => view.week[weekday].length)).toHaveLength(7);
+  });
+});
+
+describe('moves and Change days, from the root barrel (chunk 0 plan, PR 5)', () => {
+  it('types the two writes, their receipts as program answers, and the reads they leave', () => {
+    expectTypeOf<MoveWorkout>().toHaveProperty('firstDueDay').toEqualTypeOf<string>();
+    expectTypeOf<MoveWorkout['reason']>().toEqualTypeOf<MoveReason | undefined>();
+    expectTypeOf<ChangeDays['weekdays']>().toEqualTypeOf<Weekday[]>();
+    // Each receipt is a program write's answer: a transport's refusal is one of them.
+    expectTypeOf<TransportRefusal>().toExtend<MoveWorkoutResult>();
+    expectTypeOf<TransportRefusal>().toExtend<ChangeDaysResult>();
+    expectTypeOf<MoveWorkoutResult>().toExtend<ProgramResult<{ fromDay: string; toDay: string }>>();
+    expectTypeOf<Extract<MoveWorkoutResult, { ok: true }>>().not.toHaveProperty('canMoveBack');
+    // The reads: a moved-in workout, the day's moved-away list, an athlete's weekdays.
+    expectTypeOf<NonNullable<DayWorkout['moved']>['canMoveBack']>().toEqualTypeOf<
+      true | undefined
+    >();
+    expectTypeOf<
+      NonNullable<DayPlan['movedAway']>[number]['workoutPublicId']
+    >().toEqualTypeOf<string>();
+    expectTypeOf<NonNullable<ProgramView['athletes'][number]['days']>['weekdays']>().toEqualTypeOf<
+      Weekday[]
+    >();
+    // A FAM-1 day lists no move: both fields are optional until chunk 2w produces them.
+    expect(everyTypeOnce.movedAway).toBeUndefined();
+  });
+
+  it('imports a move’s limits and reasons from the values subpath, for a client screen', () => {
+    // The values are pinned beside them (`program/schedule.test.ts`); this is the import path.
+    const limits = [LOOK_AHEAD_DAYS, MOVE_AHEAD_DAYS, MISSED_MOVE_WINDOW_DAYS, MAX_MOVED_ONTO_DAY];
+    expect(limits.every((days) => Number.isInteger(days) && days > 0)).toBe(true);
+    expect(MOVE_REASONS).toContain(MOVE_REASON.other);
   });
 });

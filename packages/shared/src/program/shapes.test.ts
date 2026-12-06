@@ -526,9 +526,14 @@ describe('the inputs of the actions that have no draft of their own', () => {
 });
 
 describe('the dialog drafts', () => {
-  it('AssignDraft needs at least one athlete, at most a household, each once, and a day', () => {
+  it('AssignDraft needs at least one athlete, at most a household, each once, a day and its weekdays', () => {
     const assign = (profilePublicIds: string[], from = A_DAY) =>
-      assignDraftSchema.safeParse({ programPublicId: A_PROGRAM, profilePublicIds, from }).success;
+      assignDraftSchema.safeParse({
+        programPublicId: A_PROGRAM,
+        profilePublicIds,
+        from,
+        weekdays: [...WEEKDAYS],
+      }).success;
     expect(assign([A_PROFILE])).toBe(true);
     expect(assign([])).toBe(false);
     expect(assign(distinctIds(MAX_HOUSEHOLD_ATHLETES))).toBe(true);
