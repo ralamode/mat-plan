@@ -22,6 +22,6 @@
   `--apply`; a unit test fails if a cited step is renumbered.
 - The privacy notice says which sign-in accounts a household's deletion keeps, and why, and
   that only a removed person can ask for their own sign-in account to be deleted. The data inventory and the deletion ledger's fields match.
-- When another household's log uses one of the erased household's movements, the runbook gives that
-  household its own copy with only the movement's name and slug from its typed text (no video link or cues), and the notice says
-  that name stays with that household.
+- When another household's records use one of the erased household's movements, the runbook gives
+  that household its own copy, with only the name and slug from the typed text (no video link or
+  cues), unless it has its own movement of that name; the notice says the name may stay there.

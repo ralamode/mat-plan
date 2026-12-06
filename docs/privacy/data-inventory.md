@@ -862,10 +862,12 @@ the app, another household's log already uses one of its movements, the runbook'
 that household its own copy (its `slug` and `name` are the only columns from typed text), or
 repoints to that household's own movement of the same slug; the copy is kept as that household's
 own. Before the repoint, that household's entries already store the name they were logged with
-(`entries.movement_name`; a prescription has no name column), and its monthly export already shows
-the slug (`export-month.ts` joins the movement by id), though its day page hides those rows. After
+(`entries.movement_name`; a prescription has no name column), its monthly export already shows the
+slug (`export-month.ts` joins the movement by id), and its workout editor reads the name of a
+prescription's movement (`queries/program/workout.ts`), though its day page hides those rows. After
 it, the copy can show the name in its app. Nothing in the procedure removes it. The repoint runs only
-after the household re-confirms, and the copy stays if it cancels later. The household is told
+after the household re-confirms, and the copy stays if it cancels later (told beforehand; the
+ledger's outcome is then `cancelled after the (d) repoint`). The household is told
 before the repoint, at the re-confirm and at the close-out, and the ledger records whether a repoint
 ran, never the name.
 

@@ -902,7 +902,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ":\nevery name the app supplies is written by the project, and the other names in your list were typed\nby your own household, which no other household sees, except in the one case \"Movement names\"\nbelow describes. "
+              "text": ":\nevery name the app supplies is written by the project, and the other names in your list were typed\nin your household, which no other household sees, except in the one case \"Movement names\" below\ndescribes, where a name can pass from one household's list to another's. "
             },
             {
               "k": "strong",
@@ -2429,7 +2429,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " Every name the app supplies is written by the project. The other names in your\nlist were typed by your household: a name that is not already in the list is stored as your\nhousehold's own, and it is deleted with your household. No other household sees it, with one\nexception: if, through a fault in the app, another household's records use one of those names,\nthat household may keep the name when we delete your household, so its records still read. We tell\nyou first. Nothing else you wrote goes with it. Please type only the name of an exercise there, "
+              "text": " Every name the app supplies is written by the project. The other names in your\nlist were typed in your household (with the one exception below): a name that is not already in\nthe list is stored as your household's own, and it is deleted with your household. No other\nhousehold sees it, with one exception: if, through a fault in the app, another household's records\nuse one of those names, that household may keep the name, so its records still read. We tell you\nbefore we start deleting your household; the name may stay even if you then cancel. Nothing else you wrote goes with it. Please type only the name of an exercise there, "
             },
             {
               "k": "strong",
@@ -2559,7 +2559,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "A movement name another household's log already uses stays with that household."
+                  "text": "A movement name another household's records already use may stay with that household."
                 }
               ]
             },

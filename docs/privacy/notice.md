@@ -151,8 +151,8 @@ still works.
    this version): who you are signed in as decides which household's data the app will show you, and
    that is checked on every read and every write. ✅ **The list of exercise names is separated too**:
    every name the app supplies is written by the project, and the other names in your list were typed
-   by your own household, which no other household sees, except in the one case "Movement names"
-   below describes. **The
+   in your household, which no other household sees, except in the one case "Movement names" below
+   describes, where a name can pass from one household's list to another's. **The
    beta still starts with a single invited family.**
 3. **Anyone signed in to your household can see any athlete's full history in the app** — including
    a child tapping a sibling's tile — **and only a household owner can download it.** Today every
@@ -370,11 +370,11 @@ Because this cannot be undone, both of the steps below stay in place:
   should contain your data, but logs record that requests happened, and Vercel's request logs keep the
   address of an athlete's page (it carries their internal identifier, not a name) for 24 hours.
 - **Movement names.** Every name the app supplies is written by the project. The other names in your
-  list were typed by your household: a name that is not already in the list is stored as your
-  household's own, and it is deleted with your household. No other household sees it, with one
-  exception: if, through a fault in the app, another household's records use one of those names,
-  that household may keep the name when we delete your household, so its records still read. We tell
-  you first. Nothing else you wrote goes with it. Please type only the name of an exercise there, **never a person's name or
+  list were typed in your household (with the one exception below): a name that is not already in
+  the list is stored as your household's own, and it is deleted with your household. No other
+  household sees it, with one exception: if, through a fault in the app, another household's records
+  use one of those names, that household may keep the name, so its records still read. We tell you
+  before we start deleting your household; the name may stay even if you then cancel. Nothing else you wrote goes with it. Please type only the name of an exercise there, **never a person's name or
   anything personal.**
 - **A sign-in account kept for one of the two reasons above** — a sign-in only, at Clerk, with none
   of your household's data. It stays until its holder asks for it to be deleted.
@@ -389,7 +389,7 @@ Because this cannot be undone, both of the steps below stay in place:
 - **Deleting your household says which sign-in accounts are kept.** Until now this notice said every
   sign-in account is deleted with the household. Two are kept: one that has joined another household,
   and one of someone removed from your household before it is deleted. See "Deleting your data".
-- **A movement name another household's log already uses stays with that household.** "Movement
+- **A movement name another household's records already use may stay with that household.** "Movement
   names" said every name your household typed is deleted with it, and that no other household sees
   it. Such a name can stay: if, through a fault in the app, another household's records use it, that
   household may keep it when yours is deleted. We tell you first.

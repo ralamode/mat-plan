@@ -640,6 +640,15 @@ prescription-only repoints and "the only columns from typed text". A consent wit
 says it too. The fix check above overstated the day resolver: it hides the rows on the day page,
 not in the export.
 
+**Codex, 2026-12-05** (`67ab8a81..fa03b16a`, `P0 0 · P1 3 · P2 5`), all accepted: a dropped `COMMIT`
+in the repoint has a read-back (does the clone exist, do the located ids point at it) before
+anything else; the same-slug fallback stops for the maintainer when the two movements' `tracking_type`
+differ; the household is told before the repoint that the name may stay even if it cancels, and the
+notice says so; the remaining "stays" became "may stay"; the inventory names the workout editor's
+read of a prescription's movement name; the ledger's outcome row carries the cancel, whose 7 days
+run from the last pair's `COMMIT`. P2-8 (what the copy carries) was already stated as "the only
+columns from typed text", the rest fixed values.
+
 _Roadmap alignment (2026-12-03): advances `PRIV-3` 2b, which Beta 1 chunk 1's migration (c) waits on;
 consumes R0's gates (`CAT-3`) and O-3's runbook (`BETA1-G1`); leaves `OPS-3` (no plan) as the
 precondition Q7 already makes it; `INVITE-1`'s join admissions are a reason R2b-6's re-check exists;

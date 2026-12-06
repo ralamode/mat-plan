@@ -1932,13 +1932,14 @@ thing of H's the erasure leaves, as the notice's "Movement names" says _(maintai
 another family's rows, so **the restore branch is cut before it**, not only before step 4. It is the
 procedure's one hand write, in its own transaction before step 4, rehearsed first. **Before it runs,
 confirm on the verified channel that the household still wants to be deleted**, and tell it that a
-name it typed may stay with another household because of a fault in the app, never which household.
-The copy can then show in that household's app; nothing here removes it _(maintainer, 2026-12-05)_.
-Tell the household again at step 4's re-confirm and at the close-out (step 7, or a consent
-withdrawal's step 8). The ledger's "(d) repoint" field says `ran, N movement(s)` or `none`, never a
-name. **A cancel after the repoint:** the copy stays (it is that household's row now, and its records
-need it); record the ledger's outcome as `cancelled after the (d) repoint`, and delete the restore
-branch 7 days after the repoint, with its deleted date, as step 7 does.
+name it typed may stay with another household because of a fault in the app, never which household,
+and that it stays even if the household cancels afterwards. The copy can then show in that
+household's app; nothing here removes it _(maintainer, 2026-12-05)_. Tell the household again at
+step 4's re-confirm and at the close-out (step 7, or a consent withdrawal's step 8). The ledger's
+"(d) repoint" field says `ran, N movement(s)` or `none`, never a name. **A cancel after the
+repoint:** the copy stays (it is that household's row now, and its records need it); record the
+ledger's outcome as `cancelled after the (d) repoint`, and delete the restore branch 7 days after
+the last pair's `COMMIT`, with its deleted date, as step 7 does.
 
 It runs in a **write session**: the read session's command without `default_transaction_read_only=on`
 in `PGOPTIONS` (keep `statement_timeout`), and the same first lines, where `SHOW` now prints `off`
@@ -1949,11 +1950,14 @@ and `\conninfo`'s host must still equal the recorded `target:`. Run the block be
 other household's own movement with that slug, if any:
 
 ```sql
-SELECT id FROM movements
+SELECT id, tracking_type = (SELECT tracking_type FROM movements WHERE id = :old) AS same_tracking
+  FROM movements
  WHERE household_id = :other_household_id AND slug = (SELECT slug FROM movements WHERE id = :old);
 ```
 
-A row: `\set clone <its id>`, and skip the `INSERT` below. None: the `INSERT` makes the clone. Then:
+A row with `same_tracking` true: `\set clone <its id>`, and skip the `INSERT` below. A row with it
+false: **stop**, and decide with the maintainer (repointing would change how that household's rows
+are logged, sets or a check). None: the `INSERT` makes the clone. Then:
 
 ```sql
 BEGIN;
@@ -1978,14 +1982,18 @@ Each `UPDATE`'s count must equal the rows located; the `INSERT` must return one 
 the transaction: `ROLLBACK` and start the block again. Then the same block **without its last line**:
 read each count again, and type `COMMIT;` only if every one matches; otherwise `ROLLBACK;`, run the
 (d) query again (the app can change a row in between), and start over. After the last pair, the (d)
-query in the read session must read zero.
+query in the read session must read zero. **No reply to `COMMIT;`** (the connection dropped): the
+outcome is unknown. In the read session, `SELECT id FROM movements WHERE public_id =
+:'clone_public_id'` (or, for a reused movement, count the located ids that now point at `:clone`).
+Record what it shows, and run the (d) query again before anything else; never run the `INSERT` again
+with the same `clone_public_id`.
 
 Then dry run again. The script re-reads (d) under its locks (`preflight.ts`), so a row that lands in
 between refuses the apply. ⛔ **Never `UPDATE movements SET household_id = NULL`**:
 it promotes this household's text into the global catalog, where every household is served it.
 
 **4. Apply.** Re-confirm on the verified channel (Precondition 1) immediately before, and say so if
-the (d) repoint ran (a name it typed stays with another household's log).
+the (d) repoint ran (a name it typed may stay with another household).
 
 ```sh
 EXPECT_ERASED_ROWS=NNN ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" \
@@ -2093,7 +2101,7 @@ accounts are kept and why ([notice.md](./privacy/notice.md) → "Deleting your d
 window has passed, and tell the household it is done — pointing them at
 [notice.md](./privacy/notice.md) → "Deleting your data", which holds the **single** list of what
 remains. Do not restate that list here; one list, one place. If the (d) repoint ran, say again that
-a name it typed stays with another household's log. For a consent withdrawal, that
+a name it typed may stay with another household. For a consent withdrawal, that
 section's steps 6–8 replace this step.
 
 ### What the script deletes, and in what order (reference)
@@ -2261,7 +2269,7 @@ household, and this repo is public and permanent.
 | Grain                            | `household`; the athlete and item sections write their own              |
 | Sign-in accounts (step 0b)       | The last dry run's `PERSONAL` block, ids with both marks: step 6's list |
 | Apply date                       | What `OPS-3` replays against                                            |
-| Outcome (step 4)                 | `committed`, or `unknown` and then its 4b reconciliation                |
+| Outcome (step 4)                 | `committed`; `unknown`, then 4b; or `cancelled after the (d) repoint`   |
 | Restore point (step 4)           | The apply's `restore point:` line: where `OPS-3` restores to            |
 | Account re-checks (5b, 6)        | Each date and each account's answer; then each deleted, or kept and why |
 | Target host (step 3)             | The production endpoint the runs printed; never the string              |
