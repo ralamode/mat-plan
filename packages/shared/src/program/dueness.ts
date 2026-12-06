@@ -41,20 +41,22 @@ export type ScheduleWeekdayRow = {
 /**
  * A program the athlete is on, or was. `workouts` holds its **live** workouts, in the program's
  * own order; `week` names each weekday's workouts in slot order. A hidden workout is in neither
- * list, so it is due nowhere (C21).
+ * list, so it is due nowhere (C21). `order` is the program's place among the athlete's current
+ * programs (`DayPlan.programs[].order`), `null` for one they have since left.
  */
 export type ScheduleProgram = {
   programPublicId: string;
   name: string;
   live: boolean;
+  order: number | null;
   workouts: ReadonlyArray<{ workoutPublicId: string; name: string }>;
   week: Readonly<Record<Weekday, readonly string[]>>;
 };
 
 /**
  * One row of an occurrence's chain (K14). It is **active** with no `supersededByChangeId` and no
- * `clearedByClientId`. `clientId` and the two markers are for PR 8's replay; nothing in this module
- * reads `clientId`.
+ * `clearedByClientId` (`isActiveMove`). `clientId` and the two markers are for PR 8's replay;
+ * nothing in this module reads `clientId`.
  */
 export type ScheduleMove = {
   assignmentId: string;
@@ -72,10 +74,11 @@ export type ScheduleMove = {
  * **One athlete's scheduling facts, across every program they are on** (P45): the cap and Move
  * day's destination rows count across programs, so the facts are per athlete, never per program.
  *
- * - `programs` is in the athlete's program order (`DayPlan.programs`': the current ones in their
- *   order, then any they have since left), which is the order occurrences are listed in.
- * - `sets` holds a logged set's workout and day, **live or un-ticked**: both count as started
- *   (RG38).
+ * - `assignments` is in the rows' `(idx, id)` order, which ranks the programs since left on a day
+ *   (`assignmentsOn`); a current program ranks by its `order`. `programs` is in no order.
+ * - `sets` holds a logged set's program, workout and day, **live or un-ticked**: both count as
+ *   started (RG38). The program is there for a set of a workout since hidden, which names no live
+ *   workout (PR 8's Change days reads "a set of that program logged today", its P57).
  * - `archived`: an archived athlete has nothing movable (P42); their days are still due.
  */
 export type ScheduleFacts = {
@@ -84,7 +87,7 @@ export type ScheduleFacts = {
   assignments: readonly ScheduleAssignment[];
   weekdays: readonly ScheduleWeekdayRow[];
   moves: readonly ScheduleMove[];
-  sets: ReadonlyArray<{ workoutPublicId: string; day: string }>;
+  sets: ReadonlyArray<{ programPublicId: string; workoutPublicId: string; day: string }>;
 };
 
 /** An occurrence as a day holds it: K14's key, where it sits, and its active move if it has one. */
@@ -100,8 +103,13 @@ export type DueOccurrence = {
 const covers = (period: { from: string; lastDay: string | null }, day: string) =>
   period.from <= day && (period.lastDay === null || day <= period.lastDay);
 
-const isActive = (move: ScheduleMove) =>
-  move.supersededByChangeId === undefined && move.clearedByClientId === undefined;
+/**
+ * Whether a move row is its occurrence's active one: neither superseded nor cleared. A cleared row
+ * counts for nothing anywhere, and the cap counts active rows (PR 8's P56).
+ */
+export function isActiveMove(move: ScheduleMove) {
+  return move.supersededByChangeId === undefined && move.clearedByClientId === undefined;
+}
 
 /** The live program that holds W live, or `undefined`: a hidden W, or W of a hidden program. */
 function liveProgramOf(facts: ScheduleFacts, workoutPublicId: string) {
@@ -117,6 +125,27 @@ export function assignmentOn(
   day: string,
 ): ScheduleAssignment | undefined {
   return facts.assignments.find((a) => a.programPublicId === programPublicId && covers(a, day));
+}
+
+/**
+ * **The assignments that cover `day`, one per program, in the day's program order**
+ * (`DayPlan.programs`, the resolver's `programsOnDay`): the current programs by their `order`,
+ * then the programs since left by the covering row's place in `facts.assignments`. A program's
+ * place among those it has left therefore depends on the day: taken off and put on again, it ranks
+ * by whichever of its rows covers that day.
+ */
+export function assignmentsOn(facts: ScheduleFacts, day: string): ScheduleAssignment[] {
+  const order = new Map(facts.programs.map((p) => [p.programPublicId, p.order]));
+  const on = facts.assignments.filter(
+    (a, i, all) =>
+      covers(a, day) &&
+      all.findIndex((b) => b.programPublicId === a.programPublicId && covers(b, day)) === i,
+  );
+  const rank = (a: ScheduleAssignment) => order.get(a.programPublicId) ?? null;
+  return [
+    ...on.filter((a) => rank(a) !== null).sort((x, y) => rank(x)! - rank(y)!),
+    ...on.filter((a) => rank(a) === null),
+  ];
 }
 
 /**
@@ -145,7 +174,7 @@ export function activeMove(
 ): ScheduleMove | undefined {
   return facts.moves.find(
     (m) =>
-      isActive(m) &&
+      isActiveMove(m) &&
       m.assignmentId === key.assignmentId &&
       m.workoutPublicId === key.workoutPublicId &&
       m.firstDueDay === key.firstDueDay,
@@ -156,6 +185,10 @@ export function activeMove(
  * The active moves that land W on `day` and are due there: **the move branch's live-parent
  * conjuncts** are the move's own assignment covering `day` and W live in a live program. It reads
  * neither the week nor the weekdays, so a later edit never makes a moved occurrence not due.
+ *
+ * ⚠️ **At most one, by the writes:** a second move of W onto a day that holds W answers
+ * `already_on_day`. Facts that break that keep the earliest `firstDueDay`; the other occurrence is
+ * then due nowhere (a case pins which wins; chunk 2w's `db:verify` owes the invariant).
  */
 function movesLandingOn(facts: ScheduleFacts, workoutPublicId: string, day: string) {
   const program = liveProgramOf(facts, workoutPublicId);
@@ -163,7 +196,7 @@ function movesLandingOn(facts: ScheduleFacts, workoutPublicId: string, day: stri
   return facts.moves
     .filter(
       (m) =>
-        isActive(m) &&
+        isActiveMove(m) &&
         m.workoutPublicId === workoutPublicId &&
         m.toDay === day &&
         facts.assignments.some(
@@ -205,14 +238,18 @@ function occurrenceOf(
 }
 
 /**
- * **The day's occurrences, one per workout** (P42's order): by the athlete's program order; within
+ * **The day's occurrences, one per workout** (P42's order): by the day's program order
+ * (`assignmentsOn`); within
  * a program, its regularly due workouts in that weekday's slot order, then its moved-in ones by
  * `firstDueDay`, then the program's `workouts` order. A workout regularly due and moved in is
  * listed once, as the moved one, in the moved-in place.
  */
 export function occurrencesOn(facts: ScheduleFacts, day: string): DueOccurrence[] {
   const weekday = weekdaySchema.parse(localWeekday(day));
-  return facts.programs.flatMap((program) => {
+  const programs = new Map(facts.programs.map((p) => [p.programPublicId, p]));
+  return assignmentsOn(facts, day).flatMap(({ programPublicId }) => {
+    const program = programs.get(programPublicId);
+    if (!program) return [];
     const found = program.workouts
       .map((w) => occurrenceOf(facts, w.workoutPublicId, day))
       .filter((o): o is DueOccurrence => o?.programPublicId === program.programPublicId);
@@ -254,7 +291,7 @@ export function movableOccurrences(facts: ScheduleFacts, today: string): Occurre
   const last = addDays(today, MOVE_AHEAD_DAYS);
   // An occurrence pulled earlier than home and missed can sit before the window and still be in it.
   const first = facts.moves
-    .filter((m) => isActive(m) && m.firstDueDay >= windowStart)
+    .filter((m) => isActiveMove(m) && m.firstDueDay >= windowStart)
     .reduce((earliest, m) => (m.toDay < earliest ? m.toDay : earliest), windowStart);
   const programName = new Map(facts.programs.map((p) => [p.programPublicId, p.name]));
   const workoutName = new Map(

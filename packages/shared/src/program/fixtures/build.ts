@@ -19,7 +19,7 @@ import {
   type DayWorkout,
 } from '../day-shapes';
 import {
-  assignmentOn,
+  assignmentsOn,
   occurrencesOn,
   type ScheduleAssignment,
   type ScheduleFacts,
@@ -240,38 +240,42 @@ function rankCurrent(assignments: readonly ScheduleAssignment[], today: string) 
 }
 
 /**
- * **The world as one athlete's scheduling facts** (`../dueness`; plan P46). The one place the
- * world's `to`, the first day OFF a program, becomes `lastDay`, the last day ON it, as the database
- * and the reads hold it: every reading of a period below reads the facts.
+ * The athlete's assignments as the facts hold them, in the world's order (the rows' `(idx, id)`):
+ * **the one place the world's `to`, the first day OFF a program, becomes `lastDay`**, the last day
+ * ON it, as the database and the reads hold it. Every reading of a period below reads these.
+ */
+function assignmentsOf(world: ProtoWorld, athlete: string): ScheduleAssignment[] {
+  return (world.assign[athlete] ?? []).map((a, i) => ({
+    assignmentId: `${athlete}/${i}`,
+    programPublicId: fixtureIds.program(a.prog),
+    from: a.from,
+    lastDay: a.to === undefined ? null : addDays(a.to, -1),
+  }));
+}
+
+/**
+ * **The world as one athlete's scheduling facts** (`../dueness`; plan P46), from `assignmentsOf`.
  *
- * - `programs`: the athlete's order, the current ones as `rankCurrent` ranks them, then any they
- *   have since left, in the world's order (`DayPlan.programs`).
+ * - `programs`: each program the athlete is on or was, with `order` its place in `rankCurrent`,
+ *   `null` for one they have since left.
  * - Every assignment has all seven weekday rows over its whole period: the world names no weekdays,
  *   and every writer today inserts all seven (F67).
  * - No moves and no hidden workouts or programs: a G1 world adds them (PR 7b).
  * - `sets`: the athlete's logged rows, by workout and day.
  */
 export function factsOf(world: ProtoWorld, athlete: string): ScheduleFacts {
-  const assignments = (world.assign[athlete] ?? []).map((a, i) => ({
-    assignmentId: `${athlete}/${i}`,
-    programPublicId: fixtureIds.program(a.prog),
-    from: a.from,
-    lastDay: a.to === undefined ? null : addDays(a.to, -1),
-  }));
-  const order = [
-    ...new Set([
-      ...rankCurrent(assignments, world.today).map((a) => a.programPublicId),
-      ...assignments.map((a) => a.programPublicId),
-    ]),
-  ];
+  const assignments = assignmentsOf(world, athlete);
+  const current = rankCurrent(assignments, world.today).map((a) => a.programPublicId);
   return {
     archived: world.athletes.find((a) => a.id === athlete)?.archived === true,
-    programs: order.map((programPublicId) => {
+    programs: [...new Set(assignments.map((a) => a.programPublicId))].map((programPublicId) => {
       const program = programByPublicId(world, programPublicId);
+      const order = current.indexOf(programPublicId);
       return {
         programPublicId,
         name: program.name,
         live: true,
+        order: order < 0 ? null : order,
         workouts: program.workouts.map((w) => ({
           workoutPublicId: fixtureIds.workout(w.wid),
           name: w.name,
@@ -294,23 +298,27 @@ export function factsOf(world: ProtoWorld, athlete: string): ScheduleFacts {
     moves: [],
     sets: world.entries
       .filter((e) => e.ath === athlete)
-      .map((e) => ({ workoutPublicId: fixtureIds.workout(e.wid), day: e.day })),
+      .map((e) => ({
+        programPublicId: fixtureIds.program(e.prog),
+        workoutPublicId: fixtureIds.workout(e.wid),
+        day: e.day,
+      })),
   };
 }
 
 /** The athlete's current programs, ranked (`rankCurrent`), each with its world id. */
 function currentPrograms(world: World, athlete: string) {
-  return rankCurrent(factsOf(world, athlete).assignments, world.today).map((a) => ({
+  return rankCurrent(assignmentsOf(world, athlete), world.today).map((a) => ({
     ...a,
     prog: programByPublicId(world, a.programPublicId).id,
   }));
 }
 
-/** The programs the athlete is on that day, in the facts' order (`factsOf`), by world id. */
+/** The programs the athlete is on that day, in the day's order (`assignmentsOn`), by world id. */
 function programsOn(world: World, facts: ScheduleFacts, day: string) {
-  return facts.programs
-    .filter((p) => assignmentOn(facts, p.programPublicId, day) !== undefined)
-    .map((p) => ({ prog: programByPublicId(world, p.programPublicId).id }));
+  return assignmentsOn(facts, day).map((a) => ({
+    prog: programByPublicId(world, a.programPublicId).id,
+  }));
 }
 
 function programRef(world: World, programId: string) {
@@ -484,21 +492,22 @@ export function dayPlan(world: World, athlete: string, day: string): DayPlan {
   const current = currentPrograms(world, athlete);
   // One order for `programs` and for `workouts`: the programs the athlete is on this day, the
   // current ones in their own order, then any they have since come off, in theirs
-  // (`DayPlan.programs`), which is the facts' order. **Current is a property of a program, not of
+  // (`DayPlan.programs`), which is `assignmentsOn`'s. **Current is a property of a program, not of
   // an assignment row**: an athlete taken off a program and put on it again is on a current program
   // on a day of the earlier stretch too, so this matches by program.
   const orderOf = (a: { prog: string }) => current.findIndex((c) => c.prog === a.prog);
   const on = programsOn(world, facts, day);
 
   // What is due that day, by the rule (`occurrencesOn`): the athlete's program order, then each
-  // program's own week order. A label never sorts. A moved-in workout has no slot on this weekday,
-  // so it carries no label, as a workout that left the week carries none.
+  // program's own week order. A label never sorts. A workout's label is its slot's on this weekday,
+  // moved in or not; a moved-in workout with no slot here carries none, as a workout that left the
+  // week carries none.
   const weekday = weekdayOf(day);
   const slots = occurrencesOn(facts, day).map((o) => {
     const program = programByPublicId(world, o.programPublicId);
     const wid = program.workouts.find((w) => fixtureIds.workout(w.wid) === o.workoutPublicId)!.wid;
-    const home = o.move ? undefined : program.week[weekday].find((s) => s.wid === wid);
-    return { program, slot: home ?? { wid, label: '' }, scheduled: true };
+    const slot = program.week[weekday].find((s) => s.wid === wid);
+    return { program, slot: slot ?? { wid, label: '' }, scheduled: true };
   });
   // A workout logged on this day but no longer on the week still shows, after the others.
   for (const entry of world.entries) {
