@@ -1925,15 +1925,17 @@ check takes `(j)`.
 corruption. For each other household's row on one of H's movements, repoint it to a clone of that
 movement owned by **that** household — a fresh `newId()` `public_id`, the same `slug` and `name`,
 `video_url` and `cues` left NULL, `household_id` = that household; if that household already owns a
-movement with the slug (the clone's `INSERT` raises `23505`), repoint to that row instead. ⚠️ The
-clone's `name` is H's free text, and it stays with that household so its log still reads: the one
+movement with the slug and the same `tracking_type`, repoint to that row instead (a different
+`tracking_type` stops, below; an `INSERT` that raises `23505` means one appeared since the lookup:
+`ROLLBACK` and look again). ⚠️ The clone's `name` is H's free text, and it may stay with that
+household so its log still reads: the one
 thing of H's the erasure leaves, as the notice's "Movement names" says _(maintainer, 2026-12-05)_
 ([data-inventory.md](./privacy/data-inventory.md) §5). It rewrites
 another family's rows, so **the restore branch is cut before it**, not only before step 4. It is the
 procedure's one hand write, in its own transaction before step 4, rehearsed first. **Before it runs,
 confirm on the verified channel that the household still wants to be deleted**, and tell it that a
 name it typed may stay with another household because of a fault in the app, never which household,
-and that it stays even if the household cancels afterwards. The copy can then show in that
+and that it may stay even if the household cancels afterwards. The copy can then show in that
 household's app; nothing here removes it _(maintainer, 2026-12-05)_. Tell the household again at
 step 4's re-confirm and at the close-out (step 7, or a consent withdrawal's step 8). The ledger's
 "(d) repoint" field says `ran, N movement(s)` or `none`, never a name. **A cancel after the
@@ -1983,10 +1985,19 @@ the transaction: `ROLLBACK` and start the block again. Then the same block **wit
 read each count again, and type `COMMIT;` only if every one matches; otherwise `ROLLBACK;`, run the
 (d) query again (the app can change a row in between), and start over. After the last pair, the (d)
 query in the read session must read zero. **No reply to `COMMIT;`** (the connection dropped): the
-outcome is unknown. In the read session, `SELECT id FROM movements WHERE public_id =
-:'clone_public_id'` (or, for a reused movement, count the located ids that now point at `:clone`).
-Record what it shows, and run the (d) query again before anything else; never run the `INSERT` again
-with the same `clone_public_id`.
+outcome is unknown, and the pair's `\set` values went with the session. In the read session, `\set`
+the pair's `old`, `located_entry_ids` and `located_prescription_ids` again, then:
+
+```sql
+SELECT (SELECT count(*) FROM entries
+         WHERE id = ANY(:'located_entry_ids'::bigint[]) AND movement_id = :old) AS entries_left,
+       (SELECT count(*) FROM prescriptions
+         WHERE id = ANY(:'located_prescription_ids'::bigint[]) AND movement_id = :old) AS prescriptions_left;
+```
+
+Both `0`: the pair committed (its transaction is all or nothing); record it and go on to the next
+pair. Both equal to the counts located: it did not commit; run the pair again with a fresh
+`clone_public_id`. Anything else: the app changed a row in between; run the (d) query again first.
 
 Then dry run again. The script re-reads (d) under its locks (`preflight.ts`), so a row that lands in
 between refuses the apply. ⛔ **Never `UPDATE movements SET household_id = NULL`**:

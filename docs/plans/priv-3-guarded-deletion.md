@@ -649,6 +649,12 @@ read of a prescription's movement name; the ledger's outcome row carries the can
 run from the last pair's `COMMIT`. P2-8 (what the copy carries) was already stated as "the only
 columns from typed text", the rest fixed values.
 
+**Codex, 2026-12-05** (`01ce81f3`, `P0 0 · P1 2 · P2 1`), all accepted: the dropped-`COMMIT` read-back
+sets the pair's values again in the read session (`\set` is per session) and reads how many located
+rows still point at the old movement (both `0`: committed; both the located counts: not); the
+fallback summary carries the `tracking_type` condition, and a `23505` after the lookup looks again;
+the pre-repoint disclosure says "may stay".
+
 _Roadmap alignment (2026-12-03): advances `PRIV-3` 2b, which Beta 1 chunk 1's migration (c) waits on;
 consumes R0's gates (`CAT-3`) and O-3's runbook (`BETA1-G1`); leaves `OPS-3` (no plan) as the
 precondition Q7 already makes it; `INVITE-1`'s join admissions are a reason R2b-6's re-check exists;
