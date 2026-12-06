@@ -1,5 +1,5 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { Pool } from 'pg';
+import { type ClientBase, Pool } from 'pg';
 
 import * as schema from './schema';
 
@@ -59,13 +59,22 @@ export function withVerifiedTls(connectionString: string): string {
  */
 export const DB_POOL_MAX = 10;
 
-export function createDbPool(connectionString: string): Pool {
+/**
+ * `onConnect` runs once on each new connection, and pg-pool (3.14+) awaits it before the connection
+ * serves its first query; if it throws, the connection is closed and the caller's query fails with
+ * that error. It is how a script sets session state (`SET lock_timeout …`) before it is used.
+ */
+export function createDbPool(
+  connectionString: string,
+  { onConnect }: { onConnect?: (client: ClientBase) => Promise<unknown> } = {},
+): Pool {
   // Bound the connect wait so an unreachable DB fails fast into the error
   // boundary (V0-10) instead of hanging the request.
   return new Pool({
     connectionString: withVerifiedTls(connectionString),
     connectionTimeoutMillis: 10_000,
     max: DB_POOL_MAX,
+    onConnect,
   });
 }
 

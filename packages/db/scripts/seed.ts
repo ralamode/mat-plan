@@ -15,13 +15,13 @@ assertMigrationTarget(process.env.EXPECTED_DB_ENV, url, 'db:seed');
 // where the URL proves it is not production.
 const options = resolveSeedOptions(process.env, url);
 
-const pool = createDbPool(url);
 // OPS-2 PR 1: bounded waits. The seed's statements are short; a lock held by a long write fails the
 // run rather than queueing every writer behind it (the recovery: docs/runbooks.md -> "Manually
-// re-seed"). Set by `SET` on each new connection, node-postgres's documented hook for session
-// state, not as startup parameters, which a connection pooler may refuse.
-pool.on('connect', (client) => {
-  void client.query("SET lock_timeout = '5s'; SET statement_timeout = '60s'");
+// re-seed"). Set by `SET` on each new connection, not as startup parameters, which a connection
+// pooler may refuse. `onConnect` is awaited before the connection's first query, so the seed never
+// runs a statement without them (the pool's `connect` event, used before, is not awaited).
+const pool = createDbPool(url, {
+  onConnect: (client) => client.query("SET lock_timeout = '5s'; SET statement_timeout = '60s'"),
 });
 await seed(createDb(pool), options);
 await pool.end();
