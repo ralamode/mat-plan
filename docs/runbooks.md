@@ -1996,10 +1996,10 @@ query in the read session must read zero. **No reply to `COMMIT;`** (the connect
 outcome is unknown, and the pair's `\set` values went with the session (the block's first line
 printed its `write_pid`: note it each time). In the read session, first wait until the dropped session has
 ended, so its `COMMIT` is decided: `SELECT count(*) FROM pg_stat_activity WHERE pid = <write_pid>`
-must read `0` (repeat it until it does). Then `\set` the pair's `old`, `located_entry_ids` and
-`located_prescription_ids` again, and `clone`: for a reused movement, its id; for a clone,
-`SELECT id AS clone FROM movements WHERE public_id = :'clone_public_id' \gset`, where no row means
-the pair did not commit (run it again with a fresh `clone_public_id`). Then:
+must read `0` (repeat it until it does). Then `\set` the pair's `located_entry_ids` and
+`located_prescription_ids` again, and `clone`: for a reused movement, its id; for a clone, `\set` the
+pair's `clone_public_id`, then `SELECT id AS clone FROM movements WHERE public_id =
+:'clone_public_id' \gset` (no row: not committed, or gone since; see below). Then:
 
 ```sql
 SELECT (SELECT count(*) FROM entries
@@ -2009,8 +2009,9 @@ SELECT (SELECT count(*) FROM entries
 ```
 
 Both equal to the counts located: the pair committed (its transaction is all or nothing); record it
-and go on to the next pair. Both `0` on a reused movement: it did not commit; run the pair again.
-Anything else: the app changed a row in between; run the (d) query again before anything.
+and go on to the next pair. Anything else, or no clone row: run the (d) query again and act only on
+what it lists now; a pair it no longer lists is not run again, and the ledger records that pair's
+outcome as unknown.
 
 Then dry run again. The script re-reads (d) under its locks (`preflight.ts`), so a row that lands in
 between refuses the apply. ⛔ **Never `UPDATE movements SET household_id = NULL`**:

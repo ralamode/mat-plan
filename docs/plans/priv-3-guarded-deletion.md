@@ -663,6 +663,11 @@ decided, and counts the located rows now on the new movement rather than those l
 (an app change between could zero the old count without a commit); a `23505` is read by its
 constraint: the household-slug index means look again, the `public_id` one a fresh id.
 
+**Codex, 2026-12-05** (`168f06fe`, `P0 0 · P1 1 · P2 1`), both accepted: when the read-back is not a
+clear commit (the receiving household may itself have changed, or been erased, since), the operator
+runs the (d) query again and acts only on what it lists, recording an unlisted pair's outcome as
+unknown, instead of retrying the pair; the read-back sets `clone_public_id` before using it.
+
 _Roadmap alignment (2026-12-03): advances `PRIV-3` 2b, which Beta 1 chunk 1's migration (c) waits on;
 consumes R0's gates (`CAT-3`) and O-3's runbook (`BETA1-G1`); leaves `OPS-3` (no plan) as the
 precondition Q7 already makes it; `INVITE-1`'s join admissions are a reason R2b-6's re-check exists;
