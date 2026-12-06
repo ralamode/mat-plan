@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import {
   E2E_SESSION_BYPASS_USER,
@@ -35,7 +36,7 @@ import {
   liveMembershipsOf,
   parseAccountList,
 } from './accounts';
-import { CorrectionRefusal, redactedFailure } from './redact';
+import { CorrectionRefusal, FAILED_AT, redactedFailure } from './redact';
 import { note, summaryLine, type CorrectionLine } from './summary';
 import {
   correctionTargetDatabaseIsUnnamed,
@@ -43,23 +44,36 @@ import {
   correctionTargetUrl,
   seedHouseholdClaimIsAllowed,
 } from './target-url';
-import {
-  eraseHousehold,
-  ErasureCountMismatch,
-  ErasureForeignRow,
-  ErasurePreflightRefused,
-  ErasureTargetNotFound,
-  type ErasureReport,
-} from '../../src/erasure/erase';
+import { eraseHousehold, type ErasureReport } from '../../src/erasure/erase';
 import { ownerScope, type OwnerScope } from '../../src/scope';
-import { rowsOf, setLocalTimeouts, type Executor } from '../../src/writers/executor';
+import { rowsOf, setLocalTimeouts, type Executor, type Reads } from '../../src/writers/executor';
 import {
+  catalogLossIssue,
+  erasureLines,
+  erasureRefusal,
+  erasureTargetIssue,
+  erasureTargetOf,
   EXPECT_ERASED_ROWS,
+  ERASE_RECHECK_ACCOUNTS_ENV,
+  HOUSEHOLD_RUNBOOK_AFTER,
+  HOUSEHOLD_RUNBOOK_BEFORE,
+  isPreviewTarget,
+  migrationIssue,
   parseExpectedRows,
-  seededHouseholdErasureIssue,
+  personalLines,
+  preflightNotes,
+  recheckLines,
+  recheckLastHousehold,
+  recheckRefusal,
+  restorePointLine,
+  seedTargetIssue,
+  tablesWithRows,
+  type CatalogIds,
+  type MigrationState,
 } from './erasure-gates';
 import {
   householdMemberInHousehold,
+  householdRowIs,
   inHousehold,
   insertHouseholdMember,
   isLiveProfile,
@@ -86,7 +100,10 @@ export type Correction = {
   name: string;
   /** One line, in the past tense — what was wrong. */
   what: string;
-  /** The backlog row that fixes the CAUSE. A correction treats data; the bug still needs a PR. */
+  /**
+   * The backlog row that fixes the CAUSE, or the row that owns a standing operation
+   * (`erase-household`). A correction treats data; the bug still needs a PR.
+   */
   issue: string;
   /**
    * `'report'` — this entry **only reads**, with or without `--apply`, and its output is a census
@@ -988,7 +1005,7 @@ export const CREATE_HOUSEHOLD_NAME = 'create-household-2026-11-17';
  * is how the household's adult accounts get a household to sign in to. The app cannot create one.
  *
  * ```
- * read -rs ids        # paste EVERY id on ONE line, separated by spaces, then Enter
+ * read -rs ids        (no comment on this line: paste EVERY id on ONE line, spaces between)
  * CREATE_HOUSEHOLD_CLERK_USER_IDS="$ids" pnpm --filter @mat-plan/db db:correct create-household-2026-11-17
  * CREATE_HOUSEHOLD_CLERK_USER_IDS="$ids" pnpm --filter @mat-plan/db db:correct create-household-2026-11-17 --apply
  * unset ids
@@ -1040,7 +1057,10 @@ const createHousehold: Correction = {
           'the target URL names no database, so which one would be written is unknown; nothing written',
         );
       }
-      const ids = parseAccountList(process.env[CREATE_HOUSEHOLD_ACCOUNTS_ENV]);
+      const ids = parseAccountList(
+        process.env[CREATE_HOUSEHOLD_ACCOUNTS_ENV],
+        CREATE_HOUSEHOLD_ACCOUNTS_ENV,
+      );
       const n = ids.length;
       ids.forEach((id, i) => {
         const issue = accountIssue(id);
@@ -1114,14 +1134,19 @@ async function householdScopeByPublicId(
   return row ? householdScopeForScript(row.id) : null;
 }
 
-/** Households whose `public_id` is not a seed constant, live and hidden: printed, never a refusal. */
-async function otherHouseholdsNote(db: Database): Promise<CorrectionLine> {
+/** Households whose `public_id` is not a seed constant, live and hidden: counts, never ids. */
+async function otherHouseholds(db: Database): Promise<{ live: number; hidden: number }> {
   const rows = await db
     .select({ deletedAt: schema.households.deletedAt })
     .from(schema.households)
     .where(notInArray(schema.households.publicId, [...SEED_PUBLIC_IDS]));
   const live = rows.filter((r) => r.deletedAt === null).length;
-  return note(`households not in SEED_PUBLIC_IDS: live ${live}, hidden ${rows.length - live}`);
+  return { live, hidden: rows.length - live };
+}
+
+/** `otherHouseholds` as the note the erasures and the re-check print (R0; R2b-6 compares it). */
+function otherHouseholdsNote({ live, hidden }: { live: number; hidden: number }): CorrectionLine {
+  return note(`households not in SEED_PUBLIC_IDS: live ${live}, hidden ${hidden}`);
 }
 
 function asOwnerScope(scope: HouseholdScope): OwnerScope {
@@ -1145,29 +1170,6 @@ async function seedMembersNote(db: Database, scope: HouseholdScope): Promise<Cor
   return note(`household_members: live ${live}, hidden ${rows.length - live}`);
 }
 
-/** The pre-flights that would refuse `--apply`: letters and counts only. */
-function preflightNotes(report: ErasureReport): CorrectionLine[] {
-  const failing = Object.entries(report.preflights).filter(([, n]) => n > 0);
-  return failing.length === 0
-    ? []
-    : [
-        note(
-          `pre-flight ${failing.map(([c, n]) => `(${c}) ${n}`).join(', ')}: --apply WILL refuse ` +
-            'until another household stops depending on these rows',
-        ),
-      ];
-}
-
-const tablesWithRows = (report: ErasureReport) => report.counts.filter((c) => c.rows > 0).length;
-
-/** Counts only: one CHANGE per table that has rows, then the total as a note. No id of any kind. */
-function erasureLines(report: ErasureReport, verb: 'would erase' | 'erased'): CorrectionLine[] {
-  return [
-    ...report.counts.filter((c) => c.rows > 0).map((c) => `${verb} ${c.rows} ${c.table} row(s)`),
-    note(`total: ${report.total} row(s)`),
-  ];
-}
-
 /** The one-shot erasure's selector (CAT-3 R0). `db:verify` finds it by this. */
 export const ERASE_SEEDED_HOUSEHOLD_NAME = 'erase-seeded-household-2026-11-19';
 
@@ -1177,7 +1179,7 @@ export const ERASE_SEEDED_HOUSEHOLD_NAME = 'erase-seeded-household-2026-11-19';
  *
  * ```
  * DATABASE_URL_UNPOOLED=… pnpm --filter @mat-plan/db db:correct erase-seeded-household-2026-11-19
- * EXPECT_ERASED_ROWS=<the dry run's total> DATABASE_URL_UNPOOLED=… … --apply
+ * EXPECT_ERASED_ROWS=NNN DATABASE_URL_UNPOOLED=… … --apply   (NNN: the dry run's total)
  * ```
  *
  * - **No target input.** It resolves `SEED_HOUSEHOLD_PUBLIC_ID` itself, live or hidden, and erases
@@ -1202,94 +1204,395 @@ const eraseSeededHousehold: Correction = {
   name: ERASE_SEEDED_HOUSEHOLD_NAME,
   what: 'the fresh start deletes the seeded household and everything in it (K7), which the app cannot',
   issue: 'PRIV-3 · CAT-3 R0',
+  run: (db, apply) =>
+    runHouseholdErasure(db, apply, {
+      name: ERASE_SEEDED_HOUSEHOLD_NAME,
+      subject: 'the seeded household',
+      productionOnly: true,
+      resolve: (txDb) => householdScopeByPublicId(txDb, SEED_HOUSEHOLD_PUBLIC_ID),
+      notFound: 'the seeded household is not here; nothing to erase',
+      accounts: async (txDb, scope, _report, { apply: applying }) =>
+        applying ? [] : [await seedMembersNote(txDb, scope)],
+      appliedNote: note(
+        'erased. Do NOT delete the Clerk users step 7 binds: those accounts are kept (K15). An ' +
+          'account whose only membership was hidden is decided at the go and recorded in the ledger.',
+      ),
+    }),
+};
+
+/** The standing household erasure's selector (`PRIV-3` 2b). `db:verify` finds it by this. */
+export const ERASE_HOUSEHOLD_NAME = 'erase-household';
+
+/**
+ * `PRIV-3` 2b-i — erase one household and everyone in it, on request (`docs/runbooks.md` → "Delete a
+ * household and everyone in it"; plan `docs/plans/priv-3-guarded-deletion.md` → "Refresh · PR 2b").
+ *
+ * ```
+ * read -rs ERASE_HOUSEHOLD_PUBLIC_ID; read -rs DB
+ * ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" DATABASE_URL_UNPOOLED="$DB" \
+ *   pnpm --filter @mat-plan/db db:correct erase-household
+ * EXPECT_ERASED_ROWS=NNN ERASE_HOUSEHOLD_PUBLIC_ID=… DATABASE_URL_UNPOOLED=… … --apply
+ * ```
+ *
+ * - **The target comes from the environment** (D1), read by a hidden prompt and passed inline, never a
+ *   flag: a command line is visible to `ps`. `ERASE_ATHLETE_PUBLIC_ID` set beside it refuses (R2b-4).
+ * - **The gate** is R0's (`erasureTargetIssue`), with one difference: the DRY RUN may read the
+ *   preview, and prints its accounts as counts there; `--apply` refuses it (R2b-1).
+ * - **The shared skeleton** (`runHouseholdErasure`): a read-only dry run in one snapshot, the migration
+ *   check, the global catalog compared around the core, the type-back total and the restore point
+ *   (R2b-2). Every refusal rolls everything back.
+ * - **A seed household, or one holding a LIVE seed profile, refuses** (precondition 2, R2b-4), read
+ *   from the stored ids.
+ * - **Accounts** print once, under the `PERSONAL` heading, with `here: live | hidden` and
+ *   `elsewhere: yes | no` (R2b-5). No other line prints an id; failures go through `erasureRefusal`.
+ *   ⚠️ The marks are as of the transaction: 2b-ii's re-check runs before any Clerk deletion.
+ * - **Not found:** a dry run notes it and exits 0; `--apply` refuses. Standing: never dated in the
+ *   Applied table, and the table never names a household (README rules 6 and 8).
+ */
+const eraseHouseholdEntry: Correction = {
+  name: ERASE_HOUSEHOLD_NAME,
+  what: 'a household asked to be deleted, with everyone in it, and the app cannot delete one',
+  issue: 'PRIV-3 (standing)',
   async run(db, apply) {
+    const target = erasureTargetOf(process.env);
+    return runHouseholdErasure(db, apply, {
+      name: ERASE_HOUSEHOLD_NAME,
+      subject: 'the household',
+      productionOnly: false,
+      // A refusal here goes through the skeleton's catch, after the target gate.
+      targetIssue: target.ok ? null : target.refusal,
+      resolve: (txDb) =>
+        target.ok ? householdScopeByPublicId(txDb, target.publicId) : Promise.resolve(null),
+      refusal: async (txDb, scope) => seedTargetIssue(await storedIdsOf(txDb, scope)),
+      notFound:
+        'NOT FOUND: no household has that id (already erased, never here, or a mistyped id); nothing to erase',
+      accounts: async (_txDb, _scope, report, { url }) =>
+        personalLines(report.members, { preview: isPreviewTarget(url) }),
+      pointer: { dry: note(HOUSEHOLD_RUNBOOK_BEFORE), apply: note(HOUSEHOLD_RUNBOOK_AFTER) },
+    });
+  },
+};
+
+/** The household's stored `public_id` and its LIVE profiles' (R2b-4's seed refusal reads these). */
+async function storedIdsOf(db: Database, scope: HouseholdScope) {
+  const [household] = await db
+    .select({ publicId: schema.households.publicId })
+    .from(schema.households)
+    .where(householdRowIs(scope));
+  const profiles = await db
+    .select({ publicId: schema.profiles.publicId })
+    .from(schema.profiles)
+    .where(and(inHousehold(scope), isNull(schema.profiles.deletedAt)));
+  return { household: household?.publicId ?? '', liveProfiles: profiles.map((p) => p.publicId) };
+}
+
+/** The account re-check's selector (`PRIV-3` 2b-ii, R2b-6). `db:verify` finds it by this. */
+export const ERASURE_ACCOUNT_RECHECK_NAME = 'erasure-account-recheck';
+
+/**
+ * `PRIV-3` 2b-ii, R2b-6 — before a household erasure deletes any sign-in account: does each account
+ * still have a live membership anywhere? Run twice, at step 5b and again immediately before the
+ * Clerk dashboard (`docs/runbooks.md` → "Delete a household and everyone in it", step 6).
+ *
+ * ```
+ * read -rs ERASE_RECHECK_CLERK_USER_IDS   (no comment on this line: the ids, from the ledger)
+ * ERASE_RECHECK_CLERK_USER_IDS="$…" DATABASE_URL_UNPOOLED="$…" pnpm --filter @mat-plan/db db:correct erasure-account-recheck
+ * ```
+ *
+ * A `no` permits a deletion outside the database, and an empty database answers `no` for every
+ * account. So it **fails closed**: it refuses what it can recognise as not production, and an empty
+ * or seed-only database. The positive evidence is the operator's: the runbook compares its `target:`
+ * host and households note with the erasure's. In one
+ * `REPEATABLE READ READ ONLY` transaction:
+ * 1. the erasure gate, production only, on the URL and then on the `current_database()` this
+ *    connection reads (`observed`): a local, preview or unnamed target, or a connection to another
+ *    database, refuses;
+ * 2. the migration check (R2b-2): an unmigrated or empty database refuses;
+ * 3. each id's shape (before any read), then the memberships, on that same connection;
+ * 4. no live household outside `SEED_PUBLIC_IDS` refuses: in the ordinary words when any listed
+ *    account still has a live membership row (in a seed or hidden household), and otherwise in
+ *    `recheckLastHousehold`'s, which the runbook's last-household rule acts on; with a live
+ *    household, the households note prints, which the runbook compares with the erasure's own.
+ *
+ * It prints positions only (`recheckLines`), and its failures go through `redactedFailure`: the
+ * membership read binds the Clerk ids, and the runner prints a thrown error's message, cause and
+ * stack. A refusal says it gave no answer (`recheckRefusal`). The residual is R2b-1's: a Neon branch
+ * of production passes every check, and the procedure cuts none with compute.
+ */
+const erasureAccountRecheck: Correction = {
+  name: ERASURE_ACCOUNT_RECHECK_NAME,
+  what: "a household erasure's account deletions wait on whether each account still has a live membership",
+  issue: 'PRIV-3 (standing)',
+  kind: 'report',
+  async run(db) {
     try {
       const url = correctionTargetUrl({ kind: 'erasure' });
-      const before = seededHouseholdErasureIssue(url, null);
-      if (before) throw new CorrectionRefusal(before);
-
-      if (!apply) {
-        const others = await otherHouseholdsNote(db);
-        const scope = await householdScopeByPublicId(db, SEED_HOUSEHOLD_PUBLIC_ID);
-        if (!scope) return [note('the seeded household is not here; nothing to erase'), others];
-        const report = await eraseHousehold(db as Executor, asOwnerScope(scope), { apply: false });
-        return [
-          ...erasureLines(report, 'would erase'),
-          ...preflightNotes(report),
-          await seedMembersNote(db, scope),
-          summaryLine(
-            `${tablesWithRows(report)} table(s), ${report.total} row(s) would be erased. To apply, ` +
-              `re-run with ${EXPECT_ERASED_ROWS}=${report.total} and --apply.`,
-          ),
-          others,
-        ];
-      }
-
-      const expected = parseExpectedRows(process.env[EXPECT_ERASED_ROWS]);
-      if (expected === null) {
-        throw new CorrectionRefusal(
-          `--apply needs ${EXPECT_ERASED_ROWS}, the total this sitting's dry run printed; nothing erased`,
-        );
-      }
+      const gate = { apply: false, productionOnly: true };
+      const before = erasureTargetIssue(url, null, gate);
+      if (before || url === undefined) throw recheckRefusal(before ?? 'no target');
+      // The list's own refusals end "nothing written"; here, as every re-check refusal, no answer.
+      const ids = (() => {
+        try {
+          return parseAccountList(
+            process.env[ERASE_RECHECK_ACCOUNTS_ENV],
+            ERASE_RECHECK_ACCOUNTS_ENV,
+          );
+        } catch (err) {
+          if (!(err instanceof CorrectionRefusal)) throw err;
+          throw recheckRefusal(err.message.replace(/[;.] [Nn]othing written\.?$/, ''));
+        }
+      })();
+      ids.forEach((id, i) => {
+        if (accountIssue(id) === 'shape') {
+          throw recheckRefusal(`account ${i + 1} of ${ids.length} is not a Clerk user id`);
+        }
+      });
       return await db.transaction(async (tx) => {
-        // First, before the entry's own reads: a concurrent ACCESS EXCLUSIVE on `households` must
-        // not leave them waiting unbounded (README rule 7; the core sets the same values again).
         await setLocalTimeouts(tx, '60s');
         const txDb = tx as unknown as Database;
         const [{ name } = { name: '' }] = rowsOf<{ name: string }>(
           await tx.execute(sql`SELECT current_database() AS name`),
         );
-        const during = seededHouseholdErasureIssue(url, name);
-        if (during) throw new CorrectionRefusal(during);
-        const scope = await householdScopeByPublicId(txDb, SEED_HOUSEHOLD_PUBLIC_ID);
-        if (!scope) {
-          throw new CorrectionRefusal(
-            'the seeded household is not here: already erased; nothing to do',
-          );
-        }
-        const report = await eraseHousehold(tx as unknown as Executor, asOwnerScope(scope), {
-          apply: true,
-        });
-        if (report.total !== expected) {
-          throw new CorrectionRefusal(
-            `the erasure removed ${report.total} row(s) but ${EXPECT_ERASED_ROWS} is ${expected}: ` +
-              'rolled back, nothing erased; re-run the dry run',
-          );
+        const during = erasureTargetIssue(url, name, gate);
+        if (during) throw recheckRefusal(during);
+        const migration = migrationIssue(await appliedMigrations(tx), checkoutMigrations());
+        if (migration) throw recheckRefusal(migration);
+        const households = await otherHouseholds(txDb);
+        const live = await liveMembershipsOf(tx as unknown as Executor, ids);
+        if (households.live === 0) {
+          // The count leaves out seed households, and a hidden household's membership row can still
+          // be live: either is a membership the normal path answers `yes` for, so no rule acts on it.
+          if (live.length > 0) {
+            throw recheckRefusal(
+              'no live household outside SEED_PUBLIC_IDS, but an account still has a live membership row',
+            );
+          }
+          throw recheckLastHousehold(households.hidden, ids.length);
         }
         return [
-          ...erasureLines(report, 'erased'),
-          note(
-            'erased. Do NOT delete the Clerk users step 7 binds: those accounts are kept (K15). An ' +
-              'account whose only membership was hidden is decided at the go and recorded in the ledger.',
-          ),
-          await otherHouseholdsNote(txDb),
-          summaryLine(`✓ erased ${tablesWithRows(report)} table(s), ${report.total} row(s).`),
+          otherHouseholdsNote(households),
+          ...recheckLines(ids, new Set(live.map((m) => m.clerkUserId))),
         ];
-      });
+      }, DRY_RUN_TRANSACTION);
     } catch (err) {
-      if (err instanceof ErasurePreflightRefused) {
-        throw new CorrectionRefusal(
-          `pre-flight (${err.check}) found ${err.count} row(s) another household depends on; nothing erased`,
-        );
-      }
-      if (err instanceof ErasureCountMismatch) {
-        throw new CorrectionRefusal(
-          `aborted: ${err.table} expected ${err.expected} row(s), got ${err.actual} (rows changed ` +
-            'during the erasure); rolled back, nothing erased; re-run the dry run',
-        );
-      }
-      if (err instanceof ErasureForeignRow) {
-        throw new CorrectionRefusal(
-          `aborted: a deleted ${err.table} row was not the seeded household's; rolled back, nothing erased`,
-        );
-      }
-      if (err instanceof ErasureTargetNotFound) {
-        throw new CorrectionRefusal('the seeded household is not here; nothing erased');
-      }
-      throw redactedFailure(ERASE_SEEDED_HOUSEHOLD_NAME, err);
+      // Redacted (the read binds the Clerk ids), and worded as a read: a failure gave no answer.
+      const failed = redactedFailure(ERASURE_ACCOUNT_RECHECK_NAME, err);
+      if (failed instanceof CorrectionRefusal) throw failed;
+      throw recheckRefusal(failed.message.replace(` ${FAILED_AT}`, ''));
     }
   },
 };
+
+/** What differs between the two household erasures; everything else is `runHouseholdErasure`. */
+type HouseholdErasure = {
+  name: string;
+  /** `'the seeded household'` or `'the household'`, in refusals. */
+  subject: string;
+  productionOnly: boolean;
+  /** A refusal of the entry's own input, raised after the target gate (2b: the id's parse). */
+  targetIssue?: string | null;
+  resolve: (db: Database) => Promise<HouseholdScope | null>;
+  /** The entry's own refusal once the household is resolved (2b: the seed gate). */
+  refusal?: (db: Database, scope: HouseholdScope) => Promise<string | null>;
+  /** The dry run's note when the household is not there. */
+  notFound: string;
+  /** The account lines (R0: a count; 2b: the `PERSONAL` block). */
+  accounts: (
+    db: Database,
+    scope: HouseholdScope,
+    report: ErasureReport,
+    at: { apply: boolean; url: string },
+  ) => Promise<CorrectionLine[]>;
+  appliedNote?: CorrectionLine;
+  /** The runbook pointers (R2b-8): what comes before `--apply`, and what comes after it. */
+  pointer?: { dry: CorrectionLine; apply: CorrectionLine };
+};
+
+/**
+ * The dry run's transaction: one snapshot, so its counts and its total agree, and read only, so it
+ * cannot write. PGlite ignores the config on a savepoint, so `db:verify` checks what is passed (R0's
+ * proxy, against the literal), not what PGlite does with it.
+ */
+const DRY_RUN_TRANSACTION = {
+  isolationLevel: 'repeatable read',
+  accessMode: 'read only',
+} as const;
+
+/**
+ * 🔴 **The one apply skeleton both household erasures run** (`PRIV-3` 2b, R2b-2; R0's body moved
+ * here). Any refusal rolls everything back.
+ *
+ * ```text
+ * gate (URL) → the entry's input
+ * dry run:  BEGIN REPEATABLE READ READ ONLY → timeouts → migration note → resolve (not found: a note)
+ *           → the entry's refusal → the core, counting → lines
+ * --apply:  EXPECT_ERASED_ROWS parsed (before BEGIN) → BEGIN → timeouts → current_database() + gate
+ *           → migration check → resolve (not found: refused) → the entry's refusal → catalog before
+ *           → the core, inside this transaction (a savepoint) → catalog after → the total → lines
+ * ```
+ *
+ * The dry run never reads `current_database()` (R2b-1): it writes nothing, and the check guards the
+ * one connection that writes. It reads in one snapshot, so its counts and its total agree, and its
+ * timeouts keep it from waiting unbounded behind `migrate.yml`'s DDL.
+ */
+async function runHouseholdErasure(
+  db: Database,
+  apply: boolean,
+  entry: HouseholdErasure,
+): Promise<CorrectionLine[]> {
+  try {
+    const url = correctionTargetUrl({ kind: 'erasure' });
+    const before = erasureTargetIssue(url, null, { apply, productionOnly: entry.productionOnly });
+    if (before || url === undefined)
+      throw new CorrectionRefusal(before ?? 'no target; nothing erased');
+    if (entry.targetIssue) throw new CorrectionRefusal(entry.targetIssue);
+
+    if (!apply) {
+      return await db.transaction(async (tx) => {
+        await setLocalTimeouts(tx, '60s');
+        const txDb = tx as unknown as Database;
+        const migration = migrationIssue(await appliedMigrations(tx), checkoutMigrations());
+        const migrationNotes = migration ? [note(`migration check: ${migration}`)] : [];
+        const others = otherHouseholdsNote(await otherHouseholds(txDb));
+        const scope = await entry.resolve(txDb);
+        if (!scope) return [note(entry.notFound), others, ...migrationNotes];
+        const refused = await entry.refusal?.(txDb, scope);
+        if (refused) throw new CorrectionRefusal(refused);
+        // A checkout ahead of the database fails its count on a table the database does not have
+        // yet; with a mismatch on record, that failure is the migration note, not a bare SQLSTATE.
+        const report = await eraseHousehold(tx as unknown as Executor, asOwnerScope(scope), {
+          apply: false,
+        }).catch((err: unknown) => {
+          if (!migration) throw err;
+          // Redacted like every other failure: the SQLSTATE and constraint, nothing bound.
+          throw new CorrectionRefusal(
+            `migration check: ${migration}; ${redactedFailure(entry.name, err).message}`,
+          );
+        });
+        return [
+          ...erasureLines(report, 'would erase'),
+          ...preflightNotes(report),
+          ...(await entry.accounts(txDb, scope, report, { apply: false, url })),
+          summaryLine(
+            `${tablesWithRows(report)} table(s), ${report.total} row(s) would be erased. To apply, ` +
+              `re-run with ${EXPECT_ERASED_ROWS}=${report.total} and --apply.`,
+          ),
+          ...(entry.pointer ? [entry.pointer.dry] : []),
+          others,
+          ...migrationNotes,
+        ];
+      }, DRY_RUN_TRANSACTION);
+    }
+
+    const expected = parseExpectedRows(process.env[EXPECT_ERASED_ROWS]);
+    if (expected === null) {
+      throw new CorrectionRefusal(
+        `--apply needs ${EXPECT_ERASED_ROWS}, the total this sitting's dry run printed; nothing erased`,
+      );
+    }
+    return await db.transaction(async (tx) => {
+      // First, before the entry's own reads: a concurrent ACCESS EXCLUSIVE on `households` must
+      // not leave them waiting unbounded (README rule 7; the core sets the same values again).
+      await setLocalTimeouts(tx, '60s');
+      const txDb = tx as unknown as Database;
+      const [{ name } = { name: '' }] = rowsOf<{ name: string }>(
+        await tx.execute(sql`SELECT current_database() AS name`),
+      );
+      const during = erasureTargetIssue(url, name, {
+        apply: true,
+        productionOnly: entry.productionOnly,
+      });
+      if (during) throw new CorrectionRefusal(during);
+      const ledger = await appliedMigrations(tx);
+      const migration = migrationIssue(ledger, checkoutMigrations());
+      if (migration) throw new CorrectionRefusal(`${migration}; nothing erased`);
+      const scope = await entry.resolve(txDb);
+      if (!scope) {
+        throw new CorrectionRefusal(
+          `${entry.subject} is not here: already erased, or never here; nothing erased`,
+        );
+      }
+      const refused = await entry.refusal?.(txDb, scope);
+      if (refused) throw new CorrectionRefusal(refused);
+      const catalogBefore = await globalCatalogIds(txDb);
+      const report = await eraseHousehold(tx as unknown as Executor, asOwnerScope(scope), {
+        apply: true,
+      });
+      const lost = catalogLossIssue(catalogBefore, await globalCatalogIds(txDb));
+      if (lost) throw new CorrectionRefusal(lost);
+      // Read again once the deletes hold their locks: a migration that committed between the first
+      // read and the core's walk is the one the check exists for (db-safety, #911).
+      if (migrationIssue(await appliedMigrations(tx), ledger)) {
+        throw new CorrectionRefusal(
+          'a migration was applied during the erasure: rolled back, nothing erased; re-run the dry run',
+        );
+      }
+      if (report.total !== expected) {
+        throw new CorrectionRefusal(
+          `the erasure removed ${report.total} row(s) but ${EXPECT_ERASED_ROWS} is ${expected}: ` +
+            'rolled back, nothing erased; re-run the dry run',
+        );
+      }
+      return [
+        ...erasureLines(report, 'erased'),
+        ...(await entry.accounts(txDb, scope, report, { apply: true, url })),
+        ...restorePointLine(report),
+        ...(entry.appliedNote ? [entry.appliedNote] : []),
+        ...(entry.pointer ? [entry.pointer.apply] : []),
+        otherHouseholdsNote(await otherHouseholds(txDb)),
+        summaryLine(`✓ erased ${tablesWithRows(report)} table(s), ${report.total} row(s).`),
+      ];
+    });
+  } catch (err) {
+    throw erasureRefusal(err, entry);
+  }
+}
+
+/** `drizzle.__drizzle_migrations`, read on the erasure's own connection (R2b-2). */
+async function appliedMigrations(tx: Reads): Promise<MigrationState> {
+  const [row] = rowsOf<{ n: string | number; last: string | number | null }>(
+    await tx.execute(
+      sql`SELECT count(*) AS n, max(created_at) AS last FROM drizzle.__drizzle_migrations`,
+    ),
+  );
+  return { count: Number(row?.n ?? 0), last: Number(row?.last ?? 0) };
+}
+
+/** The journal bundled with this checkout: what `migrate.yml` would have applied from it. */
+function checkoutMigrations(): MigrationState {
+  const journal = JSON.parse(
+    readFileSync(new URL('../../migrations/meta/_journal.json', import.meta.url), 'utf8'),
+  ) as { entries: { when: number }[] };
+  return {
+    count: journal.entries.length,
+    last: journal.entries.reduce((max, e) => Math.max(max, e.when), 0),
+  };
+}
+
+/** The global catalog's ids (R2b-2): read before and after the core, inside its transaction. */
+async function globalCatalogIds(db: Database): Promise<CatalogIds> {
+  const ids = (rows: { id: number }[]) => rows.map((r) => Number(r.id));
+  const global = movementIsGlobal();
+  return {
+    movements: ids(
+      await db.select({ id: schema.movements.id }).from(schema.movements).where(global),
+    ),
+    movementEquipment: ids(
+      await db
+        .select({ id: schema.movementEquipment.id })
+        .from(schema.movementEquipment)
+        .innerJoin(schema.movements, eq(schema.movements.id, schema.movementEquipment.movementId))
+        .where(global),
+    ),
+    movementMuscles: ids(
+      await db
+        .select({ id: schema.movementMuscles.id })
+        .from(schema.movementMuscles)
+        .innerJoin(schema.movements, eq(schema.movements.id, schema.movementMuscles.movementId))
+        .where(global),
+    ),
+  };
+}
 
 /** Step 5's selector (CAT-3 R1). `db:verify` finds it by this. */
 export const DELETE_LEGACY_MOVEMENTS_NAME = 'delete-legacy-movements-2026-11-20';
@@ -1495,4 +1798,6 @@ export const CORRECTIONS: readonly Correction[] = [
   createHousehold,
   eraseSeededHousehold,
   deleteLegacyMovements,
+  eraseHouseholdEntry,
+  erasureAccountRecheck,
 ];

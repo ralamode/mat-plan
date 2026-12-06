@@ -1,6 +1,44 @@
+import { readFileSync } from 'node:fs';
+
+import { SEED_HOUSEHOLD_PUBLIC_ID, SEED_PROFILE_PUBLIC_ID } from '@mat-plan/shared';
+import { DrizzleQueryError } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
-import { parseExpectedRows, seededHouseholdErasureIssue } from './erasure-gates';
+import {
+  ErasureCountMismatch,
+  ErasureForeignRow,
+  ErasurePreflightRefused,
+  ErasureTargetNotFound,
+  type ErasureReport,
+} from '../../src/erasure/erase';
+import {
+  catalogLossIssue,
+  ERASURE_TARGET_ENV,
+  erasureRefusal,
+  erasureTargetIssue,
+  erasureTargetOf,
+  CONSENT_RUNBOOK_HEADING,
+  HOUSEHOLD_RUNBOOK_AFTER,
+  HOUSEHOLD_RUNBOOK_BEFORE,
+  HOUSEHOLD_RUNBOOK_CITES,
+  HOUSEHOLD_RUNBOOK_HEADING,
+  RECHECK_LAST_HOUSEHOLD_PREFIX,
+  recheckLastHousehold,
+  recheckLines,
+  recheckRefusal,
+  isPreviewTarget,
+  migrationIssue,
+  parseExpectedRows,
+  PERSONAL_HEADING,
+  personalLines,
+  seedTargetIssue,
+} from './erasure-gates';
+import { CorrectionRefusal } from './redact';
+import { lineText } from './summary';
+
+/** R0's gate: production only, in both modes. */
+const seededHouseholdErasureIssue = (url: string | undefined, observed: string | null) =>
+  erasureTargetIssue(url, observed, { apply: observed !== null, productionOnly: true });
 
 const PROD = 'postgres://u:secret@ep-prod-123.us-east-2.aws.neon.tech/mat_plan?sslmode=require';
 
@@ -53,6 +91,265 @@ describe('the one-shot erasure runs against production only (CAT-3 R0, D1)', () 
         );
       }
     }
+  });
+});
+
+const PREVIEW = 'postgres://u:secret@ep-prev-1.us-east-2.aws.neon.tech/mat_plan_preview';
+
+describe("erase-household's gate: R0's checks, and the preview for a dry run only (PRIV-3 2b, R2b-1)", () => {
+  it.each([
+    // apply, productionOnly, url, observed, result
+    [false, true, PREVIEW, null, /preview database: this erasure runs against production only/],
+    [true, true, PREVIEW, null, /preview database: this erasure runs against production only/],
+    [true, true, PROD, 'mat_plan_preview', /connected database is the preview: this erasure runs/],
+    [false, false, PREVIEW, null, null],
+    [true, false, PREVIEW, null, /preview database: --apply does not run against the preview/],
+    [true, false, PROD, 'mat_plan_preview', /connected database is the preview: --apply does not/],
+    [false, false, PROD, null, null],
+    [true, false, PROD, 'mat_plan', null],
+  ] as const)('apply %s, productionOnly %s', (apply, productionOnly, url, observed, result) => {
+    const issue = erasureTargetIssue(url, observed, { apply, productionOnly });
+    if (result === null) expect(issue).toBeNull();
+    else expect(issue).toMatch(result);
+  });
+
+  it.each([
+    ['unset', undefined, /not set/],
+    ['local', 'postgres://u:p@localhost:5432/mat_plan', /does not run against a local database/],
+    ['LOCALHOST', 'postgres://u:p@LOCALHOST/mat_plan', /local database/],
+    ['no database name', 'postgres://u:p@ep-x.invalid', /names no database/],
+    ['a host override', `${PROD}&host=localhost`, /host override/],
+    ['a socket host', 'postgres://u:p@%2Ftmp/mat_plan', /unix socket/],
+  ])("the dry run still refuses R0's other targets: %s", (_what, url, why) => {
+    expect(erasureTargetIssue(url, null, { apply: false, productionOnly: false })).toMatch(why);
+  });
+
+  it("a connection that is not the URL's database refuses either entry", () => {
+    for (const productionOnly of [true, false]) {
+      expect(erasureTargetIssue(PROD, 'postgres', { apply: true, productionOnly })).toMatch(
+        /not the one the URL names/,
+      );
+    }
+  });
+
+  it('knows a preview target, which prints its accounts as counts only', () => {
+    expect(isPreviewTarget(PREVIEW)).toBe(true);
+    expect(isPreviewTarget(PROD)).toBe(false);
+    expect(isPreviewTarget('postgres://u:p@ep-x.invalid')).toBe(false);
+  });
+});
+
+const HH = '0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+
+describe('the target: one household id from the environment (R2b-4)', () => {
+  const H = ERASURE_TARGET_ENV.household;
+  const A = ERASURE_TARGET_ENV.athlete;
+
+  it('takes a hyphenated UUID, lower-cased', () => {
+    expect(erasureTargetOf({ [H]: HH.toUpperCase() })).toEqual({ ok: true, publicId: HH });
+  });
+
+  it.each([
+    ['unset', {}, /is not set/],
+    ['empty', { [H]: '' }, /is not set/],
+    ['braced', { [H]: `{${HH}}` }, /is not a household id/],
+    ['unhyphenated', { [H]: HH.replaceAll('-', '') }, /is not a household id/],
+    ['padded', { [H]: ` ${HH} ` }, /is not a household id/],
+    ['an athlete target beside it', { [H]: HH, [A]: HH }, /one target per sitting/],
+  ])('refuses %s, and never echoes the value', (_what, env, why) => {
+    const out = erasureTargetOf(env as Record<string, string>);
+    expect(out.ok).toBe(false);
+    const refusal = out.ok ? '' : out.refusal;
+    expect(refusal).toMatch(why);
+    expect(refusal).not.toMatch(/[0-9a-f]{8}/i);
+  });
+});
+
+describe('the seed refusal reads stored ids (precondition 2, R2b-4)', () => {
+  const OTHER = '0198a1b2-0000-7000-8000-000000000999';
+  it('refuses a seed household, or a household holding a live seed profile', () => {
+    expect(seedTargetIssue({ household: SEED_HOUSEHOLD_PUBLIC_ID, liveProfiles: [] })).toMatch(
+      /seed household or a live seed profile/,
+    );
+    expect(seedTargetIssue({ household: OTHER, liveProfiles: [SEED_PROFILE_PUBLIC_ID] })).toMatch(
+      /nothing erased/,
+    );
+  });
+  it('passes any other household (a hidden seed profile is not in the list it is given)', () => {
+    expect(seedTargetIssue({ household: OTHER, liveProfiles: [HH] })).toBeNull();
+  });
+});
+
+describe('the migration check (R2b-2)', () => {
+  it('passes when the ledger and the journal agree', () => {
+    expect(migrationIssue({ count: 33, last: 5 }, { count: 33, last: 5 })).toBeNull();
+  });
+  it('names the remedy for each direction', () => {
+    expect(migrationIssue({ count: 34, last: 6 }, { count: 33, last: 5 })).toMatch(
+      /34 applied migration\(s\).*journal has 33.*database is ahead.*journal ends at 6/,
+    );
+    expect(migrationIssue({ count: 33, last: 4 }, { count: 33, last: 5 })).toMatch(
+      /has a migration the database has not applied: wait for migrate\.yml/,
+    );
+    expect(migrationIssue({ count: 32, last: 5 }, { count: 33, last: 5 })).toMatch(
+      /agree on the last migration but not on the count: stop/,
+    );
+  });
+});
+
+describe('the global catalog survives the erasure (R2b-2)', () => {
+  const base = { movements: [1, 2], movementEquipment: [10], movementMuscles: [20, 21] };
+  it('an added row is not a loss; a removed one refuses, naming the table only', () => {
+    expect(catalogLossIssue(base, { ...base, movements: [1, 2, 3] })).toBeNull();
+    expect(catalogLossIssue(base, { ...base, movementMuscles: [20, 22] })).toMatch(
+      /removed global catalog rows \(movementMuscles\); rolled back/,
+    );
+  });
+});
+
+const member = (clerkUserId: string, hidden: boolean, liveElsewhere: boolean) => ({
+  clerkUserId,
+  hidden,
+  liveElsewhere,
+});
+
+describe('the runbook pointers (R2b-8)', () => {
+  const runbooks = readFileSync(new URL('../../../../docs/runbooks.md', import.meta.url), 'utf8');
+  /** The text of the `## ` section whose heading starts with `heading`, up to the next `## `. */
+  const section = (heading: string) => {
+    const start = runbooks.search(new RegExp(`^## ${heading} `, 'm'));
+    expect(start, `"${heading}" is a heading in docs/runbooks.md`).toBeGreaterThanOrEqual(0);
+    const next = runbooks.slice(start + 3).search(/^## /m);
+    return runbooks.slice(start, next < 0 ? undefined : start + 3 + next);
+  };
+  const escaped = (label: string) => label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const cited = (text: string) =>
+    [...text.matchAll(/steps? ((?:\d+[a-z]?(?:, | and )?)+)/g)].flatMap((m) =>
+      m[1].split(/, | and /).filter(Boolean),
+    );
+
+  it('cites only step labels that exist under their heading', () => {
+    const household = section(HOUSEHOLD_RUNBOOK_HEADING);
+    expect(household).toMatch(/^### ⛔ Precondition 1 /m);
+    for (const label of HOUSEHOLD_RUNBOOK_CITES.household) {
+      expect(household, `step ${label}`).toMatch(new RegExp(`^\\*\\*${escaped(label)}\\. `, 'm'));
+    }
+    const consent = section(CONSENT_RUNBOOK_HEADING);
+    for (const label of HOUSEHOLD_RUNBOOK_CITES.consent) {
+      expect(consent, `consent step ${label}`).toMatch(
+        new RegExp(`^${escaped(label)}\\. \\*\\*`, 'm'),
+      );
+    }
+  });
+
+  it('names every cited label in the text it prints, and no other step', () => {
+    // Per section, in order: the consent half runs from its heading to "in place of", and every
+    // other step the two lines name is the household section's.
+    const halves = HOUSEHOLD_RUNBOOK_AFTER.split(`"${CONSENT_RUNBOOK_HEADING}"`);
+    expect(halves, 'the consent section is named once').toHaveLength(2);
+    const [afterHousehold, fromConsent] = halves;
+    const [consentHalf, rest] = fromConsent.split(' in place of ');
+    const unique = (labels: string[]) => [...new Set(labels)];
+    expect(
+      unique([...cited(HOUSEHOLD_RUNBOOK_BEFORE), ...cited(afterHousehold), ...cited(rest ?? '')]),
+    ).toEqual([...HOUSEHOLD_RUNBOOK_CITES.household]);
+    expect(unique(cited(consentHalf))).toEqual([...HOUSEHOLD_RUNBOOK_CITES.consent]);
+    expect(HOUSEHOLD_RUNBOOK_BEFORE).toContain(HOUSEHOLD_RUNBOOK_HEADING);
+    expect(HOUSEHOLD_RUNBOOK_AFTER).toContain(CONSENT_RUNBOOK_HEADING);
+    expect(HOUSEHOLD_RUNBOOK_AFTER).toMatch(/here: hidden is never deleted/);
+  });
+
+  it("points the re-check's last-household refusal at step 6 of the household section", () => {
+    const text = recheckLastHousehold(0, 3).message;
+    expect(text).toContain(`"${HOUSEHOLD_RUNBOOK_HEADING}"`);
+    expect(cited(text)).toEqual(['6']);
+    const household = section(HOUSEHOLD_RUNBOOK_HEADING);
+    expect(household).toMatch(/^\*\*6\. /m);
+    // The words step 6 quotes are the refusal's own, with the count read written as N.
+    const flat = (s: string) => s.replace(/\s+/g, ' ');
+    expect(text.startsWith(RECHECK_LAST_HOUSEHOLD_PREFIX)).toBe(true);
+    const quoted = text.slice(0, text.indexOf(' row;') + ' row'.length).replace(' 3 ', ' N ');
+    expect(flat(household)).toContain(`\`${quoted}\``);
+  });
+});
+
+describe('the account re-check (R2b-6)', () => {
+  it('answers by position, never by id', () => {
+    const lines = recheckLines(['user_a', 'user_b'], new Set(['user_b']));
+    expect(lines.map(lineText)).toEqual([
+      'account 1 of 2: a live membership: no',
+      'account 2 of 2: a live membership: yes',
+    ]);
+  });
+
+  it('says a refusal gave no answer, in place of "nothing erased"', () => {
+    const refusal = recheckRefusal('the target is the preview database: x; nothing erased');
+    expect(refusal).toBeInstanceOf(CorrectionRefusal);
+    expect(refusal.message).toBe(
+      'the target is the preview database: x; no answer, so delete no account on this run',
+    );
+  });
+});
+
+describe('the PERSONAL block (R2b-5)', () => {
+  const members: ErasureReport['members'] = [
+    member('user_a', false, false),
+    member('user_b', true, true),
+    member('user_c', true, false),
+    member('user_c', false, false),
+  ];
+
+  it('prints each account once, with both marks; an id hidden and live here is live', () => {
+    expect(personalLines(members, { preview: false }).map(lineText)).toEqual([
+      PERSONAL_HEADING,
+      '  user_a  here: live  elsewhere: no',
+      '  user_b  here: hidden  elsewhere: yes',
+      '  user_c  here: live  elsewhere: no',
+    ]);
+  });
+
+  it('against the preview, counts only: no user_ id', () => {
+    const lines = personalLines(members, { preview: true }).map(lineText);
+    expect(lines.join('\n')).not.toMatch(/user_/);
+    expect(lines).toEqual([
+      'sign-in accounts: 3 (here: live 2, hidden 1; elsewhere: yes 1); ids are printed against production only',
+    ]);
+  });
+
+  it('a household with no account says so, with no heading', () => {
+    expect(personalLines([], { preview: false }).map(lineText)).toEqual([
+      'sign-in accounts: 0 (here: live 0, hidden 0; elsewhere: yes 0)',
+    ]);
+  });
+});
+
+describe("erasureRefusal: the core's errors by their fixed fields, anything else redacted (R2b-3)", () => {
+  const entry = { name: 'erase-household', subject: 'the household' };
+  it.each([
+    [new ErasurePreflightRefused('d', 2), /pre-flight \(d\) found 2 row/],
+    [new ErasureCountMismatch('entries', 3, 4), /entries expected 3 row\(s\), got 4/],
+    [new ErasureForeignRow('profiles'), /profiles row was not the household's/],
+    [new ErasureTargetNotFound(), /the household is not here/],
+  ])('maps %s to a refusal', (err, why) => {
+    const out = erasureRefusal(err, entry);
+    expect(out).toBeInstanceOf(CorrectionRefusal);
+    expect(out.message).toMatch(why);
+  });
+
+  it('a database error with a UUID and a Clerk id in its params prints neither', () => {
+    const cause = Object.assign(new Error(`Key (public_id)=(${HH})`), {
+      code: '23503',
+      constraint: 'fk_profiles_household',
+    });
+    const err = new DrizzleQueryError(
+      'delete from households where public_id = $1',
+      [HH, 'user_x'],
+      cause,
+    );
+    const out = erasureRefusal(err, entry);
+    expect(out.message).toMatch(/^erase-household failed/);
+    expect(`${out.message}\n${out.stack}`).not.toMatch(/[0-9a-f]{8}-|user_/);
+    expect(out.cause).toBeUndefined();
   });
 });
 

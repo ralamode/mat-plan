@@ -1,0 +1,12 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index 3934ed4a..74add573 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1339,7 +1339,6 @@ async function runHouseholdErasure(
+ 
+     if (!apply) {
+       return await db.transaction(async (tx) => {
+-        await setLocalTimeouts(tx, '60s');
+         const txDb = tx as unknown as Database;
+         const migration = migrationIssue(await appliedMigrations(tx), checkoutMigrations());
+         const migrationNotes = migration ? [note(`migration check: ${migration}`)] : [];

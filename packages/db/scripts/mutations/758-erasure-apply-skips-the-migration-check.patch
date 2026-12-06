@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index 3934ed4a..9621abfe 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1394,7 +1394,7 @@ async function runHouseholdErasure(
+       if (during) throw new CorrectionRefusal(during);
+       const ledger = await appliedMigrations(tx);
+       const migration = migrationIssue(ledger, checkoutMigrations());
+-      if (migration) throw new CorrectionRefusal(`${migration}; nothing erased`);
++      if (migration && false) throw new CorrectionRefusal(`${migration}; nothing erased`);
+       const scope = await entry.resolve(txDb);
+       if (!scope) {
+         throw new CorrectionRefusal(

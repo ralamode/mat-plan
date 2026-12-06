@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index a12cfd4c..2ac6e89f 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1369,7 +1369,7 @@ const erasureAccountRecheck: Correction = {
+           otherHouseholdsNote(households),
+           ...recheckLines(ids, new Set(live.map((m) => m.clerkUserId))),
+         ];
+-      }, DRY_RUN_TRANSACTION);
++      });
+     } catch (err) {
+       // Redacted (the read binds the Clerk ids), and worded as a read: a failure gave no answer.
+       const failed = redactedFailure(ERASURE_ACCOUNT_RECHECK_NAME, err);

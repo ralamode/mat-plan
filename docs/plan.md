@@ -2690,11 +2690,10 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
 
 - **PRIV-3 — the household deletion as a guarded script, with a `db:verify` proof.** Wraps
   [runbooks.md](./runbooks.md)'s procedure so the dry run, the target-host print and the
-  one-transaction wrapper come from a runner rather than an operator's care. ⚠️ **Not a drop-in
-  correction:** `Correction.run` takes no target and the runner ignores positional args, so it needs a
-  `--household <public_id>` flag — **a runner change, which needs its own plan** — and **no household
-  id may be committed** (that plus the public `Applied` table would publish a register of who asked to
-  be erased). The deletion correction inverts corrections rules 2 and 5, declared in
+  one-transaction wrapper come from a runner rather than an operator's care. The target is read from
+  the environment (`ERASE_HOUSEHOLD_PUBLIC_ID`) through a hidden prompt, so the runner is unchanged
+  _(maintainer, 2026-11-17, Q1)_, and **no household id may be committed** (that plus the public
+  `Applied` table would publish a register of who asked to be erased). The deletion correction inverts corrections rules 2 and 5, declared in
   [that README](../packages/db/scripts/corrections/README.md). **The `db:verify` proof is the point,
   not the polish:** it is the only thing that catches a 19th per-household table escaping the
   runbook's hand-maintained delete order, and the panel found exactly that class of defect by
@@ -2705,9 +2704,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   `erase-household` and `erase-athlete` corrections over it, with the purge window `N` a deferred
   section (`N` = 30 days). **The purge window is after Beta 0** _(maintainer, 2026-11-19: "After
   Beta 0 (Recommended)")_, to be looked at again before any outside family's data is held: its gate,
-  `V1-9b` B1-3, was cut on 2026-11-15, so nothing had said which release it belongs to. ⚠️ **The target is read from the environment through a hidden prompt, not
-  the `--household` flag above** _(maintainer, 2026-11-17, Q1)_; PR 2b re-words the paragraph above
-  when it lands.
+  `V1-9b` B1-3, was cut on 2026-11-15, so nothing had said which release it belongs to. ✅ **2b-i built `erase-household`** (2026-12-04): the entry, its gate and
+  proofs. ✅ **2b-ii rewrote the runbook around it** (2026-12-04): `erasure-account-recheck` decides each sign-in account before step 6, an unknown outcome is reconciled at step 4b, and no step types a `DELETE`.
 
   📐 **This row also hosts the fresh start's household creation** (the
   [CAT-3 spec](./specs/cat-3-movement-library.md)'s chunk RC, given to `PRIV-3`'s owner): a guarded

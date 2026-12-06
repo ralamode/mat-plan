@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index a12cfd4c..3203755a 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1374,7 +1374,7 @@ const erasureAccountRecheck: Correction = {
+       // Redacted (the read binds the Clerk ids), and worded as a read: a failure gave no answer.
+       const failed = redactedFailure(ERASURE_ACCOUNT_RECHECK_NAME, err);
+       if (failed instanceof CorrectionRefusal) throw failed;
+-      throw recheckRefusal(failed.message.replace(` ${FAILED_AT}`, ''));
++      throw new Error(recheckRefusal(failed.message.replace(` ${FAILED_AT}`, '')).message, { cause: err });
+     }
+   },
+ };

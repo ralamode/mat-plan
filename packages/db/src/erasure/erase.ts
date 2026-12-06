@@ -40,11 +40,16 @@ import { countOf, householdPreflights, PREFLIGHT_CHECKS, type PreflightCheck } f
  *
  * **What it returns:** the per-table counts in graph order (rows that would be erased on a dry run,
  * rows erased under `apply`), their total, the pre-flight counts, and the household's Clerk user ids,
- * each marked `liveElsewhere` when that account holds a live membership in another household (that
- * account must NOT be deleted at Clerk: PR 2b's checklist). 🔴 The report holds Clerk ids; a caller
- * that prints it decides what is safe to print (R0 prints counts only).
+ * each marked `hidden` when its membership here is soft-deleted as of this run (someone removed from
+ * the household, not part of the family's request) and `liveElsewhere` when that account holds a live membership in
+ * another household. At Clerk: a `hidden` account is never deleted by the household erasure
+ * _(maintainer, 2026-12-04)_; a `liveElsewhere` one is kept; any other only after `PRIV-3` 2b-ii's
+ * `erasure-account-recheck` re-reads the memberships immediately before the deletion.
+ * 🔴 The report holds Clerk ids; a caller that prints it decides what is safe to print (R0 prints
+ * counts only; `erase-household` prints them under its `PERSONAL` heading, never against the
+ * preview).
  *
- * 🔴 **Errors: only the core's own are safe to print.** Its three typed errors carry fixed text, a
+ * 🔴 **Errors: only the core's own are safe to print.** Its four typed errors carry fixed text, a
  * check letter, a table name and counts. Anything else is a database error, a `DrizzleQueryError`
  * whose MESSAGE holds the bound parameters, the household's id among them. So every caller catches
  * and redacts (`scripts/corrections/redact.ts`) and prints only `cause.code` and `cause.constraint`.
@@ -123,10 +128,17 @@ export type ErasureReport = {
   readonly total: number;
   readonly preflights: Readonly<Record<PreflightCheck, number>>;
   /**
-   * 🔴 Personal identifiers (Clerk user ids): for PR 2b's privileged heading only. `liveElsewhere`
-   * is as of the transaction, not a lock; 2b re-reads it immediately before any Clerk deletion.
+   * 🔴 Personal identifiers (Clerk user ids): for `erase-household`'s `PERSONAL` heading only. One
+   * entry per membership row, so an id hidden here and live here appears twice. `liveElsewhere` is
+   * as of the transaction, not a lock; 2b-ii's `erasure-account-recheck` re-reads it immediately
+   * before any Clerk deletion.
    */
-  readonly members: readonly { readonly clerkUserId: string; readonly liveElsewhere: boolean }[];
+  readonly members: readonly {
+    readonly clerkUserId: string;
+    /** The membership here is soft-deleted as of this run (its `deleted_at`, which is not reported). */
+    readonly hidden: boolean;
+    readonly liveElsewhere: boolean;
+  }[];
   /**
    * Under `apply`: `now()`, which is the start of the ENCLOSING transaction (the caller's, inside
    * one), and the WAL position read at the core's first statement. Either is a valid restore point:
@@ -178,7 +190,7 @@ async function members(exec: Executor, scope: OwnerScope): Promise<ErasureReport
   const hm = schema.householdMembers;
   const theirs = householdIdsOf(hm, scope)(sql`${hm.id}`);
   const rows = await exec
-    .select({ clerkUserId: hm.clerkUserId })
+    .select({ clerkUserId: hm.clerkUserId, deletedAt: hm.deletedAt })
     .from(hm)
     .where(theirs)
     .orderBy(hm.id);
@@ -203,6 +215,7 @@ async function members(exec: Executor, scope: OwnerScope): Promise<ErasureReport
   );
   return rows.map((r) => ({
     clerkUserId: r.clerkUserId,
+    hidden: r.deletedAt !== null,
     liveElsewhere: elsewhere.has(r.clerkUserId),
   }));
 }

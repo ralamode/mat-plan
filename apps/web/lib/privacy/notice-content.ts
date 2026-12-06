@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-01. This is a beta."
+            "text": "Last updated: 2026-12-05. This is a beta."
           }
         ]
       }
@@ -830,20 +830,33 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ": the\napp works out whose data you get from who you are. Deleting their sign-in account at Clerk also\nworks. Ask for either. ⚠️ "
+              "text": ": the\napp works out whose data you get from who you are. Ask, and we remove them. ⚠️ "
             },
             {
               "k": "strong",
               "children": [
                 {
                   "k": "text",
-                  "text": "Removing someone hides their membership record rather than erasing it,\nso it keeps their account identifier until the whole household is deleted"
+                  "text": "Removing someone\nhides their membership record rather than erasing it, so it keeps their account identifier until\nthe whole household is deleted."
                 }
               ]
             },
             {
               "k": "text",
-              "text": " — deleting their Clerk\naccount is the lever that leaves nothing behind. And signing in still does not mean the app records\n"
+              "text": " Their sign-in account at Clerk is theirs: "
+            },
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "only they can ask for\nit to be deleted"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": ", not the household on their behalf. Deleting it removes the account at Clerk;\nthe hidden record keeps its identifier until that household is deleted. And signing in still does not mean the app records\n"
             },
             {
               "k": "strong",
@@ -889,7 +902,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ":\nevery name the app supplies is written by the project, and the only other names in your list are\nones your own household typed, which no other household sees (see \"Movement names\" below). "
+              "text": ":\nevery name the app supplies is written by the project, and the other names in your list were typed\nin your household, which no other household sees, except in the one case \"Movement names\" below\ndescribes, where a name can pass from one household's list to another's. "
             },
             {
               "k": "strong",
@@ -1623,6 +1636,20 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             "text": "Permanently, including its history"
           }
         ]
+      },
+      {
+        "term": [
+          {
+            "k": "text",
+            "text": "A sign-in account kept after your household is deleted (\"Deleting your data\")"
+          }
+        ],
+        "desc": [
+          {
+            "k": "text",
+            "text": "Held by Clerk until its holder asks for it to be deleted, or, for one that joined another household, until that household is deleted. Nothing else removes it."
+          }
+        ]
       }
     ]
   },
@@ -2160,8 +2187,35 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ", not hidden. Your\nsign-in accounts are deleted too."
+        "text": ", not hidden. Your\nsign-in accounts are deleted too, except in two cases. Such an account stays at Clerk as a sign-in\nonly (the details listed under \"Who else it passes through\") and holds none of your household's data:"
       }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "text",
+              "text": "an account that has joined another household by the time we delete it, because that household\nsigns in with it;"
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "text",
+              "text": "the account of someone removed from your household before it is deleted, because they are not part\nof your request. They can ask us to delete it, at the address under \"Asking for anything\"."
+            }
+          ]
+        }
+      ]
     ]
   },
   {
@@ -2375,7 +2429,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " Every name the app supplies is written by the project. The only other names in\nyour list are ones your own household typed: a name that is not already in the list is stored as\nyour household's own, no other household sees it, and it is deleted with your household. Please type only the name of an exercise there, "
+              "text": " Every name the app supplies is written by the project. The other names in your\nlist were typed in your household (with the one exception below): a name that is not already in\nthe list is stored as your household's own, and it is deleted with your household. No other\nhousehold sees it, with one exception: if, through a fault in the app, another household's records\nuse one of those names, that household may keep the name, so its records still read. We tell you\nbefore we start deleting your household; the name may stay even if you then cancel. Nothing else you wrote goes with it. Please type only the name of an exercise there, "
             },
             {
               "k": "strong",
@@ -2385,6 +2439,26 @@ export const NOTICE_BLOCKS: readonly Block[] = [
                   "text": "never a person's name or\nanything personal."
                 }
               ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "A sign-in account kept for one of the two reasons above"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " — a sign-in only, at Clerk, with none\nof your household's data. It stays until its holder asks for it to be deleted."
             }
           ]
         }
@@ -2438,6 +2512,80 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             {
               "k": "text",
               "text": ". A data correction\nfrom the same period also keeps a few record identifiers, and the times some weigh-ins were saved. That is being worked on, and it is a permanent\nlimitation of having built this in the open."
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "k": "h2",
+    "children": [
+      {
+        "k": "text",
+        "text": "What changed on 5 December 2026"
+      }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Deleting your household says which sign-in accounts are kept."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " Until now this notice said every\nsign-in account is deleted with the household. Two are kept: one that has joined another household,\nand one of someone removed from your household before it is deleted. See \"Deleting your data\"."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "A movement name another household's records already use may stay with that household."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " \"Movement\nnames\" said every name your household typed is deleted with it, and that no other household sees\nit. Such a name can stay: if, through a fault in the app, another household's records use it, that\nhousehold may keep it when yours is deleted. We tell you first."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Only the person removed from a household can ask for their sign-in account to be deleted."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " \"Honest\nlimitations during the beta\" used to say a household could ask for that too. It cannot: the account\nis that person's, not the household's."
             }
           ]
         }

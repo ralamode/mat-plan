@@ -1,6 +1,6 @@
 # Privacy notice — mat-plan
 
-**Last updated: 2026-12-01. This is a beta.**
+**Last updated: 2026-12-05. This is a beta.**
 
 mat-plan is a training log for young athletes. It records what a child did in a session — the
 movements, the sets and reps, the weight lifted, and their bodyweight when they weigh in. That is
@@ -141,16 +141,18 @@ still works.
    everyone in the household typed, with no way to withdraw it from one person — rotating it meant
    everyone had to learn a new one. **Signing in with your own Google account is now the only way in**,
    so access is per-person for the first time. **Removing someone from the household stops them**: the
-   app works out whose data you get from who you are. Deleting their sign-in account at Clerk also
-   works. Ask for either. ⚠️ **Removing someone hides their membership record rather than erasing it,
-   so it keeps their account identifier until the whole household is deleted** — deleting their Clerk
-   account is the lever that leaves nothing behind. And signing in still does not mean the app records
+   app works out whose data you get from who you are. Ask, and we remove them. ⚠️ **Removing someone
+   hides their membership record rather than erasing it, so it keeps their account identifier until
+   the whole household is deleted.** Their sign-in account at Clerk is theirs: **only they can ask for
+   it to be deleted**, not the household on their behalf. Deleting it removes the account at Clerk;
+   the hidden record keeps its identifier until that household is deleted. And signing in still does not mean the app records
    **who** did what. See the limitation below.
 2. **Separating one family's data from another's is done in the parts that read your log** (new in
    this version): who you are signed in as decides which household's data the app will show you, and
    that is checked on every read and every write. ✅ **The list of exercise names is separated too**:
-   every name the app supplies is written by the project, and the only other names in your list are
-   ones your own household typed, which no other household sees (see "Movement names" below). **The
+   every name the app supplies is written by the project, and the other names in your list were typed
+   in your household, which no other household sees, except in the one case "Movement names" below
+   describes, where a name can pass from one household's list to another's. **The
    beta still starts with a single invited family.**
 3. **Anyone signed in to your household can see any athlete's full history in the app** — including
    a child tapping a sibling's tile — **and only a household owner can download it.** Today every
@@ -211,20 +213,21 @@ Clerk's own usage reporting is switched off in this app's code rather than left 
 
 ## How long we keep it
 
-| What                                                         | How long                                                                                                                                                               |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Your training data                                           | While you are using the app. Deleted when you ask, and we will ask you once when the beta ends.                                                                        |
-| **Something you "delete" in the app**                        | ⚠️ **Hidden, not erased.** See below.                                                                                                                                  |
-| The timezone cookie                                          | One year. ⚠️ The access-code cookie listed here previously no longer exists; a browser still holding one is cleared on its next visit.                                 |
-| **Your sign-in session** (a cookie, and the record at Clerk) | Held by Clerk, not by this app. Its exact length is Clerk's setting and this notice does not yet state it — ask and you will be told. Signing out ends it immediately. |
-| **A waitlist entry** (your email address, no account)        | Held by Clerk. Its length is Clerk's setting and this notice does not yet state it — ask and you will be told. Ask to be removed at any time and you will be.          |
-| Your theme choice                                            | In your browser, until you clear it                                                                                                                                    |
-| The signed-in account identifier, used for rate limiting     | Minutes. ⚠️ No IP address is used for this any more.                                                                                                                   |
-| Server error reports                                         | 30 days                                                                                                                                                                |
-| Server request logs                                          | 24 hours                                                                                                                                                               |
-| Database backups                                             | Point-in-time recovery: 6 hours. See below for the separate 7-day restore point.                                                                                       |
-| An export you have downloaded                                | Yours — we cannot keep or delete it                                                                                                                                    |
-| The public source code                                       | Permanently, including its history                                                                                                                                     |
+| What                                                                          | How long                                                                                                                                                               |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Your training data                                                            | While you are using the app. Deleted when you ask, and we will ask you once when the beta ends.                                                                        |
+| **Something you "delete" in the app**                                         | ⚠️ **Hidden, not erased.** See below.                                                                                                                                  |
+| The timezone cookie                                                           | One year. ⚠️ The access-code cookie listed here previously no longer exists; a browser still holding one is cleared on its next visit.                                 |
+| **Your sign-in session** (a cookie, and the record at Clerk)                  | Held by Clerk, not by this app. Its exact length is Clerk's setting and this notice does not yet state it — ask and you will be told. Signing out ends it immediately. |
+| **A waitlist entry** (your email address, no account)                         | Held by Clerk. Its length is Clerk's setting and this notice does not yet state it — ask and you will be told. Ask to be removed at any time and you will be.          |
+| Your theme choice                                                             | In your browser, until you clear it                                                                                                                                    |
+| The signed-in account identifier, used for rate limiting                      | Minutes. ⚠️ No IP address is used for this any more.                                                                                                                   |
+| Server error reports                                                          | 30 days                                                                                                                                                                |
+| Server request logs                                                           | 24 hours                                                                                                                                                               |
+| Database backups                                                              | Point-in-time recovery: 6 hours. See below for the separate 7-day restore point.                                                                                       |
+| An export you have downloaded                                                 | Yours — we cannot keep or delete it                                                                                                                                    |
+| The public source code                                                        | Permanently, including its history                                                                                                                                     |
+| A sign-in account kept after your household is deleted ("Deleting your data") | Held by Clerk until its holder asks for it to be deleted, or, for one that joined another household, until that household is deleted. Nothing else removes it.         |
 
 ⚠️ **Right now, "delete" means "hidden".** The app has no Delete button yet. You can **clear a
 weigh-in or a wrestling practice** on today or yesterday (tap Change, empty the field, tap its Clear button): that
@@ -335,7 +338,13 @@ runbook, "Remove one program, workout or typed item on request".
 
 Ask, and your household is deleted: every profile, every logged session, every set, every weigh-in,
 every readiness note and your program — **permanently removed from the database**, not hidden. Your
-sign-in accounts are deleted too.
+sign-in accounts are deleted too, except in two cases. Such an account stays at Clerk as a sign-in
+only (the details listed under "Who else it passes through") and holds none of your household's data:
+
+- an account that has joined another household by the time we delete it, because that household
+  signs in with it;
+- the account of someone removed from your household before it is deleted, because they are not part
+  of your request. They can ask us to delete it, at the address under "Asking for anything".
 
 Because this cannot be undone, both of the steps below stay in place:
 
@@ -360,15 +369,33 @@ Because this cannot be undone, both of the steps below stay in place:
 - **Server logs** at Vercel, and **error reports** at Sentry, for their retention periods. Neither
   should contain your data, but logs record that requests happened, and Vercel's request logs keep the
   address of an athlete's page (it carries their internal identifier, not a name) for 24 hours.
-- **Movement names.** Every name the app supplies is written by the project. The only other names in
-  your list are ones your own household typed: a name that is not already in the list is stored as
-  your household's own, no other household sees it, and it is deleted with your household. Please type only the name of an exercise there, **never a person's name or
+- **Movement names.** Every name the app supplies is written by the project. The other names in your
+  list were typed in your household (with the one exception below): a name that is not already in
+  the list is stored as your household's own, and it is deleted with your household. No other
+  household sees it, with one exception: if, through a fault in the app, another household's records
+  use one of those names, that household may keep the name, so its records still read. We tell you
+  before we start deleting your household; the name may stay even if you then cancel. Nothing else you wrote goes with it. Please type only the name of an exercise there, **never a person's name or
   anything personal.**
+- **A sign-in account kept for one of the two reasons above** — a sign-in only, at Clerk, with none
+  of your household's data. It stays until its holder asks for it to be deleted.
 - **Any export you downloaded.** That copy is yours and outside our reach.
 - **The public source code.** The project is open source. Some early test data — including two
   children's first names — was committed to it before this review, and **removing a name from the current code does not remove it from the history**. A data correction
   from the same period also keeps a few record identifiers, and the times some weigh-ins were saved. That is being worked on, and it is a permanent
   limitation of having built this in the open.
+
+## What changed on 5 December 2026
+
+- **Deleting your household says which sign-in accounts are kept.** Until now this notice said every
+  sign-in account is deleted with the household. Two are kept: one that has joined another household,
+  and one of someone removed from your household before it is deleted. See "Deleting your data".
+- **A movement name another household's records already use may stay with that household.** "Movement
+  names" said every name your household typed is deleted with it, and that no other household sees
+  it. Such a name can stay: if, through a fault in the app, another household's records use it, that
+  household may keep it when yours is deleted. We tell you first.
+- **Only the person removed from a household can ask for their sign-in account to be deleted.** "Honest
+  limitations during the beta" used to say a household could ask for that too. It cannot: the account
+  is that person's, not the household's.
 
 ## What changed on 26 November 2026
 
