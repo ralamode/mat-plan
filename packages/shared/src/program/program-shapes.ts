@@ -15,6 +15,7 @@ import {
   hasSetRows,
   itemUnit,
   lowerCaseUuidSchema,
+  moveReasonSchema,
   TRACKING_TYPE_FIELDS,
   nullableNoteSchema,
   prescribedQuantitiesSchema,
@@ -359,6 +360,66 @@ export const programRefSchema = z.object({
 });
 
 /**
+ * A live workout of a live program, named as a day names it: both ids non-null, since a workout that
+ * is hidden or purged is not listed where this is used (C21). A day's `movedAway` and the
+ * movable-occurrences list both extend it (chunk 0 plan P28, P41).
+ */
+export const liveWorkoutRefSchema = z.object({
+  programPublicId: lowerCaseUuidSchema,
+  workoutPublicId: lowerCaseUuidSchema,
+  name: workoutNameSchema,
+});
+
+/**
+ * **One movable occurrence of a workout** (Beta 1 spec K14, § Workout occurrences; chunk 0 plan
+ * 0b-iii, P41): what Move day and the missed-workout sheet list. `firstDueDay` names it with the
+ * athlete and the workout, as `moveWorkoutSchema` does. `onDay` is where it sits: its first due day,
+ * or its active move's `toDay`, so moved or not is `onDay !== firstDueDay` and no flag says it.
+ * `programName` is there because the athlete may be on programs the screen does not name.
+ *
+ * - `reason` is the active move's, when the person gave one.
+ * - `started`: a set of it is logged, live or un-ticked, on `onDay` (RG38). Present and `true`, or
+ *   absent; the list reaches days whose rows are not on the read, so it needs saying here, where a
+ *   day's own workouts do not (P32).
+ * - `canMoveBack`: `dayMoveSchema`'s flag with its meaning (`./day-shapes`), on a moved occurrence:
+ *   the read a move home from the program page decides from.
+ */
+export const occurrenceSchema = liveWorkoutRefSchema.extend({
+  programName: programNameSchema,
+  firstDueDay: isoDaySchema,
+  onDay: isoDaySchema,
+  reason: moveReasonSchema.optional(),
+  started: z.literal(true).optional(),
+  canMoveBack: z.literal(true).optional(),
+});
+export type Occurrence = z.infer<typeof occurrenceSchema>;
+
+/**
+ * **One athlete's movable occurrences** (chunk 0 plan P42–P44), the same list on a day's read and on
+ * the program view.
+ *
+ * - **Which:** every occurrence of the athlete's, across every program they are on, that sits on a
+ *   day up to today + `MOVE_AHEAD_DAYS`, and either sits on or after today −
+ *   `MISSED_MOVE_WINDOW_DAYS` or was first due on or after it (`./schedule`). A past day's started
+ *   occurrence is left out; today's is listed, so a sheet can say why it stays. An archived
+ *   athlete's list is `[]`. Live workouts of live programs only (C21).
+ * - **A day with W regularly due and W moved in lists W once, the moved occurrence** (P28), so a
+ *   workout appears at most once per `onDay`; the refine below holds that. The same workout on two
+ *   days is two entries.
+ * - **Order:** `onDay`; then the athlete's program order; then, within a program, its regularly due
+ *   workouts in that weekday's slot order, its moved-in ones by `firstDueDay`, then the program's
+ *   `workouts` order.
+ * - **No `.max`** (P44): nothing caps how many programs an athlete is on, so a product of the caps
+ *   would refuse valid data.
+ */
+export const occurrencesSchema = z
+  .array(occurrenceSchema)
+  .refine(
+    (list) => distinct(list.map((o) => `${o.workoutPublicId} ${o.onDay}`)),
+    'a workout is listed at most once on a day',
+  );
+
+/**
  * The Programs list: each program, in the household's order, and the athletes on it. **An archived
  * athlete is not named** (C36): as every list of a household. A program with only an archived
  * athlete on it still has its entry, with no names.
@@ -405,6 +466,13 @@ export const programViewSchema = z
          * produces it** (chunk 0 plan P2): absent reads as "not known yet", never as no days.
          */
         days: z.object({ weekdays: athleteWeekdaysSchema, from: isoDaySchema }).optional(),
+        /**
+         * **Their movable occurrences, as of `today`** (chunk 0 plan P43): what Move day, opened
+         * from this athlete's row, lists and counts its destination days from. Every program
+         * they are on, not only this one. **Absent means not computed** (before chunk 2w), `[]`
+         * means none.
+         */
+        occurrences: occurrencesSchema.optional(),
       }),
     ),
     /**

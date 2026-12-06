@@ -9,6 +9,9 @@ import {
   copyDraftSchema,
   createProgramSchema,
   dayExtraSchema,
+  liveWorkoutRefSchema,
+  occurrenceSchema,
+  occurrencesSchema,
   dayPlanSchema,
   lowerCaseUuidSchema,
   MOVE_REASON,
@@ -168,6 +171,16 @@ const AN_EXTRA = {
   entryPublicId: AN_ENTRY,
   sets: null,
   amount: null,
+} as const;
+const AN_OCCURRENCE = {
+  programPublicId: A_PROGRAM,
+  workoutPublicId: A_WORKOUT,
+  name: 'Heavy A',
+  programName: 'Spring',
+  firstDueDay: A_DAY,
+  onDay: A_LATER_DAY,
+  reason: MOVE_REASON.travel,
+  canMoveBack: true,
 } as const;
 const AN_UNTICK = { profilePublicId: A_PROFILE, day: A_DAY, entryPublicId: AN_ENTRY };
 
@@ -437,6 +450,19 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
   { name: 'weekdayListSchema', schema: weekdayListSchema, class: 'piece', example: [] },
   { name: 'athleteWeekdaysSchema', schema: athleteWeekdaysSchema, class: 'piece', example: [0] },
   { name: 'dayExtraSchema', schema: dayExtraSchema, class: 'piece', example: AN_EXTRA },
+  {
+    name: 'liveWorkoutRefSchema',
+    schema: liveWorkoutRefSchema,
+    class: 'piece',
+    example: { programPublicId: A_PROGRAM, workoutPublicId: A_WORKOUT, name: 'Heavy A' },
+  },
+  { name: 'occurrenceSchema', schema: occurrenceSchema, class: 'piece', example: AN_OCCURRENCE },
+  {
+    name: 'occurrencesSchema',
+    schema: occurrencesSchema,
+    class: 'piece',
+    example: [AN_OCCURRENCE],
+  },
   {
     name: 'rowRefusalSchema',
     schema: rowRefusalSchema,

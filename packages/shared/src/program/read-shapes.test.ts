@@ -225,20 +225,38 @@ describe('a read or a result carries no movedBy and no clientId (K12, L5)', () =
     expect(schemaPropertyNames(result).has('hiddenAt')).toBe(true);
   });
 
-  it('reaches a move on a day in both places, the one inside a list included (PR 5)', () => {
-    // `canMoveBack` is on a moved-in workout (inside `workouts`) and on a moved-away one (inside
-    // `movedAway`, an optional list): a walker that stopped at an optional or an array misses one.
+  it('reaches a move on a day in all three places, the ones inside a list included (PR 5, 0b-iii)', () => {
+    // `canMoveBack` is on a moved-in workout (inside `workouts`), on a moved-away one (inside
+    // `movedAway`, an optional list) and on a movable occurrence (inside `occurrences`, another):
+    // a walker that stopped at an optional or an array misses one.
     const day = jsonOf(contract.dayPlanSchema);
     const holders = schemaNodesWhere(
       day,
       (node) => typeof node.properties === 'object' && 'canMoveBack' in (node.properties as object),
     );
-    expect(holders).toHaveLength(2);
-    // …and the property walker the movedBy and clientId proof uses reaches both as well.
-    expect(schemaPropertiesNamed(day, 'canMoveBack')).toHaveLength(2);
-    expect(holders.some((path) => path.includes('movedAway'))).toBe(true);
-    expect(holders.some((path) => path.includes('workouts'))).toBe(true);
+    expect(holders).toHaveLength(3);
+    // …and the property walker the movedBy and clientId proof uses reaches all three as well.
+    expect(schemaPropertiesNamed(day, 'canMoveBack')).toHaveLength(3);
+    for (const key of ['movedAway', 'workouts', 'occurrences']) {
+      expect(
+        holders.some((path) => path.includes(key)),
+        key,
+      ).toBe(true);
+    }
     expect(namesOf(contract.dayPlanSchema).has('movedBy')).toBe(false);
+  });
+
+  it('reaches the movable occurrences on the program view, inside its athletes (0b-iii)', () => {
+    const view = jsonOf(contract.programViewSchema);
+    const holders = schemaNodesWhere(
+      view,
+      (node) => typeof node.properties === 'object' && 'onDay' in (node.properties as object),
+    );
+    expect(holders).toHaveLength(1);
+    expect(holders[0]).toContain('athletes');
+    expect(holders[0]).toContain('occurrences');
+    expect(namesOf(contract.programViewSchema).has('started')).toBe(true);
+    expect(namesOf(contract.programViewSchema).has('movedBy')).toBe(false);
   });
 
   it('catches a clientId on a nullable object inside an array (control)', () => {

@@ -118,6 +118,15 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
     'lane L: the toast offers a move home’s Move back only from the re-read’s canMoveBack, a plain one from the receipt’s fromDay; a move retried after a lost response and a week edit shows no Move back; a re-read whose active move is a later one (D → T1 replayed after T1 → T2), or another occurrence’s with the same two days, shows no move home either; a receipt whose fromDay equals its toDay offers no Move back at all (P28, R21, RG45)',
   );
   it.todo(
+    '2w: the resolver fills `occurrences` on the day reads P43 names (yesterday, today, the days to MOVE_AHEAD_DAYS; absent on the others) and on the program view, by P42’s range and order, from `dueness.ts`, held to it by the case table (0b-iii)',
+  );
+  it.todo(
+    'PR 8: the fakes return `occurrences` on a re-read after a move, the moved occurrence listed once on its new day (0b-iii)',
+  );
+  it.todo(
+    'chunk 4a (lane P): the missed-workout sheet reads `occurrences` with onDay before today, most recent first; Move day reads its program’s entries and counts destination rows from all of them; the sheet says why a past workout with an un-ticked set is not listed (it counts as started, RG38)',
+  );
+  it.todo(
     'second transport: the tolerant read decides every enum on a day’s read together (the move reason with the rest), not one at a time (R6)',
   );
 });
