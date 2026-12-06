@@ -237,23 +237,45 @@ else
   bad "a usage error in CI is not windowed (exit $code): $OUT"
 fi
 
-# 11. A crash (here a throw from a timer the checker does not own) exits 3, and nothing printed after
-#     it, the crash text or a report, lands outside a stop-commands window.
-for delay in 0 300; do
-  OUT="$(GITHUB_ACTIONS=true node --import "data:text/javascript,setTimeout(()=>{throw new Error('late-$delay')},$delay)" \
-    check-mermaid.mjs --file "$TMP/traps.md" 2>/dev/null)"
-  code=$?
-  outside="$(printf '%s\n' "$OUT" | awk '
+# 11. A crash exits 3, and nothing printed after it, the crash text or a report, lands outside a
+#     stop-commands window. (a) mid-run: a copy of the script throws from a timer while main() waits
+#     just before printing its report, so the report must be skipped; deterministic on any Node.
+#     (b) after the run: a throw from a preloaded timer, which fires once main() has finished.
+outside_of() {
+  printf '%s\n' "$1" | awk '
     /^::stop-commands::/ { tok = substr($0, 18); inwin = 1; next }
     inwin && $0 == "::" tok "::" { inwin = 0; next }
-    !inwin { print }')"
-  if [ "$code" = 3 ] && printf '%s\n' "$OUT" | grep -qF "late-$delay" &&
-    ! printf '%s\n' "$outside" | grep -qE 'late-|FAIL|crashed'; then
-    ok "a crash after ${delay}ms exits 3 with everything after it windowed"
+    !inwin { print }'
+}
+crash_case() { # <name> <marker> <also forbidden outside the window, ERE> <command…>
+  name="$1" marker="$2" forbid="$3"
+  shift 3
+  OUT="$(GITHUB_ACTIONS=true "$@" 2>/dev/null)"
+  code=$?
+  outside="$(outside_of "$OUT")"
+  if [ "$code" = 3 ] && printf '%s\n' "$OUT" | grep -qF "$marker" &&
+    ! printf '%s\n' "$outside" | grep -qE "$marker|crashed|$forbid"; then
+    ok "$name: exits 3 with everything after the crash windowed"
   else
-    bad "a crash after ${delay}ms: exit $code, outside the window: $(printf '%s' "$outside" | head -c 300)"
+    bad "$name: exit $code, outside the window: $(printf '%s' "$outside" | head -c 300)"
   fi
-done
+}
+mkdir -p "$TMP/crashcopy"
+ln -s "$PWD/node_modules" "$TMP/crashcopy/node_modules"
+anchor='for (const r of report) console.log(clean(r));'
+if grep -qF "$anchor" check-mermaid.mjs; then
+  awk -v a="$anchor" 'index($0, a) > 0 {
+      print "  setTimeout(() => { throw new Error(\"late-mid\"); }, 5);"
+      print "  await new Promise((r) => setTimeout(r, 50));"
+    } { print }' check-mermaid.mjs > "$TMP/crashcopy/check-mermaid.mjs"
+  crash_case 'a crash mid-run' late-mid 'FAIL|::error::|mermaid block' node "$TMP/crashcopy/check-mermaid.mjs" --file "$TMP/traps.md"
+else
+  bad 'a crash mid-run: the report loop this case hooks into was not found'
+fi
+# The summary and annotation printed before this crash; only the crash text must be windowed.
+crash_case 'a crash after the run' late-after '^ +at ' node \
+  --import "data:text/javascript,setTimeout(()=>{throw new Error('late-after')},300)" \
+  check-mermaid.mjs --file "$TMP/traps.md"
 
 echo "check-mermaid self-test: $pass passed, $fail failed"
 [ "$fail" = 0 ]

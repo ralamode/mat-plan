@@ -182,8 +182,10 @@ let crashed = false;
 // whatever still prints, the crash text or a report main() goes on to print, stays inside it. In CI
 // the crash text goes to stdout, the same stream as the window's markers, so their order holds.
 function crash(e) {
-  crashed = true;
   process.exitCode = 3;
+  // Once only: a second error (an EPIPE from writing the first to a closed pipe) would loop.
+  if (crashed) return;
+  crashed = true;
   if (!windowOpen) openWindow();
   const say = inActions ? console.log : console.error;
   say(`check-mermaid crashed: ${clean(e?.stack ?? e)}`);
