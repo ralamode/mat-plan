@@ -623,6 +623,13 @@ The offer is withdrawn, which also retires two P2s (a neutral slug colliding in 
 Q12's ledger fields). Accepted: the notice says the other household already sees the name in its
 log, not only after the deletion; the changelog's "name only" and the inventory's header now match.
 
+**Fix check, 2026-12-05** (Fable, `32512094..f4f2a096`, `P0 0 · P1 1 · P2 3`), all accepted: the
+other household does not see the name before the repoint (the day resolver drops a row on another
+household's movement, `day-plan.ts` E2), so the notice says its records hold it and the copy is
+given before the deletion; a prescription has no name column, so the runbook says entries; the
+repoint runs only after the household re-confirms, and the copy stays if it cancels later; the
+inventory's §8 ledger list names the "(d) repoint" field.
+
 _Roadmap alignment (2026-12-03): advances `PRIV-3` 2b, which Beta 1 chunk 1's migration (c) waits on;
 consumes R0's gates (`CAT-3`) and O-3's runbook (`BETA1-G1`); leaves `OPS-3` (no plan) as the
 precondition Q7 already makes it; `INVITE-1`'s join admissions are a reason R2b-6's re-check exists;

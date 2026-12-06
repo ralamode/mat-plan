@@ -861,10 +861,12 @@ row in **another** household keeps its `clerk_user_id` after their account is de
 **One typed name can outlive the household too** _(maintainer, 2026-12-05)_: when, through a fault in
 the app, another household's log already uses one of its movements, the runbook's (d) repoint gives
 that household its own copy (name and slug, no other text), listed in its movements and kept as its
-own. That household's log rows already keep the name they were logged with
-(`entries.movement_name`), so it saw the name before the erasure; nothing in the procedure removes it
-from that log. The household is told before the repoint, at the re-confirm and at the close-out, and
-the ledger records whether a repoint ran, never the name.
+own. That household's entries already store the name they were logged with
+(`entries.movement_name`), though its app hides those rows until the repoint, which then shows the
+name in its movement list and day page; nothing in the procedure removes it. The repoint runs only
+after the household confirms it still wants to be deleted, and the copy stays if it cancels later.
+The household is told before the repoint, at the re-confirm and at the close-out, and the ledger
+records whether a repoint ran, never the name.
 
 **The fresh start's step 5** (`delete-legacy-movements-2026-11-20`, `CAT-3` R1, built 2026-11-20, run
 in production at the fresh start, 2026-11-26) hard-deletes the **old global movements**, never a household's own typed movements, which
@@ -1227,8 +1229,8 @@ the whole retention statement.
 ⚠️ **The deletion ledger is a store of personal data that the deletion procedure creates**
 ([runbooks.md](../runbooks.md) → the ledger). It holds a household `public_id`, Clerk user ids with their two marks (`here: live|hidden`,
 `elsewhere: yes|no`), each account's re-check answers and whether it was deleted or kept (and why),
-the apply's restore point (a time and a WAL position), the target host, the households notes, the
-full copy's delivery date, the outcome (`committed`, or `unknown` and its
+the apply's restore point (a time and a WAL position), the target host, the households notes,
+whether the (d) repoint ran (never a name), the full copy's delivery date, the outcome (`committed`, or `unknown` and its
 reconciliation) and the channel that verified the request — data about an identifiable family, and a permanent record that
 they asked to be deleted, unless it is cleared. **An athlete entry** (FAM-1 step 5, "Erase one
 athlete") holds the profile `public_id`, the verifying channel and the dates, and no Clerk ids unless
