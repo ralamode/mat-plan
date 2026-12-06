@@ -30,16 +30,19 @@ const eslintConfig = defineConfig([
        * say "this argument exists because the signature needs it"; the linter answering "unused"
        * leaves the author with a bad choice between a wrong name and a suppression comment.
        *
-       * ⚠️ **This silences nothing today.** `#377` fixed all eight by other means, so `pnpm lint`
-       * was already clean when this landed. It is forward-looking on purpose, which is also why it
-       * is its own PR rather than part of that one.
+       * ⚠️ **When it landed it silenced nothing:** `#377` fixed all eight by other means, so
+       * `pnpm lint` was already clean. It was forward-looking on purpose, which is also why it was
+       * its own PR rather than part of that one. It has since kept later underscore-prefixed mock
+       * parameters quiet (`test/action-matrix*.test.ts` among them): without the pattern, `pnpm lint`
+       * reports 14 more warnings (2026-12-06).
        *
        * 🔴 **Scoped to ARGUMENTS, deliberately.** `varsIgnorePattern` and
        * `caughtErrorsIgnorePattern` are NOT set: an unused local or an unused `catch` binding is
        * dead code with no signature forcing it to exist, and renaming one to `_x` to quiet the
-       * linter is the shape this rule should keep catching. The preset passes severity only, so
-       * every other default — `args: 'after-used'`, `caughtErrors: 'all'`,
-       * `ignoreRestSiblings: true` — still applies.
+       * linter is the shape this rule should keep catching. This options object sets only
+       * `argsIgnorePattern`, so every other option keeps typescript-eslint's default:
+       * `args: 'after-used'`, `caughtErrors: 'all'`, `ignoreRestSiblings: false` (so in
+       * `const { a, ...rest } = o`, an unused `a` still warns; probed on 8.72.2, 2026-12-06).
        *
        * **Probed, three shapes, because a loosened rule that loosened more than intended would look
        * exactly like success:** `(used, _unused)` → silent; `(used, unused)` → still warns
