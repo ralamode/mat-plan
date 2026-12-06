@@ -1,6 +1,6 @@
 # Beta 1 gate 1, chunk 0 — the plan for the real-runner spike (PR 6), refreshed before its code
 
-[Plan → § Refresh · PR 6](../plans/beta1-g1-chunk-0-contract.md#refresh--pr-6-0c-i--2026-12-01-before-its-code).
+[Plan → § Refresh · PR 6](../plans/beta1-g1-chunk-0-refresh-pr-6.md).
 Docs only; nothing in the app changes.
 
 - **2026-12-01** — **BETA1-G1 chunk 0, PR 6: the file table, the exit tests and their controls are

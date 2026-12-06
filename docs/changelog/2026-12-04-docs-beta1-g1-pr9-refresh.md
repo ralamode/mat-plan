@@ -1,6 +1,6 @@
 # Beta 1 gate 1, chunk 0 — the plan for the G1a copy (PR 9), refreshed before its code
 
-[Plan → § Refresh · PR 9](../plans/beta1-g1-chunk-0-contract.md#refresh--pr-9-0d-iii--2026-12-04-before-its-code).
+[Plan → § Refresh · PR 9](../plans/beta1-g1-chunk-0-refresh-pr-9.md).
 Docs only; nothing in the app changes.
 
 - **2026-12-04** — **BETA1-G1 chunk 0, PR 9: which words land before the screens, and how the copy
