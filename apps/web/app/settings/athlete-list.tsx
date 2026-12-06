@@ -1,6 +1,6 @@
 'use client';
 
-import { PROFILE_KIND_LABELS } from '@mat-plan/shared';
+import { PROFILE_KIND_LABELS } from '@mat-plan/shared/values';
 import Link from 'next/link';
 import { useActionState, useEffect, useState } from 'react';
 

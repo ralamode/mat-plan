@@ -17,7 +17,8 @@ import {
 } from './import-graph';
 
 /**
- * 🔴 **The client code of the six lightest routes never loads zod** (docs/plans/td-bundle-zod-free-client.md).
+ * 🔴 **The client code of the seven lightest routes never loads zod**
+ * (docs/plans/td-bundle-zod-free-client.md).
  *
  * Every route's layout renders `theme-provider.tsx`, a client component that imports
  * `lib/constants.ts`. When `constants.ts` took five values from the `@mat-plan/shared` barrel, every
@@ -25,11 +26,16 @@ import {
  * values live in make top-level `z.enum` / `z.object` calls a bundler cannot drop. The values now
  * come from `@mat-plan/shared/values`, whose modules import no zod. This guard keeps it that way.
  *
- * - **Roots:** the server files of `/`, `/privacy`, `/_not-found`, `/design/tokens`, `/p` and
- *   `/sign-in` (each Next special file in each route's directory chain: `layout`, `page`, `loading`,
- *   `error`, `not-found`, …), plus the shell (`components/layout/app-shell.tsx`). The list is checked
- *   against the disk, so a new `loading.tsx` on one of these routes fails until it is listed. The
- *   routes past the picker load zod on purpose, for their forms, so they are not roots.
+ * - **Roots:** the server files of `/`, `/privacy`, `/_not-found`, `/design/tokens`, `/p`,
+ *   `/settings` and `/sign-in` (each Next special file in each route's directory chain: `layout`,
+ *   `page`, `loading`, `error`, `not-found`, …), plus the shell
+ *   (`components/layout/app-shell.tsx`). The list is checked against the disk, so a new
+ *   `loading.tsx` on one of these routes fails until it is listed. The routes past the picker load
+ *   zod on purpose, for their forms, so they are not roots. `/settings` is the exception: its forms
+ *   post to Server Actions and parse nothing in the browser. It stopped loading zod when
+ *   `packages/shared` declared `sideEffects: false` (2026-12-01), and joined the roots on
+ *   2026-12-04, so that a barrel import of a value from a zod module is named here rather than
+ *   found as a bundle-gate row.
  * - **The walk** (`runtimeClosure`, `./import-graph`): every runtime edge (`static`, `re-export`,
  *   `star`, `require`). From the first `'use client'` module on, everything reached is client code,
  *   `packages/shared` included. It stops at a `'use server'` module, which a client imports as
@@ -54,13 +60,23 @@ const ROOTS = [
   'app/p/layout.tsx',
   'app/p/page.tsx',
   'app/p/loading.tsx',
+  'app/settings/layout.tsx',
+  'app/settings/page.tsx',
   'app/sign-in/layout.tsx',
   'app/sign-in/[[...rest]]/page.tsx',
   'components/layout/app-shell.tsx',
 ].map((f) => `${WEB}${f}`);
 
-/** The six routes. `/_not-found` is Next's own: it renders from `app/` (its `layout`, `not-found`). */
-const ROUTES = ['/', '/privacy', '/_not-found', '/design/tokens', '/p', '/sign-in/[[...rest]]'];
+/** The seven routes. `/_not-found` is Next's own: it renders from `app/` (its `layout`, `not-found`). */
+const ROUTES = [
+  '/',
+  '/privacy',
+  '/_not-found',
+  '/design/tokens',
+  '/p',
+  '/settings',
+  '/sign-in/[[...rest]]',
+];
 /** The files Next renders for a route from each directory in its chain. */
 const SPECIAL_FILE =
   /^(?:layout|template|page|loading|error|not-found|global-error|default)\.(?:ts|tsx|js|jsx)$/;
@@ -160,7 +176,7 @@ let walked: ReturnType<typeof clientGraph> | undefined;
 const real = () => (walked ??= clientGraph(ROOTS));
 const files = (rs: readonly Reached<Side>[]) => rs.map((r) => r.file);
 
-describe('the six light routes load no zod in the client (td bundle zod-free client)', () => {
+describe('the seven light routes load no zod in the client (td bundle zod-free client)', () => {
   it('no client edge reaches zod, and no dynamic import', () => {
     expect(real().violations, ZOD_HINT).toEqual([]);
   });
@@ -169,10 +185,10 @@ describe('the six light routes load no zod in the client (td bundle zod-free cli
     expect(real().blind).toEqual([]);
   });
 
-  it('ROOTS is every special file of the six routes on disk, plus the shell', () => {
+  it('ROOTS is every special file of the seven routes on disk, plus the shell', () => {
     expect(
       [...ROOTS].sort(),
-      'a route file was added or removed under one of the six routes: list it in ROOTS (or drop it), so the guard walks what Next renders',
+      'a route file was added or removed under one of the seven routes: list it in ROOTS (or drop it), so the guard walks what Next renders',
     ).toEqual(rootsOnDisk());
   });
 

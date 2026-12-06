@@ -9,7 +9,10 @@ changes. Put on now needs its weekdays, which the program page's dialog sends.
   (`rest`, `competition`, `travel`, `family`, `other`). Its answer is the day the workout left and
   the day it is on. The order a move is refused in is written once, in `PROGRAM_REFUSALS`'
   docblock, including two answers that were missing: a first due day past the look-ahead is
-  `invalid`, and one with no such workout due is `not_found`.
+  `invalid`, and one with no such workout due is `not_found`. The look-ahead is checked after a
+  retry is recognised, so a retry from a device whose day is one behind still gets its answer.
+  Move back after a move home is offered only when the re-read shows that same move, and never
+  after a move to the day the workout was already on.
 - **Changing an athlete's days.** `changeDays` takes the athlete, the program and the whole new set
   of weekdays (one to seven); its answer is the weekdays added and dropped and the day the change
   applies from.
