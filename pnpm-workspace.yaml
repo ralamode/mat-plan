@@ -8,8 +8,15 @@ packages:
 # files it never touched (docs/lessons.md → pnpm / build). Both package.json files say `catalog:`, so
 # there is one range to bump. ⚠️ Not enforced: pnpm's default `catalogMode` is manual, so a
 # `pnpm add pg@x --filter <one workspace>` writes a literal range there; keep both on `catalog:`.
+#
+# PGlite is held to the 0.5 line (`~0.5.17`): 0.5.17 bundles PostgreSQL 18.7, which is what the
+# preview database measured (docs/plans/scale-3-statement-timeout.md). 0.6.0 bundles PostgreSQL 19,
+# so `db:verify` and the mutation proof would test a Postgres major nothing deployed runs. A 0.x
+# minor is a Postgres major here, which is why `.github/dependabot.yml` ignores PGlite >=0.6.0 and
+# gives its patches their own PR. Move to 0.6 (this range and that `ignore` together) once
+# production runs PostgreSQL 19 (maintainer, 2026-12-04).
 catalog:
-  '@electric-sql/pglite': ^0.6.0
+  '@electric-sql/pglite': ~0.5.17
   '@types/pg': ^8.23.1
   pg: ^8.23.1
 
@@ -24,12 +31,6 @@ allowBuilds:
   '@embedded-postgres/darwin-x64': true
   '@embedded-postgres/linux-arm64': true
   '@embedded-postgres/linux-x64': true
-  # @sentry/cli: DELIBERATELY false. Its postinstall downloads a ~20MB binary used ONLY to upload
-  # source maps at build time. We disable source-map upload entirely (see next.config.ts), so the
-  # binary is dead weight in every install — including CI, which is the exact complaint already logged
-  # against @embedded-postgres in docs/tech-debt.md. Trade-off: Sentry stack frames are minified.
-  # Acceptable for a 3-user app; flip this AND `sourcemaps.disable` together if traces prove unreadable.
-  '@sentry/cli': false
   esbuild: true
   sharp: true
   unrs-resolver: true
@@ -50,13 +51,13 @@ overrides:
   # @sentry/nextjs 11.8.0 adds @sentry/cloudflare, which depends on vite. We never import the
   # Cloudflare path, but `pnpm audit --prod` cannot see that and should not be asked to.
   #
-  # BARE, not scoped, and unlike the zod entry below that is the right call: vite resolves to ONE
+  # BARE, not scoped, and that is the right call here: vite resolves to ONE
   # version across this tree (the prod path and the vitest dev chain alike), so there is no second
   # major to drag — and the dev chain gets patched too.
   #
   # ⚠️ `>=8.1.6` is a FLOOR, not a pin: pnpm takes the newest satisfying release, which is how this
-  # resolved to 8.3.5 rather than the 8.1.6 the advisory names. That is the same shape as the two
-  # entries above it, and `pnpm verify` is what certifies the jump (1340 tests green on it). Drop the
+  # resolved to 8.3.5 rather than the 8.1.6 the advisory names. That is the same shape as the entry
+  # above it, and `pnpm verify` is what certifies the jump (1340 tests green on it). Drop the
   # entry once @sentry/cloudflare's own range excludes <8.1.6.
   vite: '>=8.1.6'
   # GHSA-2w6q-fjjm-54f4 + GHSA-9jm3-4fm8-q4qc (moderate) — isInSubnet() and a parse diagnostic.
@@ -65,30 +66,13 @@ overrides:
   # Still needed after the SDK reached 1.32.1: express-rate-limit@8.7.0 still declares `^10.2.0`,
   # and shadcn > socks@2.8.10 declares `^10.1.1`. Drop it once neither range admits <10.7.1.
   ip-address: '>=10.7.1'
-  # GHSA-mrhx-c7xc-m3w5 / CVE-2023-54404 (HIGH, CVSS 8.2) — memory-exhaustion DoS: `$ZodArray`
-  # accumulates an issue object per failing element with no cap, so an oversized untrusted array
-  # against an unbounded array schema can OOM the process. Patched in 4.6.6.
-  #
-  # ⚠️ SCOPED, not a bare `zod:` entry, and that matters: a blanket override would drag the shadcn
-  # CLI's chain (@modelcontextprotocol/sdk, zod-to-json-schema, both built against zod 3) across a
-  # MAJOR version. Only the Vercel path is vulnerable.
-  #
-  # Reached the production tree through @vercel/functions > @vercel/oidc > @vercel/cli-config, which
-  # pins `zod: 4.1.11` EXACTLY — so bumping @vercel/functions does not help: 3.10.3 (latest) still
-  # resolves cli-config 0.3.3, which still pins 4.1.11. An override is the only lever.
-  #
-  # Our OWN zod is already 4.6.7, so every Server Action and shared schema was always patched; the
-  # vulnerable copy only serves cli-config's local-config reading, which parses no untrusted arrays.
-  # The gate is deliberately blunt about the --prod tree, and that is right: "low exposure" is an
-  # argument for calm, not for an exception. Drop this once cli-config's pin clears 4.6.6.
-  '@vercel/cli-config>zod': '>=4.6.6'
   # GHSA-ghv9-86vm-4v8m (CRITICAL) — on Windows, an argument could break out of its quoting when the
   # command is a batch file outside node_modules/.bin, so cmd.exe ran injected text. Patched in
   # 7.1.0. 7.1.2 also neutralises %VAR% expansion and CR/LF, and fixes a file-descriptor leak in
   # readShebang.js (the one change that runs on every platform).
   #
-  # Reached the PRODUCTION tree through @vercel/functions > @vercel/oidc > @vercel/cli-exec > execa,
-  # the same path as the zod entry above. A critical is never exceptable (SECURITY.md → Supply chain).
+  # Reached the PRODUCTION tree through @vercel/functions > @vercel/oidc > @vercel/cli-exec > execa.
+  # A critical is never exceptable (SECURITY.md → Supply chain).
   # An in-range lockfile bump would also clear it today, but nothing would stop a later resolve
   # from picking <7.1.0 again; the override is what keeps it out.
   #
