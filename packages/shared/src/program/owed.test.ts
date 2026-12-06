@@ -7,14 +7,15 @@ import { describe, it } from 'vitest';
  * 🔴 **Each lane with a guide keeps its own list in a file it owns**, so deleting a line never owes
  * this directory's guide or another lane's:
  *
- * - lane P: none left (its last line was proved and the file deleted with 6d-ii, #633)
- * - lane E: `packages/db/src/writers/day/owed.test.ts`
- * - lane B: `apps/web/components/program-builder/owed.test.ts`
- * - lane C: `apps/web/components/day/owed.test.ts`
+ * - the day writers: `packages/db/src/writers/day/owed.test.ts`
+ * - the program builder: `apps/web/components/program-builder/owed.test.ts` (FAM-1's lane B,
+ *   Beta 1's lane P)
+ * - the day page: `apps/web/components/day/owed.test.ts` (FAM-1's lane C, Beta 1's lane L)
  *
- * **A lane without a file of its own (lane P since #633, lane L until it makes one) keeps its
- * contract-read lines here** until it does, each tagged with the lane; the PR that proves one
- * deletes it here and owes the guide, under the seam rule below.
+ * **Beta 1's contract-read lines for those two screens (tagged `lane L` and `chunk 4a (lane P)`)
+ * are written here by the contract PR that creates them** and move to the screen's file above in
+ * the lane's first PR that reads the field; deleting one here owes this directory's guide, under
+ * the seam rule below. (Lane letters are by milestone; the paths are what persist.)
  *
  * **Lanes A and S have no guide of their own, so their lines live here, under the seam rule**
  * (plan §6): this file is the contract's, a PR that deletes a line owes
@@ -131,10 +132,10 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
     '2w: the resolver lists `reason` and `canMoveBack` on a moved occurrence only (onDay ≠ firstDueDay); the case table proves the pairing the schema does not refuse (0b-iii)',
   );
   it.todo(
-    'chunk 4a (lane P): the program page’s toast offers a move home’s Move back only from a re-read occurrence whose firstDueDay is the receipt’s fromDay and whose onDay is its toDay, and handles `not_scheduled` (0b-iii; contract-shapes-2)',
+    'chunk 4a (lane P): the program page’s toast offers a move home’s Move back only from a re-read occurrence whose firstDueDay is the receipt’s fromDay and whose onDay is its toDay, reading the entry with the request’s workoutPublicId, and handles any refusal (`not_scheduled`, `already_on_day`) (0b-iii; contract-shapes-2)',
   );
   it.todo(
-    'chunk 4a (lane P): the missed-workout sheet reads `occurrences` with onDay before today, most recent first; Move day reads its program’s entries and counts destination rows from all of them; the sheet says why a past workout with an un-ticked set is not listed (it counts as started, RG38)',
+    'chunk 4a (lane P): the missed-workout sheet reads `occurrences` with onDay before today, most recent first; Move day reads its program’s entries and counts destination rows from all of them, reading `logged` from today’s own rows (no refusal catches it, P43); the sheet says why a past workout with an un-ticked set is not listed (it counts as started, RG38)',
   );
   it.todo(
     'second transport: the tolerant read decides every enum on a day’s read together (the move reason with the rest), not one at a time (R6)',

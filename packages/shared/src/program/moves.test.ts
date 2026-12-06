@@ -8,13 +8,15 @@ import { familyProgram, todayTwoPrograms } from './fixtures';
 import {
   assignDraftSchema,
   copyDraftSchema,
+  MAX_DAY_SLOTS,
+  MAX_ORDER_PROGRAMS,
   occurrenceSchema,
   occurrencesSchema,
   programViewSchema,
   type Occurrence,
   type ProgramView,
 } from './program-shapes';
-import { MOVE_REASON, MOVE_REASONS } from './schedule';
+import { MISSED_MOVE_WINDOW_DAYS, MOVE_AHEAD_DAYS, MOVE_REASON, MOVE_REASONS } from './schedule';
 import {
   changeDaysResultSchema,
   changeDaysSchema,
@@ -263,6 +265,7 @@ describe('the movable occurrences: one list per athlete, on a day and on the pro
   };
   const moved: Occurrence = {
     ...anOccurrence,
+    firstDueDay: addDays(TODAY, -1),
     onDay: LATER,
     reason: MOVE_REASON.travel,
     canMoveBack: true,
@@ -296,8 +299,12 @@ describe('the movable occurrences: one list per athlete, on a day and on the pro
   });
 
   it('has no cap: a long list parses (P44)', () => {
-    const long = Array.from({ length: 500 }, (_, i) => ({
+    // P44 rejected a product of the caps; one past it must parse.
+    const length =
+      MAX_ORDER_PROGRAMS * MAX_DAY_SLOTS * (MISSED_MOVE_WINDOW_DAYS + 1 + MOVE_AHEAD_DAYS) + 1;
+    const long = Array.from({ length }, (_, i) => ({
       ...anOccurrence,
+      firstDueDay: addDays(TODAY, i),
       onDay: addDays(TODAY, i),
     }));
     expect(occurrencesSchema.safeParse(long).success).toBe(true);
@@ -331,7 +338,11 @@ describe('the movable occurrences: one list per athlete, on a day and on the pro
         { ...anOccurrence, firstDueDay: addDays(TODAY, -1) },
       ]).success,
     ).toBe(false);
-    // The control: the same workout on another day, and another workout on the same day.
+    // One occurrence listed on two days: its first due day is its key (K14).
+    expect(
+      occurrencesSchema.safeParse([anOccurrence, { ...anOccurrence, onDay: LATER }]).success,
+    ).toBe(false);
+    // The controls: another occurrence of the workout on another day, and another workout on the same day.
     expect(occurrencesSchema.safeParse([anOccurrence, moved]).success).toBe(true);
     expect(
       occurrencesSchema.safeParse([anOccurrence, { ...anOccurrence, workoutPublicId: A_PROFILE }])

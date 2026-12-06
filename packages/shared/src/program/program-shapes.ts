@@ -373,8 +373,8 @@ export const liveWorkoutRefSchema = z.object({
 /**
  * **One occurrence of a workout, as Move day and the missed-workout sheet list it** (Beta 1 spec
  * K14, § Workout occurrences; chunk 0 plan 0b-iii, P41). **Listed is not movable:** today's started
- * one is listed so a sheet can say why it stays, and one first due before today −
- * `MISSED_MOVE_WINDOW_DAYS` is listed and too old; the write decides. `firstDueDay` names it with the
+ * one is listed so a sheet can say why it stays, and one moved into the window from a first due
+ * day before today − `MISSED_MOVE_WINDOW_DAYS` is listed and too old; the write decides. `firstDueDay` names it with the
  * athlete and the workout, as `moveWorkoutSchema` does. `onDay` is where it sits: its first due day,
  * or its active move's `toDay`, so moved or not is `onDay !== firstDueDay` and no flag says it.
  * `programName` is there because the athlete may be on programs the screen does not name.
@@ -389,8 +389,9 @@ export const liveWorkoutRefSchema = z.object({
  *   **active** move, a return to that move's `fromDay`, which this entry does not carry. So the
  *   program page's toast reads it for a move home only when its receipt's `fromDay` is this
  *   entry's `firstDueDay` and its `toDay` is this entry's `onDay`. Even then a chain that came back
- *   to `onDay` (D → T1 → T2 → T1) carries a flag for T2, not D; the write's `not_scheduled` is the
- *   recovery. Whether the entry should carry `fromDay` to close that is question contract-shapes-2.
+ *   to `onDay` (D → T1 → T2 → T1) carries a flag for T2, not D; the write's refusal
+ *   (`not_scheduled` or `already_on_day`) is the recovery. The toast reads the entry with the
+ *   request's `workoutPublicId`: two workouts moved together share both days. Whether the entry should carry `fromDay` to close that is question contract-shapes-2.
  */
 export const occurrenceSchema = liveWorkoutRefSchema.extend({
   programName: programNameSchema,
@@ -403,7 +404,7 @@ export const occurrenceSchema = liveWorkoutRefSchema.extend({
 export type Occurrence = z.infer<typeof occurrenceSchema>;
 
 /**
- * **One athlete's movable occurrences** (chunk 0 plan P42–P44), the same list on a day's read and on
+ * **One athlete's occurrences, as Move day lists them** (chunk 0 plan P42–P44), the same list on a day's read and on
  * the program view.
  *
  * - **Which:** every occurrence of the athlete's, across every program they are on, that sits on a
@@ -412,8 +413,9 @@ export type Occurrence = z.infer<typeof occurrenceSchema>;
  *   occurrence is left out; today's is listed, so a sheet can say why it stays. An archived
  *   athlete's list is `[]`. Live workouts of live programs only (C21).
  * - **A day with W regularly due and W moved in lists W once, the moved occurrence** (P28), so a
- *   workout appears at most once per `onDay`; the refine below holds that. The same workout on two
- *   days is two entries.
+ *   workout appears at most once per `onDay`; the first refine below holds that. The same workout
+ *   on two days is two occurrences, so two entries; **one occurrence (workout and `firstDueDay`,
+ *   K14's key) sits on one day, so it is listed once**, the second refine.
  * - **Order:** `onDay`; then the athlete's program order (`DayPlan.programs`', a program since left
  *   after the current ones); then, within a program, its regularly due workouts in that weekday's
  *   slot order, its moved-in ones by `firstDueDay`, then the program's `workouts` order. The
@@ -422,8 +424,9 @@ export type Occurrence = z.infer<typeof occurrenceSchema>;
  * - **Two known gaps in Move day's destination rows** (P43): its "full" counts a day's entries with
  *   `onDay !== firstDueDay`, while the cap counts active move rows, so a move whose assignment
  *   ended or whose workout was removed is counted by the write and not listed, and the sheet can
- *   offer a day the write answers `limit_reached`. Its "logged" reads `started`, so a set of a
- *   workout no longer due, or an extra, is not seen. Both are recovered by the write's refusal.
+ *   offer a day the write answers `limit_reached`, which is the recovery. Its "logged" reads
+ *   `started`, so a set of a workout no longer due, or an extra, is not seen, and no refusal
+ *   catches it: the sheet, opened from today, reads `logged` from the day's own rows (P43).
  * - **No `.max`** (P44): nothing caps how many programs an athlete is on, so a product of the caps
  *   would refuse valid data.
  */
@@ -432,6 +435,10 @@ export const occurrencesSchema = z
   .refine(
     (list) => distinct(list.map((o) => `${o.workoutPublicId} ${o.onDay}`)),
     'a workout is listed at most once on a day',
+  )
+  .refine(
+    (list) => distinct(list.map((o) => `${o.workoutPublicId} ${o.firstDueDay}`)),
+    'an occurrence is listed once',
   );
 
 /**
