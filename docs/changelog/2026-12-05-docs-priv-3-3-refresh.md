@@ -8,5 +8,7 @@
 - The athlete is a required part of the core's options, so a missing argument cannot widen an
   athlete erasure to the household. Every walked row is checked against the athlete before it is
   deleted, and the lock and the pre-flight list are named per grain.
-- Two choices wait on the maintainer: whether a household that asks to remove the athlete's
-  programs waits for PR 3b, and what the athlete ledger keeps. Plan only; no code changes.
+- Decided with the maintainer: a household that asks to remove the athlete's own programs waits for
+  PR 3b, and the athlete's ledger entry keeps the requesting household's id and the list of programs
+  only that athlete was on, with each keep-or-remove answer, never a name. Plan only; no code
+  changes.
