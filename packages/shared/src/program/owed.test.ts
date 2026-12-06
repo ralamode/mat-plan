@@ -79,8 +79,9 @@ describe('Household setup: owed by the setup writer (chunk 2w)', () => {
   it.todo('2w: every SETUP_REFUSALS word reaches the client as publicSetupRefusal’s, never itself');
 });
 
-// Chunk 0 PR 5 (the move and Change days shapes, chunk 0 plan § Refresh · PR 5): what a schema cannot
-// hold, owed by PR 8 (`decideMove` and the fakes) and chunk 2w (the writers and the resolver).
+// Chunk 0 PR 5, the move and Change days shapes (`docs/plans/beta1-g1-chunk-0-refresh-pr-5.md`):
+// what a schema cannot hold, owed by PR 8 (`decideMove` and the fakes) and chunk 2w (the writers
+// and the resolver).
 describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w', () => {
   it.todo(
     '2w: the dated Put on deletes putOnAction’s all-seven guard, its test, and every pointer to it (assignDraftSchema, program-contract 39, program-builder, program-writers 23) (plan P27)',

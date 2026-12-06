@@ -33,7 +33,7 @@ import { appSources, WEB_DIR } from './source-scan';
  * **Its limit:** a sentence built outside JSX (a `.ts` module, a hook, a local `const`, an
  * `announce()` argument, a callback's returned string, an object passed as a prop) is not seen, nor
  * is a file outside the constant. Those are held by each module's copy tests and by review. Plan:
- * `docs/plans/beta1-g1-chunk-0-contract.md` → § Refresh · PR 9 (P39).
+ * `docs/plans/beta1-g1-chunk-0-refresh-pr-9.md` → § Refresh · PR 9 (P39).
  */
 
 /**

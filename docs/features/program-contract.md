@@ -941,7 +941,7 @@ under its own CAT-3 heading).
 ## The case table (Beta 1 chunk 0, PR 6)
 
 `apps/web/test/case-table/` runs one table of cases on two runners
-([plan](../plans/beta1-g1-chunk-0-contract.md) → "Refresh · PR 6").
+([plan](../plans/beta1-g1-chunk-0-refresh-pr-6.md) → "Refresh · PR 6").
 
 - **A case is a call and an answer** (`case.ts`): steps that call the contract's own members over a
   `Transport` (`day`, `programs`, `readDay`) and assert what they answer and what the day then
