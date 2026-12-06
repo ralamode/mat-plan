@@ -11,6 +11,7 @@
     "./csv": "./src/csv/index.ts",
     "./catalog/data": "./src/catalog/data/index.ts",
     "./catalog/fixture": "./src/catalog/fixture.ts",
+    "./program/dueness": "./src/program/dueness.ts",
     "./program/fixtures": "./src/program/fixtures/index.ts",
     "./program/prescribed-text": "./src/program/prescribed-text.ts",
     "./program/tolerant": "./src/program/tolerant.ts",
