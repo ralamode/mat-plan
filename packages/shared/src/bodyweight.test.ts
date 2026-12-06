@@ -225,6 +225,9 @@ describe('L17: the words a child’s weigh-in line may not carry (Beta 1 spec §
       'a session',
       'per session',
       'each session',
+      'between practices',
+      'between sessions',
+      'to reach',
       'downward',
       'cutback',
       'making weight',
@@ -277,6 +280,9 @@ describe('L17: the words a child’s weigh-in line may not carry (Beta 1 spec §
     ['0.4 lb per practice', ['per practice']],
     ['0.4 lb a session', ['a session']],
     ['2 lb/month', ['/month']],
+    ['0.4 lb less between practices', ['between practices']],
+    ['0.4 lb between sessions', ['between sessions']],
+    ['0.4 lb more to reach 70.5 lb', ['to reach']],
   ];
   for (const [line, words] of red) {
     it(`finds ${words.join(', ')} in "${line}"`, () => {

@@ -12,6 +12,9 @@ import { formatList, plural } from '@/lib/i18n/plural';
 
 import type { RowWriteKind, TypedProblem } from './row-values';
 
+/** P2's Move back, which its accessible name starts with. */
+const MOVE_BACK = 'Move back';
+
 /**
  * The day screen's words (FAM-1 step 13), defined once so the components and their tests read the
  * same strings (AGENTS.md → constants).
@@ -100,8 +103,8 @@ export const DAY_COPY = {
   movedHere: (day: string, reason?: string) =>
     reason ? `Moved here from ${day} · ${reason}` : `Moved here from ${day}`,
   /** P2: the toast's way back after a move, and its name with the day it goes back to. */
-  moveBack: 'Move back',
-  moveBackLabel: (day: string) => `Move back to ${day}`,
+  moveBack: MOVE_BACK,
+  moveBackLabel: (day: string) => `${MOVE_BACK} to ${day}`,
   /** A row logged against a prescription the program has since changed (D7; v12's wording). */
   loggedAgainst: (text: string) => `Logged rows were against ${text}.`,
   superset: (letter: string) => `Superset ${letter}`,

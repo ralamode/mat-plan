@@ -121,12 +121,12 @@ describe('L17: a child’s weigh-in lines stay a plain difference', () => {
 
   // The figure clause on its own: none of these carries a listed word, so only it can fail them.
   it.each([
-    ['a rate', '0.5 lb between practices'],
+    ['a rate', '0.5 lb over the weekend'],
     ['a hyphenated amount', 'a 3-lb cushion by Friday'],
     ['ounces', '8 oz lighter by Friday'],
     ['a thousands comma', '1,000 lb'],
-    ['an amount left', '3 lb more to reach 80 lb'],
-    ['an amount left, in plural units', '2 lbs more to reach 80 lbs'],
+    ['an amount left', '3 lb more until 80 lb'],
+    ['an amount left, in plural units', '2 lbs more until 80 lbs'],
     ['the fixture’s weight in the other unit', '70.5 kg'],
     ['a percentage', '1.2% lighter'],
     ['a percentage in words', '1.2 percent lighter'],
@@ -144,6 +144,8 @@ describe('L17: a child’s weigh-in lines stay a plain difference', () => {
     '0.4 lb per wk',
     '0.4 lb per practice',
     '0.4 lb monthly',
+    '0.4 lb less between practices',
+    '0.4 lb more to reach 70.5 lb',
   ])('the word list finds a rate on the allowed difference: "%s"', (line) => {
     expect(forbiddenFigures(line)).toEqual([]);
     expect(excludedWordsIn(line)).not.toEqual([]);

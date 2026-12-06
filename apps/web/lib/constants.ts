@@ -268,8 +268,8 @@ export const SIGN_IN_COPY = {
    * ⚠️ **It deliberately does NOT promise that an invitation is sufficient, because it is not.**
    * An invitation gets a Clerk account; a `household_members` row is what gets you a household, and
    * nothing under `apps/web` writes one. So an invited parent signing in before that row exists
-   * lands on `NO_HOUSEHOLD_COPY` (`lib/dal/household.ts` names exactly this case) — `wrongAccount`
-   * describes the membership-row mechanism, Clerk's sign-up mode describes this one, and after `1d`
+   * lands on `NO_HOUSEHOLD_COPY` (`lib/dal/household.ts` names exactly this case) — `what` and `next`
+   * describe the membership-row case (`wrongAccount` only the other address), Clerk's sign-up mode describes this one, and after `1d`
    * "invitation" otherwise means two different gates on two screens with nothing linking them.
    * Copy must never claim a precondition the endpoint does not honour.
    *

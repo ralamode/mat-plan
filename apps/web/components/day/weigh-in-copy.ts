@@ -1,3 +1,6 @@
+/** L13's button, which `otherUnit` names, so the hint cannot name a button that is not there. */
+const FIX_NUMBER = 'Fix the number';
+
 /**
  * **The weigh-in's lines on the day page** (BETA1-G1 chunk 0 PR 9, P36, P37; spec L12 Simple, L13):
  * the change since the last weigh-in, and the note that asks before a far weight is saved. Lane L's
@@ -35,7 +38,7 @@ export const WEIGH_IN_COPY = {
     time ? `today’s earlier weigh-in at ${time}, ${value}` : `today’s earlier weigh-in, ${value}`,
   /** Added when the number fits only in the other unit. */
   otherUnit: (unit: string) =>
-    `Did you mean ${unit}? If so, tap Fix the number, switch the unit, then ✓.`,
+    `Did you mean ${unit}? If so, tap ${FIX_NUMBER}, switch the unit, then ✓.`,
   saveValue: (value: string) => `Save ${value}`,
-  fixNumber: 'Fix the number',
+  fixNumber: FIX_NUMBER,
 } as const;
