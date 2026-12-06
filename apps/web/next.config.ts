@@ -33,19 +33,24 @@ const nextConfig: NextConfig = {
 /**
  * Sentry build-time wiring (V1-14a).
  *
- * SOURCE MAPS ARE DELIBERATELY DISABLED. Uploading them needs `@sentry/cli`, whose postinstall pulls a
- * ~20MB binary into EVERY install — including CI, which never uploads anything. That is the exact
- * complaint already logged against `@embedded-postgres` in docs/tech-debt.md, and it would also make a
- * production build depend on a downloaded binary and an auth token.
+ * SOURCE MAPS ARE DELIBERATELY DISABLED. Uploading them would make a production build depend on an
+ * auth token and a network call to Sentry. (Sentry's uploader now ships as the pure-JS `sentry`
+ * package, with no install script, so the old `@sentry/cli` binary download no longer applies.)
  *
  * The trade-off, stated plainly: Sentry stack frames will be minified. For a three-user app that is a
- * legibility cost, not a correctness one. To reverse it, flip BOTH `@sentry/cli` in
- * `pnpm-workspace.yaml` and `sourcemaps.disable` here, and add SENTRY_AUTH_TOKEN/ORG/PROJECT.
+ * legibility cost, not a correctness one. To reverse it, flip `sourcemaps.disable` here and add
+ * SENTRY_AUTH_TOKEN/ORG/PROJECT.
  *
  * Consequence worth knowing: with upload disabled, the DSN is the ONLY credential Sentry needs.
+ *
+ * BUILD TELEMETRY IS OFF, for the reason Clerk's is above. Sentry's bundler plugin defaults
+ * `telemetry` to true (`@sentry/bundler-plugins` 11.19.0, `core/options-mapping.js`) and, after each
+ * production compile, reports the build's configuration to sentry.io. It carries no user data, but
+ * an SDK deciding on its own what to send to a vendor is the trade this file already declines.
  */
 export default withSentryConfig(nextConfig, {
   sourcemaps: { disable: true },
+  telemetry: false,
   // Nothing to authenticate against without an upload, so these stay unset on purpose.
   silent: true,
   // No `tunnelRoute`: the front-end SDK isn't shipped (the CSP's `connect-src 'self'` would block its

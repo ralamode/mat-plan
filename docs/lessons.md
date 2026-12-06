@@ -511,7 +511,7 @@ same-origin` (`REFERRER_POLICY`); never `serverActions.allowedOrigins: ['null']`
   on the second. → Measure a "never moves" promise inside the box that makes it (the arrows from the
   nav's own top, `fromNavTop` in `e2e/day-navigation.spec.ts`), never from the viewport, unless
   nothing above it reads shared rows. To spot it: count the switcher's links in each load's
-  snapshot. (#906's spec, fixed in `fix/td-day-nav-200pct-shared-household`)
+  snapshot. (#906's spec, fixed in #907)
 - **A Playwright RETRY reuses the same ephemeral DB, so "already logged" UI breaks the rerun.** →
   Attempt 1 logged the row; the retry found the control `readonly`/`aria-disabled` **by design** and
   timed out in `fill()`, looking like a fresh bug rather than leftover state. → Make writing steps
@@ -811,6 +811,23 @@ HEAD)"` before opening a PR — the bare form takes a different path and may pas
   the same way: read the job log's `RuleID` and copy that block. ⚠️ CI runs gitleaks **8.24.3** (the
   action's default) while a local install is newer, so a local green does not prove a config feature
   exists in CI; the push's gitleaks job does. (CAT-3 batch 7)
+
+- **`heavy-slot.test.sh` fails `quality` with "trial N: 2 holders" on "three takers racing", and
+  passes on a rerun.** → Most likely not a double hold. The test's winner held the lock for a fixed
+  1 s and then exited, so a taker whose `node` boot ran more than about 1.3 s late on a loaded runner
+  found the winner gone, took the lock it left (correctly: its holder was dead) and was counted as a
+  second holder. A 1.4 s delay on one taker reproduces it every time on the old test. In run
+  47174866919 the first eight trials averaged about 2.2 s against 1.36 s for the rest, so the runner
+  was slow at the time. The log cannot show whether the two holds overlapped. What clears
+  `pid-lock.mjs` is reading it: with every taker alive, only the steal guard's holder removes a lock,
+  after re-reading it as dead under the guard. **Fixed:** the winner holds until every taker has
+  answered, and each must answer exactly `HELD` or `BUSY`, so two `HELD` lines can only mean two
+  holds at once (#910). **Generally:** a test that asserts "only one at a time" must hold the one
+  until the others have tried. A fixed hold time turns load into a false failure. ⚠️ The case is a
+  probabilistic detector: with the steal guard removed it failed 4 of 10 stale-lock trials in one
+  run and 1 of 50 across five others, four of them green, so one green run proves little. **Before calling it a lock bug,**
+  check that the race case is the step that failed: the first count, "8 failures", included seven
+  runs that had failed on other steps, the audit in four of them. _(2026-12-04.)_
 
 ## Next.js 16
 
