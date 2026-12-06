@@ -1,6 +1,6 @@
 # A test now fails on a sentence written inline on the logging, program and onboarding screens
 
-Beta 1 gate 1, chunk 0, PR 9a ([plan](../plans/beta1-g1-chunk-0-contract.md) → § Refresh · PR 9,
+Beta 1 gate 1, chunk 0, PR 9a ([plan](../plans/beta1-g1-chunk-0-refresh-pr-9.md) → § Refresh · PR 9,
 P39; `I18N-1`'s first step). Nothing a person sees changes.
 
 - **The guard.** `apps/web/test/copy-is-keyed.test.ts` reads every `.tsx` under `COPY_KEYED_PATHS`

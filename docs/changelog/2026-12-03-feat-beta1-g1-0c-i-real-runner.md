@@ -1,5 +1,5 @@
 - **2026-12-03** — **BETA1-G1 chunk 0, PR 6b: the case table runs the real Server Actions against a
-  migrated PGlite, and the day fake, from one list of cases** ([plan](../plans/beta1-g1-chunk-0-contract.md)
+  migrated PGlite, and the day fake, from one list of cases** ([plan](../plans/beta1-g1-chunk-0-refresh-pr-6.md)
   → "Refresh · PR 6" and its 2026-12-03 amendment; [guide](../features/program-contract.md) → "The
   case table"). `apps/web/test/case-table/`: a case is calls and answers over a transport, never a
   Server Action. The write case puts an athlete on a program, ticks a set with 25 s where 30 is

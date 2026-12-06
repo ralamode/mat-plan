@@ -1,6 +1,6 @@
 # The G1a screens' new lines are written, and a child's weigh-in line is held to a plain difference
 
-Beta 1 gate 1, chunk 0, PR 9b ([plan](../plans/beta1-g1-chunk-0-contract.md) → § Refresh · PR 9,
+Beta 1 gate 1, chunk 0, PR 9b ([plan](../plans/beta1-g1-chunk-0-refresh-pr-9.md) → § Refresh · PR 9,
 P34–P38). The lines are written, not yet shown: each lane's screen PR puts them on screen. The one
 visible change is the no-household screen's last two lines.
 

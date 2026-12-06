@@ -1,6 +1,6 @@
 # Beta 1 gate 1, chunk 0 — the plan for moving a workout and the preview's fake actions (PR 8), refreshed before its code
 
-[Plan → § Refresh · PR 8](../plans/beta1-g1-chunk-0-contract.md#refresh--pr-8-0d-ii--2026-12-04-before-its-code).
+[Plan → § Refresh · PR 8](../plans/beta1-g1-chunk-0-refresh-pr-8.md).
 Docs only; nothing in the app changes.
 
 - **2026-12-04** — **BETA1-G1 chunk 0, PR 8: how a move is decided, and how the preview's fake

@@ -1,6 +1,6 @@
 # Beta 1 gate 1, chunk 0 — the plan for the lane ranges and the case register (PR 10), refreshed before its code
 
-[Plan → § Refresh · PR 10](../plans/beta1-g1-chunk-0-contract.md#refresh--pr-10-0e-ii--2026-12-04-before-its-code).
+[Plan → § Refresh · PR 10](../plans/beta1-g1-chunk-0-refresh-pr-10.md).
 Docs only; nothing in the app changes.
 
 - **2026-12-04** — **BETA1-G1 chunk 0, PR 10: how each lane's numbers are reserved, how a screen

@@ -1,6 +1,6 @@
 # Beta 1 gate 1, chunk 0 — the plan for the fixtures and the due rule (PR 7), and a list of movable workouts before it
 
-[Plan → § Refresh · PR 7](../plans/beta1-g1-chunk-0-contract.md#refresh--pr-7-0d-i-and-0b-iii-before-it--2026-12-04-before-their-code).
+[Plan → § Refresh · PR 7](../plans/beta1-g1-chunk-0-refresh-pr-7.md).
 Docs only; nothing in the app changes.
 
 - **2026-12-04** — **BETA1-G1 chunk 0: the plan for PR 7, refreshed before its code, and a new PR

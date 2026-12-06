@@ -1,6 +1,6 @@
 # The contract gains the list of an athlete's workouts that Move day shows
 
-Beta 1 gate 1, chunk 0, PR 12, 0b-iii ([plan](../plans/beta1-g1-chunk-0-contract.md) → § Refresh ·
+Beta 1 gate 1, chunk 0, PR 12, 0b-iii ([plan](../plans/beta1-g1-chunk-0-refresh-pr-7.md) → § Refresh ·
 PR 7, "0b-iii · the movable-occurrences read", P41–P44). Contract only: nothing is stored, no
 writer or screen fills the list yet, and nothing a person sees changes.
 
