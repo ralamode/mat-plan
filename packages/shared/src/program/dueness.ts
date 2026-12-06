@@ -129,16 +129,19 @@ export function assignmentOn(
 
 /**
  * **The assignments that cover `day`, one per program, in the day's program order**
- * (`DayPlan.programs`, the resolver's `programsOnDay`): the current programs by their `order`,
+ * (`DayPlan.programs`, the resolver's `programsOnDay`). A hidden program's assignment is left out,
+ * as the resolver's join leaves it out. The current programs by their `order`,
  * then the programs since left by the covering row's place in `facts.assignments`. A program's
  * place among those it has left therefore depends on the day: taken off and put on again, it ranks
  * by whichever of its rows covers that day.
  */
 export function assignmentsOn(facts: ScheduleFacts, day: string): ScheduleAssignment[] {
   const order = new Map(facts.programs.map((p) => [p.programPublicId, p.order]));
+  const live = new Set(facts.programs.filter((p) => p.live).map((p) => p.programPublicId));
   const on = facts.assignments.filter(
     (a, i, all) =>
       covers(a, day) &&
+      live.has(a.programPublicId) &&
       all.findIndex((b) => b.programPublicId === a.programPublicId && covers(b, day)) === i,
   );
   const rank = (a: ScheduleAssignment) => order.get(a.programPublicId) ?? null;

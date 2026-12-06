@@ -125,6 +125,25 @@ describe('workoutDueOn: the regular branch', () => {
     });
     expect(workoutDueOn(facts, W, D)).toBe(false);
     expect(workoutDueOn(facts, Y, D)).toBe(true);
+    // Nor is the athlete on it that day: the resolver's join leaves a hidden program out.
+    expect(assignmentsOn(facts, D).map((a) => a.assignmentId)).toEqual(['b']);
+  });
+
+  it('lists a program once on a day two of its rows cover (no constraint refuses the overlap)', () => {
+    const facts = world((f) => {
+      mutable(f).assignments = [
+        { ...f.assignments[0]!, assignmentId: 'a1', lastDay: D },
+        { ...f.assignments[0]!, assignmentId: 'a2', from: D },
+        f.assignments[1]!,
+      ];
+      mutable(f).weekdays = [
+        ...sevenRows('a1', SINCE, D),
+        ...sevenRows('a2', D),
+        ...sevenRows('b'),
+      ];
+    });
+    expect(assignmentsOn(facts, D).map((a) => a.assignmentId)).toEqual(['a1', 'b']);
+    expect(occurrencesOn(facts, D).map((o) => o.workoutPublicId)).toEqual([X, W, Y]);
   });
 
   it('is due on a weekday row’s last day, and on the assignment’s: both are inclusive', () => {

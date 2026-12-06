@@ -130,6 +130,9 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
     'PR 8: the fakes return `occurrences` on a re-read after a move, the moved occurrence listed once on its new day (0b-iii)',
   );
   it.todo(
+    '7b: a moved-in workout carries its destination slot’s label, and none where W has no slot on that weekday (`build.ts`’s `dayPlan`; PR 7a writes it, and no 7a world has a move)',
+  );
+  it.todo(
     '2w: db:verify holds that no two active moves of one workout land on one day for one athlete (`dueness.ts` keeps the earliest firstDueDay and the other would be due nowhere; PR 7a)',
   );
   it.todo(

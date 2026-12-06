@@ -757,8 +757,8 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
     ones by rank, then those since left by the covering row, as the resolver ranks them), and the
     movable list. It takes one athlete's
     `ScheduleFacts` (live weekday rows only, sets live or un-ticked), never a `DayPlan` or a
-    `ProgramView`. The fixture builder converts its world once, in `factsOf` (the one place a
-    world's `to`, the first day off, becomes `lastDay`), and reads due-ness from it, so a fixture
+    `ProgramView`. The fixture builder converts its world once, in `assignmentsOf` (the one place
+    a world's `to`, the first day off, becomes `lastDay`; `factsOf` builds on it), and reads due-ness from it, so a fixture
     and the rule cannot disagree; `fixtures.snapshot.test.ts` froze the main fixtures before the
     builder moved. PR 8's `decideMove` and fakes call it, and chunk 2w's SQL is held to it by the
     case table (owed). A new reader imports it; it never writes the rule again.
