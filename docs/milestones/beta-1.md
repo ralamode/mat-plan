@@ -647,11 +647,11 @@ gantt
   PR 2 0a-ii inputs, refusals, read-shape proof        :done,   c02, after c01, 1d
   PR 3 0a-iii setup shapes and constants               :done,   c03, after c02, 1d
   PR 5 0b-ii move and Change days shapes               :active, c05, after c02 c04, 1d
-  PR 12 0b-iii movable-occurrences read                :        c12, after c05, 1d
+  PR 12 0b-iii movable-occurrences read                :active, c12, after c05, 1d
   PR 7 0d-i fixtures (7a, 7b)                          :        c07, after c03 c12, 1d
   PR 8a 0d-ii decideMove and the schedule rules        :        c08a, after c07, 1d
   PR 8b 0d-ii members and their fakes                  :        c08, after c08a, 1d
-  PR 9 0d-iii copy and the copy guard                  :        c09, after c02, 1d
+  PR 9 0d-iii copy and the copy guard                  :active, c09, after c02, 1d
   PR 10 0e-ii board, ranges, RG register               :        c10, after c06 c07 c08, 1d
   PR 11 0e-i and 0f - the freeze                       :crit,   c11, after c03 c09 c10, 1d
   Contract frozen (Gate A)                             :milestone, ga, after c11, 0d

@@ -14,6 +14,7 @@ import {
   athleteEditPath,
   athletePath,
   athleteRoutinePath,
+  LOADING_LABEL,
 } from '@/lib/constants';
 
 import Loading from './loading';
@@ -59,7 +60,7 @@ const switcher = () => screen.queryByRole('navigation', { name: ATHLETE_SWITCHER
 
 /** The skeleton's header stack: the element after the screen-reader "Loading…". */
 function headerStack(): Element {
-  const stack = screen.getByText('Loading…').nextElementSibling;
+  const stack = screen.getByText(LOADING_LABEL).nextElementSibling;
   expect(stack).not.toBeNull();
   return stack!;
 }

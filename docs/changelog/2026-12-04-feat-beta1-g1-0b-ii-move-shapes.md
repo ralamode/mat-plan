@@ -1,6 +1,6 @@
 # The contract gains the shapes for moving a workout and changing an athlete's training days
 
-Beta 1 gate 1, chunk 0, PR 5 ([plan](../plans/beta1-g1-chunk-0-contract.md) → § Refresh · PR 5;
+Beta 1 gate 1, chunk 0, PR 5 ([plan](../plans/beta1-g1-chunk-0-refresh-pr-5.md) → § Refresh · PR 5;
 spec K6, K7, K14). Contract only: nothing new is stored, no new action is wired, and no screen
 changes. Put on now needs its weekdays, which the program page's dialog sends.
 

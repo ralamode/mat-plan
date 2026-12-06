@@ -45,7 +45,7 @@ test('log with ✓, change, clear with a blank ✓, then re-enter, with focus at
   const route = new URL(page.url()).pathname;
 
   const section = bodyweightSection(page);
-  const field = section.getByLabel('Weight', { exact: true });
+  const field = section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true });
   const status = section.getByRole('status');
 
   // ── Yesterday first, so today has a "Last time" (a new athlete can view yesterday) ──────────
@@ -132,5 +132,7 @@ async function clearFrom(page: Page, value: string): Promise<void> {
     .getByLabel(AMEND_COPY.valueLabel(DEFAULT_BODYWEIGHT_UNIT), { exact: true })
     .fill('');
   await section.getByRole('button', { name: BODYWEIGHT_COPY.clearLabel, exact: true }).click();
-  await expect(section.getByLabel('Weight', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
 }

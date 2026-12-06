@@ -16,6 +16,7 @@ import { lowerCaseUuidSchema } from './pieces';
 import * as writes from './writes';
 import {
   assignDraftSchema,
+  occurrencesSchema,
   programOrderSchema,
   programViewSchema,
   saveWorkoutSchema,
@@ -189,6 +190,20 @@ describe('an id written in two cases is one id (C25)', () => {
       }).success;
     expect(assigns([lower(A_PROFILE), upper(fixtureIds.athlete('a2'))])).toBe(true);
     expect(assigns([lower(A_PROFILE), upper(A_PROFILE)])).toBe(false);
+
+    // 0b-iii: a workout listed twice on one day, its id in two cases.
+    const occurrence = {
+      programPublicId: A_PROGRAM,
+      workoutPublicId: lower(A_WORKOUT),
+      name: 'Heavy A',
+      programName: 'Spring',
+      firstDueDay: A_DAY,
+      onDay: A_DAY,
+    };
+    const lists = (second: string) =>
+      occurrencesSchema.safeParse([occurrence, { ...occurrence, workoutPublicId: second }]).success;
+    expect(lists(upper(fixtureIds.workout('w3')))).toBe(true);
+    expect(lists(upper(A_WORKOUT))).toBe(false);
   });
 
   it('holds a program page’s week to its workouts whatever case the week names them in', () => {

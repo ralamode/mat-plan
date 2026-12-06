@@ -268,8 +268,8 @@ export const SIGN_IN_COPY = {
    * ⚠️ **It deliberately does NOT promise that an invitation is sufficient, because it is not.**
    * An invitation gets a Clerk account; a `household_members` row is what gets you a household, and
    * nothing under `apps/web` writes one. So an invited parent signing in before that row exists
-   * lands on `NO_HOUSEHOLD_COPY` (`lib/dal/household.ts` names exactly this case) — `wrongAccount`
-   * describes the membership-row mechanism, Clerk's sign-up mode describes this one, and after `1d`
+   * lands on `NO_HOUSEHOLD_COPY` (`lib/dal/household.ts` names exactly this case) — `what` and `next`
+   * describe the membership-row case (`wrongAccount` only the other address), Clerk's sign-up mode describes this one, and after `1d`
    * "invitation" otherwise means two different gates on two screens with nothing linking them.
    * Copy must never claim a precondition the endpoint does not honour.
    *
@@ -458,65 +458,6 @@ export const PICKER_EMPTY_COPY = {
    * ⚠️ **`SIGN_IN_COPY.notYet` is a DIFFERENT key with the same name and it stays.** It is about
    * Google sign-in being dark, not about a missing control.
    */
-} as const;
-
-/**
- * AUTH-1 1c-2 — the screen for "this request resolves no household".
- *
- * 🔴 **Every line is true for ALL FIVE causes, and that is the design constraint, not a compromise.**
- * `householdState()` returns `'none'` for: an unseeded deploy (today); the table not existing yet;
- * a signed-in parent with no membership (after 1c-4); **the maintainer before the claim correction
- * has run**; and — the likeliest cause on a phone — **the wrong Google account**, where a parent with
- * a personal and a work account signs in with whichever one the browser was already in.
- *
- * A copy that named one of those would be false for the other four. The maintainer's cases (an
- * unseeded deploy, a missing table, the pre-correction window) are served by `scope_outcome` in
- * Sentry and by the runbook — **not by a line on a family's screen**. So: one cause-free string,
- * telemetry carries the cause, and `householdState()` stays deliberately coarser than the five
- * states it collapses.
- *
- * 🔴 **The reader's question is "where is my kid's data?", not "what is a household?"** This screen
- * opens with three statements of absence in a row (heading, subhead, `what`), so `what` has to close
- * by scoping them to the ACCOUNT. *"There is nothing to show"* is a claim about the world; the true
- * claim is about this account, and the reader is one clause away from understanding they are at the
- * wrong door rather than at an empty cupboard. _(UX panel F6, 2026-10-28.)_
- *
- * Statements of fact, never imperatives — the `PICKER_EMPTY_COPY` / `SIGN_IN_COPY` family, including
- * **`SIGN_IN_COPY.notYet`**'s idiom for a capability that is not switched on. ⚠️ Named explicitly
- * because the picker had a `notYet` of its own until PROF-1 a-1u, and "its" read as that one.
- */
-export const NO_HOUSEHOLD_COPY = {
-  /**
-   * Replaces `PICKER_COPY.subhead`: "Tap your name to start logging." has no object here.
-   * ⚠️ **No "yet."** It promises the state resolves on its own, which is false in the wrong-account
-   * case — that account is never linked, however long the reader waits.
-   */
-  subhead: 'Nothing is linked to this account.',
-  heading: 'No household for this account',
-  what: `A household is the group ${APP_NAME} keeps one family’s athletes and their logs in. This account isn’t in one, so this screen has nothing to show. That is about the account, not about anyone’s training history.`,
-  /**
-   * The only cause the reader can fix alone.
-   * ⚠️ **Predicated on the ACT, not on owning accounts.** "If you have more than one Google account"
-   * is true of most adults, so it never goes quiet. "If you signed in with Google" self-disables for
-   * anyone who did not — which, before `1d`, was every reader, because they arrived through the
-   * access gate without touching Google.
-   * ✅ **The control exists from 1c-3, and from `1d` signing out of Clerk is the whole story** —
-   * there is no second cookie left to govern access. Until then it would have been a control that
-   * does not do what it says, which is what parked the lock-device PR (#303).
-   */
-  wrongAccount:
-    'If you signed in with Google and have more than one account, this may be the wrong one. Signing out and signing back in with the address the invitation was sent to is the fix.',
-  /**
-   * Says plainly that the screen cannot add the account, which is what stops a parent hunting for a
-   * control that does not exist. Names the invitation because *"the person who set this up"* is
-   * otherwise an unresolvable handle on a phone — a reply in their mail client reaches that person,
-   * and the clause is conditional, so it stays true in all five causes.
-   * ⚠️ **It must never name the maintainer** (AGENTS.md → "No personal names"; the repo is public).
-   * It does not need to: `SiteFooter` renders on this page and links `PRIVACY_PATH`, and the notice
-   * carries the project address. Recorded so a future author neither commits a personal address nor
-   * reads the absence of one as an oversight.
-   */
-  next: 'Otherwise, ask the person who set this up to add this account — if you have the invitation, replying to it reaches them. Adding an account is done by hand, and nothing on this screen can do it.',
 } as const;
 
 /** The routine editor's copy — the e2e replays its Save, so the label has one home. */
@@ -844,6 +785,9 @@ export const BODYWEIGHT_COPY = {
   dayTaken: 'A weight is already logged for this day.',
   /** The section heading in EVERY state — a noun that is true over a form, a row, or nothing. */
   heading: 'Bodyweight',
+  /** The weigh-in form's two field labels; the amend's input name builds on the first. */
+  weightLabel: 'Weight',
+  unitLabel: 'Unit',
   /** The ✓'s accessible name (V1-24 3b-bw): the glyph alone says nothing to a screen reader. */
   logLabel: 'Log bodyweight',
   /** An empty ✓, refused in the browser before any request (plan W3). */
@@ -992,7 +936,7 @@ export const AMEND_COPY = {
   cancelLabel: inlineCancelLabel,
   /** The amend input's accessible name. The unit is in it because the visible unit is a sibling
    *  `<span>` a screen reader would otherwise never pair with the number. */
-  valueLabel: (unit: string) => `Weight (${unit})`,
+  valueLabel: (unit: string) => `${BODYWEIGHT_COPY.weightLabel} (${unit})`,
 } as const;
 
 /**
@@ -1032,6 +976,12 @@ export { LOOK_AHEAD_DAYS };
  * or a request whose day is malformed or not open yet. Its own constant because three places say it.
  */
 export const NOT_SAVED_RELOAD = 'Not saved. Reload the page.';
+
+/**
+ * What a screen reader hears while a route's skeleton shows: every `loading.tsx` and the picker's
+ * how-to panel, one spelling (BETA1-G1 chunk 0 PR 9).
+ */
+export const LOADING_LABEL = 'Loading…';
 
 /** The day page's day arrows and date line: `day-nav.tsx`'s `<nav>`, and how a test finds it. */
 export const DAY_NAV_LABEL = 'Change day';
@@ -1431,6 +1381,9 @@ export const SETTINGS_COPY = {
  * more than the zip contains.
  */
 export const EXPORT_CSV_LABEL = '↓ Export CSV';
+
+/** The settings row's export control, named for its athlete; it contains the visible label (SC 2.5.3). */
+export const exportCsvLabelFor = (name: string) => `${EXPORT_CSV_LABEL} for ${name}`;
 
 /**
  * The Undo button's visible label, and the attribute the island finds it by (PROF-1 b).

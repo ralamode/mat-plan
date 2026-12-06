@@ -7,10 +7,15 @@ import { describe, it } from 'vitest';
  * 🔴 **Each lane with a guide keeps its own list in a file it owns**, so deleting a line never owes
  * this directory's guide or another lane's:
  *
- * - lane P: none left (its last line was proved and the file deleted with 6d-ii, #633)
- * - lane E: `packages/db/src/writers/day/owed.test.ts`
- * - lane B: `apps/web/components/program-builder/owed.test.ts`
- * - lane C: `apps/web/components/day/owed.test.ts`
+ * - the day writers: `packages/db/src/writers/day/owed.test.ts`
+ * - the program builder: `apps/web/components/program-builder/owed.test.ts` (FAM-1's lane B,
+ *   Beta 1's lane P)
+ * - the day page: `apps/web/components/day/owed.test.ts` (FAM-1's lane C, Beta 1's lane L)
+ *
+ * **Beta 1's contract-read lines for those two screens (tagged `lane L` and `chunk 4a (lane P)`)
+ * are written here by the contract PR that creates them** and move to the screen's file above in
+ * the lane's first PR that reads the field; deleting one here owes this directory's guide, under
+ * the seam rule below. (Lane letters are by milestone; the paths are what persist.)
  *
  * **Lanes A and S have no guide of their own, so their lines live here, under the seam rule**
  * (plan §6): this file is the contract's, a PR that deletes a line owes
@@ -116,6 +121,21 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
   );
   it.todo(
     'lane L: the toast offers a move home’s Move back only from the re-read’s canMoveBack, a plain one from the receipt’s fromDay; a move retried after a lost response and a week edit shows no Move back; a re-read whose active move is a later one (D → T1 replayed after T1 → T2), or another occurrence’s with the same two days, shows no move home either; a receipt whose fromDay equals its toDay offers no Move back at all (P28, R21, RG45)',
+  );
+  it.todo(
+    '2w: the resolver fills `occurrences` on the day reads P43 names (yesterday, today, the days to MOVE_AHEAD_DAYS; absent on the others) and on the program view, by P42’s range and order, from `dueness.ts`, held to it by the case table (0b-iii)',
+  );
+  it.todo(
+    'PR 8: the fakes return `occurrences` on a re-read after a move, the moved occurrence listed once on its new day (0b-iii)',
+  );
+  it.todo(
+    '2w: the resolver lists `fromDay`, `reason` and `canMoveBack` on a moved occurrence only (onDay ≠ firstDueDay), `fromDay` always on one (the active move’s); the case table proves the pairing the schema does not refuse (0b-iii)',
+  );
+  it.todo(
+    'chunk 4a (lane P): the program page’s toast offers a move home’s Move back only from `canMoveBack` on the re-read entry with the request’s workoutPublicId and firstDueDay whose fromDay and onDay are the receipt’s fromDay and toDay, and a plain one from the receipt’s fromDay (the day toast’s rule); a chained return (D → T1 → T2 → T1) offers no move home to D; any refusal is handled (0b-iii; contract-shapes-2)',
+  );
+  it.todo(
+    'chunk 4a (lane P): the missed-workout sheet reads `occurrences` with onDay before today, most recent first; Move day reads its program’s entries and counts destination rows from all of them, reading `logged` from today’s own rows when opened from the day (no refusal catches it, P43); opened from the program page, whose read holds no rows, the gap stands unless 4a reads today’s DayPlan too; the sheet says why a past workout with an un-ticked set is not listed (it counts as started, RG38)',
   );
   it.todo(
     'second transport: the tolerant read decides every enum on a day’s read together (the move reason with the rest), not one at a time (R6)',

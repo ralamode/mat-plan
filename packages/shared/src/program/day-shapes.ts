@@ -26,7 +26,7 @@ import {
   supersetSchema,
   workoutNameSchema,
 } from './pieces';
-import { programRefSchema } from './program-shapes';
+import { liveWorkoutRefSchema, occurrencesSchema, programRefSchema } from './program-shapes';
 import { valueOriginsSchema } from './value-origins';
 
 /**
@@ -235,16 +235,6 @@ const dayMoveSchema = z.object({
   canMoveBack: z.literal(true).optional(),
 });
 
-/**
- * A live workout of a live program, named as a day names it: both ids non-null, since a workout that
- * is hidden or purged is not listed where this is used (C21).
- */
-const liveWorkoutRefSchema = z.object({
-  programPublicId: lowerCaseUuidSchema,
-  workoutPublicId: lowerCaseUuidSchema,
-  name: workoutNameSchema,
-});
-
 const dayWorkoutSchema = z.object({
   /**
    * **An id here is one the household can use now.** `programPublicId` is non-null only for a
@@ -337,7 +327,9 @@ const dayWorkoutSchema = z.object({
  *
  * `workouts` is in the page's order: the day's programs in `programs`' order (the athlete's own;
  * a program since left comes last), then each program's week order (plan D8; a label never
- * sorts), then any workout that left the week, those in the order their first row that day was
+ * sorts): its regularly due workouts in that weekday's slot order, then the ones moved in, by
+ * first due day and then the program's `workouts` order (chunk 0 plan P42, as `occurrencesSchema`
+ * orders them); then any workout that left the week, those in the order their first row that day was
  * logged, whichever program they are in. **On a closed day a workout
  * with no logged row is absent**; a writable or future day lists every scheduled workout.
  * Bodyweight, Life and the "Day cleared" banner are not here: they are lane S's own sections,
@@ -422,6 +414,16 @@ export const dayPlanSchema = z.object({
    * produces it** (chunk 0 plan P2): absent reads as none.
    */
   movedAway: z.array(dayMoveSchema.extend(liveWorkoutRefSchema.shape)).optional(),
+  /**
+   * **The athlete's occurrences, as Move day lists them, as of `today`** (chunk 0 plan P43): the list Move day and
+   * the missed-workout sheet read, the program view's own. **Set on every day a card can open Move
+   * day** (yesterday, today and the days up to `MOVE_AHEAD_DAYS` ahead), always the list as of
+   * `today` whichever of those days is read, and **absent on every other day**. Absent also means
+   * not computed (before chunk 2w); `[]` means none. The sheet reads the entries with `onDay`
+   * before today, most recent first; Move day reads the athlete's entries of its program for its
+   * list, and all of them for the destination rows (with the two gaps `occurrencesSchema` states).
+   */
+  occurrences: occurrencesSchema.optional(),
 });
 export type DayPlan = z.infer<typeof dayPlanSchema>;
 

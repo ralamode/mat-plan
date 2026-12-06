@@ -2999,7 +2999,7 @@ unique across households.
 **When:** an invited adult says they signed in and see "No household for this account", or never
 reached setup.
 
-The screen is cause-free on purpose (`NO_HOUSEHOLD_COPY` in `apps/web/lib/constants.ts` holds the
+The screen is cause-free on purpose (`NO_HOUSEHOLD_COPY` in `apps/web/components/onboarding/onboarding-copy.ts` holds the
 list of causes), so only the operator can tell them apart. ⛔ **Talk to the person on the verified
 channel only** (Delete a household → Precondition 1), never on whatever address the message came from: "let me in" from the wrong person is
 how a stranger joins a family's household. Work through the causes in order:

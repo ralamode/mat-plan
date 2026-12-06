@@ -122,7 +122,7 @@ export function BodyweightForm({
       <div className="flex items-end gap-3">
         <div className="flex min-w-[72px] flex-1 flex-col gap-1.5">
           <label htmlFor={ids.value} className="text-sm font-medium">
-            Weight
+            {BODYWEIGHT_COPY.weightLabel}
           </label>
           <input
             ref={(node) => {
@@ -148,7 +148,7 @@ export function BodyweightForm({
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor={ids.unit} className="text-sm font-medium">
-            Unit
+            {BODYWEIGHT_COPY.unitLabel}
           </label>
           <select
             id={ids.unit}

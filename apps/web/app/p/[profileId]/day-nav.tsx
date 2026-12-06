@@ -7,6 +7,7 @@ import { formatDayLong, formatDayShort, localWeekStartIso } from '@/lib/date';
 import {
   DAY_ARROW_ATTR,
   DAY_TODAY_ATTR,
+  DAY_NAV_COPY,
   DAY_TODAY_COPY,
   type DayArrowDirection,
 } from './day-arrow';
@@ -66,9 +67,9 @@ export function dayNavBounds(args: {
 
 function relativeDay(day: string, today: string, todayDate: (day: string) => string): string {
   const offset = isoDayDiff(day, today);
-  if (offset === 0) return `Today · ${todayDate(day)}`;
-  if (offset === -1) return `Yesterday · ${formatDayShort(day)}`;
-  if (offset === 1) return `Tomorrow · ${formatDayShort(day)}`;
+  if (offset === 0) return DAY_NAV_COPY.today(todayDate(day));
+  if (offset === -1) return DAY_NAV_COPY.yesterday(formatDayShort(day));
+  if (offset === 1) return DAY_NAV_COPY.tomorrow(formatDayShort(day));
   return formatDayShort(day);
 }
 
@@ -130,7 +131,7 @@ export function DayNav({
         <div className="flex items-start gap-[8px]">
           <DayArrow
             to={bounds.canGoBack ? href(prev) : null}
-            label={`Previous day, ${formatDayLong(prev)}`}
+            label={DAY_NAV_COPY.previous(prev)}
             glyph="‹"
             direction="prev"
           />
@@ -141,7 +142,7 @@ export function DayNav({
           </p>
           <DayArrow
             to={bounds.canGoForward ? href(next) : null}
-            label={`Next day, ${formatDayLong(next)}`}
+            label={DAY_NAV_COPY.next(next)}
             glyph="›"
             direction="next"
           />
@@ -165,7 +166,7 @@ export function DayNav({
                     // `true`, not `date`: "the current date" read on the viewed day contradicted the
                     // ", today" on today's cell once look-ahead put them apart (12c review).
                     aria-current={isViewed ? 'true' : undefined}
-                    aria-label={d === today ? `${formatDayLong(d)}, today` : formatDayLong(d)}
+                    aria-label={d === today ? DAY_NAV_COPY.todayCell(d) : formatDayLong(d)}
                     className={`${TICK_FOCUS_CLASS} flex min-h-11 items-center justify-center rounded-md border text-sm ${
                       isViewed
                         ? // The athlete switcher's mark for "current", one row up: the viewed day is
@@ -189,7 +190,7 @@ export function DayNav({
                   >
                     {/* One letter names two days ("T", "S"), so a screen reader hears the date. */}
                     <span aria-hidden="true">{weekday}</span>
-                    <span className="sr-only">{`${formatDayLong(d)}, not available`}</span>
+                    <span className="sr-only">{DAY_NAV_COPY.unavailable(d)}</span>
                   </span>
                 )}
               </li>

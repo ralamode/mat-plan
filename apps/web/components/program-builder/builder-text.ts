@@ -446,6 +446,14 @@ export const ITEM_PICKER_COPY = {
   householdFull: `${HOUSEHOLD_FULL}. Pick one from the list instead.`,
   /** `newItem` refused `limit_reached`: a race the stop above did not see. */
   full: `${HOUSEHOLD_FULL}, so this one wasn’t made. Pick one from the list instead.`,
+  /**
+   * P8's footer, "N picked · View" (BETA1-G1 chunk 0 PR 9): the count, the control that opens the
+   * picked list, and its name for a screen reader, which hears the count with it.
+   */
+  pickedCount: (n: number) => `${n} picked`,
+  view: 'View',
+  viewLabel: (n: number) =>
+    plural(n, { one: 'View the one picked', other: `View the ${n} picked` }),
 } as const;
 
 /** "New item: “Bear Crawl”", or the plain "+ New item" for an empty search. */
@@ -457,7 +465,7 @@ export const addItemsText = (n: number) => `Add ${itemCountText(n)}`;
 
 /** The picked items, in the order they were picked, above the Add button. */
 export const pickedText = (names: readonly string[]) =>
-  `${names.length} picked: ${formatList(names)}`;
+  `${ITEM_PICKER_COPY.pickedCount(names.length)}: ${formatList(names)}`;
 
 /** Why a tap selected nothing: the workout is full. */
 export const capText = (max: number) => `A workout holds at most ${max} items.`;
