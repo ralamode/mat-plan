@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-05. This is a beta."
+            "text": "Last updated: 2026-12-06. This is a beta."
           }
         ]
       }
@@ -2523,7 +2523,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "children": [
       {
         "k": "text",
-        "text": "What changed on 5 December 2026"
+        "text": "What changed on 6 December 2026"
       }
     ]
   },
