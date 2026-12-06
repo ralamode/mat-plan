@@ -107,11 +107,10 @@ record it happened. With a DSN, it lands in an inbox with a stack trace.
 
 ### You do NOT need an auth token, org slug, or project slug
 
-Source-map upload is deliberately disabled. It requires `@sentry/cli`, whose postinstall pulls a ~20MB
-binary into **every** install including CI, which never uploads anything — the same cost already logged
-against `embedded-postgres`. **Trade-off:** Sentry stack frames will be minified. That's a legibility
-cost on a three-user app, and it's reversible: flip `sourcemaps.disable` in `next.config.ts` **and**
-`'@sentry/cli'` in `pnpm-workspace.yaml` together, then add the three extra vars. See
+Source-map upload is deliberately disabled, so a production build needs no Sentry auth token and makes
+no upload call. **Trade-off:** Sentry stack frames will be minified. That's a legibility cost on a
+three-user app, and it's reversible: flip `sourcemaps.disable` in `next.config.ts`, then add the three
+extra vars. Build telemetry is off too (`telemetry: false`, same file). See
 [tech-debt.md](./tech-debt.md).
 
 ### ⚠️ A DSN is not secret, but treat the data as privileged

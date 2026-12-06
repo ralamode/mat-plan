@@ -7,7 +7,8 @@
 // its domain module re-exports it, so the barrel is unchanged.
 //
 // **The convention:** import from this subpath where it takes the barrel off a client path (today
-// `apps/web/lib/constants.ts`, `lib/life/life-activities.ts` and `components/layout/nav-rail.tsx`).
+// `apps/web/lib/constants.ts`, `lib/life/life-activities.ts`, `components/layout/nav-rail.tsx` and
+// `app/settings/athlete-list.tsx`).
 // Elsewhere the barrel is fine. A type comes through `import type`; a new value a client needs moves
 // into a zod-free module and is re-exported both here and by its domain module. Every module this
 // file reaches imports nothing that imports zod; types cross only through `import type`.
