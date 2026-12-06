@@ -8,10 +8,21 @@ import { familyProgram, todayTwoPrograms } from './fixtures';
 import {
   assignDraftSchema,
   copyDraftSchema,
+  MAX_DAY_SLOTS,
+  MAX_ORDER_PROGRAMS,
+  occurrenceSchema,
+  occurrencesSchema,
   programViewSchema,
+  type Occurrence,
   type ProgramView,
 } from './program-shapes';
-import { MOVE_REASON } from './schedule';
+import {
+  MAX_MOVED_ONTO_DAY,
+  MISSED_MOVE_WINDOW_DAYS,
+  MOVE_AHEAD_DAYS,
+  MOVE_REASON,
+  MOVE_REASONS,
+} from './schedule';
 import {
   changeDaysResultSchema,
   changeDaysSchema,
@@ -218,8 +229,14 @@ describe('the reads: a move on a day, and an athlete’s weekdays (P28, P30)', (
   });
 
   it('a moved workout’s reason is one of the five', () => {
-    const odd = { ...day, workouts: [{ ...first, moved: { ...fromYesterday, reason: 'sick' } }] };
-    expect(dayPlanSchema.safeParse(odd).success).toBe(false);
+    const withReason = (reason: unknown) => ({
+      ...day,
+      workouts: [{ ...first, moved: { ...fromYesterday, reason } }],
+    });
+    for (const reason of MOVE_REASONS) {
+      expect(dayPlanSchema.safeParse(withReason(reason)).success, reason).toBe(true);
+    }
+    expect(dayPlanSchema.safeParse(withReason('sick')).success).toBe(false);
   });
 
   const [athlete, ...others] = familyProgram.athletes;
@@ -240,5 +257,154 @@ describe('the reads: a move on a day, and an athlete’s weekdays (P28, P30)', (
       false,
     );
     expect(programViewSchema.safeParse(withDays({ weekdays: [1] })).success).toBe(false);
+  });
+});
+
+describe('the occurrences Move day lists: one list per athlete, on a day and on the program page (0b-iii)', () => {
+  const anOccurrence: Occurrence = {
+    programPublicId: A_PROGRAM,
+    workoutPublicId: A_WORKOUT,
+    name: 'Heavy A',
+    programName: 'Spring',
+    firstDueDay: TODAY,
+    onDay: TODAY,
+  };
+  const moved: Occurrence = {
+    ...anOccurrence,
+    firstDueDay: addDays(TODAY, -1),
+    onDay: LATER,
+    fromDay: addDays(TODAY, -1),
+    reason: MOVE_REASON.travel,
+    canMoveBack: true,
+  };
+
+  it('takes exactly its keys, the four optional ones included', () => {
+    expect(Object.keys(occurrenceSchema.shape).sort()).toEqual(
+      [
+        'canMoveBack',
+        'firstDueDay',
+        'fromDay',
+        'name',
+        'onDay',
+        'programName',
+        'programPublicId',
+        'reason',
+        'started',
+        'workoutPublicId',
+      ].sort(),
+    );
+    expect(occurrenceSchema.parse(anOccurrence)).toStrictEqual(anOccurrence);
+    const started = { ...anOccurrence, started: true as const };
+    expect(occurrenceSchema.parse(started)).toStrictEqual(started);
+    expect(occurrenceSchema.parse(moved)).toStrictEqual(moved);
+  });
+
+  it('needs its program’s name, its first due day and the day it is on', () => {
+    for (const key of ['programName', 'firstDueDay', 'onDay'] as const) {
+      const { [key]: _gone, ...without } = anOccurrence;
+      expect(occurrenceSchema.safeParse(without).success, key).toBe(false);
+    }
+  });
+
+  it('has no cap: a long list parses (P44)', () => {
+    // P44 rejected a product of the caps; one past it must parse. No product truly bounds the
+    // list (a program since left is not counted in MAX_ORDER_PROGRAMS), so this is a floor.
+    const length =
+      (MAX_ORDER_PROGRAMS * MAX_DAY_SLOTS + MAX_MOVED_ONTO_DAY) *
+        (MISSED_MOVE_WINDOW_DAYS + 1 + MOVE_AHEAD_DAYS) +
+      1;
+    const long = Array.from({ length }, (_, i) => ({
+      ...anOccurrence,
+      firstDueDay: addDays(TODAY, i),
+      onDay: addDays(TODAY, i),
+    }));
+    expect(occurrencesSchema.safeParse(long).success).toBe(true);
+  });
+
+  it('started and Move back are true or absent, never false', () => {
+    expect(occurrenceSchema.safeParse({ ...anOccurrence, started: false }).success).toBe(false);
+    expect(occurrenceSchema.safeParse({ ...moved, canMoveBack: false }).success).toBe(false);
+  });
+
+  it('carries the active move’s fromDay, a day or absent (contract-shapes-2)', () => {
+    expect(occurrenceSchema.parse(moved).fromDay).toBe(addDays(TODAY, -1));
+    for (const fromDay of [null, '2026-13-01', 'yesterday']) {
+      expect(occurrenceSchema.safeParse({ ...moved, fromDay }).success, String(fromDay)).toBe(
+        false,
+      );
+    }
+  });
+
+  it('lists only a live workout: a null id is refused', () => {
+    expect(occurrenceSchema.safeParse({ ...anOccurrence, workoutPublicId: null }).success).toBe(
+      false,
+    );
+    expect(occurrenceSchema.safeParse({ ...anOccurrence, programPublicId: null }).success).toBe(
+      false,
+    );
+  });
+
+  it('a reason is one of the five', () => {
+    expect(occurrenceSchema.shape.reason.unwrap().options).toEqual([...MOVE_REASONS]);
+    expect(occurrenceSchema.safeParse({ ...moved, reason: 'injury' }).success).toBe(false);
+    expect(occurrenceSchema.safeParse({ ...moved, reason: null }).success).toBe(false);
+  });
+
+  it('a workout is listed at most once on a day, and an occurrence once', () => {
+    expect(occurrencesSchema.safeParse([anOccurrence, { ...anOccurrence }]).success).toBe(false);
+    expect(
+      occurrencesSchema.safeParse([
+        anOccurrence,
+        { ...anOccurrence, firstDueDay: addDays(TODAY, -1) },
+      ]).success,
+    ).toBe(false);
+    // One occurrence listed on two days: its first due day is its key (K14).
+    expect(
+      occurrencesSchema.safeParse([anOccurrence, { ...anOccurrence, onDay: LATER }]).success,
+    ).toBe(false);
+    // The controls: another occurrence of the workout on another day, and another workout on the same day.
+    expect(occurrencesSchema.safeParse([anOccurrence, moved]).success).toBe(true);
+    expect(
+      occurrencesSchema.safeParse([anOccurrence, { ...anOccurrence, workoutPublicId: A_PROFILE }])
+        .success,
+    ).toBe(true);
+  });
+
+  it('a key it does not know is stripped, as every read here strips one', () => {
+    expect(occurrenceSchema.parse({ ...anOccurrence, movedBy: A_PROFILE })).toStrictEqual(
+      anOccurrence,
+    );
+  });
+
+  const [athlete, ...others] = familyProgram.athletes;
+  if (!athlete) throw new Error('family-program needs an athlete');
+
+  it('both reads parse without the list, and with an empty one: absent until chunk 2w', () => {
+    expect(dayPlanSchema.parse(todayTwoPrograms)).toStrictEqual(todayTwoPrograms);
+    const emptyDay = { ...todayTwoPrograms, occurrences: [] };
+    expect(dayPlanSchema.parse(emptyDay)).toStrictEqual(emptyDay);
+    expect(programViewSchema.parse(familyProgram)).toStrictEqual(familyProgram);
+    const emptyView = { ...familyProgram, athletes: [{ ...athlete, occurrences: [] }, ...others] };
+    expect(programViewSchema.parse(emptyView)).toStrictEqual(emptyView);
+  });
+
+  it('both reads carry the list, and refuse one that lists a workout twice on a day', () => {
+    const day: DayPlan = { ...todayTwoPrograms, occurrences: [anOccurrence, moved] };
+    expect(dayPlanSchema.parse(day)).toStrictEqual(day);
+    const view: ProgramView = {
+      ...familyProgram,
+      athletes: [{ ...athlete, occurrences: [anOccurrence, moved] }, ...others],
+    };
+    expect(programViewSchema.parse(view)).toStrictEqual(view);
+    expect(
+      dayPlanSchema.safeParse({ ...todayTwoPrograms, occurrences: [anOccurrence, anOccurrence] })
+        .success,
+    ).toBe(false);
+    expect(
+      programViewSchema.safeParse({
+        ...familyProgram,
+        athletes: [{ ...athlete, occurrences: [anOccurrence, anOccurrence] }, ...others],
+      }).success,
+    ).toBe(false);
   });
 });
