@@ -67,16 +67,18 @@ export function ProfileTile({
     /* 🔴 **Named by the name and kind, described by the programs line (FAM-1 15 PR 3, UX2-S4).**
        Without `aria-labelledby` the link's name is all of its text, so the programs line would
        join it: a screen reader's list of links would read every program name, and every e2e
-       locator that names a tile by the athlete would also match a program named after them. */
+       locator that names a tile by the athlete would also match a program named after them.
+       Forced colours drop the `ring-1` edge (a box-shadow) and the avatar's fill, so both get a 1px
+       border there: a card's weight, lighter than a band's 2px or the logged tick's 4px. */
     <Link
       href={athletePath(profile.id)}
       aria-labelledby={`${ids.name} ${ids.kind}`}
       aria-describedby={programs ? ids.programs : undefined}
-      className="group/tile bg-card text-card-foreground ring-foreground/10 hover:ring-foreground/20 focus-visible:ring-ring flex min-h-24 items-center gap-4 rounded-xl px-5 py-4 ring-1 outline-none transition-all focus-visible:ring-3"
+      className="group/tile bg-card text-card-foreground ring-foreground/10 hover:ring-foreground/20 focus-visible:ring-ring flex min-h-24 items-center gap-4 rounded-xl px-5 py-4 ring-1 outline-none transition-all focus-visible:ring-3 forced-colors:border"
     >
       <span
         aria-hidden="true"
-        className="bg-primary text-primary-foreground flex size-14 shrink-0 items-center justify-center rounded-full text-2xl font-semibold"
+        className="bg-primary text-primary-foreground flex size-14 shrink-0 items-center justify-center rounded-full text-2xl font-semibold forced-colors:border"
       >
         {profile.avatar ?? initial}
       </span>

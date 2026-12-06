@@ -640,15 +640,17 @@ gantt
   Schedule chart, performance ledger                   :done,   gl,    2026-12-01, 4d
   Lanes refreshed, models set                          :done,   lanes, 2026-12-01, 1d
 
-  section Chunk 0 - the contract (11 PRs)
+  section Chunk 0 - the contract (15 PRs)
   PR 1 0a-i origins and the day shape                  :done,   c01, 2026-12-01, 1d
   PR 4 0b-i ADR amendments (docs)                      :done,   c04, 2026-12-01, 1d
-  PR 6 0c-i real-runner spike                          :active, c06, 2026-12-02, 2d
+  PR 6 0c-i real-runner spike (6a, 6b)                 :done,   c06, 2026-12-02, 2d
   PR 2 0a-ii inputs, refusals, read-shape proof        :done,   c02, after c01, 1d
-  PR 3 0a-iii setup shapes and constants               :active, c03, after c02, 1d
+  PR 3 0a-iii setup shapes and constants               :done,   c03, after c02, 1d
   PR 5 0b-ii move and Change days shapes               :        c05, after c02 c04, 1d
-  PR 7 0d-i fixtures                                   :        c07, after c03 c05, 1d
-  PR 8 0d-ii members, fakes, decideMove                :        c08, after c07, 1d
+  PR 12 0b-iii movable-occurrences read                :        c12, after c05, 1d
+  PR 7 0d-i fixtures (7a, 7b)                          :        c07, after c03 c12, 1d
+  PR 8a 0d-ii decideMove and the schedule rules        :        c08a, after c07, 1d
+  PR 8b 0d-ii members and their fakes                  :        c08, after c08a, 1d
   PR 9 0d-iii copy and the copy guard                  :        c09, after c02, 1d
   PR 10 0e-ii board, ranges, RG register               :        c10, after c06 c07 c08, 1d
   PR 11 0e-i and 0f - the freeze                       :crit,   c11, after c03 c09 c10, 1d
