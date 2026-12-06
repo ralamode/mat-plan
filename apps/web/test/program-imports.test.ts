@@ -130,6 +130,8 @@ const OVERRIDES: Record<string, readonly string[]> = {
   insertWorkoutOwnedBy: [],
   programBlockByClientId: [],
   liveTemplateBlockIn: [],
+  // PRIV-3 3-i: the erasure's resolve (live or hidden). The app resolves with `isLiveProfile`.
+  athleteInHousehold: [],
 };
 
 /** Where lane P's writers and reads are defined: a name that ORIGINATES here is lane P's. */
@@ -492,9 +494,10 @@ const DB_IMPORTERS: Record<string, Record<string, string>> = {
   'packages/db/src/writers/day/log-row.ts': { 'packages/db/src/writers/day/index.ts': 're-export' },
   'packages/db/src/writers/day/index.ts': { [DB_INDEX]: 'star' },
   // The ownership helpers: the entry, and lane P's writers and reads, which compose them; the day
-  // query that reuses the template-block rule.
+  // query that reuses the template-block rule; the erasure core's athlete resolve (PRIV-3 3-i).
   'packages/db/src/writers/ownership.ts': {
     [DB_INDEX]: 'star',
+    'packages/db/src/erasure/erase.ts': 'static',
     'packages/db/src/queries/day/prescription-live-in.ts': 'static',
     [`${LP_Q}exists.ts`]: 'static',
     [`${LP_Q}program-list.ts`]: 'static',

@@ -15,7 +15,6 @@ import {
   SEED_HOUSEHOLD_PUBLIC_ID,
   SEED_PROFILE_2_PUBLIC_ID,
   SEED_PUBLIC_IDS,
-  PROGRAM_BLOCK_KIND,
   SESSION_TYPE,
   SESSION_TYPES,
   UNIT_DIMENSION,
@@ -91,7 +90,6 @@ import {
   asPg,
   asTx,
   db,
-  expectRejectedBy,
   idsOf,
   plantLegacyGlobals,
   rolledBack,
@@ -805,8 +803,11 @@ async function verifyLocks(): Promise<void> {
     /return athlete === null \? LOCK_ORDER : ATHLETE_LOCK_ORDER;/.test(src),
     'PRIV-3 3-i: the household grain locks LOCK_ORDER and the athlete grain ATHLETE_LOCK_ORDER',
   );
+  // Every row-lock clause in the CODE (comments stripped): exactly the one statement above.
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   assert.ok(
-    !/\.for\(/.test(src) && (src.match(/ORDER BY \$\{t\.id\} FOR /g) ?? []).length === 1,
+    !/\.for\(/.test(code) &&
+      (code.match(/\bFOR\s+(?:NO\s+KEY\s+UPDATE|UPDATE|KEY\s+SHARE|SHARE)\b/g) ?? []).length === 1,
     'PRIV-3 2a: erase.ts takes no other row lock',
   );
   const measured = src.indexOf('const m = await measure(tx, scope, athlete)');
@@ -1308,6 +1309,19 @@ async function athleteIds(tx: VerifyTx, p: number): Promise<Record<string, numbe
   return out;
 }
 
+/** P's rows in each athlete-grain table as `id:md5(row)`, so a changed column shows, not only a gone row. */
+async function athleteRowTexts(tx: VerifyTx, p: number): Promise<Record<string, string[]>> {
+  const out: Record<string, string[]> = {};
+  for (const { table, scope } of ATHLETE_GRAPH) {
+    out[table] = rowsOf<{ r: string }>(
+      await tx.execute(
+        sql`SELECT x.id::text || ':' || md5(x::text) AS r FROM ${sql.identifier(table)} x WHERE x.id IN (SELECT id FROM ${sql.identifier(table)} WHERE ${scope(p)}) ORDER BY x.id`,
+      ),
+    ).map((row) => row.r);
+  }
+  return out;
+}
+
 const countsOf = (ids: Record<string, number[]>) =>
   Object.fromEntries(Object.entries(ids).map(([t, xs]) => [t, xs.length]));
 
@@ -1494,8 +1508,18 @@ async function verifyAthleteErasure({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
     const f = await athleteFamily(tx, A_SCOPE);
     const P = await f.athlete('Erase probe', [f.sharedBlock, f.onlyP]);
     const S = await f.athlete('Sibling probe', [f.sharedBlock]);
+    // Two more programs P is on where the sibling's only assignment is closed, or hidden: neither
+    // is "only P was on", so a report that read open, live assignments only would wrongly list them.
+    for (const [i, sibling] of [
+      { activeFrom: '2026-09-01', activeTo: '2026-09-30' },
+      { activeFrom: '2026-12-01', deletedAt: new Date() },
+    ].entries()) {
+      const blockId = await mkTemplateBlock(f.exec, A_SCOPE, `priv-3-3i-sibling-${i}`);
+      await mkAssignment(tx, { blockId, profileId: P.id, idx: 8 + i });
+      await mkAssignment(tx, { blockId, profileId: S.id, idx: 8 + i, ...sibling });
+    }
     const pIds = await athleteIds(tx, P.id);
-    const siblingBefore = await athleteIds(tx, S.id);
+    const siblingBefore = await athleteRowTexts(tx, S.id);
     const aBefore = await idsByTable(tx, A_SCOPE);
     const bBefore = await idsByTable(tx, B_SCOPE);
     const grain = await grainOf(tx, P.id);
@@ -1510,7 +1534,7 @@ async function verifyAthleteErasure({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
       `PRIV-3 3-i: P6 the core erases athlete P (threw: ${messageOf(thrown)})`,
     );
     assert.deepEqual(
-      await athleteIds(tx, S.id),
+      await athleteRowTexts(tx, S.id),
       siblingBefore,
       "PRIV-3 3-i: P6 the sibling's rows are exactly as they were",
     );
@@ -1599,6 +1623,24 @@ async function verifyAthleteErasure({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
       [aBefore, bBefore],
       'PRIV-3 3-i: P6 a refused resolve changes no row of A or B',
     );
+    // A household that is gone (its scope minted, its row then removed): the household's refusal,
+    // the same in both modes, before any athlete is resolved.
+    const gone = await newHousehold(tx, 'verify PRIV-3 3-i gone');
+    const GONE_SCOPE = householdScopeForScript(gone);
+    const goneScope = asOwner(GONE_SCOPE, 'PRIV-3 3-i: P6 a gone household');
+    await tx.delete(schema.households).where(eq(schema.households.id, gone));
+    for (const apply of [true, false]) {
+      const thrown = await thrownBy(() =>
+        eraseHousehold(asTx(tx), goneScope, {
+          apply,
+          grain: { kind: 'athlete', profilePublicId: newId() },
+        }),
+      );
+      assert.ok(
+        thrown instanceof ErasureTargetNotFound,
+        `PRIV-3 3-i: P6 a household that is gone refuses with ErasureTargetNotFound at athlete grain (${apply ? 'apply' : 'dry run'}; threw: ${messageOf(thrown)})`,
+      );
+    }
   });
 
   // ── 3 · Each athlete pre-flight, planted alone, refuses naming itself and changes nothing ────────
@@ -1687,11 +1729,6 @@ async function verifyAthleteErasure({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
       const S = await f.athlete('Pre-flight sibling', [f.sharedBlock]);
       const planted = await c.plant(tx, f, P, S);
       const grain = await grainOf(tx, P.id);
-      assert.deepEqual(
-        (await athletePreflightRows(tx, (id) => sql`${id} = ${P.id}`))[c.check],
-        planted.ids,
-        `PRIV-3 3-i: P6 (${c.check}) athletePreflightRows finds exactly ${c.what}`,
-      );
       const before = [await idsByTable(tx, A_SCOPE), await idsByTable(tx, B_SCOPE)];
       const thrown = await thrownBy(() => eraseHousehold(asTx(tx), h, { apply: true, grain }));
       assert.ok(
@@ -1708,6 +1745,18 @@ async function verifyAthleteErasure({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
         ATHLETE_PREFLIGHT_CHECKS.filter((x) => dry.preflights[x] !== 0),
         [c.check],
         `PRIV-3 3-i: P6 (${c.check}) the dry run reports (${c.check}) alone`,
+      );
+      // The planted row is never counted as P's: (a) and (h) are on B's program, which the household
+      // conjunct in rowsFor leaves out even though the athlete scope (profile_id = P) takes them.
+      assert.deepEqual(
+        dry.counts,
+        ATHLETE_GRAPH_TABLES.map((t) => ({ table: t, rows: f.known(2)[t] })),
+        `PRIV-3 3-i: P6 (${c.check}) the dry run counts P's own rows only, the household conjunct leaving the planted row out`,
+      );
+      assert.deepEqual(
+        (await athletePreflightRows(tx, (id) => sql`${id} = ${P.id}`))[c.check],
+        planted.ids,
+        `PRIV-3 3-i: P6 (${c.check}) athletePreflightRows finds exactly ${c.what}`,
       );
       // The report never offers another household's program, even one only P is on (by the stray).
       assert.deepEqual(

@@ -81,9 +81,10 @@ import {
  * counts only; `erase-household` prints them under its `PERSONAL` heading, never against the
  * preview).
  *
- * 🔴 **Errors: only the core's own are safe to print.** Its four typed errors carry fixed text, a
+ * 🔴 **Errors: only the core's own are safe to print.** Its five typed errors carry fixed text, a
  * check letter, a table name and counts. Anything else is a database error, a `DrizzleQueryError`
- * whose MESSAGE holds the bound parameters, the household's id among them. So every caller catches
+ * whose MESSAGE holds the bound parameters: the household's id and, at athlete grain, the athlete's
+ * `public_id` and internal id. So every caller catches
  * and redacts (`scripts/corrections/redact.ts`) and prints only `cause.code` and `cause.constraint`.
  *
  * 🔴 **The lock order: never against the program writers.** `LOCK_ORDER` takes H's `program_blocks`
@@ -469,7 +470,11 @@ export async function eraseHousehold(
 
     // 1 · Lock the grain's parent rows, in the grain's lock order, each table in id order; then
     // check the household, and resolve the athlete again: it may have been erased or moved between
-    // the first resolve and its lock.
+    // the first resolve and its lock. A household that is gone refuses as the household, in both
+    // modes, before an athlete is looked for.
+    if (grain.kind === 'athlete' && !(await householdExists(tx, scope))) {
+      throw new ErasureTargetNotFound();
+    }
     const athlete = await athleteOf(tx, scope, grain);
     for (const t of lockOrderOf(athlete)) {
       await tx.execute(

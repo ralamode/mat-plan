@@ -111,11 +111,14 @@ erasure graph".
   mutation 335 is the case it would otherwise miss.
 - `movementIsAvailableTo` and `templateBlockIn` / `liveTemplateBlockIn` look like the right leaves
   and are not: the first adds `household_id IS NULL` (the global catalog, which must survive), the
-  others miss legacy and hidden blocks.
+  others miss legacy blocks (`liveTemplateBlockIn` hidden ones too). The athlete report
+  (`blocksOnlyThisAthleteWasOn`) uses `templateBlockIn` on purpose: a hidden program only the athlete
+  was on is still offered, and a legacy block has no assignment.
 - drizzle's `and()` does not parenthesize its operands, so a two-part predicate carries its own
   parentheses; P7's `both()` wraps each side for the same reason.
 - **A database error from inside the core is a `DrizzleQueryError` whose message holds the household's
-  id** (drizzle puts the bound parameters in it). Every caller catches it, redacts
+  id** and, at athlete grain, the athlete's `public_id` and internal id (drizzle puts the bound
+  parameters in it). Every caller catches it, redacts
   (`scripts/corrections/redact.ts`) and prints only `cause.code` and `cause.constraint`; only the
   core's own typed errors are safe to print as they are.
 - The report's `members` are Clerk user ids: personal identifiers. A caller prints them only under a
