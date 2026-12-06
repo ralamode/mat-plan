@@ -2330,7 +2330,9 @@ the kind of thing someone asking to be deleted does not expect to be kept. It is
 
 **When:** the household asks for one athlete's data to be removed, not the whole household's.
 [privacy/notice.md](./privacy/notice.md) → "Deleting your data" promises it. **Manual until `PRIV-3`
-PR 3 scripts it**, as 2b scripted the household delete. Read
+PR 3 scripts it**, as 2b scripted the household delete. ⚠️ **Since `PRIV-3` 3-i, wait for 3-ii's
+`erase-athlete`:** 3-i moved this section's proof onto the erasure core, so the hand transaction below
+is no longer what `db:verify` runs. Read
 ["Delete a household"](#delete-a-household-and-everyone-in-it-priv-1) first: this section reuses its
 delete order and its ledger, and says only what differs. Its apply is one explicit transaction, typed
 by hand until `PRIV-3` PR 3 scripts it: `BEGIN; SET LOCAL lock_timeout = '5s'; SET LOCAL
@@ -2518,18 +2520,19 @@ step 11, delete for those blocks: `prescription_targets` (a count that must read
 counting each first and re-counting to 0. Before this check, an athlete assigned to the copy's program
 who had never trained on it made `program_blocks`' delete abort `23503` (`program_assignments.block_id`
 is `NO ACTION`), and the whole erasure rolled back.
-`db:verify` → FAM-1 5 proves equivalent queries for the report's first part (this household only)
-and for this pre-flight's first two queries together (`othersOnTheseBlocks` returns their union; the
-split is which rows are a stop and which are a question). The assignment check above and report parts
-2 and 3 are operator queries with no proof yet; `PRIV-3` PR 3 scripts them; this sub-order is the household delete's own (steps 8–10).
+`db:verify` → P6 (`verify/erasure.ts`) proves equivalent queries for the report's first part (this
+household only; the core's `blocksOnlyThisAthleteWasOn`) and for this pre-flight's first two queries
+together (`othersOnTheseBlocks` returns their union; the split is which rows are a stop and which are a
+question). The assignment check above and report parts 2 and 3 are operator queries with no proof
+yet; `PRIV-3` PR 3b scripts them; this sub-order is the household delete's own (steps 8–10).
 
 Then re-run step 3's counts: **every row reads 0**, and the household's other athletes' counts and its
 program-table counts are unchanged. `COMMIT`, or `ROLLBACK` on any surprise; on a `40P01` (a deadlock with an app write), re-run the
-transaction from the top. `db:verify` → FAM-1 5
-runs step 4's order (`verify/schema.ts` → `eraseAthlete`, generated from the same list this section is
-checked against) on an athlete with a row in every table, hidden rows included, beside a sibling whose
-rows must come through unchanged, and fails when any table reachable from `profiles` by FK is not in
-that list.
+transaction from the top. `db:verify` → P6
+(`verify/erasure.ts`, since `PRIV-3` 3-i) runs step 4's order through the erasure core at athlete
+grain (`ATHLETE_GRAPH`, the same list this section is checked against) on an athlete with a row in
+every table, hidden rows included, beside a sibling whose rows must come through unchanged; FAM-1 5
+(`verify/schema.ts`) fails when any table reachable from `profiles` by FK is not in that list.
 
 **5. Close out.** Ledger, the held restore branch, and tell the household it is done, pointing them at
 [notice.md](./privacy/notice.md) → "Deleting your data", which holds the **single** list of what

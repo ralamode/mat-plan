@@ -4,14 +4,15 @@ import { movementRefsIntoHousehold } from '../queries/movement-ownership';
 import * as schema from '../schema';
 import type { HouseholdScope } from '../scope';
 import { idsOf, type Reads, rowsOf } from '../writers/executor';
+import { templateBlockIn } from '../writers/ownership';
 import { householdIdsOf, type IdIn } from './graph';
 
 /**
  * The household erasure's pre-flights (a)–(h) (`PRIV-3` PR 2a; `docs/runbooks.md` → "Delete a
  * household", step 3; `docs/plans/priv-3-guarded-deletion.md` D3).
  *
- * **One join per shape, two views of it.** Each shape below is the join the runbook's pre-flight of
- * that letter runs, written once, with the rows it is about passed in as a condition. Two views
+ * **One join per shape, three views of it.** Each shape below is the join the runbook's pre-flight of
+ * that letter runs, written once, with the rows it is about passed in as a condition. Three views
  * read it:
  *
  * - the **census**, unscoped: "does any row anywhere have this shape". `db:verify` asserts it reads
@@ -19,10 +20,11 @@ import { householdIdsOf, type IdIn } from './graph';
  *   its call sites and `verify/day.ts` are unchanged);
  * - the **household check**, `householdPreflights(exec, scope)`: the same join, narrowed to rows that
  *   touch the household. The erasure core re-runs it inside its transaction, under the parent locks,
- *   and refuses on any non-zero count.
- *
- * Step 5's athlete pre-flights (`verify/schema.ts`, interim until `PRIV-3` PR 3) are a third view of
- * the (a), (b), (c) and (h) shapes, narrowed to one profile.
+ *   and refuses on any non-zero count;
+ * - the **athlete check**, `athletePreflightRows(exec, athlete)` (`PRIV-3` PR 3-i): the (a), (b),
+ *   (c) and (h) shapes narrowed to one profile, read by the core at athlete grain. Not (d)–(g): each
+ *   guards the delete of a household-grain row (a movement, a workout, a prescription), which the
+ *   athlete grain never deletes.
  *
  * **Which checks are the only guard.** (a), (b), (c), (d) and (h) find a row the delete would abort
  * on (`23503`) and name it first. **(e), (f) and (g) are the only thing that stops a silent loss**:
@@ -39,6 +41,15 @@ import { householdIdsOf, type IdIn } from './graph';
 /** The pre-flight letters, in the runbook's order. */
 export const PREFLIGHT_CHECKS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
 export type PreflightCheck = (typeof PREFLIGHT_CHECKS)[number];
+
+/** The letters the athlete grain checks: the shapes that can straddle one profile's rows. */
+export const ATHLETE_PREFLIGHT_CHECKS = [
+  'a',
+  'b',
+  'c',
+  'h',
+] as const satisfies readonly PreflightCheck[];
+export type AthletePreflightCheck = (typeof ATHLETE_PREFLIGHT_CHECKS)[number];
 
 export type { IdIn, Reads };
 
@@ -125,8 +136,6 @@ export const sessionsOnForeignWorkouts = (exec: Reads) => ids(exec, sessionsOnFo
 export const entriesOnForeignPrescriptions = (exec: Reads) => ids(exec, entriesOnForeign(everyRow));
 /** Assignments whose athlete and program are in different households. (h), unscoped. */
 export const assignmentsAcrossHouseholds = (exec: Reads) => ids(exec, assignmentsAcross(everyRow));
-/** The ids an id-select shape returns, ascending: how step 5's athlete views read a shape. */
-export const shapeIds = ids;
 
 // ── The household check ──────────────────────────────────────────────────────────────────────────
 
@@ -154,4 +163,57 @@ export async function householdPreflights(
     g: await countOf(exec, entriesOnForeign(blocks)),
     h: await countOf(exec, assignmentsAcross(eitherSide)),
   };
+}
+
+// ── The athlete check (`PRIV-3` PR 3-i) ──────────────────────────────────────────────────────────
+
+/**
+ * The rows that stop one athlete's erasure, by letter, ids ascending. Zero everywhere is the only
+ * state the core erases an athlete from. `athlete` is the condition "this profile id is the
+ * athlete's":
+ *
+ * - (a) the athlete's prescription target on another household's prescription;
+ * - (b) another athlete's entry in the athlete's session (usually a sibling's);
+ * - (c) another athlete's entry in the athlete's superset;
+ * - (h) the athlete's assignment to another household's program.
+ *
+ * Each is a row the athlete's walk leaves behind, so the delete of the athlete's session, superset or
+ * profile would abort on it (`23503`); the check names it first.
+ */
+export async function athletePreflightRows(
+  exec: Reads,
+  athlete: IdIn,
+): Promise<Record<AthletePreflightCheck, number[]>> {
+  const theirs = (profile: SQL) => athlete(profile);
+  return {
+    a: await ids(exec, targetsAcrossHouseholds(theirs)),
+    b: await ids(exec, strayEntriesInSessions(athlete)),
+    c: await ids(exec, strayEntriesInSupersets(athlete)),
+    h: await ids(exec, assignmentsAcross(theirs)),
+  };
+}
+
+/**
+ * **The programs only this athlete was ever on**, by `public_id`, sorted: this household's TEMPLATE
+ * blocks (`templateBlockIn`, live or hidden) with at least one assignment, every one of which (open,
+ * closed or hidden) is the athlete's. The household is asked keep-or-remove for each (FAM-1 step 5).
+ * Scoped to the household, so a stray assignment to another family's block never offers that
+ * family's program. 🔴 Ids only: no name and no internal id leaves this function.
+ */
+export async function blocksOnlyThisAthleteWasOn(
+  exec: Reads,
+  scope: HouseholdScope,
+  athlete: IdIn,
+): Promise<string[]> {
+  const b = schema.programBlocks;
+  return rowsOf<{ id: string }>(
+    await exec.execute(sql`
+      SELECT ${b.publicId} AS id FROM ${b}
+       WHERE ${templateBlockIn(scope)}
+         AND EXISTS (SELECT 1 FROM program_assignments a WHERE a.block_id = ${b.id})
+         AND NOT EXISTS (SELECT 1 FROM program_assignments a
+                          WHERE a.block_id = ${b.id} AND NOT ${athlete(sql`a.profile_id`)})`),
+  )
+    .map((r) => String(r.id))
+    .sort();
 }

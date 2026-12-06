@@ -1,13 +1,13 @@
-diff --git a/packages/db/scripts/verify/schema.ts b/packages/db/scripts/verify/schema.ts
-index 98929965..7be3c71a 100644
---- a/packages/db/scripts/verify/schema.ts
-+++ b/packages/db/scripts/verify/schema.ts
-@@ -2356,7 +2356,7 @@ async function strayEntriesInAthletesSessions(tx: VerifyTx, p: number): Promise<
- async function athleteRowsOnAnotherHouseholdsProgram(tx: VerifyTx, p: number): Promise<number[]> {
-   // The household pre-flights (a) and (h), narrowed to one profile (`src/erasure/preflight.ts`).
-   const isP = (profile: SQL) => sql`${profile} = ${p}`;
--  return shapeIds(tx, sql`${targetsAcrossHouseholds(isP)} UNION ALL ${assignmentsAcross(isP)}`);
-+  return shapeIds(tx, targetsAcrossHouseholds(isP));
+diff --git a/packages/db/src/erasure/preflight.ts b/packages/db/src/erasure/preflight.ts
+index d0a4296c..44e6845a 100644
+--- a/packages/db/src/erasure/preflight.ts
++++ b/packages/db/src/erasure/preflight.ts
+@@ -189,7 +189,7 @@ export async function athletePreflightRows(
+     a: await ids(exec, targetsAcrossHouseholds(theirs)),
+     b: await ids(exec, strayEntriesInSessions(athlete)),
+     c: await ids(exec, strayEntriesInSupersets(athlete)),
+-    h: await ids(exec, assignmentsAcross(theirs)),
++    h: [],
+   };
  }
  
- /**

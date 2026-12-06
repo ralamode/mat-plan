@@ -1,12 +1,13 @@
-diff --git a/packages/db/scripts/verify/schema.ts b/packages/db/scripts/verify/schema.ts
---- a/packages/db/scripts/verify/schema.ts
-+++ b/packages/db/scripts/verify/schema.ts
-@@ -2278,7 +2278,7 @@
-   return idsOf(
-     await tx.execute(sql`
-       SELECT b.id FROM program_blocks b
--       WHERE b.kind = ${PROGRAM_BLOCK_KIND.template} AND b.household_id = ${h}
-+       WHERE b.kind = ${PROGRAM_BLOCK_KIND.template}
-          AND EXISTS (SELECT 1 FROM program_assignments a WHERE a.block_id = b.id)
+diff --git a/packages/db/src/erasure/preflight.ts b/packages/db/src/erasure/preflight.ts
+index d0a4296c..968ee36c 100644
+--- a/packages/db/src/erasure/preflight.ts
++++ b/packages/db/src/erasure/preflight.ts
+@@ -209,7 +209,7 @@ export async function blocksOnlyThisAthleteWasOn(
+   return rowsOf<{ id: string }>(
+     await exec.execute(sql`
+       SELECT ${b.publicId} AS id FROM ${b}
+-       WHERE ${templateBlockIn(scope)}
++       WHERE ${b.kind} = 'template'
+          AND EXISTS (SELECT 1 FROM program_assignments a WHERE a.block_id = ${b.id})
           AND NOT EXISTS (SELECT 1 FROM program_assignments a
-                           WHERE a.block_id = b.id AND a.profile_id <> ${p})
+                           WHERE a.block_id = ${b.id} AND NOT ${athlete(sql`a.profile_id`)})`),

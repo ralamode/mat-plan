@@ -1,0 +1,22 @@
+diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
+index 30e5d848..778ac3e7 100644
+--- a/packages/db/src/erasure/erase.ts
++++ b/packages/db/src/erasure/erase.ts
+@@ -334,7 +334,7 @@ function athleteScopeOf(t: GraphTable): (p: number) => SQL {
+  */
+ function rowsFor(t: GraphTable, scope: OwnerScope, athlete: Athlete): SQL {
+   const household = householdRowsOf(t, scope);
+-  if (athlete === null) return household;
++  if (athlete === null || t === schema.entrySets) return household;
+   return sql`(${household}) AND (${athleteScopeOf(t)(athlete.id)})`;
+ }
+ 
+@@ -511,7 +511,7 @@ export async function eraseHousehold(
+       if (owner && gone.some((r) => r.hh === null || Number(r.hh) !== Number(householdId))) {
+         throw new ErasureForeignRow(m.counts[i].table);
+       }
+-      if (athlete && gone.some((r) => r.p === null || Number(r.p) !== athlete.id)) {
++      if (athlete && g.table !== schema.entrySets && gone.some((r) => r.p === null || Number(r.p) !== athlete.id)) {
+         throw new ErasureForeignRow(m.counts[i].table, 'athlete');
+       }
+       if (gone.length !== m.counts[i].rows) {

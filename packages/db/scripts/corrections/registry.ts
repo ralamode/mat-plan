@@ -44,7 +44,7 @@ import {
   correctionTargetUrl,
   seedHouseholdClaimIsAllowed,
 } from './target-url';
-import { eraseHousehold, type ErasureReport } from '../../src/erasure/erase';
+import { eraseHousehold, type ErasureReport, HOUSEHOLD_GRAIN } from '../../src/erasure/erase';
 import { ownerScope, type OwnerScope } from '../../src/scope';
 import { rowsOf, setLocalTimeouts, type Executor, type Reads } from '../../src/writers/executor';
 import {
@@ -1462,6 +1462,7 @@ async function runHouseholdErasure(
         // yet; with a mismatch on record, that failure is the migration note, not a bare SQLSTATE.
         const report = await eraseHousehold(tx as unknown as Executor, asOwnerScope(scope), {
           apply: false,
+          grain: HOUSEHOLD_GRAIN,
         }).catch((err: unknown) => {
           if (!migration) throw err;
           // Redacted like every other failure: the SQLSTATE and constraint, nothing bound.
@@ -1517,6 +1518,7 @@ async function runHouseholdErasure(
       const catalogBefore = await globalCatalogIds(txDb);
       const report = await eraseHousehold(tx as unknown as Executor, asOwnerScope(scope), {
         apply: true,
+        grain: HOUSEHOLD_GRAIN,
       });
       const lost = catalogLossIssue(catalogBefore, await globalCatalogIds(txDb));
       if (lost) throw new CorrectionRefusal(lost);

@@ -1,0 +1,14 @@
+diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
+index 30e5d848..85d04476 100644
+--- a/packages/db/src/erasure/erase.ts
++++ b/packages/db/src/erasure/erase.ts
+@@ -477,9 +477,6 @@ export async function eraseHousehold(
+       );
+     }
+     if (!(await householdExists(tx, scope))) throw new ErasureTargetNotFound();
+-    if (!sameAthlete(await athleteOf(tx, scope, grain), athlete)) {
+-      throw new ErasureAthleteNotInHousehold();
+-    }
+     const [{ id: householdId }] = rowsOf<{ id: number }>(
+       await tx.execute(
+         sql`SELECT ${schema.households.id} AS id FROM ${schema.households} WHERE ${householdRowsOf(schema.households, scope)}`,

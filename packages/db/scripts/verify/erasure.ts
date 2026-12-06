@@ -50,10 +50,13 @@ import {
 } from '../../src/queries/movement-ownership';
 import { lineText } from '../corrections/summary';
 import {
+  ErasureAthleteNotInHousehold,
   ErasureCountMismatch,
   ErasurePreflightRefused,
   ErasureTargetNotFound,
   eraseHousehold,
+  ATHLETE_LOCK_ORDER,
+  HOUSEHOLD_GRAIN,
   LOCK_ORDER,
   PARENT_TABLES,
 } from '../../src/erasure/erase';
@@ -67,13 +70,11 @@ import {
   REFERENCE_TABLES,
 } from '../../src/erasure/graph';
 import {
-  assignmentsAcross,
+  ATHLETE_PREFLIGHT_CHECKS,
+  type AthletePreflightCheck,
+  athletePreflightRows,
   PREFLIGHT_CHECKS,
   type PreflightCheck,
-  shapeIds,
-  strayEntriesInSessions,
-  strayEntriesInSupersets,
-  targetsAcrossHouseholds,
 } from '../../src/erasure/preflight';
 import { type HouseholdScope } from '../../src/scope';
 import { setLocalTimeouts, type Executor } from '../../src/writers/executor';
@@ -774,27 +775,56 @@ async function verifyLocks(): Promise<void> {
     expected,
     "PRIV-3 2a: the core locks program_blocks, then profiles, then the household, then both again, then the other parents parent first (the program writers' order)",
   );
+  // PRIV-3 3-i: at athlete grain, LOCK_ORDER's athlete-grain tables once each, P's profile first,
+  // and no household-grain row (no block, no household row).
+  const athleteLocks = ATHLETE_LOCK_ORDER.map(graphTableName);
+  assert.deepEqual(
+    athleteLocks,
+    [...new Set(expected.filter(isAthleteGrain))],
+    "PRIV-3 3-i: the athlete grain locks LOCK_ORDER's athlete-grain tables, once each, in its order",
+  );
+  assert.ok(
+    athleteLocks[0] === 'profiles' && athleteLocks.every(isAthleteGrain),
+    "PRIV-3 3-i: the athlete grain locks P's profile first and no household-grain table",
+  );
   // The mode and the place, from the source: PGlite has one connection, so no proof can show a wait.
   const src = readFileSync(new URL('../../src/erasure/erase.ts', import.meta.url), 'utf8');
   const lock = src.match(
-    /for \(const t of LOCK_ORDER\) \{\s*await tx\.execute\(\s*sql`SELECT \$\{t\.id\} FROM \$\{t\} WHERE \$\{householdRowsOf\(t, scope\)\} ORDER BY \$\{t\.id\} (FOR [A-Z ]+)`/,
+    /for \(const t of lockOrderOf\(athlete\)\) \{\s*await tx\.execute\(\s*sql`SELECT \$\{t\.id\} FROM \$\{t\} WHERE \$\{rowsFor\(t, scope, athlete\)\} ORDER BY \$\{t\.id\} (FOR [A-Z ]+)`/,
   );
-  assert.ok(lock, 'PRIV-3 2a: erase.ts locks each LOCK_ORDER table in one statement, in id order');
+  assert.ok(
+    lock,
+    "PRIV-3 2a/3-i: erase.ts locks each table of the grain's lock order in one statement, through rowsFor, in id order",
+  );
   assert.equal(
     lock[1],
     'FOR UPDATE',
     'PRIV-3 2a: the core locks the parents FOR UPDATE (FOR NO KEY UPDATE lets a child insert through)',
   );
   assert.ok(
+    /return athlete === null \? LOCK_ORDER : ATHLETE_LOCK_ORDER;/.test(src),
+    'PRIV-3 3-i: the household grain locks LOCK_ORDER and the athlete grain ATHLETE_LOCK_ORDER',
+  );
+  assert.ok(
     !/\.for\(/.test(src) && (src.match(/ORDER BY \$\{t\.id\} FOR /g) ?? []).length === 1,
     'PRIV-3 2a: erase.ts takes no other row lock',
   );
+  const measured = src.indexOf('const m = await measure(tx, scope, athlete)');
   assert.ok(
-    src.indexOf(lock[0]) < src.indexOf('const m = await measure(tx, scope)'),
+    measured > 0 && src.indexOf(lock[0]) < measured,
     'PRIV-3 2a: the core locks before it re-runs the pre-flights',
   );
+  // The athlete is resolved before the lock (its rows are what the lock takes) and AGAIN after it:
+  // between the two it may have been erased or moved to another household (the plan's DF2).
+  const reResolve = src.indexOf(
+    'if (!sameAthlete(await athleteOf(tx, scope, grain), athlete)) {\n      throw new ErasureAthleteNotInHousehold();',
+  );
+  assert.ok(
+    reResolve > src.indexOf(lock[0]) && reResolve < measured,
+    'PRIV-3 3-i: the core resolves the athlete again after the lock and before the pre-flights',
+  );
   console.log(
-    `✓ PRIV-3 2a: the core locks the ${PARENT_TABLES.length} parent tables FOR UPDATE, program_blocks then profiles first and again after the household row, before its pre-flights`,
+    `✓ PRIV-3 2a/3-i: the core locks the ${PARENT_TABLES.length} parent tables FOR UPDATE, program_blocks then profiles first and again after the household row, before its pre-flights; at athlete grain ${athleteLocks.length} tables, P's profile first, and P is resolved again after the lock`,
   );
 }
 
@@ -884,7 +914,7 @@ async function verifyCoreErases(): Promise<void> {
     const sharedBefore = await sharedRows(tx);
 
     // The dry run: counts, pre-flights and memberships; nothing changes.
-    const dry = await eraseHousehold(asTx(tx), h, { apply: false });
+    const dry = await eraseHousehold(asTx(tx), h, { apply: false, grain: HOUSEHOLD_GRAIN });
     assert.deepEqual(
       dry.counts,
       GRAPH_NAMES.map((t) => ({ table: t, rows: hBefore[t].length })),
@@ -921,7 +951,7 @@ async function verifyCoreErases(): Promise<void> {
     let inner: Awaited<ReturnType<typeof eraseHousehold>> | undefined;
     await assert.doesNotReject(
       rolledBack(async (callerTx) => {
-        inner = await eraseHousehold(asTx(callerTx), h, { apply: true });
+        inner = await eraseHousehold(asTx(callerTx), h, { apply: true, grain: HOUSEHOLD_GRAIN });
       }, tx),
       'PRIV-3 2a: P3 the core erases household H, hidden rows included',
     );
@@ -942,7 +972,7 @@ async function verifyCoreErases(): Promise<void> {
     );
 
     // The erasure, applied.
-    const applied = await eraseHousehold(asTx(tx), h, { apply: true });
+    const applied = await eraseHousehold(asTx(tx), h, { apply: true, grain: HOUSEHOLD_GRAIN });
     assert.ok(
       applied.applied && applied.restorePoint && applied.restorePoint.walLsn.length > 0,
       'PRIV-3 2a: P3 an applied run reports its restore point',
@@ -973,12 +1003,12 @@ async function verifyCoreErases(): Promise<void> {
       'PRIV-3 2a: P3 the reference tables and the global movements are unchanged',
     );
     await assert.rejects(
-      eraseHousehold(asTx(tx), h, { apply: true }),
+      eraseHousehold(asTx(tx), h, { apply: true, grain: HOUSEHOLD_GRAIN }),
       ErasureTargetNotFound,
       'PRIV-3 2a: P3 a second run finds nothing to erase',
     );
     await assert.rejects(
-      eraseHousehold(asTx(tx), h, { apply: false }),
+      eraseHousehold(asTx(tx), h, { apply: false, grain: HOUSEHOLD_GRAIN }),
       ErasureTargetNotFound,
       'PRIV-3 2a: P3 a dry run of an erased household finds nothing',
     );
@@ -1005,7 +1035,7 @@ async function verifyDeleteCountChecked(): Promise<void> {
         FOR EACH ROW EXECUTE FUNCTION verify_priv_3_2a_skip_delete()`);
     let thrown: unknown;
     try {
-      await eraseHousehold(asTx(tx), h, { apply: true });
+      await eraseHousehold(asTx(tx), h, { apply: true, grain: HOUSEHOLD_GRAIN });
     } catch (e) {
       thrown = e;
     }
@@ -1217,7 +1247,7 @@ async function verifyPreflightsRefuse(): Promise<void> {
         const before = [await idsByTable(sp, H_SCOPE), await idsByTable(sp, K_SCOPE)];
         let thrown: unknown;
         try {
-          await eraseHousehold(asTx(sp), h, { apply: true });
+          await eraseHousehold(asTx(sp), h, { apply: true, grain: HOUSEHOLD_GRAIN });
         } catch (e) {
           thrown = e;
         }
@@ -1237,7 +1267,7 @@ async function verifyPreflightsRefuse(): Promise<void> {
             `PRIV-3 2a: P4 (${c.check}) the planted row still points at H's row`,
           );
         }
-        const dry = await eraseHousehold(asTx(sp), h, { apply: false });
+        const dry = await eraseHousehold(asTx(sp), h, { apply: false, grain: HOUSEHOLD_GRAIN });
         assert.deepEqual(
           PREFLIGHT_CHECKS.filter((x) => dry.preflights[x] !== 0),
           [c.check],
@@ -1250,7 +1280,7 @@ async function verifyPreflightsRefuse(): Promise<void> {
     await rolledBack(async (sp) => {
       await plantEntry(sp, one(H, 'entries'), { movementId: one(K, 'movements') });
       await assert.doesNotReject(
-        eraseHousehold(asTx(sp), h, { apply: true }),
+        eraseHousehold(asTx(sp), h, { apply: true, grain: HOUSEHOLD_GRAIN }),
         "PRIV-3 2a: P4 (d) H's own entry on another household's movement does not refuse",
       );
       assert.equal(
@@ -1265,247 +1295,260 @@ async function verifyPreflightsRefuse(): Promise<void> {
   });
 }
 
-// ── P6: "Erase one athlete" (FAM-1 step 5, moved from `verify/schema.ts` by PRIV-3 PR 3-i) ─────────
+// ── P6: "Erase one athlete" through the core at athlete grain (PRIV-3 PR 3-i; FAM-1 step 5) ───────
 
-// "Erase one athlete" is `ATHLETE_GRAPH` (`src/erasure/graph.ts`), one ordered list; the two helpers
-// below are generated from it, and the runbook pins and step 5's proofs below all read it.
-async function eraseAthlete(tx: VerifyTx, p: number): Promise<void> {
+/** P's ids in each athlete-grain table, by `ATHLETE_GRAPH`'s raw scope (never through the core). */
+async function athleteIds(tx: VerifyTx, p: number): Promise<Record<string, number[]>> {
+  const out: Record<string, number[]> = {};
   for (const { table, scope } of ATHLETE_GRAPH) {
-    await tx.execute(sql`DELETE FROM ${sql.identifier(table)} WHERE ${scope(p)}`);
-  }
-}
-
-/** One athlete's row count in each table the erasure names (no `deleted_at` filter). */
-async function athleteCounts(tx: VerifyTx, p: number): Promise<Record<string, number>> {
-  const counts: Record<string, number> = {};
-  for (const { table, scope } of ATHLETE_GRAPH) {
-    const [row] = rowsOf<{ n: number }>(
-      await tx.execute(
-        sql`SELECT count(*)::int AS n FROM ${sql.identifier(table)} WHERE ${scope(p)}`,
-      ),
+    out[table] = idsOf(
+      await tx.execute(sql`SELECT id FROM ${sql.identifier(table)} WHERE ${scope(p)} ORDER BY 1`),
     );
-    counts[table] = Number(row.n);
   }
-  return counts;
+  return out;
 }
 
+const countsOf = (ids: Record<string, number[]>) =>
+  Object.fromEntries(Object.entries(ids).map(([t, xs]) => [t, xs.length]));
+
+/** The athlete grain for a profile id: the core takes its `public_id`. */
+async function grainOf(tx: VerifyTx, profileId: number) {
+  const [{ publicId }] = await tx
+    .select({ publicId: schema.profiles.publicId })
+    .from(schema.profiles)
+    .where(eq(schema.profiles.id, profileId));
+  return { kind: 'athlete', profilePublicId: publicId } as const;
+}
+
+/** What a call threw, or `undefined`: so a wrong error fails an assertion that names the proof. */
+async function thrownBy(fn: () => Promise<unknown>): Promise<unknown> {
+  try {
+    await fn();
+  } catch (e) {
+    return e;
+  }
+  return undefined;
+}
+const messageOf = (e: unknown) => String((e as Error | undefined)?.message).slice(0, 160);
+
 /**
- * The runbook's report: TEMPLATE blocks of P's household every one of whose assignment rows (open,
- * closed or hidden) is P's. The household is asked keep-or-remove for each. Scoped to the household,
- * so a stray assignment to another family's block never offers that family's program for removal.
+ * Household A's fixture for P6 (FAM-1 step 5's): two template programs, one shared and one only P is
+ * on, and an athlete-making helper that gives a kid a row in every athlete-grain table (two entries,
+ * one hidden; three assignments, one closed and one hidden), each row's count known in advance.
  */
-async function blocksOnlyThisAthleteWasOn(tx: VerifyTx, p: number, h: number): Promise<number[]> {
-  return idsOf(
-    await tx.execute(sql`
-      SELECT b.id FROM program_blocks b
-       WHERE b.kind = ${PROGRAM_BLOCK_KIND.template} AND b.household_id = ${h}
-         AND EXISTS (SELECT 1 FROM program_assignments a WHERE a.block_id = b.id)
-         AND NOT EXISTS (SELECT 1 FROM program_assignments a
-                          WHERE a.block_id = b.id AND a.profile_id <> ${p})
-       ORDER BY b.id`),
+async function athleteFamily(tx: VerifyTx, A_SCOPE: HouseholdScope) {
+  const exec = asTx(tx);
+  const sharedBlock = await mkTemplateBlock(exec, A_SCOPE, 'priv-3-3i-family');
+  const onlyP = await mkTemplateBlock(exec, A_SCOPE, 'priv-3-3i-only-p');
+  const householdId = await householdOf(tx, sharedBlock);
+  const entryBase = await probeEntryBase(tx, sharedBlock, 'PRIV-3 3-i');
+  // A prescription of household A's own, so every one of the athletes' rows is household A's: the
+  // household graph erases a target with A only when its athlete AND its prescription are A's.
+  const [aPrescription] = await tx
+    .select({ prescriptionId: schema.prescriptions.id })
+    .from(schema.prescriptions)
+    .innerJoin(schema.programBlocks, eq(schema.programBlocks.id, schema.prescriptions.blockId))
+    .where(eq(schema.programBlocks.householdId, householdId))
+    .orderBy(schema.prescriptions.id)
+    .limit(1);
+  assert.ok(
+    aPrescription,
+    "PRIV-3 3-i: household A holds a prescription for the athletes' targets",
   );
-}
-
-/**
- * Pre-flight: another athlete's entry in this athlete's session OR superset (the delete would abort).
- * The household pre-flights (b) and (c), narrowed to one profile (`src/erasure/preflight.ts`).
- */
-async function strayEntriesInAthletesSessions(tx: VerifyTx, p: number): Promise<number[]> {
-  const isP = (id: SQL) => sql`${id} = ${p}`;
-  return shapeIds(tx, sql`${strayEntriesInSessions(isP)} UNION ${strayEntriesInSupersets(isP)}`);
-}
-
-/**
- * Pre-flight: P's rows that point at ANOTHER household's program (a target on its prescription, an
- * assignment to its block). Deleting by `profile_id = P` would remove a row tied to that family's data;
- * no writer makes one, and the household delete's (a) and (h) stop on the same shape. Must be 0.
- */
-async function athleteRowsOnAnotherHouseholdsProgram(tx: VerifyTx, p: number): Promise<number[]> {
-  // The household pre-flights (a) and (h), narrowed to one profile (`src/erasure/preflight.ts`).
-  const isP = (profile: SQL) => sql`${profile} = ${p}`;
-  return shapeIds(tx, sql`${targetsAcrossHouseholds(isP)} UNION ALL ${assignmentsAcross(isP)}`);
-}
-
-async function verifyAthleteErasure({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
-  // ── (f) "Erase one athlete": a row in every table, a sibling left exactly as it was ────────────────
-  await rolledBack(async (tx) => {
-    const exec = asTx(tx);
-    const sharedBlock = await mkTemplateBlock(exec, A_SCOPE, 'fam-1-5-family');
-    const onlyP = await mkTemplateBlock(exec, A_SCOPE, 'fam-1-5-only-p');
-    const otherFamily = await mkTemplateBlock(exec, B_SCOPE, 'fam-1-5-other-family');
-    const householdId = await householdOf(tx, sharedBlock);
-    const entryBase = await probeEntryBase(tx, sharedBlock, 'FAM-1 5');
-    // A prescription of household A's own, so every one of the athletes' rows is household A's: the
-    // household graph erases a target with A only when its athlete AND its prescription are A's.
-    const [aPrescription] = await tx
-      .select({ prescriptionId: schema.prescriptions.id })
-      .from(schema.prescriptions)
-      .innerJoin(schema.programBlocks, eq(schema.programBlocks.id, schema.prescriptions.blockId))
-      .where(eq(schema.programBlocks.householdId, householdId))
-      .orderBy(schema.prescriptions.id)
-      .limit(1);
-    assert.ok(aPrescription, "FAM-1 5: household A holds a prescription for the athletes' targets");
-    const { prescriptionId } = aPrescription;
-    const [{ metricKey }] = await tx
-      .select({ metricKey: schema.metricDefinitions.key })
-      .from(schema.metricDefinitions)
-      .orderBy(schema.metricDefinitions.key)
-      .limit(1);
-    const athlete = async (name: string, onBlocks: number[]) => {
-      const id = await mkKid(tx, householdId, name);
-      const [s] = await tx
+  const { prescriptionId } = aPrescription;
+  const [{ metricKey }] = await tx
+    .select({ metricKey: schema.metricDefinitions.key })
+    .from(schema.metricDefinitions)
+    .orderBy(schema.metricDefinitions.key)
+    .limit(1);
+  const session = async (profileId: number, day: string) =>
+    (
+      await tx
         .insert(schema.sessions)
         .values({
           publicId: newId(),
           clientId: newId(),
-          profileId: id,
-          activityDate: '2026-11-10',
+          profileId,
+          activityDate: day,
           sessionType: SESSION_TYPES[0],
         })
-        .returning({ id: schema.sessions.id });
-      const [ss] = await tx
-        .insert(schema.supersets)
-        .values({ publicId: newId(), clientId: newId(), sessionId: s.id })
-        .returning({ id: schema.supersets.id });
-      for (const hidden of [false, true]) {
-        const [e] = await tx
-          .insert(schema.entries)
-          .values({
-            ...entryBase,
-            publicId: newId(),
-            clientId: newId(),
-            profileId: id,
-            sessionId: s.id,
-            supersetId: ss.id,
-            supersetOrder: hidden ? 2 : 1,
-            prescriptionId: null,
-            prescriptionSet: null,
-            deletedAt: hidden ? new Date() : null,
-          })
-          .returning({ id: schema.entries.id });
-        const [es] = await tx
-          .insert(schema.entrySets)
-          .values({ publicId: newId(), clientId: newId(), entryId: e.id, idx: 1 })
-          .returning({ id: schema.entrySets.id });
-        await tx.insert(schema.entrySetQuantities).values({
+        .returning({ id: schema.sessions.id })
+    )[0].id;
+  const athlete = async (name: string, onBlocks: number[]) => {
+    const id = await mkKid(tx, householdId, name);
+    const sessionId = await session(id, '2026-11-10');
+    const [ss] = await tx
+      .insert(schema.supersets)
+      .values({ publicId: newId(), clientId: newId(), sessionId })
+      .returning({ id: schema.supersets.id });
+    for (const hidden of [false, true]) {
+      const [e] = await tx
+        .insert(schema.entries)
+        .values({
+          ...entryBase,
+          publicId: newId(),
           clientId: newId(),
-          entrySetId: es.id,
-          slot: QUANTITY_SLOT.primary,
-          dimension: UNIT_DIMENSION.mass,
-          unit: 'lb',
-          valueNum: '45',
-        });
-      }
-      await tx.insert(schema.dayReadiness).values({
-        publicId: newId(),
-        profileId: id,
-        readinessDate: '2026-11-10',
-        gateColor: GATE_COLORS[0],
-      });
-      await tx.insert(schema.rampTargets).values({
-        publicId: newId(),
-        profileId: id,
-        metricKey,
-        weekStart: '2026-11-09',
-        targetValue: '10',
-      });
-      await tx
-        .insert(schema.prescriptionTargets)
-        .values({ publicId: newId(), prescriptionId, profileId: id, load: '45' });
-      for (const [i, blockId] of onBlocks.entries()) {
-        await mkAssignment(tx, { blockId, profileId: id, idx: i }, WEEKDAYS);
-      }
-      // A closed and a hidden assignment too: history and a program taken off before it started.
-      await mkAssignment(
-        tx,
-        {
-          blockId: sharedBlock,
           profileId: id,
-          idx: 5,
-          activeFrom: '2026-10-01',
-          activeTo: '2026-10-31',
-        },
-        [2],
-      );
-      await mkAssignment(tx, {
+          sessionId,
+          supersetId: ss.id,
+          supersetOrder: hidden ? 2 : 1,
+          prescriptionId: null,
+          prescriptionSet: null,
+          deletedAt: hidden ? new Date() : null,
+        })
+        .returning({ id: schema.entries.id });
+      const [es] = await tx
+        .insert(schema.entrySets)
+        .values({ publicId: newId(), clientId: newId(), entryId: e.id, idx: 1 })
+        .returning({ id: schema.entrySets.id });
+      await tx.insert(schema.entrySetQuantities).values({
+        clientId: newId(),
+        entrySetId: es.id,
+        slot: QUANTITY_SLOT.primary,
+        dimension: UNIT_DIMENSION.mass,
+        unit: 'lb',
+        valueNum: '45',
+      });
+    }
+    await tx.insert(schema.dayReadiness).values({
+      publicId: newId(),
+      profileId: id,
+      readinessDate: '2026-11-10',
+      gateColor: GATE_COLORS[0],
+    });
+    await tx.insert(schema.rampTargets).values({
+      publicId: newId(),
+      profileId: id,
+      metricKey,
+      weekStart: '2026-11-09',
+      targetValue: '10',
+    });
+    await tx
+      .insert(schema.prescriptionTargets)
+      .values({ publicId: newId(), prescriptionId, profileId: id, load: '45' });
+    for (const [i, blockId] of onBlocks.entries()) {
+      await mkAssignment(tx, { blockId, profileId: id, idx: i }, WEEKDAYS);
+    }
+    // A closed and a hidden assignment too: history and a program taken off before it started.
+    await mkAssignment(
+      tx,
+      {
         blockId: sharedBlock,
         profileId: id,
-        idx: 6,
-        activeFrom: '2026-12-01',
-        deletedAt: new Date(),
-      });
-      return { id, sessionId: s.id, supersetId: ss.id };
-    };
-    const P = await athlete('Erase probe', [sharedBlock, onlyP]);
-    const S = await athlete('Sibling probe', [sharedBlock]);
-    const before = await athleteCounts(tx, P.id);
-    for (const t of ATHLETE_GRAPH_TABLES) {
-      assert.ok(
-        before[t]! > 0,
-        `FAM-1 5: the erased athlete holds a row in ${t} before the erasure`,
+        idx: 5,
+        activeFrom: '2026-10-01',
+        activeTo: '2026-10-31',
+      },
+      [2],
+    );
+    await mkAssignment(tx, {
+      blockId: sharedBlock,
+      profileId: id,
+      idx: 6,
+      activeFrom: '2026-12-01',
+      deletedAt: new Date(),
+    });
+    return { id, sessionId, supersetId: ss.id };
+  };
+  /** The rows `athlete(name, blocks)` plants, per table, written out so no count checks itself. */
+  const known = (blocks: number) => ({
+    entry_set_quantities: 2,
+    entry_sets: 2,
+    entries: 2,
+    supersets: 1,
+    sessions: 1,
+    day_readiness: 1,
+    ramp_targets: 1,
+    prescription_targets: 1,
+    program_assignment_weekdays: blocks * WEEKDAYS.length + 1,
+    program_assignments: blocks + 2,
+    profiles: 1,
+  });
+  return {
+    exec,
+    householdId,
+    sharedBlock,
+    onlyP,
+    entryBase,
+    session,
+    athlete,
+    known,
+    publicIdOf: async (blockId: number) =>
+      (
+        await tx
+          .select({ publicId: schema.programBlocks.publicId })
+          .from(schema.programBlocks)
+          .where(eq(schema.programBlocks.id, blockId))
+      )[0].publicId,
+  };
+}
+
+async function verifyAthleteErasure({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
+  const h = asOwner(A_SCOPE, 'PRIV-3 3-i: P6 household A');
+  const k = asOwner(B_SCOPE, 'PRIV-3 3-i: P6 household B');
+
+  // ── 1 · The survivors: P erased, the sibling, household A's other rows and B exactly as they were.
+  // First and in its own savepoint (the plan's DS1): mutations 813 and 817 widen one table's scope,
+  // and each must fail here, on the survivors or on the owner check, before any count is compared.
+  await rolledBack(async (tx) => {
+    const f = await athleteFamily(tx, A_SCOPE);
+    const P = await f.athlete('Erase probe', [f.sharedBlock, f.onlyP]);
+    const S = await f.athlete('Sibling probe', [f.sharedBlock]);
+    const pIds = await athleteIds(tx, P.id);
+    const siblingBefore = await athleteIds(tx, S.id);
+    const aBefore = await idsByTable(tx, A_SCOPE);
+    const bBefore = await idsByTable(tx, B_SCOPE);
+    const grain = await grainOf(tx, P.id);
+
+    let report: Awaited<ReturnType<typeof eraseHousehold>> | undefined;
+    const thrown = await thrownBy(async () => {
+      report = await eraseHousehold(asTx(tx), h, { apply: true, grain });
+    });
+    assert.equal(
+      thrown,
+      undefined,
+      `PRIV-3 3-i: P6 the core erases athlete P (threw: ${messageOf(thrown)})`,
+    );
+    assert.deepEqual(
+      await athleteIds(tx, S.id),
+      siblingBefore,
+      "PRIV-3 3-i: P6 the sibling's rows are exactly as they were",
+    );
+    assert.deepEqual(
+      countsOf(await athleteIds(tx, P.id)),
+      Object.fromEntries(ATHLETE_GRAPH_TABLES.map((t) => [t, 0])),
+      'PRIV-3 3-i: P6 after the erasure P has no row in any athlete-grain table',
+    );
+    const aAfter = await idsByTable(tx, A_SCOPE);
+    for (const t of GRAPH_NAMES) {
+      const gone = new Set(pIds[t] ?? []);
+      assert.deepEqual(
+        aAfter[t],
+        aBefore[t].filter((id) => !gone.has(id)),
+        `PRIV-3 3-i: P6 household A's ${t} lost exactly P's rows`,
       );
     }
-    const siblingBefore = await athleteCounts(tx, S.id);
-    const blocksBefore = await tx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(schema.programBlocks);
-
-    // The runbook's pre-flights and its report.
     assert.deepEqual(
-      await strayEntriesInAthletesSessions(tx, P.id),
+      await idsByTable(tx, B_SCOPE),
+      bBefore,
+      "PRIV-3 3-i: P6 household B's rows are unchanged, table by table",
+    );
+    // The report is read under P's locks and BEFORE the walk deletes the assignments it depends on.
+    assert.deepEqual(
+      report?.grain === 'athlete' ? report.blocks : null,
+      [await f.publicIdOf(f.onlyP)],
+      'PRIV-3 3-i: P6 an applied run reports the program only P was on, read before the walk',
+    );
+    // Step 4b's pre-flight, positive control (PRIV-3 PR 3b uses it): a sibling who did a workout of
+    // the program only P was on (no assignment) is caught, because removing the block would SET NULL
+    // their session's workout silently.
+    assert.deepEqual(
+      await othersOnTheseBlocks(tx, P.id, [f.onlyP]),
       [],
-      "FAM-1 5: no other athlete's entry is in P's sessions",
+      'PRIV-3 3-i: P6 nobody else logged against the program only P was on',
     );
-    assert.deepEqual(
-      await athleteRowsOnAnotherHouseholdsProgram(tx, P.id),
-      [],
-      "FAM-1 5: none of P's rows points at another household's program",
-    );
-    assert.deepEqual(
-      await blocksOnlyThisAthleteWasOn(tx, P.id, householdId),
-      [onlyP],
-      'FAM-1 5: the report lists the program only P was ever on, not one a sibling was on',
-    );
-    assert.deepEqual(
-      await othersOnTheseBlocks(tx, P.id, [onlyP]),
-      [],
-      'FAM-1 5: nobody else logged against the program only P was on',
-    );
-    // A stray assignment of P to ANOTHER household's block: the pre-flight stops, and the report never
-    // offers that family's program for removal.
-    const stray = await mkAssignment(tx, { blockId: otherFamily, profileId: P.id, idx: 7 }, [1]);
-    assert.deepEqual(
-      await athleteRowsOnAnotherHouseholdsProgram(tx, P.id),
-      [stray],
-      "FAM-1 5: P's assignment to another household's block stops the erasure",
-    );
-    assert.deepEqual(
-      await blocksOnlyThisAthleteWasOn(tx, P.id, householdId),
-      [onlyP],
-      "FAM-1 5: the report never lists another household's program",
-    );
-    await tx
-      .delete(schema.programAssignmentWeekdays)
-      .where(eq(schema.programAssignmentWeekdays.assignmentId, stray));
-    await tx.delete(schema.programAssignments).where(eq(schema.programAssignments.id, stray));
-    const afterStrayRemoved = await athleteCounts(tx, P.id);
-
-    await eraseAthlete(tx, P.id);
-    assert.deepEqual(
-      await athleteCounts(tx, P.id),
-      Object.fromEntries(ATHLETE_GRAPH_TABLES.map((t) => [t, 0])),
-      'FAM-1 5: after the erasure the athlete has no row in any table',
-    );
-    void afterStrayRemoved;
-    assert.deepEqual(
-      await athleteCounts(tx, S.id),
-      siblingBefore,
-      "FAM-1 5: the sibling's rows are exactly as they were",
-    );
-    // Step 4b's pre-flight, positive control: a sibling who did a workout of that program (no assignment)
-    // is caught, because removing the block would SET NULL their session's workout silently.
-    const w = (await insertWorkoutOwnedBy(exec, A_SCOPE, {
-      blockId: onlyP,
+    const w = (await insertWorkoutOwnedBy(f.exec, A_SCOPE, {
+      blockId: f.onlyP,
       clientId: newId(),
       name: 'Only P day',
       description: null,
@@ -1523,77 +1566,221 @@ async function verifyAthleteErasure({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
       })
       .returning({ id: schema.sessions.id });
     assert.deepEqual(
-      await othersOnTheseBlocks(tx, P.id, [onlyP]),
+      await othersOnTheseBlocks(tx, P.id, [f.onlyP]),
       [borrowed.id],
-      "FAM-1 5: a sibling's session on a workout of a program only P was on is caught before its removal",
-    );
-    assert.deepEqual(
-      await tx.select({ n: sql<number>`count(*)::int` }).from(schema.programBlocks),
-      blocksBefore,
-      "FAM-1 5: the household's programs are untouched (program text belongs to the household)",
+      "PRIV-3 3-i: P6 a sibling's session on a workout of a program only P was on is caught before its removal",
     );
   });
 
-  // The pre-flight's positive controls: a sibling's entry in P's session, and one in P's superset from
-  // the sibling's own session. Each is caught, and each makes the erasure abort on its FK.
+  // ── 2 · The resolve: an athlete outside the scope's household is not found, in both modes ────────
   await rolledBack(async (tx) => {
-    const exec = asTx(tx);
-    const blockId = await mkTemplateBlock(exec, A_SCOPE, 'fam-1-5-stray');
-    const householdId = await householdOf(tx, blockId);
-    const entryBase = await probeEntryBase(tx, blockId, 'FAM-1 5');
-    const P = await mkKid(tx, householdId, 'Stray probe');
-    const S = await mkKid(tx, householdId, 'Stray sibling');
-    const session = async (profileId: number, day: string) =>
-      (
-        await tx
-          .insert(schema.sessions)
-          .values({
-            publicId: newId(),
-            clientId: newId(),
-            profileId,
-            activityDate: day,
-            sessionType: SESSION_TYPES[0],
-          })
-          .returning({ id: schema.sessions.id })
-      )[0].id;
-    const pSession = await session(P, '2026-11-10');
-    const sSession = await session(S, '2026-11-11');
-    const [pSuperset] = await tx
-      .insert(schema.supersets)
-      .values({ publicId: newId(), clientId: newId(), sessionId: pSession })
-      .returning({ id: schema.supersets.id });
-    const siblingEntry = async (over: Partial<typeof schema.entries.$inferInsert>) =>
-      (
-        await tx
-          .insert(schema.entries)
-          .values({
-            ...entryBase,
-            publicId: newId(),
-            clientId: newId(),
-            profileId: S,
-            supersetId: null,
-            supersetOrder: null,
-            prescriptionId: null,
-            prescriptionSet: null,
-            ...over,
-          })
-          .returning({ id: schema.entries.id })
-      )[0].id;
-    const inSession = await siblingEntry({ sessionId: pSession });
-    const inSuperset = await siblingEntry({
-      sessionId: sSession,
-      supersetId: pSuperset.id,
-      supersetOrder: 1,
-    });
+    const f = await athleteFamily(tx, A_SCOPE);
+    const P = await f.athlete('Resolve probe', [f.sharedBlock]);
+    const kBlock = await mkTemplateBlock(f.exec, B_SCOPE, 'priv-3-3i-resolve-k');
+    const kAthlete = await mkKid(tx, await householdOf(tx, kBlock), 'Resolve probe K');
+    const aBefore = await idsByTable(tx, A_SCOPE);
+    const bBefore = await idsByTable(tx, B_SCOPE);
+    const cases = [
+      ["H's scope with K's athlete", h, await grainOf(tx, kAthlete)],
+      ["K's scope with H's athlete", k, await grainOf(tx, P.id)],
+      ['an unknown public_id', h, { kind: 'athlete', profilePublicId: newId() } as const],
+    ] as const;
+    for (const [what, scope, grain] of cases) {
+      for (const apply of [true, false]) {
+        const thrown = await thrownBy(() => eraseHousehold(asTx(tx), scope, { apply, grain }));
+        assert.ok(
+          thrown instanceof ErasureAthleteNotInHousehold,
+          `PRIV-3 3-i: P6 ${what} refuses with ErasureAthleteNotInHousehold (${apply ? 'apply' : 'dry run'}; threw: ${messageOf(thrown)})`,
+        );
+      }
+    }
     assert.deepEqual(
-      await strayEntriesInAthletesSessions(tx, P),
-      [inSession, inSuperset].sort((a, b) => a - b),
-      "FAM-1 5: a sibling's entry in P's session, and one in P's superset, are both caught by the pre-flight",
+      [await idsByTable(tx, A_SCOPE), await idsByTable(tx, B_SCOPE)],
+      [aBefore, bBefore],
+      'PRIV-3 3-i: P6 a refused resolve changes no row of A or B',
     );
-    await expectRejectedBy('entries_superset_id_supersets_id_fk', () => eraseAthlete(tx, P), tx);
+  });
+
+  // ── 3 · Each athlete pre-flight, planted alone, refuses naming itself and changes nothing ────────
+  type Plant = (
+    tx: VerifyTx,
+    f: Awaited<ReturnType<typeof athleteFamily>>,
+    P: Awaited<ReturnType<Awaited<ReturnType<typeof athleteFamily>>['athlete']>>,
+    S: Awaited<ReturnType<Awaited<ReturnType<typeof athleteFamily>>['athlete']>>,
+  ) => Promise<{ ids: number[] }>;
+  const kPrescription = async (tx: VerifyTx) =>
+    (await populateEveryGraphTable(tx, B_SCOPE, 'priv-3-3i-k')).planted.get('prescriptions')![0];
+  const siblingEntry = async (
+    tx: VerifyTx,
+    f: Awaited<ReturnType<typeof athleteFamily>>,
+    profileId: number,
+    over: Partial<typeof schema.entries.$inferInsert>,
+  ) =>
+    (
+      await tx
+        .insert(schema.entries)
+        .values({
+          ...f.entryBase,
+          publicId: newId(),
+          clientId: newId(),
+          profileId,
+          supersetId: null,
+          supersetOrder: null,
+          prescriptionId: null,
+          prescriptionSet: null,
+          ...over,
+        })
+        .returning({ id: schema.entries.id })
+    )[0].id;
+  const letters: { check: AthletePreflightCheck; what: string; plant: Plant }[] = [
+    {
+      check: 'a',
+      what: "P's target on another household's prescription",
+      plant: async (tx, _f, P) => {
+        const [t] = await tx
+          .insert(schema.prescriptionTargets)
+          .values({
+            publicId: newId(),
+            prescriptionId: await kPrescription(tx),
+            profileId: P.id,
+            load: '45',
+          })
+          .returning({ id: schema.prescriptionTargets.id });
+        return { ids: [t.id] };
+      },
+    },
+    {
+      check: 'b',
+      what: "a sibling's entry in P's session",
+      plant: async (tx, f, P, S) => ({
+        ids: [await siblingEntry(tx, f, S.id, { sessionId: P.sessionId })],
+      }),
+    },
+    {
+      check: 'c',
+      what: "a sibling's entry, in the sibling's own session, in P's superset",
+      plant: async (tx, f, P, S) => ({
+        ids: [
+          await siblingEntry(tx, f, S.id, {
+            sessionId: S.sessionId,
+            supersetId: P.supersetId,
+            supersetOrder: 3,
+          }),
+        ],
+      }),
+    },
+    {
+      check: 'h',
+      what: "P's assignment to another household's program",
+      // A fresh program of B's that only P is on (by the stray), so a report that read every
+      // household's programs would list it.
+      plant: async (tx, f, P) => {
+        const kBlock = await mkTemplateBlock(f.exec, B_SCOPE, 'priv-3-3i-stray-k');
+        return { ids: [await mkAssignment(tx, { blockId: kBlock, profileId: P.id, idx: 7 }, [1])] };
+      },
+    },
+  ];
+  for (const c of letters) {
+    await rolledBack(async (tx) => {
+      const f = await athleteFamily(tx, A_SCOPE);
+      const P = await f.athlete('Pre-flight probe', [f.sharedBlock, f.onlyP]);
+      const S = await f.athlete('Pre-flight sibling', [f.sharedBlock]);
+      const planted = await c.plant(tx, f, P, S);
+      const grain = await grainOf(tx, P.id);
+      assert.deepEqual(
+        (await athletePreflightRows(tx, (id) => sql`${id} = ${P.id}`))[c.check],
+        planted.ids,
+        `PRIV-3 3-i: P6 (${c.check}) athletePreflightRows finds exactly ${c.what}`,
+      );
+      const before = [await idsByTable(tx, A_SCOPE), await idsByTable(tx, B_SCOPE)];
+      const thrown = await thrownBy(() => eraseHousehold(asTx(tx), h, { apply: true, grain }));
+      assert.ok(
+        thrown instanceof ErasurePreflightRefused && thrown.check === c.check,
+        `PRIV-3 3-i: P6 (${c.check}) ${c.what} refuses the erasure, naming (${c.check}) (threw: ${messageOf(thrown)})`,
+      );
+      assert.deepEqual(
+        [await idsByTable(tx, A_SCOPE), await idsByTable(tx, B_SCOPE)],
+        before,
+        `PRIV-3 3-i: P6 (${c.check}) the refusal changes no row of A or B`,
+      );
+      const dry = await eraseHousehold(asTx(tx), h, { apply: false, grain });
+      assert.deepEqual(
+        ATHLETE_PREFLIGHT_CHECKS.filter((x) => dry.preflights[x] !== 0),
+        [c.check],
+        `PRIV-3 3-i: P6 (${c.check}) the dry run reports (${c.check}) alone`,
+      );
+      // The report never offers another household's program, even one only P is on (by the stray).
+      assert.deepEqual(
+        dry.blocks,
+        [await f.publicIdOf(f.onlyP)],
+        "PRIV-3 3-i: P6 the report never lists another household's program",
+      );
+    });
+  }
+
+  // ── 4 · Known counts: a hidden athlete's rows, counted and deleted, equal what was planted ────────
+  // Separate from case 1 (DS1): here the counts are compared with numbers written down in advance,
+  // so a scope shared by the count and the delete cannot hide an undercount (CX4).
+  await rolledBack(async (tx) => {
+    const f = await athleteFamily(tx, A_SCOPE);
+    const P = await f.athlete('Known-count probe', [f.sharedBlock, f.onlyP]);
+    await f.athlete('Known-count sibling', [f.sharedBlock]);
+    // A hidden athlete is erased like a live one: the resolve reads no deleted_at.
+    await tx
+      .update(schema.profiles)
+      .set({ deletedAt: new Date() })
+      .where(eq(schema.profiles.id, P.id));
+    const planted = await athleteIds(tx, P.id);
+    const known = f.known(2);
+    assert.deepEqual(
+      countsOf(planted),
+      known,
+      'PRIV-3 3-i: P6 the fixture planted the known number of P rows in each athlete-grain table',
+    );
+    const expected = ATHLETE_GRAPH_TABLES.map((t) => ({ table: t, rows: known[t] }));
+    const grain = await grainOf(tx, P.id);
+    const dry = await eraseHousehold(asTx(tx), h, { apply: false, grain });
+    assert.equal(dry.grain, 'athlete', 'PRIV-3 3-i: P6 the report names its grain');
+    assert.deepEqual(
+      dry.counts,
+      expected,
+      "PRIV-3 3-i: P6 the dry run counts exactly P's planted rows, in ATHLETE_GRAPH order and no other table",
+    );
+    assert.deepEqual(
+      dry.preflights,
+      Object.fromEntries(ATHLETE_PREFLIGHT_CHECKS.map((c) => [c, 0])),
+      'PRIV-3 3-i: P6 the dry run reads the athlete letters (a), (b), (c) and (h), each zero',
+    );
+    assert.deepEqual(dry.members, [], 'PRIV-3 3-i: P6 the athlete grain reports no membership');
+    assert.deepEqual(
+      dry.blocks,
+      [await f.publicIdOf(f.onlyP)],
+      'PRIV-3 3-i: P6 the report lists the program only P was ever on, not one a sibling was on',
+    );
+    assert.equal(dry.restorePoint, null, 'PRIV-3 3-i: P6 a dry run reports no restore point');
+    const applied = await eraseHousehold(asTx(tx), h, { apply: true, grain });
+    assert.deepEqual(
+      applied.counts,
+      expected,
+      "PRIV-3 3-i: P6 the applied run deletes exactly P's planted rows, table by table",
+    );
+    assert.ok(
+      applied.restorePoint && applied.restorePoint.walLsn.length > 0,
+      'PRIV-3 3-i: P6 an applied run reports its restore point',
+    );
+    assert.equal(
+      await stillThere(tx, new Map(Object.entries(planted))),
+      0,
+      'PRIV-3 3-i: P6 every planted row of the hidden athlete is gone by raw id',
+    );
+    const again = await thrownBy(() => eraseHousehold(asTx(tx), h, { apply: true, grain }));
+    assert.ok(
+      again instanceof ErasureAthleteNotInHousehold,
+      `PRIV-3 3-i: P6 a second run finds no athlete to erase (threw: ${messageOf(again)})`,
+    );
   });
   console.log(
-    "✓ FAM-1 5: erasing one athlete removes their row in every table (hidden ones too) and leaves a sibling and the household's programs exactly as they were; the pre-flights catch a sibling's entry in their session or superset (which aborts the erasure) and a row on another household's program; the report lists only this household's program only they were on",
+    `✓ PRIV-3 3-i: P6 erasing one athlete through the core removes exactly their rows in all ${ATHLETE_GRAPH_TABLES.length} athlete-grain tables (a hidden athlete too), leaves a sibling, household A's other rows and household B as they were, refuses an athlete outside the household in both modes, refuses each of (a), (b), (c) and (h) planted alone, and lists only this household's program only they were on`,
   );
 }
 
@@ -1613,7 +1800,10 @@ async function verifyHiddenHouseholdErased(): Promise<void> {
   });
   const executor: Executor = asPg;
   await assert.doesNotReject(
-    eraseHousehold(executor, asOwner(P5_SCOPE, 'PRIV-3 2a: P5'), { apply: true }),
+    eraseHousehold(executor, asOwner(P5_SCOPE, 'PRIV-3 2a: P5'), {
+      apply: true,
+      grain: HOUSEHOLD_GRAIN,
+    }),
     'PRIV-3 2a: P5 the core erases a hidden household',
   );
   const left = await db.transaction(async (tx) => stillThere(tx, planted));

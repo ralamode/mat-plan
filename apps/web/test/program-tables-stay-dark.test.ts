@@ -59,6 +59,11 @@ describe('the program tables stay dark (FAM-1 4a-i, 4b, 5)', () => {
     // `apps/web` import (`test/program-imports.test.ts`), and only an operator's correction or
     // `db:verify` runs them.
     'packages/db/src/erasure/preflight.ts',
+    // PRIV-3 3-i's athlete owner check reads a weekday row's owner through its assignment
+    // (`schema.programAssignments.profileId`, named columns in a `RETURNING`). The delete core's own
+    // entry, as the graph's note above asks; same reason: no barrel re-export, no `apps/web` import,
+    // and only an operator's correction or `db:verify` runs it.
+    'packages/db/src/erasure/erase.ts',
   ];
   const PATTERNS: Record<string, RegExp> = {
     insert: new RegExp(`\\.insert\\(\\s*(?:schema\\.)?(?:${TABLES})\\b`),
