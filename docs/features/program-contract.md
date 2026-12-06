@@ -743,11 +743,11 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
     P41–P44). `occurrencesSchema` (`program-shapes.ts`) is on `DayPlan.occurrences` and on each
     `ProgramView` athlete, the list as of `today` across every program they are on; the day reads
     carry it only on the days Move day opens from. An entry is `liveWorkoutRefSchema` (the piece
-    `movedAway` also extends) plus `programName`, `firstDueDay`, `onDay` and the optional `reason`,
-    `started` and `canMoveBack`; moved is `onDay !== firstDueDay`, never a flag. A workout is
+    `movedAway` also extends) plus `programName`, `firstDueDay`, `onDay` and the optional `fromDay`,
+    `reason`, `started` and `canMoveBack`; moved is `onDay !== firstDueDay`, never a flag. A workout is
     listed at most once on a day, and an occurrence once. **Listed is not movable**: the write
-    decides. The program page reads `canMoveBack` only under `occurrenceSchema`'s matching rule
-    (question contract-shapes-2). Which occurrences, in what order, and what absent means are the
+    decides. The program page reads `canMoveBack` by the day toast's rule, matching `fromDay` too
+    (`occurrenceSchema`; maintainer, 2026-12-05). Which occurrences, in what order, and what absent means are the
     schemas' docblocks.
 
 ## Traps

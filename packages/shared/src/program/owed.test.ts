@@ -129,10 +129,10 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
     'PR 8: the fakes return `occurrences` on a re-read after a move, the moved occurrence listed once on its new day (0b-iii)',
   );
   it.todo(
-    '2w: the resolver lists `reason` and `canMoveBack` on a moved occurrence only (onDay ≠ firstDueDay); the case table proves the pairing the schema does not refuse (0b-iii)',
+    '2w: the resolver lists `fromDay`, `reason` and `canMoveBack` on a moved occurrence only (onDay ≠ firstDueDay), `fromDay` always on one (the active move’s); the case table proves the pairing the schema does not refuse (0b-iii)',
   );
   it.todo(
-    'chunk 4a (lane P): the program page’s toast offers a move home’s Move back only from a re-read occurrence whose firstDueDay is the receipt’s fromDay and whose onDay is its toDay, reading the entry with the request’s workoutPublicId, and handles any refusal (`not_scheduled`, `already_on_day`) (0b-iii; contract-shapes-2)',
+    'chunk 4a (lane P): the program page’s toast offers a move’s Move back only from the re-read entry with the request’s workoutPublicId and firstDueDay whose fromDay and onDay are the receipt’s fromDay and toDay (the day toast’s rule); a chained return (D → T1 → T2 → T1) offers none; any refusal is handled (0b-iii; contract-shapes-2)',
   );
   it.todo(
     'chunk 4a (lane P): the missed-workout sheet reads `occurrences` with onDay before today, most recent first; Move day reads its program’s entries and counts destination rows from all of them, reading `logged` from today’s own rows (no refusal catches it, P43); the sheet says why a past workout with an un-ticked set is not listed (it counts as started, RG38)',

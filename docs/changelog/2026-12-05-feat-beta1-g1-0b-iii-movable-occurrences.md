@@ -10,7 +10,7 @@ writer or screen fills the list yet, and nothing a person sees changes.
   missed-workout window or was first due inside it. It is what Move day and the missed-workout sheet
   will read.
 - **Each entry** names the workout and its program, the day it was first due and the day it sits on.
-  Optionally it also carries the reason it was moved, whether a set of it is logged there, and
+  Optionally it also carries the day its move left, the reason it was moved, whether a set of it is logged there, and
   whether Move back is possible. A workout is listed at most once on a day.
 - `liveWorkoutRefSchema`, the piece a day's "moved away" list also uses, moves from `day-shapes.ts`
   to `program-shapes.ts`, beside `programRefSchema`, as P41 places it.

@@ -267,15 +267,17 @@ describe('the movable occurrences: one list per athlete, on a day and on the pro
     ...anOccurrence,
     firstDueDay: addDays(TODAY, -1),
     onDay: LATER,
+    fromDay: addDays(TODAY, -1),
     reason: MOVE_REASON.travel,
     canMoveBack: true,
   };
 
-  it('takes exactly its keys, the three optional ones included', () => {
+  it('takes exactly its keys, the four optional ones included', () => {
     expect(Object.keys(occurrenceSchema.shape).sort()).toEqual(
       [
         'canMoveBack',
         'firstDueDay',
+        'fromDay',
         'name',
         'onDay',
         'programName',
@@ -313,6 +315,15 @@ describe('the movable occurrences: one list per athlete, on a day and on the pro
   it('started and Move back are true or absent, never false', () => {
     expect(occurrenceSchema.safeParse({ ...anOccurrence, started: false }).success).toBe(false);
     expect(occurrenceSchema.safeParse({ ...moved, canMoveBack: false }).success).toBe(false);
+  });
+
+  it('carries the active move’s fromDay, a day or absent (contract-shapes-2)', () => {
+    expect(occurrenceSchema.parse(moved).fromDay).toBe(addDays(TODAY, -1));
+    for (const fromDay of [null, '2026-13-01', 'yesterday']) {
+      expect(occurrenceSchema.safeParse({ ...moved, fromDay }).success, String(fromDay)).toBe(
+        false,
+      );
+    }
   });
 
   it('lists only a live workout: a null id is refused', () => {

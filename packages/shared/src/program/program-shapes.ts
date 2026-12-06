@@ -374,29 +374,32 @@ export const liveWorkoutRefSchema = z.object({
  * **One occurrence of a workout, as Move day and the missed-workout sheet list it** (Beta 1 spec
  * K14, § Workout occurrences; chunk 0 plan 0b-iii, P41). **Listed is not movable:** today's started
  * one is listed so a sheet can say why it stays, and one moved into the window from a first due
- * day before today − `MISSED_MOVE_WINDOW_DAYS` is listed and too old; the write decides. `firstDueDay` names it with the
- * athlete and the workout, as `moveWorkoutSchema` does. `onDay` is where it sits: its first due day,
+ * day before today − `MISSED_MOVE_WINDOW_DAYS` is listed and too old; the write decides.
+ * `firstDueDay` names it with the athlete and the workout, as `moveWorkoutSchema` does. `onDay` is where it sits: its first due day,
  * or its active move's `toDay`, so moved or not is `onDay !== firstDueDay` and no flag says it.
  * `programName` is there because the athlete may be on programs the screen does not name.
  *
- * - `reason` is the active move's, when the person gave one. It and `canMoveBack` are on a moved
- *   occurrence only (`onDay !== firstDueDay`); the schema does not refuse them on an unmoved one,
- *   so that pairing is the producer's, proved by chunk 2w's case table (owed).
+ * - `fromDay` is the active move's: the day it left, which is `firstDueDay` for a first move and
+ *   an earlier destination for a chained one (added to P41's keys, maintainer, 2026-12-05,
+ *   question contract-shapes-2).
+ * - `reason` is the active move's, when the person gave one.
+ * - `fromDay`, `reason` and `canMoveBack` are on a moved occurrence only (`onDay !==
+ *   firstDueDay`), and a moved one always has `fromDay`. The schema does not hold that pairing; it
+ *   is the producer's, proved by chunk 2w's case table (owed).
  * - `started`: a set of it is logged, live or un-ticked, on `onDay` (RG38). Present and `true`, or
  *   absent; the list reaches days whose rows are not on the read, so it needs saying here, where a
  *   day's own workouts do not (P32).
  * - `canMoveBack`: `dayMoveSchema`'s flag with its meaning (`./day-shapes`): Move back of the
- *   **active** move, a return to that move's `fromDay`, which this entry does not carry. So the
- *   program page's toast reads it for a move home only when its receipt's `fromDay` is this
- *   entry's `firstDueDay` and its `toDay` is this entry's `onDay`. Even then a chain that came back
- *   to `onDay` (D → T1 → T2 → T1) carries a flag for T2, not D; the write's refusal
- *   (`not_scheduled` or `already_on_day`) is the recovery. The toast reads the entry with the
- *   request's `workoutPublicId`: two workouts moved together share both days. Whether the entry should carry `fromDay` to close that is question contract-shapes-2.
+ *   **active** move, a return to its `fromDay`. The program page's toast reads it by the day
+ *   toast's rule: only from the re-read entry with the request's `workoutPublicId` and
+ *   `firstDueDay` whose `fromDay` and `onDay` are the receipt's `fromDay` and `toDay`. A chain that
+ *   came back to `onDay` (D → T1 → T2 → T1) then has `fromDay` T2, so it offers no Move back to D.
  */
 export const occurrenceSchema = liveWorkoutRefSchema.extend({
   programName: programNameSchema,
   firstDueDay: isoDaySchema,
   onDay: isoDaySchema,
+  fromDay: isoDaySchema.optional(),
   reason: moveReasonSchema.optional(),
   started: z.literal(true).optional(),
   canMoveBack: z.literal(true).optional(),
