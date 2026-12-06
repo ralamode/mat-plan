@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // check-mermaid: parse every Mermaid block in markdown with the Mermaid version GitHub renders with
-// (DX-20, docs/plans/dx-20-pr-mermaid-check.md). Parse only; nothing is rendered.
+// (DX-20, docs/plans/dx-20-pr-mermaid-check.md). A syntax check: parse only, nothing is laid out or
+// rendered, so a diagram that parses can still fail later in GitHub's renderer (rare; not caught).
 //
 //   node check-mermaid.mjs --event "$GITHUB_EVENT_PATH"   # CI: the PR description in the payload
 //   node check-mermaid.mjs --file a.md [--file b.md …]    # local: any markdown, e.g.
@@ -18,8 +19,10 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
-// C0/C1 controls (keeping \t and \n) and the bidi controls: no terminal escapes, no reordering.
-const UNSAFE = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g;
+// C0/C1 controls (keeping \t and \n) and every Bidi_Control character (U+061C, U+200E-200F,
+// U+202A-202E, U+2066-2069): no terminal escapes, no reordering.
+const UNSAFE =
+  /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 const clean = (s) => String(s).replace(UNSAFE, '');
 
 // Mermaid's defaults for this check. Applied before EVERY block: a %%{init}%% directive in one block
@@ -74,14 +77,19 @@ function readSources(argv, env) {
   if (pr === null || typeof pr !== 'object' || !('body' in pr)) {
     throw new UsageError('the payload has no pull_request.body (not a pull_request event?)');
   }
+  if (pr.body !== null && typeof pr.body !== 'string') {
+    throw new UsageError('pull_request.body is neither a string nor null');
+  }
   return [{ where: `PR #${Number(pr.number)} description`, text: pr.body ?? '' }];
 }
 
-/** Every fenced block whose info string's first word is `mermaid`, as CommonMark (and GitHub) sees it. */
+/** Every fenced block whose info string's first word is `mermaid`, as CommonMark (and GitHub) sees it:
+ *  the info string's backslash escapes and character references decoded (```&#109;ermaid is mermaid). */
 function mermaidBlocks(md, text) {
+  const lang = (t) => md.utils.unescapeAll(t.info).trim().split(/\s+/)[0];
   return md
     .parse(text.replace(/\r\n?/g, '\n'), {})
-    .filter((t) => t.type === 'fence' && t.info.trim().split(/\s+/)[0] === 'mermaid')
+    .filter((t) => t.type === 'fence' && lang(t) === 'mermaid')
     .map((t) => ({ line: t.map[0] + 1, code: t.content.replace(/\n$/, '') }));
 }
 
@@ -109,9 +117,10 @@ async function loadParser() {
     }
   }
   const mermaid = (await import('mermaid')).default;
-  return async (code) => {
-    mermaid.initialize(BASE_CONFIG);
-    await mermaid.parse(code);
+  return {
+    // Outside the per-block try below: a failure here is the checker's, not the diagram's.
+    reset: () => mermaid.initialize(BASE_CONFIG),
+    parse: (code) => mermaid.parse(code),
   };
 }
 
@@ -119,7 +128,7 @@ async function main(argv, env) {
   const sources = readSources(argv, env);
   const { default: MarkdownIt } = await import('markdown-it');
   const md = new MarkdownIt('commonmark');
-  const parse = await loadParser();
+  const mermaid = await loadParser();
 
   const report = [];
   let blocks = 0;
@@ -128,8 +137,9 @@ async function main(argv, env) {
     for (const { line, code } of mermaidBlocks(md, text)) {
       i += 1;
       blocks += 1;
+      mermaid.reset();
       try {
-        await parse(code);
+        await mermaid.parse(code);
       } catch (e) {
         const first = code.split('\n').find((l) => l.trim() && !l.trim().startsWith('%%')) ?? '';
         const message = String(e?.message ?? e)
@@ -158,14 +168,19 @@ async function main(argv, env) {
   return report.length > 0 ? 1 : 0;
 }
 
+// process.exitCode, never process.exit(): stdout to a pipe can be asynchronous (macOS), and exit()
+// would cut off the report, the window's closing marker and the summary.
 main(process.argv.slice(2), process.env).then(
-  (code) => process.exit(code),
+  (code) => {
+    process.exitCode = code;
+  },
   (e) => {
     if (e instanceof UsageError) {
       console.error(`check-mermaid: ${clean(e.message)}`);
-      process.exit(2);
+      process.exitCode = 2;
+      return;
     }
     console.error(`check-mermaid crashed: ${clean(e?.stack ?? e)}`);
-    process.exit(3);
+    process.exitCode = 3;
   },
 );

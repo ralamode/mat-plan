@@ -5,6 +5,10 @@
 # parser that accepts everything (case 3) fails the suite.
 set -u
 cd "$(dirname "$0")"
+# The workflow runs this with its own env: a re-run would pass GITHUB_RUN_ATTEMPT=2, which every
+# --event case below would read as a refused re-run. Each case sets what it tests, nothing else.
+export GITHUB_RUN_ATTEMPT=1
+unset GITHUB_ACTIONS
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 pass=0
@@ -133,6 +137,8 @@ cat > "$TMP/containers.md" <<EOF
   ${F}
 EOF
 run 'blocks in a block quote and a list item are found' 1 '2 mermaid block(s), 2 failing' -- --file "$TMP/containers.md"
+printf '%s&#109;ermaid\nsequenceDiagram\n  A->>B: broken; behind a character reference\n%s\n' "$F" "$F" > "$TMP/entity.md"
+run 'an info string written as a character reference is still mermaid' 1 '1 mermaid block(s), 1 failing' -- --file "$TMP/entity.md"
 printf '%smermaid\r\nflowchart TD\r\n  A --> B\r\n%s\r\n' "$F" "$F" > "$TMP/crlf.md"
 run 'CRLF line endings parse' 0 '1 mermaid block(s), 0 failing' -- --file "$TMP/crlf.md"
 
@@ -148,44 +154,55 @@ EOF
 run 'a label full of HTML parses' 0 '1 mermaid block(s), 0 failing' -- --file "$TMP/hostile.md"
 
 # 7. Injection: description text and parser messages cannot act as workflow commands, and no
-#    terminal escape reaches stdout.
+#    terminal escape or bidi control reaches stdout. The reported first line carries both, next to a
+#    printable sentinel that must survive, so the check cannot pass by the line going unreported.
 ESC=$'\e'
 RLO="$(printf '\342\200\256')" # U+202E, right-to-left override
+LRM="$(printf '\342\200\216')" # U+200E, left-to-right mark
 cat > "$TMP/inject.md" <<EOF
 ${F}mermaid
-::warning::forged first line ${RLO}reversed
+::warning::forged ${ESC}]52;c;cHduZWQ=${ESC}\\ ${RLO}${LRM}SENTINEL-1
 ${F}
 
 ${F}mermaid
 sequenceDiagram
-  A->>B: x; a ##[error]forged %0A::notice::forged ${ESC}]52;c;cHduZWQ=${ESC}\\
+  A->>B: x; a ##[error]forged %0A::notice::forged
   Note over A: x
 ${F}
 EOF
-OUT="$(GITHUB_ACTIONS=true node check-mermaid.mjs --file "$TMP/inject.md" 2>/dev/null)"
+OUT="$(GITHUB_ACTIONS=true node check-mermaid.mjs --file "$TMP/inject.md" 2>"$TMP/stderr")"
 code=$?
 if [ "$code" = 1 ] && [ "$(printf '%s\n' "$OUT" | tail -n 1)" = '2 mermaid block(s), 2 failing' ]; then
   ok 'injection fixture: both blocks fail'
 else
   bad "injection fixture: exit $code, summary '$(printf '%s\n' "$OUT" | tail -n 1)'"
 fi
-token="$(printf '%s\n' "$OUT" | sed -n 's/^::stop-commands::\(.*\)$/\1/p' | head -n 1)"
-if [ -z "$token" ]; then
-  bad 'injection: no stop-commands window'
+if [ -s "$TMP/stderr" ]; then bad "injection: stderr is not empty: $(head -c 200 "$TMP/stderr")"; else ok 'injection: nothing on stderr'; fi
+# Exactly one window: one stop line, then one matching resume line, then our one annotation.
+starts="$(printf '%s\n' "$OUT" | grep -n '^::stop-commands::' || true)"
+token="$(printf '%s\n' "$starts" | sed -n 's/^[0-9]*:::stop-commands::\(.*\)$/\1/p')"
+if [ "$(printf '%s\n' "$starts" | grep -c .)" != 1 ] || [ -z "$token" ]; then
+  bad "injection: want exactly one stop-commands line, got: $starts"
 else
-  outside="$(printf '%s\n' "$OUT" | awk -v t="::$token::" -v s="::stop-commands::$token" '
-    $0 == s { inwin = 1; print; next }
-    $0 == t { inwin = 0; print; next }
-    !inwin { print }')"
+  start_n="${starts%%:*}"
+  end_n="$(printf '%s\n' "$OUT" | grep -nxF "::$token::" | cut -d: -f1)"
+  ann_n="$(printf '%s\n' "$OUT" | grep -nE '^::error::[0-9]+ of [0-9]+ Mermaid block\(s\) do not parse; the log above names each one$' | cut -d: -f1)"
+  if [ -n "$end_n" ] && [ "$(printf '%s\n' "$end_n" | grep -c .)" = 1 ] && [ "$end_n" -gt "$start_n" ] &&
+    [ -n "$ann_n" ] && [ "$ann_n" -gt "$end_n" ]; then
+    ok 'injection: one window, closed, then the annotation'
+  else
+    bad "injection: window or annotation out of order (start $start_n, end '$end_n', annotation '$ann_n')"
+  fi
+  outside="$(printf '%s\n' "$OUT" | awk -v s="$start_n" -v e="${end_n:-999999}" 'NR < s || NR > e')"
   stray="$(printf '%s\n' "$outside" | sed 's/^[[:space:]]*//' | grep -E '^::' |
-    grep -vxF -e "::stop-commands::$token" -e "::$token::" |
     grep -vE '^::error::[0-9]+ of [0-9]+ Mermaid block\(s\) do not parse; the log above names each one$')"
   if [ -z "$stray" ]; then ok 'injection: no workflow command outside the window but our own'; else bad "injection: stray command outside the window: $stray"; fi
   if printf '%s\n' "$outside" | grep -qF '##['; then bad 'injection: ##[ outside the window'; else ok 'injection: no ##[ outside the window'; fi
-  if printf '%s\n' "$OUT" | grep -qF 'forged first line'; then ok 'injection: the forged line is reported (inside the window)'; else bad 'injection: the forged block is not reported'; fi
 fi
+if printf '%s\n' "$OUT" | grep -qF 'SENTINEL-1'; then ok 'injection: the forged line is reported'; else bad 'injection: the forged line is not reported'; fi
 if printf '%s' "$OUT" | grep -q "$ESC"; then bad 'injection: an escape character reached stdout'; else ok 'injection: no escape character on stdout'; fi
 if printf '%s' "$OUT" | grep -qF "$RLO"; then bad 'injection: a bidi override reached stdout'; else ok 'injection: no bidi override on stdout'; fi
+if printf '%s' "$OUT" | grep -qF "$LRM"; then bad 'injection: a directional mark reached stdout'; else ok 'injection: no directional mark on stdout'; fi
 
 # 8. The --event source.
 printf '{"pull_request":{"number":7,"body":null}}' > "$TMP/null-body.json"
@@ -193,6 +210,8 @@ run 'an empty description passes' 0 '0 mermaid block(s), 0 failing' -- --event "
 node -e 'const fs=require("fs");fs.writeFileSync(process.argv[2],JSON.stringify({pull_request:{number:7,body:fs.readFileSync(process.argv[1],"utf8")}}))' "$TMP/traps.md" "$TMP/traps.json"
 run 'a description with the traps fails' 1 '4 mermaid block(s), 4 failing' -- --event "$TMP/traps.json"
 has 'the description is named as the source' 'PR #7 description  block 1 at line 3'
+printf '{"pull_request":{"number":7,"body":42}}' > "$TMP/number-body.json"
+run 'a body that is not a string is a usage error' 2 '' -- --event "$TMP/number-body.json"
 printf '{}' > "$TMP/empty.json"
 run 'a payload with no pull_request is a usage error' 2 '' -- --event "$TMP/empty.json"
 run 'a missing payload file is a usage error' 2 '' -- --event "$TMP/nope.json"

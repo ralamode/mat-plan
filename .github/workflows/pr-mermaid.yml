@@ -1,8 +1,9 @@
 name: PR Mermaid
 
 # Parses every Mermaid block in the pull request's description with the Mermaid version GitHub
-# renders with, so a diagram that would show GitHub's "Unable to render rich display" box turns this
-# check red instead (DX-20, docs/plans/dx-20-pr-mermaid-check.md). ADVISORY: not a required check.
+# renders with, so a diagram whose syntax GitHub would reject (the "Unable to render rich display"
+# box) turns this check red instead (DX-20, docs/plans/dx-20-pr-mermaid-check.md). A syntax check:
+# nothing is laid out or rendered. ADVISORY: not a required check.
 #
 # - Its own workflow because it must run on `edited` (a description edit), which ci.yml does not
 #   listen to and should not: an edit would re-run all of CI and cancel a running `quality`.
@@ -27,8 +28,10 @@ on:
 permissions:
   contents: read
 
+# A new event cancels this PR's older run. The attempt is in the key so a re-run of an old run
+# (refused by the script: it replays the old description) can never cancel a newer event's run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.run_attempt }}
   cancel-in-progress: true
 
 jobs:

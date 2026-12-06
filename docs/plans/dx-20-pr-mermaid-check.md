@@ -15,8 +15,9 @@
 
 ## Goal
 
-A pull request whose description holds a Mermaid block that GitHub cannot render gets a red check,
-naming the block and the parser's message. Today the only signal is a pink "Unable to render rich
+A pull request whose description holds a Mermaid block that does not parse (the failure GitHub
+shows as its render box) gets a red check, naming the block and the parser's message. It is a syntax
+check: a block that parses but fails in GitHub's layout step is not caught (none seen so far). Today the only signal is a pink "Unable to render rich
 display" box that someone has to open the PR and notice. [lessons.md](../lessons.md) → the Mermaid
 entry (`docs/lessons.md:198-228`) lists four ways this has broken, every one found by eye after posting.
 
@@ -144,9 +145,8 @@ jobs:
 - `synchronize` is needed although a push cannot change the body: checks attach to the head commit.
 - `cache-dependency-path` keys the pnpm cache on this package's lockfile, so this job never saves a
   partial store under the key `ci.yml`'s jobs restore.
-- _Unverified until the build:_ `pnpm --dir <folder> install` uses the folder's own
-  `pnpm-workspace.yaml` and not the repo root's. Probe: after the install,
-  `.github/mermaid-check/node_modules/mermaid` exists and the root has no `node_modules`.
+- **Verified on #922's first CI run:** `pnpm --dir .github/mermaid-check install --frozen-lockfile`
+  used the folder's own root: `Packages: +151`, the package's tree only, not the workspace's.
 
 ### The script's shape
 
@@ -296,3 +296,18 @@ None.
 | 23  | Reuse                                      | Extract a shared log-escaping helper (third copy)                                                                  | **rejected**        | No escaping is written: the stop-commands window replaces it, and the one annotation has fixed text.                      |
 | 24  | Correctness                                | `--fail-if-no-match` on the filtered install                                                                       | **moot**            | No `--filter`.                                                                                                            |
 | —   | NITs                                       | `ci.yml:37` → `:38`; `verify_deps` env does nothing here; timeout 5 min                                            | **accepted**        | Fixed / dropped / set.                                                                                                    |
+
+### Codex general read (round 2, on the build at 64509264; `reviews/codex-922-64509264.md`)
+
+| #   | Sev | Critique (short)                                                                                                                                | Verdict                | Resolution                                                                                                                                                                        |
+| --- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| X1  | P1  | A re-run's self-test inherits `GITHUB_RUN_ATTEMPT=2` and fails its own `--event` cases; a re-run also shares the group that cancels a newer run | **accepted**           | The self-test exports attempt 1 and unsets `GITHUB_ACTIONS`; the concurrency key carries `run_attempt`. Shown: the suite passes under `GITHUB_RUN_ATTEMPT=2 GITHUB_ACTIONS=true`. |
+| X2  | P1  | The info string is compared raw; CommonMark decodes character references (`&#109;ermaid`)                                                       | **accepted**           | `md.utils.unescapeAll` before the first word; fixture added.                                                                                                                      |
+| X3  | P1  | `process.exit()` can truncate stdout to a pipe                                                                                                  | **accepted, narrowed** | Node writes to pipes synchronously on Linux, so CI was not affected; on macOS it could be. `process.exitCode` on every path; the process still exits on its own (checked).        |
+| X4  | P2  | `"body": 42` exits 3, not 2; an `initialize()` failure would read as a bad diagram                                                              | **accepted**           | Body must be a string or null (exit 2, fixture); `initialize` moved out of the per-block `try`.                                                                                   |
+| X5  | P2  | The injection test passes with no resume marker, an optional annotation, ignored stderr, and an escape the parser may not echo                  | **accepted**           | Exactly one ordered stop/resume pair, then the annotation; stderr must be empty; the escape and bidi controls sit in the reported first line beside a sentinel that must survive. |
+| X6  | P2  | `clean()` leaves U+061C, U+200E, U+200F                                                                                                         | **accepted**           | Every Bidi_Control character stripped; a directional mark is in the fixture.                                                                                                      |
+| X7  | P2  | The docs promise a render verdict; the check only parses                                                                                        | **accepted**           | The workflow header, the script header, the Goal and the PR's title and text say "parse".                                                                                         |
+
+Each new assertion was shown to fail with its guard removed (resume marker, `unescapeAll`, the body
+type check, the directional marks: 1 failing check each); the suite is 29 checks.

@@ -1968,7 +1968,7 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   SHA, treats an unfinished lens as incomplete, and re-reviews only the fix commits. Docs-shaped, no
   plan.
 
-- **DX-20 — a PR whose description holds a Mermaid diagram GitHub cannot render gets a red check.**
+- **DX-20 — a PR whose description holds a Mermaid diagram that does not parse gets a red check.**
   _(board, 2026-12-05, after #916's sequence diagram did not render.)_ Every Mermaid block in a pull
   request's description is parsed by the Mermaid version GitHub renders with, on every PR event that
   can change it; a block that does not parse fails a check that names the block and the parser's
