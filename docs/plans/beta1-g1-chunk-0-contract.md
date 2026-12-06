@@ -1967,7 +1967,9 @@ practice`, `a session` and their kin), `between practices`, `between sessions` a
 weight`, which the closed endings no longer reach. P37's figure-only red case "0.5 lb daily" is
   now caught by a word, so the test's is "0.5 lb over the weekend", and "3 lb more to reach 80 lb" is "3 lb more until 80 lb". A rate that uses only the allowed
   difference ("0.4 lb less each day") passes the figure clause, so only the words can catch it, and
-  the test has red cases for exactly that. The spec calls the list placeholders the copy deck
+  the test has red cases for exactly that. **The list is a deny-list, never a complete one** (the
+  re-check of #917's fix): a new weigh-in line is read against L17 by its PR's review, and the list
+  catches the known phrasings. The spec calls the list placeholders the copy deck
   settles. The figure clause lives in `weigh-in-copy.test.ts`, where the fixture's figures are.
 - **On the branch the scan found F57's eight and nothing else** (A27 confirmed), and each of G2's
   red cases goes red once, for its kind and text.

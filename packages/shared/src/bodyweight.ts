@@ -202,8 +202,15 @@ export type EditBodyweightInput = z.infer<typeof editBodyweightSchema>;
  * **L17: the words a weigh-in line on a child's profile may not carry** (Beta 1 spec § Delta 2; chunk
  * 0 plan, PR 9, P37). A child's weigh-in line stays a plain difference: no cut wording, no goal, no
  * rate of descent. The spec's eleven, their inflections through {@link excludedWordsIn}'s endings,
- * the everyday words a descent is talked about in, and the words a rate is said with. In `packages/shared` so a second client is held to
- * the same words; from the barrel only (no client component reads it).
+ * the everyday words a descent is talked about in, and the words a rate or a target is said with. In
+ * `packages/shared` so a second client is held to the same words; from the barrel only (no client
+ * component reads it).
+ *
+ * ⚠️ **A deny-list, never a complete one.** A rate or an amount left can be phrased in more ways
+ * than any list holds ("until", "to hit", "before Saturday"), and a figure the fixture allows passes
+ * the figure clause. So a new weigh-in line is read against L17 by its PR's review; the list and
+ * its red cases catch the known phrasings, not every phrasing. The spec calls these words
+ * placeholders the copy deck settles.
  *
  * Its readers: `apps/web/components/day/weigh-in-copy.test.ts` renders every weigh-in line for a
  * `kid` fixture with a loss and fails on any match. Chunk 3a's L17 test extends it, and G1b's lines
