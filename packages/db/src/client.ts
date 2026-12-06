@@ -60,9 +60,11 @@ export function withVerifiedTls(connectionString: string): string {
 export const DB_POOL_MAX = 10;
 
 /**
- * `onConnect` runs once on each new connection, and pg-pool (3.14+) awaits it before the connection
- * serves its first query; if it throws, the connection is closed and the caller's query fails with
- * that error. It is how a script sets session state (`SET lock_timeout …`) before it is used.
+ * `onConnect` runs once on each new connection, and pg-pool (3.13+; 3.14.0 in the lockfile) awaits
+ * it before the connection serves its first query; if it throws, the connection is closed and the
+ * caller's query fails with that error. It is how a script sets session state (`SET lock_timeout …`)
+ * before it is used. ⚠️ `connectionTimeoutMillis` ends when the socket connects, before the hook
+ * runs, so a hook that stalls is not bounded by it.
  */
 export function createDbPool(
   connectionString: string,

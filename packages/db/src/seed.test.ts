@@ -106,11 +106,13 @@ describe('resolveSeedOptions: what db:seed decides before it connects', () => {
 
 /**
  * The seed's session timeouts ride `createDbPool`'s `onConnect`, which works only because pg-pool
- * awaits it before a new connection's first query (3.14+; an older pg-pool ignores the option, and
- * the timeouts would silently stop applying). Proved on the installed pg-pool with a stub client,
- * no database: the order, and that a failing hook rejects the caller's connect instead of hanging.
+ * awaits it before a new connection's first query (3.13+; an older pg-pool ignores the option, and
+ * the timeouts would silently stop applying). These two prove it on the installed pg-pool, the
+ * `Pool` `client.ts` builds, with a stub client and no database: the order, and that a failing hook
+ * rejects the caller's connect instead of hanging. The seed's own shape is pinned by the passthrough
+ * test below and the source pin further down.
  */
-describe('createDbPool: onConnect is awaited before a connection is used', () => {
+describe('the installed pg-pool awaits onConnect before a connection is used', () => {
   class StubClient extends EventEmitter {
     static log: string[] = [];
     connect(callback: (err?: Error) => void) {
@@ -132,13 +134,6 @@ describe('createDbPool: onConnect is awaited before a connection is used', () =>
   const stubPool = (onConnect: (client: ClientBase) => Promise<unknown>) =>
     new Pool({ Client: StubClient as never, onConnect });
 
-  it('passes the hook to the pool', () => {
-    const onConnect = async () => undefined;
-    const pool = createDbPool('postgres://u:p@localhost:5432/db', { onConnect });
-    expect(pool.options.onConnect).toBe(onConnect);
-    expect(createDbPool('postgres://u:p@localhost:5432/db').options.onConnect).toBeUndefined();
-  });
-
   it('runs the hook to completion before the first query', async () => {
     StubClient.log = [];
     const pool = stubPool((client) => client.query('SET'));
@@ -155,6 +150,15 @@ describe('createDbPool: onConnect is awaited before a connection is used', () =>
     });
     await expect(pool.connect()).rejects.toThrow('SET refused');
     expect(StubClient.log).toEqual([]);
+  });
+});
+
+describe('createDbPool passes onConnect to the pool', () => {
+  it('sets it when given, and leaves it unset otherwise', () => {
+    const onConnect = async () => undefined;
+    const pool = createDbPool('postgres://u:p@localhost:5432/db', { onConnect });
+    expect(pool.options.onConnect).toBe(onConnect);
+    expect(createDbPool('postgres://u:p@localhost:5432/db').options.onConnect).toBeUndefined();
   });
 });
 
