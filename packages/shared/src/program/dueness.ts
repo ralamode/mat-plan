@@ -105,7 +105,8 @@ export type DueOccurrence = {
   move?: ScheduleMove;
 };
 
-const covers = (period: { from: string; lastDay: string | null }, day: string) =>
+/** Whether a period (an assignment or a weekday row, `lastDay` inclusive) covers `day`. */
+export const covers = (period: { from: string; lastDay: string | null }, day: string) =>
   period.from <= day && (period.lastDay === null || day <= period.lastDay);
 
 /**
@@ -289,18 +290,25 @@ export function inMoveWindow(firstDueDay: string, today: string) {
 }
 
 /**
+ * Whether `day` is no further ahead than a move may reach (P54): today + `MOVE_AHEAD_DAYS`, the day
+ * page's look-ahead. **The one spelling of the horizon:** `movableOccurrences` lists up to it and
+ * PR 8a's `moveHorizonRefusal` answers `invalid` past it. The past side is `inMoveWindow`'s.
+ */
+export function inMoveHorizon(day: string, today: string) {
+  return isoDayDiff(day, today) <= MOVE_AHEAD_DAYS;
+}
+
+/**
  * **The athlete's movable occurrences, as Move day lists them** (P42; `occurrencesSchema`'s
  * docblock is the read's statement of it): every occurrence on a day up to today +
- * `MOVE_AHEAD_DAYS` that sits on or after today − `MISSED_MOVE_WINDOW_DAYS` or was first due on or
+ * `MOVE_AHEAD_DAYS` (`inMoveHorizon`) that sits on or after today − `MISSED_MOVE_WINDOW_DAYS` or was first due on or
  * after it; a past day's started one left out; ordered by `onDay`, then `occurrencesOn`'s order.
- * `[]` for an archived athlete. `canMoveBack` is not set here: it is PR 8's `decideMove` asked
- * about the move's `fromDay` (P56).
+ * `[]` for an archived athlete. `canMoveBack` is not set here: `scheduleKeys`
+ * (`./schedule-rules`) adds it, `decideMove` asked about the move's `fromDay` (P56).
  */
 export function movableOccurrences(facts: ScheduleFacts, today: string): Occurrence[] {
   if (facts.archived) return [];
   const windowStart = addDays(today, -MISSED_MOVE_WINDOW_DAYS);
-  // PR 8a names this bound `inMoveHorizon` (its P54).
-  const last = addDays(today, MOVE_AHEAD_DAYS);
   // An occurrence pulled earlier than home and missed can sit before the window and still be in it.
   const first = facts.moves
     .filter((m) => isActiveMove(m) && m.firstDueDay >= windowStart)
@@ -310,7 +318,7 @@ export function movableOccurrences(facts: ScheduleFacts, today: string): Occurre
     facts.programs.flatMap((p) => p.workouts.map((w) => [w.workoutPublicId, w.name] as const)),
   );
   const listed: Occurrence[] = [];
-  for (let day = first; day <= last; day = addDays(day, 1)) {
+  for (let day = first; inMoveHorizon(day, today); day = addDays(day, 1)) {
     for (const o of occurrencesOn(facts, day)) {
       if (o.onDay < windowStart && o.firstDueDay < windowStart) continue;
       const started = occurrenceStarted(facts, o.workoutPublicId, o.onDay);

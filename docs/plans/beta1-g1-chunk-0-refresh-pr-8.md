@@ -103,6 +103,34 @@ or `.github/`.
 | 11  | 8b   | `apps/web/app/design/program/fakes.test.ts`                                                                                    | EDIT   | Below; `withMintedId`                                                                                                           | test   |
 | 12  | both | `docs/features/program-contract.md` (8a, 8b); `day-page.md` (8b, for row 9); a changelog fragment each                         | EDIT   | The rules module and its subpath; the members and their fakes; the spies                                                        | docs   |
 
+_As built (2026-12-07, PR 8a): `decideMove` takes the program as its public id. A move home's
+`write` carries the move home's `clientId` beside `clears` (`{ kind: 'home', clientId, clears }`),
+because the marker it writes is that id; `clears` and `supersedes` name rows by their `clientId`.
+`decideChangeDays` answers `not_found` for an archived athlete, a hidden program, and an athlete on
+the program on no day from `changeDaysFrom`'s day (their assignment is the one covering today,
+else the next to start). **`movedAway`'s order** (the Tech-Debt (Beta 1) row from #938): the order
+the day would list the workouts at home, and a program not on that day or a workout the week no
+longer holds on that weekday sorts after the ones that are, as a moved-in workout sorts after the
+regularly due ones (P42); 7b's builder sorted those first, and 8b's switch to `scheduleKeys`
+changes it. `scheduleKeys` leaves which day reads carry `occurrences` (P43's range) to its caller.
+The P28 owed line ("W listed once") is a vector here, through `scheduleKeys`. **After review
+(#941):** P56's "the one an active move row of (W, `firstDueDay`) in that program names" is
+narrowed: the occurrence is the program's assignment covering `firstDueDay` with its active row or W
+regularly due there, as `dueness.ts` resolves it, and an active row of another assignment only when
+that finds nothing (a row of an ended assignment never takes over a new one's occurrence; `canMoveBack`
+and `movedAway` follow it). Every destination, home included, must sit in that assignment. The
+replay also reads a row whose assignment the facts no longer hold (Take off removing a start), so
+2w loads the athlete's move rows whatever their assignment. A Change days whose `from` is earlier
+than a weekday row still to come (a device a day behind) replaces that row when a changed save
+sends the weekday, so two live rows of a weekday never overlap. `becomesDue` reads
+only rows whose assignment covers their `toDay`. **After the re-check:** a moved
+occurrence is listed in `occurrences` only when a request with its key names its row (the wire key
+cannot tell an ended assignment's from a new one's; owed to PR 11's Delta). A removed start's rows
+answer the replay of any of their program's workouts and count toward no cap. A save of the set in
+effect on `from` is the no-op (P57), even when another device changed a later day; a changed save
+keeps a sent weekday only when its row runs on, and leaves an unsent row still to come alone. The home arm of the assignment bound is defence in
+depth._
+
 ### Tests and their controls
 
 - **`schedule-rules.test.ts` (8a).** Every vector is built from facts by one local builder

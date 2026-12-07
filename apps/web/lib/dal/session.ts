@@ -104,7 +104,8 @@ export const getCurrentUser = cache(async (): Promise<{ userId: string } | null>
     return userId ? { userId } : null;
   } catch (error) {
     // 🔴 NOT every throw means "no session", and swallowing the two that don't is a correctness bug
-    // with a long fuse. `@clerk/nextjs@7.9.15`'s `buildRequestLike` deliberately RETHROWS two kinds:
+    // with a long fuse. The installed `@clerk/nextjs`'s `buildRequestLike` (re-read at 7.10.10)
+    // deliberately RETHROWS two kinds:
     //
     //  - Next's prerender-bailout signal (`DynamicServerError`, digest `DYNAMIC_SERVER_USAGE`), which
     //    Next itself catches to mark a route dynamic. Swallowed, "this route must render dynamically"
@@ -117,8 +118,8 @@ export const getCurrentUser = cache(async (): Promise<{ userId: string } | null>
     // (`app/tenancy-is-not-cached.test.ts` says so), and 1c-3 switches the export handler — which is
     // exactly where this would otherwise answer "unauthenticated" instead of bailing out.
     unstable_rethrow(error);
-    // ⚠️ `ClerkUseCacheError` is NOT exported from any public entry at 7.9.15, so this checks the
-    // global-registry symbol — which is what Clerk's own `isClerkUseCacheError` checks.
+    // ⚠️ `ClerkUseCacheError` is NOT exported from any public entry (re-read at 7.10.10), so this
+    // checks the global-registry symbol — which is what Clerk's own `isClerkUseCacheError` checks.
     if (
       typeof error === 'object' &&
       error !== null &&
