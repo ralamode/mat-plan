@@ -489,7 +489,8 @@ export const programViewSchema = z
          * days sheet opens with them. `from` is the day those weekdays are in effect from: the
          * later of the day a change made now would take effect (today, or tomorrow when this
          * program is logged today) and `since`, so an athlete who starts tomorrow has days too.
-         * `weekdays` are the ones in effect on `from`, Monday first. **Optional until chunk 2w
+         * `weekdays` are the ones in effect on `from`, Monday first. The rule is written once,
+         * as `changeDaysFrom` and `scheduleKeys` in `./schedule-rules`. **Optional until chunk 2w
          * produces it** (chunk 0 plan P2): absent reads as "not known yet", never as no days.
          */
         days: z.object({ weekdays: athleteWeekdaysSchema, from: isoDaySchema }).optional(),

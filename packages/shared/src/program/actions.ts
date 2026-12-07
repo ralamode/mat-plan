@@ -64,8 +64,8 @@ import type {
  * `firstDueDay` past that horizon. `out_of_window` is only the past side. (Sequencing thread,
  * 2026-12-01; spec P2 lists no word for it.)
  *
- * **The order a move is answered in** (chunk 0 plan P23), written here once; PR 8's `decideMove`
- * follows it:
+ * **The order a move is answered in** (chunk 0 plan P23), written here once. `decideMove`
+ * (`./schedule-rules`) is steps 4 to 8; the first three are the caller's:
  *
  * 1. a transport's `not_found` or `retry` (`TRANSPORT_REFUSALS`);
  * 2. `invalid`: the input's shape (the schema). **Not the horizon:** that is step 5, after the
@@ -115,6 +115,40 @@ export const PROGRAM_REFUSALS = [
 export type ProgramRefusal = (typeof PROGRAM_REFUSALS)[number];
 export const programRefusalSchema = z.enum(PROGRAM_REFUSALS);
 export const PROGRAM_REFUSAL = keyBySelf(PROGRAM_REFUSALS);
+
+/**
+ * **The words a move answers** (chunk 0 plan P40, P60): the transport's two, `invalid`, and the
+ * ones the order above reaches. `moveWorkoutResultSchema`'s `reason` is this list, so a screen
+ * indexes a `Record` of lines with no cast and no default. Adding a word is additive on the wire
+ * (ADR 0010 §2) and a deliberate compile break for that `Record`. What answers each is
+ * `./schedule-rules`' `decideMove`.
+ */
+export const MOVE_WORKOUT_REFUSALS = [
+  'not_found',
+  'retry',
+  'invalid',
+  'started',
+  'out_of_window',
+  'past_day',
+  'not_scheduled',
+  'already_on_day',
+  'limit_reached',
+  'moved_home',
+] as const satisfies readonly ProgramRefusal[];
+export type MoveWorkoutRefusal = (typeof MOVE_WORKOUT_REFUSALS)[number];
+
+/**
+ * **The words a Change days answers** (P40, P60): the transport's two, `invalid`, and
+ * `already_on_day` (the whole change refused). `changeDaysResultSchema`'s `reason` is this list.
+ * What answers each is `./schedule-rules`' `decideChangeDays`.
+ */
+export const CHANGE_DAYS_REFUSALS = [
+  'not_found',
+  'retry',
+  'invalid',
+  'already_on_day',
+] as const satisfies readonly ProgramRefusal[];
+export type ChangeDaysRefusal = (typeof CHANGE_DAYS_REFUSALS)[number];
 
 /** What a program write resolves to: `{ ok: true }` plus what it made, or a typed refusal. */
 export type ProgramResult<T extends object = object> =

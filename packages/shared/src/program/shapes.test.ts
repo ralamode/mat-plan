@@ -22,7 +22,10 @@ import { MAX_SETS_PER_MOVEMENT } from '../strength-session';
 import { FREE_TEXT_NOTE_MAX } from '../text';
 import { MAX_STORABLE_QUANTITY, UNIT_DIMENSION_BY_CODE } from '../units';
 import {
+  CHANGE_DAYS_REFUSALS,
+  MOVE_WORKOUT_REFUSALS,
   PROGRAM_REFUSALS,
+  programRefusalSchema,
   TRANSPORT_REFUSALS,
   type DayActions,
   type ProgramActions,
@@ -72,6 +75,7 @@ import {
   workoutDraftSchema,
   type CreateProgram,
 } from './program-shapes';
+import { changeDaysResultSchema, moveWorkoutResultSchema } from './writes';
 
 /**
  * The contract's constants and bounds (FAM-1 plan §4, chunk 0a). Each bound is built from the
@@ -240,6 +244,25 @@ describe('the constants the lanes build against (contract pins)', () => {
       'out_of_window',
       'moved_home',
     ]);
+    // The move's and Change days' own words (P40, P60), pinned beside the list they come from.
+    expect(MOVE_WORKOUT_REFUSALS).toEqual([
+      'not_found',
+      'retry',
+      'invalid',
+      'started',
+      'out_of_window',
+      'past_day',
+      'not_scheduled',
+      'already_on_day',
+      'limit_reached',
+      'moved_home',
+    ]);
+    expect(CHANGE_DAYS_REFUSALS).toEqual(['not_found', 'retry', 'invalid', 'already_on_day']);
+    // Each narrowed result refuses a word neither writer answers; the full list still takes it.
+    const nameTaken = { ok: false, reason: 'name_taken' };
+    expect(moveWorkoutResultSchema.safeParse(nameTaken).success).toBe(false);
+    expect(changeDaysResultSchema.safeParse(nameTaken).success).toBe(false);
+    expect(programRefusalSchema.parse('name_taken')).toBe('name_taken');
     // Held out on purpose (spec Delta 2): none of these is a word, in either list.
     for (const gone of ['reason_required', 'undo_expired', 'changed_elsewhere', 'logged_after']) {
       expect(PROGRAM_REFUSALS).not.toContain(gone);
