@@ -424,7 +424,7 @@ export async function editPracticeAction(input: EditPracticeInput): Promise<Prac
 }
 
 /**
- * Server Action: save a kid's routine (V1-18 PR 2, coach editor). Like the strength log, the ordered
+ * Server Action: save an athlete's routine (V1-18 PR 2, the routine editor). Like the strength log, the ordered
  * routine is one hidden `routine` JSON field (parallel repeated fields can't encode an ordered,
  * variable-length list). The `JSON.parse` is wrapped so a malformed body is a typed envelope, never
  * `error.tsx`. `validateRoutineForWrite` is the trust boundary: it REJECTS (not silently drops) an empty

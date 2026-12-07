@@ -1546,19 +1546,20 @@ success.` Harmless there — nothing referenced the files yet.
   design. Editing a routine sits under "records and corrects" in the household's one rule
   ([CRUD-1 spec → "Who may do what in a household"](./specs/crud-1-fix-it-yourself.md)). A signed-in
   non-member, and another household's athlete by id, get the same refusal since `AUTH-1` 1c-4.
-  Members are adults by who is admitted, not by a check, so a child on an adult's signed-in phone can
-  save. That is accepted; it changes when an invite can admit someone else (`INVITE-1`, G2).
+  Members are adults by who is admitted, not by a check; that changes when an invite can admit
+  someone else (`INVITE-1`, G2). A child on an adult's signed-in phone is that adult to the server and
+  can save: accepted (profile tiles are a UX switch, not a security boundary).
 - **The two-tab overwrite (accepted):** the write is an unconditional `SET routine_config = …`, and it
   does not bump `updated_at`. Since FAM-1 12f PR 5 a save changes one thing, whether Wrestling
   practice is in the routine, so two open editors saving opposite values leave the later one. If the
-  losing save took practice off, that athlete's logged practice is hidden from the day page until
-  practice is put back. Nothing is deleted; it stays in the export. `ACT-1` is owed: a save never
+  later save took practice off (a stale tab wins), that athlete's logged practice is hidden from the
+  day page until practice is put back, and the earlier saver was told "Routine saved." Nothing is deleted; it stays in the export. `ACT-1` is owed: a save never
   silently replaces a concurrent one, and a replay of the same save is success.
 - **The default-freeze (accepted):** a routine whose column is `NULL` follows the default; the first
   save stores it, even an unchanged one, so later default changes stop reaching that athlete.
   Invisible with one listed item. `ACT-1` decides whether activities have a default at all.
-- **The old sharp edges:** removing `strength` is closed (the editor no longer lists it, FAM-1 12f
-  PR 5). The unrecoverable order after Remove and re-add is moot with one listed item.
+- **The old sharp edges:** removing `strength` is closed in the editor (it no longer lists it, FAM-1
+  12f PR 5); the action still accepts an order without it, from a member. The unrecoverable order after Remove and re-add is moot with one listed item.
 - **Reopens when** the editor lists a second activity, or a link to it comes back
   (`apps/web/e2e/athletes.spec.ts` fails on a day-page link; other screens are a review item).
 - **Severity:** low (reached by URL only; `ACT-1` replaces the editor).

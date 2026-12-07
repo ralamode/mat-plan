@@ -2062,7 +2062,7 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   blocker: the invited family can already get in, and shipping a dead end to strangers is the status
   quo rather than a regression.
 
-  **Owed, with G2's in-app invites** _(2026-12-07, [plan](./plans/td-routine-editor-authz.md) §
+  **Owed, with G2's in-app invites** _(maintainer, 2026-12-07, [plan](./plans/td-routine-editor-authz.md) §
   Owed)_: an invited member gets every member right, editing any athlete's routine included. Members
   are adults today by who is admitted, not by a check, so the invite is where that is kept or changed:
   who an owner may invite, and what the invite tells them a member can change.

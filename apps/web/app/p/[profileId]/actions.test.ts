@@ -609,8 +609,8 @@ describe('editRoutineAction — happy path + ownership', () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
-  // The write re-resolves the scope and matched no row (the athlete was archived or deleted, or the
-  // membership ended, between the read and the write): a typed refusal, and nothing is refreshed.
+  // The write re-resolves the scope and matched no row (the athlete was deleted or erased, or the
+  // membership ended, between the read and the write; an archived athlete still matches, by design): a typed refusal, and nothing is refreshed.
   it('refuses, and refreshes nothing, when the write matches no row', async () => {
     vi.mocked(updateProfileRoutine).mockResolvedValueOnce(null);
     const res = await editRoutineAction(

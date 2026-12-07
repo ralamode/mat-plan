@@ -142,8 +142,9 @@ toggle is the trade `write-path.md:106` already declined.
 
 The write is an unconditional `SET routine_config = …` (`profiles.ts:275-283`). Two open editors
 each save the whole routine and the later save wins without a word. Today that is **one bit: practice
-on or off** (§ The editor today). Its real cost: if the losing save took practice off, the athlete's
-logged practice disappears from the day page until someone puts it back. No entry is lost. The first
+on or off** (§ The editor today). Its real cost: if the later save took practice off (a stale tab
+wins), the athlete's logged practice disappears from the day page until someone puts it back
+_(re-stated 2026-12-07; it said "if the losing save took practice off", which names the wrong save)_. No entry is lost. The first
 saver was told "Routine saved." (`routine/routine-editor.tsx:48-68`) and sees the winning value only
 on a fresh load.
 
@@ -301,6 +302,21 @@ PR on the full CI path (`e2e` included).
 | R3  | CRUD-1 spec lines off by about three                                                            | **accepted** | Now `:632-644` (rule) and `:639-644` (acts table)                              |
 | R4  | The comment at `actions.test.ts:87` says a test overrides the write to `null`; none does        | **accepted** | The follow-up's `actions.test.ts` row makes it true                            |
 | R5  | `athletes.spec.ts:125` watches the day page only, not every screen                              | **accepted** | Three sentences narrowed to the day page; other screens stated as unwatched    |
+
+### Re-check (round 3, the follow-up diff only, head 66ce51fa)
+
+> Re-check: the correctness lens, Opus, 108k · 2m58s. P0 0 · P1 0 · P2 5, all fixed. No P1, so the
+> chain stops here.
+
+| #   | Critique (short)                                                                                 | Verdict      | Resolution                                                                                                                                               |
+| --- | ------------------------------------------------------------------------------------------------ | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1  | The new action test's comment says an archived athlete matches no row; it does                   | **accepted** | Now "deleted or erased, or the membership ended"; an archived athlete still matches                                                                      |
+| F2  | The overwrite's cost named the losing save; the later (winning) save is the harm                 | **accepted** | Fixed in the tech-debt entry, and re-stated in § 3 with what it said                                                                                     |
+| F3  | The entry tied "a child on an adult's phone" to the invite trigger with a "so"                   | **accepted** | Two sentences: admission (reopens at `INVITE-1`/G2) and the shared phone (accepted)                                                                      |
+| F4  | "Removing `strength` is closed" holds for the editor screen, not the action                      | **accepted** | "Closed in the editor; the action still accepts an order without it, from a member"                                                                      |
+| F5  | The DAL test types `'strength'`, not `STRENGTH_KEY`                                              | **accepted** | All three uses in `profiles.test.ts` take the shared constant                                                                                            |
+| —   | Also found: `actions.ts:426` still said "kid" and "coach"; the INVITE-1 line lacked "maintainer" | **accepted** | Both fixed                                                                                                                                               |
+| —   | Also found: the null-write test checks `ok: false`, not the refusal's text                       | **rejected** | The suite takes refusal copy only through the registry (`actions.test.ts:122-124`); `toHaveBeenCalledTimes(1)` already proves the refusal is the write's |
 
 ### ID-1's six keep-open items
 
