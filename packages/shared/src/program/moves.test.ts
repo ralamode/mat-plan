@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { addDays, WEEKDAYS } from '../day';
 import { EXAMPLE } from '../test-support/contract-schemas';
-import { PROGRAM_REFUSALS, TRANSPORT_REFUSALS, type TransportRefusal } from './actions';
+import {
+  CHANGE_DAYS_REFUSALS,
+  MOVE_WORKOUT_REFUSALS,
+  PROGRAM_REFUSALS,
+  TRANSPORT_REFUSALS,
+  type TransportRefusal,
+} from './actions';
 import { dayPlanSchema, type DayPlan } from './day-shapes';
 import { familyProgram, todayTwoPrograms } from './fixtures';
 import {
@@ -165,11 +171,16 @@ describe('the receipts (P24)', () => {
     expect(changeDaysResultSchema.safeParse(undated).success).toBe(false);
   });
 
-  it('both answer every program word, and a transport’s refusal', () => {
+  it('each answers its own words (P60), refuses every other program word, and takes a transport’s refusal', () => {
     const transport: TransportRefusal = { ok: false, reason: TRANSPORT_REFUSALS.rateLimited };
-    for (const result of [moveWorkoutResultSchema, changeDaysResultSchema]) {
+    for (const [result, words] of [
+      [moveWorkoutResultSchema, MOVE_WORKOUT_REFUSALS],
+      [changeDaysResultSchema, CHANGE_DAYS_REFUSALS],
+    ] as const) {
+      const own: readonly string[] = words;
       for (const reason of PROGRAM_REFUSALS) {
-        expect(result.safeParse({ ok: false, reason }).success, reason).toBe(true);
+        const parsed = result.safeParse({ ok: false, reason }).success;
+        expect(parsed, reason).toBe(own.includes(reason));
       }
       expect(result.parse(transport)).toStrictEqual(transport);
       expect(result.safeParse({ ok: false, reason: 'bad_value' }).success).toBe(false);

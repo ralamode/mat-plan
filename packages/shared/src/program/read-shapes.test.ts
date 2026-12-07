@@ -17,6 +17,7 @@ import {
 import * as dueness from './dueness';
 import * as contract from './index';
 import * as prescribedText from './prescribed-text';
+import * as scheduleRules from './schedule-rules';
 import { laterBuildDayAsRead, todayTwoPrograms } from './fixtures';
 import { READ_FIXTURE_MAPS } from './fixtures/pending';
 import * as tolerant from './tolerant';
@@ -58,6 +59,7 @@ const CONTRACT_MODULES: Record<string, Record<string, unknown>> = {
   'program/dueness': dueness,
   'program/index': contract,
   'program/prescribed-text': prescribedText,
+  'program/schedule-rules': scheduleRules,
   'program/tolerant': tolerant,
   'program/writes': writes,
   'setup-shapes': setupShapes,

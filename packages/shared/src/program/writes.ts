@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { isoDaySchema } from '../date';
 import { hiddenAtSchema } from '../hide';
 import { HOUSEHOLD_NAME_MAX, SETUP_PUBLIC_REFUSALS } from '../setup-shapes';
-import { programRefusalSchema } from './actions';
+import { CHANGE_DAYS_REFUSALS, MOVE_WORKOUT_REFUSALS, programRefusalSchema } from './actions';
 import { dayExtraSchema, rowRefusalSchema, rowUntickSchema, SETS_WITH_AMOUNT } from './day-shapes';
 import { athleteWeekdaysSchema, STARTER_SLUGS, weekdayListSchema } from './program-shapes';
 import { lowerCaseUuidSchema, moveReasonSchema, setNumberSchema, shortTextSchema } from './pieces';
@@ -177,7 +177,7 @@ export type SetupResult = z.infer<typeof setupResultSchema>;
  * never free text.
  *
  * How it is refused, and in what order, is `PROGRAM_REFUSALS`' docblock (`./actions`); whether it
- * is allowed is chunk 0 PR 8's `decideMove`. **No `movedBy`:** who moved it comes from the session.
+ * is allowed is `decideMove` (`./schedule-rules`). **No `movedBy`:** who moved it comes from the session.
  */
 export const moveWorkoutSchema = z.object({
   clientId: lowerCaseUuidSchema,
@@ -201,7 +201,7 @@ export type MoveWorkout = z.infer<typeof moveWorkoutSchema>;
  */
 export const moveWorkoutResultSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(true), fromDay: isoDaySchema, toDay: isoDaySchema }),
-  z.object({ ok: z.literal(false), reason: programRefusalSchema }),
+  z.object({ ok: z.literal(false), reason: z.enum(MOVE_WORKOUT_REFUSALS) }),
 ]);
 export type MoveWorkoutResult = z.infer<typeof moveWorkoutResultSchema>;
 
@@ -242,6 +242,6 @@ export const changeDaysResultSchema = z.discriminatedUnion('ok', [
     .refine((result) => result.added.every((day) => !result.dropped.includes(day)), {
       message: 'a weekday is added or dropped, never both',
     }),
-  z.object({ ok: z.literal(false), reason: programRefusalSchema }),
+  z.object({ ok: z.literal(false), reason: z.enum(CHANGE_DAYS_REFUSALS) }),
 ]);
 export type ChangeDaysResult = z.infer<typeof changeDaysResultSchema>;
