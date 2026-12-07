@@ -429,10 +429,11 @@ export async function editPracticeAction(input: EditPracticeInput): Promise<Prac
  * variable-length list). The `JSON.parse` is wrapped so a malformed body is a typed envelope, never
  * `error.tsx`. `validateRoutineForWrite` is the trust boundary: it REJECTS (not silently drops) an empty
  * / non-catalog / duplicate order, single-sourcing the membership + dedupe rule with the read path's
- * `resolveRoutine` — so the coach can't save a routine that would render as something else. The profile
+ * `resolveRoutine` — so nobody can save a routine that would render as something else. The profile
  * is re-resolved via `getProfileByPublicId` (the ownership seam + the non-UUID guard); the DAL's
- * `.returning` maps a soft-deleted/unknown profile to a typed error. Same authZ gap as the other writers
- * (existence-only until `AUTH-1` 1c-4, not "until Clerk" — see docs/tech-debt.md).
+ * `.returning` maps a soft-deleted/unknown profile to a typed error. Who may save: any member of the
+ * athlete's household (docs/specs/crud-1-fix-it-yourself.md → "Who may do what in a household"); a
+ * signed-in non-member and another household's athlete get the same refusal since `AUTH-1` 1c-4.
  */
 export async function editRoutineAction(
   _prev: ActionState,

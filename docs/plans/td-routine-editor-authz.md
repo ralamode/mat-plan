@@ -244,6 +244,11 @@ PR on the full CI path (`e2e` included).
 
 ## Open questions (for the maintainer; held for the morning)
 
+> ✅ **Answered 2026-12-07 (maintainer): all three as recommended.** (1) Keep the two-tab overwrite and
+> document it, with its true cost; `ACT-1` is owed (a). (2) Keep the default-freeze; `ACT-1` decides
+> whether activities have a default. (3) The follow-up rides on this PR. Done in § File-by-file as
+> written, with one addition: `routine/page.tsx`'s history note now says the link came out again.
+
 1. **Keep the two-tab overwrite**, now that its real cost is known (a stale save can take practice
    off, which hides that athlete's logged practice until it is put back)? Recommended: yes, with (a)
    owed to `ACT-1`.

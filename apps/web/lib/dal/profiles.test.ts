@@ -113,6 +113,20 @@ describe('updateProfileRoutine — the write uses the SAME predicate as the read
     expect(where).toContain('"profiles"."household_id" = $');
     expect(update.values).toContain(ONE_HOUSEHOLD_ID);
   });
+
+  // The whole WHERE, not its parts: `toContain` above still passes if a conjunct becomes an
+  // alternation (`… or true`), which would let a member write another household's athlete.
+  // `db:verify` does not run this writer (it is DAL-local, docs/features/write-path.md), so this
+  // emitted-SQL case is its one foreign-id proof. Plan: docs/plans/td-routine-editor-authz.md § 2.
+  it('the WHERE is exactly the live, in-household conjunction, bound to this id and household', async () => {
+    await updateProfileRoutine(PROFILE, { version: 1, order: [{ key: 'strength' }] });
+    const update = queryMatching(recording, /^update "profiles"/i);
+    expect(whereOf(update)).toBe(
+      ' where (("profiles"."public_id" = $2 and "profiles"."household_id" = $3)' +
+        ' and "profiles"."deleted_at" is null) returning "public_id"',
+    );
+    expect(update.values.slice(1)).toEqual([PROFILE, ONE_HOUSEHOLD_ID]);
+  });
 });
 
 /**
