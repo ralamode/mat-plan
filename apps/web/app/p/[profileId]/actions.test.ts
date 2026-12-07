@@ -83,7 +83,8 @@ vi.mock('@/lib/dal/profiles', () => ({
     avatar: null,
     routine: { version: 1, order: [] },
   })),
-  // Default: the routine was persisted. The not-found test overrides to null.
+  // Default: the routine was persisted. "refuses, and refreshes nothing, when the write matches no
+  // row" overrides it to null.
   updateProfileRoutine: vi.fn(async () => ({ id: PROFILE_ID })),
   // ⚠️ The four athlete-management writers were mocked here while this file drove every module's
   // matrix. They went to `app/p/profile-actions.test.ts` with that module's matrix (FAM-1 step 0b):
@@ -605,6 +606,20 @@ describe('editRoutineAction — happy path + ownership', () => {
     );
     expect(res.ok).toBe(false);
     expect(updateProfileRoutine).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  // The write re-resolves the scope and matched no row (the athlete was deleted or erased, or the
+  // membership ended, between the read and the write; an archived athlete still matches, by design): a typed refusal, and nothing is refreshed.
+  it('refuses, and refreshes nothing, when the write matches no row', async () => {
+    vi.mocked(updateProfileRoutine).mockResolvedValueOnce(null);
+    const res = await editRoutineAction(
+      initial,
+      routineForm({ profileId: PROFILE_ID, order: [{ key: ROUTINE_K1 }] }),
+    );
+    expect(res.ok).toBe(false);
+    // Called once: the body passed validation and the athlete resolved, so the refusal is the write's.
+    expect(updateProfileRoutine).toHaveBeenCalledTimes(1);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
