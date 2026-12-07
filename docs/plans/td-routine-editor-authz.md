@@ -1,117 +1,166 @@
 # Tech debt — the routine editor: who may edit it, another household's athlete, and the two-tab overwrite
 
 > Backlog: [tech-debt.md → "Coach routine editor: no real authz, and two accepted write semantics"](../tech-debt.md#coach-routine-editor-no-real-authz-and-two-accepted-write-semantics-v1-18-pr-2)
-> (ranked 3 in the Tech-Debt (Beta 1) list). Branch: `docs/td-routine-editor-authz`. A plan only;
-> the follow-up it asks for is docs only (§ File-by-file).
+> (ranked 3 in the Tech-Debt (Beta 1) list). Branch: `docs/td-routine-editor-authz`. The follow-up
+> (§ File-by-file: docs, two test cases, three stale comments) rides on this PR once the maintainer
+> answers § Open questions.
 
-_Roadmap alignment (2026-12-06): advances no milestone and gates nothing. Who may act for an athlete
-belongs to `ID-1` (athlete logins, the age policy), and the routine editor's replacement belongs to
-`ACT-1`. This plan keeps both open and takes from `ID-1` only its six keep-open items. Checked
-against the private roadmap; nothing to add here._
+_Roadmap alignment (2026-12-06): advances no milestone and gates nothing. What a member may do is
+the CRUD-1 rule of 2026-11-06 (cited below); what an athlete's own login may do is `ID-1`'s; who an
+owner may invite as a member is `INVITE-1`'s and G2's; a read grant across households is `COACH-1`'s,
+and since the page, the action and the write share one predicate, that row must not widen it for
+writes by accident. The editor's replacement is `ACT-1`, converging with `ITEM-1`. Checked against
+the private roadmap; nothing to add here._
 
 ## Goal
 
-The maintainer re-scoped this row on 2026-12-06: **any adult member of a household may edit any
-child's routine in that household, by design**, because the household's adults are trusted (both
-parents, an adult sibling). This plan does not restrict adults. It checks the three things that are
-**not** intended, and for each one says whether it is already closed, and how we know:
+The household already has one authority rule, stated once so no plan re-derives it
+([CRUD-1 spec → "Who may do what in a household (2026-11-06)"](../specs/crud-1-fix-it-yourself.md),
+`:630-641`): **anyone in the household records and corrects; the owner decides who belongs to it.**
+The maintainer's decision of 2026-12-06 places editing an athlete's routine under "records and
+corrects": any member may edit any athlete's routine in their household, by design. Members are
+adults by who is admitted, not by a check the server makes (§ 1).
 
-1. a non-adult, or a signed-in person who is not a member of the household, reaching the editor or
-   its action;
-2. a member reaching **another household's** athlete by putting that athlete's id in the URL or the
-   form;
-3. the two accepted write semantics: the last-write-wins overwrite between two open tabs, and the
-   default-freeze on first save. Keep, document or fix.
+This plan checks the three things that are **not** intended, and for each says what is enforced,
+what proves it, and what is accepted:
+
+1. a signed-in person outside the household, or a child, reaching the editor or its action;
+2. a member reaching **another household's** athlete by id;
+3. the two accepted write semantics: the overwrite between two open tabs, and the default-freeze.
+
+## The editor today
+
+Since FAM-1 12f PR 5 the editor lists **Life items only**, and `LIFE_ACTIVITIES` holds one: Wrestling
+practice (`apps/web/lib/life/life-activities.ts:12-14`, `apps/web/lib/routine/catalog.ts:147-151`).
+`strength` is in every saved routine and never listed, so the editor cannot switch it off. **A save
+changes one thing: whether practice is in the athlete's routine.** The page is linked from nowhere in
+`apps/web/app` or `apps/web/components` since PROF-1 a-r (`docs/features/programming.md:66`), and
+`apps/web/e2e/athletes.spec.ts:125` fails if a link to `/routine` comes back.
+
+That bit matters more than it looks: the day page shows the Life section only for activities in the
+routine (`apps/web/app/p/[profileId]/page.tsx:217-222`), and `LifeSection` renders nothing when none
+is (`apps/web/app/p/[profileId]/life-section.tsx:57-58`). **Taking practice off the routine hides
+every logged practice on every day, with its Change and Clear.** The entries stay in the database,
+in the export and in "Clear this day"'s count (`apps/web/lib/entries/clear-summary.ts:57`).
 
 ## What the code does today
 
-| Step                                                    | Where                                                                                                                        | What it enforces                                                                                                                                                          |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The page needs a session                                | `apps/web/app/p/[profileId]/routine/page.tsx:44` (`requireSession()`), kept there by `app/pages-need-a-session.test.ts`      | A signed-out request never renders the editor                                                                                                                             |
-| The page resolves the athlete in the caller's household | `page.tsx:46` → `getProfileByPublicId` (`apps/web/lib/dal/profiles.ts:186-251`)                                              | No household for this login (`getHouseholdScope()` is `null`), an unknown id or another household's id → `notFound()`. One answer for all three (ADR 0006, 404 never 403) |
-| The action needs a session and a rate-limit slot        | `apps/web/app/p/[profileId]/actions.ts:443` → `enterMutation` (`apps/web/app/p/mutation-entry.ts:100-131`)                   | A signed-out POST is refused before any read                                                                                                                              |
-| The action validates the body first                     | `actions.ts:445-457` (`validateRoutineForWrite`)                                                                             | Empty, unknown-key or duplicate orders write nothing                                                                                                                      |
-| The action re-resolves the athlete                      | `actions.ts:459-464` → `getProfileByPublicId`                                                                                | Same three-way refusal as the page                                                                                                                                        |
-| The write is scoped again                               | `profiles.ts:268-284`: `UPDATE profiles … WHERE isLiveProfile(publicId, scope)` (`packages/db/src/writers/ownership.ts:184`) | Zero rows for a foreign, unknown or soft-deleted id → `null` → typed refusal. Defence in depth (write-path.md invariant 3)                                                |
-| Who can hold a session that resolves a household        | `household_members` (`packages/db/src/schema.ts:205-219`), roles `owner` and `member` (`packages/shared/src/enums.ts:41`)    | A login is a household member or it resolves nothing. There is no child login                                                                                             |
-| Where the editor is linked                              | Nowhere in `apps/web/app` or `apps/web/components` since PROF-1 a-r (`docs/features/programming.md:66`, CRUD-1 spec M30)     | Reached by URL only. It still matters: the routine chooses the day page's Life activities (`apps/web/app/p/[profileId]/page.tsx:217-220`)                                 |
+| Step                                                           | Where                                                                                                               | What it enforces                                                                                                               |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| The page needs a session                                       | `apps/web/app/p/[profileId]/routine/page.tsx:44`, kept there by `app/pages-need-a-session.test.ts`                  | A signed-out request never renders the editor                                                                                  |
+| The page resolves the athlete in the caller's household        | `page.tsx:46` → `getProfileByPublicId` (`apps/web/lib/dal/profiles.ts:186-251`)                                     | No live membership, an unknown id or another household's id → `notFound()`. One answer for all three (ADR 0006)                |
+| The action needs a session, and checks the mutation rate limit | `apps/web/app/p/[profileId]/actions.ts:443` → `enterMutation` (`apps/web/app/p/mutation-entry.ts:109-130`)          | A signed-out POST is refused before any read. The limiter fails open on its own error, by design                               |
+| The action validates the body                                  | `actions.ts:445-457` (`validateRoutineForWrite`)                                                                    | An empty, unknown-key or duplicate order writes nothing. A signed-in non-member reaches this step, then is refused at the next |
+| The action re-resolves the athlete                             | `actions.ts:459-464` → `getProfileByPublicId`                                                                       | Same three-way refusal as the page                                                                                             |
+| The write resolves the scope again                             | `profiles.ts:268-284`: `UPDATE … WHERE isLiveProfile(publicId, scope)` (`packages/db/src/writers/ownership.ts:184`) | Zero rows → `null` → `actions.ts:467`'s typed refusal. A fresh membership lookup: `cache()` does not memoise inside an action  |
 
-## 1. A non-adult, or a signed-in non-member
+The three checks are **three call sites of one resolver and one predicate**, not three independent
+layers. They protect against a forgotten call, not against a wrong predicate; a defect in
+`inHousehold` breaks all three at once.
 
-**A signed-in non-member is already refused, at the page and at the action**, because both resolve
-the athlete through `getHouseholdScope()`, which returns `null` for a login with no live membership
-(`apps/web/lib/dal/household.ts:99-...`). Proofs that exist: `apps/web/lib/dal/profiles.test.ts`
-(state B, no scope → `null`, and the update emits the `household_id` conjunct, `:106-117`);
-`actions.test.ts:600-609` (an unresolved profile writes nothing and revalidates nothing).
+## 1. A signed-in non-member, or a child
 
-**A non-adult cannot be a principal today, so there is nothing for a server check to see.** Every
-session belongs to a `household_members` row, a named adult's Clerk account (schema docblock at
-`schema.ts:187-195`). A child who uses a signed-in parent's phone _is_ that parent to the server;
-AGENTS.md says profile tiles are "a UX switch, **not** a security boundary". Two checks we could
-add are both wrong:
+**A signed-in non-member: closed.** A login with no live membership is state C
+(`apps/web/lib/dal/household.ts:41, 152-167`): `getHouseholdScope()` answers `null`, so the page
+404s and the action refuses. Proofs that go red:
 
-- **Refusing when the edited athlete is a child** refuses exactly the adults the maintainer means to
-  allow.
-- **A check on `profiles.kind` or an age** is age-based permission logic in an auth path, which
-  `ID-1` keep-open item 5 forbids until `ID-1`'s one age policy exists (`docs/plan.md:1529`).
+- `apps/web/lib/dal/household.test.ts:148` (state C → `null`);
+- `apps/web/lib/dal/profiles.test.ts:289-327` (no scope → no `UPDATE` emitted);
+- the action matrix's wrong-household suite, run for `editRoutineAction` (`apps/web/test/action-matrix.ts:563-601`,
+  driven at `apps/web/app/p/[profileId]/actions.test.ts:202`), which also checks the refusal is
+  byte-identical to the no-session one;
+- mutations `07`, `08` and `09` on a real database (a soft-deleted membership, a membership in the
+  wrong household, a soft-deleted household);
+- `apps/web/e2e/landing.spec.ts:211-260`, a signed-out replay of the routine Save against a real
+  server.
 
-When `ID-1` gives an athlete a login of their own, that row decides what a child's own login may
-change, including their routine. This plan records that as a question owed to `ID-1` (§ Owed), not an
-answer.
+No path resolves a scope without a live membership: the test bypass arms only for the committed
+fixture id on a local database (`apps/web/lib/env.ts:222-253`); no Clerk keys, or the membership
+table missing, give `null`; any other database error throws; two memberships throw.
 
-The second adult of the first invited family is bound as an owner through the existing claim
-correction (Beta 1 spec D17, `docs/specs/beta-1-g1-first-invited-family.md:1435`), and in-app
-member invites are G2's (`:193`). So in G1 every login that reaches the editor is an adult of that
-household: the case the maintainer allows.
+**A child with their own login: none exists today, by admission, not by a check.** Nothing in the
+schema knows a login is an adult's. Today the only writer of a membership, `insertHouseholdMember`
+(`packages/db/src/writers/ownership.ts:345-351`), is called only by two maintainer-run corrections
+(`packages/db/scripts/corrections/registry.ts:990, 1107`), and the published notice says "Children
+do not have accounts" (`docs/privacy/notice.md:105`). The first thing that can change that is **not**
+`ID-1`: G2's in-app invites and `INVITE-1` make a `member` for an email an owner picks
+(`docs/specs/beta-1-g1-first-invited-family.md:190-193, 864`), with no link to an athlete, so `ID-1`
+keep-open item 1 does not guard it. That member gets every member right, this editor included. §
+Owed puts this on the invite.
 
-**Verdict: closed, nothing to build.** The tech-debt entry is rewritten to say so (§ File-by-file).
+**A child on an adult's signed-in phone: reachable, and accepted.** `.github/SECURITY.md:9-11` names
+this actor. To the server that child _is_ the adult, and the profile tiles are a UX switch, not a
+security boundary. A child who types `/p/<id>/routine` passes every check and can save. The
+mitigations are the missing link (pinned by `athletes.spec.ts:125`) and how little the editor now
+changes. Two checks we could add are both wrong: refusing when the edited athlete is a child refuses
+the adults the maintainer allows, and any check on `profiles.kind` or an age is age-based permission
+logic in an auth path, which `ID-1` keep-open item 5 forbids until `ID-1`'s one policy
+(`docs/plan.md:1529`). Supervision is answered by `household_members.role`, not by age
+(`docs/plan.md:1539-1543`).
+
+**Two same-household cases, classified:**
+
+- **A member edits an adult athlete's routine.** Allowed: "records and corrects" has no `kind`
+  conjunct, and FAM-1 15 accepted the same for programs (`docs/plans/fam-1-15-put-on-wired.md:173`).
+  Which athlete is a login's own is `ID-1`'s question (`docs/plan.md:1571`).
+- **A member edits an archived athlete's routine.** Allowed, as a rename is (`profiles.ts:214-217`;
+  `profiles.test.ts:136-145`): archived means "not currently training", never locked. The logging
+  actions refuse an archived athlete (`actions.ts:296, 387`); a routine is a setting, not a log.
 
 ## 2. Another household's athlete, by id
 
-**Closed since AUTH-1 1c-4**, by three layers that do not depend on each other: the page's resolve,
-the action's resolve, and the write's own `WHERE`. All three use `isLiveProfile(publicId, scope)`,
-the one predicate (`ownership.ts:183-186`).
+**Closed since AUTH-1 1c-4**: the page, the action and the write all resolve through
+`isLiveProfile(publicId, scope)`, and the write re-resolves the scope.
 
-What proves it, and the one gap:
+What proves it, corrected after the panel:
 
-- `profiles.test.ts:106-117` proves the routine `UPDATE` emits `public_id`, `deleted_at is null` and
-  `household_id = <the resolved household>`.
-- `db:verify` runs `renameProfile` against two real households (`packages/db/scripts/verify.ts`,
-  "PROF-1 a-r", from `:6611`), through the same `isLiveProfile`. Mutation `01-drop-household-conjunct` (it turns the predicate's
-  `household_id` conjunct into a tautology, in `ownership.ts`) is expected to turn `db:verify` red;
-  the panel is asked to confirm it is the rename proof that catches it.
-- ⚠️ **The gap:** no real-database proof runs the routine `UPDATE` itself, because it is DAL-local
-  (`apps/web/lib/dal/profiles.ts`) and `db:verify` can only import `packages/db`. The emitted-SQL test
-  and the shared predicate together cover it; neither alone does.
+- `profiles.test.ts:106-117` proves the routine `UPDATE` emits the `public_id`, `deleted_at is null`
+  and `household_id = <resolved household>` conjuncts. It uses `toContain`, so a WHERE that gained an
+  `or` would still pass. The follow-up asserts the exact WHERE (§ File-by-file).
+- Mutation `01-drop-household-conjunct` proves the shared `inHousehold` conjunct is load-bearing on a
+  real database; its first failure is the picker's (`packages/db/scripts/verify.ts:4163`), so it
+  never reaches the rename proof. Mutation `33-rename-preread-drops-household` pins the rename.
+  **Neither runs the routine `UPDATE`.**
+- The action's last refusal (`actions.ts:467`, a write that matched no rows) has **no test**: the
+  mock always returns a row (`actions.test.ts:87`), and the matrix nulls only the resolve. It is
+  reachable when the athlete is erased or the membership changes between the resolve and the write.
+  The follow-up adds the case.
 
-**Verdict: keep as is.** `docs/features/write-path.md:106` already bounds this writer: it stays
-DAL-local until `ACT-1` retires the editor, "because moving a shipped writer is a diff with no
-behavioural question in it". Moving it now to buy a row-count proof for an unlinked page that
-`ACT-1` replaces is the same trade, and the answer has not changed. `ACT-1`'s writer is a new writer,
-so it lands in `packages/db` with its own `db:verify` proof from the start (§ Owed).
+**The remaining gap, accepted:** no real-database proof runs the routine `UPDATE` itself, because the
+writer is DAL-local and `db:verify` imports only `packages/db`. `docs/features/write-path.md:106`
+records this writer as the named exception to invariant 3 (`:524-526`), bounded until the editor is
+retired. The gap is accepted because the predicate is proven on a real database through its other
+callers, and the routine write has the same proof level as the `getProfileByPublicId` gate every
+profile page relies on. Moving the writer to buy a row-count proof for an unlinked page with one
+toggle is the trade `write-path.md:106` already declined.
 
 ## 3. The two accepted write semantics
 
-### The two-tab overwrite (last write wins)
+### The two-tab overwrite
 
-The write is an unconditional `SET routine_config = …` (`profiles.ts:276-280`). Two adults with the
-editor open, or one adult with two tabs, each save the whole order; the second save replaces the
-first without a word. It does not touch logged data: logging writes `entries`, a different table.
+The write is an unconditional `SET routine_config = …` (`profiles.ts:275-283`). Two open editors
+each save the whole routine and the later save wins without a word. Today that is **one bit: practice
+on or off** (§ The editor today). Its real cost: if the losing save took practice off, the athlete's
+logged practice disappears from the day page until someone puts it back. No entry is lost. The first
+saver was told "Routine saved." (`routine/routine-editor.tsx:48-68`) and sees the winning value only
+on a fresh load.
 
-| Option                                                                                                                                                                              | What it costs                                                                                                                                                                                     | Why                                                                                                                                                                                             |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **A. Keep and document (recommended)**                                                                                                                                              | Docs only                                                                                                                                                                                         | The page is unlinked, reached by URL only, edited rarely, and `ACT-1` replaces it. The overwrite loses an ordering, never a log, and the loser can see the result and redo it                   |
-| B. Refuse a stale save (the form sends the order it showed; the `UPDATE` matches only if the stored order is still that one; a third result arm says "changed since you opened it") | A shared-shape change, an action arm, editor copy, a UX reviewer, a `db:verify` proof, and the default case (a `NULL` column shows a resolved default, so "what it showed" is not what is stored) | The rename already has this shape (`renameProfile`'s `stale` arm, `packages/db/src/writers/profile.ts:53-58`), so it is buildable. Spent on a page nobody is sent to, it is cost without a user |
-| C. Retire the editor now                                                                                                                                                            | Removes the only way to change an athlete's Life activities                                                                                                                                       | Not before `ACT-1` exists                                                                                                                                                                       |
+**Recommendation: keep and document it.** It needs two editors open at once, on a page reached only
+by URL, saving opposite values of one switch, and the fix is a fresh load and one tap. A refusal now
+(the form sends what it showed; the write matches only if storage still holds it) is not cheap: what
+the editor shows is the _resolved_ routine, which differs from storage for a `NULL` column and for
+stored keys the resolver drops (`catalog.ts:21-23`); a replay of the same save must answer success;
+an ordered list needs a token the rename's scalar `seenName` does not give; and a real-database proof
+needs the writer moved (§ 2). **It reopens** when the editor lists a second activity, or when a link
+to it comes back.
 
 ### The default-freeze
 
-A child whose `routine_config` is `NULL` sees the default; the first save stores it, so they stop
-picking up later default changes. **Keep and document.** Authoring a routine is an opt-out of the
-default, and `ACT-1` decides whether a household's activities have a default at all.
-
-**Verdict: A for both,** and `ACT-1` inherits the requirement: its editor refuses a stale save
-(option B's shape, reusing the rename's `stale` arm rather than inventing one) — § Owed.
+A routine whose column is `NULL` renders the default. The first save stores it, even when nothing
+changed, so later changes to the default stop reaching that athlete; a saved routine whose items all
+leave the catalog falls back to the default again (`catalog.ts:66-90, 179-190`;
+`packages/shared/src/routine.ts:109-140`). With one listed item this is invisible today.
+**Recommendation: keep and document it.** Whether activities have a default at all is `ACT-1`'s.
 
 ## Acceptance
 
@@ -121,73 +170,124 @@ write semantics (the LWW clobber). It checks against ID-1's roles and what AUTH-
 
 Done when:
 
-- each of the three has a verdict with its evidence (above), reviewed by the panel;
-- the follow-up docs PR rewrites the tech-debt entry to match, and the Tech-Debt (Beta 1) row moves
-  to closed with a pointer to it;
-- `ACT-1`'s row carries the two requirements in § Owed, so they are not rediscovered.
+- each case has a verdict with its evidence (above), reviewed by the panel and reconciled;
+- the follow-up lands on this PR: the tech-debt entry rewritten, the acts table carrying the routine
+  row, the two test cases, the three comments, and the owed lines written onto `ACT-1` and the invite
+  work;
+- the Tech-Debt (Beta 1) row moves to closed, pointing at the rewritten entry.
 
-## File-by-file changes (the follow-up PR, docs only, after the maintainer approves)
+## File-by-file changes (the follow-up, on this PR, after the maintainer answers)
 
-| Path                                | Change | What & why                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ----------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `docs/tech-debt.md`                 | EDIT   | Rewrite "Coach routine editor: no real authz…" to the verdicts above: any adult member may edit (maintainer, 2026-12-06); non-member and another household closed, with the proofs; the overwrite and the default-freeze kept by decision, owed to `ACT-1`. The two "sharp edges" paragraphs stay as they are (not in this re-scope). Retitle to what is left, e.g. "The routine editor overwrites a save made in another tab" |
-| `docs/plan.md`                      | EDIT   | `ACT-1`'s bullet (not a table row, so no re-padding) gains the two requirements in § Owed                                                                                                                                                                                                                                                                                                                                      |
-| `docs/features/programming.md`      | EDIT   | The `routine/` row gains one sentence: who may edit (any adult member, by design) and a pointer to this plan                                                                                                                                                                                                                                                                                                                   |
-| `docs/changelog/<date>-<branch>.md` | NEW    | The fragment                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `docs/roadmap.md`                   | —      | Nothing moves; the PR says so                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Path                                                        | Change         | What & why                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----------------------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/tech-debt.md`                                         | EDIT           | Rewrite the entry to four or five lines plus a link here: the rule (CRUD-1's, routine under "records and corrects"); what is closed; what is accepted (a child on an adult's phone, the overwrite, the default-freeze) and the trigger that reopens each. Mark sharp edge 1 closed by FAM-1 12f PR 5 and sharp edge 2 moot with one listed item; drop "a new check-in won't appear" and the "Proposed fix" paragraph's "paid down with the offline/sync LWW work" (ADR 0010 §5, `docs/decisions/0010-api-transports.md:241-243`, rules the stale tab an optimistic-concurrency item, not a sync one). Retitle to "The routine editor: a second open editor overwrites a save"; keep the old anchor with an `<a id>` so this plan's header link and any other still resolve |
+| `docs/specs/crud-1-fix-it-yourself.md`                      | EDIT           | One row in the acts table (`:636-641`): "Edit an athlete's routine — any member — records and corrects", dated 2026-12-06. The rule's one home, instead of a second statement in a guide                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `docs/features/programming.md`                              | EDIT           | `:316-320` in place: the "other halves stay open" pointer now names the retitled entry and the acts row. `:66` is left alone                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `docs/plan.md`                                              | EDIT           | `ACT-1`'s bullet (a list item, so no table re-padding): two questions for its brainstorm (§ Owed). The invite rows get their line (§ Owed) in `INVITE-1`'s bullet                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `docs/milestones/beta-1.md`                                 | EDIT           | `:62`'s "confirm-on-remove, restore default" cell: both are moot with one listed item; point at the entry                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `apps/web/app/p/[profileId]/actions.test.ts`                | EDIT           | One case: `updateProfileRoutine` resolves `null` → the typed refusal, and nothing is revalidated (`actions.ts:467`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `apps/web/lib/dal/profiles.test.ts`                         | EDIT           | `:106-117` asserts the routine `UPDATE`'s exact WHERE, not `toContain`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `apps/web/app/p/[profileId]/routine/page.tsx`               | EDIT (comment) | `:20-28`: drop "Linked from Today since V1-23 D3" and "coach"; it is unlinked since PROF-1 a-r                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `apps/web/lib/dal/profiles.ts`                              | EDIT (comment) | `:253-258`: the placement reason is `write-path.md:106`'s bound, not "no IDOR-load-bearing SQL"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `apps/web/app/p/[profileId]/actions.ts`                     | EDIT (comment) | `:434-435`: the authz gap is closed; point at the acts row                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `docs/changelog/2026-12-06-docs-td-routine-editor-authz.md` | EDIT           | The follow-up's lines                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Tech-Debt (Beta 1) sheet, row "Coach routine editor…"       | Not a file     | Status → closed, with the PR and the rewritten entry's title                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `docs/roadmap.md`                                           | —              | Nothing moves; the PR says so                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
-No app, test or database file changes. **This PR itself** adds only this plan, its changelog fragment
-and a one-line pointer from the tech-debt entry.
+`pnpm guides:check` decides whether an owning guide's line moves with the three code files; if it
+asks, the line goes in `write-path.md` or `programming.md` in the same push. The test cases put this
+PR on the full CI path (`e2e` included).
 
 ## Test plan
 
-No test changes. The verdicts rest on tests that exist and run in CI's `quality` job:
-`apps/web/lib/dal/profiles.test.ts`, `apps/web/app/p/[profileId]/actions.test.ts`,
-`apps/web/app/pages-need-a-session.test.ts`, and `db:verify` with the mutation proof. The panel is
-asked to confirm each citation goes red when the property it is cited for breaks.
+- The two new cases above, each run red first: delete `actions.ts:467` and the new action case
+  fails; add `or true` to the routine WHERE and the exact-WHERE case fails.
+- Everything else rests on tests that exist and are cited by line in § 1 and § 2, all in CI's
+  `quality` job, plus the `mutations` shards for 01, 07, 08, 09 and 33.
 
 ## Risks / rollback
 
-- **The non-adult answer rests on "no child login exists".** It stops being true the day `ID-1`, or
-  any row, links a login to an athlete. Mitigation: the requirement is written on `ID-1` (§ Owed), and
-  `ID-1` keep-open item 1 already forbids tying a profile to a login before then.
-- **The page is unlinked today; a later PR could link it again.** Then the overwrite reaches more
-  people. Mitigation: `programming.md:66` already says "nobody should restore the link"; the follow-up
-  repeats the reason next to it.
-- Rollback: docs only.
+- **"No child login" holds by who is admitted.** It stops holding the day an invite can admit a
+  member an owner chooses (G2, `INVITE-1`), before any login is linked to an athlete. Mitigation: the
+  owed line on the invite (§ Owed).
+- **The link could come back, or the editor grow a second item.** Then the overwrite reaches more
+  people and changes more. Mitigation: `athletes.spec.ts:125` fails on the link; the entry names both
+  triggers.
+- **A child on an adult's phone can turn practice off**, which hides their logged practice. Accepted:
+  any member can, by decision, and putting practice back shows it again.
+- Rollback: docs, two test cases and comments.
 
 ## Out of scope
 
-- The two "sharp edges" (removing `strength`, remove-then-re-add moves a row to the bottom). They are
-  the same tech-debt entry but not the re-scoped question.
-- An audit of who edited a routine. Trusted adults, by decision; no row asks for it.
+- Logged practice disappearing when practice leaves the routine. That is how the day page has drawn
+  the Life section since 12f PR 5, a product question, not this row's. Filed as its own Tech-Debt
+  (Beta 1) row.
+- `updateProfileRoutine` does not bump `updated_at` (`profiles.ts:278`). Nothing reads it; noted in
+  the rewritten entry for whoever builds a stale-save refusal.
+- An audit of who edited a routine. Trusted members, by decision.
 - Moving `updateProfileRoutine` into `packages/db` (§ 2).
 
 ## Owed
 
-- **To `ACT-1` (written onto its row by the follow-up):** (1) its activities writer lives in
-  `packages/db` with a two-household `db:verify` proof and a mutation; (2) its editor refuses a stale
-  save, reusing the rename's `stale` shape.
-- **To `ID-1`:** when an athlete can have a login, decide what that login may change about the
-  athlete's own routine and activities, in the one age policy.
+- **To `ACT-1` and `ITEM-1` (two questions for the brainstorm, written onto `ACT-1`'s bullet):**
+  (a) a save must not silently replace a concurrent save, and a replay of the same save is success;
+  which refusal it uses is the surface's own (ADR 0010 §5); (b) what retires `updateProfileRoutine`
+  and the stored `routine_config`, including whether activities have a default.
+- **To G2's in-app invites and `INVITE-1`:** an invited member gets every member right, this editor
+  included, so the invite is where "members are adults" is kept or changed: who an owner may invite,
+  and what the invite tells them a member can change.
+- **To `ID-1`:** nothing new. Its one policy already owns what an athlete's own login may change
+  (`docs/plan.md:1511-1513`, item 1 at `:1521`).
 
 ## Open questions (for the maintainer; held for the morning)
 
-1. **Option A for the two-tab overwrite**, with option B owed to `ACT-1`? (Recommended: yes.)
-2. **The default-freeze kept**, with `ACT-1` deciding whether activities have a default? (Recommended:
-   yes.)
+1. **Keep the two-tab overwrite**, now that its real cost is known (a stale save can take practice
+   off, which hides that athlete's logged practice until it is put back)? Recommended: yes, with (a)
+   owed to `ACT-1`.
+2. **Keep the default-freeze**, with `ACT-1` deciding whether activities have a default? Recommended:
+   yes.
+3. **Ride the follow-up on this PR**, which then carries two test cases and three comment edits, not
+   docs only? Recommended: yes; one review and one CI run instead of two.
 
 ## Review-response log (adversarial panel)
 
-_Filled after round 1._
+### Engineering panel (round 1, head da015fc1)
+
+> Panel cost: security 171k · 5m06s, correctness 186k · 6m40s, architecture 125k · 5m14s, Codex 54k
+> Models: high-stakes authorization and household scope · security: fable, correctness: fable,
+> architecture: fable; Codex read alongside. Scope and reuse lenses not run: the desk scoped this
+> panel to security, correctness and architecture.
+> Verdicts: security P0 0 · P1 3 · P2 3 · correctness P0 0 · P1 5 · P2 2 · architecture P0 0 · P1 4 · P2 2 · Codex P0 0 · P1 1 · P2 5
+
+| #               | Lens                                | Critique (short)                                                                                                                                     | Verdict                  | Resolution                                                                                                                                                   |
+| --------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1, K3, CX3     | Security, Correctness, Codex        | Mutation 01 never reaches the rename proof (first failure is the picker); 33 pins the rename; neither runs the routine UPDATE                        | **accepted**             | § 2 rewritten with the real chain                                                                                                                            |
+| S2              | Security                            | "Closed" is wrong for a child on an adult's session; "every session belongs to a membership" is false (state C)                                      | **accepted**             | § 1 split three ways; the child-on-a-phone case is accepted, not closed                                                                                      |
+| S3, K4, CX1     | Security, Correctness, Codex        | "No child login" holds by who runs the insert, and G2/`INVITE-1` reopen it before `ID-1`                                                             | **accepted**             | § 1 cites the insert and its callers; owed line to the invite work; rule worded "any member, adults by admission"                                            |
+| S4, K-P2-2      | Security, Correctness               | The three layers share one resolver and predicate; `toContain` is loose                                                                              | **accepted**             | Stated as three call sites; the follow-up asserts the exact WHERE                                                                                            |
+| S5, K-P2-2, CX2 | Security, Correctness, Codex        | Wrong state (B → C), wrong test lines, dangling range, stronger proofs uncited                                                                       | **accepted**             | § 1 cites `household.test.ts:148`, `profiles.test.ts:289-327`, the matrix, mutations 07–09, the landing e2e                                                  |
+| S6, K-P2-2      | Security, Correctness               | Adult-athlete and archived-athlete cases unclassified                                                                                                | **accepted**             | Both classified in § 1: allowed, with reasons                                                                                                                |
+| K1, CX4         | Correctness, Codex                  | The overwrite flips practice on or off and can hide logged practice; "never a log" understates it                                                    | **accepted**             | § The editor today and § 3 state the cost; open question 1 carries it                                                                                        |
+| K2              | Correctness                         | `actions.ts:467` (zero-row write) has no test                                                                                                        | **accepted**             | One test case in the follow-up, run red first                                                                                                                |
+| K5, A4          | Correctness, Architecture           | The sharp edges and the default-freeze example predate 12f PR 5; the editor lists one item                                                           | **accepted**             | § The editor today; the follow-up marks edge 1 closed and edge 2 moot; `beta-1.md:62` updated                                                                |
+| K-P2-1, A2      | Correctness, Architecture           | Option B's cost understated; naming the rename's `stale` shape prescribes a contract for a row with no plan; ADR 0010 §5 uncited                     | **accepted**             | § 3 lists the real costs; `ACT-1` gets a requirement, not a shape; ADR cited; obligation "writer in `packages/db`" dropped (it restates `write-path.md:106`) |
+| A1              | Architecture                        | Re-derives the authority rule; "adult member" describes a check that does not exist                                                                  | **accepted**             | Goal cites the CRUD-1 rule; the follow-up adds an acts-table row instead of a guide sentence                                                                 |
+| A3              | Architecture                        | Follow-up list incomplete (`programming.md:316-320`, the anchor, the sheet row, `tech-debt.md:1588-1589`, no backing edit for the `ID-1` mitigation) | **accepted**             | All named in § File-by-file; the `ID-1` line reworded (it already owns the question)                                                                         |
+| A-P2-1          | Architecture                        | Alignment line omits `COACH-1` and the invite rows                                                                                                   | **accepted**             | Alignment line names both                                                                                                                                    |
+| A-P2-2          | Architecture                        | Two PRs for one result                                                                                                                               | **accepted**             | Follow-up rides on this PR (open question 3)                                                                                                                 |
+| CX6             | Codex                               | "Requires a rate-limit slot" overstates; the limiter fails open on its own error                                                                     | **accepted**             | Table row reworded                                                                                                                                           |
+| CX5             | Codex                               | Default-freeze happens on an unchanged save; the resolver can fall back again                                                                        | **accepted**             | § 3 states both conditions                                                                                                                                   |
+| Outside         | Security, Correctness, Architecture | Three stale docblocks (`routine/page.tsx:20-28`, `profiles.ts:253-258`, `actions.ts:434-435`)                                                        | **accepted**             | Comment edits in the follow-up (it is no longer docs-only, so the guard on code files does not bar them)                                                     |
+| Outside         | Correctness                         | Logged practice hides when practice leaves the routine; no row covers it                                                                             | **rejected for this PR** | A day-page product question; filed as a Tech-Debt (Beta 1) row                                                                                               |
+| Outside         | Correctness                         | `updateProfileRoutine` leaves `updated_at` unchanged                                                                                                 | **rejected for this PR** | Nothing reads it; noted in the rewritten entry for `ACT-1`'s refusal                                                                                         |
 
 ### ID-1's six keep-open items
 
-| #   | Item                                                          | This plan                                                                             |
-| --- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| 1   | The principal is a login, never a profile                     | Kept: § 1's answer depends on it. No column ties a profile to a login                 |
-| 2   | Every access decision goes through `getHouseholdScope()`      | Kept: the page, the action and the write all resolve through it; nothing new is added |
-| 3   | Two memberships throwing is a Beta 0 invariant, not the model | Untouched: nothing here assumes one household per person                              |
-| 4   | Nothing pins an athlete to a household                        | Untouched: no key, index or cache key added                                           |
-| 5   | No age-based permission logic in an auth chunk                | Kept, and load-bearing: it is why § 1 adds no `kind` check                            |
-| 6   | Household roles stay a shared const plus a CHECK              | Untouched: no role added; `owner` and `member` both edit, by decision                 |
+| #   | Item                                                          | This plan                                                                                                                |
+| --- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 1   | The principal is a login, never a profile                     | Kept, and § 1 depends on it. It does not guard an invited member with no athlete link; that is owed to the invite work   |
+| 2   | Every access decision goes through `getHouseholdScope()`      | Kept: the page, the action and the write all resolve through it; nothing new is added                                    |
+| 3   | Two memberships throwing is a Beta 0 invariant, not the model | Untouched: nothing here assumes one household per person                                                                 |
+| 4   | Nothing pins an athlete to a household                        | Untouched: no key, index or cache key added                                                                              |
+| 5   | No age-based permission logic in an auth chunk                | Kept, and load-bearing: it is why § 1 adds no `kind` check and words the rule "any member"                               |
+| 6   | Household roles stay a shared const plus a CHECK              | Untouched: no role added. Both roles edit, under the 2026-11-06 rule's "records and corrects" (`docs/plan.md:1539-1543`) |
