@@ -1137,7 +1137,9 @@ defence was the operator comparing the printed `target:` with the Neon console (
   `uselibpqcompat` …); `PGOPTIONS`, `PGPORT` or `PGPASSWORD` set in the environment (`pg`'s fallbacks,
   `connection-parameters.js`); a port other than 5432; an empty password (so neither `PGPASSWORD` nor
   `.pgpass` is read); a password starting `endpoint=` or `project=` (Neon's routing for clients without
-  SNI); an `sslmode` other than `require` or `verify-full`. With TLS, `pg` sends SNI equal to the host
+  SNI); an `sslmode` other than `require` or `verify-full`; a repeated parameter; whitespace or a
+  malformed `%` escape; `NODE_TLS_REJECT_UNAUTHORIZED` or `NODE_EXTRA_CA_CERTS` set (implementation
+  review, below). With TLS, `pg` sends SNI equal to the host
   and `createDbPool` upgrades both modes to `verify-full`; Neon's proxy refuses an `options` endpoint
   that differs from SNI (security lens, citing the proxy's `InconsistentProjectNames`). The hostname is
   percent-decoded and lower-cased; a trailing dot or the `-pooler` host does not match.
@@ -1202,6 +1204,30 @@ Plan at `af2d94b2`. `P0 · P1 · P2`: security (Fable) 0 · 2 · 5; db-safety (F
 | DB (also)                    | OPS-3's replay can no longer `--apply` against a copy                | accepted | Intended: OPS-3 (not built) replays erasures on production after a restore; a restore that leaves production on a new endpoint needs the pin PR first (Residual), which its plan inherits |
 | Sec 6, Priv 3                | "Does not publish" overstates an unsalted digest                     | accepted | CX2-1 reworded; salted hash in Alternatives                                                                                                                                               |
 | Priv 6                       | The notice review-trail rows slip again                              | accepted | CX2-7 names PR 3-ii                                                                                                                                                                       |
+
+### Implementation review (2026-12-07, #939 at `2bc84085`)
+
+Fable correctness 0 · 3 · 2; Fable security 0 · 1 · 4; Codex 0 · 2 · 4. Fixed in `4a8c9d9c` unless marked.
+
+| Lens · #               | Finding                                                                                    | Verdict             | Resolution                                                                                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------ | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Corr 1, Sec 1, Codex 1 | The gate read the first `sslmode`, `pg` the last: `sslmode=require&sslmode=disable` passed | fixed               | Any repeated parameter refuses                                                                                                                                                          |
+| Sec 2                  | Whitespace or a malformed `%` makes `pg` re-encode and dial another host                   | fixed               | Refused before parsing                                                                                                                                                                  |
+| Sec 3, Codex 2         | `NODE_TLS_REJECT_UNAUTHORIZED`, `NODE_EXTRA_CA_CERTS` decide what `verify-full` verifies   | fixed               | Refused with the `PG*` fallbacks                                                                                                                                                        |
+| Corr 2                 | The apply's and NOT FOUND's pin lines were not asserted                                    | fixed               | Both asserted in `db:verify`                                                                                                                                                            |
+| Corr 3                 | An unescaped pipe split the guide's table row                                              | fixed               | "yes or no"                                                                                                                                                                             |
+| Corr 4                 | `no` hid its reason (a set `PGPASSWORD` read as a wrong host)                              | fixed               | The line names its fixed-text reason; runbook step 3 says so                                                                                                                            |
+| Corr 5, Sec 5          | The ambient shell's `PG*` could redden proofs; an unreachable `env` parameter              | fixed               | Cleared in `db:verify`'s env helpers and the unit suite; the parameter is gone                                                                                                          |
+| Sec 4                  | The docblock still said "does not publish"                                                 | fixed               | CX2-1's sentence                                                                                                                                                                        |
+| Codex 3                | The pin line can say `yes` for a preview-named URL on the pinned host                      | no change           | The line is the host check (step 3 says so); the preview is another project's host, and `--apply` refuses it first                                                                      |
+| Codex 4                | No in-repo test reaches the production digest's accept arm                                 | rejected, sheet row | It needs the host. The maintainer's production dry run (`production pin: yes`) is that proof; Tech-Debt (Beta 1): _The erasure gate's production-digest accept arm has no in-repo test_ |
+| Codex 5                | `target:` prints the host                                                                  | no change           | Predates this PR and is how step 3 compares hosts; the runbook keeps transcripts out of tracked files                                                                                   |
+| Codex 6                | The restore-branch warning missed that the one-shot refuses on dry run too                 | fixed               | Scoped to `erase-household`'s dry run                                                                                                                                                   |
+
+**The pin itself.** The first digest was not production's host: the maintainer's dry run printed
+`production pin: no`, and the gate refused as designed. The digest in `4a8c9d9c` is of the endpoint
+that run printed, which the maintainer confirmed as production's direct host; the dry run is re-run
+for `yes` before the double-check.
 
 ## Goal
 
