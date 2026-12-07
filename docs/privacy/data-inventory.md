@@ -15,7 +15,9 @@ only way a notice about minors' health data is worth anything.
 > `erasure-account-recheck` reads live memberships to decide each account (positions only, nothing
 > stored). §5 says which sign-in accounts outlive a household's erasure; §8 names the ledger's new
 > fields (the two marks, the re-checks' answers, the restore point, the outcome). Nothing new is
-> received or sent anywhere. §4 and §5: the runbook's (d) repoint, for another household's row on one of the
+> received or sent anywhere. 🔴 **§8 re-read 2026-12-07 for `PRIV-3` CX2**: the ledger gains the
+> apply's `production pin: yes` line and the checkout's commit (a fixed line and a commit id: nothing
+> about a person); the script stores, receives and sends nothing new. §4 and §5: the runbook's (d) repoint, for another household's row on one of the
 > erased household's movements, gives that household its own copy of the movement, or repoints to
 > its own movement of the same `slug` when it has one. Of the copied columns only `slug` and `name`
 > come from the household's typed text; `video_url` and `cues` stay NULL _(maintainer, 2026-12-05)_,
@@ -1236,7 +1238,7 @@ the whole retention statement.
 ⚠️ **The deletion ledger is a store of personal data that the deletion procedure creates**
 ([runbooks.md](../runbooks.md) → the ledger). It holds a household `public_id`, Clerk user ids with their two marks (`here: live|hidden`,
 `elsewhere: yes|no`), each account's re-check answers and whether it was deleted or kept (and why),
-the apply's restore point (a time and a WAL position), the target host, the households notes,
+the apply's restore point (a time and a WAL position), the target host, the apply's `production pin: yes` line and the checkout's commit, the households notes,
 whether the (d) repoint ran (never a name), the full copy's delivery date, the outcome (`committed`, `unknown` and its reconciliation, or
 `cancelled after the (d) repoint`) and the channel that verified the request — data about an identifiable family, and a permanent record that
 they asked to be deleted, unless it is cleared. **An athlete entry** (FAM-1 step 5, "Erase one

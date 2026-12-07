@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { SEED_HOUSEHOLD_PUBLIC_ID, SEED_PROFILE_PUBLIC_ID } from '@mat-plan/shared';
 import { DrizzleQueryError } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   ErasureCountMismatch,
@@ -31,6 +32,12 @@ import {
   parseExpectedRows,
   PERSONAL_HEADING,
   personalLines,
+  PINNED_ENV_FALLBACKS,
+  PRODUCTION_DB_HOST_SHA256,
+  PRODUCTION_PIN_PREFIX,
+  productionHostDigest,
+  productionPinLine,
+  REHEARSAL_DB_HOST,
   seedTargetIssue,
 } from './erasure-gates';
 import { CorrectionRefusal } from './redact';
@@ -40,7 +47,34 @@ import { lineText } from './summary';
 const seededHouseholdErasureIssue = (url: string | undefined, observed: string | null) =>
   erasureTargetIssue(url, observed, { apply: observed !== null, productionOnly: true });
 
-const PROD = 'postgres://u:secret@ep-prod-123.us-east-2.aws.neon.tech/mat_plan?sslmode=require';
+/**
+ * The stand-in for production: the rehearsal host is the one host besides the pinned one that the
+ * gate accepts (`.invalid` never resolves). `COPY` is any other remote host: a copy of production.
+ */
+const PROD = `postgres://u:secret@${REHEARSAL_DB_HOST}/mat_plan?sslmode=require`;
+const COPY = 'postgres://u:secret@ep-copy-123.us-east-2.aws.neon.tech/mat_plan?sslmode=require';
+
+/** `pg`'s and Node's env fallbacks, which the pinned path refuses: cleared so the ambient shell cannot decide a row. */
+const PIN_ENV = [
+  'PGOPTIONS',
+  'PGPORT',
+  'PGPASSWORD',
+  'NODE_TLS_REJECT_UNAUTHORIZED',
+  'NODE_EXTRA_CA_CERTS',
+  'NODE_OPTIONS',
+  'NODE_USE_SYSTEM_CA',
+  'SSL_CERT_FILE',
+  'SSL_CERT_DIR',
+] as const;
+it("the refused environment is exactly this list (the gate's, pinned here)", () => {
+  expect(PINNED_ENV_FALLBACKS).toEqual(PIN_ENV);
+});
+beforeEach(() => {
+  for (const name of PIN_ENV) vi.stubEnv(name, '');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe('the one-shot erasure runs against production only (CAT-3 R0, D1)', () => {
   it('a remote, named, non-preview target passes before and after connecting', () => {
@@ -84,10 +118,15 @@ describe('the one-shot erasure runs against production only (CAT-3 R0, D1)', () 
   });
 
   it('never echoes any part of the URL, which holds a password', () => {
-    for (const url of [PROD, 'postgres://u:secret@localhost/x', 'postgres://u:secret@h.invalid']) {
+    for (const url of [
+      PROD,
+      COPY,
+      'postgres://u:secret@localhost/x',
+      'postgres://u:secret@h.invalid',
+    ]) {
       for (const observed of [null, 'mat_plan_preview', 'other']) {
         expect(seededHouseholdErasureIssue(url, observed) ?? '').not.toMatch(
-          /secret|ep-prod|h\.invalid/,
+          /secret|ep-verify|ep-copy|h\.invalid/,
         );
       }
     }
@@ -140,6 +179,151 @@ describe("erase-household's gate: R0's checks, and the preview for a dry run onl
 });
 
 const HH = '0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+
+describe("the gate recognises production's host on --apply and the production-only re-check (CX2)", () => {
+  const PIN = /not production's pinned host/;
+  // apply, productionOnly: the household --apply, R0 (both modes) and the account re-check (dry).
+  const PINNED = [
+    [true, false],
+    [true, true],
+    [false, true],
+  ] as const;
+
+  it.each(PINNED)(
+    'a copy of production on another host refuses: apply %s, productionOnly %s',
+    (apply, productionOnly) => {
+      expect(erasureTargetIssue(COPY, null, { apply, productionOnly })).toMatch(PIN);
+      expect(erasureTargetIssue(COPY, 'mat_plan', { apply, productionOnly })).toMatch(PIN);
+    },
+  );
+
+  it("erase-household's dry run is unchanged: it reads a copy, and writes nothing", () => {
+    expect(erasureTargetIssue(COPY, null, { apply: false, productionOnly: false })).toBeNull();
+  });
+
+  it.each([
+    [
+      'an upper-case host',
+      `postgres://u:p@${REHEARSAL_DB_HOST.toUpperCase()}/mat_plan?sslmode=require`,
+      null,
+    ],
+    [
+      'an encoded host',
+      `postgres://u:p@${REHEARSAL_DB_HOST.replace('e', '%65')}/mat_plan?sslmode=require`,
+      null,
+    ],
+    ['a port', `postgres://u:p@${REHEARSAL_DB_HOST}:5432/mat_plan?sslmode=require`, null],
+    ['channel_binding', `${PROD}&channel_binding=require`, null],
+    ['a trailing dot', `postgres://u:p@${REHEARSAL_DB_HOST}./mat_plan?sslmode=require`, PIN],
+    ['a pooler host', 'postgres://u:p@ep-verify-pooler.invalid/mat_plan?sslmode=require', PIN],
+    ['another port', `postgres://u:p@${REHEARSAL_DB_HOST}:6543/mat_plan`, /port other than 5432/],
+    ['no password', `postgres://u@${REHEARSAL_DB_HOST}/mat_plan`, /carries no password/],
+    ['a repeated sslmode (pg takes the last)', `${PROD}&sslmode=disable`, /repeats sslmode/],
+    [
+      'a repeated sslmode, verify-full then no-verify',
+      `postgres://u:p@${REHEARSAL_DB_HOST}/mat_plan?sslmode=verify-full&sslmode=no-verify`,
+      /repeats sslmode/,
+    ],
+    ['an escaped key', `${PROD}&sslmod%65=disable`, /escapes a connection parameter/],
+    [
+      'an escaped value',
+      `postgres://u:p@${REHEARSAL_DB_HOST}/mat_plan?sslmode=requir%65`,
+      /escapes a connection parameter/,
+    ],
+    ['a leading space', ` ${PROD}`, /whitespace or a malformed/],
+    [
+      'a space in the password',
+      `postgres://u:p q@${REHEARSAL_DB_HOST}/mat_plan?sslmode=require`,
+      /whitespace or a malformed/,
+    ],
+    [
+      'a malformed escape',
+      `postgres://u:p%zz@${REHEARSAL_DB_HOST}/mat_plan?sslmode=require`,
+      /whitespace or a malformed/,
+    ],
+    ['a trailing %', `${PROD}%`, /whitespace or a malformed/],
+    [
+      'legal escapes in the password',
+      `postgres://u:p%40w%2Fx%25@${REHEARSAL_DB_HOST}/mat_plan?sslmode=require`,
+      null,
+    ],
+    [
+      'no sslmode on the rehearsal host',
+      `postgres://u:p@${REHEARSAL_DB_HOST}/mat_plan`,
+      /sslmode is not/,
+    ],
+    [
+      'sslmode=verify-full',
+      `postgres://u:p@${REHEARSAL_DB_HOST}/mat_plan?sslmode=verify-full`,
+      null,
+    ],
+    ['no sslmode on another host', 'postgres://u:p@ep-copy.invalid/mat_plan', /sslmode is not/],
+    [
+      'sslmode=disable',
+      'postgres://u:p@ep-copy.invalid/mat_plan?sslmode=disable',
+      /sslmode is not/,
+    ],
+    // Unescaped, so each reaches the allow-list rather than the escape refusal before it.
+    ['options', `${PROD}&options=endpoint=ep-copy-123`, /does not allow/],
+    ['an encoded options key', `${PROD}&%6Fptions=endpoint%3Dep-copy-123`, /escapes a connection/],
+    ['a user override', `${PROD}&user=other`, /does not allow/],
+    ['a password override', `${PROD}&password=x`, /does not allow/],
+    ['a database override', `${PROD}&db=other`, /does not allow/],
+    [
+      'an endpoint in the password',
+      `postgres://u:endpoint%3Dep-copy-123%3Bsecret@${REHEARSAL_DB_HOST}/mat_plan`,
+      /endpoint in its password/,
+    ],
+    [
+      'a project in the password',
+      `postgres://u:PROJECT=ep-copy-123;secret@${REHEARSAL_DB_HOST}/mat_plan`,
+      /endpoint in its password/,
+    ],
+  ])('%s', (_what, url, result) => {
+    for (const [apply, productionOnly] of PINNED) {
+      const issue = erasureTargetIssue(url, null, { apply, productionOnly });
+      if (result === null) expect(issue).toBeNull();
+      else expect(issue).toMatch(result);
+    }
+  });
+
+  it.each(PIN_ENV)('%s in the environment refuses', (name) => {
+    vi.stubEnv(name, name === 'PGOPTIONS' ? 'endpoint=ep-copy-123' : '0');
+    for (const [apply, productionOnly] of PINNED) {
+      expect(erasureTargetIssue(PROD, null, { apply, productionOnly })).toMatch(
+        new RegExp(`^${name} is set in the environment`),
+      );
+    }
+    // The dry run reads, so its fallbacks are not the pin's business.
+    expect(erasureTargetIssue(PROD, null, { apply: false, productionOnly: false })).toBeNull();
+    expect(productionPinLine(PROD)).toBe(
+      `${PRODUCTION_PIN_PREFIX}no, so --apply refuses this target: ${name} is set in the environment: unset it and run again`,
+    );
+  });
+
+  it('the dry run says yes or no, never the host', () => {
+    expect(productionPinLine(PROD)).toBe(`${PRODUCTION_PIN_PREFIX}yes`);
+    expect(productionPinLine(COPY)).toBe(
+      `${PRODUCTION_PIN_PREFIX}no, so --apply refuses this target: the target host is not production's pinned host (a copy of production on another host passes every other check)`,
+    );
+    expect(productionPinLine(COPY)).not.toMatch(/ep-|secret/);
+  });
+
+  it("the digest is SHA-256 of the lower-cased host and nothing else: the runbook's shasum line", () => {
+    // `printf %s host | tr 'A-Z' 'a-z' | shasum -a 256`, computed independently here.
+    const shasum = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
+    expect(productionHostDigest('EP-Copy-123.Example')).toBe(shasum('ep-copy-123.example'));
+    expect(productionHostDigest('ep-copy-123.example')).not.toBe(shasum('ep-copy-123.example\n'));
+  });
+
+  it('the pin is a SHA-256 in lower-case hex', () => {
+    expect(PRODUCTION_DB_HOST_SHA256).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('the rehearsal host can reach no server: it is under the reserved .invalid name', () => {
+    expect(REHEARSAL_DB_HOST).toMatch(/\.invalid$/);
+  });
+});
 
 describe('the target: one household id from the environment (R2b-4)', () => {
   const H = ERASURE_TARGET_ENV.household;
