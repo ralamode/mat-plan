@@ -16,7 +16,8 @@ _(maintainer, 2026-12-07)_.
 `Baseline` is #879's file. `main` is CI run 47849238078 (`c168dd3d`; #937 since then changes no
 client code). Moves of 256 B (`NOISE_BYTES`) or less are summed as "smaller PRs". "Noise" is the
 2 B by which `/p/new` and `/settings` flip between otherwise identical builds. Routes with identical
-numbers share a row. Every row adds up: baseline + drift = main.
+numbers share a row. Every row adds up: baseline + drift = main. The new baseline is this PR's
+own measurement, CI run 47865589362, which equals `main` on every row.
 
 | Route                                                                               | Baseline (#879) |      main | Drift since #879, by PR                                                                                     |
 | ----------------------------------------------------------------------------------- | --------------: | --------: | ----------------------------------------------------------------------------------------------------------- |
@@ -40,14 +41,20 @@ numbers share a row. Every row adds up: baseline + drift = main.
 - **#931, +3,266 B on `/design/program` only.** The shared due-date rule (`program/dueness.ts`, new)
   and the fixture builder it rewrote (`program/fixtures/build.ts`). `/design/program` builds its
   fixture worlds in the browser, which is why only that route carries them.
-- **#897, +1,232 to +1,262 B on every route.** A dependency group bump. ANALYZE
+- **#897, +1,232 to +1,262 B on every route.** A dependency group bump. `next analyze` at #897
+  (`8fff8418`) and at its parent (`4803b647`), compared module by module on `/`, `/p/[profileId]`
+  and `/sign-in`, puts all of it in `tailwind-merge` 3.7.0 → 3.7.1 (+1,282 B, which `cn()` loads
+  on every route), less about 30 B across `next`, `clsx` and Radix; `lucide-react` added 26 B on
+  the day page; the `@sentry/nextjs` bump added nothing to the client. The analyzer's per-route
+  totals moved by +1,249, +1,262 and +1,247 B, the same as CI's.
 - **#876, #913, #923, +430 to +503 B on the program and day routes.** Contract shapes (zod schemas)
   added to `program/day-shapes.ts`, `program-shapes.ts` and `writes.ts`, on the routes whose client
   code imports those modules. Schemas no client parses still ship there: the tech-debt entry
   "FAM-1's action schemas are still client JavaScript in the root barrel" covers it. #913 also grew
   `lib/constants.ts` and `values.ts`, which every route loads (+128 to +247 B everywhere).
 - **#906, +848 B on the day and athlete routes, +962 B on `/p`, +424 B on `/settings` and
-  `/sign-in`.** The day-nav arrows at 200% text (`day-nav.tsx`) and the nav rail's remembered athletes (`nav-rail-memory.tsx`).
+  `/sign-in`.** The day-nav arrows at 200% text (`day-nav.tsx`) and the nav rail's remembered
+  athletes (`nav-rail-memory.tsx`).
 - **#887, +383 B on `/p/[profileId]`.** The day nav's Today link.
 - **#917, +373 B on `/p/[profileId]` and `/design/program`, −114 B elsewhere.** The G1a screens'
   new lines; about 60 lines of copy moved out of `lib/constants.ts`, which every route loads, into copy
