@@ -44,35 +44,54 @@ import {
   correctionTargetUrl,
   seedHouseholdClaimIsAllowed,
 } from './target-url';
-import { eraseHousehold, type ErasureReport, HOUSEHOLD_GRAIN } from '../../src/erasure/erase';
+import {
+  eraseHousehold,
+  type ErasureGrain,
+  type ErasureReport,
+  HOUSEHOLD_GRAIN,
+} from '../../src/erasure/erase';
+import { isAthleteGrain } from '../../src/erasure/graph';
 import { ownerScope, type OwnerScope } from '../../src/scope';
 import { rowsOf, setLocalTimeouts, type Executor, type Reads } from '../../src/writers/executor';
 import {
+  ATHLETE_RUNBOOK_AFTER,
+  ATHLETE_RUNBOOK_BEFORE,
+  athleteBlocksIssue,
+  athleteLines,
+  athleteTailIssue,
   catalogLossIssue,
+  ERASE_REQUESTER_ENV,
+  erasureAthleteTargetOf,
   erasureLines,
   erasureRefusal,
   erasureTargetIssue,
   productionPinLine,
   erasureTargetOf,
+  EXPECT_ATHLETE_BLOCKS,
+  EXPECT_ATHLETE_ID_TAIL,
   EXPECT_ERASED_ROWS,
   ERASE_RECHECK_ACCOUNTS_ENV,
   HOUSEHOLD_RUNBOOK_AFTER,
   HOUSEHOLD_RUNBOOK_BEFORE,
   isPreviewTarget,
   migrationIssue,
+  NOT_FOUND,
   parseExpectedRows,
   personalLines,
   preflightNotes,
   recheckLines,
   recheckLastHousehold,
   recheckRefusal,
+  requesterIssue,
   restorePointLine,
   seedTargetIssue,
   tablesWithRows,
   type CatalogIds,
   type MigrationState,
+  type ResolvedAthlete,
 } from './erasure-gates';
 import {
+  athleteInHousehold,
   householdMemberInHousehold,
   householdRowIs,
   inHousehold,
@@ -1210,8 +1229,10 @@ const eraseSeededHousehold: Correction = {
       name: ERASE_SEEDED_HOUSEHOLD_NAME,
       subject: 'the seeded household',
       productionOnly: true,
-      resolve: (txDb) => householdScopeByPublicId(txDb, SEED_HOUSEHOLD_PUBLIC_ID),
-      notFound: 'the seeded household is not here; nothing to erase',
+      grain: HOUSEHOLD_GRAIN,
+      resolve: async (txDb) =>
+        householdTarget(await householdScopeByPublicId(txDb, SEED_HOUSEHOLD_PUBLIC_ID)),
+      notFound: { household: 'the seeded household is not here; nothing to erase' },
       accounts: async (txDb, scope, _report, { apply: applying }) =>
         applying ? [] : [await seedMembersNote(txDb, scope)],
       appliedNote: note(
@@ -1260,13 +1281,13 @@ const eraseHouseholdEntry: Correction = {
       name: ERASE_HOUSEHOLD_NAME,
       subject: 'the household',
       productionOnly: false,
+      grain: HOUSEHOLD_GRAIN,
       // A refusal here goes through the skeleton's catch, after the target gate.
       targetIssue: target.ok ? null : target.refusal,
-      resolve: (txDb) =>
-        target.ok ? householdScopeByPublicId(txDb, target.publicId) : Promise.resolve(null),
+      resolve: async (txDb) =>
+        householdTarget(target.ok ? await householdScopeByPublicId(txDb, target.publicId) : null),
       refusal: async (txDb, scope) => seedTargetIssue(await storedIdsOf(txDb, scope)),
-      notFound:
-        'NOT FOUND: no household has that id (already erased, never here, or a mistyped id); nothing to erase',
+      notFound: { household: NOT_FOUND.household },
       accounts: async (_txDb, _scope, report, { url }) =>
         personalLines(report.members, { preview: isPreviewTarget(url) }),
       pointer: { dry: note(HOUSEHOLD_RUNBOOK_BEFORE), apply: note(HOUSEHOLD_RUNBOOK_AFTER) },
@@ -1275,7 +1296,7 @@ const eraseHouseholdEntry: Correction = {
 };
 
 /** The household's stored `public_id` and its LIVE profiles' (R2b-4's seed refusal reads these). */
-async function storedIdsOf(db: Database, scope: HouseholdScope) {
+async function storedIdsOf(db: Database, scope: HouseholdScope): Promise<string[]> {
   const [household] = await db
     .select({ publicId: schema.households.publicId })
     .from(schema.households)
@@ -1284,8 +1305,96 @@ async function storedIdsOf(db: Database, scope: HouseholdScope) {
     .select({ publicId: schema.profiles.publicId })
     .from(schema.profiles)
     .where(and(inHousehold(scope), isNull(schema.profiles.deletedAt)));
-  return { household: household?.publicId ?? '', liveProfiles: profiles.map((p) => p.publicId) };
+  return [household?.publicId ?? '', ...profiles.map((p) => p.publicId)];
 }
+
+/** The standing athlete erasure's selector (`PRIV-3` 3-ii). `db:verify` finds it by this. */
+export const ERASE_ATHLETE_NAME = 'erase-athlete';
+
+/**
+ * `PRIV-3` 3-ii — erase one athlete of a household, on request (`docs/runbooks.md` → "Erase one
+ * athlete"; plan `docs/plans/priv-3-guarded-deletion.md` → "Refresh · PR 3", R3-3 to R3-7).
+ *
+ * ```
+ * read -rs ERASE_HOUSEHOLD_PUBLIC_ID; read -rs ERASE_ATHLETE_PUBLIC_ID; read -rs DB
+ * ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" ERASE_ATHLETE_PUBLIC_ID="$ERASE_ATHLETE_PUBLIC_ID" \
+ *   ERASE_REQUESTER=owner DATABASE_URL_UNPOOLED="$DB" pnpm --filter @mat-plan/db db:correct erase-athlete
+ * … EXPECT_ERASED_ROWS=NNN EXPECT_ATHLETE_ID_TAIL=… EXPECT_ATHLETE_BLOCKS=… … --apply
+ * ```
+ *
+ * - **Two ids from the environment** (R3-4): the requesting household's, from the verified request,
+ *   and the athlete's. The household resolves live or hidden; the athlete by `athleteInHousehold`,
+ *   live or hidden (CX7), never another household's: that is NOT FOUND, never erased elsewhere.
+ * - **The requester** (R3-5): `ERASE_REQUESTER` is `owner` or `adult`; under `adult` the profile's
+ *   stored `kind` must be adult, read in this entry's transaction, in both modes.
+ * - **The seed gate over the target profile's id only** (R3-6): a hidden seed profile refuses here.
+ * - **The shared skeleton** at athlete grain, with the household entry's gate (the dry run may read
+ *   the preview, `--apply` needs production's pin), migration check, catalog compare and total.
+ * - **`--apply` restates the id tail and the programs digest** (CX1, CX3): the tail is checked before
+ *   the core runs, the digest against the report before the commit.
+ * - **Output:** the kind; on a dry run against production, the name and id tail under
+ *   `COMPARE_HEADING` (recorded nowhere) and the programs' `public_id`s under `BLOCKS_HEADING`. No
+ *   account block: the athlete grain reads and deletes no membership. Standing: never dated.
+ */
+const eraseAthleteEntry: Correction = {
+  name: ERASE_ATHLETE_NAME,
+  what: 'one athlete asked to be erased (or their household asked for them), and the app cannot erase one',
+  issue: 'PRIV-3 (standing)',
+  async run(db, apply) {
+    const target = erasureAthleteTargetOf(process.env);
+    const requester = process.env[ERASE_REQUESTER_ENV];
+    // Set by `resolve`, inside the entry's transaction; read only after it returned a scope.
+    let athlete: ResolvedAthlete | null = null;
+    const resolved = (): ResolvedAthlete => {
+      if (!athlete) throw new Error('PRIV-3: erase-athlete read its athlete before resolving it');
+      return athlete;
+    };
+    return runHouseholdErasure(db, apply, {
+      name: ERASE_ATHLETE_NAME,
+      subject: 'the athlete',
+      productionOnly: false,
+      // A failed parse refuses as `targetIssue`, before the grain is read.
+      grain: { kind: 'athlete', profilePublicId: target.ok ? target.athletePublicId : '' },
+      targetIssue: target.ok ? requesterIssue(requester) : target.refusal,
+      async resolve(txDb) {
+        if (!target.ok) return { ok: false, missing: 'household' };
+        const scope = await householdScopeByPublicId(txDb, target.householdPublicId);
+        if (!scope) return { ok: false, missing: 'household' };
+        const [row] = await txDb
+          .select({
+            publicId: schema.profiles.publicId,
+            name: schema.profiles.name,
+            kind: schema.profiles.kind,
+          })
+          .from(schema.profiles)
+          .where(athleteInHousehold(target.athletePublicId, scope))
+          .limit(1);
+        if (!row) return { ok: false, missing: 'athlete' };
+        athlete = row;
+        return { ok: true, scope };
+      },
+      async refusal(_txDb, _scope, { apply: applying }) {
+        const a = resolved();
+        return (
+          requesterIssue(requester, a.kind) ??
+          seedTargetIssue([a.publicId]) ??
+          (applying ? athleteTailIssue(process.env[EXPECT_ATHLETE_ID_TAIL], a.publicId) : null)
+        );
+      },
+      reportIssue: (report, { apply: applying }) =>
+        applying && report.grain === 'athlete'
+          ? athleteBlocksIssue(process.env[EXPECT_ATHLETE_BLOCKS], report.blocks)
+          : null,
+      notFound: NOT_FOUND,
+      accounts: async (_txDb, _scope, report, at) =>
+        athleteLines(resolved(), report.grain === 'athlete' ? report.blocks : [], {
+          apply: at.apply,
+          preview: isPreviewTarget(at.url),
+        }),
+      pointer: { dry: note(ATHLETE_RUNBOOK_BEFORE), apply: note(ATHLETE_RUNBOOK_AFTER) },
+    });
+  },
+};
 
 /** The account re-check's selector (`PRIV-3` 2b-ii, R2b-6). `db:verify` finds it by this. */
 export const ERASURE_ACCOUNT_RECHECK_NAME = 'erasure-account-recheck';
@@ -1384,19 +1493,35 @@ const erasureAccountRecheck: Correction = {
   },
 };
 
-/** What differs between the two household erasures; everything else is `runHouseholdErasure`. */
+/** What an entry's `resolve` found: the household's scope, or which of its ids missed (R3-3). */
+type ErasureTarget =
+  { ok: true; scope: HouseholdScope } | { ok: false; missing: 'household' | 'athlete' };
+
+/** A household entry's target: the household only ever misses. */
+function householdTarget(scope: HouseholdScope | null): ErasureTarget {
+  return scope ? { ok: true, scope } : { ok: false, missing: 'household' };
+}
+
+/**
+ * What differs between the three erasures; everything else is `runHouseholdErasure`. The name stays
+ * (`PRIV-3` R3-3): a rename would regenerate every registry patch.
+ */
 type HouseholdErasure = {
   name: string;
-  /** `'the seeded household'` or `'the household'`, in refusals. */
+  /** `'the seeded household'`, `'the household'` or `'the athlete'`, in refusals. */
   subject: string;
   productionOnly: boolean;
+  /** Passed to the core (R3-3): `HOUSEHOLD_GRAIN`, or the athlete the entry was given. */
+  grain: ErasureGrain;
   /** A refusal of the entry's own input, raised after the target gate (2b: the id's parse). */
   targetIssue?: string | null;
-  resolve: (db: Database) => Promise<HouseholdScope | null>;
-  /** The entry's own refusal once the household is resolved (2b: the seed gate). */
-  refusal?: (db: Database, scope: HouseholdScope) => Promise<string | null>;
-  /** The dry run's note when the household is not there. */
-  notFound: string;
+  resolve: (db: Database) => Promise<ErasureTarget>;
+  /** The entry's own refusal once the target is resolved (2b: the seed gate; 3-ii: also the tail). */
+  refusal?: (db: Database, scope: HouseholdScope, at: { apply: boolean }) => Promise<string | null>;
+  /** The entry's refusal of the core's report, before the commit (3-ii: the programs digest). */
+  reportIssue?: (report: ErasureReport, at: { apply: boolean }) => string | null;
+  /** The dry run's note for whichever id missed (R3-3: two texts, no id). */
+  notFound: { household: string; athlete?: string };
   /** The account lines (R0: a count; 2b: the `PERSONAL` block). */
   accounts: (
     db: Database,
@@ -1455,17 +1580,21 @@ async function runHouseholdErasure(
         const migration = migrationIssue(await appliedMigrations(tx), checkoutMigrations());
         const migrationNotes = migration ? [note(`migration check: ${migration}`)] : [];
         const others = otherHouseholdsNote(await otherHouseholds(txDb));
-        const scope = await entry.resolve(txDb);
+        const target = await entry.resolve(txDb);
         // CX2: yes or no, never the host, so the operator sees the pin match before any --apply.
         const pin = note(productionPinLine(url));
-        if (!scope) return [note(entry.notFound), pin, others, ...migrationNotes];
-        const refused = await entry.refusal?.(txDb, scope);
+        if (!target.ok) {
+          const text = entry.notFound[target.missing] ?? entry.notFound.household;
+          return [note(text), pin, others, ...migrationNotes];
+        }
+        const { scope } = target;
+        const refused = await entry.refusal?.(txDb, scope, { apply: false });
         if (refused) throw new CorrectionRefusal(refused);
         // A checkout ahead of the database fails its count on a table the database does not have
         // yet; with a mismatch on record, that failure is the migration note, not a bare SQLSTATE.
         const report = await eraseHousehold(tx as unknown as Executor, asOwnerScope(scope), {
           apply: false,
-          grain: HOUSEHOLD_GRAIN,
+          grain: entry.grain,
         }).catch((err: unknown) => {
           if (!migration) throw err;
           // Redacted like every other failure: the SQLSTATE and constraint, nothing bound.
@@ -1473,6 +1602,8 @@ async function runHouseholdErasure(
             `migration check: ${migration}; ${redactedFailure(entry.name, err).message}`,
           );
         });
+        const wrongGrain = grainIssue(report);
+        if (wrongGrain) throw new CorrectionRefusal(wrongGrain);
         return [
           ...erasureLines(report, 'would erase'),
           ...preflightNotes(report),
@@ -1511,19 +1642,27 @@ async function runHouseholdErasure(
       const ledger = await appliedMigrations(tx);
       const migration = migrationIssue(ledger, checkoutMigrations());
       if (migration) throw new CorrectionRefusal(`${migration}; nothing erased`);
-      const scope = await entry.resolve(txDb);
-      if (!scope) {
+      const target = await entry.resolve(txDb);
+      if (!target.ok) {
         throw new CorrectionRefusal(
-          `${entry.subject} is not here: already erased, or never here; nothing erased`,
+          target.missing === 'athlete'
+            ? 'athlete not in this household: already erased, moved, or never here; nothing erased'
+            : `${entry.grain.kind === 'athlete' ? 'the household' : entry.subject} is not here: ` +
+                'already erased, or never here; nothing erased',
         );
       }
-      const refused = await entry.refusal?.(txDb, scope);
+      const { scope } = target;
+      const refused = await entry.refusal?.(txDb, scope, { apply: true });
       if (refused) throw new CorrectionRefusal(refused);
       const catalogBefore = await globalCatalogIds(txDb);
       const report = await eraseHousehold(tx as unknown as Executor, asOwnerScope(scope), {
         apply: true,
-        grain: HOUSEHOLD_GRAIN,
+        grain: entry.grain,
       });
+      const wrongGrain = grainIssue(report);
+      if (wrongGrain) throw new CorrectionRefusal(wrongGrain);
+      const reportRefused = entry.reportIssue?.(report, { apply: true });
+      if (reportRefused) throw new CorrectionRefusal(reportRefused);
       const lost = catalogLossIssue(catalogBefore, await globalCatalogIds(txDb));
       if (lost) throw new CorrectionRefusal(lost);
       // Read again once the deletes hold their locks: a migration that committed between the first
@@ -1551,8 +1690,24 @@ async function runHouseholdErasure(
       ];
     });
   } catch (err) {
-    throw erasureRefusal(err, entry);
+    throw erasureRefusal(err, {
+      name: entry.name,
+      subject: entry.subject,
+      grain: entry.grain.kind,
+    });
   }
+}
+
+/**
+ * An athlete-grain report that counts a row of a table that is not athlete grain refuses (R3-3, D1):
+ * the core's `rowsFor` keeps the walk inside `ATHLETE_GRAPH`, and this holds the entry to it.
+ */
+function grainIssue(report: ErasureReport): string | null {
+  if (report.grain !== 'athlete') return null;
+  const outside = report.counts.filter((c) => c.rows > 0 && !isAthleteGrain(c.table));
+  return outside.length === 0
+    ? null
+    : `aborted: the athlete erasure counted rows outside the athlete's tables (${outside.map((c) => c.table).join(', ')}); rolled back, nothing erased`;
 }
 
 /** `drizzle.__drizzle_migrations`, read on the erasure's own connection (R2b-2). */
@@ -1807,4 +1962,5 @@ export const CORRECTIONS: readonly Correction[] = [
   deleteLegacyMovements,
   eraseHouseholdEntry,
   erasureAccountRecheck,
+  eraseAthleteEntry,
 ];

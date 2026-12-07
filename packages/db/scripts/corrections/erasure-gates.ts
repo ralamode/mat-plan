@@ -3,27 +3,31 @@ import { createHash } from 'node:crypto';
 import {
   databaseNameOf,
   hasHostOverride,
+  HOUSEHOLD_ROLE,
   isLocalDbHost,
   namesPreviewDatabase,
+  PROFILE_KIND,
   SEED_PUBLIC_IDS,
   uuidSchema,
 } from '@mat-plan/shared';
 
 import {
+  ErasureAthleteNotInHousehold,
   ErasureCountMismatch,
   ErasureForeignRow,
   ErasurePreflightRefused,
   ErasureTargetNotFound,
+  type ErasureGrain,
   type ErasureReport,
 } from '../../src/erasure/erase';
 import { CorrectionRefusal, redactedFailure } from './redact';
 import { note, type CorrectionLine } from './summary';
 
 /**
- * The gates and the output of both household erasures: the fresh start's one-shot
- * (`erase-seeded-household-2026-11-19`, CAT-3 R0; plan `docs/plans/priv-3-fresh-start-prep.md`, D1)
- * and the standing `erase-household` (`PRIV-3` 2b; `docs/plans/priv-3-guarded-deletion.md` →
- * "Refresh · PR 2b"). Pure, so every branch is unit-tested here (`erasure-gates.test.ts`) rather than
+ * The gates and the output of the three erasures: the fresh start's one-shot
+ * (`erase-seeded-household-2026-11-19`, CAT-3 R0; plan `docs/plans/priv-3-fresh-start-prep.md`, D1),
+ * the standing `erase-household` (`PRIV-3` 2b; `docs/plans/priv-3-guarded-deletion.md` → "Refresh ·
+ * PR 2b") and the standing `erase-athlete` (`PRIV-3` 3-ii; the same plan → "Refresh · PR 3"). Pure, so every branch is unit-tested here (`erasure-gates.test.ts`) rather than
  * only through a database. Importing the core's error classes opens no connection
  * (`movement-gates.ts` is the precedent).
  *
@@ -38,7 +42,7 @@ import { note, type CorrectionLine } from './summary';
 /**
  * The environment variables an erasure reads its target from (D1: by a hidden prompt, never a flag).
  * Distinct from the claim's `HOUSEHOLD_PUBLIC_ID`, so a value left over from a claim never reaches an
- * erasure. `athlete` is `PRIV-3` PR 3's; `erase-household` refuses while it is set (R2b-4).
+ * erasure. `erase-athlete` reads both (R3-4); `erase-household` refuses while `athlete` is set (R2b-4).
  */
 export const ERASURE_TARGET_ENV = {
   household: 'ERASE_HOUSEHOLD_PUBLIC_ID',
@@ -332,34 +336,85 @@ export function erasureTargetOf(
       refusal: `${ERASURE_TARGET_ENV.athlete} is set beside ${ERASURE_TARGET_ENV.household}: one target per sitting; nothing erased`,
     };
   }
-  const raw = env[ERASURE_TARGET_ENV.household];
+  return targetIdOf(env, ERASURE_TARGET_ENV.household, 'a household id');
+}
+
+/**
+ * The two ids `erase-athlete` erases by (R3-4): the requesting household's, from the verified request,
+ * and the athlete's. Both required, each parsed by `uuidSchema`; a refusal names the variable, never
+ * the value. Another household's athlete is NOT FOUND at the resolve, never erased.
+ */
+export function erasureAthleteTargetOf(
+  env: Readonly<Record<string, string | undefined>>,
+):
+  | { ok: true; householdPublicId: string; athletePublicId: string }
+  | { ok: false; refusal: string } {
+  const household = targetIdOf(env, ERASURE_TARGET_ENV.household, 'a household id');
+  if (!household.ok) return household;
+  const athlete = targetIdOf(env, ERASURE_TARGET_ENV.athlete, 'a profile id');
+  if (!athlete.ok) return athlete;
+  return { ok: true, householdPublicId: household.publicId, athletePublicId: athlete.publicId };
+}
+
+/** One target variable, parsed by `uuidSchema` (lower-cased; braces, no hyphens and padding refused). */
+function targetIdOf(
+  env: Readonly<Record<string, string | undefined>>,
+  name: string,
+  what: string,
+): { ok: true; publicId: string } | { ok: false; refusal: string } {
+  const raw = env[name];
   if (raw === undefined || raw === '') {
     return {
       ok: false,
-      refusal: `${ERASURE_TARGET_ENV.household} is not set: read it with read -rs and pass it inline; nothing erased`,
+      refusal: `${name} is not set: read it with read -rs and pass it inline; nothing erased`,
     };
   }
   const parsed = uuidSchema.safeParse(raw);
   return parsed.success
     ? { ok: true, publicId: parsed.data }
-    : {
-        ok: false,
-        refusal: `${ERASURE_TARGET_ENV.household} is not a household id (a hyphenated UUID); nothing erased`,
-      };
+    : { ok: false, refusal: `${name} is not ${what} (a hyphenated UUID); nothing erased` };
 }
 
+/** Who asked for an athlete's erasure (D7, R3-5), passed inline beside the ids. */
+export const ERASE_REQUESTER_ENV = 'ERASE_REQUESTER';
+
+/** The two requesters "Who may ask" allows: the household's owner, or the adult athlete themself. */
+const REQUESTERS: readonly string[] = [HOUSEHOLD_ROLE.owner, PROFILE_KIND.adult];
+
 /**
- * Precondition 2, enforced (R2b-4): the household's stored `public_id`, or a LIVE profile's, in
- * `SEED_PUBLIC_IDS` refuses. A hidden profile does not: it is erased like any row. Unreachable in
- * production since the fresh start; kept because it costs one read and the preview's dry run meets the
- * seeded household, which the seed re-creates there.
+ * Why `erase-athlete` must not act on this request, or `null` (R3-5). `value` is `ERASE_REQUESTER`;
+ * `kind` is the athlete's stored `profiles.kind`, or `undefined` before it is read (the value alone is
+ * checked before connecting). Under `adult` the profile must be adult: a child's erasure is the
+ * owner's request. 🔴 **A kind refusal goes to the maintainer; it is never re-run as `owner`** (V4):
+ * the runbook says so, and the text points there.
  */
-export function seedTargetIssue(stored: {
-  household: string;
-  liveProfiles: readonly string[];
-}): string | null {
-  return [stored.household, ...stored.liveProfiles].some((id) => SEED_PUBLIC_IDS.has(id))
-    ? "a seed household or a live seed profile is not erased here (runbook: 'A household or athlete with a seed id'); nothing erased"
+export function requesterIssue(value: string | undefined, kind?: string): string | null {
+  if (value === undefined || !REQUESTERS.includes(value)) {
+    return `${ERASE_REQUESTER_ENV} must be ${REQUESTERS.join(' or ')} (who asked, from the verified request); nothing erased`;
+  }
+  if (value === PROFILE_KIND.adult && kind !== undefined && kind !== PROFILE_KIND.adult) {
+    return (
+      `${ERASE_REQUESTER_ENV} is ${PROFILE_KIND.adult} but this profile is not an adult's: stop and ` +
+      `take it to the maintainer; never re-run it as ${HOUSEHOLD_ROLE.owner}; nothing erased`
+    );
+  }
+  return null;
+}
+
+/** The runbook section a seed id belongs to; the pointer test holds it to `docs/runbooks.md`. */
+export const SEED_RUNBOOK_HEADING = 'A household or athlete with a seed id';
+
+/**
+ * Precondition 2, enforced (R2b-4, R3-6): any stored id in `SEED_PUBLIC_IDS` refuses. The caller
+ * chooses the list: `erase-household` passes the household's `public_id` and its LIVE profiles' (a
+ * hidden seed profile goes with its household); `erase-athlete` passes the target profile's only, live
+ * or hidden, so an app-added athlete of a seed household passes and a hidden seed profile refuses.
+ * Unreachable in production since the fresh start; kept because it costs one read and the preview's
+ * dry run meets the seeded household, which the seed re-creates there.
+ */
+export function seedTargetIssue(storedIds: readonly string[]): string | null {
+  return storedIds.some((id) => SEED_PUBLIC_IDS.has(id))
+    ? `a seed household or seed profile is not erased here (runbook: '${SEED_RUNBOOK_HEADING}'); nothing erased`
     : null;
 }
 
@@ -416,6 +471,16 @@ export function catalogLossIssue(before: CatalogIds, after: CatalogIds): string 
     : `aborted: the erasure removed global catalog rows (${lost.join(', ')}); rolled back, nothing erased`;
 }
 
+/**
+ * The words that differ by grain (R3-3, U6): who else depends on a row a pre-flight counts. At athlete
+ * grain (b) and (c) are usually a sibling's entries, so "another household" would send the operator
+ * looking in the wrong place.
+ */
+export const ERASURE_WORDING = {
+  household: { dependent: 'another household' },
+  athlete: { dependent: 'another athlete or household' },
+} as const satisfies Record<ErasureGrain['kind'], { dependent: string }>;
+
 /** The pre-flights that would refuse `--apply`: letters and counts only. */
 export function preflightNotes(report: ErasureReport): CorrectionLine[] {
   const failing = Object.entries(report.preflights).filter(([, n]) => n > 0);
@@ -424,7 +489,7 @@ export function preflightNotes(report: ErasureReport): CorrectionLine[] {
     : [
         note(
           `pre-flight ${failing.map(([c, n]) => `(${c}) ${n}`).join(', ')}: --apply WILL refuse ` +
-            'until another household stops depending on these rows',
+            `until ${ERASURE_WORDING[report.grain].dependent} stops depending on these rows`,
         ),
       ];
 }
@@ -471,6 +536,29 @@ export const HOUSEHOLD_RUNBOOK_AFTER =
   `next: docs/runbooks.md → "${HOUSEHOLD_RUNBOOK_HEADING}": steps 5, 5b and 6, then step 7; for a ` +
   `consent withdrawal, "${CONSENT_RUNBOOK_HEADING}" steps 6, 7 and 8 in place of step 7. Delete a ` +
   'sign-in account only as step 6 allows; one marked here: hidden is never deleted.';
+
+/** The runbook section `erase-athlete` belongs to (R3-7); the pointer test holds it to the file. */
+export const ATHLETE_RUNBOOK_HEADING = 'Erase one athlete';
+
+/** The step labels `erase-athlete`'s pointers cite (R3-7), held to the runbook like the household's. */
+export const ATHLETE_RUNBOOK_CITES = { athlete: ['1', '5'] } as const;
+
+/** `erase-athlete`'s dry-run pointer: what must be done before `--apply` (R3-7). */
+export const ATHLETE_RUNBOOK_BEFORE =
+  `before --apply: docs/runbooks.md → "${ATHLETE_RUNBOOK_HEADING}": the Preconditions, step 1 (the ` +
+  "household's keep-or-remove answer for each program listed below), merges to main frozen, and a " +
+  'restore branch cut with no compute, the Neon console showing no other branch with compute.';
+
+/** `erase-athlete`'s apply pointer (R3-7). */
+export const ATHLETE_RUNBOOK_AFTER = `next: docs/runbooks.md → "${ATHLETE_RUNBOOK_HEADING}": step 5.`;
+
+/** The dry run's NOT FOUND notes (R3-3, C5, D8): which id missed, never the id. */
+export const NOT_FOUND = {
+  household:
+    'NOT FOUND: no household has that id (already erased, never here, or a mistyped id); nothing to erase',
+  athlete:
+    'NOT FOUND: athlete not in this household (already erased, moved, never here, or a mistyped id); nothing to erase',
+} as const;
 
 /**
  * The variable `erasure-account-recheck` reads its accounts from (R2b-6): the ids of the last dry
@@ -572,6 +660,105 @@ export function personalLines(
   ];
 }
 
+/**
+ * The heading of the athlete's compare block (R3-3, PV1): the name and the id tail, printed so the
+ * operator can match them with the request, and recorded nowhere. Never `PERSONAL_HEADING`, whose
+ * block the runbook copies into the ledger.
+ */
+export const COMPARE_HEADING = 'COMPARE WITH THE REQUEST — record nowhere';
+
+/**
+ * The heading of the athlete report's programs (R3-3, V2, PV2): `public_id`s only, for the household's
+ * keep-or-remove answer, and the digest `--apply` restates.
+ */
+export const BLOCKS_HEADING =
+  'PROGRAMS ONLY THIS ATHLETE WAS ON — ids for the keep-or-remove answer; the ledger keeps ids and answers only';
+
+/** How many characters of the athlete's `public_id` the compare block prints and `--apply` restates. */
+export const ATHLETE_ID_TAIL_LENGTH = 8;
+
+/** `--apply` restates the athlete's id tail (CX1): siblings can share a name, a `kind` and a total. */
+export const EXPECT_ATHLETE_ID_TAIL = 'EXPECT_ATHLETE_ID_TAIL';
+
+/** `--apply` restates the dry run's programs digest (CX3), checked against the report before commit. */
+export const EXPECT_ATHLETE_BLOCKS = 'EXPECT_ATHLETE_BLOCKS';
+
+/**
+ * The programs digest (R3-3): SHA-256 of the sorted `public_id`s, one per line, its first 12 hex
+ * characters; `none` when there are none. Not an identifier of the athlete.
+ */
+export function blocksDigest(blocks: readonly string[]): string {
+  if (blocks.length === 0) return 'none';
+  const sorted = [...blocks].sort();
+  return createHash('sha256').update(sorted.join('\n'), 'utf8').digest('hex').slice(0, 12);
+}
+
+/** The athlete the entry resolved, as its output needs it: never the internal id. */
+export type ResolvedAthlete = { publicId: string; name: string; kind: string };
+
+/**
+ * What `erase-athlete` prints about its target (R3-3, PF5). `kind` on its own line in both modes (V4).
+ * The dry run adds, against production, the name and the id tail under `COMPARE_HEADING`, and the
+ * programs under `BLOCKS_HEADING` with their digest; against the preview, counts only (no name, no
+ * tail, no `public_id`). `--apply` prints the kind and the digest, never the name or the tail.
+ */
+export function athleteLines(
+  athlete: ResolvedAthlete,
+  blocks: readonly string[],
+  { apply, preview }: { apply: boolean; preview: boolean },
+): CorrectionLine[] {
+  const kind = note(`kind: ${athlete.kind}`);
+  const digest = note(`programs digest: ${blocksDigest(blocks)}`);
+  if (apply) return [kind, digest];
+  if (preview) {
+    return [
+      kind,
+      note(
+        `programs only this athlete was on: ${blocks.length}; ids are printed against production only`,
+      ),
+      digest,
+    ];
+  }
+  return [
+    kind,
+    note(COMPARE_HEADING),
+    note(`  name: ${athlete.name}`),
+    note(`  id ends: ${athlete.publicId.slice(-ATHLETE_ID_TAIL_LENGTH)}`),
+    note(BLOCKS_HEADING),
+    ...(blocks.length === 0 ? [note('  none')] : [...blocks].sort().map((id) => note(`  ${id}`))),
+    digest,
+  ];
+}
+
+/**
+ * `--apply`'s restated id tail against the resolved athlete (CX1), checked before the core runs.
+ * A refusal names the variable, never the value.
+ */
+export function athleteTailIssue(raw: string | undefined, athletePublicId: string): string | null {
+  if (raw === undefined || raw.trim() === '') {
+    return `--apply needs ${EXPECT_ATHLETE_ID_TAIL}, the id ending this sitting's dry run printed; nothing erased`;
+  }
+  return raw.trim().toLowerCase() === athletePublicId.slice(-ATHLETE_ID_TAIL_LENGTH)
+    ? null
+    : `${EXPECT_ATHLETE_ID_TAIL} does not match this athlete: stop and compare with the request; nothing erased`;
+}
+
+/**
+ * `--apply`'s restated programs digest against the report's `blocks` (CX3), checked before the commit:
+ * a program the athlete was alone on that was not put to the household refuses.
+ */
+export function athleteBlocksIssue(
+  raw: string | undefined,
+  blocks: readonly string[],
+): string | null {
+  if (raw === undefined || raw.trim() === '') {
+    return `--apply needs ${EXPECT_ATHLETE_BLOCKS}, the programs digest this sitting's dry run printed; rolled back, nothing erased`;
+  }
+  return raw.trim().toLowerCase() === blocksDigest(blocks)
+    ? null
+    : `${EXPECT_ATHLETE_BLOCKS} does not match the programs only this athlete was on: rolled back, nothing erased; re-run the dry run and put the list to the household`;
+}
+
 /** The core's restore point, as `--apply` prints it (R2b-2). Not an identifier. */
 export function restorePointLine(report: ErasureReport): CorrectionLine[] {
   return report.restorePoint
@@ -582,15 +769,22 @@ export function restorePointLine(report: ErasureReport): CorrectionLine[] {
 /**
  * What an erasure entry rethrows from its one `catch` (R2b-3): the core's typed errors become
  * refusals built from their fixed fields; anything else goes through `redactedFailure`, which prints
- * a SQLSTATE and a constraint name only. `subject` is `'the seeded household'` or `'the household'`.
+ * a SQLSTATE and a constraint name only. `subject` is `'the seeded household'`, `'the household'` or
+ * `'the athlete'`; `grain` picks the pre-flight's words (R3-3).
  */
 export function erasureRefusal(
   err: unknown,
-  { name, subject }: { name: string; subject: string },
+  { name, subject, grain }: { name: string; subject: string; grain: ErasureGrain['kind'] },
 ): Error {
   if (err instanceof ErasurePreflightRefused) {
     return new CorrectionRefusal(
-      `pre-flight (${err.check}) found ${err.count} row(s) another household depends on; nothing erased`,
+      `pre-flight (${err.check}) found ${err.count} row(s) ${ERASURE_WORDING[grain].dependent} depends on; nothing erased`,
+    );
+  }
+  if (err instanceof ErasureAthleteNotInHousehold) {
+    // The core's resolve after its locks (DF2): erased or moved since the dry run. Fixed text, no id.
+    return new CorrectionRefusal(
+      'athlete not in this household (erased or moved since the dry run); rolled back, nothing erased; reconcile with a dry run',
     );
   }
   if (err instanceof ErasureCountMismatch) {
