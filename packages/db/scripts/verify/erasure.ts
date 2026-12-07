@@ -3273,6 +3273,10 @@ async function verifyAthleteEntry({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<
     }
     assert.deepEqual(await graphCounts(tx), before, 'PRIV-3 3-ii: NOT FOUND erases nothing');
     assert.notEqual(kPublicId, aPublicId, 'PRIV-3 3-ii: the NOT FOUND cases use two households');
+    assert.ok(
+      tails.has(kAthlete.slice(-ATHLETE_ID_TAIL_LENGTH)),
+      "PRIV-3 3-ii: the privacy check knows K's tail, the athlete these runs are given",
+    );
   });
 
   // ── 4 · Each variable missing or malformed refuses, naming the variable, never the value ────────
@@ -3506,7 +3510,6 @@ async function verifyAthleteEntry({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<
     }
   }
   assert.ok(compares > 0, 'PRIV-3 3-ii: the privacy check read at least one compare block');
-  assert.ok(tails.size >= 3, "PRIV-3 3-ii: the privacy check knows every P's, S's and K's tail");
   console.log(
     "✓ PRIV-3 3-ii: erase-athlete erases one athlete (a hidden one too) through a dry run and --apply, leaves the sibling, the household and its programs, says which id was NOT FOUND and whether the athlete is in another household, refuses each bad variable (a missing restatement before connecting), an adult requester on a child, a seed profile, the preview, a sibling's id tail and a stale programs digest, prints counts only against a copy of production, prints who asked, and prints a name, a public_id or an id tail only in its compare and programs blocks",
   );

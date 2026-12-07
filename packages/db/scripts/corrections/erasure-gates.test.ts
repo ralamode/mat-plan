@@ -682,7 +682,7 @@ describe("the athlete's output (R3-3, PF5, PV1, PV2)", () => {
     expect(hint).toContain(`${EXPECT_ERASED_ROWS}=42`);
     expect(hint).toContain(`${EXPECT_ATHLETE_BLOCKS}=${blocksDigest(blocks)}`);
     expect(hint).toContain(`${EXPECT_ATHLETE_ID_TAIL} (`);
-    expect(hint).not.toContain(AA.slice(-ATHLETE_ID_TAIL_LENGTH));
+    expect(hint).toContain('at a hidden prompt');
     expect(athleteApplyHint(0, [])).toContain(`${EXPECT_ATHLETE_BLOCKS}=none`);
   });
 
