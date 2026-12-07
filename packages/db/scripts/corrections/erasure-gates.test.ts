@@ -32,6 +32,7 @@ import {
   parseExpectedRows,
   PERSONAL_HEADING,
   personalLines,
+  PINNED_ENV_FALLBACKS,
   PRODUCTION_DB_HOST_SHA256,
   PRODUCTION_PIN_PREFIX,
   productionHostDigest,
@@ -65,6 +66,9 @@ const PIN_ENV = [
   'SSL_CERT_FILE',
   'SSL_CERT_DIR',
 ] as const;
+it("the refused environment is exactly this list (the gate's, pinned here)", () => {
+  expect(PINNED_ENV_FALLBACKS).toEqual(PIN_ENV);
+});
 beforeEach(() => {
   for (const name of PIN_ENV) vi.stubEnv(name, '');
 });
@@ -259,11 +263,12 @@ describe("the gate recognises production's host on --apply and the production-on
       'postgres://u:p@ep-copy.invalid/mat_plan?sslmode=disable',
       /sslmode is not/,
     ],
-    ['options', `${PROD}&options=endpoint%3Dep-copy-123`, /connection parameter/],
-    ['an encoded options key', `${PROD}&%6Fptions=endpoint%3Dep-copy-123`, /connection parameter/],
-    ['a user override', `${PROD}&user=other`, /connection parameter/],
-    ['a password override', `${PROD}&password=x`, /connection parameter/],
-    ['a database override', `${PROD}&db=other`, /connection parameter/],
+    // Unescaped, so each reaches the allow-list rather than the escape refusal before it.
+    ['options', `${PROD}&options=endpoint=ep-copy-123`, /does not allow/],
+    ['an encoded options key', `${PROD}&%6Fptions=endpoint%3Dep-copy-123`, /escapes a connection/],
+    ['a user override', `${PROD}&user=other`, /does not allow/],
+    ['a password override', `${PROD}&password=x`, /does not allow/],
+    ['a database override', `${PROD}&db=other`, /does not allow/],
     [
       'an endpoint in the password',
       `postgres://u:endpoint%3Dep-copy-123%3Bsecret@${REHEARSAL_DB_HOST}/mat_plan`,

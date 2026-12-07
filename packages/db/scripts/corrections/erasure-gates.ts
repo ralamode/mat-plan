@@ -81,7 +81,7 @@ const PINNED_URL_PARAMS: readonly string[] = ['sslmode', 'channel_binding'];
  * somewhere the URL does not say. A pinned run refuses while any is set, rather than reason about
  * which one the URL shadows.
  */
-const PINNED_ENV_FALLBACKS: readonly string[] = [
+export const PINNED_ENV_FALLBACKS: readonly string[] = [
   'PGOPTIONS',
   'PGPORT',
   'PGPASSWORD',

@@ -39,6 +39,7 @@ import {
   ERASURE_TARGET_ENV,
   EXPECT_ERASED_ROWS,
   PERSONAL_HEADING,
+  PINNED_ENV_FALLBACKS,
   PRODUCTION_PIN_PREFIX,
   REHEARSAL_DB_HOST,
 } from '../corrections/erasure-gates';
@@ -1979,17 +1980,9 @@ const REMOTE = `postgres://u:p@${REHEARSAL_DB_HOST}/postgres?sslmode=require`;
 /** A copy of production on another host: it keeps every name, so only the pin can refuse it (CX2). */
 const COPY_URL = 'postgres://u:p@ep-copy.invalid/postgres?sslmode=require';
 /** `pg`'s env fallbacks, which the pinned path refuses (CX2): cleared so a developer's shell cannot redden a proof. */
-const NO_PG_FALLBACKS = {
-  PGOPTIONS: undefined,
-  PGPORT: undefined,
-  PGPASSWORD: undefined,
-  NODE_TLS_REJECT_UNAUTHORIZED: undefined,
-  NODE_EXTRA_CA_CERTS: undefined,
-  NODE_OPTIONS: undefined,
-  NODE_USE_SYSTEM_CA: undefined,
-  SSL_CERT_FILE: undefined,
-  SSL_CERT_DIR: undefined,
-} as const;
+const NO_PG_FALLBACKS: Record<string, undefined> = Object.fromEntries(
+  PINNED_ENV_FALLBACKS.map((name) => [name, undefined]),
+);
 const NO_ERASE_ENV = {
   DATABASE_URL: undefined,
   [EXPECT_ERASED_ROWS]: undefined,
