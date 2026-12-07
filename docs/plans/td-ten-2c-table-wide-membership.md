@@ -139,6 +139,10 @@ not a proof, so it goes with the delete.
   scoped one can only fail when the table-wide one would. It stays first because, as the first failure,
   its message names the **resolver** as the writer, which is the diagnosis that matters. Its
   anti-vacuity `assert.ok` (the resolver did return a global row) is separate and stays either way.
+  ⚠️ _Corrected 2026-12-07 (the build's review):_ the reason above is wrong. TEN-2b THE COLUMN IS LIVE,
+  earlier at (4), asserts the same predicate over the same rows, so it is the failure that names the
+  resolver, and the scoped (4/4) `deepEqual` can never fail first. The order stands; the duplicate is a
+  Tech-Debt (Beta 1) row.
 - **D3. Reuse `appAuthored`, not a fresh query or a re-typed predicate.** The curated test is
   `isFixtureLibraryRow` plus `MOVEMENT_SEED_PUBLIC_IDS` in one place already. A second copy is how the
   two drift (the repo's single-source rule).

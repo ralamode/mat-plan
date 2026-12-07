@@ -5354,8 +5354,9 @@ console.log(
   // assertion redundant. (`db:verify` never runs against production, which is why the CHECK exists at
   // all; the CHECK cannot express membership, which is why this does.)
   //
-  // Two forms, scoped first. The SCOPED one reads only rows the resolver returned, so as the first
-  // failure it names the resolver as the writer. The TABLE-WIDE one after it reads every global row
+  // Scoped, then table-wide. The SCOPED form reads only rows the resolver returned, and TEN-2b THE
+  // COLUMN IS LIVE at (4) asserts the same set earlier, so a stray the resolver made fails there,
+  // naming the resolver as the writer. The TABLE-WIDE one after it reads every global row
   // in `allMovements` (2026-12-07, plan: docs/plans/td-ten-2c-table-wide-membership.md), whoever wrote
   // it: V1-1b's raw-SQL backfill fixture mints a non-seed row at `household_id IS NULL` and must
   // delete it before (4), and mutation 650 is that cleanup removed.
