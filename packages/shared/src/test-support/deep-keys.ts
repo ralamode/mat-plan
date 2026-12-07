@@ -133,3 +133,50 @@ export function uuidsIn(value: unknown): string[] {
   if (isObject(value)) return Object.values(value).flatMap(uuidsIn);
   return [];
 }
+
+/**
+ * **A value's key paths** (chunk 0 PR 7b, P48): every key of every object in `value`, as a path
+ * from the root, an array being one segment `[]` whatever the index (`workouts[].items[].rows`).
+ * The completeness control of the pending fixtures' render proof reads it, so a key reused at a new
+ * path is a new path.
+ */
+export function valuePaths(value: unknown): Set<string> {
+  const paths = new Set<string>();
+  const walk = (node: unknown, path: string): void => {
+    if (Array.isArray(node)) {
+      node.forEach((member) => walk(member, `${path}[]`));
+      return;
+    }
+    if (!isObject(node)) return;
+    for (const [key, member] of Object.entries(node)) {
+      const at = path ? `${path}.${key}` : key;
+      paths.add(at);
+      walk(member, at);
+    }
+  };
+  walk(value, '');
+  return paths;
+}
+
+/** Whether `path` is one of `listed` or lies below one (`a.b[].c` lies below `a.b`). */
+export const isPathCovered = (path: string, listed: readonly string[]) =>
+  listed.some((l) => path === l || path.startsWith(`${l}.`) || path.startsWith(`${l}[]`));
+
+/**
+ * **`value` with the keys at `paths` removed** (P48), paths in `valuePaths`' form. A copy: `value`
+ * is not changed. By path, not by key name, because a name can mean two things (`days` is both an
+ * athlete's weekdays and a week draft's).
+ */
+export function withoutPaths<T>(value: T, paths: readonly string[]): T {
+  const walk = (node: unknown, path: string): unknown => {
+    if (Array.isArray(node)) return node.map((member) => walk(member, `${path}[]`));
+    if (!isObject(node)) return node;
+    return Object.fromEntries(
+      Object.entries(node).flatMap(([key, member]) => {
+        const at = path ? `${path}.${key}` : key;
+        return paths.includes(at) ? [] : [[key, walk(member, at)]];
+      }),
+    );
+  };
+  return walk(value, '') as T;
+}

@@ -60,6 +60,9 @@ export type {
 // A day as a LATER build serves it, and as this build reads it (Beta 1 chunk 0, PR 1). Never in
 // `DAY_PLAN_FIXTURES`: no producer of this build ever makes it, so it is never pending either.
 export { LATER_BUILD_DAY_WIRE, laterBuildDayAsRead } from './later-build';
+// Beta 1's pending fixtures and the named result values are `./pending`
+// (`@mat-plan/shared/program/fixtures/pending`), not this barrel: they are built when the module
+// loads, and no page shows them until chunk 0 PR 10 (the bundle budget, PERF-1).
 
 const YESTERDAY = '2026-11-13';
 const seeded = stamped(seedWorld());
@@ -640,6 +643,28 @@ const fullWeekdayWorld = edit(seeded, (world) => {
     monday.push({ label: '', wid });
   }
 });
+/**
+ * The starter's stand-in (P51): the Family program's workouts and week, copied into the household
+ * under its own name, with nobody on it yet, as a starter copy is right after it is made. A copy's
+ * workouts are new rows, so each takes its own id (`w1` → `w9401`), never the Family program's.
+ */
+const starterStandInWorld = edit(seeded, (world) => {
+  const copied = (wid: string) => `w94${wid.slice(1).padStart(2, '0')}`;
+  const family = baseProgram();
+  const week = Object.fromEntries(
+    Object.entries(family.week).map(([day, slots]) => [
+      day,
+      slots.map((slot) => ({ ...slot, wid: copied(slot.wid) })),
+    ]),
+  ) as typeof family.week;
+  world.programs.push({
+    ...family,
+    id: 'p940',
+    name: 'Starter stand-in',
+    workouts: family.workouts.map((w) => ({ ...w, wid: copied(w.wid) })),
+    week,
+  });
+});
 const archivedAthleteWorld = edit(seeded, (world) => {
   for (const athlete of world.athletes) if (athlete.id === 'a2') athlete.archived = true;
 });
@@ -660,6 +685,7 @@ export const PROGRAM_VIEW_FIXTURE_SOURCES = deepFreeze({
     before: seeded,
   },
   'family-program-full-weekday': { world: fullWeekdayWorld, program: 'p1', before: seeded },
+  'starter-stand-in': { world: starterStandInWorld, program: 'p940', before: seeded },
 } satisfies Record<string, ProgramViewFixtureSource>);
 
 const listOf = (name: keyof typeof PROGRAM_LIST_FIXTURE_SOURCES): ProgramList =>
@@ -715,6 +741,14 @@ export const familyProgramArchivedAthlete: ProgramView = viewOf('family-program-
  */
 export const familyProgramFullWeekday: ProgramView = viewOf('family-program-full-weekday');
 
+/**
+ * **A stand-in for the starter screen, NOT the Daily Five** (chunk 0 PR 7b, P51): the Family
+ * program's workouts and week under the name "Starter stand-in", right after it was copied in, so
+ * nobody is on it. The starter's own content arrives with its constant in chunk 2w; until then a
+ * screen built against this must not read anything from it as the starter's. No G1 key.
+ */
+export const starterStandIn: ProgramView = viewOf('starter-stand-in');
+
 /** The Programs list of that same household: the Family program names Athlete One alone (C36). */
 export const programsListArchivedAthlete: ProgramList = listOf('programs-list-archived-athlete');
 
@@ -760,4 +794,8 @@ export const PROGRAM_VIEW_FIXTURES = {
   'adult-program-with-copy': adultProgramWithCopy,
   'family-program-archived-athlete': familyProgramArchivedAthlete,
   'family-program-full-weekday': familyProgramFullWeekday,
+  'starter-stand-in': starterStandIn,
 } as const satisfies Record<keyof typeof PROGRAM_VIEW_FIXTURE_SOURCES, ProgramView>;
+
+/** For `./pending`: a day fixture's source, and the closed Tuesday two of its fixtures stand on. */
+export { CLOSED_TUESDAY, from as dayFixtureSource };

@@ -130,12 +130,6 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
     'PR 8: the fakes return `occurrences` on a re-read after a move, the moved occurrence listed once on its new day (0b-iii)',
   );
   it.todo(
-    '7b: a hidden program is in neither a day’s `programs` nor its `currentPrograms`, takes no `order`, and `onProgram` reads as the resolver’s (`rankCurrent` and `factsOf` still count every program as live in 7a)',
-  );
-  it.todo(
-    '7b: a moved-in workout carries its destination slot’s label, and none where W has no slot on that weekday (`build.ts`’s `dayPlan`; PR 7a writes it, and no 7a world has a move)',
-  );
-  it.todo(
     '2w: db:verify holds that no two active moves of one workout land on one day for one athlete (`dueness.ts` keeps the earliest firstDueDay and the other would be due nowhere; PR 7a)',
   );
   it.todo(
@@ -149,6 +143,26 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
   );
   it.todo(
     'second transport: the tolerant read decides every enum on a day’s read together (the move reason with the rest), not one at a time (R6)',
+  );
+});
+
+// Chunk 0 PR 7b (`docs/plans/beta1-g1-chunk-0-refresh-pr-7.md`, P47–P52): the pending fixtures
+// and the named results are written; what reads them is owed here.
+describe('The pending fixtures and the named results: owed by PR 8, PR 10, 2w and each Gate B', () => {
+  it.todo(
+    'PR 8: each fake answers the named value in `fixtures/results.ts` (deep-equal) at a listed step, so a fixture and its fake cannot drift (P49)',
+  );
+  it.todo(
+    'PR 10: the preview lists the pending fixtures through READ_FIXTURE_MAPS (the registry, the harness’s lookups, the route parser and the a11y walk together), with the pending-screen pins (P47)',
+  );
+  it.todo(
+    'PR 10: lanes.ts gives the contract owner the athletes a1001–a1022 of the worst-case household (`worst-case-program`, 7b), outside every lane’s block',
+  );
+  it.todo(
+    '2w: the resolver agrees with `dueness.ts` on the case table, and each pending DayPlan and ProgramView is its read of the fixture’s world, G1 keys included',
+  );
+  it.todo(
+    'Gate B: each pending fixture moves to its main map, with its source and under its name, in the PR that passes its Gate B; `db:verify` then compares it',
   );
 });
 

@@ -69,6 +69,14 @@ import {
   programsList,
   todayTwoPrograms,
 } from '../program/fixtures';
+import {
+  CHANGE_DAYS_RESULTS,
+  COPY_STARTER_RESULTS,
+  EXTRA_RESULTS,
+  MOVE_WORKOUT_RESULTS,
+  ROW_RESULTS,
+  SETUP_RESULTS,
+} from '../program/fixtures/pending';
 import { tolerantDayPlanSchema } from '../program/tolerant';
 import {
   addExtraSchema,
@@ -358,37 +366,37 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     name: 'rowResultSchema',
     schema: rowResultSchema,
     class: 'result',
-    example: { ok: true, entryPublicId: AN_ENTRY, values: { quantities: [] } },
+    example: ROW_RESULTS.replayed,
   },
   {
     name: 'extraResultSchema',
     schema: extraResultSchema,
     class: 'result',
-    example: { ok: true, entryPublicId: AN_ENTRY, sets: null, amount: null, unit: null },
+    example: EXTRA_RESULTS.added,
   },
   {
     name: 'copyStarterResultSchema',
     schema: copyStarterResultSchema,
     class: 'result',
-    example: { ok: true, programPublicId: A_PROGRAM, existed: false },
+    example: COPY_STARTER_RESULTS.created,
   },
   {
     name: 'setupResultSchema',
     schema: setupResultSchema,
     class: 'result',
-    example: { ok: true, existed: false },
+    example: SETUP_RESULTS.created,
   },
   {
     name: 'moveWorkoutResultSchema',
     schema: moveWorkoutResultSchema,
     class: 'result',
-    example: { ok: true, fromDay: A_DAY, toDay: A_LATER_DAY },
+    example: MOVE_WORKOUT_RESULTS.moved,
   },
   {
     name: 'changeDaysResultSchema',
     schema: changeDaysResultSchema,
     class: 'result',
-    example: { ok: true, added: [5], dropped: [2], from: A_DAY },
+    example: CHANGE_DAYS_RESULTS.changed,
   },
 
   // Pieces
