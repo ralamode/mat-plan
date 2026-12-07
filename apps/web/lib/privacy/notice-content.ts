@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-06. This is a beta."
+            "text": "Last updated: 2026-12-07. This is a beta."
           }
         ]
       }
@@ -2147,7 +2147,20 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ": only the adult can, because it is their\ndata. The same confirmation, 7-day pause and restore point as a household deletion apply (the owner confirms, on the household's consent-form thread, which profile is the adult's; the adult\nconfirms from the address they first wrote from, once with the request and again just before the\ndeletion; and their full copy goes to them), and \"What remains\nafterwards\" below applies too. What stays is the household's: the programs you built, any name typed into a program, workout or\nmovement, including copies of that text kept on other athletes' logs, and every sign-in account; an\nadult athlete can ask for their own account to be deleted as well. Before anything is removed we ask\nyou about three things, and remove each only if you say so: a program only that athlete was ever on;\na workout copied out of such a program into another of your programs, which keeps its own copy of the\ninstructions and targets and the name of the program it came from, so you can keep it or have the\nprogram it was copied into removed too; and a movement your household typed that only that athlete's\nlog, or a program you chose to remove, used. A program another athlete has trained on is not\nremoved, and we will tell you. For an athlete,\nthe record of the deletion holds the athlete's internal identifier and no login ids unless their\naccount went too. Any athlete can be erased on request: every athlete in the app was added through\nit."
+        "text": ": only the adult can, because it is their\ndata. The same confirmation, 7-day pause and restore point as a household deletion apply (the owner confirms, on the household's consent-form thread, which profile is the adult's; the adult\nconfirms from the address they first wrote from, once with the request and again just before the\ndeletion; and their full copy goes to them), and \"What remains\nafterwards\" below applies too. What stays is the household's: the programs you built, any name typed into a program, workout or\nmovement, including copies of that text kept on other athletes' logs, and every sign-in account; an\nadult athlete can ask for their own account to be deleted as well. Before anything is removed we ask\nyou about three things, and remove each only if you say so: a program only that athlete was ever on;\na workout copied out of such a program into another of your programs, which keeps its own copy of the\ninstructions and targets and the name of the program it came from, so you can keep it or have the\nprogram it was copied into removed too; and a movement your household typed that only that athlete's\nlog, or a program you chose to remove, used. A program another athlete has trained on is not\nremoved, and we will tell you. "
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
+            "text": "Removing these alongside an athlete is not built yet"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": ", and there is\nno date for it: if you ask for any of them to be removed, the athlete is not erased until it is, and\nwe will tell you so. You can choose instead to keep them for now and ask afterwards for the program,\nworkout or movement to be removed (below), so the athlete's data goes at once. For an athlete,\nthe record of the deletion holds the athlete's internal identifier, the internal identifier of the\nhousehold the request came from, and the internal identifier of each program we asked you about\nwith your answer (keep or remove; never its name), and no login ids unless their account went too.\nWhile an erasure waits, that record is kept until it has run and the restore windows after it have passed. Any\nathlete can be erased on request: every athlete in the app was added through it."
       }
     ]
   },
@@ -2512,6 +2525,60 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             {
               "k": "text",
               "text": ". A data correction\nfrom the same period also keeps a few record identifiers, and the times some weigh-ins were saved. That is being worked on, and it is a permanent\nlimitation of having built this in the open."
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "k": "h2",
+    "children": [
+      {
+        "k": "text",
+        "text": "What changed on 7 December 2026"
+      }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Erasing one athlete: removing a program at the same time waits."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " \"Deleting your data\" says we\nask, before an athlete is erased, about a program only they were on, a workout copied out of it,\nand a movement only they used, and remove each if you say so. That removal is not built yet. If you\nask for one, the athlete is not erased until it is, and we tell you; or you can keep it for now and\nask for it to be removed afterwards, so the athlete's data goes at once."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "The record of an athlete's erasure holds two more things:"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " the internal identifier of the\nhousehold the request came from, and the internal identifier of each program we asked you about,\nwith your answer. No names."
             }
           ]
         }

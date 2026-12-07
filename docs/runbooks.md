@@ -2176,6 +2176,11 @@ both.
 | 13  | **`household_members`**       | `household_id` = H — **AUTH-1 1b; see below**                                             |
 | 14  | `households`                  | `id` = H                                                                                  |
 
+**Rows 1–8, 9c, 9d and 12 are also ["Erase one athlete"](#erase-one-athlete-fam-1-step-5)'s
+tables** (`ATHLETE_GRAPH`), each scoped there to one athlete. Since `PRIV-3` 3-ii this is the only
+step table in this file: a new table an athlete's rows reach (migration (c)'s `workout_moves`, for
+one) gets its row here, and its place in both lists in `graph.ts`.
+
 **Steps 8a, 9a–9d, 10a and 10b are lettered, not numbered**, so every "step 11" and "step 14" cited across the
 repo still names the same table. A week slot references its workout through a composite FK, and a
 workout references its block, both `NO ACTION`: out of order, the delete raises `23503` and the
@@ -2414,7 +2419,8 @@ adult's own** for an adult athlete. Afterwards there is nothing to export.
 
 **At the start of the pause, run steps 2 and 3 once to get the list, and go no further.** That first
 dry run writes nothing; the merge freeze is for the apply day's sitting, so check only that no
-`migrate.yml` run is in progress, and close the shell after it (step 2's "on any stop"). Under
+`migrate.yml` run is in progress, and close the shell once the questions below are read (step 2's
+"on any stop"). Under
 `PROGRAMS ONLY THIS ATHLETE WAS ON — ids for the keep-or-remove answer; the ledger keeps ids and
 answers only` it lists the `public_id` of each of the household's programs that only this athlete was
 ever on (every assignment, open, closed or hidden, is theirs), or `none`. Program text and targets
@@ -2461,20 +2467,20 @@ writes nothing. Then:
 
 - **Check the runner's `target:` host against the production project's endpoint in the Neon console,
   and record it.** Steps 4 and 5 must print the same host.
-- **`production pin: yes`**, before any `--apply`, exactly as the household's step 3 says: `no` is
-  followed by its reason, and either way you stop.
+- **`production pin: yes`**, before any `--apply`, exactly as the household's step 3 says. `no` is
+  followed by its reason (not production's direct string, or a setting to remove): stop.
 - No `migration check:` line. One means the checkout and the database disagree; it says which way.
 - **Compare with the request, and copy nothing.** The script prints `kind:` on its own line, and under
   `COMPARE WITH THE REQUEST — record nowhere` the athlete's `name:` and `id ends:` (the last 8
   characters of the profile's `public_id`). Each must match the request: the name is the athlete it
   named, the tail ends the profile id it gave, and, for an adult asking about themself, the kind is
-  `adult`. Any mismatch: stop.
-  Write the name and the tail nowhere, the ledger included; step 4 asks for the tail again at a
-  hidden prompt.
+  `adult`. Any mismatch: stop. Write the name and the tail nowhere, the ledger included; step 4 asks
+  for the tail again at a hidden prompt.
 - **A kind refusal goes to the maintainer.** Under `ERASE_REQUESTER=adult`, a profile that is not an
-  adult's refuses: `ERASE_REQUESTER is adult but this profile is not an adult's: stop and take it to
-  the maintainer; never re-run it as owner; nothing erased`. Do as it says. A child's erasure is the
-  owner's own request, confirmed with the owner; it is never reached by re-running this one as `owner`.
+  adult's refuses:
+  `ERASE_REQUESTER is adult but this profile is not an adult's: stop and take it to the maintainer; never re-run it as owner; nothing erased`.
+  Do as it says. A child's erasure is the owner's own request, confirmed with the owner; it is never
+  reached by re-running this one as `owner`.
 - **The programs.** The list under the programs heading must be the one the household answered at
   step 1 (the ledger's). A program not on it is asked about before step 4; one gone from it needs no
   answer. Keep the `programs digest:` value for step 4.
@@ -2660,22 +2666,22 @@ every table, hidden rows included, beside a sibling whose rows must come through
 
 One ledger with the household delete, kept the same way and as long. An athlete entry records:
 
-| Field                              | Why                                                                                                                                                                             |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Request date                       | The clock for the 7-day window                                                                                                                                                  |
-| Profile `public_id`                | The target, never a name: `OPS-3`'s replay erases it again after a restore                                                                                                      |
+| Field                              | Why                                                                                                                                                                            |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Request date                       | The clock for the 7-day window                                                                                                                                                 |
+| Profile `public_id`                | The target, never a name: `OPS-3`'s replay erases it again after a restore                                                                                                     |
 | Requesting household's `public_id` | From the verified request (steps 0–1), never read off the profile row: a replay after the athlete moved household refuses ("athlete not in this household") and erases nothing |
-| **The channel that verified it**   | Precondition 1's audit trail                                                                                                                                                    |
-| Grain                              | `athlete`                                                                                                                                                                       |
-| Programs and answers (step 1)      | The dry run's list under the programs heading, each with its keep-or-remove answer: program `public_id`s and answers only, never a name or an internal id                       |
-| Apply date                         | What `OPS-3` replays against                                                                                                                                                    |
-| Outcome (step 4)                   | `committed`; `unknown`, then 4b; or `waiting` for `PRIV-3` 3b, after a "remove" answer                                                                                          |
-| Restore point (step 4)             | The apply's `restore point:` line: where `OPS-3` restores to                                                                                                                    |
-| Target host (step 3)               | The production endpoint the runs printed; never the string                                                                                                                      |
-| Production pin (step 4)            | The apply's `production pin: yes` line, and the checkout's commit                                                                                                               |
-| Full copy (step 1)                 | Delivered on a date, or declined                                                                                                                                                |
-| Restore-branch-deleted date        | Proof the held copy is gone                                                                                                                                                     |
-| Sign-in account (step 0)           | Only when the adult athlete also asked for their account to go: its Clerk id and the date deleted                                                                               |
+| **The channel that verified it**   | Precondition 1's audit trail                                                                                                                                                   |
+| Grain                              | `athlete`                                                                                                                                                                      |
+| Programs and answers (step 1)      | The dry run's list under the programs heading, each with its keep-or-remove answer: program `public_id`s and answers only, never a name or an internal id                      |
+| Apply date                         | What `OPS-3` replays against                                                                                                                                                   |
+| Outcome (step 4)                   | `committed`; `unknown`, then 4b; or `waiting` for `PRIV-3` 3b, after a "remove" answer                                                                                         |
+| Restore point (step 4)             | The apply's `restore point:` line: where `OPS-3` restores to                                                                                                                   |
+| Target host (step 3)               | The production endpoint the runs printed; never the string                                                                                                                     |
+| Production pin (step 4)            | The apply's `production pin: yes` line, and the checkout's commit                                                                                                              |
+| Full copy (step 1)                 | Delivered on a date, or declined                                                                                                                                               |
+| Restore-branch-deleted date        | Proof the held copy is gone                                                                                                                                                    |
+| Sign-in account (step 0)           | Only when the adult athlete also asked for their account to go: its Clerk id and the date deleted                                                                              |
 
 **No Clerk ids** otherwise, **no names, no counts of a child's rows**, and never the name or the id
 tail the dry run prints under `COMPARE WITH THE REQUEST — record nowhere`. Retention as for a

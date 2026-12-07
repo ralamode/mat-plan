@@ -29,7 +29,7 @@ still needs its own PR. Each correction below names the row that fixes the cause
    deleted row.
 6. **Keep them after they run.** A correction is a record of what was wrong and when. They are cheap
    to keep and they document the failure; a row in the **Applied** table below marks one as done.
-   A **standing** entry (`erase-household`) is an operation, not a record of a defect: it runs on
+   A **standing** entry (`erase-household`, `erase-athlete`) is an operation, not a record of a defect: it runs on
    request, again and again, and its row says `standing — never dated`.
 7. **All writes in one `db.transaction`.** The runner's refusal message tells the operator a failure
    rolled back; that is only true when every write is inside one transaction.
@@ -62,6 +62,10 @@ still needs its own PR. Each correction below names the row that fixes the cause
    Its procedure is the runbook's (2b-ii); **`erasure-account-recheck`** is that procedure's second
    standing entry, a `report` that reads its accounts from `ERASE_RECHECK_CLERK_USER_IDS` the same
    way and answers by position only, refusing what it can recognise as not production; the runbook's host comparison is the positive check.
+   **`erase-athlete` (`PRIV-3` 3-ii) is this rule's third standing entry**, one athlete of a household
+   on request ("Erase one athlete"). Its two targets, `ERASE_HOUSEHOLD_PUBLIC_ID` and
+   `ERASE_ATHLETE_PUBLIC_ID`, arrive the same way, with `ERASE_REQUESTER` (`owner` or `adult`) inline;
+   its row records no household, no athlete and no date.
    **`delete-legacy-movements-2026-11-20` (CAT-3 R1) departs from rules 3 and 5:** it targets by a
    predicate (`legacyMovement()`: global rows that are not catalog rows, or carry a legacy seed
    `public_id`) and deletes by the internal ids it locked, never a `public_id` given to it; and, as a
@@ -109,6 +113,7 @@ before it is run, so a row lands here as `pending` and is dated in a follow-up c
 | `delete-legacy-movements-2026-11-20` | The fresh start replaces the old global movements with the catalog, and the app cannot delete them | PRIV-3 · CAT-3 R1 | `pending`              |
 | `erase-household`                    | A household asked to be deleted, with everyone in it; never names one                              | PRIV-3            | standing — never dated |
 | `erasure-account-recheck`            | Before a household erasure deletes a sign-in account: does it still have a live membership?        | PRIV-3            | standing — never dated |
+| `erase-athlete`                      | One athlete asked to be erased, or their household asked for them; never names one                 | PRIV-3            | standing — never dated |
 
 ⚠️ **`household-claim-2026-10-25` carries NEITHER target in this table, deliberately.** It takes a
 household `public_id` and a Clerk user id from the **environment**, and both are personal data in a

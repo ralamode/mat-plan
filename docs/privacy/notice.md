@@ -1,6 +1,6 @@
 # Privacy notice — mat-plan
 
-**Last updated: 2026-12-06. This is a beta.**
+**Last updated: 2026-12-07. This is a beta.**
 
 mat-plan is a training log for young athletes. It records what a child did in a session — the
 movements, the sets and reps, the weight lifted, and their bodyweight when they weigh in. That is
@@ -322,10 +322,15 @@ a workout copied out of such a program into another of your programs, which keep
 instructions and targets and the name of the program it came from, so you can keep it or have the
 program it was copied into removed too; and a movement your household typed that only that athlete's
 log, or a program you chose to remove, used. A program another athlete has trained on is not
-removed, and we will tell you. For an athlete,
-the record of the deletion holds the athlete's internal identifier and no login ids unless their
-account went too. Any athlete can be erased on request: every athlete in the app was added through
-it.
+removed, and we will tell you. **Removing these alongside an athlete is not built yet**, and there is
+no date for it: if you ask for any of them to be removed, the athlete is not erased until it is, and
+we will tell you so. You can choose instead to keep them for now and ask afterwards for the program,
+workout or movement to be removed (below), so the athlete's data goes at once. For an athlete,
+the record of the deletion holds the athlete's internal identifier, the internal identifier of the
+household the request came from, and the internal identifier of each program we asked you about
+with your answer (keep or remove; never its name), and no login ids unless their account went too.
+While an erasure waits, that record is kept until it has run and the restore windows after it have passed. Any
+athlete can be erased on request: every athlete in the app was added through it.
 
 **A program, a workout or a movement you typed can't be deleted in the app, but the household owner
 can ask and it is removed.** First we tell you which athletes it affects, and offer a change that
@@ -383,6 +388,17 @@ Because this cannot be undone, both of the steps below stay in place:
   children's first names — was committed to it before this review, and **removing a name from the current code does not remove it from the history**. A data correction
   from the same period also keeps a few record identifiers, and the times some weigh-ins were saved. That is being worked on, and it is a permanent
   limitation of having built this in the open.
+
+## What changed on 7 December 2026
+
+- **Erasing one athlete: removing a program at the same time waits.** "Deleting your data" says we
+  ask, before an athlete is erased, about a program only they were on, a workout copied out of it,
+  and a movement only they used, and remove each if you say so. That removal is not built yet. If you
+  ask for one, the athlete is not erased until it is, and we tell you; or you can keep it for now and
+  ask for it to be removed afterwards, so the athlete's data goes at once.
+- **The record of an athlete's erasure holds two more things:** the internal identifier of the
+  household the request came from, and the internal identifier of each program we asked you about,
+  with your answer. No names.
 
 ## What changed on 6 December 2026
 
