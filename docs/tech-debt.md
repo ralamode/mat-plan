@@ -420,7 +420,13 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
   and grey the number) while the save is in flight and while it is held, so nothing typed in the
   gap is silently dropped.
 
-### The TEN-2c membership assertion is scoped to resolver-touched rows; the table-wide form may now hold (added 2026-11-30, from #844's review)
+### The TEN-2c membership assertion is scoped to resolver-touched rows; the table-wide form may now hold (added 2026-11-30, from #844's review) — ✅ CLOSED 2026-12-07
+
+> **Closed (upkeep).** `db:verify` now asserts the table-wide form beside the scoped one: no global
+> `movements` row in the table as (4) read it is outside the curated catalog, whoever wrote it. It
+> reads at one point, so a row written after (4) is not seen; the message says so. Mutation `650`
+> (V1-1b's simulation keeps its row) reddens it first, with the scoped (4/4) still green. Production
+> stays `TEN-2c-1`'s. [Plan](./plans/td-ten-2c-table-wide-membership.md).
 
 - **What & why it's debt:** `db:verify`'s TEN-2c END-STATE MEMBERSHIP (`verify.ts`, "4/4") asserts
   only that every GLOBAL row the resolver returned is a seed or test-library row. The table-wide form
