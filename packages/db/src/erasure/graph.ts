@@ -84,8 +84,9 @@ export function graphTableName(t: PgTable): string {
  * block and requires both to be exactly this list, in this order, and P2 requires it to be
  * `HOUSEHOLD_GRAPH`'s athlete-grain tables in graph order.
  *
- * ⚠️ Verify-only until `PRIV-3` PR 3; a caller outside `scripts/verify` must first resolve `p` from a
- * `public_id` inside a `HouseholdScope`. The scopes take an internal id and check no household.
+ * ⚠️ The scopes take an internal id and check no household. The erasure core (`erase.ts`, `PRIV-3`
+ * PR 3-i) resolves `p` from a `public_id` inside its `HouseholdScope` first, and ANDs each scope with
+ * the table's household form, so a scope here can never reach outside the household.
  */
 const P_ENTRIES = (p: number) => sql`(SELECT id FROM entries WHERE profile_id = ${p})`;
 const P_SESSIONS = (p: number) => sql`(SELECT id FROM sessions WHERE profile_id = ${p})`;

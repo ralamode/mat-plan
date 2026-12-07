@@ -169,13 +169,20 @@ export function isOwnerOf(scope: OwnerScope) {
   return sql`${scope.role} = ${HOUSEHOLD_ROLE.owner}`;
 }
 
+/**
+ * **The profile named by `public_id`, inside `scope`, live or hidden** (`PRIV-3` PR 3-i). The
+ * erasure core resolves an athlete with it: a hidden athlete is still erased, and another household's
+ * athlete is not found. {@link isLiveProfile} is this plus `deleted_at IS NULL`, so the household
+ * conjunct is written once for both. 🔴 **Erasure only**: the app resolves a profile with
+ * `isLiveProfile`; `apps/web/test/program-imports.test.ts` (`OVERRIDES`) keeps it out of `apps/web`.
+ */
+export function athleteInHousehold(profilePublicId: string, scope: HouseholdScope) {
+  return and(eq(schema.profiles.publicId, profilePublicId), inHousehold(scope));
+}
+
 /** THE live-profile predicate, household-scoped. One definition; no call site can scope weaker. */
 export function isLiveProfile(profilePublicId: string, scope: HouseholdScope) {
-  return and(
-    eq(schema.profiles.publicId, profilePublicId),
-    isNull(schema.profiles.deletedAt),
-    inHousehold(scope),
-  );
+  return and(athleteInHousehold(profilePublicId, scope), isNull(schema.profiles.deletedAt));
 }
 
 /**

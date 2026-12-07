@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
+index 30e5d848..f0e1f270 100644
+--- a/packages/db/src/erasure/erase.ts
++++ b/packages/db/src/erasure/erase.ts
+@@ -334,7 +334,7 @@ function athleteScopeOf(t: GraphTable): (p: number) => SQL {
+  */
+ function rowsFor(t: GraphTable, scope: OwnerScope, athlete: Athlete): SQL {
+   const household = householdRowsOf(t, scope);
+-  if (athlete === null) return household;
++  if (athlete === null || t === schema.entrySetQuantities) return household;
+   return sql`(${household}) AND (${athleteScopeOf(t)(athlete.id)})`;
+ }
+ 

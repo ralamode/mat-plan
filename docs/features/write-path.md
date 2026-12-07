@@ -399,7 +399,10 @@ The shapes those lanes agree on, the fakes and the preview route are
    three conjuncts — `public_id` ∧ `deleted_at IS NULL` ∧ `household_id = scope` — and the scope
    parameter is **required and positional on purpose**: an unconverted call site is a **compile
    error**, which is the only mechanism that makes a sweep this wide safe. **Never** default it or
-   make it optional; `packages/db/src/scope.test.ts` fails the build if you do.
+   make it optional; `packages/db/src/scope.test.ts` fails the build if you do. Since `PRIV-3` 3-i it
+   is composed from `athleteInHousehold(publicId, scope)` (`public_id` ∧ household, live or hidden),
+   which the erasure core resolves an athlete with: a hidden athlete is still erased. Same argument
+   order; only `isLiveProfile` adds `deleted_at IS NULL`.
 
    - **`lib/dal/*` resolves the scope; nothing above it holds one.** Each DAL function calls
      `getHouseholdScope()` itself and passes the result down. Page, action and Route Handler

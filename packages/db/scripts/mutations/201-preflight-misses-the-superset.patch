@@ -1,13 +1,13 @@
-diff --git a/packages/db/scripts/verify/schema.ts b/packages/db/scripts/verify/schema.ts
-index 98929965..ea679267 100644
---- a/packages/db/scripts/verify/schema.ts
-+++ b/packages/db/scripts/verify/schema.ts
-@@ -2345,7 +2345,7 @@ async function blocksOnlyThisAthleteWasOn(tx: VerifyTx, p: number, h: number): P
-  */
- async function strayEntriesInAthletesSessions(tx: VerifyTx, p: number): Promise<number[]> {
-   const isP = (id: SQL) => sql`${id} = ${p}`;
--  return shapeIds(tx, sql`${strayEntriesInSessions(isP)} UNION ${strayEntriesInSupersets(isP)}`);
-+  return shapeIds(tx, strayEntriesInSessions(isP));
+diff --git a/packages/db/src/erasure/preflight.ts b/packages/db/src/erasure/preflight.ts
+index d0a4296c..bb59c4ea 100644
+--- a/packages/db/src/erasure/preflight.ts
++++ b/packages/db/src/erasure/preflight.ts
+@@ -188,7 +188,7 @@ export async function athletePreflightRows(
+   return {
+     a: await ids(exec, targetsAcrossHouseholds(theirs)),
+     b: await ids(exec, strayEntriesInSessions(athlete)),
+-    c: await ids(exec, strayEntriesInSupersets(athlete)),
++    c: [],
+     h: await ids(exec, assignmentsAcross(theirs)),
+   };
  }
- 
- /**
