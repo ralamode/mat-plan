@@ -3265,10 +3265,11 @@ invite-only setting).
       accept your legal documents before they are allowed to create an account"_; the current
       [legal-compliance guide](https://clerk.com/docs/guides/secure/legal-compliance) describes only
       that a checkbox appears and never states the mechanism. A changelog entry from 2024 is not a
-      behavioural guarantee at 7.9.15. **So test it, in the development instance, which is the whole
-      reason to have one:** enable the setting, open `/sign-in`, attempt a Google sign-up **without**
-      ticking the box, and record here what happened. If it does not block, `AUTH-1` adds an in-app
-      consent step. Do not ship sign-in on the assumption that a vendor checkbox is doing this.
+      behavioural guarantee for the installed `@clerk/nextjs`. **So test it, in the development
+      instance, which is the whole reason to have one:** enable the setting, open `/sign-in`,
+      attempt a Google sign-up **without** ticking the box, and record here what happened. If it
+      does not block, `AUTH-1` adds an in-app consent step. Do not ship sign-in on the assumption
+      that a vendor checkbox is doing this.
 - [ ] **What records the consent.** Beta 0 has no account table and no consent column, so the
       **invitation is the record** — sign-up is invitation-only, so who was asked and when is known.
       Storing a consent timestamp is a Beta 1 item. Say which of these is true in the notice.
@@ -3431,7 +3432,7 @@ moves them, so treat a path that does not resolve as a renamed page, not a missi
 - [ ] 🔴 **Clerk's retention** for user records and sign-in/session logs → a `data-inventory.md` §8 row.
       `beta-1.md`'s exit criterion requires the notice to ship **with no blanks**, so read it while the
       console is open for the free-tier box rather than adding a fourth "not confirmed".
-- [x] **Telemetry — answered at 1a, in code.** `@clerk/nextjs` reads
+- [x] **Telemetry — answered at 1a, in code.** The installed `@clerk/nextjs` reads
       `NEXT_PUBLIC_CLERK_TELEMETRY_DISABLED` (`dist/esm/server/constants.js`, re-read at 7.10.10)
       and `apps/web/next.config.ts` pins it on, so it holds for every build, `pnpm dev`, CI and preview
       without anyone remembering it. Keeping it off is also what keeps `clerk-telemetry.com` out of the
@@ -3447,10 +3448,11 @@ moves them, so treat a path that does not resolve as a renamed page, not a missi
       `app-router/server-actions.js` (`invalidateCacheAction`, which deletes a cookie named
       `__clerk_invalidate_cache_cookie_${Date.now()}` that by construction never exists — reads
       nothing, takes no arguments) and `app-router/keyless-actions.js` (`deleteKeylessAction`, inert
-      because of the box above). Both are now reachable from every public page's module graph, because
-      `<ClerkProvider>` is in the root layout. `app/pages-need-a-session.test.ts` asserts the set is
-      **exactly those two**, so a bump that adds a third turns CI red. **Give a Clerk bump its own
-      reviewed PR**, the treatment [SECURITY.md](../.github/SECURITY.md) already gives
+      because of the box above). Both are reachable from the module graph of every page that renders
+      `ClerkRoot` (`components/layout/clerk-root.tsx`); `/` and `/privacy` load no Clerk code
+      (#626). `app/pages-need-a-session.test.ts` asserts the set is **exactly those two**, so a bump
+      that adds a third turns CI red. **Give a Clerk bump its own reviewed PR**, the treatment
+      [SECURITY.md](../.github/SECURITY.md) already gives
       `claude-code-action` — not routine Dependabot noise.
 - [x] **Clerk's CSP requirements — read at 1a and recorded.** Read off the pinned version's own
       `dist/esm/server/content-security-policy.js` (`DEFAULT_DIRECTIVES`), then narrowed to what this

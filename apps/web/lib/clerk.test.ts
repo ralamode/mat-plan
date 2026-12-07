@@ -73,9 +73,9 @@ describe('clerkFrontendApiOrigin', () => {
 });
 
 /**
- * The contract test AGENTS.md allows: these two literals are what `proxy.test.ts` proves land in
- * the CSP, and they were read off the installed `@clerk/nextjs`'s own `DEFAULT_DIRECTIVES` (re-read
- * at 7.10.10). The literal belongs on the assertion side exactly once, and this is that once.
+ * The contract test AGENTS.md allows: this literal is what `proxy.test.ts` proves lands in the
+ * CSP, and it was read off the installed `@clerk/nextjs`'s own `DEFAULT_DIRECTIVES` (re-read at
+ * 7.10.10). The literal belongs on the assertion side exactly once, and this is that once.
  */
 describe('the Clerk CSP origins', () => {
   it('are exact origins, never wildcards', () => {

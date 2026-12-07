@@ -56,8 +56,8 @@ export function clerkPublishableKey(): string | undefined {
  * exact is the whole point. **Never a wildcard here.**
  *
  * The key format is `pk_(test|live)_<unpadded base64 of "<frontendApi>$">`, mirroring
- * `@clerk/shared/keys.ts:parsePublishableKey` + `isPublishableKey` at the pinned
- * `@clerk/shared@4.41.0`. It is reimplemented rather than imported because `@clerk/shared` is a
+ * `@clerk/shared/keys.ts:parsePublishableKey` + `isPublishableKey` in the installed `@clerk/shared`
+ * (re-read at 4.50.0). It is reimplemented rather than imported because `@clerk/shared` is a
  * TRANSITIVE dependency and `parsePublishableKey` is not re-exported by `@clerk/nextjs` or
  * `@clerk/nextjs/server` — reaching into a transitive's internals for six lines is the worse trade.
  * `clerk.test.ts` pins the decode against vendor-shaped keys, so a format change surfaces as a

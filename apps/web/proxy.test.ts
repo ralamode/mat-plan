@@ -60,9 +60,9 @@ vi.mock('@/lib/clerk', async (importOriginal) => {
 /**
  * A stand-in for `clerkMiddleware()` that mimics the ONE contract this proxy depends on, read off
  * the installed `@clerk/nextjs`'s `clerkMiddleware.js` (last re-read at 7.10.10): it calls the
- * handler, and `handlerResult = userHandlerResult || NextResponse.next()` — so OUR response is the
- * one decorated. It then appends a rotated session cookie the way
- * `requestState.headers.forEach(… append)` does.
+ * handler, and `handlerResult = userHandlerResult || handlerResult`, where `handlerResult` starts
+ * as `NextResponse.next()` — so OUR response is the one decorated. It then appends a rotated
+ * session cookie the way `requestState.headers.forEach(… append)` does.
  *
  * ⚠️ This pins OUR half of the contract (we pass a handler; we do not discard what comes back). It
  * cannot pin the VENDOR's half — a future `@clerk/nextjs` that ignores the handler's response would

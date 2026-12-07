@@ -65,10 +65,11 @@ const RETIRED_GATE_COOKIE = 'mp_gate';
  * - **`script-src` gets no new origin.** Clerk's `clerk.browser.js` and `ui.browser.js` are served
  *   from `clerkOrigin`, but this policy carries `'strict-dynamic'`, which makes a browser IGNORE every
  *   host and scheme source in `script-src` — so adding one would be dead weight that reads like a
- *   protection. The scripts load on the NONCE instead: `<ClerkProvider nonce dynamic>` (components/layout/clerk-root.tsx)
- *   feeds the same per-request `x-nonce` this proxy already forwards into
- *   `@clerk/nextjs`'s `DynamicClerkScripts`, which stamps it onto both the `<script>`
- *   (`buildClerkJSScriptAttributes`) and the `<link rel=preload as=script>`. Verified against the
+ *   protection. The scripts load on the NONCE instead: `<ClerkProvider nonce dynamic>`
+ *   (components/layout/clerk-root.tsx). `dynamic` makes Clerk render `DynamicClerkScripts` on the
+ *   server, which reads the per-request `x-nonce` header this proxy already forwards and stamps it
+ *   onto both the `<script>` (`buildClerkJSScriptAttributes`) and the `<link rel=preload
+ *   as=script>`; the `nonce` prop itself goes to the client provider. Verified against the
  *   installed `@clerk/nextjs` (last re-read at 7.10.10); `@clerk/shared`'s own type for the prop
  *   says "Requires the `dynamic` prop to also be set", which is why both are passed together.
  * - **`style-src` keeps its nonce and gains NOTHING.** Clerk's own recommended policy is

@@ -240,9 +240,10 @@ described the gate's cookie, which is deleted. What is true now:
   CLIENT writes it. It carries a timezone string and no credential.
 - **The session cookies are Clerk's**, and `SameSite` is what the row's own argument rests on —
   "Lax is what stops a cross-site POST carrying the session". ⚠️ **We do not set it and cannot
-  pinned from the lockfile.** `@clerk/shared@4.43.0`'s `createCookieHandler` (`dist/cookie.mjs`) is a
-  pure pass-through — `set(newValue, options = {}) { Cookies.set(cookieName, newValue, options) }` —
-  so it does not choose the attribute and **cannot answer the question either way**. The caller does,
+  pinned from the lockfile.** The installed `@clerk/shared`'s `createCookieHandler`
+  (`dist/cookie.mjs`, re-read at 4.50.0) is a pure pass-through —
+  `set(newValue, options = {}) { Cookies.set(cookieName, newValue, options) }` — so it does not
+  choose the attribute and **cannot answer the question either way**. The caller does,
   and the caller is **clerk-js, fetched from a CDN at a floating major and absent from the lockfile**.
   🔴 **An earlier version of this bullet said the handler "sets no `sameSite`, so the cookie takes the
   browser default".** That conflated "this wrapper sets none" with "nobody sets one", and it is wrong:
