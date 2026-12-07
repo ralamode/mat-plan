@@ -1,1 +1,1 @@
-PRIV-3 3-ii: erase-athlete erases athlete P through a dry run and --apply
+PRIV-3 3-ii: erase-athlete leaves the sibling's rows exactly as they were
