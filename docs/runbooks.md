@@ -1238,7 +1238,8 @@ The household signs in, adds its athletes and builds its program.
 
 **Production is never restored to any point before step 3** once step 7 has run — not from the step-2
 branch, not by point-in-time restore. If it ever is, steps 3 to 8 run again. Never attach compute to
-the step-2 branch during steps 3 to 8: it passes every gate the erasure has (same name, same rows).
+the step-2 branch during steps 3 to 8: it has production's name and rows, so only the erasure's pinned
+host (CX2) tells them apart.
 
 **Never restore an extract taken before the fresh start**, into any database after it: the global
 movements its rows name are gone (step 5), and the erased household's ledger entry, the only record of
@@ -1541,7 +1542,9 @@ the ledger (7 days after the apply for a household or an athlete; 3 for a progra
 **never in git**.
 
 - **Never attach compute to it while the destructive step's sitting is open**: it holds the same
-  database name and rows as production, so it passes every gate a correction has.
+  database name and rows as production, so it passes every gate a correction has, except the erasure
+  scripts' pinned host (CX2), which refuses it on `--apply` and on the account re-check. Their dry run,
+  and every other correction, would still read or write it.
 - **Delete it on its expiry date**, and record the deleted date. Delete the ledger entry once Neon's
   point-in-time window has also passed the apply date (§ "The deletion ledger").
 
@@ -1556,7 +1559,9 @@ the `ci-skip-e2e` label + auto-skip already keep it green for irrelevant/docs PR
 ## Recover prod after a bad migration / restore from a Neon branch
 
 **Restore** with Neon's operation that resets the default branch onto the restore branch (it keeps the
-connection strings). **Everything written after the cut is lost.** While merges are frozen, no
+connection strings). If the restore leaves production on another endpoint host after all, the erasure
+scripts refuse every `--apply` (their pinned host, CX2): the pin PR comes first (§ "Delete a household
+and everyone in it", step 3), and the old endpoint is deleted, since it still matches the pin. **Everything written after the cut is lost.** While merges are frozen, no
 migration journal reconcile is needed: the branch's `drizzle.__drizzle_migrations` is the same as
 production's was at the cut, and nothing has migrated since. Check it after the restore:
 `SELECT count(*), max(created_at) FROM drizzle.__drizzle_migrations;` equals the number of entries in
@@ -1770,7 +1775,8 @@ A migration that lands
 mid-procedure makes the script refuse, and the dry run's read locks would hold `migrate.yml`'s DDL
 back until its timeout. **Before step 4:** Precondition 1's re-confirmation, step 1 delivered or
 declined, and a restore branch cut with **no compute** — the Neon console shows no branch with
-compute other than production's own. A branch with compute is a second copy of production that every check below would accept.
+compute other than production's own. A branch with compute is a second copy of production: since CX2
+`--apply` and the re-checks refuse its host, but a dry run would read it and print its counts.
 
 **On any stop, and whenever the shell is lost:** for a pre-flight stop, locate its rows first (below);
 then `unset ERASE_HOUSEHOLD_PUBLIC_ID PROD_DB PROD_DB_PASSWORD ERASE_RECHECK_CLERK_USER_IDS` and close
@@ -1790,6 +1796,13 @@ It reads in one read-only snapshot and writes nothing. Then:
 
 - **Check the runner's `target:` host against the production project's endpoint in the Neon console,
   and record it.** Steps 4, 5 and both re-checks must print the same host.
+- **`production pin: yes`.** The script compares a SHA-256 of the host with the one in
+  `erasure-gates.ts` (`PRODUCTION_DB_HOST_SHA256`) and prints yes or no, never the host. `no` means the
+  string is not production's direct one (a branch, the pooler, another project): stop, `--apply` would
+  refuse. **If production itself moved to another endpoint**, the pin is updated by a PR before the
+  sitting goes on, double-checked as an erasure PR. The digest is taken from the host the Neon
+  console shows for the production project, never from `$PROD_DB`:
+  `read -r PROD_HOST && printf %s "$PROD_HOST" | tr 'A-Z' 'a-z' | shasum -a 256 | cut -d' ' -f1; unset PROD_HOST`.
 - No `migration check:` line. One means the checkout and the database disagree; it says which way.
 - Record the `PERSONAL` block (step 0b) and the `households not in SEED_PUBLIC_IDS` note.
 - **The household is the requester's.** Find the sign-in account of the adult who signed the consent
@@ -2041,7 +2054,7 @@ run still silent two minutes after `mode: APPLY`, which you interrupt with Ctrl-
 print the `failed (…)` line, and an interrupted run prints nothing, which is 4b all the same), the
 ledger records the outcome as **unknown**, and nothing outside the database is touched until it is
 reconciled. Re-run the dry run in the same shell. It counts as committed only when all of these hold:
-the `target:` equals step 3's, the dry run says `NOT FOUND`, it prints no migration note, and its
+the `target:` equals step 3's, it prints `production pin: yes`, the dry run says `NOT FOUND`, it prints no migration note, and its
 households note is step 3's with H removed. Then step 6's list is 0b's, its marks as of that dry run
 (the ledger says so), the re-checks decide, and the ledger records the reconciliation and no restore
 point; the held restore branch stands in for it.
@@ -2298,6 +2311,7 @@ household, and this repo is public and permanent.
 | Restore point (step 4)           | The apply's `restore point:` line: where `OPS-3` restores to            |
 | Account re-checks (5b, 6)        | Each date and each account's answer; then each deleted, or kept and why |
 | Target host (step 3)             | The production endpoint the runs printed; never the string              |
+| Production pin (step 4)          | The apply's `production pin: yes` line, and the checkout's commit       |
 | Households notes (steps 3, 5)    | The two counts the re-checks are compared with                          |
 | (d) repoint (step 3)             | `ran, N movement(s)` or `none`; never a name; the household was told    |
 | Full copy (step 1)               | Delivered on a date, or declined                                        |

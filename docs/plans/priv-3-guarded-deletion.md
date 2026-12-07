@@ -19,6 +19,10 @@
 >
 > **Refreshed again 2026-12-05, PR 3 only,** against #916's head `c91ac4b3`: § "Refresh · PR 3"
 > supersedes how D7 is built and § PR 3's file list, and splits 3 into 3-i and 3-ii.
+>
+> **Refreshed again 2026-12-07, the database gate only** (CX2): § "Refresh · CX2" gives every
+> `--apply` and production-only read a positive test for production, its pinned host. R2b-1's
+> "cannot be told apart" bullet is superseded by it.
 
 ## Where this sits
 
@@ -153,7 +157,8 @@ The two arms that differ, as the `it.each` the unit test carries:
   only what that connection string already lets them read. It is **not** justified by the preview
   holding only seed data: it does not (`runbooks.md:867-869, 909-912`). On the preview, the
   `PERSONAL` block (R2b-5) prints counts only.
-- **A Neon branch of production cannot be told apart from production by name**
+- **A Neon branch of production cannot be told apart from production by name** (superseded for the
+  host by § "Refresh · CX2": `--apply` and production-only reads need production's pinned host)
   (`erasure-gates.ts:12-16`), so the gate cannot refuse one. It is not a supported target. The only
   branch this procedure cuts is the restore branch, which never gets compute while the sitting is
   open (`runbooks.md:1535-1536`). An apply is rehearsed by `db:verify` on PGlite, nowhere else.
@@ -1099,62 +1104,104 @@ Each finding was verified against the tree. `P0 · P1 · P2`, ids PF, DS:
 
 ## Refresh · CX2 (2026-12-07): the gate recognises production's host
 
-_Decided (erasure-13, maintainer, 2026-12-07): option 1, the pinned digest; it replaces R2b-1's "no positive
-test for production" for the host. Mutations 828–829._
+_Decided (erasure-13, maintainer, 2026-12-07): the pinned digest. It replaces R2b-1's "no positive
+test for production" for the host. Mutations 828–829. Panelled (security, db-safety, privacy, Codex);
+the log is at the end of this section and supersedes the first draft where they differ._
 
-**The defect.** The database gate (R2b-1, `erasureTargetIssue`, `erasure-gates.ts:68`) refuses only
-what it can recognise as not production. A writable copy of production on another host (a Neon
-branch given compute, a dump restored into another project) keeps the name `mat_plan`, the rows, the
-migration journal and the count, so it passes every check, and the run prints `✓ erased` while
-production still holds the person (Codex CX2 on #924, rejected there for scope; sheet row _The
+**The defect.** The database gate (R2b-1, `erasureTargetIssue`, `erasure-gates.ts`) refuses only
+what it can recognise as not production. A writable copy of production on another host (a Neon branch
+given compute, a dump restored into another project) keeps the name `mat_plan`, the rows, the
+migration journal and the count, so it passed every check, and the run would print `✓ erased` while
+production still held the person (Codex CX2 on #924, rejected there for scope; sheet row _The
 erasure scripts' database gate passes a writable production clone that keeps the database name_).
-The harm is a false erasure record: the ledger and the family are told the data is gone. Today the
-only defence is the operator comparing the printed `target:` with the Neon console (runbook step 3).
+The harm is a false erasure record: the ledger and the family are told the data is gone. The only
+defence was the operator comparing the printed `target:` with the Neon console (runbook step 3).
 
-**The fix, one PR (`fix/priv-3-cx2-erasure-db-gate`), before 3-ii.** R2b-1's "there is no positive
-test for production" is withdrawn for the host:
+**The fix, one PR (`fix/priv-3-cx2-erasure-db-gate`), before 3-ii.**
 
-- **CX2-1. A pinned digest.** `PRODUCTION_DB_HOST_SHA256` in `erasure-gates.ts`: the SHA-256 (hex)
-  of production's direct host, lower-cased, as the maintainer computes it (erasure-13). The digest,
-  not the host, so a public repo does not publish production's endpoint. Not secret, not in
-  `packages/shared`: only the erasure scripts use it.
-- **CX2-2. Where it applies.** When `apply || productionOnly`: every `--apply`, R0's one-shot, and
-  `erasure-account-recheck` (production-only; its `no` decides whether sign-in accounts are deleted).
-  A dry run of `erase-household` (and later the athlete entry) is unchanged, so the preview dry run
-  (#885) still works. Checked after the preview checks (their messages keep precedence) and before
-  `observed`, so it refuses before connecting. Fixed text, never the host: _"the target host is not
-  production's pinned host; nothing erased. If production moved endpoints, the pin is updated by a
-  PR first (runbook)"_.
-- **CX2-3. What is hashed.** The URL's `hostname`, percent-decoded and lower-cased; nothing else is
-  normalised, so a trailing dot, a `-pooler` host or a port difference refuses (fail closed). The
-  direct string only, as today (`target-url.ts`).
-- **CX2-4. Routing by something other than the host.** Neon can also pick an endpoint from an
-  `options=endpoint=…` parameter or an `endpoint=…;` password prefix, for clients without SNI.
-  _Unverified_ which wins when the host's SNI names another endpoint (probe: a throwaway branch URL
-  with production's host and the branch's `options`, read `SELECT current_setting('neon.endpoint_id',
-true)` or the error). Fail closed instead of relying on it: the gate refuses a URL with an
-  `options` parameter (decoded key, as `hasHostOverride` does) or a password starting `endpoint=`. The
-  production direct string carries neither (`sslmode`, `channel_binding` only).
-- **CX2-5. Tests.** The gate takes the pin through an inner function (`erasureTargetIssueFor(pin)`),
-  so `erasure-gates.test.ts` runs against its fixture host's digest; the exported
-  `erasureTargetIssue` binds the real const, and an import-shape assertion pins that `registry.ts`
-  calls only the bound one. New rows: a copy on another host refuses on `--apply` and on the re-check
-  and passes a dry run; a trailing dot, an upper-case host (passes: lower-cased), `-pooler`, an
-  `options` parameter and an `endpoint=` password all refuse; the pin is 64 lower-case hex.
-- **CX2-6. Mutations** 828–829: the pin check removed; the check gated on `apply`
-  only (the re-check then passes a copy). Each goes red on its unit row.
-- **CX2-7. Docs.** `runbooks.md`: step 3's host check stays (it is how an operator spots a wrong
-  string early) and gains one line on the pin and how to update it; the "branch with compute passes
-  every gate" warnings (`:1241`, `:1773`) say it now fails the apply gate and is still not a target.
-  `docs/features/erasure.md`'s gate row; R2b-1's last bullet points here; a changelog fragment.
-  `notice.md` and `data-inventory.md` change nothing (no new data held), so the two owed notice
-  review-trail rows wait for the next PR that edits `notice.md`.
+- **CX2-1. A pinned digest.** `PRODUCTION_DB_HOST_SHA256` in `erasure-gates.ts`: SHA-256 (hex) of
+  production's direct host, lower-cased, computed by the maintainer from the Neon console's host
+  (erasure-13). `productionHostDigest(host)` is the one function that computes it; the unit test holds
+  it equal to the runbook's `printf %s | tr | shasum` line. The host is not secret
+  (`runbooks.md` § the read session says so); the digest keeps it out of the repo's text, and does
+  not stop a determined guess at a structured endpoint name.
+- **CX2-2. Where it applies.** When `apply || productionOnly`: every `--apply`, R0's one-shot (both
+  modes: production-only means production; R0 has run, after the fresh start), and
+  `erasure-account-recheck` (its `no` decides whether sign-in accounts are deleted). A dry run of
+  `erase-household`, and later of the athlete entry, is not refused by it, so the preview dry run
+  (#885) still runs. Checked after the preview checks (their messages keep precedence) and before
+  `observed`, so it refuses before connecting. Fixed text, never the host.
+- **CX2-3. What the pinned path accepts.** Fail closed on everything `pg` could use to reach a server
+  other than the host hashed: query parameters other than `sslmode` and `channel_binding` (decoded
+  keys, as `pg-connection-string` reads them: `options`, `host`, `port`, `user`, `password`, `db`,
+  `uselibpqcompat` …); `PGOPTIONS`, `PGPORT` or `PGPASSWORD` set in the environment (`pg`'s fallbacks,
+  `connection-parameters.js`); a port other than 5432; an empty password (so neither `PGPASSWORD` nor
+  `.pgpass` is read); a password starting `endpoint=` or `project=` (Neon's routing for clients without
+  SNI); an `sslmode` other than `require` or `verify-full`. With TLS, `pg` sends SNI equal to the host
+  and `createDbPool` upgrades both modes to `verify-full`; Neon's proxy refuses an `options` endpoint
+  that differs from SNI (security lens, citing the proxy's `InconsistentProjectNames`). The hostname is
+  percent-decoded and lower-cased; a trailing dot or the `-pooler` host does not match.
+- **CX2-4. The rehearsal host.** `db:verify` drives the real entries with a URL it never dials.
+  `REHEARSAL_DB_HOST` (`ep-verify.invalid`) is the one other host the pinned path accepts: `.invalid`
+  never resolves (RFC 6761 §6.4), and the TLS rule holds for it too, so a hosts-file entry pointing it at
+  a copy fails `verify-full` (no public certificate names a `.invalid` host). Every verify URL takes the
+  constant. No test-only parameter in the gate: the shipped function is the one tested.
+- **CX2-5. The pin line.** Every `erase-household` dry run, and every apply, prints
+  `production pin: yes` or `production pin: no, so --apply refuses this target`, never the host
+  (`productionPinLine`). It is how the operator, and the maintainer before merge, see the pin match
+  production before any `--apply`; the ledger records the apply's line.
+- **CX2-6. Proofs.** Unit: a copy refuses on `--apply`, on R0 and on the re-check, and a dry run reads
+  it; each CX2-3 refusal; upper-case and percent-encoded spellings pass; the env fallbacks; the pin
+  line; the digest against an independent `sha256`. `db:verify`: `PRIV-3 CX2: --apply refuses a copy
+of production on another host` (household block) and `PRIV-3 2b-ii: the re-check refuses a copy of
+production on another host` (re-check block), plus the dry run's pin line both ways. Mutations
+  **828** (the pin check removed: reddens the household row, which runs first) and **829** (the pin on
+  `apply` only: reddens the re-check row). **336** is regenerated (its trailing context moved); its
+  `.expect` is unchanged.
+- **CX2-7. Docs.** `runbooks.md`: step 3 requires `production pin: yes` and says how a pin is updated
+  (the maintainer hashes the console's host; an erasure PR, double-checked); 4b's reconciliation
+  requires it; the ledger gains "Production pin (step 4)": the apply's line and the checkout's commit;
+  the restore-branch warnings are scoped to what the pin refuses (`--apply` and the re-check) and what
+  it does not (a dry run, every other correction, `psql`). `data-inventory.md`'s ledger fields gain the
+  pin line and the commit, with a dated re-read note. `notice.md` promises nothing about how erasure is
+  verified, so it does not change; the two owed notice review-trail rows go with PR 3-ii, which edits
+  `notice.md`. `docs/features/erasure.md`'s gate row; a changelog fragment. 3-ii's athlete runbook
+  carries the same pin rule when it switches to the script.
 
-**Residual.** A copy restored behind production's own endpoint is production. DNS on the operator's
-machine can still point the host elsewhere; out of scope, as the gate never claimed that.
+**Residual.** A copy restored behind production's own endpoint is production. If production moves to
+another endpoint (a restore that creates one, a project move), every `--apply` refuses until a pin PR
+merges, and the old endpoint, while it exists, still matches: the restore section says to update the
+pin and delete the old endpoint.
 
 **Alternatives** (erasure-13): the operator types the host back (mechanises the same human check);
-the host in plain text (publishes the endpoint); record the gap as accepted (the sheet row says fix it).
+the host in plain text (publishes the endpoint); record the gap as accepted (the sheet row says fix it);
+a salted slow hash (security P2: the maintainer chose SHA-256); `migrate.yml` asserting the pin
+(privacy and security P2s: a CI change; the pin line and the maintainer's pre-merge dry run witness it
+without one, and a wrong pin fails closed).
+
+### Review-response log (refresh · CX2)
+
+Plan at `af2d94b2`. `P0 · P1 · P2`: security (Fable) 0 · 2 · 5; db-safety (Fable) 0 · 3 · 3; privacy
+(Fable) 0 · 2 · 4; Codex 0 · 4 · 3. Findings were verified against the tree before each verdict.
+
+| Lens · #                     | Finding                                                              | Verdict  | Resolution                                                                                                                                                                                |
+| ---------------------------- | -------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Codex 3, DB 1, Sec 1         | `db:verify` drives the entries with a host the pin refuses           | accepted | CX2-4: the rehearsal host, with the TLS rule, no test parameter                                                                                                                           |
+| Codex 4, DB 1                | Mutations run `db:verify` only; "its unit row" cannot redden         | accepted | CX2-6: two named `db:verify` rows, 828 and 829's `.expect`; 336 regenerated                                                                                                               |
+| Sec 2                        | 828/829 prove the inner check, not the binding                       | accepted | No seam: the exported gate is the one tested, and 829 reddens the re-check's `db:verify` row                                                                                              |
+| Codex 1, Sec 5, Priv 5       | The port: "refuses" contradicted hashing the hostname                | accepted | CX2-3: port 5432 or none; `?port=` and `PGPORT` refused                                                                                                                                   |
+| Codex 2, Sec 3, DB 4, Priv 4 | `pg` also reads `?password=`, `PGOPTIONS`, `PGPASSWORD`, `.pgpass`   | accepted | CX2-3: parameter allow-list, env fallbacks refused, a password required                                                                                                                   |
+| Sec 4                        | Without verified TLS only DNS binds the name                         | accepted | CX2-3: `sslmode` `require` or `verify-full`, on the rehearsal host too                                                                                                                    |
+| Priv 1, DB 3, Sec 7          | Nothing witnesses that the pin is production's                       | accepted | CX2-5 pin line; the maintainer's pre-merge dry run (PR's "Owed by the maintainer"); `productionHostDigest` held to the runbook's command. `migrate.yml` rejected (Alternatives)           |
+| Priv 2, DB 2                 | The ledger cannot show a `✓` passed the pin; the dry run is silent   | accepted | CX2-5, CX2-7: the line on dry runs and applies; ledger row with the commit; 4b requires `yes`                                                                                             |
+| Codex 5                      | `apply ‖ productionOnly` changes R0's dry run                        | accepted | CX2-2 says so: R0 is production-only in both modes and has run                                                                                                                            |
+| Codex 6                      | Upper-case contradiction in the test list                            | accepted | CX2-3, CX2-6: upper-case and encoded pass; trailing dot and pooler do not                                                                                                                 |
+| Codex 7, DB 6                | Runbook warnings overstate or miss the shared restore-branch section | accepted | CX2-7: each sentence scoped to `--apply` and the re-check                                                                                                                                 |
+| DB 3                         | An endpoint move leaves the old endpoint matching                    | accepted | Residual, and the restore section's line                                                                                                                                                  |
+| DB 5                         | No mutant for the `productionOnly`-only arm                          | rejected | 829 is that arm: it gates the pin on `apply`, and the re-check (production-only, never applies) goes red                                                                                  |
+| DB (also)                    | OPS-3's replay can no longer `--apply` against a copy                | accepted | Intended: OPS-3 (not built) replays erasures on production after a restore; a restore that leaves production on a new endpoint needs the pin PR first (Residual), which its plan inherits |
+| Sec 6, Priv 3                | "Does not publish" overstates an unsalted digest                     | accepted | CX2-1 reworded; salted hash in Alternatives                                                                                                                                               |
+| Priv 6                       | The notice review-trail rows slip again                              | accepted | CX2-7 names PR 3-ii                                                                                                                                                                       |
 
 ## Goal
 

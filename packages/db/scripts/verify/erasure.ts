@@ -39,6 +39,8 @@ import {
   ERASURE_TARGET_ENV,
   EXPECT_ERASED_ROWS,
   PERSONAL_HEADING,
+  PRODUCTION_PIN_PREFIX,
+  REHEARSAL_DB_HOST,
 } from '../corrections/erasure-gates';
 import { LEGACY_COUNT_ENV } from '../corrections/movement-gates';
 import {
@@ -1973,7 +1975,9 @@ async function graphCounts(tx: VerifyTx): Promise<Record<string, number>> {
   return out;
 }
 
-const REMOTE = 'postgres://u:p@ep-verify.invalid/postgres';
+const REMOTE = `postgres://u:p@${REHEARSAL_DB_HOST}/postgres?sslmode=require`;
+/** A copy of production on another host: it keeps every name, so only the pin can refuse it (CX2). */
+const COPY_URL = 'postgres://u:p@ep-copy.invalid/postgres?sslmode=require';
 const NO_ERASE_ENV = { DATABASE_URL: undefined, [EXPECT_ERASED_ROWS]: undefined } as const;
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
@@ -2032,8 +2036,12 @@ async function verifyOneShotErasure(): Promise<void> {
 
     // Refusals before connecting: the entry's gate is wired (erasure-gates.test.ts drives each branch).
     for (const [what, url, why] of [
-      ['the preview', 'postgres://u:p@ep-verify.invalid/mat_plan_preview', /preview database/],
-      ['a URL with no database name', 'postgres://u:p@ep-verify.invalid', /names no database/],
+      [
+        'the preview',
+        `postgres://u:p@${REHEARSAL_DB_HOST}/mat_plan_preview?sslmode=require`,
+        /preview database/,
+      ],
+      ['a URL with no database name', `postgres://u:p@${REHEARSAL_DB_HOST}`, /names no database/],
       ['an unset direct string', undefined, /not set/],
     ] as const) {
       await assert.rejects(
@@ -2171,7 +2179,7 @@ async function verifyOneShotErasure(): Promise<void> {
     await assert.rejects(
       run(
         {
-          DATABASE_URL_UNPOOLED: 'postgres://u:p@ep-verify.invalid/mat_plan',
+          DATABASE_URL_UNPOOLED: `postgres://u:p@${REHEARSAL_DB_HOST}/mat_plan?sslmode=require`,
           [EXPECT_ERASED_ROWS]: String(total),
         },
         true,
@@ -2228,7 +2236,7 @@ async function verifyOneShotErasure(): Promise<void> {
   await withEnv(
     {
       DATABASE_URL: undefined,
-      DATABASE_URL_UNPOOLED: 'postgres://u:p@ep-verify.invalid',
+      DATABASE_URL_UNPOOLED: `postgres://u:p@${REHEARSAL_DB_HOST}`,
       [CREATE_HOUSEHOLD_ACCOUNTS_ENV]: 'user_verifyr0nopath',
     },
     () =>
@@ -2255,7 +2263,7 @@ const NO_2B_ENV = {
   [ERASURE_TARGET_ENV.household]: undefined,
   [ERASURE_TARGET_ENV.athlete]: undefined,
 } as const;
-const PREVIEW_URL = 'postgres://u:p@ep-verify.invalid/mat_plan_preview';
+const PREVIEW_URL = `postgres://u:p@${REHEARSAL_DB_HOST}/mat_plan_preview?sslmode=require`;
 
 // `PRIV-3` 2b-ii, R2b-6: the account re-check. Its `no` permits a Clerk deletion outside the
 // database, so every proof here is either the right answer by position, or a refusal that prints no
@@ -2375,8 +2383,10 @@ async function verifyAccountRecheck(): Promise<void> {
         /the target is the preview database: this erasure runs against production only; no answer/,
       ],
       // A URL naming another database than PGlite's is a connection to the wrong one.
+      // CX2: a copy of production on another host passes every check above; the pin refuses it.
+      [COPY_URL, 'a copy of production on another host', /not production's pinned host.*no answer/],
       [
-        'postgres://u:p@ep-verify.invalid/mat_plan',
+        `postgres://u:p@${REHEARSAL_DB_HOST}/mat_plan?sslmode=require`,
         "an observed database that is not the URL's",
         /the connected database is not the one the URL names; no answer/,
       ],
@@ -2581,6 +2591,23 @@ async function verifyHouseholdErasure(): Promise<void> {
       run({ ...target, DATABASE_URL_UNPOOLED: PREVIEW_URL, [EXPECT_ERASED_ROWS]: '1' }, true),
       /preview database: --apply does not run against the preview/,
       'PRIV-3 2b: --apply refuses a target URL that names the preview',
+    );
+    // CX2: a copy of production on another host keeps every name; --apply refuses it, its dry run reads
+    // and says so, yes or no only.
+    assert.ok(
+      (await texts(run({ ...target, DATABASE_URL_UNPOOLED: COPY_URL }, false))).includes(
+        `${PRODUCTION_PIN_PREFIX}no, so --apply refuses this target`,
+      ) && previewDry.includes(`${PRODUCTION_PIN_PREFIX}no, so --apply refuses this target`),
+      'PRIV-3 CX2: a dry run against a copy or the preview says the pin does not match',
+    );
+    assert.ok(
+      (await texts(run(target, false))).includes(`${PRODUCTION_PIN_PREFIX}yes`),
+      'PRIV-3 CX2: a dry run against the pinned host says the pin matches',
+    );
+    await assert.rejects(
+      run({ ...target, DATABASE_URL_UNPOOLED: COPY_URL, [EXPECT_ERASED_ROWS]: '1' }, true),
+      /not production's pinned host/,
+      'PRIV-3 CX2: --apply refuses a copy of production on another host',
     );
 
     // The seed refusal reads stored ids: the seeded household, and a non-seed household holding a
