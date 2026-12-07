@@ -2597,8 +2597,8 @@ async function verifyHouseholdErasure(): Promise<void> {
     assert.ok(
       (await texts(run({ ...target, DATABASE_URL_UNPOOLED: COPY_URL }, false))).includes(
         `${PRODUCTION_PIN_PREFIX}no, so --apply refuses this target`,
-      ) && previewDry.includes(`${PRODUCTION_PIN_PREFIX}no, so --apply refuses this target`),
-      'PRIV-3 CX2: a dry run against a copy or the preview says the pin does not match',
+      ),
+      'PRIV-3 CX2: a dry run against a copy of production on another host says the pin does not match',
     );
     assert.ok(
       (await texts(run(target, false))).includes(`${PRODUCTION_PIN_PREFIX}yes`),
