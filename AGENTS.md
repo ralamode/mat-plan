@@ -277,9 +277,9 @@ status:check` enforces the fragment.
   doesn't know the project, saying what changes for a person using the app or working on the code,
   and why. No ids, file names or coined terms in it; the technical detail follows. The template
   carries the guidance _(maintainer, 2026-12-06)_.
-- **A PR that advances something larger says where it sits.** After In plain words and the
-  Description, the description carries a **Where this sits** block — pillar, milestone (linked), what this PR is within it, what comes next and what
-  gates it. **The test:** can you name the milestone, spec or multi-PR track it advances? A
+- **A PR that advances something larger says where it sits.** After In plain words and Description
+  comes a **Where this sits** block — pillar, milestone (linked), what this PR is within it, what
+  comes next and what gates it. **The test:** can you name the milestone, spec or multi-PR track it advances? A
   standalone PR (dependency bump, one-off bug, typo, config one-liner) omits the section; `Milestone:
 none` is not an answer. The PR template carries the lines and the reasoning.
 - **Diagrams in the PR description.** A PR that changes a **pivotal flow, data model or schema**
