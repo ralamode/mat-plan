@@ -2516,6 +2516,9 @@ ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" ERASE_ATHLETE_PUBLIC_ID="
 - **The household is the requester's.** Open the read session (below) and run its first statement:
   the requester's sign-in account must be a live `owner` of the household the script was given. `0`:
   stop. The household id is not the requester's, and every check after this one would accept it.
+  The check belongs to the request's own sittings: on a replay from the ledger (`OPS-3`), the
+  recorded household id stands, and its `committed` outcome records that this check passed before the
+  apply.
 - **Compare with the request, and copy nothing.** The script prints `kind:` and `requester:` (`WHO`,
   which must be the ledger's) on their own lines, and under
   `COMPARE WITH THE REQUEST — record nowhere` the athlete's `name:` and `id ends:` (the last 8
