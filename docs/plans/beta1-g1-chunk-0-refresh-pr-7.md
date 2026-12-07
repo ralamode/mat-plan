@@ -140,6 +140,16 @@ spec's read for P3's sheet and the program page's Move day; and the chunk's coun
 | 10  | 7b   | `fixtures.test.ts`, `read-shapes.test.ts`, `results.test.ts` (NEW), `owed.test.ts`; `apps/web/app/design/program/pending-render.test.tsx` (NEW) | EDIT      | Below                                                                                                                                                                 | test   |
 | 11  | both | `docs/features/program-contract.md` (it owns `packages/shared/src/program/` and `apps/web/app/design/program/`); a changelog fragment each      | EDIT      | The dueness module (7a); the pending maps and how a fixture moves to its main map (7b)                                                                                | docs   |
 
+_As built (2026-12-07, PR 7b): the world also gained `ProtoProgram.hidden` (7a's owed line: a
+hidden program is on no day and no current program; the builder refuses a logged row of one, which
+is the resolver's proof), `ProtoMove.clearedBy` (a move home) and a `moveClient` fixture id kind.
+`results.ts` holds `ROW_RESULTS.replayed` too (the inventory's "a `RowResult` with
+`applied: false`"). The stand-in is the Family program copied in as `p940`, nobody on it yet, so
+its id differs from `family-program`'s. The worst-case household's 22 added athletes are
+`a1001`–`a1022`, outside every lane's block, for PR 10's `lanes.ts`. The renders compare HTML with
+React's `useId` ids named by order of first appearance, which A31's control showed differ per
+render._
+
 ### Tests and their controls
 
 - **`dueness.test.ts` (7a),** from facts, never flags. `workoutDueOn`'s regular branch fails on each
