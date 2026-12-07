@@ -85,9 +85,14 @@ const PINNED_ENV_FALLBACKS: readonly string[] = [
   'PGOPTIONS',
   'PGPORT',
   'PGPASSWORD',
-  // Node's TLS: `pg` passes `ssl: {}`, so these decide whether `verify-full` verifies anything.
+  // Node's TLS: `pg` passes `ssl: {}`, so these decide whether `verify-full` verifies anything, and
+  // against which certificate authorities (`NODE_OPTIONS` can carry `--use-system-ca` and friends).
   'NODE_TLS_REJECT_UNAUTHORIZED',
   'NODE_EXTRA_CA_CERTS',
+  'NODE_OPTIONS',
+  'NODE_USE_SYSTEM_CA',
+  'SSL_CERT_FILE',
+  'SSL_CERT_DIR',
 ];
 
 /** Postgres's port, the only one a pinned target may name (Neon's endpoints listen on it). */
@@ -111,6 +116,11 @@ function pinnedHostIssue(url: string): string | null {
   }
   const parsed = new URL(url); // `hostIssueOf` has already parsed it
   const env = process.env;
+  // The allowed keys and values need no escape. An escaped one (`sslmod%65=require`) reads as
+  // `sslmode=require` here, while `withVerifiedTls` matches raw text and would not upgrade it.
+  if (/[%+]/.test(parsed.search)) {
+    return 'the target URL escapes a connection parameter; nothing erased';
+  }
   for (const key of parsed.searchParams.keys()) {
     if (!PINNED_URL_PARAMS.includes(key)) {
       return `the target URL carries a connection parameter --apply does not allow (only ${PINNED_URL_PARAMS.join(', ')}); nothing erased`;

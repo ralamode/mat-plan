@@ -60,6 +60,10 @@ const PIN_ENV = [
   'PGPASSWORD',
   'NODE_TLS_REJECT_UNAUTHORIZED',
   'NODE_EXTRA_CA_CERTS',
+  'NODE_OPTIONS',
+  'NODE_USE_SYSTEM_CA',
+  'SSL_CERT_FILE',
+  'SSL_CERT_DIR',
 ] as const;
 beforeEach(() => {
   for (const name of PIN_ENV) vi.stubEnv(name, '');
@@ -210,6 +214,35 @@ describe("the gate recognises production's host on --apply and the production-on
     ['a pooler host', 'postgres://u:p@ep-verify-pooler.invalid/mat_plan?sslmode=require', PIN],
     ['another port', `postgres://u:p@${REHEARSAL_DB_HOST}:6543/mat_plan`, /port other than 5432/],
     ['no password', `postgres://u@${REHEARSAL_DB_HOST}/mat_plan`, /carries no password/],
+    ['a repeated sslmode (pg takes the last)', `${PROD}&sslmode=disable`, /repeats sslmode/],
+    [
+      'a repeated sslmode, verify-full then no-verify',
+      `postgres://u:p@${REHEARSAL_DB_HOST}/mat_plan?sslmode=verify-full&sslmode=no-verify`,
+      /repeats sslmode/,
+    ],
+    ['an escaped key', `${PROD}&sslmod%65=disable`, /escapes a connection parameter/],
+    [
+      'an escaped value',
+      `postgres://u:p@${REHEARSAL_DB_HOST}/mat_plan?sslmode=requir%65`,
+      /escapes a connection parameter/,
+    ],
+    ['a leading space', ` ${PROD}`, /whitespace or a malformed/],
+    [
+      'a space in the password',
+      `postgres://u:p q@${REHEARSAL_DB_HOST}/mat_plan?sslmode=require`,
+      /whitespace or a malformed/,
+    ],
+    [
+      'a malformed escape',
+      `postgres://u:p%zz@${REHEARSAL_DB_HOST}/mat_plan?sslmode=require`,
+      /whitespace or a malformed/,
+    ],
+    ['a trailing %', `${PROD}%`, /whitespace or a malformed/],
+    [
+      'legal escapes in the password',
+      `postgres://u:p%40w%2Fx%25@${REHEARSAL_DB_HOST}/mat_plan?sslmode=require`,
+      null,
+    ],
     [
       'no sslmode on the rehearsal host',
       `postgres://u:p@${REHEARSAL_DB_HOST}/mat_plan`,

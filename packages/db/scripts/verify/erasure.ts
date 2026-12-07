@@ -1985,6 +1985,10 @@ const NO_PG_FALLBACKS = {
   PGPASSWORD: undefined,
   NODE_TLS_REJECT_UNAUTHORIZED: undefined,
   NODE_EXTRA_CA_CERTS: undefined,
+  NODE_OPTIONS: undefined,
+  NODE_USE_SYSTEM_CA: undefined,
+  SSL_CERT_FILE: undefined,
+  SSL_CERT_DIR: undefined,
 } as const;
 const NO_ERASE_ENV = {
   DATABASE_URL: undefined,
