@@ -1,6 +1,9 @@
 import type { Weekday } from '../../day';
 import { TRACKING_TYPE, type TrackingType } from '../../movements';
 import { SEED_PROFILE_2_NAME, SEED_PROFILE_NAME } from '../../seed-ids';
+import type { Unit } from '../../units';
+import type { MoveReason } from '../schedule';
+import type { ValueOrigins } from '../value-origins';
 import type { FixtureItemKey } from './ids';
 
 /**
@@ -60,6 +63,12 @@ export type ProtoProgram = {
   workouts: ProtoWorkout[];
   /** 0 = Sunday … 6 = Saturday. An empty day is a rest day. */
   week: Record<Weekday, Array<{ label: string; wid: string }>>;
+  /**
+   * Not the prototype's: a hidden program (C21) is on no day and no current program. `./build`
+   * refuses a hidden program with a logged row on the day it builds: a no-longer-live workout is
+   * the resolver's proof, not this builder's.
+   */
+  hidden?: true;
 };
 
 /** One logged row (`cat: 'row'` in the prototype). Bodyweight and Life entries are lane S's. */
@@ -76,8 +85,58 @@ export type ProtoEntry = {
   v: ProtoValues;
 };
 
+/**
+ * **Beta 1's facts** (chunk 0 PR 7b; plan P46): none is the prototype's, and only a world with
+ * `g1: true` may hold them (`./build` refuses one that does not). Every period's `to` is the first
+ * day OFF, as `assign[...].to` is.
+ */
+
+/**
+ * A move's active row (K14): the occurrence of `wid` first due on `firstDueDay`, now on `toDay`.
+ * Its assignment is the athlete's assignment to `prog` that covers `firstDueDay`: named by program
+ * and day, never by position, so a world edit that adds an assignment never moves it to another.
+ * `n` makes its client id (`fixtureIds.moveClient`).
+ */
+export type ProtoMove = {
+  n: number;
+  ath: string;
+  prog: string;
+  wid: string;
+  firstDueDay: string;
+  fromDay: string;
+  toDay: string;
+  reason?: MoveReason;
+  /** Cleared by a move home, whose client id is `moveClient(clearedBy)`: it counts for nothing. */
+  clearedBy?: number;
+};
+
+/**
+ * The weekdays one athlete trains one program on, from `from` (spec K7). An athlete-program pair
+ * with no row here trains every weekday, as every FAM-1 writer inserts all seven (F67).
+ */
+export type ProtoWeekdays = {
+  ath: string;
+  prog: string;
+  days: Weekday[];
+  from: string;
+  to?: string;
+};
+
+/** An extra logged on a day (K9). `amount` is in `unit`, or neither is given (a plain ✓). */
+export type ProtoExtra = {
+  n: number;
+  ath: string;
+  day: string;
+  iid: FixtureItemKey;
+  sets?: number;
+  amount?: number;
+  unit?: Unit;
+};
+
 export type ProtoWorld = {
   today: string;
+  /** Set by every Beta 1 (pending) source: the builder fills the G1 keys for this world only. */
+  g1?: true;
   /** `archived` is not the prototype's: one fixture sets it, for a rule no prototype state reaches. */
   athletes: Array<{ id: string; name: string; archived?: boolean }>;
   /**
@@ -91,6 +150,13 @@ export type ProtoWorld = {
   /** Each person's programs, in their own order. `to` is the first day they are off it. */
   assign: Record<string, Array<{ prog: string; from: string; to?: string }>>;
   entries: ProtoEntry[];
+  moves?: ProtoMove[];
+  weekdays?: ProtoWeekdays[];
+  extras?: ProtoExtra[];
+  /** Each logged row's origins (K4, K5), by its entry's `n`. A row with none reads `unknown`. */
+  origins?: Record<number, ValueOrigins>;
+  /** Sets that were un-ticked (K5, L5): what they held. A row is logged or un-ticked, not both. */
+  unticked?: Array<ProtoEntry & { origins?: ValueOrigins }>;
 };
 
 const { check, count, reps, weight_reps, duration, time_sets, distance } = TRACKING_TYPE;
