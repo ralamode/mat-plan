@@ -1224,6 +1224,13 @@ Fable correctness 0 · 3 · 2; Fable security 0 · 1 · 4; Codex 0 · 2 · 4. Fi
 | Codex 5                | `target:` prints the host                                                                  | no change           | Predates this PR and is how step 3 compares hosts; the runbook keeps transcripts out of tracked files                                                                                   |
 | Codex 6                | The restore-branch warning missed that the one-shot refuses on dry run too                 | fixed               | Scoped to `erase-household`'s dry run                                                                                                                                                   |
 
+**Re-check of the fix diff** (`2bc84085..c3c14363`, Fable security, 0 · 1 · 2), fixed in `d5c92f8c`:
+the rows for a repeated parameter, whitespace and a malformed escape had not been written (P1: the
+edit's anchor had been reformatted, so the replace matched nothing), now added with a legal-escapes
+row; an escaped parameter key or value is refused, as `withVerifiedTls` matches raw text (P2);
+`NODE_OPTIONS`, `NODE_USE_SYSTEM_CA`, `SSL_CERT_FILE` and `SSL_CERT_DIR` are refused, as they choose
+the certificate authorities `verify-full` trusts (P2).
+
 **The pin itself.** The first digest was not production's host: the maintainer's dry run printed
 `production pin: no`, and the gate refused as designed. The digest in `4a8c9d9c` is of the endpoint
 that run printed, which the maintainer confirmed as production's direct host; the dry run is re-run
