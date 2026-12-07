@@ -20,6 +20,7 @@ import {
   type ErasureGrain,
   type ErasureReport,
 } from '../../src/erasure/erase';
+import { isAthleteGrain } from '../../src/erasure/graph';
 import { CorrectionRefusal, redactedFailure } from './redact';
 import { note, type CorrectionLine } from './summary';
 
@@ -185,6 +186,15 @@ export function productionPinLine(url: string): string {
   return issue === null
     ? `${PRODUCTION_PIN_PREFIX}yes`
     : `${PRODUCTION_PIN_PREFIX}no, so --apply refuses this target: ${issue.replace(/; nothing erased$/, '')}`;
+}
+
+/**
+ * Whether `--apply` would accept this target's host (CX2): the pin line's `yes`. `erase-athlete`'s
+ * dry run prints its compare and programs blocks only when it is (R3-3: "production only" is the
+ * pin, not "not the preview"; a copy of production on another host prints counts only).
+ */
+export function productionPinned(url: string): boolean {
+  return pinnedHostIssue(url) === null;
 }
 
 /**
@@ -546,7 +556,7 @@ export const ATHLETE_RUNBOOK_CITES = { athlete: ['1', '5'] } as const;
 /** `erase-athlete`'s dry-run pointer: what must be done before `--apply` (R3-7). */
 export const ATHLETE_RUNBOOK_BEFORE =
   `before --apply: docs/runbooks.md → "${ATHLETE_RUNBOOK_HEADING}": the Preconditions, step 1 (the ` +
-  "household's keep-or-remove answer for each program listed below), merges to main frozen, and a " +
+  "household's keep-or-remove answer for each program listed above), merges to main frozen, and a " +
   'restore branch cut with no compute, the Neon console showing no other branch with compute.';
 
 /** `erase-athlete`'s apply pointer (R3-7). */
@@ -559,6 +569,40 @@ export const NOT_FOUND = {
   athlete:
     'NOT FOUND: athlete not in this household (already erased, moved, never here, or a mistyped id); nothing to erase',
 } as const;
+
+/** The start of the line that follows the athlete's NOT FOUND (Codex 3); the runbook's 4b reads it. */
+export const ELSEWHERE_PREFIX = 'elsewhere: ';
+
+/**
+ * Whether a profile with the athlete's id is in ANY household, printed after the athlete's NOT FOUND
+ * (R3-3, Codex 3): "not in this household" alone cannot tell an erasure that committed (`no`) from an
+ * athlete moved to another household before `--apply` (`yes`). Yes or no only: never the household,
+ * its id, or anything about the profile.
+ */
+export function elsewhereLine(elsewhere: boolean): CorrectionLine {
+  return note(
+    elsewhere
+      ? `${ELSEWHERE_PREFIX}yes (a profile with that id is in another household: not erased here; take it to the maintainer)`
+      : `${ELSEWHERE_PREFIX}no (no household holds a profile with that id)`,
+  );
+}
+
+/**
+ * Why `--apply` must not start, before it connects (correctness 2): the id tail or the programs
+ * digest is not given. Both are knowable before `BEGIN`; checked late, the core would take the
+ * athlete's locks and run every `DELETE` before a typo rolled it back. A refusal names the variable.
+ */
+export function missingRestatementIssue(
+  env: Readonly<Record<string, string | undefined>>,
+): string | null {
+  if ((env[EXPECT_ATHLETE_ID_TAIL] ?? '').trim() === '') {
+    return `--apply needs ${EXPECT_ATHLETE_ID_TAIL}, the id ending this sitting's dry run printed; nothing erased`;
+  }
+  if ((env[EXPECT_ATHLETE_BLOCKS] ?? '').trim() === '') {
+    return `--apply needs ${EXPECT_ATHLETE_BLOCKS}, the programs digest this sitting's dry run printed; nothing erased`;
+  }
+  return null;
+}
 
 /**
  * The variable `erasure-account-recheck` reads its accounts from (R2b-6): the ids of the last dry
@@ -697,22 +741,38 @@ export function blocksDigest(blocks: readonly string[]): string {
 export type ResolvedAthlete = { publicId: string; name: string; kind: string };
 
 /**
- * What `erase-athlete` prints about its target (R3-3, PF5). `kind` on its own line in both modes (V4).
- * The dry run adds, against production, the name and the id tail under `COMPARE_HEADING`, and the
- * programs under `BLOCKS_HEADING` with their digest; against the preview, counts only (no name, no
- * tail, no `public_id`). `--apply` prints the kind and the digest, never the name or the tail.
+ * The stored name as the compare block prints it (security 5): every control and format character
+ * (`\p{Cc}`, `\p{Cf}`: an escape sequence, a line break, a bidi override) escaped as `\u{…}`, so a
+ * name a later writer stored unchecked cannot rewrite the operator's terminal or reorder what they
+ * compare by eye. The app's own writers refuse `\p{Cc}` already.
+ */
+export function printableName(name: string): string {
+  return name.replace(/[\p{Cc}\p{Cf}]/gu, (c) => `\\u{${(c.codePointAt(0) ?? 0).toString(16)}}`);
+}
+
+/** The line that says who asked (security 4, R3-5): `owner` or `adult`, in both modes, for the ledger. */
+export const REQUESTER_PREFIX = 'requester: ';
+
+/**
+ * What `erase-athlete` prints about its target (R3-3, PF5). `kind` and `requester` on their own
+ * lines in both modes (V4; security 4). The dry run adds, when `countsOnly` is false (production's
+ * pin passes and the target is not the preview), the name and the id tail under `COMPARE_HEADING`,
+ * and the programs under `BLOCKS_HEADING` with their digest; otherwise counts only (no name, no tail,
+ * no `public_id`). `--apply` prints the kind, the requester and the digest, never the name or the tail.
  */
 export function athleteLines(
   athlete: ResolvedAthlete,
   blocks: readonly string[],
-  { apply, preview }: { apply: boolean; preview: boolean },
+  { apply, countsOnly, requester }: { apply: boolean; countsOnly: boolean; requester: string },
 ): CorrectionLine[] {
   const kind = note(`kind: ${athlete.kind}`);
+  const asked = note(`${REQUESTER_PREFIX}${requester}`);
   const digest = note(`programs digest: ${blocksDigest(blocks)}`);
-  if (apply) return [kind, digest];
-  if (preview) {
+  if (apply) return [kind, asked, digest];
+  if (countsOnly) {
     return [
       kind,
+      asked,
       note(
         `programs only this athlete was on: ${blocks.length}; ids are printed against production only`,
       ),
@@ -721,13 +781,45 @@ export function athleteLines(
   }
   return [
     kind,
+    asked,
     note(COMPARE_HEADING),
-    note(`  name: ${athlete.name}`),
+    note(`  name: ${printableName(athlete.name)}`),
     note(`  id ends: ${athlete.publicId.slice(-ATHLETE_ID_TAIL_LENGTH)}`),
     note(BLOCKS_HEADING),
     ...(blocks.length === 0 ? [note('  none')] : [...blocks].sort().map((id) => note(`  ${id}`))),
     digest,
   ];
+}
+
+/**
+ * The dry run's summary for `erase-athlete` (correctness 4): what step 4 restates, all three. The
+ * total and the digest by value (neither identifies anyone); the tail by name only, typed at a
+ * hidden prompt, since it prints in the compare block alone.
+ */
+export function athleteApplyHint(total: number, blocks: readonly string[]): string {
+  return (
+    `${EXPECT_ERASED_ROWS}=${total}, ${EXPECT_ATHLETE_BLOCKS}=${blocksDigest(blocks)}, ` +
+    `${EXPECT_ATHLETE_ID_TAIL} (the compare block's id ending, at a hidden prompt) and --apply ` +
+    '(runbook step 4)'
+  );
+}
+
+/**
+ * Why the core's report is not the grain the entry asked for, or `null` (R3-3, D1; correctness 1,
+ * security 2): a report of another grain refuses, and so does an athlete report that counts a row
+ * of a table outside `ATHLETE_GRAPH`. Run on both modes' reports, before any line is printed and
+ * before the commit. ⚠️ It compares with the entry's own `grain`, so an entry that ASKS for the
+ * household grain passes it: the survivor proof in `db:verify` is the guard for that (mutation 819).
+ */
+export function grainIssue(asked: ErasureGrain['kind'], report: ErasureReport): string | null {
+  if (report.grain !== asked) {
+    return `aborted: the erasure was asked for ${asked} grain and reported ${report.grain} grain; rolled back, nothing erased`;
+  }
+  if (report.grain !== 'athlete') return null;
+  const outside = report.counts.filter((c) => c.rows > 0 && !isAthleteGrain(c.table));
+  return outside.length === 0
+    ? null
+    : `aborted: the athlete erasure counted rows outside the athlete's tables (${outside.map((c) => c.table).join(', ')}); rolled back, nothing erased`;
 }
 
 /**
@@ -799,7 +891,10 @@ export function erasureRefusal(
     );
   }
   if (err instanceof ErasureTargetNotFound) {
-    return new CorrectionRefusal(`${subject} is not here; nothing erased`);
+    // The core throws it for a missing household row, at athlete grain too (correctness 3).
+    return new CorrectionRefusal(
+      `${grain === 'athlete' ? 'the household' : subject} is not here; nothing erased`,
+    );
   }
   return redactedFailure(name, err);
 }

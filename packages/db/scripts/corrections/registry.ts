@@ -50,16 +50,17 @@ import {
   type ErasureReport,
   HOUSEHOLD_GRAIN,
 } from '../../src/erasure/erase';
-import { isAthleteGrain } from '../../src/erasure/graph';
 import { ownerScope, type OwnerScope } from '../../src/scope';
 import { rowsOf, setLocalTimeouts, type Executor, type Reads } from '../../src/writers/executor';
 import {
   ATHLETE_RUNBOOK_AFTER,
   ATHLETE_RUNBOOK_BEFORE,
+  athleteApplyHint,
   athleteBlocksIssue,
   athleteLines,
   athleteTailIssue,
   catalogLossIssue,
+  elsewhereLine,
   ERASE_REQUESTER_ENV,
   erasureAthleteTargetOf,
   erasureLines,
@@ -71,14 +72,17 @@ import {
   EXPECT_ATHLETE_ID_TAIL,
   EXPECT_ERASED_ROWS,
   ERASE_RECHECK_ACCOUNTS_ENV,
+  grainIssue,
   HOUSEHOLD_RUNBOOK_AFTER,
   HOUSEHOLD_RUNBOOK_BEFORE,
   isPreviewTarget,
   migrationIssue,
+  missingRestatementIssue,
   NOT_FOUND,
   parseExpectedRows,
   personalLines,
   preflightNotes,
+  productionPinned,
   recheckLines,
   recheckLastHousehold,
   recheckRefusal,
@@ -1330,11 +1334,14 @@ export const ERASE_ATHLETE_NAME = 'erase-athlete';
  * - **The seed gate over the target profile's id only** (R3-6): a hidden seed profile refuses here.
  * - **The shared skeleton** at athlete grain, with the household entry's gate (the dry run may read
  *   the preview, `--apply` needs production's pin), migration check, catalog compare and total.
- * - **`--apply` restates the id tail and the programs digest** (CX1, CX3): the tail is checked before
- *   the core runs, the digest against the report before the commit.
- * - **Output:** the kind; on a dry run against production, the name and id tail under
- *   `COMPARE_HEADING` (recorded nowhere) and the programs' `public_id`s under `BLOCKS_HEADING`. No
- *   account block: the athlete grain reads and deletes no membership. Standing: never dated.
+ * - **`--apply` restates the id tail and the programs digest** (CX1, CX3): both must be given before
+ *   it connects; the tail is compared before the core runs, the digest against the report before the
+ *   commit.
+ * - **Output:** the kind and the requester, in both modes; on a dry run whose target passes
+ *   production's pin (never the preview, never a copy), the name and id tail under `COMPARE_HEADING`
+ *   (recorded nowhere) and the programs' `public_id`s under `BLOCKS_HEADING`. An athlete NOT FOUND is
+ *   followed by `elsewhere: yes|no`. No account block: the athlete grain reads and deletes no
+ *   membership. Standing: never dated.
  */
 const eraseAthleteEntry: Correction = {
   name: ERASE_ATHLETE_NAME,
@@ -1355,7 +1362,10 @@ const eraseAthleteEntry: Correction = {
       productionOnly: false,
       // A failed parse refuses as `targetIssue`, before the grain is read.
       grain: { kind: 'athlete', profilePublicId: target.ok ? target.athletePublicId : '' },
-      targetIssue: target.ok ? requesterIssue(requester) : target.refusal,
+      // Before connecting: the requester's value, and under --apply the two restatements' presence.
+      targetIssue: target.ok
+        ? (requesterIssue(requester) ?? (apply ? missingRestatementIssue(process.env) : null))
+        : target.refusal,
       async resolve(txDb) {
         if (!target.ok) return { ok: false, missing: 'household' };
         const scope = await householdScopeByPublicId(txDb, target.householdPublicId);
@@ -1369,7 +1379,16 @@ const eraseAthleteEntry: Correction = {
           .from(schema.profiles)
           .where(athleteInHousehold(target.athletePublicId, scope))
           .limit(1);
-        if (!row) return { ok: false, missing: 'athlete' };
+        if (!row) {
+          // Codex 3: whether the id is in ANY household, so a dry run after an apply can tell an
+          // erasure that committed from an athlete that moved. Yes or no; the household is not read.
+          const [anywhere] = await txDb
+            .select({ id: schema.profiles.id })
+            .from(schema.profiles)
+            .where(eq(schema.profiles.publicId, target.athletePublicId))
+            .limit(1);
+          return { ok: false, missing: 'athlete', elsewhere: anywhere !== undefined };
+        }
         athlete = row;
         return { ok: true, scope };
       },
@@ -1389,8 +1408,12 @@ const eraseAthleteEntry: Correction = {
       accounts: async (_txDb, _scope, report, at) =>
         athleteLines(resolved(), report.grain === 'athlete' ? report.blocks : [], {
           apply: at.apply,
-          preview: isPreviewTarget(at.url),
+          // R3-3, Codex 1: the name, tail and programs print only where the pin passes.
+          countsOnly: isPreviewTarget(at.url) || !productionPinned(at.url),
+          requester: requester ?? '',
         }),
+      applyHint: (report) =>
+        athleteApplyHint(report.total, report.grain === 'athlete' ? report.blocks : []),
       pointer: { dry: note(ATHLETE_RUNBOOK_BEFORE), apply: note(ATHLETE_RUNBOOK_AFTER) },
     });
   },
@@ -1493,9 +1516,14 @@ const erasureAccountRecheck: Correction = {
   },
 };
 
-/** What an entry's `resolve` found: the household's scope, or which of its ids missed (R3-3). */
+/**
+ * What an entry's `resolve` found: the household's scope, or which of its ids missed (R3-3), and for
+ * a missed athlete whether its id is in any household (Codex 3).
+ */
 type ErasureTarget =
-  { ok: true; scope: HouseholdScope } | { ok: false; missing: 'household' | 'athlete' };
+  | { ok: true; scope: HouseholdScope }
+  | { ok: false; missing: 'household' }
+  | { ok: false; missing: 'athlete'; elsewhere: boolean };
 
 /** A household entry's target: the household only ever misses. */
 function householdTarget(scope: HouseholdScope | null): ErasureTarget {
@@ -1520,6 +1548,11 @@ type HouseholdErasure = {
   refusal?: (db: Database, scope: HouseholdScope, at: { apply: boolean }) => Promise<string | null>;
   /** The entry's refusal of the core's report, before the commit (3-ii: the programs digest). */
   reportIssue?: (report: ErasureReport, at: { apply: boolean }) => string | null;
+  /**
+   * The dry run's summary after "To apply, re-run with": what `--apply` must restate (correctness 4).
+   * Absent: `EXPECT_ERASED_ROWS=<total> and --apply`.
+   */
+  applyHint?: (report: ErasureReport) => string;
   /** The dry run's note for whichever id missed (R3-3: two texts, no id). */
   notFound: { household: string; athlete?: string };
   /** The account lines (R0: a count; 2b: the `PERSONAL` block). */
@@ -1585,7 +1618,8 @@ async function runHouseholdErasure(
         const pin = note(productionPinLine(url));
         if (!target.ok) {
           const text = entry.notFound[target.missing] ?? entry.notFound.household;
-          return [note(text), pin, others, ...migrationNotes];
+          const elsewhere = target.missing === 'athlete' ? [elsewhereLine(target.elsewhere)] : [];
+          return [note(text), ...elsewhere, pin, others, ...migrationNotes];
         }
         const { scope } = target;
         const refused = await entry.refusal?.(txDb, scope, { apply: false });
@@ -1602,7 +1636,7 @@ async function runHouseholdErasure(
             `migration check: ${migration}; ${redactedFailure(entry.name, err).message}`,
           );
         });
-        const wrongGrain = grainIssue(report);
+        const wrongGrain = grainIssue(entry.grain.kind, report);
         if (wrongGrain) throw new CorrectionRefusal(wrongGrain);
         return [
           ...erasureLines(report, 'would erase'),
@@ -1610,7 +1644,7 @@ async function runHouseholdErasure(
           ...(await entry.accounts(txDb, scope, report, { apply: false, url })),
           summaryLine(
             `${tablesWithRows(report)} table(s), ${report.total} row(s) would be erased. To apply, ` +
-              `re-run with ${EXPECT_ERASED_ROWS}=${report.total} and --apply.`,
+              `re-run with ${entry.applyHint?.(report) ?? `${EXPECT_ERASED_ROWS}=${report.total} and --apply`}.`,
           ),
           ...(entry.pointer ? [entry.pointer.dry] : []),
           pin,
@@ -1659,7 +1693,7 @@ async function runHouseholdErasure(
         apply: true,
         grain: entry.grain,
       });
-      const wrongGrain = grainIssue(report);
+      const wrongGrain = grainIssue(entry.grain.kind, report);
       if (wrongGrain) throw new CorrectionRefusal(wrongGrain);
       const reportRefused = entry.reportIssue?.(report, { apply: true });
       if (reportRefused) throw new CorrectionRefusal(reportRefused);
@@ -1696,18 +1730,6 @@ async function runHouseholdErasure(
       grain: entry.grain.kind,
     });
   }
-}
-
-/**
- * An athlete-grain report that counts a row of a table that is not athlete grain refuses (R3-3, D1):
- * the core's `rowsFor` keeps the walk inside `ATHLETE_GRAPH`, and this holds the entry to it.
- */
-function grainIssue(report: ErasureReport): string | null {
-  if (report.grain !== 'athlete') return null;
-  const outside = report.counts.filter((c) => c.rows > 0 && !isAthleteGrain(c.table));
-  return outside.length === 0
-    ? null
-    : `aborted: the athlete erasure counted rows outside the athlete's tables (${outside.map((c) => c.table).join(', ')}); rolled back, nothing erased`;
 }
 
 /** `drizzle.__drizzle_migrations`, read on the erasure's own connection (R2b-2). */
