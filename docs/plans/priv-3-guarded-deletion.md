@@ -1097,6 +1097,64 @@ Each finding was verified against the tree. `P0 · P1 · P2`, ids PF, DS:
 | DS2 | accepted | The dry run takes no lock; at apply the list is read after P's locks, before the walk (R3-1); 3b locks the blocks, block before profile (R3-11) |
 | DS3 | accepted | 819 turns red on the entry's survivor proof only (R3-9)                                                                                         |
 
+## Refresh · CX2 (2026-12-07): the gate recognises production's host
+
+_Pending erasure-13 (the maintainer's choice and the digest). Written for its recommended option._
+
+**The defect.** The database gate (R2b-1, `erasureTargetIssue`, `erasure-gates.ts:68`) refuses only
+what it can recognise as not production. A writable copy of production on another host (a Neon
+branch given compute, a dump restored into another project) keeps the name `mat_plan`, the rows, the
+migration journal and the count, so it passes every check, and the run prints `✓ erased` while
+production still holds the person (Codex CX2 on #924, rejected there for scope; sheet row _The
+erasure scripts' database gate passes a writable production clone that keeps the database name_).
+The harm is a false erasure record: the ledger and the family are told the data is gone. Today the
+only defence is the operator comparing the printed `target:` with the Neon console (runbook step 3).
+
+**The fix, one PR (`fix/priv-3-cx2-erasure-db-gate`), before 3-ii.** R2b-1's "there is no positive
+test for production" is withdrawn for the host:
+
+- **CX2-1. A pinned digest.** `PRODUCTION_DB_HOST_SHA256` in `erasure-gates.ts`: the SHA-256 (hex)
+  of production's direct host, lower-cased, as the maintainer computes it (erasure-13). The digest,
+  not the host, so a public repo does not publish production's endpoint. Not secret, not in
+  `packages/shared`: only the erasure scripts use it.
+- **CX2-2. Where it applies.** When `apply || productionOnly`: every `--apply`, R0's one-shot, and
+  `erasure-account-recheck` (production-only; its `no` decides whether sign-in accounts are deleted).
+  A dry run of `erase-household` (and later the athlete entry) is unchanged, so the preview dry run
+  (#885) still works. Checked after the preview checks (their messages keep precedence) and before
+  `observed`, so it refuses before connecting. Fixed text, never the host: _"the target host is not
+  production's pinned host; nothing erased. If production moved endpoints, the pin is updated by a
+  PR first (runbook)"_.
+- **CX2-3. What is hashed.** The URL's `hostname`, percent-decoded and lower-cased; nothing else is
+  normalised, so a trailing dot, a `-pooler` host or a port difference refuses (fail closed). The
+  direct string only, as today (`target-url.ts`).
+- **CX2-4. Routing by something other than the host.** Neon can also pick an endpoint from an
+  `options=endpoint=…` parameter or an `endpoint=…;` password prefix, for clients without SNI.
+  _Unverified_ which wins when the host's SNI names another endpoint (probe: a throwaway branch URL
+  with production's host and the branch's `options`, read `SELECT current_setting('neon.endpoint_id',
+true)` or the error). Fail closed instead of relying on it: the gate refuses a URL with an
+  `options` parameter (decoded key, as `hasHostOverride` does) or a password starting `endpoint=`. The
+  production direct string carries neither (`sslmode`, `channel_binding` only).
+- **CX2-5. Tests.** The gate takes the pin through an inner function (`erasureTargetIssueFor(pin)`),
+  so `erasure-gates.test.ts` runs against its fixture host's digest; the exported
+  `erasureTargetIssue` binds the real const, and an import-shape assertion pins that `registry.ts`
+  calls only the bound one. New rows: a copy on another host refuses on `--apply` and on the re-check
+  and passes a dry run; a trailing dot, an upper-case host (passes: lower-cased), `-pooler`, an
+  `options` parameter and an `endpoint=` password all refuse; the pin is 64 lower-case hex.
+- **CX2-6. Mutations** (2 from the board's range): the pin check removed; the check gated on `apply`
+  only (the re-check then passes a copy). Each goes red on its unit row.
+- **CX2-7. Docs.** `runbooks.md`: step 3's host check stays (it is how an operator spots a wrong
+  string early) and gains one line on the pin and how to update it; the "branch with compute passes
+  every gate" warnings (`:1241`, `:1773`) say it now fails the apply gate and is still not a target.
+  `docs/features/erasure.md`'s gate row; R2b-1's last bullet points here; a changelog fragment.
+  `notice.md` and `data-inventory.md` change nothing (no new data held), so the two owed notice
+  review-trail rows wait for the next PR that edits `notice.md`.
+
+**Residual.** A copy restored behind production's own endpoint is production. DNS on the operator's
+machine can still point the host elsewhere; out of scope, as the gate never claimed that.
+
+**Alternatives** (erasure-13): the operator types the host back (mechanises the same human check);
+the host in plain text (publishes the endpoint); record the gap as accepted (the sheet row says fix it).
+
 ## Goal
 
 Today a household deletion is a hand-typed procedure in [runbooks.md](../runbooks.md) → "Delete a
