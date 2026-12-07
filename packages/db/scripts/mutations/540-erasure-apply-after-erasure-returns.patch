@@ -1,15 +1,19 @@
 diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
-index 3934ed4a..3f9efed0 100644
+index ec6dee5e..e1c812f1 100644
 --- a/packages/db/scripts/corrections/registry.ts
 +++ b/packages/db/scripts/corrections/registry.ts
-@@ -1397,9 +1397,7 @@ async function runHouseholdErasure(
+@@ -1644,12 +1644,12 @@ async function runHouseholdErasure(
        if (migration) throw new CorrectionRefusal(`${migration}; nothing erased`);
-       const scope = await entry.resolve(txDb);
-       if (!scope) {
+       const target = await entry.resolve(txDb);
+       if (!target.ok) {
 -        throw new CorrectionRefusal(
--          `${entry.subject} is not here: already erased, or never here; nothing erased`,
++        return [note(
+           target.missing === 'athlete'
+             ? 'athlete not in this household: already erased, moved, or never here; nothing erased'
+             : `${entry.grain.kind === 'athlete' ? 'the household' : entry.subject} is not here: ` +
+                 'already erased, or never here; nothing erased',
 -        );
-+        return [note(`${entry.subject} is not here: already erased, or never here; nothing erased`)];
++        )];
        }
-       const refused = await entry.refusal?.(txDb, scope);
-       if (refused) throw new CorrectionRefusal(refused);
+       const { scope } = target;
+       const refused = await entry.refusal?.(txDb, scope, { apply: true });

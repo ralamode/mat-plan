@@ -1,13 +1,13 @@
 diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
-index 32459a28..bfbc773c 100644
+index ec6dee5e..fdf853bd 100644
 --- a/packages/db/scripts/corrections/registry.ts
 +++ b/packages/db/scripts/corrections/registry.ts
-@@ -1516,7 +1516,7 @@ async function runHouseholdErasure(
-       const refused = await entry.refusal?.(txDb, scope);
+@@ -1655,7 +1655,7 @@ async function runHouseholdErasure(
+       const refused = await entry.refusal?.(txDb, scope, { apply: true });
        if (refused) throw new CorrectionRefusal(refused);
        const catalogBefore = await globalCatalogIds(txDb);
 -      const report = await eraseHousehold(tx as unknown as Executor, asOwnerScope(scope), {
 +      const report = await eraseHousehold(db as unknown as Executor, asOwnerScope(scope), {
          apply: true,
-         grain: HOUSEHOLD_GRAIN,
+         grain: entry.grain,
        });

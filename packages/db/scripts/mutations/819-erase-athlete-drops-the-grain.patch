@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index ec6dee5e..a4e2affc 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1354,7 +1354,7 @@ const eraseAthleteEntry: Correction = {
+       subject: 'the athlete',
+       productionOnly: false,
+       // A failed parse refuses as `targetIssue`, before the grain is read.
+-      grain: { kind: 'athlete', profilePublicId: target.ok ? target.athletePublicId : '' },
++      grain: HOUSEHOLD_GRAIN,
+       targetIssue: target.ok ? requesterIssue(requester) : target.refusal,
+       async resolve(txDb) {
+         if (!target.ok) return { ok: false, missing: 'household' };

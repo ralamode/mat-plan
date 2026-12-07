@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index ec6dee5e..53a28022 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1367,7 +1367,7 @@ const eraseAthleteEntry: Correction = {
+             kind: schema.profiles.kind,
+           })
+           .from(schema.profiles)
+-          .where(athleteInHousehold(target.athletePublicId, scope))
++          .where(isLiveProfile(target.athletePublicId, scope))
+           .limit(1);
+         if (!row) return { ok: false, missing: 'athlete' };
+         athlete = row;
