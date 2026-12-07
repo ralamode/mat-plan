@@ -1,4 +1,4 @@
-# Tech debt: `db:verify` checks every global movement at its catalog checkpoint, not only the ones the resolver returned
+# Tech debt: `db:verify` checks every global movement in the table, not only the ones the resolver returned
 
 **Backlog:** [tech-debt.md](../tech-debt.md) → "The TEN-2c membership assertion is scoped to
 resolver-touched rows; the table-wide form may now hold" (Tech-Debt (Beta 1), rank 5). Lane upkeep;
@@ -24,10 +24,10 @@ table-wide assertion beside the scoped one and gives it a mutation that shows it
 ⚠️ **Table-wide, at one point in the run.** The check reads the table as (4) reads it
 (`verify.ts:5257`, of 9,148 lines). It covers every row written before that point, by any writer. It
 does **not** cover the ~3,770 inline lines after it, two of which plant forbidden global rows and
-clean them up under their own assertions (`Curated Order Probe`, 5472–5481; `ten2b_baseline_probe`,
-5709–5718), nor the seven module calls at the end (9140–9146). Three module checks run before (4)
+clean them up (`ten-2b_order_probe`, 5472–5481, asserts its delete at 5506; `ten2b_baseline_probe`,
+5709–5718, deletes at 5732 unasserted), nor the seven module calls at the end (9140–9146). Three module checks run before (4)
 (`verifyCatalogMigrationFacts`, `verifyCatalogSeedOnAFreshDatabase`, `verifySeedOnAFreshDatabase`,
-254–260), so they are covered. The assertion's message says where it reads.
+254–260), so anything they leave is covered. The assertion's message says where it reads.
 
 ## The probe (2026-12-06, PGlite, local; nothing committed)
 
@@ -54,7 +54,8 @@ that row, and the scoped (4/4) stays green under it, because the resolver never 
   assertion's message, not on another one.
 - **Every existing patch still reddens its own `.expect`.** The new assertion could take the first
   failure from a seed or catalog patch that leaves a stray global row before (4) but fails later today
-  (`seedCatalog` runs both at 257 and at 9145). The evidence is CI's full sharded `mutations` run plus
+  (`seedCatalog` writes rows that stay in the table through `seed(asPg, { fixtures: true })` at
+  267/593/610, before (4), and again at 9145). The evidence is CI's full sharded `mutations` run plus
   `mutations-total`, not `--only`.
 - The comments that say the table-wide form is "not asserted here (unprobed)" are updated, and the
   tech-debt entry is closed.
@@ -128,9 +129,10 @@ not a proof, so it goes with the delete.
 
 - **D1. One table-wide assertion at (4/4), not an end-of-run one as well.** The probe found zero
   strays at the end of the run too, so an end-of-run assertion would hold, and would cover the inline
-  code after (4) and the seven module calls. It is deferred because it needs its own mutation: a stray
-  left **after** (4), since the cheap break (V1-1b's cleanup) is caught by (4/4) first, and no such
-  break exists cheaply. If it is added later, the curated test moves into one helper next to
+  code after (4) and the seven module calls. It is deferred to keep this PR to the one assertion the
+  tech-debt entry names. It would need its own mutation, a stray left **after** (4), since V1-1b's
+  cleanup is caught by (4/4) first. The candidate is removing `verify.ts:5732` (the baseline probe's
+  unasserted delete); whether an end-of-run assertion would be its first failure is unprobed. If it is added later, the curated test moves into one helper next to
   `isFixtureLibraryRow` (an `isCuratedMovement(m)`), so D3 still holds.
 - **D2. The scoped (4/4) stays, ahead of the table-wide one.** Placed after it, the table-wide check
   implies the scoped `deepEqual` (same predicate, a subset of the rows, no writes in between), so the
@@ -186,10 +188,11 @@ confirmed against the code: `appAuthored`'s global part is exactly the scoped pr
 between (4)'s read and (4/4); the patch applies and `back_squat` passes (2/4), (3/4) and the scoped
 (4/4); no existing patch touches the edited lines; D4's reasoning.
 
-| #    | Finding                                                                                                                                                          | Verdict                                                                                                                                              |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P1-1 | The message, Goal, Risks and D1 claimed a whole-run guarantee; the check reads the table at 5257, and ~3,770 inline lines plus seven module calls come after it. | **Accepted.** The message, Goal (a ⚠️ paragraph), Acceptance and Risks now say where it reads; D1 gives the real reason (it needs its own mutation). |
-| P2-1 | "Six" `verify/*` modules: there are seven calls at the end, and three module checks run before (4).                                                              | **Accepted.** The probe table and the Goal say seven, and which run before (4).                                                                      |
-| P2-2 | D2's reason was wrong: the anti-vacuity check is its own `assert.ok`, and the scoped `deepEqual` is implied by the table-wide one.                               | **Accepted.** D2 keeps it for the real reason: as the first failure it names the resolver as the writer.                                             |
-| P2-3 | Acceptance should cover every existing patch: the new assertion could take a seed or catalog patch's first failure.                                              | **Accepted.** An Acceptance line, the Test plan and a Risk; the evidence is the full CI run plus `mutations-total`.                                  |
-| P2-4 | The patch is a five-line removal, against README "Adding one" step 1.                                                                                            | **Accepted.** The Mutation section says why no one-line break works, and the README row will say so.                                                 |
+| #    | Finding                                                                                                                                                                                                                                                                                                                                | Verdict                                                                                                                                              |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1-1 | The message, Goal, Risks and D1 claimed a whole-run guarantee; the check reads the table at 5257, and ~3,770 inline lines plus seven module calls come after it.                                                                                                                                                                       | **Accepted.** The message, Goal (a ⚠️ paragraph), Acceptance and Risks now say where it reads; D1 gives the real reason (it needs its own mutation). |
+| P2-1 | "Six" `verify/*` modules: there are seven calls at the end, and three module checks run before (4).                                                                                                                                                                                                                                    | **Accepted.** The probe table and the Goal say seven, and which run before (4).                                                                      |
+| P2-2 | D2's reason was wrong: the anti-vacuity check is its own `assert.ok`, and the scoped `deepEqual` is implied by the table-wide one.                                                                                                                                                                                                     | **Accepted.** D2 keeps it for the real reason: as the first failure it names the resolver as the writer.                                             |
+| P2-3 | Acceptance should cover every existing patch: the new assertion could take a seed or catalog patch's first failure.                                                                                                                                                                                                                    | **Accepted.** An Acceptance line, the Test plan and a Risk; the evidence is the full CI run plus `mutations-total`.                                  |
+| R2   | Re-check of the fix diff (Opus, round 2): P0 0 · P1 0 · P2 4. D1 claimed no cheap break after (4) exists (`verify.ts:5732` is one); the Goal said both probes assert their cleanup (only one does); the Acceptance cited `seedCatalog` at 257 (rolled back) instead of `seed(…fixtures)` at 267/593/610; the title used a coined term. | **Accepted.** All four reworded; no new P1, so the chain stops.                                                                                      |
+| P2-4 | The patch is a five-line removal, against README "Adding one" step 1.                                                                                                                                                                                                                                                                  | **Accepted.** The Mutation section says why no one-line break works, and the README row will say so.                                                 |
