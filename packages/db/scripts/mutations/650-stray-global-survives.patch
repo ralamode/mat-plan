@@ -1,0 +1,16 @@
+diff --git a/packages/db/scripts/verify.ts b/packages/db/scripts/verify.ts
+index 2e56be77..71263af6 100644
+--- a/packages/db/scripts/verify.ts
++++ b/packages/db/scripts/verify.ts
+@@ -1203,11 +1203,6 @@ const deletedEntries = await db
+   .where(eq(schema.entries.publicId, '019826b4-0000-7000-8000-0000000000c3'))
+   .returning({ id: schema.entries.id });
+ assert.equal(deletedEntries.length, 1, 'V1-1b backfill: its strength entry is removed');
+-const deletedMovements = await db
+-  .delete(schema.movements)
+-  .where(eq(schema.movements.id, stEntry.movementId!))
+-  .returning({ id: schema.movements.id });
+-assert.equal(deletedMovements.length, 1, 'V1-1b backfill: the row it minted is removed');
+ 
+ // at-most-one CHECK ALLOWS an insert with NEITHER set (boolean/timing activities — decision 1).
+ await db.insert(schema.entries).values({

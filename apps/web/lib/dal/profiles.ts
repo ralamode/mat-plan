@@ -251,13 +251,15 @@ export const getProfileByPublicId = cache(
 );
 
 /**
- * Persist a kid's routine config (V1-18 PR 2, coach editor). A single-column `UPDATE profiles SET
- * routine_config = …` keyed on the profile's own `public_id` — DAL-local (NOT a `packages/db` writer):
- * unlike the strength set-edit, a routine write carries no cross-table ownership join, so there is no
- * IDOR-load-bearing SQL to single-source + prove via `db:verify`. It mirrors the simple single-table
- * writers (`logBodyweight`/`logCheckinEntries`), which also live in the DAL. `.returning` distinguishes a
- * live match from none: a soft-deleted, unknown **or foreign-household** id yields `null`, which the
- * action maps to a typed error.
+ * Persist an athlete's routine config (V1-18 PR 2, the routine editor). A single-column `UPDATE profiles
+ * SET routine_config = …` keyed on the profile's own `public_id`. It stays DAL-local (NOT a
+ * `packages/db` writer) as a bound, not a principle: until ACT-1 retires the editor
+ * (docs/features/write-path.md → the `lib/dal/profiles.ts` row). So `db:verify` never runs it, and its
+ * foreign-id refusal is proven by the exact-WHERE case in `profiles.test.ts`. `.returning` distinguishes
+ * a live match from none: a soft-deleted, unknown **or foreign-household** id yields `null`, which the
+ * action maps to a typed error. Unconditional: a second open editor's save overwrites the first, and
+ * `updated_at` is not bumped (accepted until ACT-1, docs/tech-debt.md → "The routine editor: a second
+ * open editor overwrites a save").
  *
  * Since TEN-1 1b the WHERE is `isLiveProfile(publicId, scope)` — the same predicate, so this write
  * cannot scope by a weaker rule than the read that preceded it. The config is validated STRICTLY by
