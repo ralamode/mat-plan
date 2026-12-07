@@ -18,6 +18,7 @@ const KIND = {
   workoutClient: 7,
   entry: 8,
   catalogMovement: 9,
+  moveClient: 10,
 } as const;
 
 function fixtureId(kind: number, n: number): string {
@@ -81,4 +82,6 @@ export const fixtureIds = {
   entry: (n: number) => fixtureId(KIND.entry, n),
   /** A movement of `CATALOG_FIXTURE` (CAT-3), by its place in that list, from 1. */
   catalogMovement: (n: number) => fixtureId(KIND.catalogMovement, n),
+  /** A move's client id (its `change_id`), by the world's `moves[].n` (Beta 1, PR 7b). */
+  moveClient: (n: number) => fixtureId(KIND.moveClient, n),
 };

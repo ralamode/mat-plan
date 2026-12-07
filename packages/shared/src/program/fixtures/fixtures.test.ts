@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import type { z } from 'zod';
 
 import { uuidSchema } from '../../id';
 import { CATALOG_FIXTURE_OPTIONS } from '../../catalog/fixture';
 import { TRACKING_TYPES } from '../../movements';
+import { addDays } from '../../day';
+import { MAX_HOUSEHOLD_ATHLETES } from '../../profiles';
+import { PROGRAM_NAME_MAX, WORKOUT_NAME_MAX } from '../../programming';
 import { QUANTITY_SLOT } from '../../quantity-slots';
 import { dayPlanSchema, programsByStay, showsOnlyLogged, type DayPlan } from '../day-shapes';
 import { existingItem, hasSetRows, loggedRowUnit } from '../pieces';
 import { prescribedText } from '../prescribed-text';
+import { MAX_MOVED_ONTO_DAY, MISSED_MOVE_WINDOW_DAYS, MOVE_AHEAD_DAYS } from '../schedule';
+import { VALUE_ORIGINS } from '../value-origins';
 import {
   MAX_DAY_SLOTS,
   MAX_PROGRAM_WORKOUTS,
@@ -15,6 +21,7 @@ import {
   weekDraftSchema,
   workoutDraftSchema,
 } from '../program-shapes';
+import { isPathCovered, valuePaths } from '../../test-support/deep-keys';
 import { dayPlan, edit, programList, programOf, workoutDraft, workoutOf } from './build';
 import {
   adultProgramWithCopy,
@@ -49,6 +56,7 @@ import {
   PROGRAM_VIEW_FIXTURES,
   programsList,
   programsListArchivedAthlete,
+  starterStandIn,
   programView,
   sundayRestStretchOnly,
   todayStretchingFirst,
@@ -61,6 +69,14 @@ import {
   yesterdayEditedAfterLogging,
   yesterdayHalfDone,
 } from './index';
+import {
+  G1_READ_PATHS,
+  PENDING_DAY_PLAN_FIXTURE_SOURCES,
+  PENDING_DAY_PLAN_FIXTURES,
+  PENDING_PROGRAM_VIEW_FIXTURE_SOURCES,
+  PENDING_PROGRAM_VIEW_FIXTURES,
+  READ_FIXTURE_MAPS,
+} from './pending';
 
 /**
  * The contract's named fixtures (FAM-1 plan §4, §8).
@@ -91,18 +107,37 @@ const kg = (value: number) => ({ slot: QUANTITY_SLOT.primary, unit: 'kg', value 
 const min = (value: number) => ({ slot: QUANTITY_SLOT.primary, unit: 'min', value });
 const sec = (value: number) => ({ slot: QUANTITY_SLOT.primary, unit: 'sec', value });
 
+/** Each read map's schema: every map `READ_FIXTURE_MAPS` lists, main and pending (P47). */
+const SCHEMA_OF = {
+  DAY_PLAN_FIXTURES: dayPlanSchema,
+  WORKOUT_DRAFT_FIXTURES: workoutDraftSchema,
+  PROGRAM_LIST_FIXTURES: programListSchema,
+  PROGRAM_VIEW_FIXTURES: programViewSchema,
+  PENDING_DAY_PLAN_FIXTURES: dayPlanSchema,
+  PENDING_PROGRAM_VIEW_FIXTURES: programViewSchema,
+} satisfies Record<keyof typeof READ_FIXTURE_MAPS, z.ZodType>;
+const EVERY_FIXTURE = Object.entries(READ_FIXTURE_MAPS).flatMap(([map, fixtures]) =>
+  Object.entries(fixtures).map(
+    ([name, fixture]) => [map as keyof typeof READ_FIXTURE_MAPS, name, fixture as unknown] as const,
+  ),
+);
+
 describe('every fixture round-trips through its own schema', () => {
-  it.each(Object.entries(DAY_PLAN_FIXTURES))('DayPlan %s', (_name, fixture) => {
-    expect(dayPlanSchema.parse(fixture)).toEqual(fixture);
+  it.each(EVERY_FIXTURE)('%s %s', (map, _name, fixture) => {
+    expect(SCHEMA_OF[map].parse(fixture)).toEqual(fixture);
   });
-  it.each(Object.entries(WORKOUT_DRAFT_FIXTURES))('WorkoutDraft %s', (_name, fixture) => {
-    expect(workoutDraftSchema.parse(fixture)).toEqual(fixture);
-  });
-  it.each(Object.entries(PROGRAM_LIST_FIXTURES))('ProgramList %s', (_name, fixture) => {
-    expect(programListSchema.parse(fixture)).toEqual(fixture);
-  });
-  it.each(Object.entries(PROGRAM_VIEW_FIXTURES))('ProgramView %s', (_name, fixture) => {
-    expect(programViewSchema.parse(fixture)).toEqual(fixture);
+
+  it('reads every map, and the main and pending names are disjoint (P47)', () => {
+    expect(Object.keys(READ_FIXTURE_MAPS)).toEqual(Object.keys(SCHEMA_OF));
+    const names = EVERY_FIXTURE.map(([, name]) => name);
+    expect(new Set(names).size).toBe(names.length);
+    // A pending fixture moves to its main map in one key's move, under the same name.
+    expect(Object.keys(PENDING_DAY_PLAN_FIXTURES)).toEqual(
+      Object.keys(PENDING_DAY_PLAN_FIXTURE_SOURCES),
+    );
+    expect(Object.keys(PENDING_PROGRAM_VIEW_FIXTURES)).toEqual(
+      Object.keys(PENDING_PROGRAM_VIEW_FIXTURE_SOURCES),
+    );
   });
 
   it('carries the plan’s fixture names, and no others', () => {
@@ -151,6 +186,8 @@ describe('every fixture round-trips through its own schema', () => {
       'family-program-archived-athlete',
       // C35, not a prototype state: a weekday at its cap.
       'family-program-full-weekday',
+      // Beta 1 (P51): the starter screen's stand-in, not the Daily Five.
+      'starter-stand-in',
     ]);
   });
 
@@ -159,6 +196,10 @@ describe('every fixture round-trips through its own schema', () => {
     expect(Object.isFrozen(todayTwoPrograms.workouts[0]?.items[0]?.rows)).toBe(true);
     expect(Object.isFrozen(familyProgram.week[1])).toBe(true);
     expect(Object.isFrozen(heavyADraft.items[0]?.quantities)).toBe(true);
+    expect(Object.isFrozen(PENDING_DAY_PLAN_FIXTURES['worst-case-day'].occurrences)).toBe(true);
+    expect(Object.isFrozen(PENDING_PROGRAM_VIEW_FIXTURE_SOURCES['worst-case-program'].world)).toBe(
+      true,
+    );
   });
 
   it('names only the prototype’s made-up people', () => {
@@ -205,10 +246,7 @@ describe('every id in every fixture is a well-formed public id', () => {
     return typeof value === 'string' && ID_KEY.test(key) ? [value] : [];
   }
   const fixtures = {
-    ...DAY_PLAN_FIXTURES,
-    ...WORKOUT_DRAFT_FIXTURES,
-    ...PROGRAM_LIST_FIXTURES,
-    ...PROGRAM_VIEW_FIXTURES,
+    ...Object.assign({}, ...Object.values(READ_FIXTURE_MAPS)),
     'the item catalog': FIXTURE_ITEMS,
   };
 
@@ -235,6 +273,7 @@ describe('every id in every fixture is a well-formed public id', () => {
       fixtureIds.prescription('w1', 'grip'),
       fixtureIds.prescriptionClient('w1', 'grip'),
       fixtureIds.entry(1),
+      fixtureIds.moveClient(1),
     ];
     expect(new Set(made).size).toBe(made.length);
     expect(made.filter((id) => !uuidSchema.safeParse(id).success)).toEqual([]);
@@ -1912,5 +1951,364 @@ describe('the fixture world and the test library (CAT-3 A2-ii)', () => {
     for (const { item, hit } of inBoth) {
       expect(hit.trackingType, item.name).toBe(item.trackingType);
     }
+  });
+});
+
+// ── Beta 1: the pending maps (chunk 0 PR 7b) ──────────────────────────────────────────────────────
+
+describe('the pending fixtures are built from their sources (P46, P47)', () => {
+  it.each(Object.entries(PENDING_DAY_PLAN_FIXTURE_SOURCES))('DayPlan %s', (name, source) => {
+    const { world, athlete, day } = source;
+    expect(world.g1).toBe(true);
+    expect(dayPlan(world, athlete, day)).toEqual(
+      PENDING_DAY_PLAN_FIXTURES[name as keyof typeof PENDING_DAY_PLAN_FIXTURES],
+    );
+  });
+  it.each(Object.entries(PENDING_PROGRAM_VIEW_FIXTURE_SOURCES))(
+    'ProgramView %s',
+    (name, source) => {
+      expect(source.world.g1).toBe(true);
+      expect(programView(source.world, source.program)).toEqual(
+        PENDING_PROGRAM_VIEW_FIXTURES[name as keyof typeof PENDING_PROGRAM_VIEW_FIXTURES],
+      );
+    },
+  );
+
+  it('fills no G1 key on any main fixture, and every G1 key on a G1 day (control)', () => {
+    // Every listed G1 path, at any depth (the digests in fixtures.snapshot.test.ts are the byte check).
+    for (const fixture of [
+      ...Object.values(DAY_PLAN_FIXTURES),
+      ...Object.values(PROGRAM_VIEW_FIXTURES),
+    ]) {
+      expect([...valuePaths(fixture)].filter((p) => isPathCovered(p, G1_READ_PATHS))).toEqual([]);
+    }
+    expect(PENDING_DAY_PLAN_FIXTURES['extras-today']).toMatchObject({
+      extras: expect.any(Array),
+      movedAway: [],
+      occurrences: expect.any(Array),
+    });
+  });
+
+  it('refuses a Beta 1 fact in a world that has not opted in', () => {
+    const world = edit(DAY_PLAN_FIXTURE_SOURCES['today-two-programs'].world, (draft) => {
+      draft.extras = [];
+    });
+    expect(() => dayPlan(world, 'a1', FIXTURE_TODAY)).toThrow(/extras without g1/);
+  });
+});
+
+describe('a hidden program (owed by 7b)', () => {
+  const seeded = DAY_PLAN_FIXTURE_SOURCES['today-two-programs'].world;
+  const hide = (id: string) =>
+    edit(seeded, (world) => {
+      programOf(world, id).hidden = true;
+    });
+
+  it('is in neither programs nor currentPrograms, and takes no order', () => {
+    const plan = dayPlan(hide('p2'), 'a1', FIXTURE_TODAY);
+    const family = { programPublicId: fixtureIds.program('p1'), name: 'Family program' };
+    expect(plan.programs).toEqual([{ ...family, order: 0 }]);
+    expect(plan.currentPrograms).toEqual([family]);
+    expect(plan.workouts.map((w) => w.programPublicId)).not.toContain(fixtureIds.program('p2'));
+    expect(plan.onProgram).toBe('yes');
+  });
+
+  it('leaves onProgram as the resolver reads it when it was the only program', () => {
+    const plan = dayPlan(hide('p3'), 'a3', FIXTURE_TODAY);
+    expect(plan).toMatchObject({ onProgram: 'never', programs: [], currentPrograms: [] });
+    // Control: the same day with the program live.
+    expect(dayPlan(seeded, 'a3', FIXTURE_TODAY).onProgram).toBe('yes');
+  });
+
+  it('refuses a logged row of it on the day built: a no-longer-live workout is the resolver’s proof', () => {
+    expect(() => dayPlan(hide('p2'), 'a1', YESTERDAY_OF_FIXTURES)).toThrow(/hidden p2/);
+  });
+
+  it('is in no program list: the programs page and Copy to', () => {
+    const stretching = fixtureIds.program('p2');
+    expect(programList(hide('p2')).map((p) => p.programPublicId)).not.toContain(stretching);
+    expect(programView(hide('p2'), 'p1').otherPrograms.map((p) => p.programPublicId)).not.toContain(
+      stretching,
+    );
+    // Control: live, it is in both.
+    expect(programList(seeded).map((p) => p.programPublicId)).toContain(stretching);
+    expect(programView(seeded, 'p1').otherPrograms.map((p) => p.programPublicId)).toContain(
+      stretching,
+    );
+  });
+});
+
+describe('an un-ticked set is still a set (P57, K5)', () => {
+  it('counts as logged today: Change days then takes effect tomorrow', () => {
+    const source = PENDING_DAY_PLAN_FIXTURE_SOURCES['unticked-set'].world;
+    const [set] = source.unticked ?? [];
+    if (!set) throw new Error('unticked-set holds no un-ticked set');
+    const base = PENDING_PROGRAM_VIEW_FIXTURE_SOURCES['athlete-weekdays'].world;
+    const athleteTwo = (world: typeof base) =>
+      programView(world, 'p1').athletes.find((a) => a.profilePublicId === fixtureIds.athlete('a2'));
+    expect(athleteTwo(base)?.days?.from).toBe(FIXTURE_TODAY);
+    const unticked = edit(base, (world) => {
+      world.unticked = [...(world.unticked ?? []), { ...set, ath: 'a2', day: FIXTURE_TODAY }];
+    });
+    expect(athleteTwo(unticked)?.days?.from).toBe(addDays(FIXTURE_TODAY, 1));
+  });
+
+  it('keeps the unit it was logged in when the prescription’s changes', () => {
+    const source = PENDING_DAY_PLAN_FIXTURE_SOURCES['unticked-yesterday'];
+    const units = (plan: DayPlan) =>
+      plan.workouts
+        .flatMap((w) => w.items)
+        .flatMap((item) => item.rows)
+        .flatMap((row) => row.unticked?.values.quantities.map((q) => q.unit) ?? []);
+    // The prescription moves to kg after the un-tick; the set still reads in pounds.
+    const inKg = edit(source.world, (world) => {
+      for (const item of workoutOf(programOf(world, 'p1'), 'w2').items) {
+        if (item.iid === 'dbbench') Object.assign(item, { unit: 'kg', load: 12.5 });
+      }
+    });
+    expect(units(dayPlan(inKg, 'a2', YESTERDAY_OF_FIXTURES))).toEqual(['lb']);
+    // A set that names no unit is refused, rather than read in whatever the prescription says now.
+    const unnamed = edit(source.world, (world) => {
+      for (const set of world.unticked ?? []) delete set.unit;
+    });
+    expect(() => dayPlan(unnamed, 'a2', YESTERDAY_OF_FIXTURES)).toThrow(
+      /dbbench set 1 names no unit/,
+    );
+  });
+
+  it('refuses a weekday period that starts before its assignment, and drops one after it ended', () => {
+    const base = PENDING_PROGRAM_VIEW_FIXTURE_SOURCES['athlete-weekdays'].world;
+    const early = edit(base, (world) => {
+      for (const row of world.weekdays ?? []) if (row.ath === 'a2') row.from = '2026-11-01';
+    });
+    expect(() => programView(early, 'p1')).toThrow(/a2's p1 weekdays from 2026-11-01 start before/);
+    // Change days from tomorrow, then taken off today: reachable, and the row is simply not read.
+    const takenOff = edit(base, (world) => {
+      for (const a of world.assign.a1 ?? []) if (a.prog === 'p1') a.to = addDays(FIXTURE_TODAY, 1);
+    });
+    expect(() => programView(takenOff, 'p1')).not.toThrow();
+  });
+});
+
+const YESTERDAY_OF_FIXTURES = '2026-11-13';
+const pendingWorkout = (name: keyof typeof PENDING_DAY_PLAN_FIXTURES, workoutName: string) =>
+  workout(PENDING_DAY_PLAN_FIXTURES[name], workoutName);
+
+describe('moves on a day (P28, P42)', () => {
+  it('a moved-in workout carries its destination slot’s label, or none (owed by 7b)', () => {
+    expect(pendingWorkout('moved-onto-a-day-made-due', 'Conditioning')).toMatchObject({
+      label: 'Evening',
+      moved: { firstDueDay: '2026-11-12', fromDay: '2026-11-12', toDay: FIXTURE_TODAY },
+    });
+    expect(pendingWorkout('move-destination', 'Heavy A')).toMatchObject({
+      label: null,
+      moved: { reason: 'travel' },
+    });
+  });
+
+  it('lists W once, as the moved occurrence, where a later week edit made it regularly due', () => {
+    const plan = PENDING_DAY_PLAN_FIXTURES['moved-onto-a-day-made-due'];
+    expect(plan.workouts.filter((w) => w.name === 'Conditioning')).toHaveLength(1);
+    expect(plan.workouts.find((w) => w.name === 'Conditioning')?.moved).toBeDefined();
+    // Reachable: the move was made while Saturday had no Conditioning, so the write allowed it.
+    const before = PENDING_DAY_PLAN_FIXTURE_SOURCES['moved-onto-a-day-made-due'].before;
+    expect(before).toBe(PENDING_DAY_PLAN_FIXTURE_SOURCES['moved-onto-a-due-day'].world);
+    expect(programOf(before!, 'p1').week[6].map((slot) => slot.wid)).not.toContain('w4');
+  });
+
+  it('a workout moved onto a day with due ones: all listed, the regular ones first (spec Test 3)', () => {
+    const plan = PENDING_DAY_PLAN_FIXTURES['moved-onto-a-due-day'];
+    const family = plan.workouts.filter((w) => w.programPublicId === fixtureIds.program('p1'));
+    expect(family.map((w) => [w.name, Boolean(w.moved)])).toEqual([
+      ['Morning habits', false],
+      ['Heavy B', false],
+      ['Conditioning', true],
+    ]);
+  });
+
+  it('lists a moved-away workout on its home day only, and not in workouts', () => {
+    const source = PENDING_DAY_PLAN_FIXTURES['move-source'];
+    expect(source.movedAway).toEqual([
+      {
+        programPublicId: fixtureIds.program('p1'),
+        workoutPublicId: fixtureIds.workout('w2'),
+        name: 'Heavy A',
+        fromDay: YESTERDAY_OF_FIXTURES,
+        toDay: FIXTURE_TODAY,
+        firstDueDay: YESTERDAY_OF_FIXTURES,
+        reason: 'travel',
+      },
+    ]);
+    expect(source.workouts.map((w) => w.name)).toEqual(['Morning habits']);
+    expect(PENDING_DAY_PLAN_FIXTURES['move-destination'].movedAway).toEqual([]);
+  });
+
+  it('a move home clears the move: the workout is back home, and nothing is away', () => {
+    const plan = PENDING_DAY_PLAN_FIXTURES['after-move-home'];
+    expect(plan.movedAway).toEqual([]);
+    expect(pendingWorkout('after-move-home', 'Heavy A').moved).toBeUndefined();
+    // Its source as a writer leaves it: cleared, with no reason left on the row.
+    const [move] = PENDING_DAY_PLAN_FIXTURE_SOURCES['after-move-home'].world.moves ?? [];
+    expect(move).toMatchObject({ clearedBy: 2 });
+    expect(move?.reason).toBeUndefined();
+  });
+
+  it('a full day holds MAX_MOVED_ONTO_DAY moved-in workouts, after the regular ones', () => {
+    const plan = PENDING_DAY_PLAN_FIXTURES['moved-onto-a-full-day'];
+    expect(plan.workouts.filter((w) => w.moved)).toHaveLength(MAX_MOVED_ONTO_DAY);
+    expect(plan.workouts.map((w) => w.name)).toEqual([
+      'Conditioning',
+      'Morning habits',
+      'Evening stretch',
+    ]);
+  });
+});
+
+describe('the risky cases (P50)', () => {
+  it('a Change days leaves a past day as it was', () => {
+    const { world, before, athlete, day } =
+      PENDING_DAY_PLAN_FIXTURE_SOURCES['yesterday-after-change-days'];
+    const after = PENDING_DAY_PLAN_FIXTURES['yesterday-after-change-days'];
+    expect(after).toMatchObject({ writable: true, day });
+    expect(after.workouts.some((w) => w.items.some((i) => i.rows.some((r) => r.logged)))).toBe(
+      true,
+    );
+    expect(after.workouts).toEqual(dayPlan(before!, athlete, day).workouts);
+    // Control: the change does drop Friday from tomorrow on.
+    const nextFriday = '2026-11-20';
+    expect(dayPlan(world, athlete, nextFriday).workouts.map((w) => w.name)).toEqual([
+      'Evening stretch',
+    ]);
+  });
+
+  it('an un-ticked set shows what it held, on a writable day, beside no logged row', () => {
+    const row = item(PENDING_DAY_PLAN_FIXTURES['unticked-set'], 'Morning habits', 'Neck bridge')
+      .rows[0];
+    expect(row).toMatchObject({ logged: null, unticked: { values: { quantities: [sec(30)] } } });
+  });
+
+  it('a workout with an un-ticked set yesterday is started, so it is not in the list', () => {
+    const plan = PENDING_DAY_PLAN_FIXTURES['unticked-yesterday'];
+    expect(item(plan, 'Heavy A', 'DB bench press').rows[0]?.unticked).toBeDefined();
+    const listed = (plan.occurrences ?? []).map((o) => `${o.name} ${o.onDay}`);
+    expect(listed).not.toContain(`Heavy A ${YESTERDAY_OF_FIXTURES}`);
+    // Control: without the un-tick, it is listed.
+    const without = edit(PENDING_DAY_PLAN_FIXTURE_SOURCES['unticked-yesterday'].world, (w) => {
+      w.unticked = [];
+    });
+    expect(
+      (dayPlan(without, 'a2', YESTERDAY_OF_FIXTURES).occurrences ?? []).map(
+        (o) => `${o.name} ${o.onDay}`,
+      ),
+    ).toContain(`Heavy A ${YESTERDAY_OF_FIXTURES}`);
+  });
+
+  it('an archived athlete’s today lists no occurrences: no move is allowed', () => {
+    expect(PENDING_DAY_PLAN_FIXTURES['archived-athlete-occurrences'].occurrences).toEqual([]);
+  });
+
+  it('each stored origin and the never-copy mark are on the rows that hold them', () => {
+    const rows = PENDING_DAY_PLAN_FIXTURES['origins-and-marked-weight'].workouts.flatMap((w) =>
+      w.items.flatMap((i) => i.rows.flatMap((r) => (r.logged?.origins ? [r.logged.origins] : []))),
+    );
+    const origins = new Set(
+      rows.flatMap((o) => [o.reps?.origin, ...o.quantities.map((q) => q.origin)]),
+    );
+    expect([...origins].sort()).toEqual([...VALUE_ORIGINS].sort());
+    expect(rows.some((o) => o.quantities.some((q) => q.noCopy))).toBe(true);
+  });
+});
+
+describe('the occurrences on a day (P43)', () => {
+  const world = PENDING_DAY_PLAN_FIXTURE_SOURCES['move-destination'].world;
+  const onDay = (offset: number) => dayPlan(world, 'a2', addDays(FIXTURE_TODAY, offset));
+
+  it('are set from yesterday to MOVE_AHEAD_DAYS ahead, the same list, and absent elsewhere', () => {
+    const today = onDay(0).occurrences;
+    expect(onDay(-1).occurrences).toEqual(today);
+    expect(onDay(MOVE_AHEAD_DAYS).occurrences).toEqual(today);
+    expect(Object.keys(onDay(-2))).not.toContain('occurrences');
+    expect(Object.keys(onDay(MOVE_AHEAD_DAYS + 1))).not.toContain('occurrences');
+  });
+
+  it('holds a too-old one, missed ones and today’s started one', () => {
+    const list = PENDING_DAY_PLAN_FIXTURES['today-with-occurrences'].occurrences ?? [];
+    const windowStart = addDays(FIXTURE_TODAY, -MISSED_MOVE_WINDOW_DAYS);
+    expect(list.filter((o) => o.firstDueDay < windowStart)).toEqual([
+      expect.objectContaining({ name: 'Heavy A', onDay: '2026-11-08', reason: 'competition' }),
+    ]);
+    const missed = list.filter(
+      (o) => o.firstDueDay >= windowStart && o.onDay < FIXTURE_TODAY && !o.started,
+    );
+    expect(missed.length).toBeGreaterThanOrEqual(2);
+    expect(list.filter((o) => o.started)).toEqual([
+      expect.objectContaining({ name: 'Morning habits', onDay: FIXTURE_TODAY }),
+    ]);
+  });
+});
+
+describe('the worst cases (P52) and the program page’s G1 keys', () => {
+  it('a day of three programs, two moved in, the longest names', () => {
+    const plan = PENDING_DAY_PLAN_FIXTURES['worst-case-day'];
+    expect(plan.programs).toHaveLength(3);
+    expect(plan.workouts.filter((w) => w.moved)).toHaveLength(MAX_MOVED_ONTO_DAY);
+    expect(plan.programs.map((p) => p.name.length)).toContain(PROGRAM_NAME_MAX);
+    expect(plan.workouts.map((w) => w.name.length)).toContain(WORKOUT_NAME_MAX);
+    // The missing values: a move with no reason, an extra with no sets and no amount.
+    expect(plan.workouts.some((w) => w.moved && w.moved.reason === undefined)).toBe(true);
+    expect(plan.extras).toEqual([expect.objectContaining({ sets: null, amount: null })]);
+  });
+
+  it('a household of MAX_HOUSEHOLD_ATHLETES, each with days and two weeks of occurrences', () => {
+    const view = PENDING_PROGRAM_VIEW_FIXTURES['worst-case-program'];
+    expect(view.athletes).toHaveLength(MAX_HOUSEHOLD_ATHLETES);
+    for (const athlete of view.athletes) {
+      expect(athlete.days).toBeDefined();
+      expect(athlete.occurrences?.length).toBeGreaterThan(MISSED_MOVE_WINDOW_DAYS);
+    }
+  });
+
+  it('each generated athlete lists the whole two weeks: both ends of the window', () => {
+    const generated = new Set(
+      Array.from({ length: MAX_HOUSEHOLD_ATHLETES - 3 }, (_, i) =>
+        fixtureIds.athlete(`a${1001 + i}`),
+      ),
+    );
+    const athletes = PENDING_PROGRAM_VIEW_FIXTURES['worst-case-program'].athletes.filter((a) =>
+      generated.has(a.profilePublicId),
+    );
+    expect(athletes).toHaveLength(generated.size);
+    for (const athlete of athletes) {
+      const days = (athlete.occurrences ?? []).map((o) => o.firstDueDay).sort();
+      expect(days[0]).toBe(addDays(FIXTURE_TODAY, -MISSED_MOVE_WINDOW_DAYS));
+      expect(days.at(-1)).toBe(addDays(FIXTURE_TODAY, MOVE_AHEAD_DAYS));
+    }
+  });
+
+  it('days start tomorrow for a program logged today, and read Monday first', () => {
+    const [one, two] = PENDING_PROGRAM_VIEW_FIXTURES['athlete-weekdays'].athletes;
+    expect(one?.days).toEqual({ weekdays: [1, 2, 3, 4, 6, 0], from: addDays(FIXTURE_TODAY, 1) });
+    expect(two?.days).toEqual({ weekdays: [1, 3, 5], from: FIXTURE_TODAY });
+  });
+
+  it('an athlete’s occurrences span every program they are on', () => {
+    const [one] = PENDING_PROGRAM_VIEW_FIXTURES['occurrences-two-programs'].athletes;
+    const programs = new Set(one?.occurrences?.map((o) => o.programName));
+    expect([...programs].sort()).toEqual(['Family program', 'Stretching']);
+    expect(one?.occurrences?.find((o) => o.reason)).toMatchObject({
+      name: 'Conditioning',
+      reason: 'rest',
+      fromDay: '2026-11-12',
+    });
+  });
+
+  it('the starter stand-in is a program nobody is on yet, under its own name', () => {
+    expect(starterStandIn).toMatchObject({ name: 'Starter stand-in', athletes: [] });
+    expect(starterStandIn.workouts.map((w) => w.name)).toEqual(
+      familyProgram.workouts.map((w) => w.name),
+    );
+    // A copy's workouts are its own rows: no id is the Family program's.
+    const familyIds = new Set(familyProgram.workouts.map((w) => w.workoutPublicId));
+    expect(starterStandIn.workouts.filter((w) => familyIds.has(w.workoutPublicId))).toEqual([]);
   });
 });
