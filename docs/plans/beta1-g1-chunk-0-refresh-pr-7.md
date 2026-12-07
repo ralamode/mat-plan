@@ -140,6 +140,24 @@ spec's read for P3's sheet and the program page's Move day; and the chunk's coun
 | 10  | 7b   | `fixtures.test.ts`, `read-shapes.test.ts`, `results.test.ts` (NEW), `owed.test.ts`; `apps/web/app/design/program/pending-render.test.tsx` (NEW) | EDIT      | Below                                                                                                                                                                 | test   |
 | 11  | both | `docs/features/program-contract.md` (it owns `packages/shared/src/program/` and `apps/web/app/design/program/`); a changelog fragment each      | EDIT      | The dueness module (7a); the pending maps and how a fixture moves to its main map (7b)                                                                                | docs   |
 
+_As built (2026-12-07, PR 7b): the world also gained `ProtoProgram.hidden` (7a's owed line: a
+hidden program is on no day and no current program; the builder refuses a logged row of one, which
+is the resolver's proof), `ProtoMove.clearedBy` (a move home) and a `moveClient` fixture id kind.
+`results.ts` holds `ROW_RESULTS.replayed` too (the inventory's "a `RowResult` with
+`applied: false`"). The stand-in is the Family program copied in as `p940`, nobody on it yet, so
+its id differs from `family-program`'s. The worst-case household's 22 added athletes are
+`a1001`–`a1022`, outside every lane's block, for PR 10's `lanes.ts`. The renders compare HTML with
+React's `useId` ids named by order of first appearance, which A31's control showed differ per
+render. **P50's "moved onto a day with a due one"** is a move onto a day whose week did not yet hold
+that workout (the move write refuses one that does, `already_on_day`); the state where a later
+week edit made it due there is its own fixture, `moved-onto-a-day-made-due`, sourced from the
+first (review of #938). The pending maps, `READ_FIXTURE_MAPS`, `G1_READ_PATHS` and the results
+are `fixtures/pending.ts` (`@mat-plan/shared/program/fixtures/pending`), not the fixtures barrel
+(files row 7 says `fixtures/index.ts`): built at load, they grew the preview's client bundle past
+PERF-1's budget. PR 10, which lists them in the preview, imports that subpath. P49's "two missed" is read as at
+least two: `today-with-occurrences` holds seven in the window, the seeded logs' gaps, which the main
+fixtures share; its test counts the in-window ones only._
+
 ### Tests and their controls
 
 - **`dueness.test.ts` (7a),** from facts, never flags. `workoutDueOn`'s regular branch fails on each

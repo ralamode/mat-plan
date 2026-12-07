@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import {
   databaseNameOf,
   hasHostOverride,
@@ -25,11 +27,12 @@ import { note, type CorrectionLine } from './summary';
  * only through a database. Importing the core's error classes opens no connection
  * (`movement-gates.ts` is the precedent).
  *
- * 🔴 **There is no positive test for production**: its database is named `mat_plan`, like a local
- * one. So the gate refuses everything it CAN recognise as not production, before connecting (the URL)
- * and again on the connection that writes (`current_database()`). A Neon branch of production cannot
- * be told apart from it by name, so it is not a supported target: an apply is rehearsed by
- * `db:verify` on PGlite, nowhere else (R2b-1).
+ * 🔴 **Production's database is named `mat_plan`, like a local one or a copy.** So the gate refuses
+ * everything it CAN recognise as not production, before connecting (the URL) and again on the
+ * connection that writes (`current_database()`), and, since CX2, every `--apply` and production-only
+ * read also needs production's pinned host (`PRODUCTION_DB_HOST_SHA256`): a Neon branch or a restored
+ * copy keeps the name and the rows, never the host. An apply is rehearsed by `db:verify` on PGlite,
+ * nowhere else (R2b-1).
  */
 
 /**
@@ -43,6 +46,142 @@ export const ERASURE_TARGET_ENV = {
 } as const;
 
 const LOCAL_REFUSAL = 'this erasure does not run against a local database; nothing erased';
+
+/**
+ * The SHA-256 (hex) of production's direct database host, lower-cased: the gate's one POSITIVE test
+ * for production (CX2, erasure-13, maintainer 2026-12-07; plan → "Refresh · CX2"). A writable copy of
+ * production on another host keeps the name `mat_plan`, its rows and its journal, so every other check
+ * passes it, and the run would print `✓ erased` while production still holds the person. The host
+ * is not secret (the runbook says so); the digest keeps it out of the repo's text, and does not stop a
+ * determined guess at a structured endpoint name.
+ *
+ * ⚠️ **If production moves to another Neon endpoint, every `--apply` refuses until a PR updates this**
+ * (runbook → "Delete a household and everyone in it", step 3).
+ */
+export const PRODUCTION_DB_HOST_SHA256 =
+  '3536a4ca0ec4ee6cdea08cb6f95443e5edecd3130d76103e71375f22e0efb310';
+
+/**
+ * The host `db:verify` names when it rehearses an entry on PGlite, where the URL is checked and never
+ * dialled. It is the one other host the pin accepts: `.invalid` is reserved and never resolves (RFC
+ * 6761 §6.4), so a URL naming it reaches no server.
+ */
+export const REHEARSAL_DB_HOST = 'ep-verify.invalid';
+
+/**
+ * The only query parameters a pinned target may carry. Fail closed: any other one could route the
+ * connection away from the host the digest checks (`options=endpoint=…` picks a Neon endpoint;
+ * `host`, `hostaddr`, `user`, `password` override the URL in `pg-connection-string`).
+ */
+const PINNED_URL_PARAMS: readonly string[] = ['sslmode', 'channel_binding'];
+
+/**
+ * Environment variables `pg` falls back to when the URL leaves a value out
+ * (`pg/lib/connection-parameters.js`, `val()`): each could send the startup options, port or password
+ * somewhere the URL does not say. A pinned run refuses while any is set, rather than reason about
+ * which one the URL shadows.
+ */
+export const PINNED_ENV_FALLBACKS: readonly string[] = [
+  'PGOPTIONS',
+  'PGPORT',
+  'PGPASSWORD',
+  // Node's TLS: `pg` passes `ssl: {}`, so these decide whether `verify-full` verifies anything, and
+  // against which certificate authorities (`NODE_OPTIONS` can carry `--use-system-ca` and friends).
+  'NODE_TLS_REJECT_UNAUTHORIZED',
+  'NODE_EXTRA_CA_CERTS',
+  'NODE_OPTIONS',
+  'NODE_USE_SYSTEM_CA',
+  'SSL_CERT_FILE',
+  'SSL_CERT_DIR',
+];
+
+/** Postgres's port, the only one a pinned target may name (Neon's endpoints listen on it). */
+const PINNED_PORT = '5432';
+
+/** The `sslmode`s that make `pg` open TLS, whose SNI names the host the digest checks. */
+const PINNED_SSLMODES: readonly string[] = ['require', 'verify-full'];
+
+const PIN_REFUSAL =
+  "the target host is not production's pinned host (a copy of production on another host passes every other check); nothing erased";
+
+/**
+ * Why a target that `--apply` (or a production-only read) would act on is not production, or `null`
+ * (CX2). Fixed text only: the host is never echoed. Reads `process.env` for `pg`'s fallbacks.
+ */
+function pinnedHostIssue(url: string): string | null {
+  // `pg-connection-string` re-encodes a string holding whitespace or a malformed `%` escape and
+  // resolves it against a base host, so it would dial a different host than the one parsed here.
+  if (/\s/.test(url) || /%(?![0-9a-f]{2})/i.test(url)) {
+    return 'the target URL holds whitespace or a malformed % escape; nothing erased';
+  }
+  const parsed = new URL(url); // `hostIssueOf` has already parsed it
+  const env = process.env;
+  // The allowed keys and values need no escape. An escaped one (`sslmod%65=require`) reads as
+  // `sslmode=require` here, while `withVerifiedTls` matches raw text and would not upgrade it.
+  if (/[%+]/.test(parsed.search)) {
+    return 'the target URL escapes a connection parameter; nothing erased';
+  }
+  for (const key of parsed.searchParams.keys()) {
+    if (!PINNED_URL_PARAMS.includes(key)) {
+      return `the target URL carries a connection parameter --apply does not allow (only ${PINNED_URL_PARAMS.join(', ')}); nothing erased`;
+    }
+    // `pg-connection-string` takes the LAST value and `withVerifiedTls` upgrades the FIRST, so
+    // `sslmode=require&sslmode=disable` would pass a first-value check and connect without TLS.
+    if (parsed.searchParams.getAll(key).length !== 1) {
+      return `the target URL repeats ${key}; nothing erased`;
+    }
+  }
+  const fallback = PINNED_ENV_FALLBACKS.find((name) => (env[name] ?? '') !== '');
+  if (fallback)
+    return `${fallback} is set in the environment: unset it and run again; nothing erased`;
+  if (parsed.port !== '' && parsed.port !== PINNED_PORT) {
+    return `the target URL names a port other than ${PINNED_PORT}; nothing erased`;
+  }
+  let password: string;
+  let host: string;
+  try {
+    password = decodeURIComponent(parsed.password);
+    host = decodeURIComponent(parsed.hostname).toLowerCase();
+  } catch {
+    return "the target URL's password or host cannot be decoded; nothing erased";
+  }
+  if (password === '') return 'the target URL carries no password; nothing erased';
+  // Neon also reads an endpoint from the password (`endpoint=<id>;<password>`) for clients without SNI.
+  if (/^(endpoint|project)=/i.test(password)) {
+    return 'the target URL names a Neon endpoint in its password; nothing erased';
+  }
+  // TLS for the rehearsal host too: `createDbPool` upgrades both modes to `verify-full`, and no public
+  // certificate names a `.invalid` host, so a hosts-file entry pointing it at a copy cannot connect.
+  if (!PINNED_SSLMODES.includes(parsed.searchParams.get('sslmode') ?? '')) {
+    return `the target URL's sslmode is not ${PINNED_SSLMODES.join(' or ')}; nothing erased`;
+  }
+  if (host === REHEARSAL_DB_HOST) return null;
+  return productionHostDigest(host) === PRODUCTION_DB_HOST_SHA256 ? null : PIN_REFUSAL;
+}
+
+/**
+ * The digest the pin holds: SHA-256 (hex) of the host, lower-cased, nothing else (no newline, no
+ * port). The runbook's `shasum` command computes the same value; the unit test holds the two equal.
+ */
+export function productionHostDigest(host: string): string {
+  return createHash('sha256').update(host.toLowerCase(), 'utf8').digest('hex');
+}
+
+/** The pin line's fixed start, which the runbook's step 3 and its ledger row quote. */
+export const PRODUCTION_PIN_PREFIX = 'production pin: ';
+
+/**
+ * The dry run's pin line (CX2): whether `--apply` would accept this target's host. Yes or no only,
+ * never the host, so the operator confirms the pin against production before any `--apply`, and the
+ * ledger records the apply's line.
+ */
+export function productionPinLine(url: string): string {
+  const issue = pinnedHostIssue(url);
+  // The reason is fixed text (never the host): a set `PGPASSWORD` is not a wrong host.
+  return issue === null
+    ? `${PRODUCTION_PIN_PREFIX}yes`
+    : `${PRODUCTION_PIN_PREFIX}no, so --apply refuses this target: ${issue.replace(/; nothing erased$/, '')}`;
+}
 
 /**
  * The total the dry run printed, which `--apply` must be given back. A number with no personal data.
@@ -91,6 +230,10 @@ export function erasureTargetIssue(
     return productionOnly
       ? 'the target is the preview database: this erasure runs against production only; nothing erased'
       : 'the target is the preview database: --apply does not run against the preview; nothing erased';
+  }
+  if (previewRefused) {
+    const pinIssue = pinnedHostIssue(url);
+    if (pinIssue) return pinIssue;
   }
   if (observed !== null) {
     if (previewRefused && namesPreviewDatabase(observed)) {
