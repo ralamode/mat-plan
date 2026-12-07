@@ -807,7 +807,7 @@ async function verifyLocks(): Promise<void> {
   const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   assert.ok(
     !/\.for\(/.test(code) &&
-      (code.match(/\bFOR\s+(?:NO\s+KEY\s+UPDATE|UPDATE|KEY\s+SHARE|SHARE)\b/g) ?? []).length === 1,
+      (code.match(/\bFOR\s+(?:NO\s+KEY\s+UPDATE|UPDATE|KEY\s+SHARE|SHARE)\b/gi) ?? []).length === 1,
     'PRIV-3 2a: erase.ts takes no other row lock',
   );
   const measured = src.indexOf('const m = await measure(tx, scope, athlete)');

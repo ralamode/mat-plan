@@ -2526,7 +2526,7 @@ is `NO ACTION`), and the whole erasure rolled back.
 `db:verify` → P6 (`verify/erasure.ts`) proves equivalent queries for the report's first part (this
 household only; the core's `blocksOnlyThisAthleteWasOn`) and for this pre-flight's first two queries
 together (`othersOnTheseBlocks` returns their union; the split is which rows are a stop and which are a
-question), though P6 plants only its sessions arm (mutation 206); the other arms are proved with `PRIV-3` 3b. The assignment check above and report parts 2 and 3 are operator queries with no proof
+question), though P6 plants only its sessions arm (mutation 206); its other arms have no proof yet. The assignment check above and report parts 2 and 3 are operator queries with no proof
 yet; `PRIV-3` PR 3b scripts them; this sub-order is the household delete's own (steps 8–10).
 
 Then re-run step 3's counts: **every row reads 0**, and the household's other athletes' counts and its
