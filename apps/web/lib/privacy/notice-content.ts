@@ -2160,7 +2160,20 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ", and\nthere is no date for it: if you ask for one to be removed, the athlete is not erased until it is, and\nwe will tell you so. You can choose instead to keep it for now and ask afterwards for it to be\nremoved (below), so the athlete's data goes at once. A copied workout or a movement you ask to have\nremoved does not hold anything up: the athlete is erased, and it is removed afterwards, as its own\nrequest (below). For an athlete, the record of the deletion holds the athlete's internal identifier,\nthe internal identifier of the household the request came from, whether the owner or the adult\nathlete asked, and the internal identifier of each program we asked you about with your answer (keep\nor remove; never its name), and no login ids unless their account went too. While an erasure waits,\nthat record is kept until it has run and the restore windows after it have passed; if you withdraw\nthe request, it is deleted then. Any athlete can be erased on request: every athlete in the app was\nadded through it."
+        "text": ", and\nthere is no date for it. When the household owner asked for the erasure (as for every child), and you\nask for a program to be removed, the athlete is not erased until it can be, and we will tell you so.\nYou can choose instead to keep it for now and ask afterwards for it to be removed (below), so the\nathlete's data goes at once. "
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
+            "text": "When an adult athlete asked about their own profile, nothing you answer\nholds it up:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " they are erased, and a program you ask to have removed is removed afterwards, as its\nown request (below). A copied workout or a movement you ask to have removed never holds anything up:\nthe athlete is erased, and it is removed afterwards, as its own request (below). For an athlete, the record of the deletion holds the athlete's internal identifier,\nthe internal identifier of the household the request came from, whether the owner or the adult\nathlete asked, and the internal identifier of each program we asked you about with your answer (keep\nor remove; never its name), and no login ids unless their account went too. While an erasure waits,\nthat record is kept until it has run and the restore windows after it have passed; if you withdraw\nthe request, it is deleted then. Any athlete can be erased on request: every athlete in the app was\nadded through it."
       }
     ]
   },
@@ -2552,13 +2565,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "Erasing one athlete: removing a program at the same time waits."
+                  "text": "Erasing one athlete: asking to remove a program at the same time can hold up a child's erasure,\nnever an adult's own."
                 }
               ]
             },
             {
               "k": "text",
-              "text": " \"Deleting your data\" says we\nask, before an athlete is erased, about a program only they were on, a workout copied out of it,\nand a movement only they used, and remove each if you say so. Removing the program is not built\nyet. If you ask for it, the athlete is not erased until it is, and we tell you; or you can keep it\nfor now and ask for it to be removed afterwards, so the athlete's data goes at once. A copied\nworkout or a movement is removed after the athlete is erased, as its own request, and holds\nnothing up."
+              "text": " \"Deleting your data\" says we ask, before an athlete is erased, about a\nprogram only they were on, a workout copied out of it, and a movement only they used, and remove\neach if you say so. Removing the program is not built yet. If the household owner asked for the\nerasure, as for every child, and you ask for the program to be removed, the athlete is not erased\nuntil it can be, and we tell you; or you can keep it for now and ask for it to be removed\nafterwards, so the athlete's data goes at once. If an adult asked to erase their own profile, it\ngoes ahead whatever you answer, and a program you ask to have removed is removed afterwards. A\ncopied workout or a movement is removed after the athlete is erased, as its own request, and holds\nnothing up."
             }
           ]
         }

@@ -2358,16 +2358,22 @@ Read ["Delete a household"](#delete-a-household-and-everyone-in-it-priv-1) first
 the same script skeleton at athlete grain, reuses that section's sitting, read session, delete order
 and ledger, and says only what differs.
 
-**"Remove" for a program waits for `PRIV-3` 3b**, as the maintainer decided for a program
-_(2026-12-05)_. The script erases the athlete's own rows and nothing of the household's. An athlete
-whose household answers "remove" for a program listed at step 1 is **not erased until 3b ships**,
-which has no date yet. Tell the household so on the verified channel, and keep the ledger entry, its
-outcome `waiting`. "Keep" answers, and athletes with no program of their own, go ahead. Offer the
-household this instead: keep it now, and have it removed afterwards through ["Remove one program,
-workout or typed item on request"](#remove-one-program-workout-or-typed-item-on-request), so the
-athlete's data can go at once. A "remove" for a copied workout or a typed item (report parts 2 and 3)
-does not wait, pending the maintainer's answer: it is recorded at step 1 as that section's own
-request, and the copy or item is removed once the athlete is erased (step 5).
+**"Remove" for a program waits for `PRIV-3` 3b, on the owner's request only.** The script erases the
+athlete's own rows and nothing of the household's. When the household's owner asked
+(`ERASE_REQUESTER=owner`, which a child's erasure always is), an athlete whose household answers
+"remove" for a program listed at step 1 is **not erased until 3b ships**, which has no date yet
+_(maintainer, 2026-12-05)_. Tell the household so on the verified channel, and keep the ledger entry,
+its outcome `waiting`. Offer the household this instead: keep it now, and have it removed afterwards
+through ["Remove one program, workout or typed item on
+request"](#remove-one-program-workout-or-typed-item-on-request), so the athlete's data can go at once.
+**An adult's own request never waits on the household's answer** _(maintainer, 2026-12-07)_: when the
+adult athlete asked about their own profile (`ERASE_REQUESTER=adult`), the programs list is still put
+to the household at step 1, but the erasure goes ahead, and a program's "remove" is recorded at step 1
+as that section's own request and run once the athlete is erased (step 5), or by 3b once it ships.
+The owner cannot cancel an adult's request, so cannot hold it up either. "Keep" answers, and athletes
+with no program of their own, go ahead. A "remove" for a copied workout or a typed item (report parts
+2 and 3) never waits, whoever asked _(maintainer, 2026-12-07)_: it is recorded at step 1 as that
+section's own request, and the copy or item is removed once the athlete is erased (step 5).
 
 ### ⛔ Preconditions
 
@@ -2380,7 +2386,8 @@ request, and the copy or item is removed once the athlete is erased (step 5).
      profile must be `kind = 'adult'` (step 2). **The adult confirms from the address they first wrote
      from, twice:** with the request, and again at the pre-apply re-confirmation _(maintainer,
      2026-12-01)_. Never on whatever address asked. **The owner is told before anything happens, and cannot cancel**:
-     only the adult can _(maintainer, 2026-11-16)_.
+     only the adult can _(maintainer, 2026-11-16)_. Nor can the household's answer about a program
+     hold it up _(maintainer, 2026-12-07)_.
 
    Either way: the notice of a date and a way to cancel, the 7-day wait, the re-confirmation, and a
    Neon restore branch held 7 days, as the household delete. `OPS-3`'s rehearsal is a precondition of
@@ -2463,12 +2470,14 @@ loads and an instruction about them. Put the list to the household on the verifi
 program as its link (`/programs/<public_id>`, which a member opens in the app to see which one it
 is), and ask, for each: keep, or remove. Ask, with it, report parts 2 and 3 (below step 3): a workout copied out of
 such a program into another program, and an item the household typed that nothing would use once the
-athlete is gone. Record each program's answer in the ledger by its `public_id`. A "remove" for a
-program waits for 3b (above); offer "keep now, remove afterwards" first. A "remove" for a copy or an
-item does not wait and is not written to this entry. Record it **at once, when the household
-answers**, as step 0 of ["Remove one program, workout or typed item on
-request"](#remove-one-program-workout-or-typed-item-on-request): its own ledger entry, marked as
-following this erasure, with the copy's or item's `public_id` and the answer. Once step 5 is done, run
+athlete is gone. Record each program's answer in the ledger by its `public_id`. On the owner's request, a
+"remove" for a program waits for 3b (above); offer "keep now, remove afterwards" first. On an adult's
+own request it does not wait: its answer is still recorded here, and its removal is opened as a
+copy's or an item's is. A "remove" for a copy or an item never waits and is not written to this
+entry. Record each such removal **at once, when the household answers**, as step 0 of ["Remove one
+program, workout or typed item on request"](#remove-one-program-workout-or-typed-item-on-request): its
+own ledger entry, marked as following this erasure, with the program's, copy's or item's `public_id`
+and the answer. Once step 5 is done, run
 that section from its step 2. If this erasure is withdrawn, ask whether that removal still stands; if
 not, its entry is deleted then.
 
@@ -2492,7 +2501,8 @@ about their own profile. Under `adult` the script reads the profile's `kind` and
 `adult`. The two ids stay set until step 5 ends.
 **From step 3 to step 5, merges to `main` are frozen**, and **before step 4** come the
 re-confirmation (Preconditions), step 1's export delivered or declined and every listed program
-answered, and a restore branch cut with **no compute**, all as the household's step 2 says. **On any
+answered (on an adult's own request, put to the household: the apply does not wait for the answers,
+and a "remove" given later is its own request, as step 1 says), and a restore branch cut with **no compute**, all as the household's step 2 says. **On any
 stop, and whenever the shell is lost:** for a pre-flight stop, locate its rows first (below); then
 `unset ERASE_HOUSEHOLD_PUBLIC_ID ERASE_ATHLETE_PUBLIC_ID EXPECT_ATHLETE_ID_TAIL PROD_DB PROD_DB_PASSWORD REQUESTER_CLERK_USER_ID`
 and close the shell. To resume, `read -rs` the four values again; the first command's `target:` must
@@ -2531,9 +2541,9 @@ ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" ERASE_ATHLETE_PUBLIC_ID="
   `ERASE_REQUESTER is adult but this profile is not an adult's: stop and take it to the maintainer; never re-run it as owner; nothing erased`.
   Do as it says. A child's erasure is the owner's own request, confirmed with the owner; it is never
   reached by re-running this one as `owner`.
-- **The programs.** The list under the programs heading must be the one the household answered at
-  step 1 (the ledger's). A program not on it is asked about before step 4; one gone from it needs no
-  answer. Keep the `programs digest:` value for step 4.
+- **The programs.** The list under the programs heading must be the one put to the household at
+  step 1 (the ledger's). A program not on it is asked about before step 4 (on an adult's own request,
+  asked, not awaited); one gone from it needs no answer. Keep the `programs digest:` value for step 4.
 - `NOT FOUND: no household has that id …` or `NOT FOUND: athlete not in this household …`: a mistyped
   id, one already erased, or an athlete of another household (the script never erases outside the
   household it was given). Stop, and check both ids against the ledger. The athlete's is followed by
@@ -2647,7 +2657,7 @@ SELECT m.id, m.public_id FROM movements m
 
 Part 3 lists only an item the athlete's own rows (or a removed program) used, never one they never
 touched, so it cannot offer up an item the household simply has not used yet. A "remove" answer to
-part 2 or part 3 does not wait for 3b: it is recorded at step 1 and removed after step 5, as step 1
+part 2 or part 3 never waits for 3b _(maintainer, 2026-12-07)_: it is recorded at step 1 and removed after step 5, as step 1
 says. **Part 3 cannot be re-run after step 4**: the profile and its entries are gone, so it returns no
 row. The item entry step 1 opened is the only list of what to remove.
 
@@ -2752,7 +2762,7 @@ One ledger with the household delete, kept the same way and as long. An athlete 
 | Grain                              | `athlete`                                                                                                                                                                      |
 | Programs and answers (step 1)      | The dry run's programs, each with its keep-or-remove answer: `public_id`s and answers only, never a name or an internal id; never a copy's or an item's answer                 |
 | Apply date                         | What `OPS-3` replays against                                                                                                                                                   |
-| Outcome (step 4)                   | `committed`; `unknown`, then 4b; `waiting` for `PRIV-3` 3b, after a program's "remove"; or `cancelled`, the request withdrawn                                                  |
+| Outcome (step 4)                   | `committed`; `unknown`, then 4b; `waiting` for `PRIV-3` 3b, after a program's "remove" on the owner's request; or `cancelled`, the request withdrawn                           |
 | Restore point (step 4)             | The apply's `restore point:` line: where `OPS-3` restores to                                                                                                                   |
 | Target host (step 3)               | The production endpoint the runs printed; never the string                                                                                                                     |
 | Production pin (step 4)            | The apply's `production pin: yes` line, and the checkout's commit                                                                                                              |
@@ -2762,7 +2772,7 @@ One ledger with the household delete, kept the same way and as long. An athlete 
 
 **No Clerk ids** otherwise, **no names, no counts of a child's rows**, and never the name or the id
 tail the dry run prints under `COMPARE WITH THE REQUEST — record nowhere`. Retention as for a
-household entry; a `waiting` entry is kept until the erasure runs, then until its restore window has
+household entry; a `waiting` entry (only ever on the owner's request) is kept until the erasure runs, then until its restore window has
 passed. A request withdrawn at any point before step 4 is `cancelled`: its entry is deleted then, as
 an item entry's is when nothing is removed.
 

@@ -323,11 +323,13 @@ instructions and targets and the name of the program it came from, so you can ke
 program it was copied into removed too; and a movement your household typed that only that athlete's
 log, or a program you chose to remove, used. A program another athlete has trained on is not
 removed, and we will tell you. **Removing a program alongside an athlete is not built yet**, and
-there is no date for it: if you ask for one to be removed, the athlete is not erased until it is, and
-we will tell you so. You can choose instead to keep it for now and ask afterwards for it to be
-removed (below), so the athlete's data goes at once. A copied workout or a movement you ask to have
-removed does not hold anything up: the athlete is erased, and it is removed afterwards, as its own
-request (below). For an athlete, the record of the deletion holds the athlete's internal identifier,
+there is no date for it. When the household owner asked for the erasure (as for every child), and you
+ask for a program to be removed, the athlete is not erased until it can be, and we will tell you so.
+You can choose instead to keep it for now and ask afterwards for it to be removed (below), so the
+athlete's data goes at once. **When an adult athlete asked about their own profile, nothing you answer
+holds it up:** they are erased, and a program you ask to have removed is removed afterwards, as its
+own request (below). A copied workout or a movement you ask to have removed never holds anything up:
+the athlete is erased, and it is removed afterwards, as its own request (below). For an athlete, the record of the deletion holds the athlete's internal identifier,
 the internal identifier of the household the request came from, whether the owner or the adult
 athlete asked, and the internal identifier of each program we asked you about with your answer (keep
 or remove; never its name), and no login ids unless their account went too. While an erasure waits,
@@ -394,12 +396,15 @@ Because this cannot be undone, both of the steps below stay in place:
 
 ## What changed on 7 December 2026
 
-- **Erasing one athlete: removing a program at the same time waits.** "Deleting your data" says we
-  ask, before an athlete is erased, about a program only they were on, a workout copied out of it,
-  and a movement only they used, and remove each if you say so. Removing the program is not built
-  yet. If you ask for it, the athlete is not erased until it is, and we tell you; or you can keep it
-  for now and ask for it to be removed afterwards, so the athlete's data goes at once. A copied
-  workout or a movement is removed after the athlete is erased, as its own request, and holds
+- **Erasing one athlete: asking to remove a program at the same time can hold up a child's erasure,
+  never an adult's own.** "Deleting your data" says we ask, before an athlete is erased, about a
+  program only they were on, a workout copied out of it, and a movement only they used, and remove
+  each if you say so. Removing the program is not built yet. If the household owner asked for the
+  erasure, as for every child, and you ask for the program to be removed, the athlete is not erased
+  until it can be, and we tell you; or you can keep it for now and ask for it to be removed
+  afterwards, so the athlete's data goes at once. If an adult asked to erase their own profile, it
+  goes ahead whatever you answer, and a program you ask to have removed is removed afterwards. A
+  copied workout or a movement is removed after the athlete is erased, as its own request, and holds
   nothing up.
 - **The record of an athlete's erasure holds three more things:** the internal identifier of the
   household the request came from, whether the owner or the adult athlete asked, and the internal
