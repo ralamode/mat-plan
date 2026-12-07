@@ -640,6 +640,7 @@ It supersedes **M45**'s answer below.
 | --------------------------------------------------------------- | -------------- | ----------------------------------------------------- |
 | Log, edit, clear an entry; rename an athlete; fix a wrong value | any member     | **records and corrects**                              |
 | **Restore** an archived athlete                                 | any member     | **corrects** — it undoes, toward the safer state      |
+| Edit an athlete's routine _(maintainer, 2026-12-06)_            | any member     | **records and corrects**                              |
 | **Archive** an athlete                                          | **owner only** | **decides who belongs** — it leaves everyone's picker |
 | Invite or remove a member; delete an athlete or the household   | **owner only** | **decides who belongs**                               |
 

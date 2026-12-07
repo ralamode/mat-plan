@@ -36,7 +36,7 @@ vi.mock('./session', async () => {
 });
 
 import { LOCK_TIMEOUT } from '@mat-plan/db';
-import { PROFILE_KIND } from '@mat-plan/shared';
+import { PROFILE_KIND, STRENGTH_KEY } from '@mat-plan/shared';
 
 import { ONE_HOUSEHOLD_ID, queryMatching, RECORDED_PROFILE_NAME, whereOf } from './recording-db';
 
@@ -105,13 +105,27 @@ describe('getProfileByPublicId — the gate', () => {
 
 describe('updateProfileRoutine — the write uses the SAME predicate as the read', () => {
   it('scopes the UPDATE by household_id too', async () => {
-    await updateProfileRoutine(PROFILE, { version: 1, order: [{ key: 'strength' }] });
+    await updateProfileRoutine(PROFILE, { version: 1, order: [{ key: STRENGTH_KEY }] });
     const update = queryMatching(recording, /^update "profiles"/i);
     const where = whereOf(update);
     expect(where).toContain('"profiles"."public_id" = $');
     expect(where).toContain('"profiles"."deleted_at" is null');
     expect(where).toContain('"profiles"."household_id" = $');
     expect(update.values).toContain(ONE_HOUSEHOLD_ID);
+  });
+
+  // The whole WHERE, not its parts: `toContain` above still passes if a conjunct becomes an
+  // alternation (`… or true`), which would let a member write another household's athlete.
+  // `db:verify` does not run this writer (it is DAL-local, docs/features/write-path.md), so this
+  // emitted-SQL case is its one foreign-id proof. Plan: docs/plans/td-routine-editor-authz.md § 2.
+  it('the WHERE is exactly the live, in-household conjunction, bound to this id and household', async () => {
+    await updateProfileRoutine(PROFILE, { version: 1, order: [{ key: STRENGTH_KEY }] });
+    const update = queryMatching(recording, /^update "profiles"/i);
+    expect(whereOf(update)).toBe(
+      ' where (("profiles"."public_id" = $2 and "profiles"."household_id" = $3)' +
+        ' and "profiles"."deleted_at" is null) returning "public_id"',
+    );
+    expect(update.values.slice(1)).toEqual([PROFILE, ONE_HOUSEHOLD_ID]);
   });
 });
 
@@ -296,7 +310,7 @@ describe('no household → dark, not leaky', () => {
     await expect(scoped.listProfiles()).resolves.toEqual([]);
     await expect(scoped.getProfileByPublicId(PROFILE)).resolves.toBeNull();
     await expect(
-      scoped.updateProfileRoutine(PROFILE, { version: 1, order: [{ key: 'strength' }] }),
+      scoped.updateProfileRoutine(PROFILE, { version: 1, order: [{ key: STRENGTH_KEY }] }),
     ).resolves.toBeNull();
     // PROF-1 a-r: a rename with no resolved household must not reach the database either. Without
     // this the new writer would be the one path in the file that fails OPEN of the scope check.
