@@ -4,6 +4,10 @@
      `bug-fix` as well if it fixes a defect.
      gh pr create --milestone "Beta 0" --label FAM-1 -->
 
+## In plain words
+
+<!-- Two to four sentences for a reader who doesn't know the project: what changes for a person using the app or working on the code, and why. No ids, file names or coined terms; the detail goes below. -->
+
 ## Description
 
 <!-- What and why. Reference the backlog id (e.g. V0-1). -->
