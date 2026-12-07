@@ -1543,8 +1543,7 @@ the ledger (7 days after the apply for a household or an athlete; 3 for a progra
 
 - **Never attach compute to it while the destructive step's sitting is open**: it holds the same
   database name and rows as production, so it passes every gate a correction has, except the erasure
-  scripts' pinned host (CX2), which refuses it on `--apply` and on the account re-check. Their dry run,
-  and every other correction, would still read or write it.
+  scripts' pinned host (CX2), which refuses it on `--apply` and on the account re-check. `erase-household`'s dry run, and every other correction, would still read or write it (the one-shot fresh-start erasure is production-only in both modes).
 - **Delete it on its expiry date**, and record the deleted date. Delete the ledger entry once Neon's
   point-in-time window has also passed the apply date (§ "The deletion ledger").
 
@@ -1797,9 +1796,10 @@ It reads in one read-only snapshot and writes nothing. Then:
 - **Check the runner's `target:` host against the production project's endpoint in the Neon console,
   and record it.** Steps 4, 5 and both re-checks must print the same host.
 - **`production pin: yes`.** The script compares a SHA-256 of the host with the one in
-  `erasure-gates.ts` (`PRODUCTION_DB_HOST_SHA256`) and prints yes or no, never the host. `no` means the
-  string is not production's direct one (a branch, the pooler, another project): stop, `--apply` would
-  refuse. **If production itself moved to another endpoint**, the pin is updated by a PR before the
+  `erasure-gates.ts` (`PRODUCTION_DB_HOST_SHA256`) and prints yes or no, never the host. `no` is
+  followed by its reason: for the host, the string is not production's direct one (a branch, the
+  pooler, another project); otherwise a setting to remove (a `PG*` variable, an extra parameter).
+  Stop either way: `--apply` would refuse. **If production itself moved to another endpoint**, the pin is updated by a PR before the
   sitting goes on, double-checked as an erasure PR. The digest is taken from the host the Neon
   console shows for the production project, never from `$PROD_DB`:
   `read -r PROD_HOST && printf %s "$PROD_HOST" | tr 'A-Z' 'a-z' | shasum -a 256 | cut -d' ' -f1; unset PROD_HOST`.

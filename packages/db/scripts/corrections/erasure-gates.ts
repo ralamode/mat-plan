@@ -51,14 +51,15 @@ const LOCAL_REFUSAL = 'this erasure does not run against a local database; nothi
  * The SHA-256 (hex) of production's direct database host, lower-cased: the gate's one POSITIVE test
  * for production (CX2, erasure-13, maintainer 2026-12-07; plan → "Refresh · CX2"). A writable copy of
  * production on another host keeps the name `mat_plan`, its rows and its journal, so every other check
- * passes it, and the run would print `✓ erased` while production still holds the person. The digest,
- * not the host, so this public repo does not publish production's endpoint.
+ * passes it, and the run would print `✓ erased` while production still holds the person. The host
+ * is not secret (the runbook says so); the digest keeps it out of the repo's text, and does not stop a
+ * determined guess at a structured endpoint name.
  *
  * ⚠️ **If production moves to another Neon endpoint, every `--apply` refuses until a PR updates this**
  * (runbook → "Delete a household and everyone in it", step 3).
  */
 export const PRODUCTION_DB_HOST_SHA256 =
-  '7566cd38da298afb298652e55ec8e7d8abdd9d4d8947bf976c86115d766fece8';
+  '3536a4ca0ec4ee6cdea08cb6f95443e5edecd3130d76103e71375f22e0efb310';
 
 /**
  * The host `db:verify` names when it rehearses an entry on PGlite, where the URL is checked and never
@@ -80,7 +81,14 @@ const PINNED_URL_PARAMS: readonly string[] = ['sslmode', 'channel_binding'];
  * somewhere the URL does not say. A pinned run refuses while any is set, rather than reason about
  * which one the URL shadows.
  */
-const PINNED_ENV_FALLBACKS: readonly string[] = ['PGOPTIONS', 'PGPORT', 'PGPASSWORD'];
+const PINNED_ENV_FALLBACKS: readonly string[] = [
+  'PGOPTIONS',
+  'PGPORT',
+  'PGPASSWORD',
+  // Node's TLS: `pg` passes `ssl: {}`, so these decide whether `verify-full` verifies anything.
+  'NODE_TLS_REJECT_UNAUTHORIZED',
+  'NODE_EXTRA_CA_CERTS',
+];
 
 /** Postgres's port, the only one a pinned target may name (Neon's endpoints listen on it). */
 const PINNED_PORT = '5432';
@@ -93,17 +101,24 @@ const PIN_REFUSAL =
 
 /**
  * Why a target that `--apply` (or a production-only read) would act on is not production, or `null`
- * (CX2). Fixed text only: the host is never echoed. `env` is the process's, a parameter so the unit
- * test can drive it.
+ * (CX2). Fixed text only: the host is never echoed. Reads `process.env` for `pg`'s fallbacks.
  */
-function pinnedHostIssue(
-  url: string,
-  env: Readonly<Record<string, string | undefined>> = process.env,
-): string | null {
+function pinnedHostIssue(url: string): string | null {
+  // `pg-connection-string` re-encodes a string holding whitespace or a malformed `%` escape and
+  // resolves it against a base host, so it would dial a different host than the one parsed here.
+  if (/\s/.test(url) || /%(?![0-9a-f]{2})/i.test(url)) {
+    return 'the target URL holds whitespace or a malformed % escape; nothing erased';
+  }
   const parsed = new URL(url); // `hostIssueOf` has already parsed it
+  const env = process.env;
   for (const key of parsed.searchParams.keys()) {
     if (!PINNED_URL_PARAMS.includes(key)) {
       return `the target URL carries a connection parameter --apply does not allow (only ${PINNED_URL_PARAMS.join(', ')}); nothing erased`;
+    }
+    // `pg-connection-string` takes the LAST value and `withVerifiedTls` upgrades the FIRST, so
+    // `sslmode=require&sslmode=disable` would pass a first-value check and connect without TLS.
+    if (parsed.searchParams.getAll(key).length !== 1) {
+      return `the target URL repeats ${key}; nothing erased`;
     }
   }
   const fallback = PINNED_ENV_FALLBACKS.find((name) => (env[name] ?? '') !== '');
@@ -151,9 +166,11 @@ export const PRODUCTION_PIN_PREFIX = 'production pin: ';
  * ledger records the apply's line.
  */
 export function productionPinLine(url: string): string {
-  return pinnedHostIssue(url) === null
+  const issue = pinnedHostIssue(url);
+  // The reason is fixed text (never the host): a set `PGPASSWORD` is not a wrong host.
+  return issue === null
     ? `${PRODUCTION_PIN_PREFIX}yes`
-    : `${PRODUCTION_PIN_PREFIX}no, so --apply refuses this target`;
+    : `${PRODUCTION_PIN_PREFIX}no, so --apply refuses this target: ${issue.replace(/; nothing erased$/, '')}`;
 }
 
 /**

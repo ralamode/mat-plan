@@ -1978,7 +1978,19 @@ async function graphCounts(tx: VerifyTx): Promise<Record<string, number>> {
 const REMOTE = `postgres://u:p@${REHEARSAL_DB_HOST}/postgres?sslmode=require`;
 /** A copy of production on another host: it keeps every name, so only the pin can refuse it (CX2). */
 const COPY_URL = 'postgres://u:p@ep-copy.invalid/postgres?sslmode=require';
-const NO_ERASE_ENV = { DATABASE_URL: undefined, [EXPECT_ERASED_ROWS]: undefined } as const;
+/** `pg`'s env fallbacks, which the pinned path refuses (CX2): cleared so a developer's shell cannot redden a proof. */
+const NO_PG_FALLBACKS = {
+  PGOPTIONS: undefined,
+  PGPORT: undefined,
+  PGPASSWORD: undefined,
+  NODE_TLS_REJECT_UNAUTHORIZED: undefined,
+  NODE_EXTRA_CA_CERTS: undefined,
+} as const;
+const NO_ERASE_ENV = {
+  DATABASE_URL: undefined,
+  [EXPECT_ERASED_ROWS]: undefined,
+  ...NO_PG_FALLBACKS,
+} as const;
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 async function verifyOneShotErasure(): Promise<void> {
@@ -2259,6 +2271,7 @@ async function verifyOneShotErasure(): Promise<void> {
 // migration check and the global catalog compare (plan → "Refresh · PR 2b", R2b-1 to R2b-5).
 
 const NO_2B_ENV = {
+  ...NO_PG_FALLBACKS,
   ...NO_ERASE_ENV,
   [ERASURE_TARGET_ENV.household]: undefined,
   [ERASURE_TARGET_ENV.athlete]: undefined,
@@ -2595,8 +2608,10 @@ async function verifyHouseholdErasure(): Promise<void> {
     // CX2: a copy of production on another host keeps every name; --apply refuses it, its dry run reads
     // and says so, yes or no only.
     assert.ok(
-      (await texts(run({ ...target, DATABASE_URL_UNPOOLED: COPY_URL }, false))).includes(
-        `${PRODUCTION_PIN_PREFIX}no, so --apply refuses this target`,
+      (await texts(run({ ...target, DATABASE_URL_UNPOOLED: COPY_URL }, false))).some((l) =>
+        l.startsWith(
+          `${PRODUCTION_PIN_PREFIX}no, so --apply refuses this target: the target host is not`,
+        ),
       ),
       'PRIV-3 CX2: a dry run against a copy of production on another host says the pin does not match',
     );
@@ -2857,6 +2872,10 @@ async function verifyHouseholdErasure(): Promise<void> {
       ),
       "PRIV-3 2b: --apply erases exactly the dry run's total",
     );
+    assert.ok(
+      applied.includes(`${PRODUCTION_PIN_PREFIX}yes`),
+      'PRIV-3 CX2: --apply prints the pin line the ledger records',
+    );
     assert.deepEqual(
       personal(applied),
       [
@@ -2902,8 +2921,9 @@ async function verifyHouseholdErasure(): Promise<void> {
     // refuses.
     assert.ok(
       again.some((l) => l.startsWith('NOT FOUND: no household has that id')) &&
+        again.includes(`${PRODUCTION_PIN_PREFIX}yes`) &&
         again.some((l) => l.startsWith('households not in SEED_PUBLIC_IDS: ')),
-      'PRIV-3 2b: a dry run after the erasure says NOT FOUND, with the households note',
+      'PRIV-3 2b: a dry run after the erasure says NOT FOUND, with the pin line and the households note',
     );
     await assert.rejects(
       run({ ...target, [EXPECT_ERASED_ROWS]: '0' }, true),

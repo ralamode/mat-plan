@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 import { SEED_HOUSEHOLD_PUBLIC_ID, SEED_PROFILE_PUBLIC_ID } from '@mat-plan/shared';
 import { DrizzleQueryError } from 'drizzle-orm';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   ErasureCountMismatch,
@@ -52,6 +52,21 @@ const seededHouseholdErasureIssue = (url: string | undefined, observed: string |
  */
 const PROD = `postgres://u:secret@${REHEARSAL_DB_HOST}/mat_plan?sslmode=require`;
 const COPY = 'postgres://u:secret@ep-copy-123.us-east-2.aws.neon.tech/mat_plan?sslmode=require';
+
+/** `pg`'s and Node's env fallbacks, which the pinned path refuses: cleared so the ambient shell cannot decide a row. */
+const PIN_ENV = [
+  'PGOPTIONS',
+  'PGPORT',
+  'PGPASSWORD',
+  'NODE_TLS_REJECT_UNAUTHORIZED',
+  'NODE_EXTRA_CA_CERTS',
+] as const;
+beforeEach(() => {
+  for (const name of PIN_ENV) vi.stubEnv(name, '');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe('the one-shot erasure runs against production only (CAT-3 R0, D1)', () => {
   it('a remote, named, non-preview target passes before and after connecting', () => {
@@ -234,25 +249,24 @@ describe("the gate recognises production's host on --apply and the production-on
     }
   });
 
-  it.each(['PGOPTIONS', 'PGPORT', 'PGPASSWORD'])('%s in the environment refuses', (name) => {
-    vi.stubEnv(name, name === 'PGOPTIONS' ? 'endpoint=ep-copy-123' : '6543');
-    try {
-      for (const [apply, productionOnly] of PINNED) {
-        expect(erasureTargetIssue(PROD, null, { apply, productionOnly })).toMatch(
-          new RegExp(`^${name} is set in the environment`),
-        );
-      }
-      // The dry run reads, so its fallbacks are not the pin's business.
-      expect(erasureTargetIssue(PROD, null, { apply: false, productionOnly: false })).toBeNull();
-    } finally {
-      vi.unstubAllEnvs();
+  it.each(PIN_ENV)('%s in the environment refuses', (name) => {
+    vi.stubEnv(name, name === 'PGOPTIONS' ? 'endpoint=ep-copy-123' : '0');
+    for (const [apply, productionOnly] of PINNED) {
+      expect(erasureTargetIssue(PROD, null, { apply, productionOnly })).toMatch(
+        new RegExp(`^${name} is set in the environment`),
+      );
     }
+    // The dry run reads, so its fallbacks are not the pin's business.
+    expect(erasureTargetIssue(PROD, null, { apply: false, productionOnly: false })).toBeNull();
+    expect(productionPinLine(PROD)).toBe(
+      `${PRODUCTION_PIN_PREFIX}no, so --apply refuses this target: ${name} is set in the environment: unset it and run again`,
+    );
   });
 
   it('the dry run says yes or no, never the host', () => {
     expect(productionPinLine(PROD)).toBe(`${PRODUCTION_PIN_PREFIX}yes`);
     expect(productionPinLine(COPY)).toBe(
-      `${PRODUCTION_PIN_PREFIX}no, so --apply refuses this target`,
+      `${PRODUCTION_PIN_PREFIX}no, so --apply refuses this target: the target host is not production's pinned host (a copy of production on another host passes every other check)`,
     );
     expect(productionPinLine(COPY)).not.toMatch(/ep-|secret/);
   });
