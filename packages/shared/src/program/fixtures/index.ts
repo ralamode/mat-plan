@@ -62,6 +62,15 @@ export type {
 // A day as a LATER build serves it, and as this build reads it (Beta 1 chunk 0, PR 1). Never in
 // `DAY_PLAN_FIXTURES`: no producer of this build ever makes it, so it is never pending either.
 export { LATER_BUILD_DAY_WIRE, laterBuildDayAsRead } from './later-build';
+// The named result values each lane builds against (Beta 1 chunk 0, PR 7b; refresh P49).
+export {
+  CHANGE_DAYS_RESULTS,
+  COPY_STARTER_RESULTS,
+  EXTRA_RESULTS,
+  MOVE_WORKOUT_RESULTS,
+  ROW_RESULTS,
+  SETUP_RESULTS,
+} from './results';
 
 const YESTERDAY = '2026-11-13';
 const seeded = stamped(seedWorld());

@@ -17,14 +17,7 @@ import {
 import * as dueness from './dueness';
 import * as contract from './index';
 import * as prescribedText from './prescribed-text';
-import {
-  DAY_PLAN_FIXTURES,
-  laterBuildDayAsRead,
-  PROGRAM_LIST_FIXTURES,
-  PROGRAM_VIEW_FIXTURES,
-  todayTwoPrograms,
-  WORKOUT_DRAFT_FIXTURES,
-} from './fixtures';
+import { laterBuildDayAsRead, READ_FIXTURE_MAPS, todayTwoPrograms } from './fixtures';
 import * as tolerant from './tolerant';
 import { tolerantDayPlanSchema } from './tolerant';
 import * as writes from './writes';
@@ -274,14 +267,14 @@ describe('a read or a result carries no movedBy and no clientId (K12, L5)', () =
 
   it('finds neither key in any fixture, the later build’s day included', () => {
     const fixtures = {
-      ...DAY_PLAN_FIXTURES,
-      ...WORKOUT_DRAFT_FIXTURES,
-      ...PROGRAM_LIST_FIXTURES,
-      ...PROGRAM_VIEW_FIXTURES,
+      ...Object.assign({}, ...Object.values(READ_FIXTURE_MAPS)),
       'later-build-day-as-read': laterBuildDayAsRead,
     };
-    // The premise: the four FAM-1 maps and the later build are all here.
-    expect(Object.keys(fixtures).length).toBeGreaterThan(30);
+    // The premise: every read map, main and pending (P47), and the later build are all here.
+    expect(Object.keys(fixtures)).toEqual(
+      expect.arrayContaining(['today-two-programs', 'worst-case-day', 'worst-case-program']),
+    );
+    expect(Object.keys(fixtures).length).toBeGreaterThan(45);
     for (const [name, fixture] of Object.entries(fixtures)) {
       const keys = valueKeys(fixture);
       for (const key of NOT_READ) expect(keys.has(key), `${name} holds ${key}`).toBe(false);
