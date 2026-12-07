@@ -155,9 +155,13 @@ git push -u origin HEAD
 gh pr create --title "<conventional title>" --body-file <scratchpad>/pr-body.md
 ```
 
-Build the body from the PR template: Description (what, why, backlog id, plan link), Type, How
-tested (with boundary cases for endpoints), Test configuration, Screenshots, Diagram. Rules:
+Build the body from the PR template: In plain words, Description (what, why, backlog id, plan
+link), Where this sits (if it advances something larger), Type, How tested (with boundary cases for
+endpoints), Test configuration, Screenshots, Diagram. Rules:
 
+- **In plain words** comes first: two to four sentences for a reader who doesn't know the project,
+  saying what changes for a person using the app or working on the code, and why. No ids, file names
+  or coined terms in it; the technical detail follows in Description.
 - **Mermaid** for any schema, flow or model change: an ERD or flowchart that matches
   `docs/architecture.md`. The `pr-mermaid` check parses it on every description edit; the
   traps it catches are in `docs/lessons.md` → Mermaid.
@@ -217,7 +221,8 @@ else. Before stopping:
 - [ ] The branch contains `main`; `pnpm verify` is green, and `pnpm e2e:local` too if the smoke covers the flow.
 - [ ] `hold-the-bar` is clean, and `guides:check` and `status:check` pass.
 - [ ] The changelog fragment is in, and status, plan and roadmap moved in this PR if the change moves them.
-- [ ] The commit subject was re-read as a stranger would read it, and the PR body follows the template.
+- [ ] The commit subject was re-read as a stranger would read it, and the PR body follows the template,
+      opening with In plain words.
 - [ ] After the merge, the change was confirmed on `main` with `git grep`, not by the PR's label.
 
 ## Red flags
