@@ -18,14 +18,17 @@ export const runtime = 'nodejs';
 export const metadata: Metadata = { title: ROUTINE_COPY.heading };
 
 /**
- * V1-18 PR 2: the coach routine editor. A parent authors which activities are in a kid's routine and their
- * order (the checklist + ▲▼ the panel settled on). **Linked from Today since V1-23 D3** (below the logged
- * entries) — the Clerk-era parent nav will place it properly. The profile is re-resolved server-side (the
- * ownership seam); its routine is already resolved by the DAL, so the editor seeds from a real order.
+ * V1-18 PR 2: the routine editor. Any member of the household may edit any athlete's routine there,
+ * by design (docs/specs/crud-1-fix-it-yourself.md → "Who may do what in a household"). Since FAM-1 12f
+ * PR 5 it lists one item, Wrestling practice. **Linked from nowhere since PROF-1 a-r** (reached by URL
+ * only; `e2e/athletes.spec.ts` fails if the day page links here again). The profile is re-resolved
+ * server-side in the caller's household; its routine is already resolved by the DAL, so the editor
+ * seeds from a real order. A second open editor's save overwrites this one's, accepted until ACT-1:
+ * docs/tech-debt.md → "The routine editor: a second open editor overwrites a save".
  *
- * ⚠️ This comment used to say "Reachable by URL only — NOT linked from the kid's Today", which #157
- * falsified and did not update. It cost ONB-0's plan a false scope exclusion and a whole wasted panel
- * question before anyone opened `../page.tsx`. `docs/features/programming.md` had it right the whole time.
+ * ⚠️ Keep this comment in step with the links. #157 added a day-page link and left it saying "URL
+ * only", which cost ONB-0's plan a false scope exclusion and a wasted panel question; PROF-1 a-r took
+ * the link out again. `docs/features/programming.md` is the guide that tracks it.
  */
 export default async function RoutineEditorPage({
   params,

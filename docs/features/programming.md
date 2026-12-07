@@ -314,10 +314,12 @@ and complete; this is the one thing it cannot reach.
   the whole `/sign-in` subtree (`PUBLIC_PATH_TREES`). ✅ **`1c-4` is what made this safe** — the
   household scope is membership-derived, so a session decides _whose_ data a request gets; before it,
   deleting the gate would have widened access. ⚠️ The
-  routine editor's BOLA row closes **its authz half** here — `updateProfileRoutine` already writes
-  through `isLiveProfile(publicId, scope)`, so membership-derivation turns that scoping into
-  authorization for a caller outside the household. Inside one household any member still reaches any
-  kid's routine, by design, and that row's other halves stay open ([tech-debt](../tech-debt.md)).
+  routine editor's authz closed here — `updateProfileRoutine` already writes through
+  `isLiveProfile(publicId, scope)`, so membership-derivation turns that scoping into authorization for
+  a caller outside the household. Inside one household any member edits any athlete's routine, by
+  design (the CRUD-1 spec's acts table, "Edit an athlete's routine"); the two-tab overwrite and the
+  default-freeze are accepted until `ACT-1` ([tech-debt → "The routine editor: a second open editor
+  overwrites a save"](../tech-debt.md#the-routine-editor-a-second-open-editor-overwrites-a-save)).
 
 - **Fixture athletes are role-named, and the name is a const.** `SEED_PROFILE_NAME` /
   `SEED_PROFILE_2_NAME` (`packages/shared/src/seed-ids.ts`) hold `Athlete One` / `Athlete Two`. Never

@@ -1537,59 +1537,35 @@ success.` Harmless there — nothing referenced the files yet.
   the first visit). **Fix when it bites:** reserve height for the card, or resolve the zone before first
   paint (a `middleware` hint) — the same change that would remove the V1-6c refresh flash generally.
 
-### Coach routine editor: no real authz, and two accepted write semantics (V1-18 PR 2)
+<a id="coach-routine-editor-no-real-authz-and-two-accepted-write-semantics-v1-18-pr-2"></a>
 
-- **What & why (V1-18 PR 2):** the routine editor (`/p/[profileId]/routine` + `editRoutineAction`) ships
-  behind the access-gate stopgap with **existence-only** ownership (re-resolve by `public_id`), like every
-  other writer — profile tiles are "a UX switch, not a security boundary" (AGENTS.md). So ANY gate-holder can
-  edit ANY kid's routine. **Updated V1-23 (2026-09-26): it is no longer URL-only** — Today now renders an
-  `→ Edit {name}'s routine` link below the logged-entries list, so anyone past the access gate reaches the
-  editor in one tap. The obscurity was never a security control, so nothing regressed; but the sentence this
-  entry used to carry ("reachable by URL only … limits discoverability") is now false, and the mitigation it
-  implied is gone. **The gap was knowingly accepted when the link shipped**: there was no Clerk then (it
-  landed at Beta 0; ownership becomes membership-derived at `AUTH-1` 1c-4),
-  the household is three people behind one shared access gate, and the alternative — leaving the coach
-  affordance undiscoverable to make a BOLA hole feel smaller — is security theatre that costs the feature.
-  Two write semantics are also accepted, not bugs:
-  - **Default-freeze (panel C4):** a kid whose `routine_config` is `NULL` renders the live default; saving
-    from the editor **materializes** that default into the column, so the kid stops auto-tracking future
-    catalog additions (a new check-in won't appear in their now-frozen order). Authoring a routine is an
-    explicit opt-out of default-tracking.
-  - **Last-write-wins clobber (panel C6):** the write is an unconditional `SET routine_config = …` with no
-    client-`updated_at` LWW guard, so a stale second tab clobbers the first. No race with the kid logging on
-    Today — that writes the `entries` table, a different column.
-- **Two sharp edges the V1-23 link now EXPOSES to whoever finds it — deliberately not fixed there:**
-  - **A kid can remove `strength` itself and make the session unloggable, with nothing on screen saying
-    why.** `strength` is the first entry in `ROUTINE_CATALOG` and gets a `Remove` button like any other
-    row; Today's strength block is routine-DRIVEN, so dropping the key removes the program card **and**
-    the whole strength form. The kid then sees a Today with no way to log their session and no
-    explanation — the failure is silent and looks like a bug, not a setting they changed.
-  - **`Remove` fires with no confirm, and re-adding APPENDS — so the authored order is unrecoverable.**
-    `toggle()` (`apps/web/lib/routine/editor.ts:19-23`) filters on remove and `[...order, item]` on
-    re-add, so a mis-tapped `Remove` + `+ Add` puts the row at the BOTTOM; the only way back is the
-    ▲▼ buttons, one step at a time. There is no undo and no "restore default routine".
-  - **Fix when it bites:** a confirm (or undo) on `Remove`, a "Restore default routine" button, and
-    either pinning `strength` or an empty-state on Today explaining that strength is off this routine.
-    Ray deferred all three when the link shipped (V1-23 PR 2); use the app for a week first.
-- **Impact:** low today (single trusted household, pre-Clerk, occasional edits). The BOLA gap is the real
-  item; the two semantics are edge cases a single coach won't hit. The two sharp edges above are newly
-  **reachable** as of V1-23 — still low (one coach, three kids), but no longer hidden behind a URL.
-- ✅ **The authz half is closed at `AUTH-1` 1c-4 (2026-11-03) — the row is NOT.**
-  `updateProfileRoutine` already wrote through `isLiveProfile(publicId, scope)`, so
-  membership-derivation is what turns that scoping into authorization: a caller holding the access
-  code but no membership in this household can no longer reach any kid's routine. ⚠️ **Three things
-  this did not close.** (a) _"ANY gate-holder can edit ANY kid's routine"_ is still true **within one
-  household**, and deliberately — profile tiles are a UX switch, not a security boundary (AGENTS.md).
-  (b) The two accepted write semantics above (default-freeze, the LWW clobber) are untouched. (c) The
-  two sharp edges V1-23 exposed are untouched and still deferred. So the heading's _"no real authz"_
-  is what changed; the rest of this entry stands as written.
-- **Proposed fix (as written):** **`AUTH-1` 1c-4** closes the authz gap — not "Clerk v1.5": Clerk landed at Beta 0
-  and `1c-3b` already requires a session here; 1c-4 is what derives the scope from the principal. Scope
-  the DAL read + write by `household_id` (the
-  ownership seam every writer already re-resolves through). The LWW clobber is paid down with the offline/sync
-  LWW work (same `incoming >= stored` guard as the set-edit debt above). Default-freeze resolves naturally if
-  the editor gains a "reset to default" affordance or the write skips a no-op-vs-default save.
-- **Severity:** low (accepted for the pre-Clerk single-household deployment).
+### The routine editor: a second open editor overwrites a save
+
+> **Accepted and documented, 2026-12-07 (maintainer).** Until 2026-12-06 this entry was "Coach routine
+> editor: no real authz, and two accepted write semantics (V1-18 PR 2)"; the old anchor above still
+> resolves. The checks and their evidence: [td-routine-editor-authz.md](./plans/td-routine-editor-authz.md).
+
+- **Who may edit (closed):** any member of the household may edit any athlete's routine there, by
+  design. Editing a routine sits under "records and corrects" in the household's one rule
+  ([CRUD-1 spec → "Who may do what in a household"](./specs/crud-1-fix-it-yourself.md)). A signed-in
+  non-member, and another household's athlete by id, get the same refusal since `AUTH-1` 1c-4.
+  Members are adults by who is admitted, not by a check; that changes when an invite can admit
+  someone else (`INVITE-1`, G2). A child on an adult's signed-in phone is that adult to the server and
+  can save: accepted (profile tiles are a UX switch, not a security boundary).
+- **The two-tab overwrite (accepted):** the write is an unconditional `SET routine_config = …`, and it
+  does not bump `updated_at`. Since FAM-1 12f PR 5 a save changes one thing, whether Wrestling
+  practice is in the routine, so two open editors saving opposite values leave the later one. If the
+  later save took practice off (a stale tab wins), that athlete's logged practice is hidden from the
+  day page until practice is put back, and the earlier saver was told "Routine saved." Nothing is deleted; it stays in the export. `ACT-1` is owed: a save never
+  silently replaces a concurrent one, and a replay of the same save is success.
+- **The default-freeze (accepted):** a routine whose column is `NULL` follows the default; the first
+  save stores it, even an unchanged one, so later default changes stop reaching that athlete.
+  Invisible with one listed item. `ACT-1` decides whether activities have a default at all.
+- **The old sharp edges:** removing `strength` is closed in the editor (it no longer lists it, FAM-1
+  12f PR 5); the action still accepts an order without it, from a member. The unrecoverable order after Remove and re-add is moot with one listed item.
+- **Reopens when** the editor lists a second activity, or a link to it comes back
+  (`apps/web/e2e/athletes.spec.ts` fails on a day-page link; other screens are a review item).
+- **Severity:** low (reached by URL only; `ACT-1` replaces the editor).
 
 ### `embedded-postgres` downloads a Postgres binary on every install, incl. CI that never uses it
 
