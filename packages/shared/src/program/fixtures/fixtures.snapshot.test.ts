@@ -70,6 +70,8 @@ const RECORDED: Record<string, string> = {
   'view/adult-program-with-copy': 'f663973c676deaf9',
   'view/family-program-archived-athlete': '2e989660249967b2',
   'view/family-program-full-weekday': '244269dd6c6fc8a1',
+  // Added by chunk 0 PR 7b (P51), a new main fixture, not a change to one: the starter's stand-in.
+  'view/starter-stand-in': 'e9d1aa5a52a41636',
 };
 
 describe('the main fixtures are what they were before the builder moved onto dueness.ts', () => {
