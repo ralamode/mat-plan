@@ -595,13 +595,22 @@ export function elsewhereLine(elsewhere: boolean): CorrectionLine {
 export function missingRestatementIssue(
   env: Readonly<Record<string, string | undefined>>,
 ): string | null {
-  if ((env[EXPECT_ATHLETE_ID_TAIL] ?? '').trim() === '') {
-    return `--apply needs ${EXPECT_ATHLETE_ID_TAIL}, the id ending this sitting's dry run printed; nothing erased`;
-  }
-  if ((env[EXPECT_ATHLETE_BLOCKS] ?? '').trim() === '') {
-    return `--apply needs ${EXPECT_ATHLETE_BLOCKS}, the programs digest this sitting's dry run printed; nothing erased`;
+  for (const variable of [EXPECT_ATHLETE_ID_TAIL, EXPECT_ATHLETE_BLOCKS] as const) {
+    if ((env[variable] ?? '').trim() === '') return missingRestatement(variable);
   }
   return null;
+}
+
+/**
+ * The one refusal text for a restatement `--apply` was not given: used before `BEGIN`
+ * (`missingRestatementIssue`) and again by the late checks, which keep it for any caller that skips
+ * the early one. Names the variable, never a value.
+ */
+function missingRestatement(
+  variable: typeof EXPECT_ATHLETE_ID_TAIL | typeof EXPECT_ATHLETE_BLOCKS,
+): string {
+  const what = variable === EXPECT_ATHLETE_ID_TAIL ? 'id ending' : 'programs digest';
+  return `--apply needs ${variable}, the ${what} this sitting's dry run printed; nothing erased`;
 }
 
 /**
@@ -827,10 +836,9 @@ export function grainIssue(asked: ErasureGrain['kind'], report: ErasureReport): 
  * A refusal names the variable, never the value.
  */
 export function athleteTailIssue(raw: string | undefined, athletePublicId: string): string | null {
-  if (raw === undefined || raw.trim() === '') {
-    return `--apply needs ${EXPECT_ATHLETE_ID_TAIL}, the id ending this sitting's dry run printed; nothing erased`;
-  }
-  return raw.trim().toLowerCase() === athletePublicId.slice(-ATHLETE_ID_TAIL_LENGTH)
+  const value = (raw ?? '').trim();
+  if (value === '') return missingRestatement(EXPECT_ATHLETE_ID_TAIL);
+  return value.toLowerCase() === athletePublicId.slice(-ATHLETE_ID_TAIL_LENGTH)
     ? null
     : `${EXPECT_ATHLETE_ID_TAIL} does not match this athlete: stop and compare with the request; nothing erased`;
 }
@@ -843,10 +851,9 @@ export function athleteBlocksIssue(
   raw: string | undefined,
   blocks: readonly string[],
 ): string | null {
-  if (raw === undefined || raw.trim() === '') {
-    return `--apply needs ${EXPECT_ATHLETE_BLOCKS}, the programs digest this sitting's dry run printed; rolled back, nothing erased`;
-  }
-  return raw.trim().toLowerCase() === blocksDigest(blocks)
+  const value = (raw ?? '').trim();
+  if (value === '') return missingRestatement(EXPECT_ATHLETE_BLOCKS);
+  return value.toLowerCase() === blocksDigest(blocks)
     ? null
     : `${EXPECT_ATHLETE_BLOCKS} does not match the programs only this athlete was on: rolled back, nothing erased; re-run the dry run and put the list to the household`;
 }
