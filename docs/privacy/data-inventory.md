@@ -1277,10 +1277,13 @@ any point before the apply) has its entry deleted then. **An item entry** ("Remo
 program's, workout's or item's `public_id`, the household's keep-or-remove answers by the `public_id` of
 each copy or item they were asked about, whether the alternative was offered and the removal accepted,
 a count of adult athletes told, the dates a copy was sent and confirmed, the verifying channel and the
-dates; one that follows an athlete's erasure (a copy's or an item's "remove") is opened when the
-household gives that answer, held through the erasure's pause, and holds nothing of the athlete's (deleted at once if nothing is removed: an alternative, a refusal or a withdrawal; a Q12 rename's
+dates (deleted at once if nothing is removed: an alternative, a refusal or a withdrawal; a Q12 rename's
 entry is kept, with its new, neutral name so a restore can be replayed, and never the old text); never which athletes were
-on it, and no Clerk ids. It exists only because `OPS-3` cannot
+on it, and no Clerk ids. One that follows an athlete's erasure (a copy's or an item's "remove", or a
+program's on an adult's own request) is opened when the household gives that answer, marked `follows
+an athlete erasure` with that request's date, holds nothing of the athlete's (never the profile's
+`public_id`), and is held until the erasure has run (its pause, or its wait for `PRIV-3` 3b); if the
+erasure is withdrawn, it is deleted then unless the household says that removal still stands. It exists only because `OPS-3` cannot
 make a deletion survive a database restore without it, it lives **outside git and outside the restorable database**,
 and it is deleted once the restore windows have passed.
 

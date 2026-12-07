@@ -1117,9 +1117,12 @@ decided.
   workout's or a typed item's "remove" (report parts 2 and 3) is recorded when the household answers,
   as step 0 of "Remove one program, workout or typed item on request", marked as following the
   erasure, and that section runs from its step 2 once the athlete section's step 5 is done. Part 3
-  cannot be re-run after the apply, so that entry is the only list.
+  cannot be re-run after the apply, so that entry is the only list. Each such removal, an adult's
+  program "remove" above included, is a hand transaction through that section, which R3-10 rejected for the
+  athlete's own 4b; nothing proves it at item grain yet.
 - **The requesting household's id comes from the requester's sign-in.** Step 0 takes it from the
-  requester's own live `owner` membership in a read-only lookup, and step 3 checks it again before any
+  requester's own live `owner` membership (the consent-form signer's, the owner's, for an adult's own
+  request too) in a read-only lookup, and step 3 checks it again before any
   apply (security review P1), rather than only reading it from the verified request (R3-10's step 2
   and ledger bullets, Decided 2). A replay from the ledger uses the recorded id.
 
