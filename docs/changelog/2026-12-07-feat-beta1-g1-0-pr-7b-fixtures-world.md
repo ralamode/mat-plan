@@ -7,7 +7,7 @@ unchanged.
 - **2026-12-07** — **BETA1-G1 chunk 0 PR 7b: the pending fixtures, the named results and the render
   proof.** The fixture world can now hold Beta 1's facts (moves, an athlete's weekdays, extras,
   value origins, un-ticked sets and hidden programs), and only a world marked as Beta 1's may. From
-  such worlds, 14 pending `DayPlan` and 3 pending `ProgramView` fixtures cover each lane's inventory,
+  such worlds, 15 pending `DayPlan` and 3 pending `ProgramView` fixtures cover each lane's inventory,
   the spec's risky cases and realistic worst cases (three programs with two workouts moved in; a
   household of 25 athletes). `fixtures/results.ts` names the write results each lane builds against;
   the schema registry's examples import them. Every generic fixture check reads one list of maps,

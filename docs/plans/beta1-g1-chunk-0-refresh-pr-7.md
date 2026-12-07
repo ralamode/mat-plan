@@ -148,7 +148,10 @@ is the resolver's proof), `ProtoMove.clearedBy` (a move home) and a `moveClient`
 its id differs from `family-program`'s. The worst-case household's 22 added athletes are
 `a1001`–`a1022`, outside every lane's block, for PR 10's `lanes.ts`. The renders compare HTML with
 React's `useId` ids named by order of first appearance, which A31's control showed differ per
-render._
+render. **P50's "moved onto a day with a due one"** is a move onto a day whose week did not yet hold
+that workout (the move write refuses one that does, `already_on_day`); the state where a later
+week edit made it due there is its own fixture, `moved-onto-a-day-made-due`, sourced from the
+first (review of #938)._
 
 ### Tests and their controls
 

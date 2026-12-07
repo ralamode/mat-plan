@@ -297,6 +297,19 @@ function weekdayRowsOf(
   athlete: string,
   assignments: readonly ScheduleAssignment[],
 ): ScheduleWeekdayRow[] {
+  // A weekday period outside every assignment of its program would leave the athlete due on no day
+  // of it, silently: the world is wrong, so say so.
+  for (const w of world.weekdays ?? []) {
+    if (w.ath !== athlete) continue;
+    const covered = assignments.some(
+      (a) => programByPublicId(world, a.programPublicId).id === w.prog && coversDay(a, w.from),
+    );
+    if (!covered) {
+      throw new Error(
+        `fixture world: ${athlete}'s ${w.prog} weekdays from ${w.from} are on no assignment`,
+      );
+    }
+  }
   return assignments.flatMap((a) => {
     const prog = programByPublicId(world, a.programPublicId).id;
     const own = (world.weekdays ?? []).filter((w) => w.ath === athlete && w.prog === prog);

@@ -859,7 +859,17 @@ const movedWorld = g1World((world) => {
 });
 
 /** Athlete One's Conditioning, missed on Thursday, moved onto today, where it is due too. */
+/**
+ * The Family program with no Conditioning on Saturday: a move of Thursday's Conditioning onto
+ * Saturday is then allowed, since the write refuses a day that already holds the workout
+ * (`already_on_day`, spec P2/P3).
+ */
+const noSaturdayConditioning = (world: World) => {
+  const family = programOf(world, 'p1');
+  family.week[6] = family.week[6].filter((slot) => slot.wid !== 'w4');
+};
 const movedOntoDueWorld = g1World((world) => {
+  noSaturdayConditioning(world);
   world.moves = [
     {
       n: 3,
@@ -879,7 +889,15 @@ const changeDaysWorld = g1World((world) => {
   world.weekdays = [
     { ath: 'a1', prog: 'p1', days: [0, 1, 2, 3, 4, 5, 6], from: FIXTURE_SWITCH_DAY, to: TOMORROW },
     { ath: 'a1', prog: 'p1', days: [0, 1, 2, 3, 4, 6], from: TOMORROW },
-    { ath: 'a2', prog: 'p1', days: [1, 3, 5], from: FIXTURE_SWITCH_DAY },
+    // Every day until today, as Athlete Two's logged Thursday needs; Monday, Wednesday, Friday since.
+    {
+      ath: 'a2',
+      prog: 'p1',
+      days: [0, 1, 2, 3, 4, 5, 6],
+      from: FIXTURE_SWITCH_DAY,
+      to: FIXTURE_TODAY,
+    },
+    { ath: 'a2', prog: 'p1', days: [1, 3, 5], from: FIXTURE_TODAY },
   ];
 });
 
@@ -911,6 +929,16 @@ export const PENDING_DAY_PLAN_FIXTURE_SOURCES = deepFreeze({
     movedWorld,
   ),
   'moved-onto-a-due-day': from(movedOntoDueWorld, 'a1', FIXTURE_TODAY),
+  // Then a week edit put Conditioning back on Saturday: `saveWeek` is not refused, and the day
+  // lists it once, as the moved one, under its slot's label (spec § Workout occurrences).
+  'moved-onto-a-day-made-due': from(
+    edit(movedOntoDueWorld, (world) => {
+      programOf(world, 'p1').week[6].push({ label: 'Evening', wid: 'w4' });
+    }),
+    'a1',
+    FIXTURE_TODAY,
+    movedOntoDueWorld,
+  ),
   'moved-onto-a-full-day': from(
     g1World((world) => {
       // Sunday is Family-program rest: both land where neither has a slot, so both have no label.
@@ -1028,9 +1056,11 @@ export const PENDING_DAY_PLAN_FIXTURE_SOURCES = deepFreeze({
     }),
     'a1',
     FIXTURE_TODAY,
+    g1World(),
   ),
   'worst-case-day': from(
     g1World((world) => {
+      noSaturdayConditioning(world);
       world.programs.push({
         id: 'p930',
         name: longest('Pre-season strength and conditioning', PROGRAM_NAME_MAX),
@@ -1093,8 +1123,10 @@ const pendingDay = (name: keyof typeof PENDING_DAY_PLAN_FIXTURE_SOURCES): DayPla
  * - **Scheduling:** `move-destination` (Athlete Two's Heavy A, moved from yesterday to today, for
  *   travel; no slot today, so no label), `move-source` (yesterday: Heavy A is in `movedAway`, not
  *   `workouts`) and `after-move-home` (the move cleared: Heavy A back at home).
- * - **The risky cases:** `moved-onto-a-due-day` (Conditioning, due today and moved in: listed once,
- *   moved, with today's slot label), `moved-onto-a-full-day` (Sunday at `MAX_MOVED_ONTO_DAY`),
+ * - **The risky cases:** `moved-onto-a-due-day` (Thursday's Conditioning moved onto a Saturday
+ *   whose week then had none: listed after the day's due ones, all tickable),
+ *   `moved-onto-a-day-made-due` (a week edit then put Conditioning back on Saturday: listed once,
+ *   moved, with its slot's label; the move write itself refuses such a day), `moved-onto-a-full-day` (Sunday at `MAX_MOVED_ONTO_DAY`),
  *   `unticked-set` and `unticked-yesterday` (whose Heavy A is started, so not in the list), and
  *   `yesterday-after-change-days` (yesterday, a Friday, after today's change dropped Fridays from
  *   tomorrow: its workouts equal the day's before the change).
@@ -1112,6 +1144,7 @@ export const PENDING_DAY_PLAN_FIXTURES = {
   'move-source': pendingDay('move-source'),
   'after-move-home': pendingDay('after-move-home'),
   'moved-onto-a-due-day': pendingDay('moved-onto-a-due-day'),
+  'moved-onto-a-day-made-due': pendingDay('moved-onto-a-day-made-due'),
   'moved-onto-a-full-day': pendingDay('moved-onto-a-full-day'),
   'origins-and-marked-weight': pendingDay('origins-and-marked-weight'),
   'unticked-set': pendingDay('unticked-set'),
@@ -1141,7 +1174,11 @@ const fullHouseholdWorld = g1World((world) => {
 
 export const PENDING_PROGRAM_VIEW_FIXTURE_SOURCES = deepFreeze({
   'athlete-weekdays': { world: changeDaysWorld, program: 'p1', before: g1World() },
-  'occurrences-two-programs': { world: movedOntoDueWorld, program: 'p1', before: g1World() },
+  'occurrences-two-programs': {
+    world: movedOntoDueWorld,
+    program: 'p1',
+    before: g1World(noSaturdayConditioning),
+  },
   'worst-case-program': { world: fullHouseholdWorld, program: 'p1', before: null },
 } satisfies Record<string, ProgramViewFixtureSource>);
 

@@ -21,6 +21,7 @@ import {
   weekDraftSchema,
   workoutDraftSchema,
 } from '../program-shapes';
+import { isPathCovered, valuePaths } from '../../test-support/deep-keys';
 import { dayPlan, edit, programList, programOf, workoutDraft, workoutOf } from './build';
 import {
   adultProgramWithCopy,
@@ -43,6 +44,7 @@ import {
   FIXTURE_TODAY,
   fixtureIds,
   futurePreview,
+  G1_READ_PATHS,
   heavyADraft,
   heavyASupersets,
   newProgramEmpty,
@@ -1971,12 +1973,12 @@ describe('the pending fixtures are built from their sources (P46, P47)', () => {
   );
 
   it('fills no G1 key on any main fixture, and every G1 key on a G1 day (control)', () => {
-    for (const plan of Object.values(DAY_PLAN_FIXTURES)) {
-      expect(Object.keys(plan)).not.toContain('extras');
-      expect(Object.keys(plan)).not.toContain('occurrences');
-    }
-    for (const view of Object.values(PROGRAM_VIEW_FIXTURES)) {
-      for (const athlete of view.athletes) expect(Object.keys(athlete)).not.toContain('days');
+    // Every listed G1 path, at any depth (the digests in fixtures.snapshot.test.ts are the byte check).
+    for (const fixture of [
+      ...Object.values(DAY_PLAN_FIXTURES),
+      ...Object.values(PROGRAM_VIEW_FIXTURES),
+    ]) {
+      expect([...valuePaths(fixture)].filter((p) => isPathCovered(p, G1_READ_PATHS))).toEqual([]);
     }
     expect(PENDING_DAY_PLAN_FIXTURES['extras-today']).toMatchObject({
       extras: expect.any(Array),
@@ -2071,7 +2073,7 @@ const pendingWorkout = (name: keyof typeof PENDING_DAY_PLAN_FIXTURES, workoutNam
 
 describe('moves on a day (P28, P42)', () => {
   it('a moved-in workout carries its destination slot’s label, or none (owed by 7b)', () => {
-    expect(pendingWorkout('moved-onto-a-due-day', 'Conditioning')).toMatchObject({
+    expect(pendingWorkout('moved-onto-a-day-made-due', 'Conditioning')).toMatchObject({
       label: 'Evening',
       moved: { firstDueDay: '2026-11-12', fromDay: '2026-11-12', toDay: FIXTURE_TODAY },
     });
@@ -2081,10 +2083,24 @@ describe('moves on a day (P28, P42)', () => {
     });
   });
 
-  it('lists W once, as the moved occurrence, where it is also regularly due', () => {
-    const plan = PENDING_DAY_PLAN_FIXTURES['moved-onto-a-due-day'];
+  it('lists W once, as the moved occurrence, where a later week edit made it regularly due', () => {
+    const plan = PENDING_DAY_PLAN_FIXTURES['moved-onto-a-day-made-due'];
     expect(plan.workouts.filter((w) => w.name === 'Conditioning')).toHaveLength(1);
     expect(plan.workouts.find((w) => w.name === 'Conditioning')?.moved).toBeDefined();
+    // Reachable: the move was made while Saturday had no Conditioning, so the write allowed it.
+    const before = PENDING_DAY_PLAN_FIXTURE_SOURCES['moved-onto-a-day-made-due'].before;
+    expect(before).toBe(PENDING_DAY_PLAN_FIXTURE_SOURCES['moved-onto-a-due-day'].world);
+    expect(programOf(before!, 'p1').week[6].map((slot) => slot.wid)).not.toContain('w4');
+  });
+
+  it('a workout moved onto a day with due ones: all listed, the regular ones first (spec Test 3)', () => {
+    const plan = PENDING_DAY_PLAN_FIXTURES['moved-onto-a-due-day'];
+    const family = plan.workouts.filter((w) => w.programPublicId === fixtureIds.program('p1'));
+    expect(family.map((w) => [w.name, Boolean(w.moved)])).toEqual([
+      ['Morning habits', false],
+      ['Heavy B', false],
+      ['Conditioning', true],
+    ]);
   });
 
   it('lists a moved-away workout on its home day only, and not in workouts', () => {

@@ -83,36 +83,43 @@ describe('the shipped screens render a pending fixture as they render it without
 });
 
 describe('the proof’s controls', () => {
-  const pendingPaths = new Set(
-    [
-      ...Object.values(PENDING_DAY_PLAN_FIXTURES),
-      ...Object.values(PENDING_PROGRAM_VIEW_FIXTURES),
-    ].flatMap((fixture) => [...valuePaths(fixture)]),
-  );
-  const mainPaths = new Set(
-    Object.entries(READ_FIXTURE_MAPS)
-      .filter(([map]) => !map.startsWith('PENDING_'))
-      .flatMap(([, fixtures]) => Object.values(fixtures).flatMap((f) => [...valuePaths(f)])),
-  );
+  const pathsOf = (fixtures: Record<string, unknown>) =>
+    new Set(Object.values(fixtures).flatMap((fixture) => [...valuePaths(fixture)]));
+  // Day against day and view against view: a path one shape has is no alibi for the other (P48).
+  const shapes = [
+    {
+      pending: pathsOf(PENDING_DAY_PLAN_FIXTURES),
+      main: pathsOf(READ_FIXTURE_MAPS.DAY_PLAN_FIXTURES),
+    },
+    {
+      pending: pathsOf(PENDING_PROGRAM_VIEW_FIXTURES),
+      main: pathsOf(READ_FIXTURE_MAPS.PROGRAM_VIEW_FIXTURES),
+    },
+  ];
+  const pendingPaths = new Set(shapes.flatMap((shape) => [...shape.pending]));
+  const mainDayPaths = shapes[0]!.main;
 
   it('a render is stable: one fixture rendered twice is the same HTML (A31)', () => {
     const plan = PENDING_DAY_PLAN_FIXTURES['worst-case-day'];
     expect(dayHtml(plan)).toBe(dayHtml(plan));
   });
 
-  it('every key path a pending fixture holds and no main fixture does is a G1 path, or below one', () => {
-    const added = [...pendingPaths].filter((path) => !mainPaths.has(path));
-    expect(added.length).toBeGreaterThan(0);
-    expect(added.filter((path) => !isPathCovered(path, G1_READ_PATHS))).toEqual([]);
+  it('every key path a pending fixture holds and no main fixture of its shape does is a G1 path, or below one', () => {
+    for (const { pending, main } of shapes) {
+      const added = [...pending].filter((path) => !main.has(path));
+      expect(added.length).toBeGreaterThan(0);
+      expect(added.filter((path) => !isPathCovered(path, G1_READ_PATHS))).toEqual([]);
+    }
   });
 
-  it('catches a new key planted beside a listed one (control)', () => {
+  it('catches a new key planted beside a listed one, and a view’s key planted on a day (control)', () => {
     const [first, ...rest] = PENDING_DAY_PLAN_FIXTURES['moved-onto-a-due-day'].workouts;
-    const planted = { workouts: [{ ...first, movedX: true }, ...rest] };
+    // `itemCount` is a ProgramView workout's key: a day's main paths must not excuse it.
+    const planted = { workouts: [{ ...first, movedX: true, itemCount: 3 }, ...rest] };
     const uncovered = [...valuePaths(planted)].filter(
-      (path) => !mainPaths.has(path) && !isPathCovered(path, G1_READ_PATHS),
+      (path) => !mainDayPaths.has(path) && !isPathCovered(path, G1_READ_PATHS),
     );
-    expect(uncovered).toEqual(['workouts[].movedX']);
+    expect(uncovered.sort()).toEqual(['workouts[].itemCount', 'workouts[].movedX']);
   });
 
   it('every listed path occurs in some pending fixture', () => {
