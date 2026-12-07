@@ -89,14 +89,16 @@ export const CHANGE_DAYS_RESULTS = deepFreeze({
 } satisfies Record<string, ChangeDaysResult>);
 
 /**
- * A row write whose effect was already there (K5's replay): `applied: false`, on `unticked-set`'s
- * Neck bridge, re-ticked with what it held.
+ * A replay whose row has since changed (K5; `rowResultSchema`'s docblock): `unticked-set`'s Neck
+ * bridge was re-ticked at 30 seconds, then amended to 45, and the first re-tick's lost response is
+ * retried. The answer is the row as stored now, with `applied: false`. A replay of a row that is
+ * unchanged answers the original success instead, with no `applied`, so it has no value here.
  */
 export const ROW_RESULTS = deepFreeze({
   replayed: {
     ok: true,
     entryPublicId: fixtureIds.entry(1101),
-    values: { quantities: [{ slot: 'primary', unit: 'sec', value: 30 }] },
+    values: { quantities: [{ slot: 'primary', unit: 'sec', value: 45 }] },
     applied: false,
   },
 } satisfies Record<string, RowResult>);

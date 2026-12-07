@@ -2019,6 +2019,50 @@ describe('a hidden program (owed by 7b)', () => {
   it('refuses a logged row of it on the day built: a no-longer-live workout is the resolver’s proof', () => {
     expect(() => dayPlan(hide('p2'), 'a1', YESTERDAY_OF_FIXTURES)).toThrow(/hidden p2/);
   });
+
+  it('is in no program list: the programs page and Copy to', () => {
+    const stretching = fixtureIds.program('p2');
+    expect(programList(hide('p2')).map((p) => p.programPublicId)).not.toContain(stretching);
+    expect(programView(hide('p2'), 'p1').otherPrograms.map((p) => p.programPublicId)).not.toContain(
+      stretching,
+    );
+    // Control: live, it is in both.
+    expect(programList(seeded).map((p) => p.programPublicId)).toContain(stretching);
+    expect(programView(seeded, 'p1').otherPrograms.map((p) => p.programPublicId)).toContain(
+      stretching,
+    );
+  });
+});
+
+describe('an un-ticked set is still a set (P57, K5)', () => {
+  it('counts as logged today: Change days then takes effect tomorrow', () => {
+    const source = PENDING_DAY_PLAN_FIXTURE_SOURCES['unticked-set'].world;
+    const [set] = source.unticked ?? [];
+    if (!set) throw new Error('unticked-set holds no un-ticked set');
+    const base = PENDING_PROGRAM_VIEW_FIXTURE_SOURCES['athlete-weekdays'].world;
+    const athleteTwo = (world: typeof base) =>
+      programView(world, 'p1').athletes.find((a) => a.profilePublicId === fixtureIds.athlete('a2'));
+    expect(athleteTwo(base)?.days?.from).toBe(FIXTURE_TODAY);
+    const unticked = edit(base, (world) => {
+      world.unticked = [...(world.unticked ?? []), { ...set, ath: 'a2', day: FIXTURE_TODAY }];
+    });
+    expect(athleteTwo(unticked)?.days?.from).toBe(addDays(FIXTURE_TODAY, 1));
+  });
+
+  it('keeps the unit it was logged in when the prescription’s changes', () => {
+    const source = PENDING_DAY_PLAN_FIXTURE_SOURCES['unticked-yesterday'];
+    const inKg = edit(source.world, (world) => {
+      for (const set of world.unticked ?? []) set.unit = 'kg';
+    });
+    const units = (plan: DayPlan) =>
+      plan.workouts
+        .flatMap((w) => w.items)
+        .flatMap((item) => item.rows)
+        .filter((row) => row.unticked)
+        .flatMap((row) => row.unticked?.values.quantities.map((q) => q.unit) ?? []);
+    expect(units(dayPlan(inKg, 'a2', YESTERDAY_OF_FIXTURES))).toContain('kg');
+    expect(units(PENDING_DAY_PLAN_FIXTURES['unticked-yesterday'])).not.toContain('kg');
+  });
 });
 
 const YESTERDAY_OF_FIXTURES = '2026-11-13';
@@ -2064,6 +2108,10 @@ describe('moves on a day (P28, P42)', () => {
     const plan = PENDING_DAY_PLAN_FIXTURES['after-move-home'];
     expect(plan.movedAway).toEqual([]);
     expect(pendingWorkout('after-move-home', 'Heavy A').moved).toBeUndefined();
+    // Its source as a writer leaves it: cleared, with no reason left on the row.
+    const [move] = PENDING_DAY_PLAN_FIXTURE_SOURCES['after-move-home'].world.moves ?? [];
+    expect(move).toMatchObject({ clearedBy: 2 });
+    expect(move?.reason).toBeUndefined();
   });
 
   it('a full day holds MAX_MOVED_ONTO_DAY moved-in workouts, after the regular ones', () => {
@@ -2150,7 +2198,10 @@ describe('the occurrences on a day (P43)', () => {
     expect(list.filter((o) => o.firstDueDay < windowStart)).toEqual([
       expect.objectContaining({ name: 'Heavy A', onDay: '2026-11-08', reason: 'competition' }),
     ]);
-    expect(list.filter((o) => o.onDay < FIXTURE_TODAY && !o.started).length).toBeGreaterThan(2);
+    const missed = list.filter(
+      (o) => o.firstDueDay >= windowStart && o.onDay < FIXTURE_TODAY && !o.started,
+    );
+    expect(missed.length).toBeGreaterThanOrEqual(2);
     expect(list.filter((o) => o.started)).toEqual([
       expect.objectContaining({ name: 'Morning habits', onDay: FIXTURE_TODAY }),
     ]);
@@ -2178,6 +2229,23 @@ describe('the worst cases (P52) and the program page’s G1 keys', () => {
     }
   });
 
+  it('each generated athlete lists the whole two weeks: both ends of the window', () => {
+    const generated = new Set(
+      Array.from({ length: MAX_HOUSEHOLD_ATHLETES - 3 }, (_, i) =>
+        fixtureIds.athlete(`a${1001 + i}`),
+      ),
+    );
+    const athletes = PENDING_PROGRAM_VIEW_FIXTURES['worst-case-program'].athletes.filter((a) =>
+      generated.has(a.profilePublicId),
+    );
+    expect(athletes).toHaveLength(generated.size);
+    for (const athlete of athletes) {
+      const days = (athlete.occurrences ?? []).map((o) => o.firstDueDay).sort();
+      expect(days[0]).toBe(addDays(FIXTURE_TODAY, -MISSED_MOVE_WINDOW_DAYS));
+      expect(days.at(-1)).toBe(addDays(FIXTURE_TODAY, MOVE_AHEAD_DAYS));
+    }
+  });
+
   it('days start tomorrow for a program logged today, and read Monday first', () => {
     const [one, two] = PENDING_PROGRAM_VIEW_FIXTURES['athlete-weekdays'].athletes;
     expect(one?.days).toEqual({ weekdays: [1, 2, 3, 4, 6, 0], from: addDays(FIXTURE_TODAY, 1) });
@@ -2200,5 +2268,8 @@ describe('the worst cases (P52) and the program page’s G1 keys', () => {
     expect(starterStandIn.workouts.map((w) => w.name)).toEqual(
       familyProgram.workouts.map((w) => w.name),
     );
+    // A copy's workouts are its own rows: no id is the Family program's.
+    const familyIds = new Set(familyProgram.workouts.map((w) => w.workoutPublicId));
+    expect(starterStandIn.workouts.filter((w) => familyIds.has(w.workoutPublicId))).toEqual([]);
   });
 });

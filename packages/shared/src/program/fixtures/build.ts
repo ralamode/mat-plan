@@ -468,7 +468,8 @@ function untickedRow(
       u.set === set,
   );
   if (!found) return {};
-  const values = rowValues(world, item, found.v);
+  // In the unit it was logged in, which a later edit of the prescription leaves alone.
+  const values = rowValues(world, found.unit ? { ...item, unit: found.unit } : item, found.v);
   return { unticked: { values, ...(found.origins ? { origins: found.origins } : {}) } };
 }
 
@@ -766,8 +767,11 @@ export function workoutDraft(world: World, programId: string, wid: string): Work
 /** The household's athletes as every list shows them: the ones who are not archived. */
 const unarchived = (world: World) => world.athletes.filter((a) => !a.archived);
 
+/** The household's programs as every list shows them: a hidden one is in none (C21). */
+const livePrograms = (world: World) => world.programs.filter((p) => !p.hidden);
+
 export function programList(world: World): ProgramList {
-  return world.programs.map((program) => ({
+  return livePrograms(world).map((program) => ({
     ...programRef(world, program.id),
     // Who is on it, of the athletes who are not archived (C36): as every list of a household.
     athletes: unarchived(world)
@@ -822,7 +826,7 @@ export function programView(world: World, programId: string): ProgramView {
         })),
       ]),
     ) as ProgramView['week'],
-    otherPrograms: world.programs
+    otherPrograms: livePrograms(world)
       .filter((other) => other.id !== programId)
       .map((other) => programRef(world, other.id)),
   };
@@ -837,7 +841,8 @@ export function programView(world: World, programId: string): ProgramView {
 function g1AthleteKeys(world: World, athlete: string, programId: string, since: string) {
   if (!world.g1) return {};
   const facts = factsOf(world, athlete);
-  const loggedToday = world.entries.some(
+  // A set of the program today, live or un-ticked, as `started` counts it (P57).
+  const loggedToday = [...world.entries, ...(world.unticked ?? [])].some(
     (e) => e.ath === athlete && e.prog === programId && e.day === world.today,
   );
   const changeFrom = loggedToday ? addDays(world.today, 1) : world.today;

@@ -155,8 +155,11 @@ export type ProtoWorld = {
   extras?: ProtoExtra[];
   /** Each logged row's origins (K4, K5), by its entry's `n`. A row with none reads `unknown`. */
   origins?: Record<number, ValueOrigins>;
-  /** Sets that were un-ticked (K5, L5): what they held. A row is logged or un-ticked, not both. */
-  unticked?: Array<ProtoEntry & { origins?: ValueOrigins }>;
+  /**
+   * Sets that were un-ticked (K5, L5): what they held, in `unit` when that is not the item's unit
+   * now. A row is logged or un-ticked, not both.
+   */
+  unticked?: Array<ProtoEntry & { origins?: ValueOrigins; unit?: Unit }>;
 };
 
 const { check, count, reps, weight_reps, duration, time_sets, distance } = TRACKING_TYPE;

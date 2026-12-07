@@ -653,10 +653,25 @@ const fullWeekdayWorld = edit(seeded, (world) => {
 });
 /**
  * The starter's stand-in (P51): the Family program's workouts and week, copied into the household
- * under its own name, with nobody on it yet, as a starter copy is right after it is made.
+ * under its own name, with nobody on it yet, as a starter copy is right after it is made. A copy's
+ * workouts are new rows, so each takes its own id (`w1` → `w9401`), never the Family program's.
  */
 const starterStandInWorld = edit(seeded, (world) => {
-  world.programs.push({ ...baseProgram(), id: 'p940', name: 'Starter stand-in' });
+  const copied = (wid: string) => `w94${wid.slice(1).padStart(2, '0')}`;
+  const family = baseProgram();
+  const week = Object.fromEntries(
+    Object.entries(family.week).map(([day, slots]) => [
+      day,
+      slots.map((slot) => ({ ...slot, wid: copied(slot.wid) })),
+    ]),
+  ) as typeof family.week;
+  world.programs.push({
+    ...family,
+    id: 'p940',
+    name: 'Starter stand-in',
+    workouts: family.workouts.map((w) => ({ ...w, wid: copied(w.wid) })),
+    week,
+  });
 });
 const archivedAthleteWorld = edit(seeded, (world) => {
   for (const athlete of world.athletes) if (athlete.id === 'a2') athlete.archived = true;
@@ -885,7 +900,11 @@ export const PENDING_DAY_PLAN_FIXTURE_SOURCES = deepFreeze({
   'move-source': from(movedWorld, 'a2', YESTERDAY),
   'after-move-home': from(
     edit(movedWorld, (world) => {
-      for (const move of world.moves ?? []) move.clearedBy = 2;
+      // Moving home clears the row: its reason goes with it.
+      for (const move of world.moves ?? []) {
+        move.clearedBy = 2;
+        delete move.reason;
+      }
     }),
     'a2',
     YESTERDAY,
@@ -926,9 +945,10 @@ export const PENDING_DAY_PLAN_FIXTURE_SOURCES = deepFreeze({
       const n = (wid: string, iid: string, set: number) =>
         entryNumber(world, 'a1', YESTERDAY, wid, iid, set);
       world.origins = {
+        // 8 reps as prescribed; 27.5 lb typed over the prescribed 25.
         [n('w2', 'dbbench', 1)]: {
-          reps: { origin: 'typed' },
-          quantities: [{ slot: 'primary', origin: 'prescribed' }],
+          reps: { origin: 'prescribed' },
+          quantities: [{ slot: 'primary', origin: 'typed' }],
         },
         // The never-copy mark on a weight (K4's `no_copy`).
         [n('w2', 'dbbench', 2)]: {
@@ -1102,6 +1122,8 @@ export const PENDING_DAY_PLAN_FIXTURES = {
   'worst-case-day': pendingDay('worst-case-day'),
 } as const satisfies Record<keyof typeof PENDING_DAY_PLAN_FIXTURE_SOURCES, DayPlan>;
 
+const FULL_WINDOW_START = '2026-11-02';
+
 /** The worst-case household (P52): `MAX_HOUSEHOLD_ATHLETES` athletes, all on the Family program. */
 const fullHouseholdWorld = g1World((world) => {
   const extra = Array.from({ length: MAX_HOUSEHOLD_ATHLETES - world.athletes.length }, (_, i) => ({
@@ -1111,7 +1133,8 @@ const fullHouseholdWorld = g1World((world) => {
   }));
   world.athletes.push(...extra);
   for (const athlete of extra)
-    world.assign[athlete.id] = [{ prog: 'p1', from: FIXTURE_SWITCH_DAY }];
+    // From before the move window opens, so each lists the full two weeks P42 covers.
+    world.assign[athlete.id] = [{ prog: 'p1', from: FULL_WINDOW_START }];
   // Adult One too, after their own program, so every athlete of the household is on this page.
   world.assign.a3?.push({ prog: 'p1', from: FIXTURE_SWITCH_DAY });
 });

@@ -49,6 +49,10 @@ function stableIds(html: string) {
   });
 }
 
+/** The G1 key paths a value still holds: the stripped input must hold none, or the proof is void. */
+const g1PathsOf = (value: unknown) =>
+  [...valuePaths(value)].filter((path) => isPathCovered(path, G1_READ_PATHS));
+
 const dayHtml = (plan: DayPlan) => {
   const html = render(
     <DayScreen plan={plan} actions={createFakeDayActions(plan, () => {}).actions} />,
@@ -67,10 +71,14 @@ const programHtml = (program: ProgramView) => {
 
 describe('the shipped screens render a pending fixture as they render it without its G1 keys', () => {
   it.each(Object.entries(PENDING_DAY_PLAN_FIXTURES))('DayScreen, %s', (_name, plan) => {
-    expect(dayHtml(plan)).toBe(dayHtml(withoutPaths(plan, G1_READ_PATHS)));
+    const stripped = withoutPaths(plan, G1_READ_PATHS);
+    expect(g1PathsOf(stripped)).toEqual([]);
+    expect(dayHtml(plan)).toBe(dayHtml(stripped));
   });
   it.each(Object.entries(PENDING_PROGRAM_VIEW_FIXTURES))('ProgramScreen, %s', (_name, view) => {
-    expect(programHtml(view)).toBe(programHtml(withoutPaths(view, G1_READ_PATHS)));
+    const stripped = withoutPaths(view, G1_READ_PATHS);
+    expect(g1PathsOf(stripped)).toEqual([]);
+    expect(programHtml(view)).toBe(programHtml(stripped));
   });
 });
 
