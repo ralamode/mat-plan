@@ -1099,7 +1099,8 @@ Each finding was verified against the tree. `P0 · P1 · P2`, ids PF, DS:
 
 ## Refresh · CX2 (2026-12-07): the gate recognises production's host
 
-_Pending erasure-13 (the maintainer's choice and the digest). Written for its recommended option._
+_Decided (erasure-13, maintainer, 2026-12-07): option 1, the pinned digest; it replaces R2b-1's "no positive
+test for production" for the host. Mutations 828–829._
 
 **The defect.** The database gate (R2b-1, `erasureTargetIssue`, `erasure-gates.ts:68`) refuses only
 what it can recognise as not production. A writable copy of production on another host (a Neon
@@ -1140,7 +1141,7 @@ true)` or the error). Fail closed instead of relying on it: the gate refuses a U
   calls only the bound one. New rows: a copy on another host refuses on `--apply` and on the re-check
   and passes a dry run; a trailing dot, an upper-case host (passes: lower-cased), `-pooler`, an
   `options` parameter and an `endpoint=` password all refuse; the pin is 64 lower-case hex.
-- **CX2-6. Mutations** (2 from the board's range): the pin check removed; the check gated on `apply`
+- **CX2-6. Mutations** 828–829: the pin check removed; the check gated on `apply`
   only (the re-check then passes a copy). Each goes red on its unit row.
 - **CX2-7. Docs.** `runbooks.md`: step 3's host check stays (it is how an operator spots a wrong
   string early) and gains one line on the pin and how to update it; the "branch with compute passes
