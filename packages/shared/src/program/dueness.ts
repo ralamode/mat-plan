@@ -105,7 +105,8 @@ export type DueOccurrence = {
   move?: ScheduleMove;
 };
 
-const covers = (period: { from: string; lastDay: string | null }, day: string) =>
+/** Whether a period (an assignment or a weekday row, `lastDay` inclusive) covers `day`. */
+export const covers = (period: { from: string; lastDay: string | null }, day: string) =>
   period.from <= day && (period.lastDay === null || day <= period.lastDay);
 
 /**

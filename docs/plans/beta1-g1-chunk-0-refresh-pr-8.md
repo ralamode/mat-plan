@@ -113,7 +113,17 @@ the day would list the workouts at home, and a program not on that day or a work
 longer holds on that weekday sorts after the ones that are, as a moved-in workout sorts after the
 regularly due ones (P42); 7b's builder sorted those first, and 8b's switch to `scheduleKeys`
 changes it. `scheduleKeys` leaves which day reads carry `occurrences` (P43's range) to its caller.
-The P28 owed line ("W listed once") is a vector here, since `scheduleKeys` reads it._
+The P28 owed line ("W listed once") is a vector here, through `scheduleKeys`. **After review
+(#941):** P56's "the one an active move row of (W, `firstDueDay`) in that program names" is
+narrowed: the occurrence is the program's assignment covering `firstDueDay` with its active row or W
+regularly due there, as `dueness.ts` resolves it, and an active row of another assignment only when
+that finds nothing (a row of an ended assignment never takes over a new one's occurrence; `canMoveBack`
+and `movedAway` follow it). Every destination, home included, must sit in that assignment. The
+replay also reads a row whose assignment the facts no longer hold (Take off removing a start), so
+2w loads the athlete's move rows whatever their assignment. A Change days whose `from` is earlier
+than a weekday row still to come (a device a day behind) replaces that row when the weekday is
+sent and drops it when it is not, so two live rows of a weekday never overlap. `becomesDue` reads
+only rows whose assignment covers their `toDay`._
 
 ### Tests and their controls
 

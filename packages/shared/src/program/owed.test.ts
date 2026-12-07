@@ -144,6 +144,9 @@ describe('The pending fixtures and the named results: owed by PR 8, PR 10, 2w an
     '2w: the resolver’s three `canMoveBack`s and `days`, and the schedule writers’ answers and writes, agree with `schedule-rules.ts` on the case table',
   );
   it.todo(
+    '2w: the move writer’s facts hold the athlete’s move rows whatever their assignment, a removed start’s included, so a retry after Take off removed the start answers its receipt (schedule-rules.ts’ replay; #941 review)',
+  );
+  it.todo(
     'PR 10: registers the move and setup cases, widens `Case.action` with `SetupActions`, and seeds each preview fake with its source (P64)',
   );
   it.todo(
