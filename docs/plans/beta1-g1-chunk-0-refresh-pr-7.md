@@ -151,7 +151,10 @@ React's `useId` ids named by order of first appearance, which A31's control show
 render. **P50's "moved onto a day with a due one"** is a move onto a day whose week did not yet hold
 that workout (the move write refuses one that does, `already_on_day`); the state where a later
 week edit made it due there is its own fixture, `moved-onto-a-day-made-due`, sourced from the
-first (review of #938)._
+first (review of #938). The pending maps, `READ_FIXTURE_MAPS`, `G1_READ_PATHS` and the results
+are `fixtures/pending.ts` (`@mat-plan/shared/program/fixtures/pending`), not the fixtures barrel
+(files row 7 says `fixtures/index.ts`): built at load, they grew the preview's client bundle past
+PERF-1's budget. PR 10, which lists them in the preview, imports that subpath._
 
 ### Tests and their controls
 

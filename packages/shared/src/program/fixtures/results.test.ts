@@ -16,7 +16,7 @@ import {
   MOVE_WORKOUT_RESULTS,
   ROW_RESULTS,
   SETUP_RESULTS,
-} from './index';
+} from './pending';
 
 /**
  * The named result values (chunk 0 PR 7b, P49): each parses by its own schema and comes back

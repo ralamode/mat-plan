@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 import type { DayPlan, ProgramView } from '@mat-plan/shared';
+import { DAY_PLAN_FIXTURES, programsList } from '@mat-plan/shared/program/fixtures';
 import {
-  DAY_PLAN_FIXTURES,
   G1_READ_PATHS,
   PENDING_DAY_PLAN_FIXTURES,
   PENDING_PROGRAM_VIEW_FIXTURES,
-  programsList,
   READ_FIXTURE_MAPS,
-} from '@mat-plan/shared/program/fixtures';
+} from '@mat-plan/shared/program/fixtures/pending';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 

@@ -65,16 +65,18 @@ import {
   familyProgram,
   FIXTURE_TODAY,
   fixtureIds,
+  heavyADraft,
+  programsList,
+  todayTwoPrograms,
+} from '../program/fixtures';
+import {
   CHANGE_DAYS_RESULTS,
   COPY_STARTER_RESULTS,
   EXTRA_RESULTS,
-  heavyADraft,
   MOVE_WORKOUT_RESULTS,
-  programsList,
   ROW_RESULTS,
   SETUP_RESULTS,
-  todayTwoPrograms,
-} from '../program/fixtures';
+} from '../program/fixtures/pending';
 import { tolerantDayPlanSchema } from '../program/tolerant';
 import {
   addExtraSchema,

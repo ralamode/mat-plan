@@ -17,7 +17,8 @@ import {
 import * as dueness from './dueness';
 import * as contract from './index';
 import * as prescribedText from './prescribed-text';
-import { laterBuildDayAsRead, READ_FIXTURE_MAPS, todayTwoPrograms } from './fixtures';
+import { laterBuildDayAsRead, todayTwoPrograms } from './fixtures';
+import { READ_FIXTURE_MAPS } from './fixtures/pending';
 import * as tolerant from './tolerant';
 import { tolerantDayPlanSchema } from './tolerant';
 import * as writes from './writes';
@@ -94,13 +95,13 @@ describe('the registry holds the whole contract', () => {
     }
   });
 
-  it('lists every `./program/*` subpath the package exports, the fixtures aside', () => {
+  it('lists every `./program/*` subpath the package exports, the fixtures (both subpaths) aside', () => {
     // A subpath nobody lists here is one whose schemas no proof sees.
     const manifest = JSON.parse(
       readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
     ) as { exports: Record<string, string> };
     const subpaths = Object.keys(manifest.exports)
-      .filter((key) => key.startsWith('./program/') && key !== './program/fixtures')
+      .filter((key) => key.startsWith('./program/') && !key.startsWith('./program/fixtures'))
       .map((key) => key.slice(2));
     expect(subpaths.length).toBeGreaterThan(2);
     for (const subpath of subpaths) expect(Object.keys(CONTRACT_MODULES)).toContain(subpath);

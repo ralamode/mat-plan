@@ -44,7 +44,6 @@ import {
   FIXTURE_TODAY,
   fixtureIds,
   futurePreview,
-  G1_READ_PATHS,
   heavyADraft,
   heavyASupersets,
   newProgramEmpty,
@@ -55,11 +54,6 @@ import {
   PROGRAM_LIST_FIXTURES,
   PROGRAM_VIEW_FIXTURE_SOURCES,
   PROGRAM_VIEW_FIXTURES,
-  PENDING_DAY_PLAN_FIXTURE_SOURCES,
-  PENDING_DAY_PLAN_FIXTURES,
-  PENDING_PROGRAM_VIEW_FIXTURE_SOURCES,
-  PENDING_PROGRAM_VIEW_FIXTURES,
-  READ_FIXTURE_MAPS,
   programsList,
   programsListArchivedAthlete,
   starterStandIn,
@@ -75,6 +69,14 @@ import {
   yesterdayEditedAfterLogging,
   yesterdayHalfDone,
 } from './index';
+import {
+  G1_READ_PATHS,
+  PENDING_DAY_PLAN_FIXTURE_SOURCES,
+  PENDING_DAY_PLAN_FIXTURES,
+  PENDING_PROGRAM_VIEW_FIXTURE_SOURCES,
+  PENDING_PROGRAM_VIEW_FIXTURES,
+  READ_FIXTURE_MAPS,
+} from './pending';
 
 /**
  * The contract's named fixtures (FAM-1 plan §4, §8).

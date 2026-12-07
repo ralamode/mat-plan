@@ -13,6 +13,7 @@
     "./catalog/fixture": "./src/catalog/fixture.ts",
     "./program/dueness": "./src/program/dueness.ts",
     "./program/fixtures": "./src/program/fixtures/index.ts",
+    "./program/fixtures/pending": "./src/program/fixtures/pending.ts",
     "./program/prescribed-text": "./src/program/prescribed-text.ts",
     "./program/tolerant": "./src/program/tolerant.ts",
     "./program/writes": "./src/program/writes.ts",
