@@ -2671,7 +2671,9 @@ prints `✗ REFUSED/FAILED` for both kinds of stop. A **refusal** is a reason th
 rolled back:
 
 - `EXPECT_ATHLETE_ID_TAIL does not match this athlete …`: stop and compare with the request. The
-  tail typed is not the profile step 3 showed.
+  tail typed is not the profile step 3 showed. The tail is a read-back, not a second key: the script
+  resolves the athlete by the id you passed, so typing its end only proves you compared step 3's
+  name, `kind:` and tail with the request. That comparison is the check; do it before typing.
 - `EXPECT_ATHLETE_BLOCKS does not match the programs only this athlete was on …`: the list changed
   since the dry run. Dry run again, and put the new list to the household (step 1).
 - `athlete not in this household …`, before the core or from its second look after the locks: the
@@ -3071,7 +3073,7 @@ one spelling:
     catalog's names and its aliases ("Squats" next to "Squat" is refused, not only an exact slug).
     **No command runs this yet: `PRIV-3` PR 3b scripts it.** Until then, type the new name into the app's
     item picker for this household, without saving, and refuse any name it offers as an existing item.
-- **psql history:** `:old` is the text being removed. Run this session with `PSQL_HISTFILE=/dev/null`,
+- **psql history:** `:old` is the text being removed. Run this session with `PSQL_HISTORY=/dev/null`,
   so it does not land in `~/.psql_history`.
 - **Cut the restore branch first**, held 3 days, as for a removal.
 
