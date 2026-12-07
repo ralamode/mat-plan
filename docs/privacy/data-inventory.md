@@ -29,8 +29,8 @@ only way a notice about minors' health data is worth anything.
 > household's `public_id` and the program list with each keep-or-remove answer (ids and answers
 > only). Removing a program with an athlete waits for 3b, so a waiting entry is held until the
 > erasure runs, or deleted when the request is withdrawn; §8 says what it holds and how long. A copy
-> or a typed item to remove does not wait: it is its own request after the erasure. The entry also
-> records who asked (`owner` or `adult`), and its household id comes from the requester's own
+> or a typed item to remove does not wait: it is its own request, recorded when the household
+> answers and run after the erasure. The entry also records who asked (`owner` or `adult`), and its household id comes from the requester's own
 > sign-in. The athlete's name and id tail are printed to the
 > operator to compare with the request and recorded nowhere. Nothing is received or sent anywhere new.
 > 🔴 **§7 re-read 2026-12-04 for Sentry's build telemetry** (#909): `withSentryConfig` now sets
@@ -1273,7 +1273,8 @@ any point before the apply) has its entry deleted then. **An item entry** ("Remo
 program's, workout's or item's `public_id`, the household's keep-or-remove answers by the `public_id` of
 each copy or item they were asked about, whether the alternative was offered and the removal accepted,
 a count of adult athletes told, the dates a copy was sent and confirmed, the verifying channel and the
-dates (deleted at once if nothing is removed: an alternative, a refusal or a withdrawal; a Q12 rename's
+dates; one that follows an athlete's erasure (a copy's or an item's "remove") is opened when the
+household gives that answer, held through the erasure's pause, and holds nothing of the athlete's (deleted at once if nothing is removed: an alternative, a refusal or a withdrawal; a Q12 rename's
 entry is kept, with its new, neutral name so a restore can be replayed, and never the old text); never which athletes were
 on it, and no Clerk ids. It exists only because `OPS-3` cannot
 make a deletion survive a database restore without it, it lives **outside git and outside the restorable database**,
