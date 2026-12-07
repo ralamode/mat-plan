@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
+index 03d41c9d..077b6591 100644
+--- a/packages/db/src/erasure/erase.ts
++++ b/packages/db/src/erasure/erase.ts
+@@ -336,7 +336,7 @@ function athleteScopeOf(t: GraphTable): (p: number) => SQL {
+ function rowsFor(t: GraphTable, scope: OwnerScope, athlete: Athlete): SQL {
+   const household = householdRowsOf(t, scope);
+   if (athlete === null) return household;
+-  return sql`(${household}) AND (${athleteScopeOf(t)(athlete.id)})`;
++  return athleteScopeOf(t)(athlete.id);
+ }
+ 
+ /** The tables the grain walks, child before parent: `HOUSEHOLD_GRAPH`, or `ATHLETE_GRAPH`'s. */
