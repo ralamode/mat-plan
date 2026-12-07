@@ -5281,8 +5281,8 @@ console.log(
   // ⚠️ **The obvious inversion — "every non-seed row is now OWNED" — was FALSE when this was written.**
   // V1-1b's backfill fixture ~4,500 lines up inserts a `movements` row with RAW SQL and
   // `gen_random_uuid()`: non-seed `public_id`, `pattern IS NULL`, `household_id IS NULL`. Since
-  // 2026-11-30 that fixture deletes its row once its own proofs have run, so the table-wide form may
-  // now hold; it is not asserted here (unprobed), and the scoped form below stays.
+  // 2026-11-30 that fixture deletes its row once its own proofs have run, and since 2026-12-07 the
+  // table-wide form is asserted after (4/4) below, over THIS read; the scoped form here stays.
   //
   // So the honest invariant is scoped to **rows this run's resolver actually returned**: every one of
   // them is either a curated global row (global-first resolved reference data) or owned by the
@@ -5354,11 +5354,15 @@ console.log(
   // assertion redundant. (`db:verify` never runs against production, which is why the CHECK exists at
   // all; the CHECK cannot express membership, which is why this does.)
   //
-  // ⚠️ **SCOPED TO RESOLVER-TOUCHED ROWS** — see the warning at (4) above: V1-1b's raw-SQL backfill
-  // fixture mints a non-seed row at `household_id IS NULL` (deleted again since 2026-11-30, before
-  // this line). The table-wide invariant was left to **`TEN-2c-1`** (the split backfill) and is not
-  // asserted here. Said plainly rather than implied, because this is the gap between
-  // "the denial window is closed" and "the read leak is closed".
+  // Two forms, scoped first. The SCOPED one reads only rows the resolver returned, so as the first
+  // failure it names the resolver as the writer. The TABLE-WIDE one after it reads every global row
+  // in `allMovements` (2026-12-07, plan: docs/plans/td-ten-2c-table-wide-membership.md), whoever wrote
+  // it: V1-1b's raw-SQL backfill fixture mints a non-seed row at `household_id IS NULL` and must
+  // delete it before (4), and mutation 650 is that cleanup removed.
+  // ⚠️ **Table-wide at ONE point, on the fixtures database.** It reuses (4)'s read, so it sees rows
+  // written before (4) and none written after it (the inline proofs below and the module calls at the
+  // end of the run). Nothing writes between that read and here; a write added in between needs a fresh
+  // read. Production is still `TEN-2c-1`'s, where `db:verify` never runs.
   const resolverGlobal = resolverTouched.filter((m) => m.householdId === null);
   assert.ok(
     resolverGlobal.length > 0,
@@ -5372,6 +5376,17 @@ console.log(
       .sort(),
     [],
     'TEN-2c END-STATE MEMBERSHIP (4/4): every GLOBAL row the resolver returned is a member of MOVEMENT_SEED_PUBLIC_IDS — exact set membership, not a slug test and not a public_id-prefix test (both were tried in this arc and both were wrong). This is layer 2 of movements_global_row_has_pattern, which can only require a `pattern` (or, since CAT-3 A1, a non-strength modality)',
+  );
+  assert.deepEqual(
+    appAuthored
+      .filter((m) => m.householdId === null)
+      .map((m) => m.slug)
+      .sort(),
+    [],
+    'TEN-2c END-STATE MEMBERSHIP, TABLE-WIDE: as (4) read the table, no GLOBAL movements row written ' +
+      'before this point, by any writer, is outside the curated catalog (an exact member of ' +
+      'MOVEMENT_SEED_PUBLIC_IDS, or a test-library row). The scoped assertion above covers only rows the ' +
+      'resolver returned. Rows written after (4) are not seen here',
   );
   // CAT-3 F1-i: "every curated row carries the `pattern` the CHECK requires" read the old built-ins,
   // of which a fixtures database holds none; (1/4) above proves it over the test library's rows.
@@ -5394,7 +5409,8 @@ console.log(
       `duplicate, and a household holds its own row for a SEEDED slug alongside the curated one, on ` +
       `COMMITTED rows (the state movements_slug_unique forbade until 0017); and of ${allMovements.length} rows ` +
       `(${appAuthored.length} app-authored), every row the REAL resolver returned is either curated-global or ` +
-      `owned by the household that asked, with every global one an exact member of MOVEMENT_SEED_PUBLIC_IDS ` +
+      `owned by the household that asked, with every global one an exact member of MOVEMENT_SEED_PUBLIC_IDS, ` +
+      `and no global row in the table as (4) read it is outside the curated catalog ` +
       `— 2a's all-NULL dark gate, re-taken and inverted twice`,
   );
 }
