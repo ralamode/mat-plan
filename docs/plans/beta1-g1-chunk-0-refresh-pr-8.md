@@ -123,7 +123,13 @@ replay also reads a row whose assignment the facts no longer hold (Take off remo
 2w loads the athlete's move rows whatever their assignment. A Change days whose `from` is earlier
 than a weekday row still to come (a device a day behind) replaces that row when the weekday is
 sent and drops it when it is not, so two live rows of a weekday never overlap. `becomesDue` reads
-only rows whose assignment covers their `toDay`._
+only rows whose assignment covers their `toDay`. **After the re-check:** a moved
+occurrence is listed in `occurrences` only when a request with its key names its row (the wire key
+cannot tell an ended assignment's from a new one's; owed to PR 11's Delta). A removed start's rows
+answer only their own workout's replay and count toward no cap. Change days keeps a sent weekday
+only when its row runs on, and leaves an unsent row still to come alone, so an unchanged save from
+a device a day behind is still the no-op. The home arm of the assignment bound is defence in
+depth._
 
 ### Tests and their controls
 

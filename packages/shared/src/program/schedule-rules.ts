@@ -87,14 +87,21 @@ export function moveHorizonRefusal(request: MoveRequest, today: string): MoveRef
  * cleared chain's one row that was active when it was cleared (P24); then as a row's own id, which
  * answers `moved_home` once a move home cleared it (RG40), else that row's two days (RG22).
  *
- * **A row whose assignment the facts no longer hold is read too:** Take off removes a start still
- * to come (a soft delete), and a move of that assignment must still answer its receipt. The writer
+ * **A row whose assignment the facts no longer hold is read too, for the request's workout only:**
+ * Take off removes a start still to come (a soft delete), and a move of that assignment must still
+ * answer its receipt. Such a row counts nowhere else (not the cap, not an occurrence). The writer
  * therefore loads the athlete's move rows whatever their assignment (owed to 2w).
  */
-function replayOf(facts: ScheduleFacts, programPublicId: string, clientId: string) {
+function replayOf(facts: ScheduleFacts, programPublicId: string, input: MoveWorkout) {
+  const { clientId, workoutPublicId } = input;
+  // An unknown assignment's row is kept only for the request's workout, which names its program,
+  // so the lookup stays scoped to the athlete and program (§ Replay contract).
   const rows = facts.moves.filter((m) => {
     const program = programOfAssignment(facts, m.assignmentId);
-    return program === programPublicId || program === undefined;
+    return (
+      program === programPublicId ||
+      (program === undefined && m.workoutPublicId === workoutPublicId)
+    );
   });
   const cleared = rows.filter((m) => m.clearedByClientId === clientId);
   if (cleared.length) {
@@ -176,6 +183,8 @@ function judge(
   if (!home && toDay < today) return { result: refuse('past_day') };
   // Every day must sit inside the occurrence's assignment (ruled 2026-12-05: § Open questions
   // (PR 8), 1), and home must still be regularly due, so a move home never leaves W due nowhere.
+  // For home the first conjunct is defence in depth: `occurrenceFor` only names an assignment that
+  // covers home, or a fallback row whose home is not regularly due.
   if (!covers(assignment, toDay) || (home && !regularlyDueOn(facts, w, toDay))) {
     return { result: refuse('not_scheduled') };
   }
@@ -197,7 +206,13 @@ function judge(
   // The cap: active rows onto `toDay`, across programs, due there or not (spec § the cap). This
   // occurrence's own active row is elsewhere (`onDay`), so the count is the day's after the write
   // less this one.
-  const onto = facts.moves.filter((m) => isActiveMove(m) && m.toDay === toDay).length;
+  // A row of a removed start (its assignment not in the facts) is the replay's only.
+  const onto = facts.moves.filter(
+    (m) =>
+      isActiveMove(m) &&
+      m.toDay === toDay &&
+      programOfAssignment(facts, m.assignmentId) !== undefined,
+  ).length;
   if (onto >= MAX_MOVED_ONTO_DAY) return { result: refuse('limit_reached') };
   return {
     result,
@@ -216,7 +231,7 @@ export function decideMove(
   input: MoveWorkout,
   today: string,
 ): MoveDecision {
-  const replay = replayOf(facts, programPublicId, input.clientId);
+  const replay = replayOf(facts, programPublicId, input);
   if (replay) return { result: replay };
   const horizon = moveHorizonRefusal(input, today);
   if (horizon) return { result: horizon };
@@ -365,7 +380,8 @@ export function applyChangeDays(facts: ScheduleFacts, write: ChangeDaysWrite): S
  * `clientId`s it recorded, which it records only when this returned a write (RG46 (b)).
  *
  * An archived athlete, a hidden program and an athlete not on the program from `from` answer
- * `not_found`. The set in effect on `from` answers the no-op success. **All or nothing:** when the
+ * `not_found`. The set in effect on `from`, each weekday running on, answers the no-op success
+ * (a weekday row still to come that is not sent is left alone). **All or nothing:** when the
  * change makes a workout regularly due on a day an active move of it in that program already lands
  * it on (not due there before, due after: the spec's "becomes"), the whole change is
  * `already_on_day`. A week edit that already made it so is not refused.
@@ -381,16 +397,19 @@ export function decideChangeDays(
   if (!at) return { result: { ok: false, reason: 'not_found' } };
   const { assignment, from } = at;
   const before = new Set(weekdaysOn(facts, assignment.assignmentId, from));
-  // A weekday whose row starts after `from` (written by a device whose day was ahead) is still the
-  // athlete's: left out, it is dropped; sent, it is added from `from` and replaces that row.
-  const pending = new Set(
-    facts.weekdays
-      .filter((row) => row.assignmentId === assignment.assignmentId && row.from > from)
-      .map((row) => row.weekday),
-  );
+  // A device whose day is behind the one that wrote the rows sees `from` earlier than they were
+  // written for. A weekday sent is kept only when its row covering `from` runs on (open-ended, or
+  // followed by a row still to come); otherwise it is added from `from`, and `applyChangeDays`
+  // closes or replaces what is there, so the sent set holds from `from` and no two rows overlap.
+  // A row still to come of a weekday NOT sent is left alone: the sheet never showed it.
+  const rowsOf = (d: Weekday) =>
+    facts.weekdays.filter((r) => r.assignmentId === assignment.assignmentId && r.weekday === d);
+  const runsOn = (d: Weekday) =>
+    rowsOf(d).some((r) => r.lastDay === null && r.from <= from) ||
+    (before.has(d) && rowsOf(d).some((r) => r.from > from));
   const wanted = new Set(input.weekdays);
-  const added = MONDAY_FIRST.filter((d) => wanted.has(d) && !before.has(d));
-  const dropped = MONDAY_FIRST.filter((d) => (before.has(d) || pending.has(d)) && !wanted.has(d));
+  const added = MONDAY_FIRST.filter((d) => wanted.has(d) && !runsOn(d));
+  const dropped = MONDAY_FIRST.filter((d) => before.has(d) && !wanted.has(d));
   const result: ChangeDaysSuccess = { ok: true, added, dropped, from };
   if (!added.length && !dropped.length) return { result };
   const write: ChangeDaysWrite = { assignmentId: assignment.assignmentId, from, added, dropped };
@@ -455,16 +474,14 @@ export function scheduleKeys(
     const { fromDay, toDay, firstDueDay, reason } = move;
     return { fromDay, toDay, firstDueDay, ...(reason ? { reason } : {}), ...flag(move) };
   };
-  const occurrences = movableOccurrences(facts, today).map((o) => {
-    if (o.fromDay === undefined) return o;
-    const move = facts.moves.find(
-      (m) =>
-        isActiveMove(m) &&
-        m.workoutPublicId === o.workoutPublicId &&
-        m.firstDueDay === o.firstDueDay &&
-        m.toDay === o.onDay,
-    );
-    return move ? { ...o, ...flag(move) } : o;
+  // A moved occurrence is listed only when a request with its key names its row: a leftover row
+  // of an ended assignment can share (workout, firstDueDay) with the new assignment's occurrence,
+  // and the wire key cannot tell the two apart (owed to PR 11's Delta).
+  const occurrences = movableOccurrences(facts, today).flatMap((o) => {
+    if (o.fromDay === undefined) return [o];
+    const named = occurrenceFor(facts, o.programPublicId, o.workoutPublicId, o.firstDueDay);
+    const move = named?.active;
+    return move && move.toDay === o.onDay ? [{ ...o, ...flag(move) }] : [];
   });
   const days: Record<string, { weekdays: Weekday[]; from: string }> = {};
   for (const program of facts.programs) {
