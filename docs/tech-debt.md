@@ -1009,7 +1009,19 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
   `proxy()`'s return unwrapped is the whole change — do not also narrow `proxy()`'s return type back
   to `NextResponse`, which is wrong for an unrelated reason (`withClerk`'s auto-proxy branch).
 
-### `@clerk/nextjs` version citations drift silently across the tree (found 2026-11-05, AUTH-1 1d PR 0)
+### `@clerk/nextjs` version citations drift silently across the tree (found 2026-11-05, AUTH-1 1d PR 0) — ✅ CLOSED 2026-12-07
+
+> **Closed (upkeep), option (a).** Every present-tense Clerk SDK version citation outside
+> `docs/changelog/` and `docs/plans/` (thirteen in `apps/web`, two in `docs/runbooks.md`, one in
+> `.github/SECURITY.md`) was re-read against the installed `@clerk/nextjs` 7.10.10 and
+> `@clerk/shared` 4.50.0. The claims hold, except the nonce path in `proxy.ts` and the middleware
+> quote in `proxy.test.ts`, whose wording was corrected. Each records the version it was last
+> re-read at, except the runbooks consent line, which makes no read claim. The inventory's Clerk row
+> and this file's CDN entry make no vendor-behaviour claim either, so they only drop the version.
+> Dated history keeps its version: `plan.md`'s chunk 1a record, `data-inventory.md`'s 2026-10-16
+> log entry and the 2026-12-01 lesson in `lessons.md`. Option (b), a guard comparing citations with
+> the lockfile, is not built: it is a new check and would need a plan. The text below is the
+> original record.
 
 - **What & why:** roughly twenty comments and docs name the installed Clerk version in **present
   tense** — "at the pinned `7.9.15`", "not exported from any public entry at `7.9.15`" — and a
@@ -1042,7 +1054,7 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
   loads although every protection is off, is a known finding there; the sign-up consent step it may
   affect is a manual check owed before the first invite (`runbooks.md`). The supply-chain half below
   stands: the check sees the screen, not the code.
-- **What & why:** `@clerk/nextjs@7.9.22` is pinned in `pnpm-lock.yaml`, but the code that actually
+- **What & why:** `@clerk/nextjs` is pinned in `pnpm-lock.yaml`, but the code that actually
   renders the sign-in screen is **not in the lockfile at all**. `@clerk/shared`'s
   `clerkJSScriptUrl` / `clerkUIScriptUrl` build
   `https://<frontend-api-host>/npm/@clerk/clerk-js@<v>/dist/clerk.browser.js` and

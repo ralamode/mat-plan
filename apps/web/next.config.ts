@@ -7,9 +7,9 @@ import type { NextConfig } from 'next';
  * `next.config.ts`'s `env` is inlined at build time into both bundles, so these hold for every build,
  * every `next dev`, CI, and every preview — the runbook's requirement was *disable it in code, not
  * only by env*, and an env var that has to be remembered in five places is the thing that gets
- * forgotten in the sixth. Both names are read off the pinned `@clerk/nextjs@7.9.15`
- * (`dist/esm/server/constants.js:24-26`), and both are `NEXT_PUBLIC_` because Clerk reads them in the
- * browser as well as on the server — neither carries a secret.
+ * forgotten in the sixth. Both names are read off the installed `@clerk/nextjs`
+ * (`dist/esm/server/constants.js`, last re-read at 7.10.10), and both are `NEXT_PUBLIC_` because
+ * Clerk reads them in the browser as well as on the server — neither carries a secret.
  *
  * - **Telemetry.** `@clerk/nextjs` ships an anonymous collector that POSTs to
  *   `clerk-telemetry.com`. This app holds minors' health data in a public repo; an SDK deciding on

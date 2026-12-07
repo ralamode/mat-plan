@@ -95,8 +95,9 @@ describe('getCurrentUser — fails closed, three ways (AUTH-1 1c-1)', () => {
 
   it("🔴 Clerk's use-cache error is RETHROWN — it exists to be loud", async () => {
     clerkIsConfigured.mockReturnValue(true);
-    // Not exported from any public entry at 7.9.15, so the global-registry symbol is the only honest
-    // detector — the same one Clerk's own `isClerkUseCacheError` checks.
+    // Not exported from any public entry of the installed `@clerk/nextjs` (re-read at 7.10.10), so
+    // the global-registry symbol is the only honest detector — the same one Clerk's own
+    // `isClerkUseCacheError` checks.
     auth.mockRejectedValue(
       Object.assign(new Error('auth() inside "use cache"'), {
         [Symbol.for('clerk_use_cache_error')]: true,
