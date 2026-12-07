@@ -2,7 +2,7 @@
 
 **Backlog:** [tech-debt.md](../tech-debt.md) → "The TEN-2c membership assertion is scoped to
 resolver-touched rows; the table-wide form may now hold" (Tech-Debt (Beta 1), rank 5). Lane upkeep;
-one `db:mutations` number from its block (650–669), confirmed with the board before it is taken.
+`db:mutations` number 650, the first of its block (650–669), confirmed by the board 2026-12-07.
 Branch for the build: `test/td-ten-2c-table-wide-membership`.
 
 _Roadmap alignment (2026-12-06): advances no backlog row; strengthens `TEN-2c`'s proof and gates
@@ -65,8 +65,8 @@ that row, and the scoped (4/4) stays green under it, because the resolver never 
 | Path                                                             | Change | What & why                                                                                                   |
 | ---------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------ |
 | `packages/db/scripts/verify.ts`                                  | EDIT   | The table-wide assertion beside (4/4); the two comments that say it is not asserted; the section's `✓` line. |
-| `packages/db/scripts/mutations/6NN-stray-global-survives.patch`  | NEW    | Removes V1-1b's delete of the row it minted, and that delete's assertion.                                    |
-| `packages/db/scripts/mutations/6NN-stray-global-survives.expect` | NEW    | The new assertion's message (a substring of what `db:verify` prints).                                        |
+| `packages/db/scripts/mutations/650-stray-global-survives.patch`  | NEW    | Removes V1-1b's delete of the row it minted, and that delete's assertion.                                    |
+| `packages/db/scripts/mutations/650-stray-global-survives.expect` | NEW    | The new assertion's message (a substring of what `db:verify` prints).                                        |
 | `packages/db/scripts/mutations/README.md`                        | EDIT   | One table row: what the patch breaks and what must go red.                                                   |
 | `docs/tech-debt.md`                                              | EDIT   | The entry is closed, with a dated note.                                                                      |
 | `docs/changelog/<date>-test-td-ten-2c-table-wide-membership.md`  | NEW    | The fragment.                                                                                                |
@@ -118,7 +118,7 @@ assert.equal(deletedMovements.length, 1, 'V1-1b backfill: the row it minted is r
 ```
 
 The `.expect` is the opening words of the new message, `TEN-2c END-STATE MEMBERSHIP, TABLE-WIDE`.
-The number comes from upkeep's block once the board confirms it.
+The number is 650, the first of upkeep's block (board, 2026-12-07).
 
 **It is a five-line removal, not README "Adding one" step 1's one-line break**, and the README row says
 so. No one-line edit works: any change to the delete's `.where` or `.delete` leaves `V1-1b backfill:
@@ -150,7 +150,7 @@ not a proof, so it goes with the delete.
 ## Test plan
 
 - `pnpm db:verify` green (through the heavy-run slot).
-- `pnpm --filter @mat-plan/db db:mutations --only 6NN` reports `RED (expected)` on the new message.
+- `pnpm --filter @mat-plan/db db:mutations --only 650` reports `RED (expected)` on the new message.
 - CI's sharded `mutations` jobs plus `mutations-total`: every existing patch still reddens its own
   `.expect` (Acceptance).
 - `pnpm status:check`, `guides:check` (no guide owns `verify.ts`; the check confirms it).
@@ -176,7 +176,8 @@ not a proof, so it goes with the delete.
 
 ## Open questions
 
-- The `db:mutations` number, from upkeep's block 650–669 (none used yet): asked of the board.
+None. The `db:mutations` number was the one open question: 650, the first of upkeep's block
+(board, 2026-12-07).
 
 ## Review-response log (adversarial panel)
 
