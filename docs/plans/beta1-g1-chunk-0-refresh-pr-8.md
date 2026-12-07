@@ -103,6 +103,18 @@ or `.github/`.
 | 11  | 8b   | `apps/web/app/design/program/fakes.test.ts`                                                                                    | EDIT   | Below; `withMintedId`                                                                                                           | test   |
 | 12  | both | `docs/features/program-contract.md` (8a, 8b); `day-page.md` (8b, for row 9); a changelog fragment each                         | EDIT   | The rules module and its subpath; the members and their fakes; the spies                                                        | docs   |
 
+_As built (2026-12-07, PR 8a): `decideMove` takes the program as its public id. A move home's
+`write` carries the move home's `clientId` beside `clears` (`{ kind: 'home', clientId, clears }`),
+because the marker it writes is that id; `clears` and `supersedes` name rows by their `clientId`.
+`decideChangeDays` answers `not_found` for an archived athlete, a hidden program, and an athlete on
+the program on no day from `changeDaysFrom`'s day (their assignment is the one covering today,
+else the next to start). **`movedAway`'s order** (the Tech-Debt (Beta 1) row from #938): the order
+the day would list the workouts at home, and a program not on that day or a workout the week no
+longer holds on that weekday sorts after the ones that are, as a moved-in workout sorts after the
+regularly due ones (P42); 7b's builder sorted those first, and 8b's switch to `scheduleKeys`
+changes it. `scheduleKeys` leaves which day reads carry `occurrences` (P43's range) to its caller.
+The P28 owed line ("W listed once") is a vector here, since `scheduleKeys` reads it._
+
 ### Tests and their controls
 
 - **`schedule-rules.test.ts` (8a).** Every vector is built from facts by one local builder
