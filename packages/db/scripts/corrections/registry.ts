@@ -52,6 +52,7 @@ import {
   erasureLines,
   erasureRefusal,
   erasureTargetIssue,
+  productionPinLine,
   erasureTargetOf,
   EXPECT_ERASED_ROWS,
   ERASE_RECHECK_ACCOUNTS_ENV,
@@ -1455,7 +1456,9 @@ async function runHouseholdErasure(
         const migrationNotes = migration ? [note(`migration check: ${migration}`)] : [];
         const others = otherHouseholdsNote(await otherHouseholds(txDb));
         const scope = await entry.resolve(txDb);
-        if (!scope) return [note(entry.notFound), others, ...migrationNotes];
+        // CX2: yes or no, never the host, so the operator sees the pin match before any --apply.
+        const pin = note(productionPinLine(url));
+        if (!scope) return [note(entry.notFound), pin, others, ...migrationNotes];
         const refused = await entry.refusal?.(txDb, scope);
         if (refused) throw new CorrectionRefusal(refused);
         // A checkout ahead of the database fails its count on a table the database does not have
@@ -1479,6 +1482,7 @@ async function runHouseholdErasure(
               `re-run with ${EXPECT_ERASED_ROWS}=${report.total} and --apply.`,
           ),
           ...(entry.pointer ? [entry.pointer.dry] : []),
+          pin,
           others,
           ...migrationNotes,
         ];
@@ -1542,6 +1546,7 @@ async function runHouseholdErasure(
         ...(entry.appliedNote ? [entry.appliedNote] : []),
         ...(entry.pointer ? [entry.pointer.apply] : []),
         otherHouseholdsNote(await otherHouseholds(txDb)),
+        note(productionPinLine(url)),
         summaryLine(`✓ erased ${tablesWithRows(report)} table(s), ${report.total} row(s).`),
       ];
     });

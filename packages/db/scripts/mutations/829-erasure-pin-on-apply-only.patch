@@ -1,0 +1,12 @@
+diff --git a/packages/db/scripts/corrections/erasure-gates.ts b/packages/db/scripts/corrections/erasure-gates.ts
+--- a/packages/db/scripts/corrections/erasure-gates.ts
++++ b/packages/db/scripts/corrections/erasure-gates.ts
+@@ -152,7 +152,7 @@
+       ? 'the target is the preview database: this erasure runs against production only; nothing erased'
+       : 'the target is the preview database: --apply does not run against the preview; nothing erased';
+   }
+-  if (previewRefused) {
++  if (apply) {
+     const pinIssue = pinnedHostIssue(url);
+     if (pinIssue) return pinIssue;
+   }
