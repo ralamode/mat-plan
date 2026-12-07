@@ -1014,13 +1014,14 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
 > **Closed (upkeep), option (a).** Every present-tense Clerk SDK version citation outside
 > `docs/changelog/` and `docs/plans/` (thirteen in `apps/web`, two in `docs/runbooks.md`, one in
 > `.github/SECURITY.md`) was re-read against the installed `@clerk/nextjs` 7.10.10 and
-> `@clerk/shared` 4.50.0, and each claim still holds. Each now names the installed package and the
-> version it was last re-read at, so a bump leaves it dated rather than wrong. The inventory's Clerk
-> row and this file's CDN entry make no vendor-behaviour claim, so they only drop the version. Dated
-> history keeps its version: `plan.md`'s chunk 1a record, `data-inventory.md`'s 2026-10-16 log entry
-> and the 2026-12-01 lesson in `lessons.md`. Option (b), a guard comparing citations with the
-> lockfile, is not built: it is a new check and would need a plan. The text below is the original
-> record.
+> `@clerk/shared` 4.50.0. The claims hold, except the nonce path in `proxy.ts` and the middleware
+> quote in `proxy.test.ts`, whose wording was corrected. Each records the version it was last
+> re-read at, except the runbooks consent line, which makes no read claim. The inventory's Clerk row
+> and this file's CDN entry make no vendor-behaviour claim either, so they only drop the version.
+> Dated history keeps its version: `plan.md`'s chunk 1a record, `data-inventory.md`'s 2026-10-16
+> log entry and the 2026-12-01 lesson in `lessons.md`. Option (b), a guard comparing citations with
+> the lockfile, is not built: it is a new check and would need a plan. The text below is the
+> original record.
 
 - **What & why:** roughly twenty comments and docs name the installed Clerk version in **present
   tense** — "at the pinned `7.9.15`", "not exported from any public entry at `7.9.15`" — and a

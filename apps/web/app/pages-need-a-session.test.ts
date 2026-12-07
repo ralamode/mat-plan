@@ -213,7 +213,7 @@ describe('public pages pull no Server Action into their module graph', () => {
  *    armed it only removes Clerk's own local development key file.
  *
  * ⚠️ **Re-verify on every `@clerk/nextjs` bump.** A red row here means Clerk added or renamed a
- * Server Action reachable from every public page of this app, and that is an auth-path change to be
+ * Server Action reachable from `/sign-in` and every signed-in page, and that is an auth-path change to be
  * reviewed by hand in its own PR — the treatment `.github/SECURITY.md` already gives
  * `claude-code-action` — not routine Dependabot noise.
  */

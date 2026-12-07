@@ -240,7 +240,7 @@ described the gate's cookie, which is deleted. What is true now:
   CLIENT writes it. It carries a timezone string and no credential.
 - **The session cookies are Clerk's**, and `SameSite` is what the row's own argument rests on —
   "Lax is what stops a cross-site POST carrying the session". ⚠️ **We do not set it and cannot
-  pinned from the lockfile.** The installed `@clerk/shared`'s `createCookieHandler`
+  read it from any code pinned from the lockfile.** The installed `@clerk/shared`'s `createCookieHandler`
   (`dist/cookie.mjs`, re-read at 4.50.0) is a pure pass-through —
   `set(newValue, options = {}) { Cookies.set(cookieName, newValue, options) }` — so it does not
   choose the attribute and **cannot answer the question either way**. The caller does,
