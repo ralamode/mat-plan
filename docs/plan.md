@@ -208,6 +208,10 @@ and panelled; the milestones order them.
   edge-case brainstorm. The activities editor stays hidden until it ships (spec M30, M33). In neither
   milestone. ⚠️ _2026-11-13:_ converges with `ITEM-1` — a household activity becomes an item with a
   tracking type ([re-scope](./specs/crud-1-fix-it-yourself.md#prog-1-re-scope-2026-11-13) R6).
+  **Owed to its brainstorm** _(maintainer, 2026-12-07; [plan](./plans/td-routine-editor-authz.md) §
+  Owed)_: (a) a save never silently replaces a concurrent one, and a replay of the same save is
+  success; which refusal it uses is the surface's own (ADR 0010 §5). (b) What retires
+  `updateProfileRoutine` and the stored `routine_config`, including whether activities have a default.
 
 <a id="item-1"></a>
 
@@ -2057,6 +2061,11 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   **Depends on** `AUTH-1` 1d (the gate is gone and `/sign-in` is the only door). **Not** a Beta 0
   blocker: the invited family can already get in, and shipping a dead end to strangers is the status
   quo rather than a regression.
+
+  **Owed, with G2's in-app invites** _(maintainer, 2026-12-07, [plan](./plans/td-routine-editor-authz.md) §
+  Owed)_: an invited member gets every member right, editing any athlete's routine included. Members
+  are adults today by who is admitted, not by a check, so the invite is where that is kept or changed:
+  who an owner may invite, and what the invite tells them a member can change.
 
 <a id="onb-2"></a>
 
