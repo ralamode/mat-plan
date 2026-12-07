@@ -431,6 +431,9 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
   after the membership block. If none, add the table-wide assertion beside the scoped one, with a
   `db:mutations` patch that plants a stray global.
 - **Severity:** low (a stronger proof, not a defect; the CHECK and the scoped assertion stand).
+- **Probed 2026-12-06 (PGlite, local):** it holds. 24 global rows, all test-library rows, at (4),
+  after (4/4) and at the end of the run; with V1-1b's cleanup removed, the table-wide form is the first
+  assertion to fail. 📋 **Plan:** [td-ten-2c-table-wide-membership.md](./plans/td-ten-2c-table-wide-membership.md).
 
 ### The seed's session timeouts are fired, not awaited, so its first query races them (added 2026-11-21, from CAT-3 A2-ii's rehearsal) — ✅ CLOSED 2026-12-06
 
