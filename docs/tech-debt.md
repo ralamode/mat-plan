@@ -1536,6 +1536,8 @@ success.` Harmless there — nothing referenced the files yet.
 
 ### Coach routine editor: no real authz, and two accepted write semantics (V1-18 PR 2)
 
+> ⚠️ **Re-scoped 2026-12-06 (maintainer):** any adult member of a household may edit any child's routine in that household, by design. The plan for what is left: [td-routine-editor-authz.md](./plans/td-routine-editor-authz.md).
+
 - **What & why (V1-18 PR 2):** the routine editor (`/p/[profileId]/routine` + `editRoutineAction`) ships
   behind the access-gate stopgap with **existence-only** ownership (re-resolve by `public_id`), like every
   other writer — profile tiles are "a UX switch, not a security boundary" (AGENTS.md). So ANY gate-holder can
