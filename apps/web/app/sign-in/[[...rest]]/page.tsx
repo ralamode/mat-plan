@@ -149,8 +149,9 @@ export default function SignInPage() {
               gets nothing is locked out of the app entirely — the docblock above calls that a design
               constraint, and these two lines are what answers it.
               ⚠️ **Our text, not vendor DOM**, and rendered BEFORE the mount so first paint carries
-              them. `ClerkLoading` / `ClerkFailed` are exported by `@clerk/nextjs@7.9.22` (verified
-              against `dist/types/index.d.ts`) and swap themselves out once clerk-js settles. */}
+              them. `ClerkLoading` / `ClerkFailed` are exported by the installed `@clerk/nextjs`
+              (verified against its `dist/types/index.d.ts`, last re-read at 7.10.10) and swap
+              themselves out once clerk-js settles. */}
           <ClerkLoading>
             <p className="text-muted-foreground text-center text-sm">{SIGN_IN_COPY.loading}</p>
           </ClerkLoading>

@@ -68,9 +68,9 @@ const RETIRED_GATE_COOKIE = 'mp_gate';
  *   protection. The scripts load on the NONCE instead: `<ClerkProvider nonce dynamic>` (components/layout/clerk-root.tsx)
  *   feeds the same per-request `x-nonce` this proxy already forwards into
  *   `@clerk/nextjs`'s `DynamicClerkScripts`, which stamps it onto both the `<script>`
- *   (`buildClerkJSScriptAttributes`) and the `<link rel=preload as=script>`. Verified at the pinned
- *   7.9.22; `@clerk/shared`'s own type for the prop says "Requires the `dynamic` prop to also be set",
- *   which is why both are passed together.
+ *   (`buildClerkJSScriptAttributes`) and the `<link rel=preload as=script>`. Verified against the
+ *   installed `@clerk/nextjs` (last re-read at 7.10.10); `@clerk/shared`'s own type for the prop
+ *   says "Requires the `dynamic` prop to also be set", which is why both are passed together.
  * - **`style-src` keeps its nonce and gains NOTHING.** Clerk's own recommended policy is
  *   `style-src 'self' 'unsafe-inline'`, and under CSP3 a nonce in `style-src` makes `'unsafe-inline'`
  *   inert — so "add it as well" is not available: relaxing style-src for Clerk means DELETING the
@@ -175,10 +175,11 @@ async function withClerk(
   // here ignores it. Next always supplies one in production — `proxy.test.ts` is what calls `proxy`
   // with one argument, and it exercises the un-configured branch above.
   // 🔴 **`frontendApiProxy: { enabled: false }` DISARMS Clerk's auto-proxy explicitly (AUTH-1 1d).**
-  // Read off `@clerk/nextjs@7.9.22`'s `clerkMiddleware.js`: it reads `resolvedParams.frontendApiProxy`
-  // FIRST, and only when that is falsy does it auto-arm `{ enabled: true }` for a production
-  // publishable key on a hostname `shouldAutoProxy()` matches — i.e. `*.vercel.app`. An explicit
-  // `{ enabled: false }` makes `isEnabled` false, so the relay branch can never run.
+  // Read off the installed `@clerk/nextjs`'s `clerkMiddleware.js` (re-read at 7.10.10): it reads
+  // `resolvedParams.frontendApiProxy` FIRST, and only when that is falsy does it auto-arm
+  // `{ enabled: true }` for a production publishable key on a hostname `shouldAutoProxy()` matches
+  // — i.e. `*.vercel.app`. An explicit `{ enabled: false }` makes `isEnabled` false, so the relay
+  // branch can never run.
   // ⚠️ **Probed 2026-11-04**: on the custom domain `/__clerk/v1/client` returned 307 carrying OUR CSP
   // header, which only `withSecurityHeaders` sets — so the relay was not armed there. What this
   // closes is any OTHER `*.vercel.app` alias serving this deployment, which no check in this repo can

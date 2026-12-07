@@ -3431,9 +3431,9 @@ moves them, so treat a path that does not resolve as a renamed page, not a missi
 - [ ] 🔴 **Clerk's retention** for user records and sign-in/session logs → a `data-inventory.md` §8 row.
       `beta-1.md`'s exit criterion requires the notice to ship **with no blanks**, so read it while the
       console is open for the free-tier box rather than adding a fourth "not confirmed".
-- [x] **Telemetry — answered at 1a, in code.** `@clerk/nextjs@7.9.15` reads
-      `NEXT_PUBLIC_CLERK_TELEMETRY_DISABLED` (`dist/esm/server/constants.js`) and
-      `apps/web/next.config.ts` pins it on, so it holds for every build, `pnpm dev`, CI and preview
+- [x] **Telemetry — answered at 1a, in code.** `@clerk/nextjs` reads
+      `NEXT_PUBLIC_CLERK_TELEMETRY_DISABLED` (`dist/esm/server/constants.js`, re-read at 7.10.10)
+      and `apps/web/next.config.ts` pins it on, so it holds for every build, `pnpm dev`, CI and preview
       without anyone remembering it. Keeping it off is also what keeps `clerk-telemetry.com` out of the
       CSP. **Re-check on every `@clerk/nextjs` bump.**
 - [x] **Keyless auto-provisioning — answered at 1a, in code, and it mattered.** At the pinned version,

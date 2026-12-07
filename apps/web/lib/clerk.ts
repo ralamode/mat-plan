@@ -19,14 +19,15 @@ import { env } from './env';
  * `next build` and un-wired previews legitimately run without them, and that is the state in
  * production until the maintainer configures an instance.
  *
- * Verified against `@clerk/nextjs@7.9.22`, because the plan's "no keys ⇒ dark, not open"
- * could not be asserted without reading it — and one of its two failure modes is real:
- * `dist/esm/app-router/client/ClerkProvider.js:ClientClerkProvider` ends in
- * `errorThrower.throwMissingPublishableKeyError()`, and `dist/esm/app-router/server/ClerkProvider.js`
- * throws the same error when the keyless path is live with no publishable key. Keyless is live when
+ * Verified against the installed `@clerk/nextjs` (last re-read at 7.10.10), because the plan's "no
+ * keys ⇒ dark, not open" could not be asserted without reading it — and one of its two failure
+ * modes is real: `dist/esm/app-router/client/ClerkProvider.js:ClientClerkProvider` ends in
+ * `errorThrower.throwMissingPublishableKeyError()`, and
+ * `dist/esm/app-router/server/ClerkProvider.js` throws the same error when the keyless path is live
+ * with no publishable key. Keyless is live when
  * `isDevelopmentEnvironment() && !isAutomatedEnvironment() && !KEYLESS_DISABLED`
- * (`dist/esm/utils/feature-flags.js`), i.e. on `pnpm dev`. So an unconditional `<ClerkProvider>` with
- * no keys would 500 EVERY route in development, including the two unauthenticated ones.
+ * (`dist/esm/utils/feature-flags.js`), i.e. on `pnpm dev`. So an unconditional `<ClerkProvider>`
+ * with no keys would 500 EVERY route in development, including the two unauthenticated ones.
  *
  * Two independent mitigations, both in our code:
  *  1. this predicate — nothing Clerk renders or runs unless both keys are present; and
@@ -84,10 +85,11 @@ export function clerkFrontendApiOrigin(publishableKey: string | undefined): stri
 }
 
 /**
- * 🔴 **The CSP origins Clerk needs, by EXACT ORIGIN — never a wildcard.** Read off the pinned
- * `@clerk/nextjs@7.9.22`'s own `dist/esm/server/content-security-policy.js:DEFAULT_DIRECTIVES`, which
- * is the vendor's authoritative list at this version, then narrowed to what THIS app actually uses.
- * `proxy.ts:buildCsp` adds them only when `clerkIsConfigured()`, and `proxy.test.ts` pins each one.
+ * 🔴 **The CSP origins Clerk needs, by EXACT ORIGIN — never a wildcard.** Read off the installed
+ * `@clerk/nextjs`'s own `dist/esm/server/content-security-policy.js:DEFAULT_DIRECTIVES` (last
+ * re-read at 7.10.10), which is the vendor's authoritative list for the version installed, then
+ * narrowed to what THIS app actually uses. `proxy.ts:buildCsp` adds them only when
+ * `clerkIsConfigured()`, and `proxy.test.ts` pins each one.
  *
  * ⚠️ **We deliberately do NOT adopt Clerk's own policy or its `contentSecurityPolicy` middleware
  * option.** Clerk's defaults include `script-src … 'unsafe-inline' https: http:`,
