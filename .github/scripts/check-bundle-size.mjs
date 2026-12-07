@@ -60,8 +60,8 @@
  *   `next build --analyze` before the paste, never absorbed by it.
  * Last refresh (dated summary, three lines; points at its commit):
  *   2026-12-07 (td-bundle-baseline-refresh, CI run 47865589362): drift since #879's refresh is #931
- *   (+3.3 KiB, `/design/program` only), #897's dependency bump (+1.2 KiB on every route), and
- *   #876/#913/#923/#906/#887/#917 (+0.4 to +1.0 KiB on program and day routes); table in its fragment.
+ *   (+3.2 KiB, `/design/program` only), #897's tailwind-merge bump (+1.2 KiB on every route), and
+ *   #876/#913/#923/#906/#887/#917 (+0.4 to +0.9 KiB, mostly program and day routes); its fragment.
  *
  * Usage (CI only; there is no local script, and a local build's bytes differ from CI's):
  *   node .github/scripts/check-bundle-size.mjs [--next-dir apps/web/.next] [--summary <path>]
