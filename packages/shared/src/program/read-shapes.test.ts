@@ -14,6 +14,7 @@ import {
   schemaPropertyNames,
   valueKeys,
 } from '../test-support/deep-keys';
+import * as dueness from './dueness';
 import * as contract from './index';
 import * as prescribedText from './prescribed-text';
 import {
@@ -55,10 +56,12 @@ const namesOf = (schema: z.ZodType) => schemaPropertyNames(jsonOf(schema));
 /**
  * **The modules whose schemas are the contract**: the root barrel's `program/`, and each subpath that
  * holds a contract schema (`/program/tolerant`, `/program/writes`), and household setup's words
- * (`setup-shapes`, PR 3: zod-free today, listed so a schema added there is held). A module added to
- * the contract is added here once.
+ * (`setup-shapes`, PR 3: zod-free today, listed so a schema added there is held). `program/dueness`
+ * (chunk 0 PR 7a) holds no schema either: it is the G1 due rule, listed because it is a `./program/*`
+ * subpath and so a schema added there is held. A module added to the contract is added here once.
  */
 const CONTRACT_MODULES: Record<string, Record<string, unknown>> = {
+  'program/dueness': dueness,
   'program/index': contract,
   'program/prescribed-text': prescribedText,
   'program/tolerant': tolerant,
