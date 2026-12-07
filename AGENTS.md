@@ -273,11 +273,15 @@ status:check` enforces the fragment.
   one-liners, single-file mechanical changes. The plan is hardened by an **adversarial review panel**
   (≥3 independent lenses) first, each critique incorporated or pushed back in a committed
   **review-response log**: [docs/plans/README.md](./docs/plans/README.md) → "Adversarial plan review".
-- **A PR that advances something larger says where it sits.** The description opens with a **Where
-  this sits** block — pillar, milestone (linked), what this PR is within it, what comes next and what
-  gates it. **The test:** can you name the milestone, spec or multi-PR track it advances? A
-  standalone PR (dependency bump, one-off bug, typo, config one-liner) omits the section; `Milestone:
-none` is not an answer. The PR template carries the lines and the reasoning.
+- **Every PR description opens with "In plain words"**: two to four sentences for a reader who
+  doesn't know the project, saying what changes for a person using the app or working on the code,
+  and why. No ids, file names or coined terms in it; the technical detail follows. The template
+  carries the guidance _(maintainer, 2026-12-06)_.
+- **A PR that advances something larger says where it sits.** After In plain words and Description
+  comes a **Where this sits** block — pillar, milestone (linked), what this PR is within it, what
+  comes next and what gates it. **The test:** can you name the milestone, spec or multi-PR track it
+  advances? A standalone PR (dependency bump, one-off bug, typo, config one-liner) omits the section;
+  `Milestone: none` is not an answer. The PR template carries the lines and the reasoning.
 - **Diagrams in the PR description.** A PR that changes a **pivotal flow, data model or schema**
   embeds a Mermaid diagram (ERD for a schema, flowchart/sequence for a flow) — the pivotal one or two.
   Reuse and update [docs/architecture.md](./docs/architecture.md), the diagram home; the two must
