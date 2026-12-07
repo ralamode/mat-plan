@@ -1,13 +1,13 @@
 diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
-index ec6dee5e..53a28022 100644
+index 8c4a76a20..d12a248d0 100644
 --- a/packages/db/scripts/corrections/registry.ts
 +++ b/packages/db/scripts/corrections/registry.ts
-@@ -1367,7 +1367,7 @@ const eraseAthleteEntry: Correction = {
+@@ -1377,7 +1377,7 @@ const eraseAthleteEntry: Correction = {
              kind: schema.profiles.kind,
            })
            .from(schema.profiles)
 -          .where(athleteInHousehold(target.athletePublicId, scope))
 +          .where(isLiveProfile(target.athletePublicId, scope))
            .limit(1);
-         if (!row) return { ok: false, missing: 'athlete' };
-         athlete = row;
+         if (!row) {
+           // Codex 3: whether the id is in ANY household, so a dry run after an apply can tell an
