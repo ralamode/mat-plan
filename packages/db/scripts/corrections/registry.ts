@@ -1499,7 +1499,7 @@ type ErasureTarget =
 
 /** A household entry's target: the household only ever misses. */
 function householdTarget(scope: HouseholdScope | null): ErasureTarget {
-  return scope ? { ok: true, scope } : { ok: false, missing: 'household' };
+  return scope === null ? { ok: false, missing: 'household' } : { ok: true, scope };
 }
 
 /**
