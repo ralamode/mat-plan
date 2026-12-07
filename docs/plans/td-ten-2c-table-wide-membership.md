@@ -1,4 +1,4 @@
-# Tech debt: `db:verify` proves every global movement is curated, not only the ones the resolver returned
+# Tech debt: `db:verify` checks every global movement at its catalog checkpoint, not only the ones the resolver returned
 
 **Backlog:** [tech-debt.md](../tech-debt.md) → "The TEN-2c membership assertion is scoped to
 resolver-touched rows; the table-wide form may now hold" (Tech-Debt (Beta 1), rank 5). Lane upkeep;
@@ -21,16 +21,24 @@ scoped form was all that held while V1-1b's raw-SQL backfill simulation left a g
 since 2026-11-30 that simulation deletes its row once its proofs have run. This PR adds the
 table-wide assertion beside the scoped one and gives it a mutation that shows it can fail.
 
+⚠️ **Table-wide, at one point in the run.** The check reads the table as (4) reads it
+(`verify.ts:5257`, of 9,148 lines). It covers every row written before that point, by any writer. It
+does **not** cover the ~3,770 inline lines after it, two of which plant forbidden global rows and
+clean them up under their own assertions (`Curated Order Probe`, 5472–5481; `ten2b_baseline_probe`,
+5709–5718), nor the seven module calls at the end (9140–9146). Three module checks run before (4)
+(`verifyCatalogMigrationFacts`, `verifyCatalogSeedOnAFreshDatabase`, `verifySeedOnAFreshDatabase`,
+254–260), so they are covered. The assertion's message says where it reads.
+
 ## The probe (2026-12-06, PGlite, local; nothing committed)
 
 `db:verify` on its own throwaway PGlite database, with temporary log lines at three points. Production
 was not touched.
 
-| Point                                         | `movements` rows | global | of which library | seed (old built-ins) | global, neither |
-| --------------------------------------------- | ---------------: | -----: | ---------------: | -------------------: | --------------: |
-| at (4)'s `allMovements` read                  |               47 |     24 |               24 |                    0 |           **0** |
-| right after (4/4)                             |               47 |     24 |               24 |                    0 |           **0** |
-| end of run (after the six `verify/*` modules) |               47 |     24 |               24 |                    0 |           **0** |
+| Point                                     | `movements` rows | global | of which library | seed (old built-ins) | global, neither |
+| ----------------------------------------- | ---------------: | -----: | ---------------: | -------------------: | --------------: |
+| at (4)'s `allMovements` read              |               47 |     24 |               24 |                    0 |           **0** |
+| right after (4/4)                         |               47 |     24 |               24 |                    0 |           **0** |
+| end of run (after the seven module calls) |               47 |     24 |               24 |                    0 |           **0** |
 
 So the table-wide form holds today. A second run removed V1-1b's cleanup (the five lines that delete
 the row it minted and assert the delete) and added the table-wide assertion: **the new assertion was
@@ -39,11 +47,15 @@ that row, and the scoped (4/4) stays green under it, because the resolver never 
 
 ## Acceptance
 
-- `db:verify` asserts, at (4/4), that no global `movements` row is outside the curated catalog, across
-  the whole table.
+- `db:verify` asserts, at (4/4), that no global `movements` row in the table as (4) read it is outside
+  the curated catalog, and its message says so.
 - The scoped (4/4) assertion and its anti-vacuity check stay as they are (see Decisions, D2).
 - A new mutation patch leaves a stray global row in place, and `db:mutations` reports it RED on the new
   assertion's message, not on another one.
+- **Every existing patch still reddens its own `.expect`.** The new assertion could take the first
+  failure from a seed or catalog patch that leaves a stray global row before (4) but fails later today
+  (`seedCatalog` runs both at 257 and at 9145). The evidence is CI's full sharded `mutations` run plus
+  `mutations-total`, not `--only`.
 - The comments that say the table-wide form is "not asserted here (unprobed)" are updated, and the
   tech-debt entry is closed.
 
@@ -71,15 +83,16 @@ assert.deepEqual(
     .map((m) => m.slug)
     .sort(),
   [],
-  'TEN-2c END-STATE MEMBERSHIP, TABLE-WIDE: no GLOBAL movements row is outside the curated catalog ' +
-    '(an exact member of MOVEMENT_SEED_PUBLIC_IDS, or a test-library row), whoever wrote it. The scoped ' +
-    'assertion above covers only rows the resolver returned; a raw-SQL fixture or another writer that ' +
-    'leaves a row in the shared namespace fails here',
+  'TEN-2c END-STATE MEMBERSHIP, TABLE-WIDE: as (4) read the table, no GLOBAL movements row written ' +
+    'before this point, by any writer, is outside the curated catalog (an exact member of ' +
+    'MOVEMENT_SEED_PUBLIC_IDS, or a test-library row). The scoped assertion above covers only rows the ' +
+    'resolver returned. Rows written after (4) are not seen here',
 );
 ```
 
-- **Anti-vacuity is already there:** (1/4) asserts `curated.length > 0`, and `allMovements` holds 24
-  global rows on the probe. An empty table would fail (1/4) first.
+- **Anti-vacuity is already there:** (1/4) asserts `curated.length > 0`, and `isFixtureLibraryRow`
+  requires `householdId === null`, so at least one global row exists (an empty table fails `TEN-2a
+anti-vacuity` at 5272 even earlier). The proof that the assertion can fail is the mutation.
 - **Where it reads:** `allMovements` is read at (4); between that read and (4/4) the section only
   reads. The probe saw identical counts at both points. The plan reuses the read rather than adding a
   fresh one; a later edit that writes between them would need a fresh read, and the comment says so.
@@ -106,16 +119,24 @@ assert.equal(deletedMovements.length, 1, 'V1-1b backfill: the row it minted is r
 The `.expect` is the opening words of the new message, `TEN-2c END-STATE MEMBERSHIP, TABLE-WIDE`.
 The number comes from upkeep's block once the board confirms it.
 
+**It is a five-line removal, not README "Adding one" step 1's one-line break**, and the README row says
+so. No one-line edit works: any change to the delete's `.where` or `.delete` leaves `V1-1b backfill:
+the row it minted is removed` to fail first. That assertion is the fixture checking its own cleanup,
+not a proof, so it goes with the delete.
+
 ## Decisions
 
 - **D1. One table-wide assertion at (4/4), not an end-of-run one as well.** The probe found zero
-  strays at the end of the run too, so a second assertion after the six `verify/*` modules would also
-  hold, and would cover rows those modules commit. It is left out to keep this PR to the one assertion
-  the tech-debt entry names; the review may argue it in.
-- **D2. The scoped (4/4) stays.** The table-wide form implies its membership half, but the scoped
-  block also carries the anti-vacuity check that the resolver _did_ return a global row this run. That
-  check is what proves global-first resolution ran, and the table-wide form cannot say it. Removing the
-  scoped assertion would thin a proof to make room for a stronger one; keeping both costs four lines.
+  strays at the end of the run too, so an end-of-run assertion would hold, and would cover the inline
+  code after (4) and the seven module calls. It is deferred because it needs its own mutation: a stray
+  left **after** (4), since the cheap break (V1-1b's cleanup) is caught by (4/4) first, and no such
+  break exists cheaply. If it is added later, the curated test moves into one helper next to
+  `isFixtureLibraryRow` (an `isCuratedMovement(m)`), so D3 still holds.
+- **D2. The scoped (4/4) stays, ahead of the table-wide one.** Placed after it, the table-wide check
+  implies the scoped `deepEqual` (same predicate, a subset of the rows, no writes in between), so the
+  scoped one can only fail when the table-wide one would. It stays first because, as the first failure,
+  its message names the **resolver** as the writer, which is the diagnosis that matters. Its
+  anti-vacuity `assert.ok` (the resolver did return a global row) is separate and stays either way.
 - **D3. Reuse `appAuthored`, not a fresh query or a re-typed predicate.** The curated test is
   `isFixtureLibraryRow` plus `MOVEMENT_SEED_PUBLIC_IDS` in one place already. A second copy is how the
   two drift (the repo's single-source rule).
@@ -128,14 +149,19 @@ The number comes from upkeep's block once the board confirms it.
 
 - `pnpm db:verify` green (through the heavy-run slot).
 - `pnpm --filter @mat-plan/db db:mutations --only 6NN` reports `RED (expected)` on the new message.
-- CI's sharded `mutations` jobs run every patch (the change touches `packages/db`).
+- CI's sharded `mutations` jobs plus `mutations-total`: every existing patch still reddens its own
+  `.expect` (Acceptance).
 - `pnpm status:check`, `guides:check` (no guide owns `verify.ts`; the check confirms it).
 
 ## Risks / rollback
 
-- **A future fixture that leaves a non-curated global row goes red here.** That is the point. The fix
-  is to clean up or roll back the fixture, or, for a new source of curated rows, to extend the library
-  test, never to scope this assertion back down.
+- **A future fixture that leaves a non-curated global row before (4) goes red here.** That is the
+  point. The fix is to clean up or roll back the fixture, or, for a new source of curated rows, to
+  extend the library test, never to scope this assertion back down. A stray left **after** (4) is not
+  caught (D1), and the message says so rather than implying a whole-run guarantee.
+- **The new assertion takes an existing patch's first failure.** Caught by the full CI `mutations` run
+  (Acceptance). The fix is to re-point that `.expect` with a README note, as the README does for
+  earlier re-aims, never to weaken the new assertion.
 - **The library changes.** `isFixtureLibraryRow` reads `CATALOG_FIXTURE`, so a new library row is
   curated automatically.
 - Rollback: revert the PR. Nothing outside `db:verify` and its mutations changes.
@@ -152,7 +178,18 @@ The number comes from upkeep's block once the board confirms it.
 
 ## Review-response log (adversarial panel)
 
-> Panel cost: (filled in after the review)
+> Panel cost: correctness: ~101k tokens · 3m39s
 > Models: high-stakes no · correctness: opus
 
-One lens, correctness, as the board asked. Findings and their verdicts go here.
+One lens, correctness, as the board asked (Opus, round 1, 2026-12-06: P0 0 · P1 1 · P2 4). It
+confirmed against the code: `appAuthored`'s global part is exactly the scoped predicate; nothing writes
+between (4)'s read and (4/4); the patch applies and `back_squat` passes (2/4), (3/4) and the scoped
+(4/4); no existing patch touches the edited lines; D4's reasoning.
+
+| #    | Finding                                                                                                                                                          | Verdict                                                                                                                                              |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1-1 | The message, Goal, Risks and D1 claimed a whole-run guarantee; the check reads the table at 5257, and ~3,770 inline lines plus seven module calls come after it. | **Accepted.** The message, Goal (a ⚠️ paragraph), Acceptance and Risks now say where it reads; D1 gives the real reason (it needs its own mutation). |
+| P2-1 | "Six" `verify/*` modules: there are seven calls at the end, and three module checks run before (4).                                                              | **Accepted.** The probe table and the Goal say seven, and which run before (4).                                                                      |
+| P2-2 | D2's reason was wrong: the anti-vacuity check is its own `assert.ok`, and the scoped `deepEqual` is implied by the table-wide one.                               | **Accepted.** D2 keeps it for the real reason: as the first failure it names the resolver as the writer.                                             |
+| P2-3 | Acceptance should cover every existing patch: the new assertion could take a seed or catalog patch's first failure.                                              | **Accepted.** An Acceptance line, the Test plan and a Risk; the evidence is the full CI run plus `mutations-total`.                                  |
+| P2-4 | The patch is a five-line removal, against README "Adding one" step 1.                                                                                            | **Accepted.** The Mutation section says why no one-line break works, and the README row will say so.                                                 |
