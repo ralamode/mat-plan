@@ -279,9 +279,9 @@ status:check` enforces the fragment.
   carries the guidance _(maintainer, 2026-12-06)_.
 - **A PR that advances something larger says where it sits.** After In plain words and Description
   comes a **Where this sits** block — pillar, milestone (linked), what this PR is within it, what
-  comes next and what gates it. **The test:** can you name the milestone, spec or multi-PR track it advances? A
-  standalone PR (dependency bump, one-off bug, typo, config one-liner) omits the section; `Milestone:
-none` is not an answer. The PR template carries the lines and the reasoning.
+  comes next and what gates it. **The test:** can you name the milestone, spec or multi-PR track it
+  advances? A standalone PR (dependency bump, one-off bug, typo, config one-liner) omits the section;
+  `Milestone: none` is not an answer. The PR template carries the lines and the reasoning.
 - **Diagrams in the PR description.** A PR that changes a **pivotal flow, data model or schema**
   embeds a Mermaid diagram (ERD for a schema, flowchart/sequence for a flow) — the pivotal one or two.
   Reuse and update [docs/architecture.md](./docs/architecture.md), the diagram home; the two must
