@@ -2154,13 +2154,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Removing these alongside an athlete is not built yet"
+            "text": "Removing a program alongside an athlete is not built yet"
           }
         ]
       },
       {
         "k": "text",
-        "text": ", and there is\nno date for it: if you ask for any of them to be removed, the athlete is not erased until it is, and\nwe will tell you so. You can choose instead to keep them for now and ask afterwards for the program,\nworkout or movement to be removed (below), so the athlete's data goes at once. For an athlete,\nthe record of the deletion holds the athlete's internal identifier, the internal identifier of the\nhousehold the request came from, and the internal identifier of each program we asked you about\nwith your answer (keep or remove; never its name), and no login ids unless their account went too.\nWhile an erasure waits, that record is kept until it has run and the restore windows after it have passed. Any\nathlete can be erased on request: every athlete in the app was added through it."
+        "text": ", and\nthere is no date for it: if you ask for one to be removed, the athlete is not erased until it is, and\nwe will tell you so. You can choose instead to keep it for now and ask afterwards for it to be\nremoved (below), so the athlete's data goes at once. A copied workout or a movement you ask to have\nremoved does not hold anything up: the athlete is erased, and it is removed afterwards, as its own\nrequest (below). For an athlete, the record of the deletion holds the athlete's internal identifier,\nthe internal identifier of the household the request came from, whether the owner or the adult\nathlete asked, and the internal identifier of each program we asked you about with your answer (keep\nor remove; never its name), and no login ids unless their account went too. While an erasure waits,\nthat record is kept until it has run and the restore windows after it have passed; if you withdraw\nthe request, it is deleted then. Any athlete can be erased on request: every athlete in the app was\nadded through it."
       }
     ]
   },
@@ -2558,7 +2558,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " \"Deleting your data\" says we\nask, before an athlete is erased, about a program only they were on, a workout copied out of it,\nand a movement only they used, and remove each if you say so. That removal is not built yet. If you\nask for one, the athlete is not erased until it is, and we tell you; or you can keep it for now and\nask for it to be removed afterwards, so the athlete's data goes at once."
+              "text": " \"Deleting your data\" says we\nask, before an athlete is erased, about a program only they were on, a workout copied out of it,\nand a movement only they used, and remove each if you say so. Removing the program is not built\nyet. If you ask for it, the athlete is not erased until it is, and we tell you; or you can keep it\nfor now and ask for it to be removed afterwards, so the athlete's data goes at once. A copied\nworkout or a movement is removed after the athlete is erased, as its own request, and holds\nnothing up."
             }
           ]
         }
@@ -2572,13 +2572,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "The record of an athlete's erasure holds two more things:"
+                  "text": "The record of an athlete's erasure holds three more things:"
                 }
               ]
             },
             {
               "k": "text",
-              "text": " the internal identifier of the\nhousehold the request came from, and the internal identifier of each program we asked you about,\nwith your answer. No names."
+              "text": " the internal identifier of the\nhousehold the request came from, whether the owner or the adult athlete asked, and the internal\nidentifier of each program we asked you about, with your answer. No names. While an erasure\nwaits, that record is kept for as long as it waits; if you withdraw the request, it is deleted\nthen."
             }
           ]
         }

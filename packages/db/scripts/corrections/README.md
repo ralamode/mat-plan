@@ -76,6 +76,9 @@ still needs its own PR. Each correction below names the row that fixes the cause
    or commit — replace it with `…`. **An erasure is an allowlist, not a denylist:** nothing from a
    production run is pasted anywhere tracked (its counts, account lines, `PERSONAL` block, `target:`
    line and restore point are all facts about one family, for the private deletion ledger only).
+   **`erase-athlete`'s `COMPARE WITH THE REQUEST — record nowhere` block goes nowhere, the ledger
+   included**: its name and id tail are for the operator to compare by eye; its programs block goes
+   to the household and the ledger as `public_id`s only, never a name.
    From a preview walk, only the `would erase … row(s)` lines and the total.
 
 10. **A correction's `name` describes the DEFECT, never the person.** `kb-swings-2026-09-28`, not a

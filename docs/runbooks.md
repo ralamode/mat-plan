@@ -2358,20 +2358,22 @@ Read ["Delete a household"](#delete-a-household-and-everyone-in-it-priv-1) first
 the same script skeleton at athlete grain, reuses that section's sitting, read session, delete order
 and ledger, and says only what differs.
 
-**"Remove" waits for `PRIV-3` 3b** _(maintainer, 2026-12-05)_. The script erases the athlete's own
-rows and nothing of the household's. An athlete whose household answers "remove" for a program, a
-copied workout or an item listed at step 1 is **not erased until 3b ships**, which has no date yet.
-Tell the household so on the verified channel, and keep the ledger entry, its outcome `waiting`.
-"Keep" answers, and athletes with no program or item of their own, go ahead. Offer the household
-this instead: keep it now, and have it removed afterwards through ["Remove one program, workout or
-typed item on request"](#remove-one-program-workout-or-typed-item-on-request), so the athlete's data
-can go at once.
+**"Remove" for a program waits for `PRIV-3` 3b** _(maintainer, 2026-12-05)_. The script erases the
+athlete's own rows and nothing of the household's. An athlete whose household answers "remove" for a
+program listed at step 1 is **not erased until 3b ships**, which has no date yet. Tell the household
+so on the verified channel, and keep the ledger entry, its outcome `waiting`. "Keep" answers, and
+athletes with no program of their own, go ahead. Offer the household this instead: keep it now, and
+have it removed afterwards through ["Remove one program, workout or typed item on
+request"](#remove-one-program-workout-or-typed-item-on-request), so the athlete's data can go at once.
+A "remove" for a copied workout or a typed item (report parts 2 and 3) does not wait: the athlete is
+erased, and the copy or item is removed afterwards through that section, as its own request.
 
 ### ⛔ Preconditions
 
 1. **Who may ask** _(maintainer, 2026-11-16)_:
    - **the household owner**, confirmed on the verified channel, exactly as the household delete's
-     precondition 1; the household may cancel during the pause;
+     precondition 1; the household may cancel during the pause (outcome `cancelled`, in the ledger
+     below);
    - **an adult athlete, about their own profile.** Nothing in the database links a profile to a
      person, so the **owner confirms, on the consent-form thread, which profile is theirs**, and the
      profile must be `kind = 'adult'` (step 2). **The adult confirms from the address they first wrote
@@ -2404,8 +2406,37 @@ athlete stays in the operator's terminal**: the name and the id tail under `COMP
 — record nowhere` are written nowhere, the ledger included, and the programs under the programs
 heading go to the household and the ledger as ids only, never a name (corrections README rule 9).
 
-**0. Record the request** in the ledger (below): the athlete's profile `public_id`, and the
-requesting household's `public_id` from the verified request, never read off the profile row.
+**0. Record the request** in the ledger (below): the athlete's profile `public_id`; who asked,
+`owner` or `adult` (Precondition 1); and the requesting household's `public_id`, **taken from the
+requester's own sign-in**, never read off the profile row or the profile link the request names (a
+mistyped or forwarded link is another family's athlete, and every check after this one would accept
+its household). Find the sign-in account of the adult who signed the consent form (Clerk dashboard →
+Users, by the consent-form thread's address; for an adult's own request too, since the owner confirms
+which profile is theirs), and read its live membership in a read-only session, the account's id by
+hidden prompt (`psql` 15 or later; the host, database and role from the Neon console's production
+project, as the read session below):
+
+```sh
+read -rs REQUESTER_CLERK_USER_ID
+read -rs PROD_DB_PASSWORD
+PGPASSWORD="$PROD_DB_PASSWORD" REQUESTER_CLERK_USER_ID="$REQUESTER_CLERK_USER_ID" PSQL_HISTORY=/dev/null \
+  PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=60s' \
+  psql 'host=HOST dbname=DBNAME user=ROLE sslmode=require'
+```
+
+```sql
+\getenv requester REQUESTER_CLERK_USER_ID
+\conninfo
+SHOW transaction_read_only;
+SELECT h.public_id, m.role FROM household_members m JOIN households h ON h.id = m.household_id
+ WHERE m.clerk_user_id = :'requester' AND m.deleted_at IS NULL;
+```
+
+`SHOW` must print `on`. One row, its role `owner`: its `public_id` is the requesting household's;
+record it. No row, a `member` role, or anything else: stop, and take it to the maintainer. Then `\q`
+and `unset REQUESTER_CLERK_USER_ID PROD_DB_PASSWORD`. The account's id is not recorded (the ledger has
+no field for it); step 3 reads it again, the same way, and checks it.
+
 Erasing an athlete deletes no sign-in account. If an
 adult athlete also asks for **their account** to go, delete their Clerk user by the Clerk-dashboard
 half of the household delete's step 6 (the dashboard, then the read-back; it has no apply mark to
@@ -2415,7 +2446,9 @@ the membership and keeps its `clerk_user_id` until the household goes.
 **1. The export, and the household's answer for each program.** Offer the athlete's export first, in
 the app (`/p/<profileId>/export`, which only the household's owner can download), and the full copy on
 request, **including hidden rows**, delivered on the verified channel: the owner's for a child, **the
-adult's own** for an adult athlete. Afterwards there is nothing to export.
+adult's own** for an adult athlete. **A hidden (archived) athlete has no in-app export**, so for one
+offer the full copy outright, and record it delivered or declined before step 4. Afterwards there is
+nothing to export.
 
 **At the start of the pause, run steps 2 and 3 once to get the list, and go no further.** That first
 dry run writes nothing; the merge freeze is for the apply day's sitting, so check only that no
@@ -2429,48 +2462,58 @@ loads and an instruction about them. Put the list to the household on the verifi
 program as its link (`/programs/<public_id>`, which a member opens in the app to see which one it
 is), and ask, for each: keep, or remove. Ask, with it, report parts 2 and 3 (below step 3): a workout copied out of
 such a program into another program, and an item the household typed that nothing would use once the
-athlete is gone. Record each program's answer in the ledger by its `public_id`. Any "remove", for a
-program, a copy or an item, waits for 3b (above); offer "keep now, remove afterwards" first.
+athlete is gone. Record each program's answer in the ledger by its `public_id`. A "remove" for a
+program waits for 3b (above); offer "keep now, remove afterwards" first. A "remove" for a copy or an
+item does not wait and is not written to this entry: once step 6 is done, open it as the household's
+request in ["Remove one program, workout or typed item on
+request"](#remove-one-program-workout-or-typed-item-on-request), with its own ledger entry.
 
 **2. One sitting, one shell**, as the household's
 [step 2](#delete-a-household-and-everyone-in-it-priv-1): a checkout of `main`, each value read once
 by hidden prompt and passed inline, never `export`ed, one line at a time, no comment inside the
 block. First the household's `public_id`, then the athlete's, both from the ledger (step 0); then
-production's DIRECT (unpooled) string, from the Neon console.
+production's DIRECT (unpooled) string, from the Neon console; then the requester's Clerk id, as step 0
+found it, for step 3's check.
 
 ```sh
 read -rs ERASE_HOUSEHOLD_PUBLIC_ID
 read -rs ERASE_ATHLETE_PUBLIC_ID
 read -rs PROD_DB
+read -rs REQUESTER_CLERK_USER_ID
 ```
 
-`ERASE_REQUESTER` is typed inline on each command, and is not secret: `owner` when the household's
-owner asked, `adult` when an adult athlete asked about their own profile. Under `adult` the script
-reads the profile's `kind` and refuses unless it is `adult`. The two ids stay set until step 5 ends.
+`ERASE_REQUESTER` is typed inline on each command as `WHO` below, and is not secret: the ledger's
+requester (step 0), `owner` when the household's owner asked, `adult` when an adult athlete asked
+about their own profile. Under `adult` the script reads the profile's `kind` and refuses unless it is
+`adult`. The two ids stay set until step 5 ends.
 **From step 3 to step 5, merges to `main` are frozen**, and **before step 4** come the
 re-confirmation (Preconditions), step 1's export delivered or declined and every listed program
 answered, and a restore branch cut with **no compute**, all as the household's step 2 says. **On any
 stop, and whenever the shell is lost:** for a pre-flight stop, locate its rows first (below); then
-`unset ERASE_HOUSEHOLD_PUBLIC_ID ERASE_ATHLETE_PUBLIC_ID EXPECT_ATHLETE_ID_TAIL PROD_DB PROD_DB_PASSWORD`
-and close the shell. To resume, `read -rs` the three values again; the first command's `target:` must
+`unset ERASE_HOUSEHOLD_PUBLIC_ID ERASE_ATHLETE_PUBLIC_ID EXPECT_ATHLETE_ID_TAIL PROD_DB PROD_DB_PASSWORD REQUESTER_CLERK_USER_ID`
+and close the shell. To resume, `read -rs` the four values again; the first command's `target:` must
 equal the recorded host.
 
 **3. The dry run.**
 
 ```sh
 ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" ERASE_ATHLETE_PUBLIC_ID="$ERASE_ATHLETE_PUBLIC_ID" \
-  ERASE_REQUESTER=owner DATABASE_URL_UNPOOLED="$PROD_DB" pnpm --filter @mat-plan/db db:correct erase-athlete
+  ERASE_REQUESTER=WHO DATABASE_URL_UNPOOLED="$PROD_DB" pnpm --filter @mat-plan/db db:correct erase-athlete
 ```
 
-(`ERASE_REQUESTER=adult` for an adult athlete's own request.) It reads in one read-only snapshot and
-writes nothing. Then:
+(`WHO` is `owner` or `adult`, step 0's.) It reads in one read-only snapshot and writes nothing. Then:
 
 - **Check the runner's `target:` host against the production project's endpoint in the Neon console,
   and record it.** Steps 4 and 5 must print the same host.
 - **`production pin: yes`**, before any `--apply`, exactly as the household's step 3 says. `no` is
-  followed by its reason (not production's direct string, or a setting to remove): stop.
+  followed by its reason (not production's direct string, or a setting to remove): stop. Under `no`
+  the script prints counts only, never the name, the tail or the programs.
 - No `migration check:` line. One means the checkout and the database disagree; it says which way.
-- **Compare with the request, and copy nothing.** The script prints `kind:` on its own line, and under
+- **The household is the requester's.** Open the read session (below) and run its first statement:
+  the requester's sign-in account must be a live `owner` of the household the script was given. `0`:
+  stop. The household id is not the requester's, and every check after this one would accept it.
+- **Compare with the request, and copy nothing.** The script prints `kind:` and `requester:` (`WHO`,
+  which must be the ledger's) on their own lines, and under
   `COMPARE WITH THE REQUEST — record nowhere` the athlete's `name:` and `id ends:` (the last 8
   characters of the profile's `public_id`). Each must match the request: the name is the athlete it
   named, the tail ends the profile id it gave, and, for an adult asking about themself, the kind is
@@ -2485,8 +2528,10 @@ writes nothing. Then:
   step 1 (the ledger's). A program not on it is asked about before step 4; one gone from it needs no
   answer. Keep the `programs digest:` value for step 4.
 - `NOT FOUND: no household has that id …` or `NOT FOUND: athlete not in this household …`: a mistyped
-  id, one already erased, or an athlete of another household (the script never looks for the athlete
-  outside the household it was given). Stop, and check both ids against the ledger.
+  id, one already erased, or an athlete of another household (the script never erases outside the
+  household it was given). Stop, and check both ids against the ledger. The athlete's is followed by
+  `elsewhere: yes` (a profile with that id is in another household: take it to the maintainer) or
+  `elsewhere: no` (no household holds it); it never says which household.
 - **Any `pre-flight (x)` line stops the procedure.** Locate its rows (below), remedy them, and dry run
   again. Keep the `total` for step 4, where it is typed back; it is a count of the athlete's rows, so
   it is never written to the ledger.
@@ -2502,19 +2547,21 @@ parts 2 and 3, are read-only hand queries until `PRIV-3` 3b scripts them.
 
 Open the household section's read session in the same shell (`psql` 15 or later, the role's password
 by its own hidden prompt, the read-only option, the same first lines and the same two checks), with
-the athlete's id passed as well:
+the athlete's id and the requester's Clerk id passed as well, and no history file (the session types
+program ids, which belong in the ledger only):
 
 ```sh
 read -rs PROD_DB_PASSWORD
 PGPASSWORD="$PROD_DB_PASSWORD" ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" \
-  ERASE_ATHLETE_PUBLIC_ID="$ERASE_ATHLETE_PUBLIC_ID" \
-  PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=60s' \
+  ERASE_ATHLETE_PUBLIC_ID="$ERASE_ATHLETE_PUBLIC_ID" REQUESTER_CLERK_USER_ID="$REQUESTER_CLERK_USER_ID" \
+  PSQL_HISTORY=/dev/null PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=60s' \
   psql 'host=HOST dbname=DBNAME user=ROLE sslmode=require'
 ```
 
 ```sql
 \getenv household_public_id ERASE_HOUSEHOLD_PUBLIC_ID
 \getenv athlete_public_id ERASE_ATHLETE_PUBLIC_ID
+\getenv requester REQUESTER_CLERK_USER_ID
 \conninfo
 SHOW transaction_read_only;
 ```
@@ -2535,6 +2582,11 @@ WITH h AS (SELECT id FROM households WHERE public_id = :'household_public_id'),
 ```
 
 ```sql
+-- Step 3: the household is the requester's. Must print 1; 0 stops the procedure.
+SELECT count(*) FROM household_members m
+ WHERE m.household_id = (SELECT id FROM h) AND m.clerk_user_id = :'requester'
+   AND m.role = 'owner' AND m.deleted_at IS NULL;
+
 -- (b) and (c): another athlete's entry in this athlete's session or superset. The delete would abort
 -- 23503 on it. Repoint or clear that pointer with a correction; NEVER delete the other athlete's row.
 SELECT e.id FROM entries e
@@ -2554,13 +2606,23 @@ SELECT a.id FROM program_assignments a JOIN program_blocks b ON b.id = a.block_i
  WHERE a.profile_id = (SELECT id FROM p) AND b.household_id <> (SELECT id FROM h);
 
 -- REPORT, part 2 (a question, not a stop): of the programs in :blocks, those with a workout COPIED
--- into another program (the app's copy-a-workout). The copy belongs to the program it was copied into
--- and survives; removing the source only clears the copy's link back. Ask, for each: keep, remove it
--- and keep the copy, or remove both (removing the copy too is a second program).
+-- into another of THIS household's programs (the app's copy-a-workout). The copy belongs to the
+-- program it was copied into and survives; removing the source only clears the copy's link back.
+-- Ask, for each copy: keep it, or have it removed afterwards (step 1). The source program's own
+-- keep-or-remove is its step 1 answer.
 SELECT sb.public_id AS source_program, cb.public_id AS copy_program, c.public_id AS copy_workout
   FROM workouts c JOIN workouts src ON src.id = c.copied_from_workout_id
   JOIN program_blocks sb ON sb.id = src.block_id JOIN program_blocks cb ON cb.id = c.block_id
- WHERE src.block_id IN (SELECT id FROM r) AND c.block_id NOT IN (SELECT id FROM r);
+ WHERE src.block_id IN (SELECT id FROM r) AND c.block_id NOT IN (SELECT id FROM r)
+   AND cb.household_id = (SELECT id FROM h);
+
+-- Part 2's copies in ANOTHER household's programs: a count only, never their ids. They are that
+-- household's and stay; nothing about them goes to the requester or the ledger. Above 0: tell the
+-- maintainer.
+SELECT count(*) AS copies_in_other_households
+  FROM workouts c JOIN workouts src ON src.id = c.copied_from_workout_id
+  JOIN program_blocks cb ON cb.id = c.block_id
+ WHERE src.block_id IN (SELECT id FROM r) AND cb.household_id <> (SELECT id FROM h);
 
 -- REPORT, part 3 (a question, not a stop): this household's OWN items (movements) that nothing would
 -- reference once the athlete is erased and any program in :removed is gone. A name a household typed
@@ -2578,7 +2640,7 @@ SELECT m.id, m.public_id FROM movements m
 
 Part 3 lists only an item the athlete's own rows (or a removed program) used, never one they never
 touched, so it cannot offer up an item the household simply has not used yet. A "remove" answer to
-part 2 or part 3 waits for 3b, as a program's does.
+part 2 or part 3 does not wait for 3b: it is removed after step 6, as step 1 says.
 
 **4. Apply.** Re-confirm on the verified channel immediately before (Precondition 1: an adult athlete
 from the address they first wrote from). Then, at the hidden prompt, type the `id ends:` value this
@@ -2588,20 +2650,21 @@ sitting's dry run printed, and run the apply:
 read -rs EXPECT_ATHLETE_ID_TAIL
 EXPECT_ERASED_ROWS=NNN EXPECT_ATHLETE_BLOCKS=DIGEST EXPECT_ATHLETE_ID_TAIL="$EXPECT_ATHLETE_ID_TAIL" \
   ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" ERASE_ATHLETE_PUBLIC_ID="$ERASE_ATHLETE_PUBLIC_ID" \
-  ERASE_REQUESTER=owner DATABASE_URL_UNPOOLED="$PROD_DB" \
+  ERASE_REQUESTER=WHO DATABASE_URL_UNPOOLED="$PROD_DB" \
   pnpm --filter @mat-plan/db db:correct erase-athlete --apply
 ```
 
 `NNN` is the dry run's total, `DIGEST` its `programs digest:` value (`none` when it listed no
-program), and `ERASE_REQUESTER` is step 3's. The runner's `target:` must equal step 3's. Inside one
+program), and `WHO` is step 3's. Without the tail or the digest it refuses before it connects. The
+runner's `target:` must equal step 3's. Inside one
 transaction the script checks the connected database and production's pin, the migration ledger
 (again after the deletes), the requester, the seed id and the id tail, before anything is deleted.
 The erasure core then locks the athlete's rows, resolves the athlete again, runs the four pre-flights
 again under its locks, deletes in the order below, and checks that every deleted row is the
 athlete's; the script then compares the programs it read with `DIGEST`, the global catalog with
 before, and the total with `NNN`. Any difference rolls everything back. **The proof is its `✓ erased
-… N row(s)` line, with N equal to `NNN`.** Its `restore point:` and `production pin: yes` lines go to
-the ledger; it prints neither the name nor the tail.
+… N row(s)` line, with N equal to `NNN`.** Its `requester:`, `restore point:` and `production pin:
+yes` lines go to the ledger; it prints neither the name nor the tail.
 
 **No `✓ erased` line means the outcome is unknown: step 4b, never "it rolled back".** The runner
 prints `✗ REFUSED/FAILED` for both kinds of stop. A **refusal** is a reason the script names, and it
@@ -2624,18 +2687,20 @@ run still silent two minutes after `mode: APPLY`, which you interrupt with Ctrl-
 print the `failed (…)` line, and an interrupted run prints nothing, which is 4b all the same), the
 ledger records the outcome as **unknown**. Re-run the dry run in the same shell. It counts as
 committed only when all of these hold: the `target:` equals step 3's, it prints `production pin:
-yes`, it prints no migration note, and it says `NOT FOUND: athlete not in this household …`. Then the
-ledger records the reconciliation and no restore point; the held restore branch stands in for it.
-Found (the athlete's counts again): nothing committed; start again at step 3, and if that later dry
-run says `NOT FOUND`, the first apply landed late (a `COMMIT` delivered after the interrupt):
-reconcile it as above. A `40P01` (a deadlock with an app write) or a `55P03` (the lock timeout)
-failed before the commit, so this dry run finds the athlete: start again at step 3. Anything else:
-stop until it is explained. A failure that repeats is a bug: fix it forward in a PR, move the date and
+yes`, it prints no migration note, and it says `NOT FOUND: athlete not in this household …` followed
+by `elsewhere: no`. Then the ledger records the reconciliation and no restore point; the held restore
+branch stands in for it. **`elsewhere: yes` is never `committed`**: the athlete is in another
+household, so the apply may have refused on a move. The outcome stays `unknown`; take it to the
+maintainer. Found (the athlete's counts again): nothing committed; start again at step 3, and if that
+later dry run says `NOT FOUND` with `elsewhere: no`, the first apply landed late (a `COMMIT`
+delivered after the interrupt): reconcile it as above. A `40P01` (a deadlock with an app write) or
+a `55P03` (the lock timeout) failed before the commit, so this dry run finds the athlete: start again
+at step 3. Anything else: stop until it is explained. A failure that repeats is a bug: fix it forward in a PR, move the date and
 tell the household. **Never a hand `DELETE`.**
 
 **5. Cross-check, after the commit.** Not the proof (step 4's line is): the dry run again, same shell,
-same `target:`, prints `NOT FOUND: athlete not in this household …`. Then `unset
-ERASE_HOUSEHOLD_PUBLIC_ID ERASE_ATHLETE_PUBLIC_ID EXPECT_ATHLETE_ID_TAIL PROD_DB PROD_DB_PASSWORD`,
+same `target:`, prints `NOT FOUND: athlete not in this household …` and `elsewhere: no`. Then `unset
+ERASE_HOUSEHOLD_PUBLIC_ID ERASE_ATHLETE_PUBLIC_ID EXPECT_ATHLETE_ID_TAIL PROD_DB PROD_DB_PASSWORD REQUESTER_CLERK_USER_ID`,
 close the shell, and lift the merge freeze. For a consent withdrawal, this is the verification step
 that section runs up to.
 
@@ -2670,12 +2735,13 @@ One ledger with the household delete, kept the same way and as long. An athlete 
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Request date                       | The clock for the 7-day window                                                                                                                                                 |
 | Profile `public_id`                | The target, never a name: `OPS-3`'s replay erases it again after a restore                                                                                                     |
-| Requesting household's `public_id` | From the verified request (steps 0–1), never read off the profile row: a replay after the athlete moved household refuses ("athlete not in this household") and erases nothing |
+| Requesting household's `public_id` | From the requester's sign-in (step 0), never read off the profile row: a replay after the athlete moved household refuses ("athlete not in this household") and erases nothing |
+| Requester (step 0)                 | `owner` or `adult` (Precondition 1); the apply's `requester:` line, which must agree                                                                                           |
 | **The channel that verified it**   | Precondition 1's audit trail                                                                                                                                                   |
 | Grain                              | `athlete`                                                                                                                                                                      |
-| Programs and answers (step 1)      | The dry run's list under the programs heading, each with its keep-or-remove answer: program `public_id`s and answers only, never a name or an internal id                      |
+| Programs and answers (step 1)      | The dry run's programs, each with its keep-or-remove answer: `public_id`s and answers only, never a name or an internal id; never a copy's or an item's answer                 |
 | Apply date                         | What `OPS-3` replays against                                                                                                                                                   |
-| Outcome (step 4)                   | `committed`; `unknown`, then 4b; or `waiting` for `PRIV-3` 3b, after a "remove" answer                                                                                         |
+| Outcome (step 4)                   | `committed`; `unknown`, then 4b; `waiting` for `PRIV-3` 3b, after a program's "remove"; or `cancelled`, the request withdrawn                                                  |
 | Restore point (step 4)             | The apply's `restore point:` line: where `OPS-3` restores to                                                                                                                   |
 | Target host (step 3)               | The production endpoint the runs printed; never the string                                                                                                                     |
 | Production pin (step 4)            | The apply's `production pin: yes` line, and the checkout's commit                                                                                                              |
@@ -2686,7 +2752,8 @@ One ledger with the household delete, kept the same way and as long. An athlete 
 **No Clerk ids** otherwise, **no names, no counts of a child's rows**, and never the name or the id
 tail the dry run prints under `COMPARE WITH THE REQUEST — record nowhere`. Retention as for a
 household entry; a `waiting` entry is kept until the erasure runs, then until its restore window has
-passed.
+passed. A request withdrawn at any point before step 4 is `cancelled`: its entry is deleted then, as
+an item entry's is when nothing is removed.
 
 ---
 
