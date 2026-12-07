@@ -144,7 +144,7 @@ describe('The pending fixtures and the named results: owed by PR 8, PR 10, 2w an
     '2w: the resolver’s three `canMoveBack`s and `days`, and the schedule writers’ answers and writes, agree with `schedule-rules.ts` on the case table',
   );
   it.todo(
-    'PR 11’s Delta: a move’s wire key (workout, firstDueDay) cannot tell an ended assignment’s moved occurrence from a new assignment’s one of the same day; `scheduleKeys` lists only the one a request names, and `dueness.ts`’ `movableOccurrences` alone can list both, which `occurrencesSchema` refuses (#941 re-check)',
+    'PR 11’s Delta: a move’s wire key (workout, firstDueDay) cannot tell an ended assignment’s moved occurrence from a new assignment’s one of the same day; `scheduleKeys`’ `occurrences` lists only the one a request names (its day `moved` entry can still carry the ended one’s key), and `dueness.ts`’ `movableOccurrences` alone can list both, which `occurrencesSchema` refuses (#941 re-check)',
   );
   it.todo(
     '2w: the move writer’s facts hold the athlete’s move rows whatever their assignment, a removed start’s included, so a retry after Take off removed the start answers its receipt (schedule-rules.ts’ replay; #941 review)',

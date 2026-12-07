@@ -891,8 +891,14 @@ describe('review fixes (#941): assignments that end and start again, and a day b
     };
     // Program B's Y onto Saturday: the two rows count nowhere.
     expect(send(removed, Y, TUE, SAT).result).toEqual(ok(TUE, SAT));
-    // W's id sent for another workout (a client reusing it) is judged, not answered from W's row.
+    // W's id sent for another program's workout (a client reusing it) is judged, not answered.
     expect(send(removed, Y, TUE, SAT, { clientId: w.clientId }).result).toEqual(ok(TUE, SAT));
+    // Sent for another workout of W's program, it is W's receipt with no write, as it is while
+    // the assignment is held: never a second row carrying W's id.
+    const reused = send(removed, X, THU, SUN, { clientId: w.clientId });
+    expect(reused.result).toEqual(ok(FRI, SAT));
+    expect(reused.write).toBeUndefined();
+    expect(send(w.facts, X, THU, SUN, { clientId: w.clientId }).result).toEqual(ok(FRI, SAT));
   });
 
   it('a move of a start since removed still answers its receipt', () => {
@@ -933,20 +939,46 @@ describe('review fixes (#941): assignments that end and start again, and a day b
     expect(without).toEqual({ result: { ok: true, added: [], dropped: [], from: TODAY } });
   });
 
-  it('Change days from a device a day behind keeps a weekday another device dropped from later', () => {
+  it('an unchanged save from a device a day behind is the no-op, after another device dropped a weekday from later', () => {
     // Device A, its today Thursday with a set logged, drops Monday from Friday.
     const f = logged(world(), W, THU);
     const drop = decideChangeDays(f, A, { weekdays: [2, 3, 4, 5, 6] }, THU);
     const dropped = applyChangeDays(f, drop.write!);
-    // Device B, its today Wednesday, sends Monday to Saturday: Monday runs on from Wednesday.
-    const keep = decideChangeDays(dropped, A, { weekdays: [1, 2, 3, 4, 5, 6] }, TODAY);
-    expect(keep.result).toEqual({ ok: true, added: [1], dropped: [], from: TODAY });
-    const after = applyChangeDays(dropped, keep.write!);
+    // Device B, its today Wednesday, saves the set its sheet showed: Monday to Saturday (P57).
+    const same = decideChangeDays(dropped, A, { weekdays: [1, 2, 3, 4, 5, 6] }, TODAY);
+    expect(same).toEqual({ result: { ok: true, added: [], dropped: [], from: TODAY } });
+    // ...also after A moved Friday's W onto next Monday, no longer due: not `already_on_day`.
+    const onMon = send(dropped, W, FRI, NEXT_MON, { today: THU });
+    expect(onMon.result).toEqual(ok(FRI, NEXT_MON));
+    expect(decideChangeDays(onMon.facts, A, { weekdays: [1, 2, 3, 4, 5, 6] }, TODAY)).toEqual({
+      result: { ok: true, added: [], dropped: [], from: TODAY },
+    });
+    // A changed save that sends Monday puts it back from Wednesday: Monday runs on.
+    const changed = decideChangeDays(dropped, A, { weekdays: [0, 1, 2, 3, 4, 5, 6] }, TODAY);
+    expect(changed.result).toEqual({ ok: true, added: [1, 0], dropped: [], from: TODAY });
+    const after = applyChangeDays(dropped, changed.write!);
     expect(regularlyDueOn(after, W, NEXT_MON)).toBe(true);
     expect(after.weekdays.filter((r) => r.assignmentId === 'a' && r.weekday === 1)).toEqual([
       { assignmentId: 'a', weekday: 1, from: SINCE, lastDay: TUE },
       { assignmentId: 'a', weekday: 1, from: TODAY, lastDay: null },
     ]);
+  });
+
+  it('a changed save from a device a day behind keeps a weekday another device paused and resumed later', () => {
+    // Device A dropped Friday for this week only: Friday's rows end Thursday and resume Saturday.
+    const f = world((d) => {
+      const i = d.weekdays.findIndex((r) => r.assignmentId === 'a' && r.weekday === 5);
+      d.weekdays.splice(
+        i,
+        1,
+        { assignmentId: 'a', weekday: 5, from: SINCE, lastDay: THU },
+        { assignmentId: 'a', weekday: 5, from: SAT, lastDay: null },
+      );
+    });
+    // Device B, its today Wednesday, adds Sunday and sends Friday as its sheet showed it.
+    const r = decideChangeDays(f, A, { weekdays: [0, 1, 2, 3, 4, 5, 6] }, TODAY);
+    expect(r.result).toEqual({ ok: true, added: [0], dropped: [], from: TODAY });
+    expect(regularlyDueOn(applyChangeDays(f, r.write!), W, FRI)).toBe(false);
   });
 
   it('`already_on_day` reads only moves that land: a row of an ended assignment does not', () => {

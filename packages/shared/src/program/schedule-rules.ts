@@ -87,20 +87,27 @@ export function moveHorizonRefusal(request: MoveRequest, today: string): MoveRef
  * cleared chain's one row that was active when it was cleared (P24); then as a row's own id, which
  * answers `moved_home` once a move home cleared it (RG40), else that row's two days (RG22).
  *
- * **A row whose assignment the facts no longer hold is read too, for the request's workout only:**
- * Take off removes a start still to come (a soft delete), and a move of that assignment must still
- * answer its receipt. Such a row counts nowhere else (not the cap, not an occurrence). The writer
- * therefore loads the athlete's move rows whatever their assignment (owed to 2w).
+ * **A row whose assignment the facts no longer hold is read too, when its workout is the request's
+ * program's:** Take off removes a start still to come (a soft delete), and a move of that
+ * assignment must still answer its receipt. Such a row counts nowhere else (not the cap, not an
+ * occurrence). The writer therefore loads the athlete's move rows whatever their assignment (owed
+ * to 2w).
  */
 function replayOf(facts: ScheduleFacts, programPublicId: string, input: MoveWorkout) {
   const { clientId, workoutPublicId } = input;
-  // An unknown assignment's row is kept only for the request's workout, which names its program,
-  // so the lookup stays scoped to the athlete and program (§ Replay contract).
+  // An unknown assignment's row has no program of its own; its workout names one. It is kept when
+  // that workout is the request's, or one of the request's program's workouts, so the lookup has
+  // the same program scope as a held assignment's rows (§ Replay contract).
+  const workouts = new Set(
+    facts.programs
+      .find((p) => p.programPublicId === programPublicId)
+      ?.workouts.map((w) => w.workoutPublicId),
+  );
+  workouts.add(workoutPublicId);
   const rows = facts.moves.filter((m) => {
     const program = programOfAssignment(facts, m.assignmentId);
     return (
-      program === programPublicId ||
-      (program === undefined && m.workoutPublicId === workoutPublicId)
+      program === programPublicId || (program === undefined && workouts.has(m.workoutPublicId))
     );
   });
   const cleared = rows.filter((m) => m.clearedByClientId === clientId);
@@ -380,8 +387,8 @@ export function applyChangeDays(facts: ScheduleFacts, write: ChangeDaysWrite): S
  * `clientId`s it recorded, which it records only when this returned a write (RG46 (b)).
  *
  * An archived athlete, a hidden program and an athlete not on the program from `from` answer
- * `not_found`. The set in effect on `from`, each weekday running on, answers the no-op success
- * (a weekday row still to come that is not sent is left alone). **All or nothing:** when the
+ * `not_found`. The set in effect on `from` answers the no-op success, even when another device
+ * changed a later day (a weekday row still to come that is not sent is left alone). **All or nothing:** when the
  * change makes a workout regularly due on a day an active move of it in that program already lands
  * it on (not due there before, due after: the spec's "becomes"), the whole change is
  * `already_on_day`. A week edit that already made it so is not refused.
@@ -397,8 +404,14 @@ export function decideChangeDays(
   if (!at) return { result: { ok: false, reason: 'not_found' } };
   const { assignment, from } = at;
   const before = new Set(weekdaysOn(facts, assignment.assignmentId, from));
-  // A device whose day is behind the one that wrote the rows sees `from` earlier than they were
-  // written for. A weekday sent is kept only when its row covering `from` runs on (open-ended, or
+  const wanted = new Set(input.weekdays);
+  // P57: the set in effect on `from` is the no-op, whatever another device wrote for a later day
+  // (a device a day behind cannot see a change still to come, so its unchanged save reverts none).
+  if (wanted.size === before.size && [...wanted].every((d) => before.has(d))) {
+    return { result: { ok: true, added: [], dropped: [], from } };
+  }
+  // A changed save from a device whose day is behind the one that wrote the rows sees `from` earlier
+  // than they were written for. A weekday sent is kept only when its row covering `from` runs on (open-ended, or
   // followed by a row still to come); otherwise it is added from `from`, and `applyChangeDays`
   // closes or replaces what is there, so the sent set holds from `from` and no two rows overlap.
   // A row still to come of a weekday NOT sent is left alone: the sheet never showed it.
@@ -407,7 +420,6 @@ export function decideChangeDays(
   const runsOn = (d: Weekday) =>
     rowsOf(d).some((r) => r.lastDay === null && r.from <= from) ||
     (before.has(d) && rowsOf(d).some((r) => r.from > from));
-  const wanted = new Set(input.weekdays);
   const added = MONDAY_FIRST.filter((d) => wanted.has(d) && !runsOn(d));
   const dropped = MONDAY_FIRST.filter((d) => before.has(d) && !wanted.has(d));
   const result: ChangeDaysSuccess = { ok: true, added, dropped, from };
