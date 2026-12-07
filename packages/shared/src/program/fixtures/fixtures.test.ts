@@ -2055,17 +2055,38 @@ describe('an un-ticked set is still a set (P57, K5)', () => {
 
   it('keeps the unit it was logged in when the prescription’s changes', () => {
     const source = PENDING_DAY_PLAN_FIXTURE_SOURCES['unticked-yesterday'];
-    const inKg = edit(source.world, (world) => {
-      for (const set of world.unticked ?? []) set.unit = 'kg';
-    });
     const units = (plan: DayPlan) =>
       plan.workouts
         .flatMap((w) => w.items)
         .flatMap((item) => item.rows)
-        .filter((row) => row.unticked)
         .flatMap((row) => row.unticked?.values.quantities.map((q) => q.unit) ?? []);
-    expect(units(dayPlan(inKg, 'a2', YESTERDAY_OF_FIXTURES))).toContain('kg');
-    expect(units(PENDING_DAY_PLAN_FIXTURES['unticked-yesterday'])).not.toContain('kg');
+    // The prescription moves to kg after the un-tick; the set still reads in pounds.
+    const inKg = edit(source.world, (world) => {
+      for (const item of workoutOf(programOf(world, 'p1'), 'w2').items) {
+        if (item.iid === 'dbbench') Object.assign(item, { unit: 'kg', load: 12.5 });
+      }
+    });
+    expect(units(dayPlan(inKg, 'a2', YESTERDAY_OF_FIXTURES))).toEqual(['lb']);
+    // A set that names no unit is refused, rather than read in whatever the prescription says now.
+    const unnamed = edit(source.world, (world) => {
+      for (const set of world.unticked ?? []) delete set.unit;
+    });
+    expect(() => dayPlan(unnamed, 'a2', YESTERDAY_OF_FIXTURES)).toThrow(
+      /dbbench set 1 names no unit/,
+    );
+  });
+
+  it('refuses a weekday period that starts before its assignment, and drops one after it ended', () => {
+    const base = PENDING_PROGRAM_VIEW_FIXTURE_SOURCES['athlete-weekdays'].world;
+    const early = edit(base, (world) => {
+      for (const row of world.weekdays ?? []) if (row.ath === 'a2') row.from = '2026-11-01';
+    });
+    expect(() => programView(early, 'p1')).toThrow(/a2's p1 weekdays from 2026-11-01 start before/);
+    // Change days from tomorrow, then taken off today: reachable, and the row is simply not read.
+    const takenOff = edit(base, (world) => {
+      for (const a of world.assign.a1 ?? []) if (a.prog === 'p1') a.to = addDays(FIXTURE_TODAY, 1);
+    });
+    expect(() => programView(takenOff, 'p1')).not.toThrow();
   });
 });
 

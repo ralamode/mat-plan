@@ -81,7 +81,6 @@ const movedWorld = g1World((world) => {
   ];
 });
 
-/** Athlete One's Conditioning, missed on Thursday, moved onto today, where it is due too. */
 /**
  * The Family program with no Conditioning on Saturday: a move of Thursday's Conditioning onto
  * Saturday is then allowed, since the write refuses a day that already holds the workout
@@ -243,6 +242,7 @@ export const PENDING_DAY_PLAN_FIXTURE_SOURCES = deepFreeze({
           iid: 'dbbench',
           set: 1,
           v: { load: 25, reps: 8 },
+          unit: 'lb',
         },
       ];
     }),

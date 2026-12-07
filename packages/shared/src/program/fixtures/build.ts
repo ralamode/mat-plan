@@ -297,16 +297,17 @@ function weekdayRowsOf(
   athlete: string,
   assignments: readonly ScheduleAssignment[],
 ): ScheduleWeekdayRow[] {
-  // A weekday period outside every assignment of its program would leave the athlete due on no day
-  // of it, silently: the world is wrong, so say so.
+  // A weekday period that starts before every assignment of its program belongs to none, and would
+  // be dropped silently: the world is wrong, so say so. One that starts after its assignment ended
+  // is reachable (Change days from tomorrow, then taken off today) and is rightly dropped.
   for (const w of world.weekdays ?? []) {
     if (w.ath !== athlete) continue;
-    const covered = assignments.some(
-      (a) => programByPublicId(world, a.programPublicId).id === w.prog && coversDay(a, w.from),
+    const ofProgram = assignments.filter(
+      (a) => programByPublicId(world, a.programPublicId).id === w.prog,
     );
-    if (!covered) {
+    if (ofProgram.length > 0 && ofProgram.every((a) => w.from < a.from)) {
       throw new Error(
-        `fixture world: ${athlete}'s ${w.prog} weekdays from ${w.from} are on no assignment`,
+        `fixture world: ${athlete}'s ${w.prog} weekdays from ${w.from} start before its assignment`,
       );
     }
   }
@@ -481,7 +482,13 @@ function untickedRow(
       u.set === set,
   );
   if (!found) return {};
-  // In the unit it was logged in, which a later edit of the prescription leaves alone.
+  // In the unit it was logged in, which a later edit of the prescription leaves alone. An item
+  // whose unit is its prescription's (a weight, a count, a distance) must name it on the set, or a
+  // later unit edit would silently re-read the set's numbers in the new unit.
+  const fields = TRACKING_TYPE_FIELDS[world.catalog[item.iid].type];
+  if (fields.slot !== null && fields.unit === null && !found.unit) {
+    throw new Error(`fixture world: un-ticked ${item.iid} set ${set} names no unit`);
+  }
   const values = rowValues(world, found.unit ? { ...item, unit: found.unit } : item, found.v);
   return { unticked: { values, ...(found.origins ? { origins: found.origins } : {}) } };
 }

@@ -154,7 +154,9 @@ week edit made it due there is its own fixture, `moved-onto-a-day-made-due`, sou
 first (review of #938). The pending maps, `READ_FIXTURE_MAPS`, `G1_READ_PATHS` and the results
 are `fixtures/pending.ts` (`@mat-plan/shared/program/fixtures/pending`), not the fixtures barrel
 (files row 7 says `fixtures/index.ts`): built at load, they grew the preview's client bundle past
-PERF-1's budget. PR 10, which lists them in the preview, imports that subpath._
+PERF-1's budget. PR 10, which lists them in the preview, imports that subpath. P49's "two missed" is read as at
+least two: `today-with-occurrences` holds seven in the window, the seeded logs' gaps, which the main
+fixtures share; its test counts the in-window ones only._
 
 ### Tests and their controls
 
