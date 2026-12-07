@@ -1102,6 +1102,21 @@ Each finding was verified against the tree. `P0 · P1 · P2`, ids PF, DS:
 | DS2 | accepted | The dry run takes no lock; at apply the list is read after P's locks, before the walk (R3-1); 3b locks the blocks, block before profile (R3-11) |
 | DS3 | accepted | 819 turns red on the entry's survivor proof only (R3-9)                                                                                         |
 
+### As built in 3-ii (2026-12-07)
+
+Two deviations from R3-10, from 3-ii's review rounds. R3-10's text above is left as decided.
+
+- **Only a program's "remove" waits for 3b.** A copied workout's or a typed item's "remove" (report
+  parts 2 and 3) is recorded when the household answers, as step 0 of "Remove one program, workout or
+  typed item on request", marked as following the erasure, and that section runs from its step 2 once
+  the athlete section's step 5 is done. Part 3 cannot be re-run after the apply, so that entry is the
+  only list. _Pending the maintainer's answer to erasure-16 (b)_; if copies and items wait too, the
+  runbook, notice and inventory §8 go back to R3-10's rule.
+- **The requesting household's id comes from the requester's sign-in.** Step 0 takes it from the
+  requester's own live `owner` membership in a read-only lookup, and step 3 checks it again before any
+  apply (security review P1), rather than only reading it from the verified request (R3-10's step 2
+  and ledger bullets, Decided 2). A replay from the ledger uses the recorded id.
+
 ## Refresh · CX2 (2026-12-07): the gate recognises production's host
 
 _Decided (erasure-13, maintainer, 2026-12-07): the pinned digest. It replaces R2b-1's "no positive

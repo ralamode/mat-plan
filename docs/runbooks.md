@@ -2358,16 +2358,16 @@ Read ["Delete a household"](#delete-a-household-and-everyone-in-it-priv-1) first
 the same script skeleton at athlete grain, reuses that section's sitting, read session, delete order
 and ledger, and says only what differs.
 
-**"Remove" for a program waits for `PRIV-3` 3b** _(maintainer, 2026-12-05)_. The script erases the
-athlete's own rows and nothing of the household's. An athlete whose household answers "remove" for a
-program listed at step 1 is **not erased until 3b ships**, which has no date yet. Tell the household
-so on the verified channel, and keep the ledger entry, its outcome `waiting`. "Keep" answers, and
-athletes with no program of their own, go ahead. Offer the household this instead: keep it now, and
-have it removed afterwards through ["Remove one program, workout or typed item on
-request"](#remove-one-program-workout-or-typed-item-on-request), so the athlete's data can go at once.
-A "remove" for a copied workout or a typed item (report parts 2 and 3) does not wait: it is recorded
-at step 1 as that section's own request, and the copy or item is removed once the athlete is erased
-(step 5).
+**"Remove" for a program waits for `PRIV-3` 3b**, as the maintainer decided for a program
+_(2026-12-05)_. The script erases the athlete's own rows and nothing of the household's. An athlete
+whose household answers "remove" for a program listed at step 1 is **not erased until 3b ships**,
+which has no date yet. Tell the household so on the verified channel, and keep the ledger entry, its
+outcome `waiting`. "Keep" answers, and athletes with no program of their own, go ahead. Offer the
+household this instead: keep it now, and have it removed afterwards through ["Remove one program,
+workout or typed item on request"](#remove-one-program-workout-or-typed-item-on-request), so the
+athlete's data can go at once. A "remove" for a copied workout or a typed item (report parts 2 and 3)
+does not wait, pending the maintainer's answer: it is recorded at step 1 as that section's own
+request, and the copy or item is removed once the athlete is erased (step 5).
 
 ### ⛔ Preconditions
 
