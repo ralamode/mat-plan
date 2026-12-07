@@ -432,7 +432,14 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
   `db:mutations` patch that plants a stray global.
 - **Severity:** low (a stronger proof, not a defect; the CHECK and the scoped assertion stand).
 
-### The seed's session timeouts are fired, not awaited, so its first query races them (added 2026-11-21, from CAT-3 A2-ii's rehearsal)
+### The seed's session timeouts are fired, not awaited, so its first query races them (added 2026-11-21, from CAT-3 A2-ii's rehearsal) — ✅ CLOSED 2026-12-06
+
+> **Closed (upkeep).** `scripts/seed.ts` sets the timeouts through `createDbPool(url, { onConnect })`,
+> and pg-pool (3.14.0 in the lockfile) awaits that hook before a new connection's first query; a
+> failing hook rejects the caller's connect with its error. `seed.test.ts` proves both on the
+> installed pg-pool with a stub client, and that `createDbPool` passes the hook through. Still a
+> `SET` per connection, not startup parameters. `migrate.ts` sets no session timeouts, so it had
+> nothing to fix.
 
 - **What & why it's debt:** `packages/db/scripts/seed.ts` sets `lock_timeout` and
   `statement_timeout` in `pool.on('connect', …)` with `void client.query("SET …")`, unawaited. The
