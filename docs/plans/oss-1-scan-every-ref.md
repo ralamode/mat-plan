@@ -83,12 +83,11 @@ One small PR. It ships a scan that the holder of the term list can run, and the 
      in what Q1 accepts: objects reachable from the refs as they stood at the sign-off, author
      fields, and pull-request text written before the sign-off date. The sign-off records that
      snapshot of refs locally (commit ids are not personal data) and its date in the inventory. Any later match fails. A household match in a commit, message or pull-request text dated after 2026-10-08, when the working tree was renamed, is shown at the sign-off as its own line: the only accepted carry-forward is the applied migration's comment, and any other such match is fixed, not accepted. The scan exits zero only when both classes hold.
-   - **Matching.** Fixed strings, case-insensitive, a term's words with any whitespace between them
-     (as built, #948). A term under four characters is matched on word
+   - **Matching.** Fixed strings, case-insensitive. A term under four characters is matched on word
      boundaries. A term may carry a local list of blob ids it is allowed to match, for a name that
      is also a common word.
    - **What it cannot see, and says so.** Numbers: an age or a bodyweight is not a term. Images.
-     Binary and compressed files, and text that is encoded or split by more than whitespace. The local output
+     Binary and compressed files, and text that is encoded or split across lines. The local output
      counts the binary blobs in each class of ref, so the reader knows how much went unread.
    - **Its output stays in the terminal.** Per-term and per-ref detail points at where the data is
      while it is still there, and a count is a fact about a family. Nothing of it is pasted
