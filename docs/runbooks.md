@@ -1648,6 +1648,111 @@ CI failure ever mentions either, something has been added to GitHub Actions secr
 
 ---
 
+## Scan every ref for personal data (`OSS-1`)
+
+**When:** once to prove the Beta 0 exit criterion (no third party's data on any public surface of
+the repo), again after GitHub Support answers, and again **before each new family is invited**.
+**Why manual:** the scan needs the term list, which is personal data, and Actions logs on this public
+repo are public, so it never runs in CI. Plan: [oss-1-scan-every-ref.md](./plans/oss-1-scan-every-ref.md).
+What the files hold and how long they're kept: [data inventory](./privacy/data-inventory.md) §9.
+
+🔴 **Nothing the scan finds is pasted anywhere**: not a term, a name, a count or a matching line, in a
+PR, an issue, a message or a log. It prints terms only as `term #<line>`; keep it that way when you
+write anything about a run. A run is recorded as a dated **pass or fail per class**, nothing more.
+
+### 1. The term list (the maintainer)
+
+Write `.local-secrets/pii-terms.txt` in the **main checkout** (worktrees find it there), or point
+`MAT_PLAN_PII_TERMS` at it. It never leaves that machine.
+
+```text
+[third-party]
+# roster children, any coach, parent, other child, club or tournament that identifies someone
+<term>
+[household]
+# the household's given names
+<term>
+<a name that is also a common word> | allow=<blob id>,<blob id>
+```
+
+Matching is fixed strings, case-insensitive; a term under four characters matches on word
+boundaries only. `allow=` lists blobs a term may match (read the blob first). Errors name a term by
+its line number.
+
+### 2. Run it
+
+```bash
+pnpm scan:refs          # from the main checkout; needs `gh auth login` for the public text
+```
+
+It mirrors the remote into a private temporary folder (removed on exit, failure or Ctrl-C), walks
+the branches, pull-request refs and tags once per class, and reads: every text file, file path,
+commit message and author field; through the API (~1,000+ calls, no term sent), every pull request's
+and issue's title, description and comments, every review and review comment with the lines it
+quotes, every commit comment, and each text's edit history. **Exit 0** both classes hold · **1** a
+term matched where it may not · **2** could not scan, which is never a pass. `--no-api` skips the
+public text and says the run proves nothing.
+
+**It cannot see** numbers (ages, bodyweights), images, binary or compressed files (it counts them),
+encoded text, a term split across lines, or the edit history of titles. **It proves the list, not
+the repo:** a name not on the list is not found.
+
+Each run writes `.local-secrets/pii-scan-ids-<time>.json`: the commit and blob ids of every match,
+the refs that still reach each commit, and the public-text addresses. **Keep the one from before any
+removal**: it is what the Support request and the proof use.
+
+### 3. Check the household class (the maintainer)
+
+- Nothing the household class matches may name a person outside the household. If one does, move
+  that term to `[third-party]`.
+- **Look at the `screenshots` branch's images** from the weeks of pull requests #152–#167, locally.
+  If one shows a third party, the branch is deleted, its last commit id goes into the Support request
+  (step 4), and it gets the same proof.
+- **The sign-off.** Once the maintainer has signed the household's acceptance (the plan's Q1),
+  `pnpm scan:refs --sign-off` records today's refs and commit ids to `.local-secrets/pii-signoff.json`
+  (once; it refuses a second). After that, a household term passes only in objects reachable from
+  those refs, in author fields, and in pull-request text written before the sign-off. The scan lists,
+  on its own line, every accepted match dated after the 2026-10-08 rename: each is **fixed**, except
+  the applied migration's comment.
+
+### 4. Remove the third party's data
+
+1. **Before filing:** in the ids file, each failing commit lists the refs that still reach it. A
+   commit a surviving ref reaches cannot be cleared, so every one of those refs is named too.
+2. **The Support request** (GitHub Support, "remove sensitive data"): the pull-request refs, the
+   recorded commit ids, the last commit of each deleted branch, the cached commit views, and the pull
+   requests' own conversations where they quote the data. **Its text carries no personal data**: ids,
+   numbers and addresses only.
+3. **What the owner removes without Support:** a comment or review that quotes the data is
+   **deleted**, with its edit revisions, not edited (the old text stays in the history). The workflow
+   runs of the affected pull requests (their logs are public for 90 days):
+   `gh run list --branch <head branch> --json databaseId -q '.[].databaseId'`, then `gh run delete <id>`
+   for each. Their preview deployments: `pnpm preview:purge` (OPS-1 step 7).
+
+### 5. The proof, signed out (after Support answers)
+
+Signed out means no token: a plain `curl` or a private browser window.
+
+- each recorded commit id: `https://api.github.com/repos/<owner>/<repo>/commits/<id>` and
+  `https://github.com/<owner>/<repo>/commit/<id>` (plus `.patch` and `.diff`) answer **not found**;
+- each recorded blob id: `https://api.github.com/repos/<owner>/<repo>/git/blobs/<id>` answers **not
+  found**;
+- each affected pull request's `.patch` and `.diff` answer **not found**, and its "Files changed"
+  shows no changed lines;
+- `pnpm scan:refs` again: the third-party class is **pass**.
+
+Then record the outcome in the data inventory §9 as a dated pass or fail per class (no counts), and
+delete the ids files the inventory says are done with.
+
+### Standing: the pre-push hook
+
+`.husky/pre-push` runs `scan-refs.mjs --push` over the commits being pushed, on the machine that has
+the term list, worktrees included; elsewhere it prints `no term list here` and passes. It covers `git
+push` only. Screenshots published through the API, edits on the site and pull-request text are
+covered by step 2, before each invite.
+
+---
+
 ## Delete a household and everyone in it (PRIV-1)
 
 **When:** a household asks to be deleted, or the beta ends and you are clearing up.

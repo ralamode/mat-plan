@@ -1413,6 +1413,20 @@ program builder or a test seed; its numbers are still an instruction, not testim
 
 **Status:** `OSS-1`'s rename is **done**; the Beta 0 blocker it held is cleared.
 
+### The scan's own copies, on the maintainer's machine (`OSS-1` scan of every ref)
+
+The scan that proves the residuals above ([runbooks.md](../runbooks.md) → "Scan every ref for personal
+data") needs a list of what to look for, and that list is personal data itself. None of these is in
+the repository, in CI or on any server; `.local-secrets/` is git-ignored, and the scan refuses a file
+that git would track.
+
+| Held where                                              | What it is                                                                                                                                                                     | Kept for how long                                                                                                                                                            |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.local-secrets/pii-terms.txt`, one machine             | **The term list:** the household's given names and every third-party name (roster children, coaches, parents, clubs, tournaments). The most concentrated copy of this section. | While the scan is still run: before each new family is invited. Deleted when that stops.                                                                                     |
+| `.local-secrets/pii-scan-ids-<time>.json`, same machine | Per run: commit and blob ids, ref names and pull-request addresses of every match, and which term line matched. No matched text, and no term.                                  | Until the removal is proved by id (the runbook's proof step) and its dated outcome is recorded here; then deleted. They point at where the data is while it is still served. |
+| `.local-secrets/pii-signoff.json`, same machine         | The sign-off snapshot: ref names and commit ids at the date the maintainer accepted the household's residuals. No personal data.                                               | As long as that acceptance stands.                                                                                                                                           |
+| A private temporary folder (mode 0700), during a run    | A mirror clone of the whole remote, so every copy of the data in this section.                                                                                                 | The run only: removed when the scan ends, fails or is interrupted.                                                                                                           |
+
 ---
 
 ## Where each rule lives

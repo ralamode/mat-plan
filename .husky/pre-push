@@ -1,1 +1,2 @@
-pnpm typecheck && pnpm test:changed
+# The term scan first (OSS-1): only on the machine that holds the term list; one line elsewhere.
+node .github/scripts/scan-refs.mjs --push "$@" && pnpm typecheck && pnpm test:changed
