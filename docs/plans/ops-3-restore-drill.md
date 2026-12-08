@@ -51,8 +51,9 @@ served.** A restored household has no membership, so no one can read it (`apps/w
 resolves a household only through a membership) until the bind step, which comes after the ledger
 check.
 
-The row's "two locations" paragraph (the preview project) is moot here: the tool refuses the preview
-as a target, and the preview's own recovery is a rebuild from `db:migrate` and `db:seed`.
+The row's "two locations" paragraph (the preview project) is moot here: the tool's only target is
+production by the pin, in both modes, so it refuses the preview; the preview's own recovery is a
+rebuild from `db:migrate` and `db:seed`.
 
 **Done when:**
 
@@ -60,17 +61,19 @@ as a target, and the preview's own recovery is a rebuild from `db:migrate` and `
    the comparison, then `ROLLBACK`. `--apply` commits. Every input is passed inline from a hidden
    prompt, never exported.
 2. **Its checks run in a fixed order, and any failure refuses with nothing written:**
-   1. **both connections** pass the gate matrix (§2): the target is production by the pin for
-      `--apply`; the source is a different endpoint; `current_database()` read on both;
+   1. **both connections** pass the gate matrix (§2): the target is production by the pin, in both
+      modes (a dry run inserts too); the source is a different endpoint, and its endpoint label equals
+      the `source:` line on H's ledger entry; `current_database()` read on both;
    2. **H is absent from the target** (no row with its `public_id`, live or hidden);
    3. **the extract holds exactly one `households` row**, and H is not a seed household
       (`seedTargetIssue`);
-   4. **the ledger** (§4): every line that starts `target` parses; on `--apply`, H's own `target:`
-      line is found and is `reversed` (so a wrong or stale ledger file refuses); no other `target:` line
-      names an id in the extract unless it is `reversed`;
+   4. **the ledger** (§4): every entry carries exactly one `target:` line, and every line that starts
+      `target` parses; on `--apply`, H's own `target:` line is found and is `reversing` (so a wrong or
+      stale ledger file refuses); no other `target:` line names an id in the extract unless it is
+      `reversing`;
    5. **same schema**: source and target each match the checkout's migration journal;
    6. **catalog references agree**: each out-of-household row the extract references has the same id
-      and natural key on both sides;
+      and the same key, as `CATALOG_KEYS` names it (§3), on both sides;
    7. **every copied id is at or below the target's sequence**;
    8. copy, then compare every copied table with the source; re-read the journal; any difference →
       `ROLLBACK`;
@@ -84,8 +87,9 @@ as a target, and the preview's own recovery is a rebuild from `db:migrate` and `
    the bind, the partial-loss paths, the drill, an empty Drill log. The ledger has a `target:` line per
    entry and the 7-day branch cap (§4).
 5. **The drill has run once** and its Drill log row is committed: date, `pass`/`fail`, elapsed time,
-   "refused without a reversal: yes", "other households unchanged: yes", "branch deleted: yes". No ids,
-   no counts, no table names.
+   "refused without a reversal: yes", "real household's day-page counts unchanged, by eye: yes",
+   "branch deleted: yes". No ids, no counts, no table names. (The witness household proves "every
+   other household unchanged" in `db:verify`; the drill's own check is the narrower one it names.)
 
 ## What is true today (read 2026-12-08)
 
@@ -171,11 +175,11 @@ inputs are set, by name. There is no reversal input: a reversal is the ledger li
 
 **The gate matrix:**
 
-| Side   | Dry run                                                                                                                                                                                      | `--apply`                  |
-| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| Target | `erasureTargetIssue(url, null, { apply: false, productionOnly: false })` plus `isPreviewTarget` (that mode alone admits the preview); `current_database()` read                              | the same, **plus the pin** |
-| Source | the same                                                                                                                                                                                     | the same                   |
-| Both   | neither is `-pooler`; `PINNED_ENV_FALLBACKS` unset; different endpoints, by the first DNS label with `-pooler` stripped; `source:` and `target:` hosts printed first, each with its pin line | the same                   |
+| Side   | Dry run                                                                                                                                                                                      | `--apply` |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| Target | `erasureTargetIssue(url, observed, { apply, productionOnly: true })`: the preview refused and **the pin** in both modes, because a dry run inserts too; `current_database()` read            | the same  |
+| Source | `erasureTargetIssue(url, null, { apply: false, productionOnly: false })`, refused if `isPreviewTarget`; its endpoint label equals the `source:` line on H's ledger entry (§4)                | the same  |
+| Both   | neither is `-pooler`; `PINNED_ENV_FALLBACKS` unset; different endpoints, by the first DNS label with `-pooler` stripped; `source:` and `target:` hosts printed first, each with its pin line | the same  |
 
 The source session sets `default_transaction_read_only = on` in `onConnect` and reads it back. Each
 transaction opens with `setLocalTimeouts(tx, '60s')` and `SET LOCAL TimeZone = 'UTC'` (`SET LOCAL`, so
@@ -205,9 +209,13 @@ OVERRIDING SYSTEM VALUE SELECT * FROM jsonb_populate_recordset(NULL::${table}, $
   a missing key an explicit `NULL` and drops a key the target lacks. Remedy (runbook): cut a child of
   the held branch, run `db:migrate` with **that child's** string inline, use the child as the source.
 - **Ids are kept, so nothing is remapped.** Each catalog row the extract references must have the same
-  id and natural key on both sides (the key is the referenced table's unique constraint, read from the
-  catalog, not a hand list): a whole-database reset inside the hold could let an
-  id name a different row, and a `NO ACTION` FK would not notice. Each table's largest copied id must
+  id and the same key on both sides: a whole-database reset inside the hold could let an id name a
+  different row, and a `NO ACTION` FK would not notice. The key is a short reviewed map in `plan.ts`,
+  `CATALOG_KEYS`, one entry per table an extracted row can reference outside H (a global movement by
+  `slug`, an activity type by `key`, a quantity slot by its composite primary key, …), not read from
+  unique constraints: `movements.slug` is unique only through a partial index, and `activity_types`
+  has two unique keys. `db:verify` asserts every foreign key from a `copy` table to a table or row
+  outside the extract has an entry, so a new reference is a red proof. Each table's largest copied id must
   be at or below `pg_sequence_last_value` of `pg_get_serial_sequence(...)`; `NULL` refuses (probe: a
   copy above the sequence succeeds and the next two app inserts fail `23505`). No `nextval`, no
   `setval`.
@@ -227,25 +235,43 @@ by role and live/hidden (never ids), so the operator sees what the skip left beh
 reads it as text, never sends it anywhere, and uses one machine-read convention, asked of the erasure
 lane (§ "The PRs", PR 2):
 
-- **Each entry carries one line `target: <grain> <public_id> <state>`**, state ∈ `removed`, `renamed`,
-  `pending`, `reversed`. Every other mention of an id (the requesting household, a kept copy) is not a
-  target and never refuses; the dry run reports it. **A line whose trimmed, lower-cased text starts
-  with `target` but does not parse exactly refuses**, by line number, so a typo never turns a deletion
-  into a non-target. PR 2 backfills the line into every existing entry.
+- **Each entry carries exactly one line `target: <grain> <public_id> <state>`**, state ∈ `removed`,
+  `renamed`, `pending`, `reversing`, `reversed`. Every other mention of an id (the requesting
+  household, a kept copy) is not a target and never refuses; the dry run reports it. **A line whose
+  trimmed, lower-cased text starts with `target` but does not parse exactly refuses**, by line number,
+  so a typo never turns a deletion into a non-target. **An entry with no `target:` line, or with two,
+  refuses** by entry number: entries are delimited by a fixed heading PR 2 defines, so an entry whose
+  marker was lost is found by its heading, not missed because its prose holds a UUID. PR 2 backfills
+  the line into every existing entry.
 - **Matching is by hex-normalised UUID**, and the tool refuses a ledger holding a UUID-like token that
   is not canonical (naming the line number, never the value).
-- **On `--apply`, H's own target line must be present and `reversed`.** The deletion that removed H
+- **A reversal has two states, so the ledger never runs ahead of the database.** The operator marks
+  an entry `reversing` (authorised, not yet done) with the date and the verifying channel before the
+  dry run; the tool requires that state. Only after `--apply` prints its commit line, and a re-run
+  of the dry run refuses "already present", does the operator mark it `reversed`, with the commit
+  time. A run that fails without a refusal is the runbook's unknown outcome (as "Delete a household"
+  step 4b): the line stays `reversing` until a read-back settles it. A whole-database replay skips
+  only `reversed` entries, and treats a `reversing` one as a deletion still standing unless the
+  household is present.
+- **On `--apply`, H's own target line must be present and `reversing`.** The deletion that removed H
   wrote it, and retention keeps it while the held branch exists, so its absence means the wrong file.
 - **Any other target line naming an id in the extract refuses**, whatever its state, unless it is
-  `reversed`. A `pending` or `renamed` line has no override: the runbook sends those to the maintainer.
-  Normally none arises, because the held branch was cut after any earlier removal.
-- **`Reversed`** records the restore's commit time and the verifying channel. A whole-database replay
-  skips reversed entries, or it would delete a correctly restored household again.
-- **Retention, by a cap instead of a branch audit:** no branch of production outlives 7 days from its
-  creation (Neon's expiry where it exists), and a branch can only be cut from a point at most 6 hours
-  old; so every ledger entry, at every grain, is kept for **7 days and 6 hours after its apply** (after
-  the restore's commit for a `reversed` entry), and then deleted. That covers a point-in-time branch
-  cut after the apply and the schema remedy's child branch. Item entries rise from 3 days to this.
+  `reversing`. A `pending` or `renamed` line has no override: the runbook sends those to the
+  maintainer. Normally none arises, because the held branch was cut after any earlier removal.
+- **H's entry names its source.** It already records the held branch's name; at the sitting, once
+  compute is attached, the operator adds a `source: <endpoint label>` line read from **that branch's**
+  console page (and one per child branch cut for the schema remedy, each read from its own page). The
+  tool refuses a source whose endpoint label is not on H's entry, so a string pasted from an older
+  sibling branch, which can hold the same H and schema with a week of H's writes missing, refuses.
+  Neon unknown (h) asks whether a session can read its own branch's id; if it can, the tool checks
+  that too.
+- **Retention, by a cap instead of a branch audit:** no branch of production outlives 7 days from the
+  **point in time its data was taken from**, not from its own creation: a child of a held branch (the
+  schema remedy) inherits its parent's expiry, because it carries the parent's snapshot. A branch can
+  only be cut from a point at most 6 hours old; so every ledger entry, at every grain, is kept for
+  **7 days and 6 hours after its apply** (after the restore's commit for a `reversed` entry), and then
+  deleted. That covers a point-in-time branch cut after the apply and any child of the held branch.
+  Item entries rise from 3 days to this.
 
 ### 5. The sitting: who may ask, the restore, then the bind
 
@@ -261,8 +287,12 @@ lane (§ "The PRs", PR 2):
 sitting open; compute attached to the held branch only for the sitting (the runbook's no-compute rule
 is amended to say exactly this), its password reset on the branch first if Neon allows (unknown d;
 if it is shared and cannot be reset, production's password is rotated after the sitting);
-dry run; `--apply`; compute removed. Then re-run, dry run first, each correction in the Applied table
-dated after the branch's cut (a correction is a no-op on rows already right).
+dry run; `--apply`; compute removed. Then **review**, never replay wholesale, each correction in the
+Applied table dated after the branch's cut. The table holds dates, not scopes, so a date says nothing
+about whether H was touched. A data fix whose scope is every household is re-run with its dry run
+read first (a correction is a no-op on rows already right); `household-claim`, `create-household`
+and every erasure are **never** re-run by this step, because they bind accounts, create households or
+delete; access is bound only by the verified bind below.
 
 **The bind is a separate step, after verification.** Only the consent-form signer is bound: an account
 whose verified email in the production Clerk dashboard equals the ledger's recorded channel, or the
@@ -294,23 +324,29 @@ flowchart LR
 
 0. **Prepare.** Answer the Neon unknowns below and write them into the runbook. Start a timer.
 1. **Create the throwaway household** with `create-household-2026-11-17` and a second sign-in account
-   of the maintainer's; log a few rows through the app. Its name is not a person's. Its id is taken
-   from the correction's output with `read -rs`, never retyped.
-2. **Delete it by the standing procedure, without the notice and the 7-day pause** (a household holding
-   nobody's data has no one to notify); every other step runs as written: held branch, ledger entry
-   with its `target:` line, `erase-household --apply`. Before the apply, the dry run's account block
-   lists the second account only, and its total is the handful of rows logged. The Clerk account is
-   kept: it is the maintainer's.
-3. **Dry run before the entry is marked `reversed`**: it **must refuse** on the ledger.
-4. **Mark H's `target:` line `reversed`; dry run**: every table `match`.
-5. **`--apply`**, then re-run the same command: it **must refuse "already present"**.
+   of the maintainer's; log a few rows through the app. Its name is not a person's. The correction
+   prints counts only, so its id comes from one read-only lookup through the second account's live
+   membership (`households.public_id` joined to `household_members` on that account's
+   `clerk_user_id`, `deleted_at IS NULL`, in the runbook's read-session shape), pasted once into
+   `read -rs`, never retyped; the scrollback is cleared after.
+2. **Delete it by the standing procedure, with two drill exceptions**: no notice and no 7-day pause (a
+   household holding nobody's data has no one to notify), and its step 6 is **deferred** for the second
+   account, which the drill binds again at step 6 below. Every other step runs as written: held branch,
+   ledger entry with its `target:` line, `erase-household --apply`. Before the apply, the dry run's
+   account block lists the second account only, and its total is the handful of rows logged.
+3. **Dry run before the entry is marked `reversing`**: it **must refuse** on the ledger.
+4. **Mark H's `target:` line `reversing`**, add the `source:` line from the held branch's console
+   page; dry run: every table `match`.
+5. **`--apply`**, then re-run the same command: it **must refuse "already present"**. Only then mark
+   the line `reversed`, with the commit time.
 6. **Bind** the second account with `household-claim`, sign in, and see the rows. Check the
-   maintainer's real household is unchanged (its counts on the day page, by eye).
-7. **Clean up.** Erase the throwaway household again (the same account-block and total check first);
-   check the real household again; only then delete the held branch and confirm it is gone;
-   delete the ledger's drill entries and any ledger export; before `unset`, `fc -l 1 | grep -c --
-"$RESTORE_HOUSEHOLD_PUBLIC_ID"` prints 0; `unset` every variable including the claim's two; clear
-   the scrollback; stop the timer.
+   maintainer's real household's day-page counts, by eye, against a note taken before step 2.
+7. **Clean up.** Erase the throwaway household again by the same procedure (the same account-block
+   and total check first), this time with its step 6 as written, which deletes the second account: it
+   has no live membership elsewhere. Check the real household again; only then delete the held branch
+   and confirm it is gone; delete the ledger's drill entries and any ledger export; before `unset`,
+   `fc -l 1 | grep -c -- "$RESTORE_HOUSEHOLD_PUBLIC_ID"` prints 0; `unset` every variable including
+   the claim's two; clear the scrollback; stop the timer.
 8. **Record it**: the Drill log row, in the record PR. A failed drill is recorded as `fail`.
 
 While the throwaway household exists, the milestone's ticked "the live app holds no test athletes" is
@@ -324,19 +360,21 @@ during the sitting.
 path or `neonctl` command for a branch from a time or LSN; (c) whether a branch can carry an expiry;
 (d) whether branch roles share the parent's password, and whether it can be reset on the branch alone;
 (e) whether the 6-hour window has changed; (f) whether a branch with no compute can be read once
-compute is attached; (g) whether a deleted branch can be recovered, and for how long.
+compute is attached; (g) whether a deleted branch can be recovered, and for how long; (h) whether a
+session can read its own branch's id (a setting or function), for the source check in §4; (i) whether
+a child branch's expiry can be set to its parent's.
 
 ## The PRs
 
-| #   | PR                                           | Owner         | What                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| --- | -------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | this plan                                    | restore-drill | The plan; `plan.md`, `roadmap.md`, `beta-1.md` link it                                                                                                                                                                                                                                                                                                                                                                                             |
-| 2   | the ledger (docs)                            | erasure       | runbooks.md's three ledger sections: the `target:` line and its backfill, `Reversed`, the canonical-UUID rule, a signer mark on the account block, the 7-day-6-hour retention; "Cut a Neon RESTORE branch": the 7-day cap; the stale "do not run in production before 2b-ii" banner removed (2b-ii shipped); data-inventory §8 rows (the held branch with compute for a sitting, a ledger export, the restore's in-memory copy) and the field list |
-| 2n  | the notice                                   | erasure       | notice.md's ledger sentence and its "cannot be undone", with its in-app mirror (`apps/web/lib/privacy/notice-content.ts`) and test; its own PR if it needs the maintainer's sign-off again                                                                                                                                                                                                                                                         |
-| 3   | the copy core (`feat/ops-3-restore-copy`)    | restore-drill | `scripts/restore/plan.ts` (`RESTORE_PLAN`), `scripts/restore/copy.ts` (extract, copy, compare, sequence and catalog checks); `scripts/verify/restore.ts`; one mutation; the `populateEveryGraphTable` export. No environment, no runner, no ledger                                                                                                                                                                                                 |
-| 4a  | the ledger reader (`feat/ops-3-ledger-read`) | restore-drill | `scripts/restore/ledger.ts`, pure (no database, no environment), with colocated unit tests: parse `target:` lines, refuse malformed ones and non-canonical UUIDs, match by hex                                                                                                                                                                                                                                                                     |
-| 4b  | the runner (`feat/ops-3-restore-runner`)     | restore-drill | `scripts/restore-household.ts` (inputs, gate matrix, output discipline); its proofs; the two journal exports; `package.json`'s `db:restore-household`; runbooks.md's new section; `docs/features/erasure.md` one line                                                                                                                                                                                                                              |
-| 5   | the drill record (`docs/ops-3-drill`)        | restore-drill | The Drill log row; Precondition 1's "not practically recoverable" becomes "recoverable for 7 days after the apply (drilled <date>)"; the beta-1 boxes and `plan.md`'s row, linking the log                                                                                                                                                                                                                                                         |
+| #   | PR                                           | Owner         | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| --- | -------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | this plan                                    | restore-drill | The plan; `plan.md`, `roadmap.md`, `beta-1.md` link it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| 2   | the ledger (docs)                            | erasure       | runbooks.md's three ledger sections: a fixed entry heading, exactly one `target:` line per entry and its backfill, the `reversing` and `reversed` states with the restore's commit time, the `source:` line, the canonical-UUID rule, a signer mark on the account block, the 7-day-6-hour retention; "Cut a Neon RESTORE branch": the 7-day cap from the snapshot's point, a child inheriting its parent's expiry; the stale "do not run in production before 2b-ii" banner removed (2b-ii shipped); data-inventory §8 rows (the held branch with compute for a sitting, a ledger export, the restore's in-memory copy) and the field list |
+| 2n  | the notice                                   | erasure       | notice.md's ledger sentence and its "cannot be undone", with its in-app mirror (`apps/web/lib/privacy/notice-content.ts`) and test; its own PR if it needs the maintainer's sign-off again                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| 3   | the copy core (`feat/ops-3-restore-copy`)    | restore-drill | `scripts/restore/plan.ts` (`RESTORE_PLAN`, `CATALOG_KEYS`), `scripts/restore/copy.ts` (extract, copy, compare, sequence and catalog checks); `scripts/verify/restore.ts`; one mutation; the `populateEveryGraphTable` export. No environment, no runner, no ledger                                                                                                                                                                                                                                                                                                                                                                          |
+| 4a  | the ledger reader (`feat/ops-3-ledger-read`) | restore-drill | `scripts/restore/ledger.ts`, pure (no database, no environment), with colocated unit tests: split entries by their heading, parse `target:` and `source:` lines, refuse an entry without exactly one `target:`, malformed lines and non-canonical UUIDs, match by hex                                                                                                                                                                                                                                                                                                                                                                       |
+| 4b  | the runner (`feat/ops-3-restore-runner`)     | restore-drill | `scripts/restore-household.ts` (inputs, gate matrix, output discipline); its proofs; the two journal exports; `package.json`'s `db:restore-household`; runbooks.md's new section; `docs/features/erasure.md` one line                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| 5   | the drill record (`docs/ops-3-drill`)        | restore-drill | The Drill log row; Precondition 1's "not practically recoverable" becomes "recoverable for 7 days after the apply (drilled <date>)"; the beta-1 boxes and `plan.md`'s row, linking the log                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 **Size.** PRIV-3's comparable scripts ran 1.6k to 2.2k lines with their proofs. Expect PR 3 at about
 500, 4a at about 250 and 4b at about 600, most of each in proofs; each stays one concern.
@@ -355,17 +393,23 @@ PGlite, `db:verify`; one instance (the functions take a handle; two endpoints ar
    text value with a quote, a backslash and a newline. TEN-1's second household is the witness. Every
    type on the reviewed list has a non-`NULL` value in at least one copied fixture column.
 2. **Classification**: `RESTORE_PLAN`'s keys equal the graph's tables; every copied column's type,
-   read from the catalog, is on the reviewed list.
+   read from the catalog, is on the reviewed list; every foreign key from a `copy` table to a row
+   outside the extract has a `CATALOG_KEYS` entry.
 3. **Round trip**: extract → erase through the core → copy → compare. Digests and counts match; the
    witness is unchanged; hidden rows keep `deleted_at`; microseconds survive; every graph sequence's
    `last_value` is unchanged; the extract run under a non-UTC session still carries `+00:00`.
 4. **Refusals**, each in a rolled-back transaction, in check order: H present (live, hidden); not one
-   `households` row; a seed id; ledger: H's line missing on apply, H not `reversed`, a profile's line, a
-   program's, a `pending` line, a non-canonical UUID, a malformed `target` line (`Target :`, a misspelled state);
-   household reversed but profile not (still refused); a journal row missing; a catalog row with a
-   different slug; a sequence below a copied id and a `NULL` sequence (both via `ALTER TABLE … ALTER
-COLUMN id RESTART`, which rolls back; `setval` does not); a jsonb `'null'`; the gate matrix's rows,
-   including production's string with an extra parameter on `--apply`.
+   `households` row; a seed id; ledger: H's line missing on apply, H `removed`, H already `reversed`, a
+   profile's line, a program's, a `pending` line, a non-canonical UUID, a malformed `target` line
+   (`Target :`, a misspelled state), an entry with no `target:` line whose prose holds a valid UUID, an
+   entry with two; household `reversing` but profile not (still refused); a source label not on H's
+   entry; a journal row missing; a catalog row with a different `CATALOG_KEYS` key; a sequence below a
+   copied id and a `NULL` sequence, each via `ALTER TABLE … ALTER COLUMN id RESTART`, which rolls back
+   (`setval` does not). The low arm restarts below the copied maximum **and calls `nextval` once**,
+   then asserts `pg_sequence_last_value` is non-`NULL` and below that maximum before the restore runs,
+   so the two arms cannot both exercise the `NULL` branch. A jsonb `'null'`; the gate matrix's rows,
+   including production's string with an extra parameter in **both** modes, and the preview as a
+   target in a dry run.
 5. **No values in output**: a forced failure in each of extract, copy, compare, and an unparseable
    source URL; the captured output holds no fixture value and no password.
 6. **Source is read-only**: a write on the source handle fails (by proxy on PGlite, through the
@@ -377,19 +421,22 @@ attached, the pinned `--apply`.
 
 ## Risks / rollback
 
-| Risk                                                                         | Mitigation                                                                                                                  |
-| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Restoring a household, athlete or item that asked to be deleted              | `target:` lines at every grain, checked before `COMMIT`; a malformed line refuses; reversal is per id, the line's own state |
-| A wrong, stale or mangled ledger file                                        | `--apply` needs H's own reversed line; canonical-UUID check                                                                 |
-| Restored access lands with the wrong adult                                   | No membership is copied; the bind is a separate step, signer only, never a `here: hidden` id                                |
-| A real restore writes a copy of production and reports success               | `--apply` needs the production pin                                                                                          |
-| A branch outlives its ledger entry                                           | The 7-day cap and 7-day-6-hour retention (§4)                                                                               |
-| Schema drift, or a migration landing mid-sitting                             | Journal read before the copy and before `COMMIT`; merges frozen for the sitting                                             |
-| A new table, column or type copied without thought                           | `RESTORE_PLAN` classification and column pins                                                                               |
-| Values or passwords in output                                                | One `try`, process handlers, URL parse behind a catch, `redactedFailure`, proofs on four failures                           |
-| Production's string inherited by another command                             | Inline values only, never exported                                                                                          |
-| The drill writes production                                                  | It does, on purpose, to a household holding nobody's data, by the standing procedures                                       |
-| Restored rows keep their old `updated_at`; v1.5 sync keyed on it misses them | Out of scope; written in the module docblock as a constraint on sync's design                                               |
+| Risk                                                                         | Mitigation                                                                                                                                          |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Restoring a household, athlete or item that asked to be deleted              | One `target:` line per entry at every grain, checked before `COMMIT`; a missing or malformed line refuses; reversal is per id, the line's own state |
+| A wrong, stale or mangled ledger file                                        | `--apply` needs H's own `reversing` line; canonical-UUID check                                                                                      |
+| The ledger says reversed but the restore never committed                     | Two states: `reversing` before the run, `reversed` only after the commit is read back; a replay skips only `reversed`                               |
+| The source is the wrong branch (an older sibling)                            | The source's endpoint label must be on H's entry, read from that branch's page; unknown (h)                                                         |
+| A later correction replayed onto the wrong household or binding an account   | Corrections after the cut are reviewed, not replayed; claims, creations and erasures never re-run                                                   |
+| Restored access lands with the wrong adult                                   | No membership is copied; the bind is a separate step, signer only, never a `here: hidden` id                                                        |
+| A real restore writes a copy of production and reports success               | `--apply` needs the production pin                                                                                                                  |
+| A branch outlives its ledger entry                                           | The 7-day cap from the snapshot's point, a child inheriting its parent's expiry, and 7-day-6-hour retention (§4)                                    |
+| Schema drift, or a migration landing mid-sitting                             | Journal read before the copy and before `COMMIT`; merges frozen for the sitting                                                                     |
+| A new table, column or type copied without thought                           | `RESTORE_PLAN` classification and column pins                                                                                                       |
+| Values or passwords in output                                                | One `try`, process handlers, URL parse behind a catch, `redactedFailure`, proofs on four failures                                                   |
+| Production's string inherited by another command                             | Inline values only, never exported                                                                                                                  |
+| The drill writes production                                                  | It does, on purpose, to a household holding nobody's data, by the standing procedures                                                               |
+| Restored rows keep their old `updated_at`; v1.5 sync keyed on it misses them | Out of scope; written in the module docblock as a constraint on sync's design                                                                       |
 
 **Rollback.** The tool is a script nothing calls automatically; reverting it returns the runbook to
 "not recoverable". An applied restore is undone by the deletion procedure, which is why the dry run is
@@ -407,7 +454,8 @@ mandatory.
 | Drill on two throwaway branches                                        | No production write, but still a drill-only mode and gate, and still no pinned apply rehearsed                            |
 | Drill in `mat-plan-preview`                                            | Fixture data and different catalog ids prove less, and the preview is publicly reachable                                  |
 | A free-text ledger searched for any id                                 | An id in the ledger is not always a deleted one (panel: privacy B3, security 6)                                           |
-| Branch-aware retention (keep an entry while any older branch lives)    | A step on every close-out; the 7-day cap gives the same guarantee by arithmetic                                           |
+| Branch-aware retention (keep an entry while any older branch lives)    | A step on every close-out; the 7-day cap from the snapshot's point gives the same guarantee by arithmetic                 |
+| Catalog keys read from each table's unique constraints                 | `movements.slug` is unique only through a partial index; `activity_types` has two unique keys (Codex 6)                   |
 | A reference-table digest before and after                              | The tool only inserts graph rows; under a merge freeze nothing else writes the catalog                                    |
 
 ## Out of scope
@@ -418,6 +466,12 @@ re-running the drill after outside families are in production (a different case:
 on a branch with compute).
 
 ## Open questions (maintainer decisions)
+
+**Decided** _(maintainer, 2026-12-08)_: yes to all five, as recommended, including the drill in
+production run from the maintainer's own terminal. The Codex read that followed tightened the ledger
+convention of question 3 (a `reversing` state, exactly one `target:` line per entry, a `source:` line,
+a child branch inheriting its parent's expiry) and drill step 7 now deletes the second account; both
+are listed for the maintainer's double-check.
 
 1. **The drill writes production**: a throwaway household created, deleted, restored, bound and
    deleted again, with a second sign-in account of the maintainer's, skipping the deletion's notice and
@@ -518,3 +572,24 @@ guard (P-B1) and the maintainer's own household as the drill subject (P-S7; supe
 | N3  | Security | A missing or malformed `target:` line never refuses                                      | **accepted** | Malformed lines refuse; PR 2 backfills every entry; refusal tests                                                                              |
 | —   | Security | NITs: the unpinned mode admits the preview; `-pooler` on both sides; no fallback for (d) | **accepted** | Gate matrix rows; rotation after the sitting                                                                                                   |
 | —   | Scope    | Where the catalog key map lives                                                          | **accepted** | Read from each table's unique constraint, not a hand list                                                                                      |
+
+### Codex external read (2026-12-08)
+
+> Codex, read-only on a detached checkout of `726dbac3`; `P0 4 · P1 6 · P2 2`. Each finding checked
+> against the code before it was accepted. Supersedes the re-review's last row: the catalog keys are a
+> reviewed map, not read from unique constraints.
+
+| #   | Sev | Critique (short)                                                                                       | Verdict      | Resolution                                                                                                                                   |
+| --- | --- | ------------------------------------------------------------------------------------------------------ | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| X1  | P0  | Only `target` lines must parse; an entry that lost its marker passes on its prose UUID                 | **accepted** | Entries split by a fixed heading; exactly one `target:` line each, or refuse; a refusal test with a valid UUID in prose (§4, test plan 4)    |
+| X2  | P0  | The entry is marked `reversed` before the commit; a failed apply is then skipped by a replay           | **accepted** | `reversing` before the run, `reversed` only after the commit is read back; a failure without a refusal is the runbook's unknown outcome (§4) |
+| X3  | P0  | A 7-day cap on a branch's own age does not bound a child carrying an older snapshot                    | **accepted** | The cap runs from the snapshot's point; a child inherits its parent's expiry; Neon unknown (i) (§4, PR 2)                                    |
+| X4  | P0  | Replaying every later correction can run `household-claim` and bind an account before the signer check | **accepted** | Corrections after the cut are reviewed, never replayed wholesale; claims, creations and erasures never re-run (§5)                           |
+| X5  | P1  | Nothing ties the source to the branch held for this deletion; an older sibling passes                  | **accepted** | A `source:` endpoint label on H's entry, read from the branch's own page, checked by the tool; Neon unknown (h) for the branch id (§2, §4)   |
+| X6  | P1  | Catalog keys cannot be read from unique constraints (`movements.slug` is a partial index)              | **accepted** | `CATALOG_KEYS`, a reviewed map; `db:verify` asserts every outward FK has an entry (§3, test plan 2)                                          |
+| X7  | P1  | `create-household` prints counts only, so the drill has no id to target                                | **accepted** | One read-only lookup through the second account's live membership (§6 step 1)                                                                |
+| X8  | P1  | The standing procedure's step 6 deletes the drill's second account before it is bound again            | **accepted** | Step 6 deferred at the first erase; run as written at the second, which deletes the account (§6 steps 2, 7)                                  |
+| X9  | P1  | The dry-run row admits the preview, which the Acceptance says is refused                               | **accepted** | Target: the pin in both modes, `productionOnly: true`, since a dry run inserts too (§2, Acceptance)                                          |
+| X10 | P1  | Both sequence arms can hit the `NULL` branch after `RESTART`                                           | **accepted** | The low arm calls `nextval` once and asserts a non-`NULL` value below the copied maximum first (test plan 4)                                 |
+| X11 | P2  | "Other households unchanged" overstates a by-eye day-page check                                        | **accepted** | The log field names the narrower check; `db:verify`'s witness carries the full claim (Acceptance 5)                                          |
+| X12 | P2  | `plan.md` and the changelog describe a branch-only drill                                               | **accepted** | Both now say the drill writes production on a throwaway household                                                                            |
