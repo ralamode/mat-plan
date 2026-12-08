@@ -408,7 +408,8 @@ commits, 60 ran the patches (59 under today's patch set, which no longer include
   `packages/db/scripts/verify/catalog.ts` imports `@mat-plan/shared/catalog/data`, so C2's walk
   finds the data reachable from `packages/db` and, as designed, keeps catalog files as a trigger.
   #824's run logged `run_mutations=true` and ran four shards. That is the fail-safe working, not a
-  fault, and it costs nothing now: #824 was the last catalog batch.
+  fault. No batch remains, so it costs little: a fix to the data alone (#838 was one) runs every
+  patch, as it did before (c).
 - **Narrow (b)'s whole measured saving is gone.** It came from commits whose only trigger was
   `docs/runbooks.md`, patch 200's target. #942 deleted patch 200 on 2026-12-08, so such a commit now
   runs no patch at all, with no rule needed.
