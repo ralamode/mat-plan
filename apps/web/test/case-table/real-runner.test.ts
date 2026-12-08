@@ -60,6 +60,7 @@ import { type Case, exactlyOne, type Transport } from './case';
 import { CASES } from './cases';
 import { PROGRAM, tickReadUntick } from './cases/tick-read-untick';
 import { WITHOUT_A_CASE } from './coverage';
+import { RG_ID } from './register';
 import type { Observed } from './gate';
 
 const OWNER = 'user_caseTableOwner';
@@ -90,6 +91,16 @@ function watched<A, R>(member: string, call: (input: A) => Promise<R>) {
   };
 }
 
+/** Every member of an actions object, watched (P69 (3)): a case's calls are all on the record. */
+function watchedAll<T extends object>(actions: T): T {
+  return Object.fromEntries(
+    Object.entries(actions).map(([member, call]) => [
+      member,
+      watched(member, call as (input: unknown) => Promise<unknown>),
+    ]),
+  ) as T;
+}
+
 /**
  * The case's fixture source: its world, athlete and day. The database holds one world, the seed's,
  * so a source on another world, or one that starts from a `before`, fails here by name rather than
@@ -108,12 +119,8 @@ function realTransport(c: Case): Transport {
   const profilePublicId = household.athletes[source.athlete];
   if (!profilePublicId) throw new Error(`the seed has no athlete ${source.athlete}`);
   return {
-    day: {
-      ...DAY_ACTIONS,
-      logRow: watched('logRow', DAY_ACTIONS.logRow),
-      untickRow: watched('untickRow', DAY_ACTIONS.untickRow),
-    },
-    programs: { ...PROGRAM_ACTIONS, putOn: watched('putOn', PROGRAM_ACTIONS.putOn) },
+    day: watchedAll(DAY_ACTIONS),
+    programs: watchedAll(PROGRAM_ACTIONS),
     programNamed(name) {
       const program = exactlyOne(
         source.world.programs.filter((p) => p.name === name),
@@ -164,11 +171,18 @@ function realTransport(c: Case): Transport {
   };
 }
 
-/** Sign in as the case says, set today to its source's, and run its steps on the real transport. */
+/**
+ * Sign in as the case says, set today to its source's, and run its steps on the real transport. A
+ * register case (an `RG` id) whose steps never call its `action` fails (P69 (3)): an empty case does
+ * not activate its entry.
+ */
 async function run(c: Case): Promise<void> {
   boundaries.signedIn.userId = LOGIN[c.as];
   boundaries.localDay.today = sourceOf(c).world.today;
+  calls.length = 0;
   await c.steps(realTransport(c));
+  if (RG_ID.test(c.id) && !calls.some((call) => call.member === c.action))
+    throw new Error(`${c.id}: its steps never called ${c.action}`);
 }
 
 beforeAll(async () => {
@@ -289,6 +303,20 @@ describe('every other case that lists the real runner', () => {
       }
     },
   );
+});
+
+describe('a register case activates only when its steps call its action (P69 (3))', () => {
+  it('control: an RG case with empty steps fails through run(), and writes nothing', async () => {
+    const before = await testDb.storedCounts(real);
+    const empty: Case = {
+      ...tickReadUntick,
+      id: 'RG02',
+      action: 'moveWorkout',
+      steps: async () => {},
+    };
+    await expect(run(empty)).rejects.toThrow('RG02: its steps never called moveWorkout');
+    expect(await testDb.storedCounts(real)).toStrictEqual(before);
+  });
 });
 
 describe('coverage, by name, from the registry (E5)', () => {
