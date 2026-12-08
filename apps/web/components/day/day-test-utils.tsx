@@ -5,6 +5,7 @@ import {
   type RowRefusal,
   type RowResult,
 } from '@mat-plan/shared';
+import type { DayFakeSeed } from '@mat-plan/shared/program/fixtures/pending';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { Profiler, useState, type ProfilerOnRenderCallback } from 'react';
 import { vi, type Mock } from 'vitest';
@@ -25,10 +26,14 @@ import { DayScreen } from './day-screen';
  * `useRouter`), with its own `refresh` spy.
  */
 
-/** What the preview's `createFakeDayActions` is: a plan and a setter in, every action out. */
+/**
+ * What the preview's `createFakeDayActions` is: a plan and a setter in, every action out. A Beta 1
+ * fixture's facts come as the optional seed (`pendingDaySeed`).
+ */
 type FakeFactory = (
   fixture: DayPlan,
   onChange?: (plan: DayPlan) => void,
+  seed?: DayFakeSeed,
 ) => { actions: Required<DayActions>; failNext(): void };
 
 type Actions = Required<DayActions>;
@@ -100,13 +105,10 @@ export function makeMount(createFake: FakeFactory) {
         const fake = createFake(fixture, setPlan);
         if (options.failNext) fake.failNext();
         const wrapped = { ...fake.actions, ...options.wrap?.(fake.actions) };
-        control.actions = {
-          logRow: vi.fn(wrapped.logRow),
-          untickRow: vi.fn(wrapped.untickRow),
-          retickRow: vi.fn(wrapped.retickRow),
-          amendRow: vi.fn(wrapped.amendRow),
-          reorderPrograms: vi.fn(wrapped.reorderPrograms),
-        };
+        // Every member the fake has, so a member added to `DayActions` is a spy with no edit here.
+        control.actions = Object.fromEntries(
+          Object.entries(wrapped).map(([name, action]) => [name, vi.fn(action)]),
+        ) as Spies;
         // The screen gets what step 13's routes have: no Program order, and Change only when asked.
         const { logRow, untickRow, retickRow, amendRow } = control.actions;
         return options.change

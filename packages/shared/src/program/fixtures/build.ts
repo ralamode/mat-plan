@@ -15,12 +15,14 @@ import { unitSchema, type Unit } from '../../units';
 import {
   programsByStay,
   showsOnlyLogged,
+  type DayExtra,
   type DayItem,
   type DayPlan,
   type DayWorkout,
 } from '../day-shapes';
 import {
   assignmentsOn,
+  movableOccurrences,
   occurrencesOn,
   type ScheduleAssignment,
   type ScheduleFacts,
@@ -743,6 +745,72 @@ export function dayPlan(world: World, athlete: string, day: string): DayPlan {
       .filter((workout) => !showsOnlyLogged({ writable, future }) || workout.items.length > 0),
     ...(keys ? g1DayKeys(world, athlete, day, keys) : {}),
   };
+}
+
+/** An item an extra may be logged against (F80): its display fields, and the unit an amount of it is in. */
+export type ExtraItem = Pick<DayExtra, 'itemPublicId' | 'name' | 'trackingType' | 'supervision'> & {
+  unit: Unit | null;
+};
+
+/**
+ * **What the day fake needs beyond its `DayPlan`** (chunk 0 plan P59, F80): the athlete's facts and
+ * the fake's clock, each movable occurrence's workout as it would read on the shown day (one that
+ * arrives by a move comes from here), and the items an extra may name, as a picker lists them.
+ */
+export type DayFakeSeed = {
+  today: string;
+  facts: ScheduleFacts;
+  arrivals: DayWorkout[];
+  items: ExtraItem[];
+};
+
+/** An extra's `unit` by its item's type (`dayExtraSchema`'s table); `undefined` when the world names none. */
+function extraUnit(world: ProtoWorld, key: FixtureItemKey): Unit | null | undefined {
+  const { type } = world.catalog[key];
+  const fields = TRACKING_TYPE_FIELDS[type];
+  if (fields.slot === null || type === TRACKING_TYPE.weight_reps) return null;
+  if (fields.unit !== null) return 'sec';
+  // A distance or a count is in the item's own unit: the one a prescription of it names.
+  const named = world.programs
+    .flatMap((p) => p.workouts.flatMap((w) => w.items))
+    .find((item) => item.iid === key && item.unit !== undefined);
+  return named?.unit === undefined ? undefined : unitSchema.parse(named.unit);
+}
+
+/** The day fake's seed for one athlete's day of a G1 world (P59): built here, with the read it seeds. */
+export function dayFakeSeed(world: World, athlete: string, day: string): DayFakeSeed {
+  const facts = factsOf(world, athlete);
+  const future = day > world.today;
+  const showing: Showing = future ? 'preview' : isWritable(world, athlete, day) ? 'all' : 'logged';
+  const weekday = weekdayOf(day);
+  const seen = new Set<string>();
+  const arrivals = movableOccurrences(facts, world.today).flatMap((o) => {
+    if (seen.has(o.workoutPublicId)) return [];
+    seen.add(o.workoutPublicId);
+    const program = programByPublicId(world, o.programPublicId);
+    const workout = program.workouts.find((w) => fixtureIds.workout(w.wid) === o.workoutPublicId)!;
+    const slot = program.week[weekday].find((s) => s.wid === workout.wid);
+    return [
+      dayWorkout(
+        world,
+        athlete,
+        day,
+        program,
+        slot ?? { wid: workout.wid, label: '' },
+        true,
+        showing,
+      ),
+    ];
+  });
+  const keys = Object.keys(world.catalog) as FixtureItemKey[];
+  const items = keys.flatMap((key) => {
+    const unit = extraUnit(world, key);
+    if (unit === undefined) return [];
+    const { name, type } = world.catalog[key];
+    const item = { itemPublicId: fixtureIds.item(key), name, trackingType: type };
+    return [{ ...item, ...supervisionOf(world, key), unit }];
+  });
+  return { today: world.today, facts, arrivals, items };
 }
 
 export function workoutDraft(world: World, programId: string, wid: string): WorkoutDraft {

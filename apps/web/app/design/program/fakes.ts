@@ -10,6 +10,7 @@ import {
   MAX_DAY_SLOTS,
   MAX_PROGRAM_WORKOUTS,
   MONDAY_FIRST,
+  emptyWeek,
   existingItem,
   fillRowValues,
   loggedRowUnit,
@@ -30,7 +31,11 @@ import {
   weekDraftSchema,
   weekExceedsDaySlots,
   weekRepeatsAWorkout,
+  ON_PROGRAM,
+  showsOnlyLogged,
+  TRACKING_TYPE,
   type DayActions,
+  type DayExtra,
   type DayItem,
   type DayPlan,
   type DayRow,
@@ -41,7 +46,37 @@ import {
   type ProgramView,
   type RowRefusal,
   type RowResult,
+  type SetupActions,
+  type TrackingType,
+  type SetupRefusal,
+  publicSetupRefusal,
+  SETUP_PUBLIC_REFUSAL,
+  SETUP_REFUSAL,
 } from '@mat-plan/shared';
+import { occurrencesOn, type ScheduleFacts } from '@mat-plan/shared/program/dueness';
+import type { DayFakeSeed } from '@mat-plan/shared/program/fixtures/pending';
+import { starterStandIn } from '@mat-plan/shared/program/fixtures';
+import {
+  applyChangeDays,
+  applyMove,
+  decideChangeDays,
+  decideMove,
+  scheduleKeys,
+} from '@mat-plan/shared/program/schedule-rules';
+import {
+  addExtraSchema,
+  changeDaysSchema,
+  copyStarterSchema,
+  moveWorkoutSchema,
+  removeExtraSchema,
+  restoreExtraSchema,
+  setupHouseholdSchema,
+  type ChangeDaysResult,
+  type CopyStarterResult,
+  type ExtraResult,
+  type MoveWorkout,
+  type MoveWorkoutResult,
+} from '@mat-plan/shared/program/writes';
 
 import type { MovementOptionDTO } from '@/lib/movements/movement-option';
 
@@ -77,6 +112,47 @@ function failSwitch() {
       armed = false;
       return was;
     },
+  };
+}
+
+/**
+ * **The first `clientId` wins** (chunk 0 plan P62): the rule a starter copy and a household setup
+ * share. `of` says whether an id is the one that won, another one, or the first seen (`none`, until
+ * `claim`). A refused attempt claims nothing, so its retry is judged again.
+ */
+function firstClientWins() {
+  let winner: string | null = null;
+  return {
+    of: (clientId: string) => (winner === null ? 'none' : winner === clientId ? 'same' : 'other'),
+    claim: (clientId: string) => void (winner = clientId),
+  };
+}
+
+/**
+ * **A move on one athlete's facts** (P59): step 3 finds the workout's program among the facts'
+ * (a fake has no household, so a workout it does not hold is `not_found`), then `decideMove` is
+ * steps 4 to 8 and `applyMove` its write. Facts that are `undefined` (a FAM-1 fixture) hold nothing.
+ */
+function moveOn(facts: ScheduleFacts | undefined, input: MoveWorkout, today: string) {
+  const program = facts?.programs.find((p) =>
+    p.workouts.some((w) => w.workoutPublicId === input.workoutPublicId),
+  );
+  if (!facts || !program) {
+    return { result: { ok: false, reason: PROGRAM_REFUSAL.not_found } as MoveWorkoutResult, facts };
+  }
+  const { result, write } = decideMove(facts, program.programPublicId, input, today);
+  return { result, facts: write ? applyMove(facts, write) : facts, wrote: write !== undefined };
+}
+
+/** The stand-in starter's copy (7b): the first `clientId` copies it, any later one finds it. */
+function copyStarterOnce() {
+  const copied = firstClientWins();
+  return (input: unknown): CopyStarterResult => {
+    const parsed = copyStarterSchema.safeParse(input);
+    if (!parsed.success) return { ok: false, reason: PROGRAM_REFUSAL.invalid };
+    const seen = copied.of(parsed.data.clientId);
+    if (seen === 'none') copied.claim(parsed.data.clientId);
+    return { ok: true, programPublicId: starterStandIn.programPublicId, existed: seen === 'other' };
   };
 }
 
@@ -129,9 +205,22 @@ export type FakeDay = {
 export function createFakeDayActions(
   fixture: DayPlan,
   onChange?: (plan: DayPlan) => void,
+  seed?: DayFakeSeed,
 ): FakeDay {
   const plan = structuredClone(fixture);
   const { failNext, failed } = failSwitch();
+  const today = seed?.today ?? plan.today;
+  /** The athlete's facts (P59): the session's ✓s and moves are kept in them. None for FAM-1. */
+  let facts = seed && structuredClone(seed.facts);
+  /** Workouts that left the day by a move, and the seed's arrivals, by id: one that comes back is this. */
+  const away = new Map<string | null, DayWorkout>(
+    seed?.arrivals.map((w) => [w.workoutPublicId, structuredClone(w)]),
+  );
+  /** Extras removed in the session, by entry, with where each stood in the list. */
+  const hiddenExtras = new Map<string, { hiddenAt: string; extra: DayExtra; at: number }>();
+  /** An extra's `clientId` → the entry it made. */
+  const extraAttempts = new Map<string, string>();
+  const copyStarter = copyStarterOnce();
   /** `clientId` → the entry that ✓ made. */
   const attempts = new Map<string, string>();
   /** Un-ticked entries, by id, with the row each came from. */
@@ -156,7 +245,42 @@ export function createFakeDayActions(
     values: logged.values,
     ...(hiddenAt && { hiddenAt }),
   });
-  const changed = () => onChange?.(structuredClone(plan));
+  /**
+   * After every write, the day's schedule keys again (P59), so a flag never offers what the rule
+   * would then refuse. After a move, also which workouts the day lists: one leaving is kept by id,
+   * one arriving is the kept one or the seed's, in `occurrencesOn`'s order before any that left the
+   * week.
+   */
+  function rederive(moved: boolean) {
+    if (!facts) return;
+    const keys = scheduleKeys(facts, today, plan.day);
+    if (moved) {
+      const due = occurrencesOn(facts, plan.day).map((o) => o.workoutPublicId);
+      for (const w of plan.workouts) {
+        const id = w.workoutPublicId;
+        if (w.scheduled && id && !due.includes(id)) away.set(id, w);
+      }
+      const onDay = (id: string) =>
+        plan.workouts.find((w) => w.scheduled && w.workoutPublicId === id) ?? away.get(id);
+      const arriving = due.flatMap((id) => {
+        const w = onDay(id);
+        return w && (!showsOnlyLogged(plan) || w.items.length > 0) ? [w] : [];
+      });
+      for (const w of arriving) if (w.workoutPublicId) away.delete(w.workoutPublicId);
+      plan.workouts = [...arriving, ...plan.workouts.filter((w) => !w.scheduled)];
+    }
+    for (const w of plan.workouts) {
+      const keysOf = w.workoutPublicId ? keys.moved?.[w.workoutPublicId] : undefined;
+      if (w.scheduled && keysOf) w.moved = keysOf;
+      else delete w.moved;
+    }
+    plan.movedAway = keys.movedAway ?? [];
+    if (plan.occurrences) plan.occurrences = keys.occurrences;
+  }
+  const changed = (moved = false) => {
+    rederive(moved);
+    onChange?.(structuredClone(plan));
+  };
   const mine = (input: { profilePublicId: string; day?: string }) =>
     input.profilePublicId === plan.profilePublicId &&
     (input.day === undefined || input.day === plan.day);
@@ -239,6 +363,13 @@ export function createFakeDayActions(
         };
         count(workout, item, 1);
         attempts.set(write.clientId, row.logged.entryPublicId);
+        // A ✓ in the session counts as `started` (P59); an un-tick keeps it there, as RG38 does.
+        const { programPublicId, workoutPublicId } = workout;
+        if (facts && programPublicId && workoutPublicId)
+          facts = {
+            ...facts,
+            sets: [...facts.sets, { programPublicId, workoutPublicId, day: plan.day }],
+          };
         changed();
         return done(row.logged);
       },
@@ -358,8 +489,125 @@ export function createFakeDayActions(
         changed();
         return { ok: true };
       },
+
+      async moveWorkout(input) {
+        if (failed()) return { ok: false, reason: PROGRAM_REFUSAL.retry };
+        const parsed = moveWorkoutSchema.safeParse(input);
+        if (!parsed.success) return { ok: false, reason: PROGRAM_REFUSAL.invalid };
+        const mineFacts = mine(parsed.data) ? facts : undefined;
+        const decided = moveOn(mineFacts, parsed.data, today);
+        if (decided.wrote) {
+          facts = decided.facts;
+          changed(true);
+        }
+        return decided.result;
+      },
+
+      async copyStarter(input) {
+        if (failed()) return { ok: false, reason: PROGRAM_REFUSAL.retry };
+        return copyStarter(input);
+      },
+
+      // Extras, by K9's table (P62): today only, a known item, an amount its type allows, and an
+      // athlete on a program that day; Remove and Undo within the writable window.
+      async addExtra(input) {
+        if (failed()) return refuseExtra(ROW_REFUSAL.retry);
+        const parsed = addExtraSchema.safeParse(input);
+        if (!parsed.success) return refuseExtra(ROW_REFUSAL.bad_value);
+        const add = parsed.data;
+        if (add.profilePublicId !== plan.profilePublicId) return refuseExtra(ROW_REFUSAL.not_found);
+        if (add.day !== today || facts?.archived) return refuseExtra(ROW_REFUSAL.closed_day);
+        // Today, but not the day this fake holds: outside its fixture.
+        if (add.day !== plan.day) return refuseExtra(ROW_REFUSAL.not_found);
+        const earlier = extraAttempts.get(add.clientId);
+        if (earlier) {
+          const extra = plan.extras?.find((e) => e.entryPublicId === earlier);
+          return extra ? extraDone(extra) : refuseExtra(ROW_REFUSAL.own_hidden);
+        }
+        const item = seed?.items.find((i) => i.itemPublicId === add.itemPublicId);
+        if (!item) return refuseExtra(ROW_REFUSAL.not_found);
+        if (add.amount !== undefined && !amountFits(item.trackingType, add.sets, add.amount)) {
+          return refuseExtra(ROW_REFUSAL.bad_value);
+        }
+        if (plan.onProgram !== ON_PROGRAM.yes) return refuseExtra(ROW_REFUSAL.not_scheduled);
+
+        const { unit, ...display } = item;
+        const extra: DayExtra = {
+          ...display,
+          entryPublicId: newId(),
+          sets: add.sets ?? null,
+          amount: add.amount ?? null,
+          unit: add.amount === undefined ? null : unit,
+        };
+        plan.extras = [...(plan.extras ?? []), extra];
+        extraAttempts.set(add.clientId, extra.entryPublicId);
+        changed();
+        return extraDone(extra);
+      },
+
+      async removeExtra(input) {
+        if (failed()) return refuseExtra(ROW_REFUSAL.retry);
+        const parsed = removeExtraSchema.safeParse(input);
+        if (!parsed.success) return refuseExtra(ROW_REFUSAL.bad_value);
+        if (!mine(parsed.data)) return refuseExtra(ROW_REFUSAL.not_found);
+        if (!plan.writable) return refuseExtra(ROW_REFUSAL.closed_day);
+        const { entryPublicId } = parsed.data;
+        const already = hiddenExtras.get(entryPublicId);
+        if (already) return extraDone(already.extra, already.hiddenAt);
+        const at = plan.extras?.findIndex((e) => e.entryPublicId === entryPublicId) ?? -1;
+        const extra = plan.extras?.[at];
+        if (!plan.extras || !extra) return refuseExtra(ROW_REFUSAL.not_found);
+
+        const hiddenAt = hideToken();
+        hiddenExtras.set(entryPublicId, { hiddenAt, extra, at });
+        plan.extras = plan.extras.filter((e) => e !== extra);
+        changed();
+        return extraDone(extra, hiddenAt);
+      },
+
+      async restoreExtra(input) {
+        if (failed()) return refuseExtra(ROW_REFUSAL.retry);
+        const parsed = restoreExtraSchema.safeParse(input);
+        if (!parsed.success) return refuseExtra(ROW_REFUSAL.bad_value);
+        if (!mine(parsed.data)) return refuseExtra(ROW_REFUSAL.not_found);
+        if (!plan.writable) return refuseExtra(ROW_REFUSAL.closed_day);
+        const { entryPublicId } = parsed.data;
+        // Recognised by state, as a re-tick is: an extra that is live answers as it is.
+        const live = plan.extras?.find((e) => e.entryPublicId === entryPublicId);
+        if (live) return extraDone(live);
+        const gone = hiddenExtras.get(entryPublicId);
+        if (!gone) return refuseExtra(ROW_REFUSAL.not_found);
+
+        hiddenExtras.delete(entryPublicId);
+        const extras = [...(plan.extras ?? [])];
+        extras.splice(gone.at, 0, gone.extra);
+        plan.extras = extras;
+        changed();
+        return extraDone(gone.extra);
+      },
     },
   };
+}
+
+const refuseExtra = (reason: RowRefusal): ExtraResult => ({ ok: false, reason });
+const extraDone = (extra: DayExtra, hiddenAt?: string): ExtraResult => {
+  const { entryPublicId, sets, amount, unit } = extra;
+  return { ok: true, entryPublicId, sets, amount, unit, ...(hiddenAt && { hiddenAt }) };
+};
+
+/**
+ * Whether an extra's amount is one its item's type takes (`dayExtraSchema`'s table): none on a
+ * `check`, a whole number of reps or a count, and one value (`sets: 1`) for a `duration` or a `count`.
+ */
+function amountFits(type: TrackingType, sets: number | undefined, amount: number) {
+  if (type === TRACKING_TYPE.check) return false;
+  const single = type === TRACKING_TYPE.duration || type === TRACKING_TYPE.count;
+  if (single && sets !== 1) return false;
+  const whole =
+    type === TRACKING_TYPE.reps ||
+    type === TRACKING_TYPE.weight_reps ||
+    type === TRACKING_TYPE.count;
+  return !whole || Number.isInteger(amount);
 }
 
 /** What the program builder's screens read, held by the fake between calls. */
@@ -373,6 +621,12 @@ export type FakeProgramState = {
   program: ProgramView | null;
   /** The item picker's options. */
   items: MovementOptionDTO[];
+  /**
+   * Each athlete's scheduling facts, by public id (P59; `pendingProgramFacts`): a move, Change days,
+   * Put on, Take off and a week edit keep them, and each athlete's `days` and `occurrences` on the
+   * view are re-derived from them. Absent for a FAM-1 fixture, whose moves are `not_found`.
+   */
+  facts?: Record<string, ScheduleFacts>;
 };
 
 export type FakePrograms = {
@@ -424,9 +678,48 @@ export function createFakeProgramActions(
   const copiedInto = new Map<string, string[]>();
   // The starts a Take off removed, as `program:profile`: a repeat of that call answers the same.
   const removedStarts = new Set<string>();
+  /** A Change days' `clientId` → its answer, recorded only when it wrote (RG46 (b)). */
+  const changedDays = new Map<string, Extract<ChangeDaysResult, { ok: true }>>();
+  const copyStarter = copyStarterOnce();
 
   const refuse = (reason: ProgramRefusal) => ({ ok: false, reason }) as const;
-  const changed = () => onChange?.(structuredClone(state));
+  /** A refusal that keeps its word's literal type, for a member whose result takes a subset. */
+  const no = <R extends ProgramRefusal>(reason: R) => ({ ok: false, reason }) as const;
+  /** Each athlete on the view: `days` and `occurrences` from their facts, as the builder derives them. */
+  function rederive() {
+    const view = state.program;
+    if (!view || !state.facts) return;
+    for (const athlete of view.athletes) {
+      const facts = state.facts[athlete.profilePublicId];
+      if (!facts) continue;
+      const keys = scheduleKeys(facts, view.today);
+      const days = keys.days[view.programPublicId];
+      if (days) athlete.days = days;
+      else delete athlete.days;
+      athlete.occurrences = keys.occurrences;
+    }
+  }
+  const changed = () => {
+    rederive();
+    onChange?.(structuredClone(state));
+  };
+  /** Change one athlete's facts, when the fake holds them. */
+  const editFacts = (profilePublicId: string, edit: (facts: ScheduleFacts) => ScheduleFacts) => {
+    const facts = state.facts?.[profilePublicId];
+    if (state.facts && facts) state.facts[profilePublicId] = edit(facts);
+  };
+  /** The view's program as the facts name it: its workouts and week by id (`ScheduleProgram`). */
+  const asFacts = (view: ProgramView) => ({
+    programPublicId: view.programPublicId,
+    name: view.name,
+    live: true,
+    order: null,
+    workouts: view.workouts.map(({ workoutPublicId, name }) => ({ workoutPublicId, name })),
+    week: MONDAY_FIRST.reduce((week, k) => {
+      week[k] = view.week[k].map((slot) => slot.workoutPublicId);
+      return week;
+    }, emptyWeek<string>()),
+  });
   const listed = (programPublicId: string) =>
     state.programs.find((p) => p.programPublicId === programPublicId);
   /** The program on screen, when it is the one this write names. */
@@ -526,6 +819,16 @@ export function createFakeProgramActions(
 
         view.week = parsed.data.days;
         for (const workout of view.workouts) workout.usedOn = usedOn(view, workout.workoutPublicId);
+        // A week edit is every athlete's on the program (P59): their facts get the new week.
+        const program = asFacts(view);
+        for (const id of Object.keys(state.facts ?? {})) {
+          editFacts(id, (f) => ({
+            ...f,
+            programs: f.programs.map((p) =>
+              p.programPublicId === program.programPublicId ? { ...p, week: program.week } : p,
+            ),
+          }));
+        }
         changed();
         return { ok: true };
       },
@@ -641,7 +944,7 @@ export function createFakeProgramActions(
         if (failed()) return refuse(PROGRAM_REFUSAL.retry);
         const parsed = assignDraftSchema.safeParse(draft);
         if (!parsed.success) return refuse(PROGRAM_REFUSAL.invalid);
-        const { programPublicId, profilePublicIds, from } = parsed.data;
+        const { programPublicId, profilePublicIds, from, weekdays } = parsed.data;
         const view = shown(programPublicId);
         if (!view) return refuse(PROGRAM_REFUSAL.not_found);
         if (from !== view.today && from !== addDays(view.today, 1)) {
@@ -663,9 +966,30 @@ export function createFakeProgramActions(
               (a) => a.profilePublicId === candidate.profilePublicId,
             );
             if (athlete) athlete.lastDay = null;
+            editFacts(candidate.profilePublicId, (f) => ({
+              ...f,
+              assignments: f.assignments.map((a) =>
+                a.programPublicId === programPublicId && a.lastDay === view.today
+                  ? { ...a, lastDay: null }
+                  : a,
+              ),
+            }));
             continue;
           }
           const { profilePublicId, name, keeps } = candidate;
+          // Put on keeps its weekdays in the facts (P62), so the re-read has `days`.
+          const assignmentId = newId();
+          editFacts(profilePublicId, (f) => ({
+            ...f,
+            programs: f.programs.some((p) => p.programPublicId === programPublicId)
+              ? f.programs
+              : [...f.programs, asFacts(view)],
+            assignments: [...f.assignments, { assignmentId, programPublicId, from, lastDay: null }],
+            weekdays: [
+              ...f.weekdays,
+              ...weekdays.map((weekday) => ({ assignmentId, weekday, from, lastDay: null })),
+            ],
+          }));
           view.athletes.push({ profilePublicId, name, since: from, lastDay: null, alsoOn: keeps });
           const later = keeps.findIndex((kept) => rank(kept) > rank(view.name));
           const at = later < 0 ? keeps.length : later;
@@ -701,6 +1025,23 @@ export function createFakeProgramActions(
         // (`takeOffSchema`); this fake holds no logged rows, so for it a start dated today never has
         // any.
         const removed = !hasStarted(athlete, view.today) || athlete.since === view.today;
+        const start = (a: { programPublicId: string; lastDay: string | null }) =>
+          a.programPublicId === programPublicId && a.lastDay === null;
+        editFacts(profilePublicId, (f) => {
+          const ending = f.assignments.find(start)?.assignmentId;
+          if (removed) {
+            return {
+              ...f,
+              assignments: f.assignments.filter((a) => a.assignmentId !== ending),
+              weekdays: f.weekdays.filter((w) => w.assignmentId !== ending),
+            };
+          }
+          const end = <T extends { assignmentId: string; lastDay: string | null }>(row: T) =>
+            row.assignmentId === ending && row.lastDay === null
+              ? { ...row, lastDay: view.today }
+              : row;
+          return { ...f, assignments: f.assignments.map(end), weekdays: f.weekdays.map(end) };
+        });
         if (removed) {
           removedStarts.add(startKey);
           view.athletes = view.athletes.filter((a) => a !== athlete);
@@ -717,6 +1058,108 @@ export function createFakeProgramActions(
         }
         changed();
         return { ok: true, lastDay: removed ? null : view.today };
+      },
+
+      async moveWorkout(input) {
+        if (failed()) return no(PROGRAM_REFUSAL.retry);
+        const parsed = moveWorkoutSchema.safeParse(input);
+        if (!parsed.success) return no(PROGRAM_REFUSAL.invalid);
+        const { profilePublicId } = parsed.data;
+        const today = state.program?.today;
+        if (!today) return no(PROGRAM_REFUSAL.not_found);
+        const decided = moveOn(state.facts?.[profilePublicId], parsed.data, today);
+        if (decided.wrote && decided.facts) {
+          editFacts(profilePublicId, () => decided.facts!);
+          changed();
+        }
+        return decided.result;
+      },
+
+      async changeDays(input) {
+        if (failed()) return no(PROGRAM_REFUSAL.retry);
+        const parsed = changeDaysSchema.safeParse(input);
+        if (!parsed.success) return no(PROGRAM_REFUSAL.invalid);
+        const { clientId, profilePublicId, programPublicId } = parsed.data;
+        const facts = state.facts?.[profilePublicId];
+        const today = state.program?.today;
+        if (!facts || !today) return no(PROGRAM_REFUSAL.not_found);
+        // The replay is the caller's (P57): only a Change days that wrote is recorded (RG46 (b)).
+        const replayed = changedDays.get(clientId);
+        if (replayed) return replayed;
+        const { result, write } = decideChangeDays(facts, programPublicId, parsed.data, today);
+        if (write && result.ok) {
+          changedDays.set(clientId, result);
+          editFacts(profilePublicId, (f) => applyChangeDays(f, write));
+          changed();
+        }
+        return result;
+      },
+
+      async copyStarter(input) {
+        if (failed()) return no(PROGRAM_REFUSAL.retry);
+        const result = copyStarter(input);
+        const listedAlready = result.ok && listed(result.programPublicId);
+        if (result.ok && !listedAlready) {
+          state.programs.push({
+            programPublicId: result.programPublicId,
+            name: starterStandIn.name,
+            athletes: [],
+          });
+          changed();
+        }
+        return result;
+      },
+    },
+  };
+}
+
+/** What the setup screen's caller holds (P61), in the writer's words. */
+export type FakeSetupState = {
+  /** Already a member of a household: setup answers `existed: true`. */
+  member: boolean;
+  /** A create admission (`create`), or why there is none usable (`SetupRefusal`). */
+  admission: 'create' | SetupRefusal;
+  /** `clientId`s another household's setup used. */
+  usedElsewhere?: readonly string[];
+};
+
+export type FakeSetup = { actions: SetupActions; failNext(): void };
+
+/**
+ * `SetupActions` over the caller's state (P61), answering `setupHousehold` by the table in
+ * `setupResultSchema`'s docblock, in its order: the same `clientId` first (the identical first
+ * result), a member (`existed: true`), another household's `clientId` (`not_found` with a create
+ * admission, else `not_linked`, and the admission is left as it was), then the admission: a create
+ * one makes the household, any other is its public word (`publicSetupRefusal`).
+ */
+export function createFakeSetupActions(seed: FakeSetupState): FakeSetup {
+  const state = structuredClone(seed);
+  const { failNext, failed } = failSwitch();
+  const made = firstClientWins();
+  return {
+    failNext,
+    actions: {
+      async setupHousehold(input) {
+        if (failed()) return { ok: false, reason: SETUP_PUBLIC_REFUSAL.retry };
+        const parsed = setupHouseholdSchema.safeParse(input);
+        if (!parsed.success) return { ok: false, reason: SETUP_PUBLIC_REFUSAL.invalid };
+        const { clientId } = parsed.data;
+        if (made.of(clientId) === 'same') return { ok: true, existed: false };
+        if (state.member) return { ok: true, existed: true };
+        if (state.usedElsewhere?.includes(clientId)) {
+          const reason =
+            state.admission === 'create'
+              ? SETUP_PUBLIC_REFUSAL.not_found
+              : SETUP_PUBLIC_REFUSAL.not_linked;
+          return { ok: false, reason };
+        }
+        if (state.admission !== 'create') {
+          return { ok: false, reason: publicSetupRefusal(state.admission) };
+        }
+        made.claim(clientId);
+        state.member = true;
+        state.admission = SETUP_REFUSAL.admission_used;
+        return { ok: true, existed: false };
       },
     },
   };

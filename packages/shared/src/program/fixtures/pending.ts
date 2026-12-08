@@ -3,7 +3,20 @@ import type { DayPlan } from '../day-shapes';
 import { MAX_HOUSEHOLD_ATHLETES } from '../../profiles';
 import { PROGRAM_NAME_MAX, WORKOUT_NAME_MAX } from '../../programming';
 import { emptyWeek, type ProgramView } from '../program-shapes';
-import { dayPlan, deepFreeze, edit, programOf, programView, stamped, type World } from './build';
+import type { ScheduleFacts } from '../dueness';
+import {
+  dayFakeSeed,
+  dayPlan,
+  deepFreeze,
+  edit,
+  factsOf,
+  programOf,
+  programView,
+  stamped,
+  type DayFakeSeed,
+  type World,
+} from './build';
+import { fixtureIds } from './ids';
 import {
   CLOSED_TUESDAY,
   DAY_PLAN_FIXTURES,
@@ -17,6 +30,7 @@ import {
 import { FIXTURE_SWITCH_DAY, FIXTURE_TODAY, seedWorld } from './world';
 
 // The named result values each lane builds against (Beta 1 chunk 0, PR 7b; refresh P49).
+export type { DayFakeSeed, ExtraItem } from './build';
 export {
   CHANGE_DAYS_RESULTS,
   COPY_STARTER_RESULTS,
@@ -339,6 +353,16 @@ const pendingDay = (name: keyof typeof PENDING_DAY_PLAN_FIXTURE_SOURCES): DayPla
 };
 
 /**
+ * **The day fake's seed for a pending day** (chunk 0 plan P59): its athlete's facts, the fixture
+ * world's today, each movable occurrence's workout on that day, and the items an extra may name.
+ * PR 10 passes it to the preview's fake beside the fixture; until then the fakes' tests do.
+ */
+export function pendingDaySeed(name: keyof typeof PENDING_DAY_PLAN_FIXTURE_SOURCES): DayFakeSeed {
+  const { world, athlete, day } = PENDING_DAY_PLAN_FIXTURE_SOURCES[name];
+  return dayFakeSeed(world, athlete, day);
+}
+
+/**
  * Beta 1's `DayPlan` states (chunk 0 plan § PR 7's inventory, P49, P50, P52), by name:
  *
  * - **Extras:** `extras-today` (two extras, one a plain ✓) and `extras-after-remove` (Push-ups
@@ -404,6 +428,19 @@ export const PENDING_PROGRAM_VIEW_FIXTURE_SOURCES = deepFreeze({
   },
   'worst-case-program': { world: fullHouseholdWorld, program: 'p1', before: null },
 } satisfies Record<string, ProgramViewFixtureSource>);
+
+/**
+ * **The program fake's facts for a pending view** (P59): each athlete's, by public id, built with
+ * the view (`factsOf`). PR 10 passes them to the preview's fake; until then the fakes' tests do.
+ */
+export function pendingProgramFacts(
+  name: keyof typeof PENDING_PROGRAM_VIEW_FIXTURE_SOURCES,
+): Record<string, ScheduleFacts> {
+  const { world } = PENDING_PROGRAM_VIEW_FIXTURE_SOURCES[name];
+  return Object.fromEntries(
+    world.athletes.map((a) => [fixtureIds.athlete(a.id), factsOf(world, a.id)]),
+  );
+}
 
 const pendingView = (name: keyof typeof PENDING_PROGRAM_VIEW_FIXTURE_SOURCES): ProgramView => {
   const { world, program } = PENDING_PROGRAM_VIEW_FIXTURE_SOURCES[name];
