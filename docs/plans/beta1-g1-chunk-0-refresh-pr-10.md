@@ -5,6 +5,21 @@
 > not hold is a section of the plan, or of another refresh (the plan's § The refreshes lists them).
 > This refresh's panel rows are at the end, in § Review-response log.
 
+## Amendment (2026-12-08): what the code found, as built
+
+Recorded with PR 10's code. None of it changes a decision; each is a fact the refresh predates.
+
+| Where                  | It said                                           | As built                                                                                                                                                       |
+| ---------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P66, **`erasure`**     | "755–759 and 800–823"                             | 755–759 and **800–849**: the board grew it again for PRIV-3 3b's proofs (2026-12-08)                                                                           |
+| P66, the lanes         | nine lanes                                        | Ten: **`restore-drill`** (OPS-3) 850–859, mutations only, a block the board assigned on 2026-12-08                                                             |
+| P66, **`contract`**    | athletes a1–a14                                   | a1–a14 **and a1001–a1022**, the 25-athlete household's generated athletes (7b's `worst-case-program`)                                                          |
+| P67 (c), the kinds     | athletes, programs, workouts, client ids, entries | Also **`moveClient`** (a move's client id, 7b), judged as an ordinal like an entry                                                                             |
+| P67 (a), the runner    | `mutations.mjs` imports `mutation-patches.mjs`    | So do the two shell self-tests that copy the runner into a scratch repo (`mutations.test.sh`, `changed-scopes.test.sh`)                                        |
+| P68, the sink          | nothing outside `app/design/` imports it          | Nor anything outside `app/design/` **except the Playwright specs** (`apps/web/e2e/`), which walk the registry and are never in a route's bundle                |
+| P70, the release check | "turns on in the G1a release PR"                  | Written now as `releaseFaults`, with its control; today a test asserts it still finds faults, so the release PR is the one that flips that test to assert none |
+| P72, the owed lines    | P72's lines                                       | Added; and the three `PR 10:` lines it fulfils are gone, the widenings reworded to 2w (P71)                                                                    |
+
 ## Amendment (2026-12-06): erasure's mutation block is 800–823
 
 The board grew erasure's `db:mutations` block twice after this refresh merged: to 800–815 for #916's

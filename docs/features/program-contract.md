@@ -1038,10 +1038,36 @@ under its own CAT-3 heading).
   the session's tests, `db:verify`, the smoke).
 - **The isolation contract (P19):** one database per runner file, and every case runs alone, sets
   up its own preconditions and gives the same answer in any order. E1 and its controls are the one
-  ordered scenario. PR 10 picks a strategy before a case changes shared household state.
+  ordered scenario. The first writer PR that adds a case changing shared household, assignment or
+  history state picks the strategy first (P19's three; an owed line in `owed.test.ts`).
 - **The one edge into `packages/db/scripts`** is `real-runner.test.ts` onto
   `scripts/verify/test-database.ts`, pinned in `apps/web/test/program-imports.test.ts`, with what
   that module reaches held to the bootstrap and `packages/db/src`.
+
+### The register, the lane blocks and the pending marker (Beta 1 chunk 0, PR 10)
+
+Plan: [refresh PR 10](../plans/beta1-g1-chunk-0-refresh-pr-10.md), P66–P72. Each rule lives in its
+file; this is where to find it.
+
+- **The regression register** (`apps/web/test/case-table/register.ts`): one entry per live `RG` id
+  of the spec, with its layer and, for a G1a action case, the capabilities it waits on.
+  `register.test.ts` reads the ids and gates from the spec itself and holds the cases to it: an
+  action entry is active when `CASES` holds its id, which a writer PR adds in the same diff as the
+  `CAPABILITIES` line it flips. The real runner fails an `RG` case whose steps never call its
+  action. A component or correction entry is its owner's test, titled with the id.
+- **The lane blocks** (`packages/shared/src/program/fixtures/lanes.ts`, `LANE_BLOCKS`): each lane's
+  patch numbers, fixture ordinals and test athletes. Blocks only grow, by appending a range.
+  `fixtures.test.ts` holds every fixture id to one block (`parseFixtureId`);
+  `packages/db/scripts/mutations-readme.test.ts` holds every patch number to one block from 640, and
+  the older numbers to their runs.
+- **The pending-screen marker:** a screen built against a pending fixture starts with
+  `// pending-screen: <the field it waits on>` above its imports, and may then be imported only from
+  the preview route or another marked file. The preview route is a sink: nothing outside
+  `app/design/` (and the Playwright specs) imports it. `apps/web/test/program-imports.test.ts` holds
+  both. The marker is opt-in, so a lane's first-screen PR names it for review, and drops it in the
+  PR that passes the screen's Gate B.
+- **The preview lists the pending fixtures** beside each main map, and seeds each pending fake from
+  its source (`pendingDaySeed`, `pendingProgramFacts`).
 
 ## Changing it
 

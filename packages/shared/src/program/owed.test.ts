@@ -128,12 +128,6 @@ describe('The pending fixtures and the named results: owed by PR 8, PR 10, 2w an
     'contract owner: the day fake answers `ROW_RESULTS.replayed` (a replay of a row changed since answers it as stored, `applied: false`); PR 8b reached every other named value in `fakes.test.ts` (P49)',
   );
   it.todo(
-    'PR 10: the preview lists the pending fixtures through READ_FIXTURE_MAPS (the registry, the harness’s lookups, the route parser and the a11y walk together), with the pending-screen pins (P47)',
-  );
-  it.todo(
-    'PR 10: lanes.ts gives the contract owner the athletes a1001–a1022 of the worst-case household (`worst-case-program`, 7b), outside every lane’s block',
-  );
-  it.todo(
     '2w: the resolver’s three `canMoveBack`s and `days`, and the schedule writers’ answers and writes, agree with `schedule-rules.ts` on the case table',
   );
   it.todo(
@@ -143,13 +137,31 @@ describe('The pending fixtures and the named results: owed by PR 8, PR 10, 2w an
     '2w: the move writer’s facts hold the athlete’s move rows whatever their assignment, a removed start’s included, so a retry after Take off removed the start answers its receipt (schedule-rules.ts’ replay; #941 review)',
   );
   it.todo(
-    'PR 10: registers the move and setup cases, widens `Case.action` with `SetupActions`, and seeds each preview fake with its source (P64)',
+    '2w: each move and setup case is added with the writer PR that flips its capability in `register.ts`, and widens `Case.action` with `SetupActions` (and `Case.from` with a pending source) with its first case (P64; PR 10’s P71)',
   );
   it.todo(
     '2w: the resolver agrees with `dueness.ts` on the case table, and each pending DayPlan and ProgramView is its read of the fixture’s world, G1 keys included',
   );
   it.todo(
     'Gate B: each pending fixture moves to its main map, with its source and under its name, in the PR that passes its Gate B; `db:verify` then compares it',
+  );
+});
+
+// Chunk 0 PR 10 (`docs/plans/beta1-g1-chunk-0-refresh-pr-10.md`, P72): what the register names but
+// no runner executes yet. A line titled with a G1a id must be gone before the G1a release PR turns
+// on the register's release assertion (`apps/web/test/case-table/register.test.ts`).
+describe('The register’s concurrency and page halves: owed by 2w, the admit correction and lane O', () => {
+  it.todo(
+    'RG02: the second half, two moves of one occurrence as two requests at once, on a real Postgres (2w)',
+  );
+  it.todo('RG50: (f) two admit runs at once, on a real Postgres (the admit correction’s plan)');
+  it.todo('2w: P3’s cap holds under two requests at once, on a real Postgres');
+  it.todo(
+    '2w: a ✓ racing a move home, in both orders, on a real Postgres (spec § Workout occurrences, Locks)',
+  );
+  it.todo('RG48: the page half, the not-linked landing and its Sentry tag (lane O’s sign-in test)');
+  it.todo(
+    'P19: the isolation strategy, chosen by the first writer PR that adds a case changing shared household, assignment or history state',
   );
 });
 
