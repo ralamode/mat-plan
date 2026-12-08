@@ -3,35 +3,54 @@
  * Scan every ref on the public remote for personal data (OSS-1 follow-up; plan:
  * docs/plans/oss-1-scan-every-ref.md; procedure: docs/runbooks.md → "Scan every ref for personal data").
  *
- *   pnpm scan:refs                 every branch, pull-request ref, message, path and public text
- *   pnpm scan:refs --sign-off      record today's refs as the accepted household snapshot (once)
- *   node scan-refs.mjs --push ...  the pre-push hook: only the commits being pushed
+ *   pnpm scan:refs                 every branch, pull-request ref, tag, replaced head and public text
+ *   pnpm scan:refs --sign-off      record today's refs and household terms as accepted (once)
+ *   node scan-refs.mjs --push ...  the pre-push hook: only the objects the remote does not have yet
  *
  * It runs on the machine that holds the term list, never in CI: Actions logs on this repo are public.
  *
  * - **The term list** is `.local-secrets/pii-terms.txt` under the MAIN checkout (so a worktree finds
- *   it), or the path in `MAT_PLAN_PII_TERMS`. Two classes, one term per line:
+ *   it), or the path in `MAT_PLAN_PII_TERMS`; mode 0600. Two classes, one term per line:
  *       [third-party]          must match nowhere
  *       [household]            may match only where the signed acceptance allows
- *       <term> | allow=<blob id>,<blob id>   a blob this term may match (a name that is a common word)
- *   A file git would track is refused. With no file, `--push` passes with one line; a full scan fails.
- * - **Matching:** fixed strings, case-insensitive; a term under four characters only on word boundaries.
- * - **Nothing it prints contains a term.** Every line goes through `redact()`, errors included; a
- *   term is named by its line number. The output stays in the terminal: it says where the data is.
+ *       <term> | allow=<blob id>,<blob id>   blobs this term may match (a name that is a common word)
+ *       <term> | author-ok                   a household term accepted as a commit author (Q1)
+ *   A file git tracks, or would track, is refused. With no file, `--push` passes with one line.
+ * - **What it reads:** every object a walk reaches, once, through one `cat-file --batch` stream: each
+ *   blob's text, each tree's entry NAMES (a blob or tree can sit under many names; `rev-list` reports
+ *   one), each commit's message and people lines, each annotated tag. The walks are the refs, one per
+ *   class, plus the heads a force-push replaced and the tips of deleted branches, fetched by id (they
+ *   are on no ref, and GitHub still serves them). Then, through the API, every public text.
+ * - **Matching:** NFKC, fixed strings, case-insensitive; a term under four characters on word boundaries.
+ * - **Nothing it prints or writes contains a term.** Only the untrusted values in a line (ref names,
+ *   addresses, git's errors) are redacted, to `[#<line>]`; fixed text and object ids never are, so a
+ *   gap cannot spell a term. A value that would still show one is withheld.
  * - **The mirror clone holds the data**, so it lives in a private temporary folder that is removed on
- *   success, failure, SIGINT and SIGTERM.
- * - **Before any removal** it writes the commit and blob ids of every match, plus the refs that still
- *   reach each commit and the public text's addresses, to `.local-secrets/pii-scan-ids-<time>.json`.
- *   A new file each run: the proof by id needs the ids from before the removal.
- * - **Household acceptance** (the plan's Q1): author and committer fields; objects reachable from the
- *   refs recorded by `--sign-off` (`.local-secrets/pii-signoff.json`); pull-request text written before
- *   the sign-off. An accepted match dated after the 2026-10-08 rename is shown on its own line.
- * - Exit: 0 both classes hold · 1 a term matched where it may not · 2 could not scan (never a pass).
+ *   exit, failure and every catchable signal; a folder a killed run left is removed by the next run.
+ * - **Before any removal** it writes the ids of every failing match (blob, tree, commit, tag), the
+ *   commits that introduced each, the refs that still reach them and the public text's addresses, to a
+ *   NEW `.local-secrets/pii-scan-ids-<time>.json` each run: the proof by id needs the ids from before.
+ * - **Household acceptance** (the plan's Q1), for the terms the sign-off recorded: objects reachable
+ *   from the signed-off refs of THIS remote; pull-request text dated before the sign-off; author lines
+ *   for `author-ok` terms. A match still present after the 2026-10-08 rename is listed on its own line.
+ *   A third-party match is never accepted.
+ * - Exit: 0 both classes hold · 1 a term matched where it may not · 2 could not scan · 3 clean but
+ *   incomplete (`--no-api`, a text or replaced head it could not read). Only 0 is a pass.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const TERMS_FILE = '.local-secrets/pii-terms.txt';
@@ -39,92 +58,137 @@ export const SIGNOFF_FILE = '.local-secrets/pii-signoff.json';
 const IDS_PREFIX = '.local-secrets/pii-scan-ids-';
 /** The working tree's names were replaced on this date (docs/plan.md, OSS-1 follow-up 2). */
 export const RENAME_DATE = '2026-10-08';
+const AFTER_RENAME = `${RENAME_DATE}T23:59:59Z`;
 const CLASSES = /** @type {const} */ (['third-party', 'household']);
 const SHORT_TERM = 4;
-const MAX_BLOB_BYTES = 10 * 1024 * 1024;
 const ZERO = /^0+$/;
-const EXIT = { clean: 0, found: 1, error: 2 };
+const OID_RUN = /([0-9a-f]{40}(?:[0-9a-f]{24})?)/;
+const TEMP_PREFIX = 'scan-refs-';
+const NO_REF = 'commits on no ref';
+export const EXIT = { clean: 0, found: 1, error: 2, incomplete: 3 };
+const API_TIMEOUT_MS = 60_000;
 
-class ScanError extends Error {}
+/** A refusal or failure. `message` is fixed text; `detail` is untrusted and printed redacted. */
+class ScanError extends Error {
+  constructor(message, detail = '') {
+    super(message);
+    this.detail = detail;
+  }
+}
 
 // ---------------------------------------------------------------- terms, redaction, output
 
 let TERMS =
-  /** @type {{line:number, cls:string, text:string, lower:string, re:RegExp|null, allow:Set<string>}[]} */ ([]);
-let REDACTORS = /** @type {[RegExp, string][]} */ ([]);
+  /** @type {{line:number, cls:string, text:string, norm:string, re:RegExp|null, allow:Set<string>, authorOk:boolean, allowed:number}[]} */ ([]);
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const norm = (s) => s.normalize('NFKC').toLowerCase();
+const when = (s) => (s ? Date.parse(s) : NaN);
+const termRe = (t, flags) =>
+  t.text.length < SHORT_TERM
+    ? new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(t.norm)}(?![\\p{L}\\p{N}])`, flags)
+    : new RegExp(escapeRe(t.norm), flags);
+export const digest = (t) => createHash('sha256').update(`${t.cls}\n${t.norm}`).digest('hex');
 
-/** Replace every term in `s` with `[term #<line>]`. Longest first, so a term inside another goes too. */
-export function redact(s) {
-  let out = String(s);
-  for (const [re, label] of REDACTORS) out = out.replace(re, label);
-  return out;
+/**
+ * An untrusted value with every term replaced by `[#<line>]` (the same matching as the scan, longest
+ * first), object ids left alone. If a term still shows, the value is withheld.
+ */
+export function redact(value) {
+  const parts = String(value).normalize('NFKC').split(OID_RUN);
+  const out = parts
+    .map((p, i) =>
+      i % 2
+        ? p
+        : [...TERMS]
+            .sort((a, b) => b.text.length - a.text.length)
+            .reduce((acc, t) => acc.replace(termRe(t, 'giu'), `[#${t.line}]`), p),
+    )
+    .join('');
+  const rest = out
+    .split(OID_RUN)
+    .filter((_p, i) => i % 2 === 0)
+    .join(' ');
+  return TERMS.some((t) => termRe(t, 'iu').test(rest)) ? '(withheld)' : out;
 }
-const say = (s = '') => process.stdout.write(`${redact(s)}\n`);
-const warn = (s) => process.stderr.write(`${redact(s)}\n`);
+/** Marks a value this script composed from fixed words, numbers and ids: printed as it is. */
+const T = (s) => ({ trusted: String(s) });
+/** A line: fixed text and `T()` values as written, every other value redacted. A tagged template. */
+const line = (strings, ...values) =>
+  strings.reduce(
+    (acc, s, i) => acc + s + (i < values.length ? (values[i]?.trusted ?? redact(values[i])) : ''),
+    '',
+  );
+let quietPipe = false;
+const say = (strings = [''], ...values) => {
+  if (!quietPipe) process.stdout.write(`${line(strings, ...values)}\n`);
+};
+const warn = (strings, ...values) => process.stderr.write(`${line(strings, ...values)}\n`);
 
 export function parseTerms(text) {
   const terms = [];
   let cls = null;
   text.split('\n').forEach((raw, i) => {
-    const line = i + 1;
+    const lineNo = i + 1;
     const t = raw.trim();
     if (!t || t.startsWith('#')) return;
     const section = /^\[(.+)\]$/.exec(t);
     if (section) {
       if (!CLASSES.includes(section[1]))
-        throw new ScanError(`term list line ${line}: unknown class`);
+        throw new ScanError(`term list line ${lineNo}: unknown class`);
       cls = section[1];
       return;
     }
-    if (!cls) throw new ScanError(`term list line ${line}: a term before any [class] line`);
+    if (!cls) throw new ScanError(`term list line ${lineNo}: a term before any [class] line`);
     const [termPart, ...opts] = t.split('|').map((p) => p.trim());
     if (termPart.length < 2)
-      throw new ScanError(`term list line ${line}: a term needs two characters or more`);
+      throw new ScanError(`term list line ${lineNo}: a term needs two characters or more`);
     const allow = new Set();
+    let authorOk = false;
     for (const o of opts) {
       const m = /^allow=([0-9a-f,\s]+)$/i.exec(o);
-      if (!m) throw new ScanError(`term list line ${line}: unknown option (only allow=<blob ids>)`);
-      m[1]
-        .split(',')
-        .map((x) => x.trim().toLowerCase())
-        .filter(Boolean)
-        .forEach((x) => allow.add(x));
+      if (m) {
+        m[1]
+          .split(',')
+          .map((x) => x.trim().toLowerCase())
+          .filter(Boolean)
+          .forEach((x) => allow.add(x));
+      } else if (o === 'author-ok' && cls === 'household') authorOk = true;
+      else
+        throw new ScanError(
+          `term list line ${lineNo}: unknown option (allow=<blob ids>; author-ok on a household term)`,
+        );
     }
     terms.push({
-      line,
+      line: lineNo,
       cls,
       text: termPart,
-      lower: termPart.toLowerCase(),
-      re:
-        termPart.length < SHORT_TERM
-          ? new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(termPart)}(?![\\p{L}\\p{N}])`, 'iu')
-          : null,
+      norm: norm(termPart),
+      re: null,
       allow,
+      authorOk,
+      allowed: 0,
     });
   });
   if (!terms.length) throw new ScanError('the term list holds no terms');
+  for (const t of terms) t.re = termRe(t, 'u');
   return terms;
 }
 
-function useTerms(terms) {
-  TERMS = terms;
-  REDACTORS = [...terms]
-    .sort((a, b) => b.text.length - a.text.length)
-    .map((t) => [new RegExp(escapeRe(t.text), 'giu'), `[term #${t.line}]`]);
-}
-
-/** The terms found in `text`; `blob` applies the per-term allow-list. */
-function termsIn(text, blob) {
-  const lower = text.toLowerCase();
+/** The terms found in `text`; `oid` applies the per-term allow-list (and counts what it let through). */
+function termsIn(text, oid) {
+  const n = norm(text);
   const hits = [];
   for (const t of TERMS) {
-    if (blob && t.allow.has(blob)) continue;
-    if (t.re ? t.re.test(text) : lower.includes(t.lower)) hits.push(t);
+    if (!t.re.test(n)) continue;
+    if (oid && t.allow.has(oid)) t.allowed += 1;
+    else hits.push(t);
   }
   return hits;
 }
+
+/** Q1 accepts the maintainer's commit author: a household term marked `author-ok`, in a people line. */
+const isPeopleOk = (m) => m.where === 'author' && m.term.cls === 'household' && m.term.authorOk;
 
 // ---------------------------------------------------------------- git
 
@@ -132,71 +196,179 @@ function termsIn(text, blob) {
 const cleanEnv = () =>
   Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
 
-function git(args, { cwd, input, env = process.env, allowFail = false } = {}) {
+function git(args, { cwd, input, env = cleanEnv(), allowFail = false } = {}) {
   const r = spawnSync('git', args, { cwd, input, env, maxBuffer: 1 << 30 });
+  if (r.error) throw new ScanError('git could not start', r.error.message);
   if (r.status !== 0 && !allowFail) {
-    throw new ScanError(
-      `git ${args[0] === '--git-dir' ? args[2] : args[0]} failed: ${r.stderr.toString().trim().split('\n').pop()}`,
-    );
+    const verb = args.find((a) => /^[a-z-]+$/.test(a)) ?? 'command';
+    throw new ScanError(`git ${verb} failed`, r.stderr.toString().trim().split('\n').pop());
   }
   return { ok: r.status === 0, out: r.stdout.toString('utf8') };
 }
 
-/** Throws unless `file` is outside every work tree, or inside one that ignores it. */
+const insideWorkTree = (dir) => {
+  const r = git(['rev-parse', '--is-inside-work-tree'], { cwd: dir, allowFail: true });
+  return r.ok && r.out.trim() === 'true';
+};
+
+/**
+ * Throws unless `file` is outside every work tree, or inside one that neither tracks nor would track
+ * it. Symlinks are resolved first, so a link cannot point the check at another place.
+ */
 export function assertUntracked(file) {
-  const dir = dirname(file);
-  if (!existsSync(dir)) return;
-  const inTree = git(['rev-parse', '--is-inside-work-tree'], {
+  let real;
+  try {
+    real = realpathSync(file);
+  } catch {
+    try {
+      real = join(realpathSync(dirname(file)), basename(file));
+    } catch {
+      return; // the folder does not exist: nothing can track it
+    }
+  }
+  const dir = dirname(real);
+  if (!insideWorkTree(dir)) return;
+  const tracked = git(['ls-files', '--error-unmatch', '--', basename(real)], {
     cwd: dir,
-    env: cleanEnv(),
     allowFail: true,
   });
-  if (!inTree.ok || inTree.out.trim() !== 'true') return;
-  const ignored = git(['check-ignore', '-q', '--no-index', basename(file)], {
+  const ignored = git(['check-ignore', '-q', '--no-index', '--', basename(real)], {
     cwd: dir,
-    env: cleanEnv(),
     allowFail: true,
   });
-  if (!ignored.ok)
+  if (tracked.ok || !ignored.ok) {
     throw new ScanError(
-      `${file} is in a work tree that does not ignore it; refusing to read or write it`,
+      'a term-list or record file is in a work tree that tracks it or does not ignore it; refusing',
     );
+  }
 }
 
 function mainCheckout(cwd, env) {
-  const common = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], {
-    cwd,
-    env,
-  }).out.trim();
-  return dirname(common);
+  return dirname(
+    git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, env }).out.trim(),
+  );
 }
 
-/** Streams `git cat-file --batch` over `oids`, calling `each(oid, type, buf)`. */
-function readObjects(gitDir, oids, each) {
+/**
+ * Streams `git cat-file --batch` over `oids`, calling `each(oid, type, buf)` once per object. A missing
+ * object, a short read or a count that does not add up is an error, never a silent skip.
+ */
+function readObjects(gitDir, oids, each, env = cleanEnv()) {
+  if (!oids.length) return Promise.resolve();
   return new Promise((ok, fail) => {
-    const p = spawn('git', ['--git-dir', gitDir, 'cat-file', '--batch'], { env: cleanEnv() });
-    let buf = Buffer.alloc(0);
+    const p = spawn('git', ['--git-dir', gitDir, 'cat-file', '--batch'], { env });
+    let chunks = [];
+    let have = 0;
     let want = null;
+    let seen = 0;
+    let failed = false;
+    const bail = (e) => {
+      if (failed) return;
+      failed = true;
+      p.kill();
+      fail(
+        e instanceof ScanError
+          ? e
+          : new ScanError('reading objects failed', e?.message ?? String(e)),
+      );
+    };
+    const take = (n) => {
+      const all = chunks.length === 1 ? chunks[0] : Buffer.concat(chunks);
+      chunks = all.length > n ? [all.subarray(n)] : [];
+      have = all.length - n;
+      return all.subarray(0, n);
+    };
     p.stdout.on('data', (chunk) => {
-      buf = Buffer.concat([buf, chunk]);
-      for (;;) {
-        if (!want) {
-          const nl = buf.indexOf(10);
-          if (nl < 0) return;
-          const [oid, type, size] = buf.subarray(0, nl).toString().split(' ');
-          buf = buf.subarray(nl + 1);
-          want = { oid, type, size: Number(size) };
+      if (failed) return;
+      chunks.push(chunk);
+      have += chunk.length;
+      try {
+        for (;;) {
+          if (!want) {
+            const all = chunks.length === 1 ? chunks[0] : Buffer.concat(chunks);
+            chunks = all.length ? [all] : [];
+            const nl = all.indexOf(10);
+            if (nl < 0) return;
+            const [oid, type, size] = take(nl + 1)
+              .subarray(0, nl)
+              .toString()
+              .split(' ');
+            if (type === 'missing' || !/^\d+$/.test(size ?? ''))
+              throw new ScanError('an object is missing', oid);
+            want = { oid, type, size: Number(size) };
+          }
+          if (have < want.size + 1) return;
+          const body = take(want.size + 1);
+          if (body[want.size] !== 10) throw new ScanError('cat-file output is out of step');
+          each(want.oid, want.type, body.subarray(0, want.size));
+          seen += 1;
+          want = null;
         }
-        if (buf.length < want.size + 1) return;
-        each(want.oid, want.type, buf.subarray(0, want.size));
-        buf = buf.subarray(want.size + 1);
-        want = null;
+      } catch (e) {
+        bail(e);
       }
     });
-    p.on('error', fail);
-    p.on('close', (code) => (code === 0 ? ok() : fail(new ScanError('git cat-file failed'))));
+    p.stdin.on('error', bail);
+    p.on('error', bail);
+    p.on('close', (code) => {
+      if (failed) return;
+      if (code !== 0) bail(new ScanError('git cat-file failed'));
+      else if (seen !== oids.length) bail(new ScanError(`read ${seen} of ${oids.length} objects`));
+      else ok();
+    });
     p.stdin.end(oids.join('\n') + '\n');
   });
+}
+
+/** Tree entries are `<mode> <name>\0<20-byte oid>`, repeated. Yields [name, oid]. */
+function* treeEntries(buf) {
+  let i = 0;
+  while (i < buf.length) {
+    const sp = buf.indexOf(32, i);
+    const nul = buf.indexOf(0, sp);
+    if (sp < 0 || nul < 0 || nul + 21 > buf.length)
+      throw new ScanError('a tree object did not parse');
+    yield [
+      buf.subarray(sp + 1, nul).toString('utf8'),
+      buf.subarray(nul + 1, nul + 21).toString('hex'),
+    ];
+    i = nul + 21;
+  }
+}
+
+/** Splits a commit or tag into its people lines, its date and the rest (other headers and message). */
+function splitHeaders(text) {
+  const end = text.indexOf('\n\n');
+  const head = end < 0 ? text : text.slice(0, end);
+  const people = [];
+  const rest = [];
+  let date = null;
+  for (const l of head.split('\n')) {
+    const m = /^(author|committer|tagger) (.*) (\d+) [+-]\d{4}$/.exec(l);
+    if (m) {
+      people.push(m[2]);
+      if (m[1] !== 'author') date = new Date(Number(m[3]) * 1000).toISOString();
+    } else rest.push(l);
+  }
+  return {
+    people: people.join('\n'),
+    date,
+    rest: `${rest.join('\n')}\n${end < 0 ? '' : text.slice(end + 2)}`,
+  };
+}
+
+/** A blob's text: UTF-16 when it opens with a byte-order mark, else UTF-8; null when binary. */
+function blobText(buf) {
+  if (
+    buf.length >= 2 &&
+    ((buf[0] === 0xff && buf[1] === 0xfe) || (buf[0] === 0xfe && buf[1] === 0xff))
+  ) {
+    const even = buf.subarray(0, buf.length - (buf.length % 2));
+    return buf[0] === 0xff
+      ? even.toString('utf16le')
+      : Buffer.from(even).swap16().toString('utf16le');
+  }
+  return buf.subarray(0, 8000).includes(0) ? null : buf.toString('utf8');
 }
 
 // ---------------------------------------------------------------- the walk
@@ -218,112 +390,92 @@ const walksOf = (refs) => {
   return walks;
 };
 
+const objectsOf = (gitDir, lines, env) =>
+  git(['--git-dir', gitDir, 'rev-list', '--objects', '--no-object-names', '--stdin'], {
+    input: lines.join('\n') + '\n',
+    env,
+  })
+    .out.split('\n')
+    .filter(Boolean);
+
 /**
- * Every object a walk reaches, blobs read once. `walks` maps a class name to `rev-list --stdin` lines.
- * Returns the matches (file content, paths, messages, authors) and the unread blobs per class.
- * `dates` adds, for each matched blob, the commits that introduced it and the earliest date.
+ * Every object the walks reach, each read once. `walks` maps a class name to `rev-list --stdin` lines.
+ * Returns the matches and the binary blobs left unread (by class and by extension). `dates` adds, for
+ * each matched blob or tree, the commits that introduced it and the earliest date.
  */
-async function scanObjects(gitDir, walks, { accepted = new Set(), dates = true } = {}) {
-  const env = cleanEnv();
+async function scanObjects(
+  gitDir,
+  walks,
+  { accepted = new Set(), dates = true, env = cleanEnv() } = {},
+) {
   const classesOf = new Map(); // oid → Set<class>
-  const paths = new Map(); // oid → Set<path>
-  const commits = new Set();
   for (const [cls, lines] of walks) {
-    const input = lines.join('\n') + '\n';
-    for (const line of git(['--git-dir', gitDir, 'rev-list', '--objects', '--stdin'], {
-      input,
-      env,
-    }).out.split('\n')) {
-      if (!line) continue;
-      const sp = line.indexOf(' ');
-      const oid = sp < 0 ? line : line.slice(0, sp);
+    for (const oid of objectsOf(gitDir, lines, env)) {
       if (!classesOf.has(oid)) classesOf.set(oid, new Set());
       classesOf.get(oid).add(cls);
-      if (sp >= 0 && line.length > sp + 1) {
-        if (!paths.has(oid)) paths.set(oid, new Set());
-        paths.get(oid).add(line.slice(sp + 1));
-      }
     }
-    for (const c of git(['--git-dir', gitDir, 'rev-list', '--stdin'], { input, env }).out.split(
-      '\n',
-    ))
-      if (c) commits.add(c);
   }
-
-  const matches = [];
-  const add = (m) => matches.push({ ...m, accepted: accepted.has(m.id) });
   const classes = (oid) => [...(classesOf.get(oid) ?? [])];
+  const matches = [];
+  const add = (m) =>
+    matches.push({ refClasses: classes(m.id), accepted: accepted.has(m.id), ...m });
+  const binary = [];
+  const extOf = new Map();
+  const rootOf = new Map(); // root tree → commits
+  const commitDate = new Map();
 
-  // Sizes and types, then the blobs' contents.
-  const check = classesOf.size
-    ? git(['--git-dir', gitDir, 'cat-file', '--batch-check'], {
-        input: [...classesOf.keys()].join('\n') + '\n',
-        env,
-      })
-    : { out: '' };
-  const blobs = [];
-  const unread = { binary: {}, large: 0 };
-  for (const line of classesOf.size ? check.out.split('\n') : []) {
-    const [oid, type, size] = line.split(' ');
-    if (type !== 'blob') continue;
-    if (Number(size) > MAX_BLOB_BYTES) unread.large += 1;
-    else blobs.push(oid);
-  }
-  if (blobs.length)
-    await readObjects(gitDir, blobs, (oid, _type, content) => {
-      if (content.subarray(0, 8000).includes(0)) {
-        for (const c of classes(oid)) unread.binary[c] = (unread.binary[c] ?? 0) + 1;
-        return;
+  await readObjects(
+    gitDir,
+    [...classesOf.keys()],
+    (oid, type, buf) => {
+      if (type === 'blob') {
+        const text = blobText(buf);
+        if (text === null) binary.push(oid);
+        else
+          for (const t of termsIn(text, oid))
+            add({ where: 'file content', kind: 'blob', term: t, id: oid });
+      } else if (type === 'tree') {
+        for (const [name, child] of treeEntries(buf)) {
+          if (!extOf.has(child)) extOf.set(child, extname(name).toLowerCase() || '(none)');
+          for (const t of termsIn(name)) add({ where: 'path', kind: 'tree', term: t, id: oid });
+        }
+      } else if (type === 'commit' || type === 'tag') {
+        const text = buf.toString('utf8');
+        const { people, date, rest } = splitHeaders(text);
+        const commits = type === 'commit' ? [oid] : [];
+        if (type === 'commit') {
+          const tree = /^tree ([0-9a-f]+)/.exec(text)?.[1];
+          if (tree) rootOf.set(tree, [...(rootOf.get(tree) ?? []), oid]);
+          commitDate.set(oid, date);
+        }
+        for (const t of termsIn(rest))
+          add({ where: `${type} message`, kind: type, term: t, id: oid, date, commits });
+        for (const t of termsIn(people)) {
+          const m = { where: 'author', kind: type, term: t, id: oid, date, commits };
+          add({ ...m, accepted: isPeopleOk(m) });
+        }
       }
-      for (const t of termsIn(content.toString('utf8'), oid))
-        add({ where: 'file content', term: t, id: oid, refClasses: classes(oid) });
-    });
+    },
+    env,
+  );
 
-  for (const [oid, ps] of paths) {
-    for (const p of ps)
-      for (const t of termsIn(p))
-        add({ where: 'path', term: t, id: oid, refClasses: classes(oid) });
+  const unread = { byClass: {}, byExt: {} };
+  for (const oid of binary) {
+    for (const c of classes(oid)) unread.byClass[c] = (unread.byClass[c] ?? 0) + 1;
+    const ext = extOf.get(oid) ?? '(none)';
+    unread.byExt[ext] = (unread.byExt[ext] ?? 0) + 1;
   }
 
-  // Commit messages and the people fields, with each commit's date.
-  const log = commits.size
-    ? git(
-        [
-          '--git-dir',
-          gitDir,
-          'log',
-          '--no-walk=unsorted',
-          '--stdin',
-          '--format=%H%x00%an <%ae>%x00%cn <%ce>%x00%cI%x00%B%x1e',
-        ],
-        {
-          input: [...commits].join('\n') + '\n',
-          env,
-        },
-      ).out
-    : '';
-  for (const rec of log.split('\x1e')) {
-    const [h, author, committer, date, msg] = rec.replace(/^\n/, '').split('\0');
-    if (!h || !date) continue;
-    for (const t of termsIn(msg ?? ''))
-      add({ where: 'commit message', term: t, id: h, date, refClasses: classes(h) });
-    for (const t of termsIn(`${author}\n${committer}`))
-      matches.push({
-        where: 'author',
-        term: t,
-        id: h,
-        date,
-        refClasses: classes(h),
-        accepted: true,
-      });
-  }
-
-  // For every matched blob: the commits that introduced it and the earliest date (one --raw pass).
-  const matchedBlobs = new Set(
-    matches.filter((m) => m.where === 'file content' || m.where === 'path').map((m) => m.id),
+  // For every matched blob or tree: the commits that introduced it, and the earliest date (one pass).
+  const want = new Set(
+    matches.filter((m) => m.kind === 'blob' || m.kind === 'tree').map((m) => m.id),
   );
   const introducedBy = new Map();
-  if (dates && matchedBlobs.size) {
+  const note = (oid, h, d) => {
+    if (!introducedBy.has(oid)) introducedBy.set(oid, new Map());
+    introducedBy.get(oid).set(h, d);
+  };
+  if (dates && want.size) {
     let current = null;
     const raw = git(
       [
@@ -331,42 +483,43 @@ async function scanObjects(gitDir, walks, { accepted = new Set(), dates = true }
         gitDir,
         'log',
         '--all',
+        '--root',
         '-m',
+        '-t',
         '--no-renames',
         '--raw',
         '--no-abbrev',
-        '--format=%x01%H %cI',
+        '--format=%x01%H %ct',
       ],
       { env },
     ).out;
-    for (const line of raw.split('\n')) {
-      if (line.startsWith('\x01')) {
-        const [h, d] = line.slice(1).split(' ');
-        current = { h, d };
-      } else if (line.startsWith(':') && current) {
-        const dst = line.split(' ')[3];
-        if (matchedBlobs.has(dst)) {
-          if (!introducedBy.has(dst)) introducedBy.set(dst, new Map());
-          introducedBy.get(dst).set(current.h, current.d);
-        }
+    for (const l of raw.split('\n')) {
+      if (l.startsWith('\x01')) {
+        const [h, ct] = l.slice(1).split(' ');
+        current = { h, d: new Date(Number(ct) * 1000).toISOString() };
+      } else if (l.startsWith(':') && current) {
+        const dst = l.split(' ')[3];
+        if (want.has(dst)) note(dst, current.h, current.d);
       }
     }
+    for (const oid of want) for (const h of rootOf.get(oid) ?? []) note(oid, h, commitDate.get(h));
   }
   for (const m of matches) {
     const intro = introducedBy.get(m.id);
     if (!intro) continue;
     m.commits = [...intro.keys()];
-    m.date = [...intro.values()].sort()[0];
+    m.date = [...intro.values()].filter(Boolean).sort((a, b) => when(a) - when(b))[0] ?? m.date;
   }
   return { matches, unread };
 }
 
-// ---------------------------------------------------------------- public text (the GitHub API)
+// ---------------------------------------------------------------- the GitHub API
 
 async function apiFetch(url, token, init = {}) {
   for (let attempt = 0; ; attempt += 1) {
     const res = await fetch(url, {
       ...init,
+      signal: AbortSignal.timeout(API_TIMEOUT_MS),
       headers: {
         accept: 'application/vnd.github+json',
         authorization: `Bearer ${token}`,
@@ -374,19 +527,30 @@ async function apiFetch(url, token, init = {}) {
         ...init.headers,
       },
     });
-    if ((res.status === 403 || res.status === 429) && attempt < 3) {
-      const reset = Number(res.headers.get('x-ratelimit-reset') ?? 0) * 1000;
-      const wait = Math.min(
-        Math.max(reset - Date.now(), Number(res.headers.get('retry-after') ?? 60) * 1000),
-        3_600_000,
-      );
-      warn(`rate limited; waiting ${Math.ceil(wait / 1000)}s`);
-      await new Promise((r) => setTimeout(r, wait));
+    const throttled =
+      res.status === 429 ||
+      (res.status === 403 &&
+        (res.headers.get('x-ratelimit-remaining') === '0' || res.headers.has('retry-after')));
+    if (throttled && attempt < 3) {
+      await waitOut(res);
       continue;
     }
-    if (!res.ok) throw new ScanError(`the API answered ${res.status} for ${new URL(url).pathname}`);
+    if (!res.ok && !(init.allow ?? []).includes(res.status)) {
+      throw new ScanError(`the API answered ${res.status}`, new URL(url).pathname);
+    }
     return res;
   }
+}
+
+async function waitOut(res) {
+  const after = res?.headers.get('retry-after');
+  const reset = Number(res?.headers.get('x-ratelimit-reset') ?? 0) * 1000;
+  const wait = Math.min(
+    after ? Number(after) * 1000 : Math.max(reset - Date.now(), 60_000),
+    3_600_000,
+  );
+  warn`rate limited; waiting ${Math.ceil(wait / 1000)}s`;
+  await new Promise((r) => setTimeout(r, wait));
 }
 
 async function paged(base, path, token) {
@@ -394,42 +558,72 @@ async function paged(base, path, token) {
   let url = `${base}${path}${path.includes('?') ? '&' : '?'}per_page=100`;
   while (url) {
     const res = await apiFetch(url, token);
-    items.push(...(await res.json()));
+    const body = await res.json();
+    items.push(...(Array.isArray(body) ? body : [body]));
     url = /<([^>]+)>;\s*rel="next"/.exec(res.headers.get('link') ?? '')?.[1] ?? null;
   }
   return items;
 }
 
+async function graphql(base, token, query, variables) {
+  for (let attempt = 0; ; attempt += 1) {
+    const res = await apiFetch(`${base}/graphql`, token, {
+      method: 'POST',
+      body: JSON.stringify({ query, variables }),
+    });
+    const body = await res.json();
+    if (body.errors?.some((e) => e.type === 'RATE_LIMITED') && attempt < 3) {
+      await waitOut(null);
+      continue;
+    }
+    return body;
+  }
+}
+
 const numberFrom = (u) => Number(/\/(\d+)$/.exec(u ?? '')?.[1] ?? NaN);
+const EDITS =
+  'userContentEdits(first:100, after:$after){totalCount pageInfo{hasNextPage endCursor} nodes{diff editedAt}}';
 
 /**
- * Every pull request's and issue's title, description and comments, every review and review comment
- * with the lines it quotes, every commit comment, and each text's edit history. The text is fetched
- * and matched here: no term is sent.
+ * Every public text: each pull request's and issue's title, description and comments, its branch
+ * names, every review and review comment with the lines it quotes, every commit comment, the labels,
+ * milestones and repository description, and each comment-like text's edit history. The text is
+ * fetched and matched here: no term is sent. Also returns the heads replaced by a force-push and the
+ * tips of deleted branches, for the git walk. `incomplete` counts what could not be read.
  */
-async function fetchTexts(base, repo, token) {
+async function fetchPublic(base, repo, token) {
   const texts = [];
-  const push = (kind, item, text, extra = {}) => {
-    if (text)
-      texts.push({
-        kind,
-        url: item.html_url,
-        date: item.created_at ?? item.submitted_at,
-        nodeId: item.node_id,
-        text,
-        ...extra,
-      });
-  };
+  let incomplete = 0;
+  const push = (kind, item, text, extra = {}) =>
+    texts.push({
+      kind,
+      url: item.html_url ?? item.url,
+      date: item.created_at ?? item.submitted_at,
+      nodeId: item.node_id,
+      text: text ?? '',
+      edits: true,
+      ...extra,
+    });
+
   const issues = await paged(base, `/repos/${repo}/issues?state=all`, token);
   const isPr = new Set(issues.filter((i) => i.pull_request).map((i) => i.number));
-  for (const i of issues) {
-    const pr = isPr.has(i.number);
-    push(pr ? 'pull request' : 'issue', i, `${i.title ?? ''}\n${i.body ?? ''}`, {
-      pr,
+  // A title's edits have no history: date the item by its last update, which only errs late.
+  for (const i of issues)
+    push(isPr.has(i.number) ? 'pull request' : 'issue', i, `${i.title ?? ''}\n${i.body ?? ''}`, {
+      pr: isPr.has(i.number),
       number: i.number,
+      date: i.updated_at ?? i.created_at,
     });
+  warn`public text: ${issues.length} pull requests and issues`;
+  const pulls = await paged(base, `/repos/${repo}/pulls?state=all`, token);
+  for (const p of pulls) {
+    push(
+      'pull request branch names',
+      p,
+      `${p.head?.ref ?? ''}\n${p.head?.label ?? ''}\n${p.base?.ref ?? ''}`,
+      { pr: true, number: p.number, edits: false },
+    );
   }
-  warn(`public text: ${issues.length} pull requests and issues`);
   for (const c of await paged(base, `/repos/${repo}/issues/comments`, token)) {
     const n = numberFrom(c.issue_url);
     push(isPr.has(n) ? 'pull request comment' : 'issue comment', c, c.body, {
@@ -449,90 +643,159 @@ async function fetchTexts(base, repo, token) {
   for (const [k, n] of prs.entries()) {
     for (const r of await paged(base, `/repos/${repo}/pulls/${n}/reviews`, token))
       push('review', r, r.body, { pr: true, number: n });
-    if ((k + 1) % 100 === 0) warn(`public text: reviews of ${k + 1}/${prs.length} pull requests`);
+    if ((k + 1) % 100 === 0) warn`public text: reviews of ${k + 1}/${prs.length} pull requests`;
+  }
+  for (const l of await paged(base, `/repos/${repo}/labels`, token))
+    push('label', l, `${l.name ?? ''}\n${l.description ?? ''}`, { pr: false, edits: false });
+  for (const m of await paged(base, `/repos/${repo}/milestones?state=all`, token))
+    push('milestone', m, `${m.title ?? ''}\n${m.description ?? ''}`, { pr: false, edits: false });
+  const [r] = await paged(base, `/repos/${repo}`, token);
+  push(
+    'repository description',
+    r,
+    `${r.description ?? ''}\n${r.homepage ?? ''}\n${(r.topics ?? []).join('\n')}`,
+    { pr: false, edits: false },
+  );
+
+  // Edit history: every comment-like text above is a GraphQL `Comment`; 100 nodes a call, then a
+  // cursor for any text with more than 100 revisions. A node that does not come back is unread.
+  const withEdits = texts.filter((t) => t.edits);
+  const byNode = new Map(withEdits.filter((t) => t.nodeId).map((t) => [t.nodeId, t]));
+  incomplete += withEdits.length - byNode.size;
+  const later = [];
+  const take = (owner, edits) => {
+    for (const e of edits.nodes) {
+      if (e.diff)
+        texts.push({
+          ...owner,
+          kind: `${owner.kind} (an earlier revision)`,
+          date: e.editedAt ?? owner.date,
+          nodeId: null,
+          text: e.diff,
+        });
+    }
+    if (edits.pageInfo?.hasNextPage) later.push([owner, edits.pageInfo.endCursor]);
+  };
+  const ids = [...byNode.keys()];
+  const batchQuery = `query($ids:[ID!]!, $after:String){nodes(ids:$ids){... on Comment{id lastEditedAt ${EDITS}}}}`;
+  for (let i = 0; i < ids.length; i += 100) {
+    const batch = ids.slice(i, i + 100);
+    const body = await graphql(base, token, batchQuery, { ids: batch, after: null });
+    const nodes = body.data?.nodes ?? [];
+    const gone = new Set(
+      (body.errors ?? []).filter((e) => e.type === 'NOT_FOUND').map((e) => e.path?.[1]),
+    );
+    batch.forEach((id, k) => {
+      const node = nodes[k];
+      if (!node?.userContentEdits) {
+        if (!gone.has(k)) incomplete += 1; // deleted since the REST read is fine; anything else is not
+        return;
+      }
+      const owner = byNode.get(id);
+      if (node.lastEditedAt && when(node.lastEditedAt) > when(owner.date))
+        owner.date = node.lastEditedAt;
+      take(owner, node.userContentEdits);
+    });
+  }
+  const pageQuery = `query($id:ID!, $after:String){node(id:$id){... on Comment{${EDITS}}}}`;
+  while (later.length) {
+    const [owner, after] = later.shift();
+    const edits = (await graphql(base, token, pageQuery, { id: owner.nodeId, after })).data?.node
+      ?.userContentEdits;
+    if (edits) take(owner, edits);
+    else incomplete += 1;
   }
 
-  // Edit history: every text above is a GraphQL `Comment`; 100 nodes a call.
-  const byNode = new Map(texts.filter((t) => t.nodeId).map((t) => [t.nodeId, t]));
-  const ids = [...byNode.keys()];
-  const query =
-    'query($ids:[ID!]!){nodes(ids:$ids){... on Comment{id lastEditedAt userContentEdits(first:100){totalCount nodes{diff editedAt}}}}}';
-  let truncated = 0;
-  for (let i = 0; i < ids.length; i += 100) {
-    const res = await apiFetch(`${base}/graphql`, token, {
-      method: 'POST',
-      body: JSON.stringify({ query, variables: { ids: ids.slice(i, i + 100) } }),
+  // Heads a force-push replaced, and tips of deleted branches: on no ref, still served by id.
+  const replaced = new Set();
+  const prNodes = issues
+    .filter((i) => i.pull_request)
+    .map((i) => i.node_id)
+    .filter(Boolean);
+  const pushQuery =
+    'query($ids:[ID!]!){nodes(ids:$ids){... on PullRequest{id timelineItems(itemTypes:[HEAD_REF_FORCE_PUSHED_EVENT], first:100){pageInfo{hasNextPage} nodes{... on HeadRefForcePushedEvent{beforeCommit{oid}}}}}}}';
+  for (let i = 0; i < prNodes.length; i += 100) {
+    const batch = prNodes.slice(i, i + 100);
+    const nodes = (await graphql(base, token, pushQuery, { ids: batch })).data?.nodes ?? [];
+    batch.forEach((_id, k) => {
+      const items = nodes[k]?.timelineItems;
+      if (!items) return void (incomplete += 1);
+      if (items.pageInfo?.hasNextPage) incomplete += 1;
+      for (const e of items.nodes) if (e?.beforeCommit?.oid) replaced.add(e.beforeCommit.oid);
     });
-    const body = await res.json();
-    if (body.errors?.length)
-      throw new ScanError(
-        `the GraphQL API refused the edit-history query (${body.errors.length} errors)`,
-      );
-    for (const node of body.data?.nodes ?? []) {
-      const owner = node && byNode.get(node.id);
-      if (!owner) continue;
-      // A text edited after it was written is dated by its last edit, not its creation.
-      if (node.lastEditedAt && node.lastEditedAt > owner.date) owner.date = node.lastEditedAt;
-      const edits = node.userContentEdits;
-      if (!edits) continue;
-      if (edits.totalCount > edits.nodes.length) truncated += 1;
-      for (const e of edits.nodes) {
-        if (e.diff)
-          texts.push({
-            ...owner,
-            kind: `${owner.kind} (an earlier revision)`,
-            date: e.editedAt ?? owner.date,
-            nodeId: null,
-            text: e.diff,
-          });
-      }
+  }
+  for (const type of ['force_push', 'branch_deletion']) {
+    for (const a of await paged(base, `/repos/${repo}/activity?activity_type=${type}`, token)) {
+      if (a.before && !ZERO.test(a.before)) replaced.add(a.before);
     }
   }
-  return { texts, truncated };
+  return { texts, incomplete, replaced: [...replaced] };
+}
+
+/** Is a commit id still served? Asked of the API, for a replaced head the mirror could not fetch. */
+async function served(base, repo, token, oid) {
+  const res = await apiFetch(`${base}/repos/${repo}/commits/${oid}`, token, { allow: [404, 422] });
+  return res.ok;
 }
 
 // ---------------------------------------------------------------- report
+
+const WHERE = [
+  'file content',
+  'path',
+  'commit message',
+  'tag message',
+  'author',
+  'ref name',
+  'public text',
+];
+const countBy = (xs, key) =>
+  Object.entries(xs.reduce((a, x) => ({ ...a, [key(x)]: (a[key(x)] ?? 0) + 1 }), {}));
 
 function report(matches, signoff) {
   let failed = false;
   for (const cls of CLASSES) {
     const mine = matches.filter((m) => m.term.cls === cls);
-    const bad = cls === 'third-party' ? mine : mine.filter((m) => !m.accepted);
-    const ok = cls === 'third-party' ? [] : mine.filter((m) => m.accepted);
+    const bad = mine.filter((m) => cls === 'third-party' || !m.accepted);
+    const ok = mine.filter((m) => cls === 'household' && m.accepted);
     if (bad.length) failed = true;
-    say(
-      `\n${cls === 'third-party' ? 'Third party' : 'Household'}: ${bad.length ? `FAIL, ${bad.length} matches where none may be` : 'pass'}`,
-    );
+    say`\n${T(cls === 'third-party' ? 'Third party' : 'Household')}: ${T(bad.length ? `FAIL, ${bad.length} matches where none may be` : 'pass')}`;
     if (cls === 'household') {
-      say(
-        signoff
-          ? `  sign-off snapshot of ${signoff.at}: ${Object.keys(signoff.refs).length} refs`
-          : '  no sign-off snapshot yet: only author fields are accepted',
+      say`  ${T(signoff ? `sign-off of ${signoff.at}: ${Object.keys(signoff.refs).length} refs, ${signoff.household.length} terms` : 'no sign-off yet: only author-ok author lines are accepted')}`;
+      say`  accepted: ${ok.length} (${T(
+        countBy(ok, (m) => `${m.where} in ${(m.refClasses ?? []).join('+') || 'public text'}`)
+          .map(([k, v]) => `${v} ${k}`)
+          .join(', ') || 'none',
+      )})`;
+      const prs = [...new Set(ok.filter((m) => m.number).map((m) => m.number))].sort(
+        (a, b) => a - b,
       );
-      const late = ok.filter(
-        (m) => m.where !== 'author' && m.date && m.date.slice(0, 10) > RENAME_DATE,
-      );
-      say(
-        `  accepted: ${ok.length}; of those, dated after the ${RENAME_DATE} rename (fix each, except the applied migration's comment): ${late.length}`,
-      );
-      for (const m of late) say(`    term #${m.term.line} · ${m.where} · ${m.id ?? m.url}`);
+      if (prs.length) say`  accepted public text in pull requests ${T(prs.join(', '))}`;
+      const late = ok.filter((m) => m.late && m.where !== 'author');
+      say`  still present after the ${T(RENAME_DATE)} rename (fix each, except the applied migration's comment): ${late.length}`;
+      for (const m of late)
+        say`    [#${m.term.line}] · ${T(m.where)} · ${T(m.kind)} ${m.url ?? T(m.id)}`;
     }
     for (const t of TERMS.filter((x) => x.cls === cls)) {
       const hits = bad.filter((m) => m.term === t);
+      if (t.allowed) say`  [#${t.line}]: ${t.allowed} allow-listed blob matches set aside`;
       if (!hits.length) continue;
-      const by = (w) => hits.filter((m) => m.where === w).length;
-      say(
-        `  term #${t.line}: ${['file content', 'path', 'commit message', 'ref name'].map((w) => `${by(w)} ${w}`).join(' · ')} · ${hits.filter((m) => m.url).length} public texts`,
-      );
+      say`  [#${t.line}]: ${T(WHERE.map((w) => `${hits.filter((m) => m.where === w).length} ${w}`).join(' · '))}`;
       const where = new Set(hits.flatMap((m) => m.refClasses ?? []));
-      if (where.size) say(`    reached from: ${[...where].join(', ')}`);
-      for (const m of hits.filter((x) => x.containedIn))
-        say(
-          `    ${m.where} ${m.id}: in ${m.containedIn.length} refs, e.g. ${m.containedIn.slice(0, 5).join(' ')}`,
-        );
-      for (const m of hits.filter((x) => x.url).slice(0, 20)) say(`    ${m.kind} ${m.url}`);
+      if (where.size) say`    reached from: ${T([...where].join(', '))}`;
+      if (t.unsigned)
+        say`    this term was not in the sign-off: none of its matches is accepted until it is signed`;
+      for (const m of hits.filter((x) => x.containedIn)) {
+        say`    ${T(m.where)} ${T(m.kind)} ${T(m.id)}: in ${m.containedIn.length} refs, e.g. ${T(m.containedIn.slice(0, 5).map(redact).join(' '))}`;
+      }
+      for (const m of hits.filter((x) => x.url).slice(0, 20)) say`    ${T(m.kind)} ${m.url}`;
     }
   }
+  const silent = TERMS.filter(
+    (t) => t.cls === 'third-party' && !t.allowed && !matches.some((m) => m.term === t),
+  ).map((t) => t.line);
+  if (silent.length)
+    say`\nThird-party terms that matched nowhere (check spelling and form): lines ${T(silent.join(', '))}`;
   return failed;
 }
 
@@ -540,48 +803,83 @@ function report(matches, signoff) {
 
 function loadTerms(path) {
   assertUntracked(path);
-  useTerms(parseTerms(readFileSync(path, 'utf8')));
+  if (statSync(path).mode & 0o077)
+    throw new ScanError('the term list is readable by other users; run chmod 600 on it');
+  TERMS = parseTerms(readFileSync(path, 'utf8'));
 }
 
-function termsPath(main) {
-  return process.env.MAT_PLAN_PII_TERMS
-    ? resolve(process.env.MAT_PLAN_PII_TERMS)
-    : join(main, TERMS_FILE);
+const termsPath = (main) =>
+  process.env.MAT_PLAN_PII_TERMS ? resolve(process.env.MAT_PLAN_PII_TERMS) : join(main, TERMS_FILE);
+
+/** Writes a record file under `.local-secrets/`: refused if tracked, never overwritten, mode 0600. */
+function writeRecord(path, value) {
+  assertUntracked(path);
+  writeFileSync(path, JSON.stringify(value, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
 }
 
-/** The pre-push hook. stdin: `<local ref> <local oid> <remote ref> <remote oid>` per line. */
-async function pushMode(remoteName) {
+const lsRemote = (remote, env) =>
+  git(['ls-remote', remote], { env })
+    .out.split('\n')
+    .filter(Boolean)
+    .map((l) => l.split('\t'))
+    .filter(([, name]) => name !== 'HEAD' && !name.endsWith('^{}'))
+    .map(([oid, name]) => ({ oid, name }));
+
+/** The oids of `oids` this repository holds (one `cat-file --batch-check`). */
+function present(gitDir, oids, env) {
+  if (!oids.length) return [];
+  const out = git(['--git-dir', gitDir, 'cat-file', '--batch-check'], {
+    input: oids.join('\n') + '\n',
+    env,
+  }).out;
+  return out
+    .split('\n')
+    .filter((l) => l && !l.endsWith(' missing'))
+    .map((l) => l.split(' ')[0]);
+}
+
+/**
+ * The pre-push hook. stdin: `<local ref> <local oid> <remote ref> <remote oid>` per line. It scans the
+ * objects the remote does not have: what the pushed tips reach, minus what the remote's refs reach as
+ * `ls-remote` reports them now (not the possibly stale remote-tracking refs).
+ */
+async function pushMode(remote) {
   const main = mainCheckout(process.cwd(), process.env);
   const file = termsPath(main);
   if (!existsSync(file)) {
-    say('scan:refs: no term list here');
+    say`scan:refs: no term list here`;
     return EXIT.clean;
   }
   loadTerms(file);
   // The hook's own repository: its GIT_DIR is the right one here, so ask git with the hook's env.
-  const gitDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir']).out.trim();
-  const walks = new Map();
+  const gitDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], {
+    env: process.env,
+  }).out.trim();
   const matches = [];
-  for (const line of readFileSync(0, 'utf8').split('\n').filter(Boolean)) {
-    const [, localOid, remoteRef = '', remoteOid = '0'] = line.split(' ');
-    for (const t of termsIn(remoteRef)) matches.push({ where: 'ref name', term: t, id: localOid });
-    if (!localOid || ZERO.test(localOid)) continue; // a delete pushes nothing
-    // Only what the remote does not have yet: a new branch stops at every remote-tracking ref.
-    walks.set(
-      remoteRef,
-      ZERO.test(remoteOid)
-        ? [localOid, '--not', `--remotes=${remoteName || 'origin'}`]
-        : [localOid, `^${remoteOid}`],
-    );
+  const tips = [];
+  for (const l of readFileSync(0, 'utf8').split('\n').filter(Boolean)) {
+    const [, localOid, remoteRef = ''] = l.split(' ');
+    for (const t of termsIn(remoteRef))
+      matches.push({ where: 'ref name', kind: 'commit', term: t, id: localOid });
+    if (localOid && !ZERO.test(localOid)) tips.push(localOid); // a delete pushes nothing
   }
-  matches.push(...(await scanObjects(gitDir, walks, { dates: false })).matches);
-  const bad = matches.filter((m) => m.where !== 'author');
+  if (tips.length) {
+    const theirs = present(
+      gitDir,
+      [...new Set(lsRemote(remote || 'origin', process.env).map((r) => r.oid))],
+      process.env,
+    );
+    const walk = new Map([['push', [...tips, ...theirs.map((o) => `^${o}`)]]]);
+    matches.push(...(await scanObjects(gitDir, walk, { dates: false, env: process.env })).matches);
+  }
+  const bad = matches.filter((m) => !isPeopleOk(m));
   if (!bad.length) {
-    say(`scan:refs: the push carries no listed term (${TERMS.length} terms)`);
+    say`scan:refs: the push carries no listed term`;
     return EXIT.clean;
   }
-  warn('scan:refs: this push carries a listed term; it is refused');
-  for (const m of bad) warn(`  term #${m.term.line} (${m.term.cls}) · ${m.where} · ${m.id}`);
+  warn`scan:refs: this push carries a listed term; it is refused`;
+  for (const m of bad)
+    warn`  [#${m.term.line}] (${T(m.term.cls)}) · ${T(m.where)} · ${T(m.kind)} ${T(m.id)}`;
   return EXIT.found;
 }
 
@@ -595,35 +893,33 @@ function parseArgs(argv) {
     signOff: false,
     rest: [],
   };
+  const value = (i) => {
+    if (argv[i] === undefined || argv[i].startsWith('--'))
+      throw new ScanError(`${argv[i - 1]} needs a value`);
+    return argv[i];
+  };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--push') opts.push = true;
     else if (a === '--sign-off') opts.signOff = true;
     else if (a === '--no-api') opts.noApi = true;
-    else if (a === '--remote') opts.remote = argv[++i];
-    else if (a === '--repo') opts.repo = argv[++i];
-    else if (a === '--api') opts.api = argv[++i].replace(/\/$/, '');
+    else if (a === '--remote') opts.remote = value(++i);
+    else if (a === '--repo') opts.repo = value(++i);
+    else if (a === '--api') opts.api = value(++i).replace(/\/$/, '');
     else if (a === '--') continue;
     else opts.rest.push(a);
   }
   return opts;
 }
 
-const lsRemote = (remote) =>
-  git(['ls-remote', remote], { env: cleanEnv() })
-    .out.split('\n')
-    .filter(Boolean)
-    .map((l) => l.split('\t'))
-    .filter(([, name]) => name !== 'HEAD' && !name.endsWith('^{}'))
-    .map(([oid, name]) => ({ oid, name }));
-
 function token() {
   if (process.env.GITHUB_TOKEN) return process.env.GITHUB_TOKEN;
   const r = spawnSync('gh', ['auth', 'token'], { encoding: 'utf8' });
-  if (r.status !== 0 || !r.stdout.trim())
+  if (r.status !== 0 || !r.stdout.trim()) {
     throw new ScanError(
-      'no GitHub token: sign in with `gh auth login`, or pass --no-api to skip public text (that run is not a full scan)',
+      'no GitHub token: sign in with `gh auth login`, or pass --no-api (an incomplete run, exit 3)',
     );
+  }
   return r.stdout.trim();
 }
 
@@ -633,186 +929,242 @@ const cleanup = () => {
   TEMP = null;
 };
 
+/** Removes mirrors a killed run left: a folder whose recorded process is gone, or has no record. */
+function sweepStale() {
+  for (const name of readdirSync(tmpdir())) {
+    if (!name.startsWith(TEMP_PREFIX)) continue;
+    const dir = join(tmpdir(), name);
+    let alive = false;
+    try {
+      process.kill(Number(readFileSync(join(dir, 'pid'), 'utf8')), 0);
+      alive = true;
+    } catch {
+      // no record, or no such process
+    }
+    if (!alive) rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 async function fullScan(opts) {
-  const main = mainCheckout(process.cwd(), cleanEnv());
-  const remote =
-    opts.remote ?? git(['remote', 'get-url', 'origin'], { env: cleanEnv() }).out.trim();
+  const main = mainCheckout(process.cwd());
+  const remote = opts.remote ?? git(['remote', 'get-url', 'origin']).out.trim();
   const signoffPath = join(main, SIGNOFF_FILE);
+  const file = termsPath(main);
+  if (!existsSync(file))
+    throw new ScanError(
+      `no term list at ${TERMS_FILE} in the main checkout (or MAT_PLAN_PII_TERMS)`,
+    );
+  loadTerms(file);
 
   if (opts.signOff) {
-    assertUntracked(signoffPath);
     if (existsSync(signoffPath))
       throw new ScanError(
         `${SIGNOFF_FILE} exists; a sign-off is recorded once (delete it by hand to re-sign)`,
       );
-    const refs = Object.fromEntries(lsRemote(remote).map((r) => [r.name, r.oid]));
+    const refs = Object.fromEntries(lsRemote(remote).map((r) => [redact(r.name), r.oid]));
+    const household = TERMS.filter((t) => t.cls === 'household').map(digest);
     const at = new Date().toISOString();
-    writeFileSync(signoffPath, JSON.stringify({ at, refs }, null, 2) + '\n', { mode: 0o600 });
-    say(
-      `sign-off recorded at ${at}: ${Object.keys(refs).length} refs. Write the date in the data inventory.`,
-    );
+    writeRecord(signoffPath, { at, remote: redact(remote), household, refs });
+    say`sign-off recorded at ${T(at)}: ${Object.keys(refs).length} refs, ${household.length} household terms. Write the date in the data inventory.`;
     return EXIT.clean;
   }
 
-  const file = termsPath(main);
-  if (!existsSync(file)) throw new ScanError(`no term list at ${file} (or MAT_PLAN_PII_TERMS)`);
-  loadTerms(file);
   const repo = opts.repo ?? /github\.com[/:]([^/]+\/[^/.]+?)(?:\.git)?$/.exec(remote)?.[1];
   if (!opts.noApi && !repo)
     throw new ScanError(
       'cannot tell the GitHub repository from the remote; pass --repo owner/name',
     );
   const tok = opts.noApi ? null : token();
-
-  TEMP = mkdtempSync(join(tmpdir(), 'scan-refs-')); // mode 0700
-  const gitDir = join(TEMP, 'mirror.git');
-  say(`mirroring ${remote} into a private temporary folder…`);
-  git(['clone', '--quiet', '--mirror', remote, gitDir], { env: cleanEnv() });
   const signoff = existsSync(signoffPath) ? JSON.parse(readFileSync(signoffPath, 'utf8')) : null;
-  const refs = git(['--git-dir', gitDir, 'for-each-ref', '--format=%(objectname) %(refname)'], {
-    env: cleanEnv(),
-  })
+  if (signoff && signoff.remote !== redact(remote))
+    throw new ScanError(`${SIGNOFF_FILE} was signed for another remote; refusing to use it`);
+  const signed = new Set(signoff?.household ?? []);
+  for (const t of TERMS) t.unsigned = t.cls === 'household' && signoff && !signed.has(digest(t));
+
+  sweepStale();
+  TEMP = mkdtempSync(join(tmpdir(), TEMP_PREFIX)); // mode 0700
+  writeFileSync(join(TEMP, 'pid'), String(process.pid));
+  if (insideWorkTree(TEMP))
+    throw new ScanError('the temporary folder is inside a git work tree; set TMPDIR elsewhere');
+  const gitDir = join(TEMP, 'mirror.git');
+  say`mirroring ${remote} into a private temporary folder…`;
+  git(['clone', '--quiet', '--mirror', remote, gitDir]);
+  const refs = git(['--git-dir', gitDir, 'for-each-ref', '--format=%(objectname) %(refname)'])
     .out.split('\n')
     .filter(Boolean)
     .map((l) => {
       const [oid, name] = l.split(' ');
-      return { oid, name, inSnapshot: signoff?.refs?.[name] === oid };
+      return { oid, name, inSnapshot: signoff?.refs?.[redact(name)] === oid };
     });
-  const counts = refs.reduce(
-    (acc, r) => ({ ...acc, [refClass(r.name)]: (acc[refClass(r.name)] ?? 0) + 1 }),
-    {},
-  );
-  say(
-    `refs: ${Object.entries(counts)
+  say`refs: ${T(
+    countBy(refs, (r) => refClass(r.name))
       .map(([k, v]) => `${v} ${k}`)
-      .join(', ')}`,
-  );
+      .join(', '),
+  )}`;
+
+  let incomplete = 0;
+  let pub = { texts: [], replaced: [] };
+  const walks = walksOf(refs);
+  if (!opts.noApi) {
+    pub = await fetchPublic(opts.api, repo, tok);
+    incomplete += pub.incomplete;
+    // Fetch each replaced head by id into the mirror; one still served but not fetchable is unread.
+    const missing = pub.replaced.filter((o) => !present(gitDir, [o]).length);
+    for (const oid of missing)
+      git(['--git-dir', gitDir, 'fetch', '--quiet', 'origin', oid], { allowFail: true });
+    const got = present(gitDir, pub.replaced);
+    const unfetched = pub.replaced.filter((o) => !got.includes(o));
+    for (const oid of unfetched) if (await served(opts.api, repo, tok, oid)) incomplete += 1;
+    if (got.length) walks.set(NO_REF, got);
+    say`replaced heads and deleted branch tips: ${pub.replaced.length} (${got.length} read, ${unfetched.length} not fetchable)`;
+  }
 
   // The household snapshot: every object reachable from the signed-off commits still in the mirror.
   const accepted = new Set();
-  if (signoff) {
-    const there = Object.values(signoff.refs).filter(
-      (oid) =>
-        git(['--git-dir', gitDir, 'cat-file', '-e', `${oid}^{commit}`], {
-          env: cleanEnv(),
-          allowFail: true,
-        }).ok,
-    );
-    if (there.length) {
-      for (const l of git(['--git-dir', gitDir, 'rev-list', '--objects', '--stdin'], {
-        input: there.join('\n') + '\n',
-        env: cleanEnv(),
-      }).out.split('\n')) {
-        if (l) accepted.add(l.split(' ')[0]);
-      }
-    }
-  }
+  const there = signoff ? present(gitDir, [...new Set(Object.values(signoff.refs))]) : [];
+  if (there.length) for (const oid of objectsOf(gitDir, there)) accepted.add(oid);
 
-  const { matches, unread } = await scanObjects(gitDir, walksOf(refs), { accepted });
+  const { matches, unread } = await scanObjects(gitDir, walks, { accepted });
   for (const r of refs) {
-    for (const t of termsIn(r.name))
+    for (const t of termsIn(r.name)) {
       matches.push({
         where: 'ref name',
+        kind: 'commit',
         term: t,
         id: r.oid,
         ref: r.name,
         refClasses: [refClass(r.name)],
         accepted: r.inSnapshot,
+        commits: [r.oid],
       });
-  }
-  let truncated = 0;
-  if (!opts.noApi) {
-    const res = await fetchTexts(opts.api, repo, tok);
-    truncated = res.truncated;
-    const signedAt = signoff?.at ?? null;
-    for (const t of res.texts) {
-      for (const term of termsIn(t.text)) {
-        matches.push({
-          where: 'public text',
-          term,
-          kind: t.kind,
-          url: t.url,
-          number: t.number,
-          date: t.date,
-          accepted: !!(signedAt && t.pr && t.date && t.date < signedAt),
-        });
-      }
     }
+  }
+  const signedAt = when(signoff?.at);
+  for (const t of pub.texts) {
+    for (const term of termsIn(t.text)) {
+      matches.push({
+        where: 'public text',
+        term,
+        kind: t.kind,
+        url: t.url,
+        number: t.number,
+        date: t.date,
+        accepted: !!(t.pr && when(t.date) < signedAt),
+      });
+    }
+  }
+  // Only signed household terms are accepted; and "late" = still present after the rename.
+  const lateObjects = new Set(
+    git([
+      '--git-dir',
+      gitDir,
+      'rev-list',
+      '--objects',
+      '--no-object-names',
+      `--since=${AFTER_RENAME}`,
+      '--all',
+    ])
+      .out.split('\n')
+      .filter(Boolean),
+  );
+  for (const m of matches) {
+    if (m.term.cls !== 'household') continue;
+    if (m.term.unsigned || !signoff) m.accepted = m.accepted && isPeopleOk(m);
+    m.late =
+      m.kind === 'blob' || m.kind === 'tree'
+        ? lateObjects.has(m.id)
+        : when(m.date) > when(AFTER_RENAME);
   }
 
   // Where each failing commit still lives, for the Support request (the runbook's "before filing").
   const failing = matches.filter((m) => m.term.cls === 'third-party' || !m.accepted);
-  for (const m of failing) {
-    const commits = m.where === 'commit message' ? [m.id] : (m.commits ?? []);
-    if (!commits.length) continue;
-    const refsIn = new Set();
-    for (const c of commits) {
-      for (const r of git(
-        ['--git-dir', gitDir, 'for-each-ref', `--contains=${c}`, '--format=%(refname)'],
-        { env: cleanEnv() },
-      ).out.split('\n'))
-        if (r) refsIn.add(r);
+  const contains = new Map();
+  const refsHolding = (c) => {
+    if (!contains.has(c)) {
+      contains.set(
+        c,
+        git(['--git-dir', gitDir, 'for-each-ref', `--contains=${c}`, '--format=%(refname)'], {
+          allowFail: true,
+        })
+          .out.split('\n')
+          .filter(Boolean),
+      );
     }
-    m.containedIn = [...refsIn];
-  }
+    return contains.get(c);
+  };
+  for (const m of failing)
+    if (m.commits?.length) m.containedIn = [...new Set(m.commits.flatMap(refsHolding))];
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const idsPath = join(main, `${IDS_PREFIX}${stamp}.json`);
-  assertUntracked(idsPath);
-  const record = matches.map((m) => ({
-    class: m.term.cls,
-    termLine: m.term.line,
-    where: m.where,
-    ...(m.where === 'file content' || m.where === 'path'
-      ? { blob: m.id, commits: m.commits ?? [] }
-      : {}),
-    ...(m.where === 'commit message' ? { commits: [m.id] } : {}),
-    ...(m.where === 'ref name' ? { ref: m.ref, commit: m.id } : {}),
-    ...(m.url ? { url: m.url, kind: m.kind, number: m.number ?? null } : {}),
-    accepted: m.term.cls === 'household' && m.accepted,
-    refs: m.containedIn ?? [],
-  }));
-  writeFileSync(
-    idsPath,
-    JSON.stringify({ at: new Date().toISOString(), remote, matches: record }, null, 2) + '\n',
-    { mode: 0o600 },
-  );
+  writeRecord(idsPath, {
+    at: new Date().toISOString(),
+    remote: redact(remote),
+    matches: failing.map((m) => ({
+      class: m.term.cls,
+      termLine: m.term.line,
+      where: m.where,
+      ...(m.kind && !m.url ? { [m.kind]: m.id } : {}),
+      commits: m.commits ?? [],
+      ...(m.ref ? { ref: redact(m.ref) } : {}),
+      ...(m.url ? { url: redact(m.url), kind: m.kind, number: m.number ?? null } : {}),
+      date: m.date ?? null,
+      refs: (m.containedIn ?? []).map(redact),
+    })),
+  });
 
   const failed = report(matches, signoff);
-  say('\nNot read:');
-  say(
-    `  binary blobs: ${
-      Object.entries(unread.binary)
-        .map(([k, v]) => `${v} in ${k}`)
-        .join(', ') || 'none'
-    }; blobs over ${MAX_BLOB_BYTES / 1024 / 1024} MiB: ${unread.large}`,
-  );
-  say(
-    '  numbers (ages, bodyweights), images, encoded or compressed text, a term split across lines, title edit history',
-  );
-  if (opts.noApi) say('  public text: SKIPPED (--no-api). This run does not prove the criterion.');
-  if (truncated) say(`  edit history past 100 revisions: ${truncated} texts`);
-  say(`\nids of every match: ${idsPath.slice(main.length + 1)}`);
-  return failed ? EXIT.found : EXIT.clean;
+  say`\nNot read:`;
+  say`  binary blobs: ${T(
+    Object.entries(unread.byClass)
+      .map(([k, v]) => `${v} in ${k}`)
+      .join(', ') || 'none',
+  )}`;
+  const exts = Object.entries(unread.byExt).sort((a, b) => b[1] - a[1]);
+  if (exts.length)
+    say`    by extension: ${T(exts.map(([k, v]) => `${v} ${redact(k)}`).join(', '))}`;
+  say`  numbers (ages, bodyweights), images, encoded or compressed text, a term split across lines or path parts, title edit history`;
+  if (opts.noApi)
+    say`  public text and replaced heads: SKIPPED (--no-api). An incomplete run: it does not prove the criterion.`;
+  if (incomplete)
+    say`  texts or replaced heads that could not be read: ${incomplete}. An incomplete run.`;
+  say`\nids of every failing match: ${T(idsPath.slice(main.length + 1))}`;
+  if (failed) return EXIT.found;
+  return opts.noApi || incomplete ? EXIT.incomplete : EXIT.clean;
 }
 
 async function main() {
-  const opts = parseArgs(process.argv.slice(2));
-  for (const sig of ['SIGINT', 'SIGTERM']) {
-    process.on(sig, () => {
-      cleanup();
-      process.exit(EXIT.error);
-    });
-  }
+  const die = (code) => {
+    cleanup();
+    process.exit(code);
+  };
+  process.on('exit', cleanup);
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'])
+    process.on(sig, () => die(EXIT.error));
+  process.stdout.on('error', () => {
+    quietPipe = true; // a closed pipe (`| head`): keep scanning, keep the exit code honest
+  });
+  const fatal = (e) => {
+    warn`scan:refs: could not scan: ${e?.message ?? e}`;
+    die(EXIT.error);
+  };
+  process.on('uncaughtException', fatal);
+  process.on('unhandledRejection', fatal);
   try {
+    const opts = parseArgs(process.argv.slice(2));
     return opts.push ? await pushMode(opts.rest[0]) : await fullScan(opts);
   } catch (e) {
-    warn(`scan:refs: could not scan: ${e instanceof ScanError ? e.message : (e?.message ?? e)}`);
+    if (e instanceof ScanError)
+      process.stderr.write(
+        `scan:refs: could not scan: ${e.message}${e.detail ? `: ${redact(e.detail)}` : ''}\n`,
+      );
+    else warn`scan:refs: could not scan: ${e?.message ?? e}`;
     return EXIT.error;
   } finally {
     cleanup();
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href)
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   process.exitCode = await main();
+}
