@@ -51,7 +51,12 @@ export const INERT = [
   /^\.github\/.*\.(png|jpe?g|gif|svg|webp|ico)$/i, // images in docs/ are covered by docs/ above
 ];
 
-/** A change here can alter what a mutation patch applies to, or what runs the gate. */
+/**
+ * A change here can alter what a mutation patch applies to, or what runs the gate. `.github/` is not
+ * listed: a workflow or script there runs every flag (`touchesWorkflowsOrScriptsIn`), and an `INERT`
+ * file there (a template, SECURITY.md, the Mermaid parser, an image) is neither what a patch applies
+ * to nor what runs the gate. A `package.json` or `tsconfig` under `.github/` still triggers below.
+ */
 const MUTATION_TRIGGERS = [
   /^packages\/db\//,
   /^packages\/shared\//,
@@ -59,7 +64,6 @@ const MUTATION_TRIGGERS = [
   /^pnpm-workspace\.yaml$/,
   /(^|\/)package\.json$/,
   /(^|\/)tsconfig[^/]*\.json$/,
-  /^\.github\//,
 ];
 
 const ALL_RUN = { run_mutations: true, run_build: true, run_e2e: true, run_import_pins: true };
