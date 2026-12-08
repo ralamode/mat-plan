@@ -5282,7 +5282,7 @@ console.log(
   // V1-1b's backfill fixture ~4,500 lines up inserts a `movements` row with RAW SQL and
   // `gen_random_uuid()`: non-seed `public_id`, `pattern IS NULL`, `household_id IS NULL`. Since
   // 2026-11-30 that fixture deletes its row once its own proofs have run, and since 2026-12-07 the
-  // table-wide form is asserted after (4/4) below, over THIS read; the scoped form here stays, and
+  // table-wide form is asserted at (4/4) below, over THIS read; the scoped form here stays, and
   // is the only scoped one (2026-12-08: (4/4)'s scoped copy of it was removed).
   //
   // So the honest invariant is scoped to **rows this run's resolver actually returned**: every one of
@@ -5379,8 +5379,8 @@ console.log(
     [],
     'TEN-2c END-STATE MEMBERSHIP, TABLE-WIDE: as (4) read the table, no GLOBAL movements row written ' +
       'before this point, by any writer, is outside the curated catalog (an exact member of ' +
-      'MOVEMENT_SEED_PUBLIC_IDS, or a test-library row) — exact set membership, not a slug or public_id-prefix ' +
-      'test, and layer 2 of movements_global_row_has_pattern, which can only require a `pattern` (or, since CAT-3 A1, a non-strength modality). TEN-2b THE ' +
+      'MOVEMENT_SEED_PUBLIC_IDS, or a global test-library row: a modality and an exact library slug) — exact ' +
+      'membership, never a slug-shape or public_id-prefix test, and layer 2 of movements_global_row_has_pattern, which can only require a `pattern` (or, since CAT-3 A1, a non-strength modality). TEN-2b THE ' +
       'COLUMN IS LIVE at (4) covers the rows the resolver returned. Rows written after (4) are not seen here',
   );
   // CAT-3 F1-i: "every curated row carries the `pattern` the CHECK requires" read the old built-ins,
@@ -5404,7 +5404,8 @@ console.log(
       `duplicate, and a household holds its own row for a SEEDED slug alongside the curated one, on ` +
       `COMMITTED rows (the state movements_slug_unique forbade until 0017); and of ${allMovements.length} rows ` +
       `(${appAuthored.length} app-authored), every row the REAL resolver returned is either curated-global or ` +
-      `owned by the household that asked, with every global one an exact member of MOVEMENT_SEED_PUBLIC_IDS, ` +
+      `owned by the household that asked, with every global one an exact member of MOVEMENT_SEED_PUBLIC_IDS ` +
+      `or a test-library row, ` +
       `and no global row in the table as (4) read it is outside the curated catalog ` +
       `— 2a's all-NULL dark gate, re-taken and inverted twice`,
   );
