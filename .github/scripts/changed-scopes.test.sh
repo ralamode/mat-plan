@@ -17,7 +17,7 @@ unset GITHUB_OUTPUT
 R="$T/repo"
 mkdir -p "$R/.github/scripts" "$R/packages/db/scripts/mutations" "$R/apps/web/lib" "$R/docs"
 cp "$HERE/changed-scopes.mjs" "$HERE/heavy-slot.mjs" "$HERE/pid-lock.mjs" "$R/.github/scripts/"
-cp "$ROOT/packages/db/scripts/mutations.mjs" "$R/packages/db/scripts/"
+cp "$ROOT/packages/db/scripts/mutations.mjs" "$ROOT/packages/db/scripts/mutation-patches.mjs" "$R/packages/db/scripts/"
 printf 'export const scope = "household";\n' >"$R/apps/web/lib/scoped.ts"
 printf 'export const x = 1;\n' >"$R/apps/web/lib/other.ts"
 printf '# doc\n' >"$R/docs/a.md"

@@ -1,0 +1,74 @@
+/**
+ * **Each lane's numbers** (Beta 1 chunk 0 PR 10, P66): the `db:mutations` patch numbers, fixture
+ * ordinals and test athletes a lane may use, so two lanes working at once never take the same one.
+ * Once this file is on `main` it is the record; the board that assigns the blocks maps its sessions
+ * to these public names, which name the work, never a session.
+ *
+ * Every range is inclusive. **A block only grows, by appending a range** (P66): nothing that already
+ * holds a number moves. Membership is checked by tests (`fixtures.test.ts`, P67 (c), and
+ * `mutations-readme.test.ts`, P67 (a)); which lane minted a number inside its block is a review.
+ *
+ * - `mutations`: `packages/db/scripts/mutations/<n>-*.patch` numbers from 640 up. The numbers below
+ *   640 predate the blocks and are pinned as they are (`mutations-readme.test.ts`).
+ * - `ordinals`: the number in a fixture id (`fixtureIds`) of a program, workout, entry or move: a
+ *   prototype id's ordinal (`p1`, `w1001`) or an explicit number. A prescription is judged by its
+ *   workout.
+ * - `athletes`: an athlete fixture's ordinal (`a1`).
+ */
+export type LaneRange = readonly [first: number, last: number];
+
+export interface LaneBlock {
+  readonly mutations: readonly LaneRange[];
+  readonly ordinals?: readonly LaneRange[];
+  readonly athletes?: readonly LaneRange[];
+}
+
+export const LANE_BLOCKS = {
+  /** The contract's own fixtures and proofs. a1001–a1022: the 25-athlete household's generated athletes. */
+  contract: {
+    mutations: [[700, 719]],
+    ordinals: [[1, 18999]],
+    athletes: [
+      [1, 14],
+      [1001, 1022],
+    ],
+  },
+  'contract-runner': { mutations: [[720, 729]], ordinals: [[19000, 19999]], athletes: [[15, 19]] },
+  /** Lane L (the day page) runs two seats, each with its own block. */
+  'lane-l-seat-2': { mutations: [[730, 734]], ordinals: [[20500, 20999]], athletes: [[25, 29]] },
+  'lane-l-seat-1': { mutations: [[735, 739]], ordinals: [[20000, 20499]], athletes: [[20, 24]] },
+  /** Lane P (the program pages). */
+  'lane-p': { mutations: [[740, 749]], ordinals: [[21000, 21999]], athletes: [[30, 39]] },
+  /** Lane O (onboarding). */
+  'lane-o': { mutations: [[750, 754]], ordinals: [[22000, 22499]], athletes: [[40, 44]] },
+  /** PRIV-3 (erasure), whose block grew twice by appending. */
+  erasure: {
+    mutations: [
+      [755, 759],
+      [800, 849],
+    ],
+    ordinals: [[22500, 22999]],
+    athletes: [[45, 49]],
+  },
+  migrations: { mutations: [[760, 799]], ordinals: [[23000, 23999]], athletes: [[50, 59]] },
+  upkeep: { mutations: [[650, 669]] },
+  /** OPS-3 (restoring one household from backup). */
+  'restore-drill': { mutations: [[850, 859]] },
+} as const satisfies Record<string, LaneBlock>;
+
+export type Lane = keyof typeof LANE_BLOCKS;
+export type LaneResource = keyof LaneBlock;
+
+/**
+ * The lanes whose `resource` block holds `n`: exactly one for a number in use, none for a stray.
+ * `blocks` is for a test's made-up table; everything else reads `LANE_BLOCKS`.
+ */
+export function lanesHolding(
+  resource: LaneResource,
+  n: number,
+  blocks: Record<string, LaneBlock> = LANE_BLOCKS,
+): string[] {
+  return Object.entries(blocks)
+    .filter(([, block]) => (block[resource] ?? []).some(([first, last]) => n >= first && n <= last))
+    .map(([lane]) => lane);
+}

@@ -93,6 +93,18 @@ const SCHEDULE_RULES = [
   'packages/shared/src/program/schedule-rules.ts',
 ];
 const PREVIEW_FAKES = 'apps/web/app/design/program/fakes.ts';
+/**
+ * **The preview route and the pending screens** (Beta 1 chunk 0, PR 10, P68). The route is a sink:
+ * nothing outside `app/design/` imports a file inside it. A screen built against a pending fixture
+ * marks itself with a `// pending-screen: <the fixture field it waits on>` line above its imports,
+ * and may then be imported only from the route or from another marked file, so no live route reaches
+ * it before its Gate B. The screen drops the line in the PR that passes that gate. The marker is
+ * opt-in: an unmarked pending screen is not caught, so each lane's first-screen PR names its marker.
+ */
+const DESIGN_DIR = 'apps/web/app/design/';
+const PREVIEW_DIR = 'apps/web/app/design/program/';
+const E2E_DIR = 'apps/web/e2e/';
+const PENDING_SCREEN = /^\/\/ pending-screen: \S/m;
 /** Beta 1 chunk 0, PR 6: the case table's real runner, and the one module it takes from `scripts/`. */
 const REAL_RUNNER = 'apps/web/test/case-table/real-runner.test.ts';
 const TEST_DATABASE = 'packages/db/scripts/verify/test-database.ts';
@@ -109,7 +121,7 @@ const SCRIPTS_MAY_LAND = { from: 'apps/web/scripts/', to: '.github/scripts/heavy
  * a bundled file importing a runner would carry `SCRIPTS_MAY_LAND`'s target, and its whole closure,
  * into a route (security re-check of #785).
  */
-const SCRIPTS_REACHED_FROM = [SCRIPTS_MAY_LAND.from, 'apps/web/e2e/'];
+const SCRIPTS_REACHED_FROM = [SCRIPTS_MAY_LAND.from, E2E_DIR];
 /** Shared code any package may import, and third-party code (a realpath under the root store). */
 const SHARED_SOURCES = ['packages/shared/src/', 'packages/engine/src/'];
 const THIRD_PARTY = 'node_modules/';
@@ -217,7 +229,9 @@ const PROGRAM_PAGE = /^apps\/web\/app\/programs\/(?:.+\/)?page\.tsx$/;
  * and Next then forwards a POST naming one from any App Router path, so a new importer is a reviewed
  * change. `actions.contract.ts` holds every program action (7a-ii): it is the module too.
  */
-const MODULES: readonly { files: readonly string[]; may: (file: string) => boolean }[] = [
+let previewFiles: string[] | undefined;
+type ModuleRule = { readonly files: readonly string[]; may: (file: string) => boolean };
+const MODULES: readonly ModuleRule[] = [
   {
     files: ['apps/web/app/programs/actions.ts', 'apps/web/app/programs/actions.contract.ts'],
     may: (f) =>
@@ -238,6 +252,14 @@ const MODULES: readonly { files: readonly string[]; may: (file: string) => boole
     may: () => false,
   },
   { files: SCHEDULE_RULES, may: (f) => f === PREVIEW_FAKES },
+  {
+    // The preview route is a sink (P68): a live route cannot reach a marked screen through it. The
+    // Playwright specs walk its registry; they are never part of a route's bundle.
+    get files() {
+      return (previewFiles ??= tracked(PREVIEW_DIR).filter((f) => !TEST_FILE.test(f)));
+    },
+    may: (f) => f.startsWith(DESIGN_DIR) || f.startsWith(E2E_DIR),
+  },
 ];
 
 /** The kinds that reach the package without naming what they take: refused everywhere. */
@@ -274,6 +296,26 @@ const webLanding = () =>
     ...webDomain(),
     ...trackedAll('apps/web').filter((f) => ASSET_EXT.test(f) && !NOT_SOURCE.test(f)),
   ]));
+
+/** Whether a file's text carries the pending-screen marker above its first import (P68). */
+function isPendingScreen(text: string): boolean {
+  const firstImport = text.search(/^import\b/m);
+  return PENDING_SCREEN.test(firstImport === -1 ? text : text.slice(0, firstImport));
+}
+
+/**
+ * The marked files as one module rule (P68): importable only from the preview route or another
+ * marked file. `texts` plants a file's text (a control); the tree's own rule is computed once.
+ */
+function pendingScreens(texts: Record<string, string> = {}): ModuleRule {
+  const files = [...new Set([...webDomain(), ...Object.keys(texts)])].filter((f) =>
+    isPendingScreen(texts[f] ?? readFileSync(join(REPO_DIR, f), 'utf8')),
+  );
+  return { files, may: (f) => f.startsWith(PREVIEW_DIR) || files.includes(f) };
+}
+let modulesCache: readonly ModuleRule[] | undefined;
+/** `MODULES` and the tree's pending screens: what `violations` checks by default. */
+const modules = () => (modulesCache ??= [...MODULES, pendingScreens()]);
 
 /** Inside a type (`typeof s`): no value is passed. */
 const inType = (n: ts.Node): boolean => {
@@ -372,6 +414,7 @@ function violations(
   text?: string,
   landing = webLanding(),
   names: Published = published(),
+  rules: readonly ModuleRule[] = modules(),
 ): Violation[] {
   const graph = importsOf(join(REPO_DIR, file), text);
   const out: Violation[] = blindSpots(graph).map((b) => ({ file, ...b }));
@@ -401,7 +444,7 @@ function violations(
     )
       v(i.line, 'outside the graph', r);
     if (graph.client && (r.startsWith(DB_DIR) || r.startsWith(PROGRAM_DAL))) v(i.line, 'client', r);
-    for (const m of MODULES) if (m.files.includes(r) && !m.may(file)) v(i.line, 'module', r);
+    for (const m of rules) if (m.files.includes(r) && !m.may(file)) v(i.line, 'module', r);
   }
   if (permitted(names).some((w) => within(file, w)))
     for (const h of valueUses(graph, names)) v(h.line, h.rule, h.detail);
@@ -1491,6 +1534,39 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
           );
           expect(violations(PREVIEW_FAKES, text).map((v) => v.rule)).not.toContain('module');
         }
+      });
+    });
+
+    describe('pending screens and the preview route (Beta 1 chunk 0, PR 10, P68)', () => {
+      const SCREEN = 'apps/web/components/day/day-screen.tsx';
+      const ROUTE = 'apps/web/app/p/[profileId]/x.tsx';
+      const IMPORT_SCREEN = "import { DayScreen } from '@/components/day/day-screen';";
+      const screenText = () => readFileSync(join(REPO_DIR, SCREEN), 'utf8');
+      const moduleHits = (file: string, text: string, rules?: readonly ModuleRule[]) =>
+        violations(file, text, webLanding(), published(), rules)
+          .filter((v) => v.rule === 'module')
+          .map((v) => v.detail);
+
+      it('a marked screen is imported only from the preview route or another marked file', () => {
+        const marked = [
+          ...MODULES,
+          pendingScreens({ [SCREEN]: `// pending-screen: movedAway\n${screenText()}` }),
+        ];
+        expect(moduleHits(ROUTE, IMPORT_SCREEN, marked)).toEqual([SCREEN]);
+        expect(moduleHits(`${PREVIEW_DIR}x.tsx`, IMPORT_SCREEN, marked)).toEqual([]);
+        // The control: the same file unmarked, and the same file with the line below its imports.
+        const unmarked = [...MODULES, pendingScreens({ [SCREEN]: screenText() })];
+        expect(moduleHits(ROUTE, IMPORT_SCREEN, unmarked)).toEqual([]);
+        expect(isPendingScreen(`${screenText()}\n// pending-screen: movedAway\n`)).toBe(false);
+      });
+
+      it('the preview route is a sink: nothing outside app/design/ imports a file in it', () => {
+        const harness = `${PREVIEW_DIR}preview-harness.tsx`;
+        const text = "import { PreviewHarness } from '@/app/design/program/preview-harness';";
+        expect(moduleHits(ROUTE, text)).toEqual([harness]);
+        expect(moduleHits(`${DESIGN_DIR}layout.tsx`, text)).toEqual([]);
+        // The rule covers the route's files, and the tree's own scan (above) holds it today.
+        expect(modules().some((m) => m.files.includes(harness))).toBe(true);
       });
     });
 
