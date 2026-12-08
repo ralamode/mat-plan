@@ -85,9 +85,8 @@ none` is noise. A plan or spec PR is not standalone — it advances its mileston
 - **A milestone PR also embeds the milestone's Mermaid progress chart with this PR's step marked**
   (`AGENTS.md` → "Milestone PRs also embed a progress chart"), so the reviewer sees what is still
   between here and the finish. Copy the canonical chart from the milestone file — do not redraw it from
-  memory — mark done steps ✅ and the current one with
-  `style <id> fill:#fde68a,stroke:#b45309,color:#111827` (a `fill` always comes with a `color`). If the ordering has drifted, fix
-  the milestone in this PR so the two agree.
+  memory — mark done steps ✅ and highlight the current one with the `style` line AGENTS.md gives. If
+  the ordering has drifted, fix the milestone in this PR so the two agree.
 - [docs/roadmap.md](../../../docs/roadmap.md): move the item — **In flight**, the active milestone's
   chunk row, **Next per pillar**, **Recently landed**. It is forward-looking, so it is the one a new
   session reads first and the one nobody notices has gone stale. Ids only; never copy a `plan.md` row.
@@ -165,7 +164,8 @@ endpoints), Test configuration, Screenshots, Diagram. Rules:
   or coined terms in it; the technical detail follows in Description.
 - **Mermaid** for any schema, flow or model change: an ERD or flowchart that matches
   `docs/architecture.md`. The `pr-mermaid` check parses it on every description edit; the
-  traps it catches are in `docs/lessons.md` → Mermaid.
+  traps are in `docs/lessons.md` → Mermaid. A `fill` comes with a `color` (at least 4.5:1): the
+  check does not catch a missing one, so grep the body for `fill:` before posting.
 - **Mermaid progress chart** on a milestone PR, copied from the milestone file with this step marked
   (above). The two diagrams answer different questions — one is the shape of the change, the other is
   how much milestone is left — so a PR can owe both.

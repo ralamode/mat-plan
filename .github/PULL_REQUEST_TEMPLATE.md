@@ -26,9 +26,10 @@
 
 <!-- 🔴 AND THE MILESTONE'S PROGRESS CHART, if you kept this section. Copy the canonical Mermaid step
      chart from the milestone doc (docs/milestones/<id>.md), mark done steps ✅ and give THIS PR's
-     step a `style` line (`style <id> fill:#fde68a,stroke:#b45309,color:#111827`), so a reviewer sees what is still between here and the finish without
-     opening the milestone. The milestone doc owns the chart — copy it, do not reword it; if the
-     ordering has changed, fix the milestone in this PR too.
+     step a `style` line (`style <id> fill:#fde68a,stroke:#b45309,color:#111827`), so a reviewer
+     sees what is still between here and the finish without opening the milestone. The milestone doc
+     owns the chart — copy it, do not reword it; if the ordering has changed, fix the milestone in
+     this PR too.
 
      This is a SEPARATE obligation from the Diagram section below, which is about a pivotal flow or
      model. Keeping the chart only in AGENTS.md prose is why four consecutive milestone PRs shipped
@@ -56,7 +57,8 @@
 
 <!-- Embed a Mermaid diagram for any pivotal flow, data-model, or schema change — it renders on GitHub
      and shows the reviewer the shape of the change. Reuse/update docs/architecture.md. Skip for trivial
-     changes. e.g.:
+     changes. A `style` or `classDef` that sets `fill` also sets `color` (at least 4.5:1), or dark mode
+     shows light text on a light box; the pr-mermaid check does not catch this. e.g.:
 ```mermaid
 erDiagram
   parent ||--o{ child : has
