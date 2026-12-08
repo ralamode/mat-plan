@@ -4,7 +4,7 @@
      `bug-fix` as well if it fixes a defect.
      gh pr create --milestone "Beta 0" --label FAM-1 -->
 
-## In plain words
+## Summary
 
 <!-- Two to four sentences for a reader who doesn't know the project: what changes for a person using the app or working on the code, and why. No ids, file names or coined terms; the detail goes below. -->
 
@@ -26,7 +26,7 @@
 
 <!-- 🔴 AND THE MILESTONE'S PROGRESS CHART, if you kept this section. Copy the canonical Mermaid step
      chart from the milestone doc (docs/milestones/<id>.md), mark done steps ✅ and give THIS PR's
-     step a `style` line, so a reviewer sees what is still between here and the finish without
+     step a `style` line (`style <id> fill:#fde68a,stroke:#b45309,color:#111827`), so a reviewer sees what is still between here and the finish without
      opening the milestone. The milestone doc owns the chart — copy it, do not reword it; if the
      ordering has changed, fix the milestone in this PR too.
 

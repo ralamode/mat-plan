@@ -85,7 +85,8 @@ none` is noise. A plan or spec PR is not standalone — it advances its mileston
 - **A milestone PR also embeds the milestone's Mermaid progress chart with this PR's step marked**
   (`AGENTS.md` → "Milestone PRs also embed a progress chart"), so the reviewer sees what is still
   between here and the finish. Copy the canonical chart from the milestone file — do not redraw it from
-  memory — mark done steps ✅ and the current one with a `style` line. If the ordering has drifted, fix
+  memory — mark done steps ✅ and the current one with
+  `style <id> fill:#fde68a,stroke:#b45309,color:#111827` (a `fill` always comes with a `color`). If the ordering has drifted, fix
   the milestone in this PR so the two agree.
 - [docs/roadmap.md](../../../docs/roadmap.md): move the item — **In flight**, the active milestone's
   chunk row, **Next per pillar**, **Recently landed**. It is forward-looking, so it is the one a new
@@ -155,11 +156,11 @@ git push -u origin HEAD
 gh pr create --title "<conventional title>" --body-file <scratchpad>/pr-body.md
 ```
 
-Build the body from the PR template: In plain words, Description (what, why, backlog id, plan
+Build the body from the PR template: Summary, Description (what, why, backlog id, plan
 link), Where this sits (if it advances something larger), Type, How tested (with boundary cases for
 endpoints), Test configuration, Screenshots, Diagram. Rules:
 
-- **In plain words** comes first: two to four sentences for a reader who doesn't know the project,
+- **Summary** (`## Summary`) comes first: two to four sentences for a reader who doesn't know the project,
   saying what changes for a person using the app or working on the code, and why. No ids, file names
   or coined terms in it; the technical detail follows in Description.
 - **Mermaid** for any schema, flow or model change: an ERD or flowchart that matches
@@ -222,7 +223,7 @@ else. Before stopping:
 - [ ] `hold-the-bar` is clean, and `guides:check` and `status:check` pass.
 - [ ] The changelog fragment is in, and status, plan and roadmap moved in this PR if the change moves them.
 - [ ] The commit subject was re-read as a stranger would read it, and the PR body follows the template,
-      opening with In plain words.
+      opening with `## Summary`.
 - [ ] After the merge, the change was confirmed on `main` with `git grep`, not by the PR's label.
 
 ## Red flags

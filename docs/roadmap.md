@@ -123,7 +123,7 @@ flowchart LR
   B0["Beta 0<br/>the maintainer's family"] --> B1["Beta 1<br/>first invited family, then 3–5"]
   B1 --> P["Pilot<br/>one local club"]
   P --> O["Open"]
-  style B0 fill:#e3edf6
+  style B0 fill:#e3edf6,color:#111827
 ```
 
 | Release    | Who may use it                   | What lands in it                                                                                                                                                                                                                                                                                                                                                     | Exit                                                                                   |
