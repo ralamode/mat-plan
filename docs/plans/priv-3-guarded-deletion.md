@@ -1383,9 +1383,10 @@ then the re-resolve; then the checks, the counts, the walk. **No profile, no hou
 - The workouts and prescriptions locks stop a session or an entry being inserted against them: the
   insert's FK check takes `KEY SHARE`, which `FOR UPDATE` blocks. A write that waited fails `23503`
   after the commit.
-- ⚠️ It can still deadlock with a log write that already holds `KEY SHARE` on a workout and then
-  wants a prescription; Postgres aborts one side (`40P01`) and the removal rolls back whole: re-run
-  from the dry run. `verifyLocks` pins the order and the mode from source, as for the other grains
+- Workouts before prescriptions is the order a log write takes them (the session's insert, then its
+  entries'), so the two queue rather than cycle. ⚠️ A writer that takes a prescription before a
+  workout could still deadlock with it; Postgres aborts one side (`40P01`) and the removal rolls back
+  whole: re-run from the dry run. The db-safety lens names any such writer. `verifyLocks` pins the order and the mode from source, as for the other grains
   (PGlite cannot show a wait).
 - `setLocalTimeouts(tx, '60s')`, as the other grains.
 
