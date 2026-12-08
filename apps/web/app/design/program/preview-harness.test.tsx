@@ -1,13 +1,19 @@
 // @vitest-environment jsdom
-import { PROGRAM_REFUSAL } from '@mat-plan/shared';
+import { newId, PROGRAM_REFUSAL, ROW_REFUSAL } from '@mat-plan/shared';
 import {
   DAY_PLAN_FIXTURE_SOURCES,
   DAY_PLAN_FIXTURES,
+  fixtureIds,
   PROGRAM_LIST_FIXTURES,
   PROGRAM_VIEW_FIXTURES,
   todayStretchingFirst,
   WORKOUT_DRAFT_FIXTURES,
 } from '@mat-plan/shared/program/fixtures';
+import {
+  PENDING_DAY_PLAN_FIXTURE_SOURCES,
+  PENDING_DAY_PLAN_FIXTURES,
+  PENDING_PROGRAM_VIEW_FIXTURES,
+} from '@mat-plan/shared/program/fixtures/pending';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -91,6 +97,11 @@ function latest(of?: (typeof DAY_PARTS)[number]): Mounted & { actions: Record<st
   return { ...last, actions: last.props.actions as Record<string, Action> };
 }
 
+/** Each screen's fixtures, main and pending, as the registry lists them (chunk 0 PR 10, P71). */
+const VIEWS = { ...PROGRAM_VIEW_FIXTURES, ...PENDING_PROGRAM_VIEW_FIXTURES };
+const DAYS = { ...DAY_PLAN_FIXTURES, ...PENDING_DAY_PLAN_FIXTURES };
+const DAY_SOURCES = { ...DAY_PLAN_FIXTURE_SOURCES, ...PENDING_DAY_PLAN_FIXTURE_SOURCES };
+
 /** The data props each screen must be handed for a fixture, read from the contract's own lists. */
 function expectedData({ screen: name, fixture }: PreviewSelection): Record<string, unknown> {
   const of = <T,>(fixtures: Record<string, T>) => fixtures[fixture];
@@ -98,7 +109,7 @@ function expectedData({ screen: name, fixture }: PreviewSelection): Record<strin
     case 'programs-list':
       return { programs: of(PROGRAM_LIST_FIXTURES) };
     case 'program':
-      return { program: of(PROGRAM_VIEW_FIXTURES) };
+      return { program: of(VIEWS) };
     case 'workout-editor':
       return {
         draft: of(WORKOUT_DRAFT_FIXTURES),
@@ -111,7 +122,7 @@ function expectedData({ screen: name, fixture }: PreviewSelection): Record<strin
         ),
       };
     case 'day':
-      return { plan: of(DAY_PLAN_FIXTURES) };
+      return { plan: of(DAYS) };
   }
 }
 
@@ -223,7 +234,7 @@ describe('the preview harness', () => {
     ]);
   });
 
-  it.each(Object.keys(DAY_PLAN_FIXTURES))(
+  it.each(Object.keys(DAYS))(
     'day · %s: the three page-placed parts get the screen’s plan and actions, in the page’s order',
     (fixture) => {
       render(<PreviewHarness screen="day" fixture={fixture} failNext={false} />);
@@ -255,20 +266,20 @@ describe('the preview harness', () => {
     },
   );
 
-  it.each(Object.keys(DAY_PLAN_FIXTURES))(
+  it.each(Object.keys(DAYS))(
     'day · %s: every athlete’s switcher link is a state this route lists',
     (fixture) => {
       const current: PreviewSelection = { screen: 'day', fixture, failNext: false };
       render(<PreviewHarness {...current} />);
       const hrefFor = latest('athlete-switcher').props.hrefFor as (id: string) => string;
-      const plan = DAY_PLAN_FIXTURES[fixture as keyof typeof DAY_PLAN_FIXTURES];
+      const plan = DAYS[fixture as keyof typeof DAYS];
 
       for (const athlete of plan.athletes) {
         const href = hrefFor(athlete.profilePublicId);
         const selection = parsePreview(Object.fromEntries(new URL(href, 'http://x').searchParams));
         // An allowlisted state, or it would have parsed to the index.
         expect(selection?.screen).toBe('day');
-        const target = DAY_PLAN_FIXTURES[selection!.fixture as keyof typeof DAY_PLAN_FIXTURES];
+        const target = DAYS[selection!.fixture as keyof typeof DAYS];
         // That athlete's day when the fixtures hold one; otherwise the link stays where it is.
         if (target.profilePublicId !== athlete.profilePublicId) {
           expect(href).toBe(previewHref(current));
@@ -283,6 +294,51 @@ describe('the preview harness', () => {
       expect(hrefFor('not-an-athlete')).toBe(previewHref(current));
     },
   );
+
+  it('seeds a pending fixture’s fake from its source, and a main one’s from nothing (P71)', async () => {
+    // The day fake: an extra needs the seed's items, so it is added on a pending day only.
+    const addPushUps = async (fixture: string) => {
+      render(<PreviewHarness screen="day" fixture={fixture} failNext={false} />);
+      const plan = DAYS[fixture as keyof typeof DAYS];
+      const input = {
+        clientId: newId(),
+        profilePublicId: plan.profilePublicId,
+        day: plan.day,
+        itemPublicId: fixtureIds.item('pushups'),
+        sets: 3,
+        amount: 15,
+      };
+      const answer = await act(() => latest().actions.addExtra!(input));
+      cleanup();
+      return answer;
+    };
+    expect(await addPushUps('extras-after-remove')).toMatchObject({ ok: true });
+    expect(await addPushUps('today-two-programs')).toEqual({
+      ok: false,
+      reason: ROW_REFUSAL.not_found,
+    });
+
+    // The program fake: Change days decides from the athletes' facts, which a FAM-1 view has none of.
+    const changeDays = async (fixture: string) => {
+      render(<PreviewHarness screen="program" fixture={fixture} failNext={false} />);
+      const view = VIEWS[fixture as keyof typeof VIEWS];
+      const answer = await act(() =>
+        latest().actions.changeDays!({
+          clientId: newId(),
+          profilePublicId: view.athletes[0]!.profilePublicId,
+          programPublicId: view.programPublicId,
+          weekdays: [1, 3, 5],
+        }),
+      );
+      cleanup();
+      return answer;
+    };
+    expect(await changeDays('athlete-weekdays')).toMatchObject({ ok: true });
+    expect(await changeDays('family-program')).toEqual({
+      ok: false,
+      reason: PROGRAM_REFUSAL.not_found,
+    });
+  });
 
   it('heads an archived athlete’s day with their name, though the switcher’s list leaves them out', () => {
     // The page has the name from the profile. `plan.athletes` is the switcher's list, and an
@@ -302,8 +358,8 @@ describe('the preview harness', () => {
     // plan no `archived` field. The preview shows the same words from the fixture's world, so the
     // world's flag decides, whichever fixtures have one.
     const archived: string[] = [];
-    for (const fixture of Object.keys(DAY_PLAN_FIXTURES) as (keyof typeof DAY_PLAN_FIXTURES)[]) {
-      const { world, athlete: id } = DAY_PLAN_FIXTURE_SOURCES[fixture];
+    for (const fixture of Object.keys(DAYS) as (keyof typeof DAYS)[]) {
+      const { world, athlete: id } = DAY_SOURCES[fixture];
       const athlete = world.athletes.find((a) => a.id === id)!;
       render(<PreviewHarness screen="day" fixture={fixture} failNext={false} />);
       if (athlete.archived) {
@@ -316,12 +372,16 @@ describe('the preview harness', () => {
       }
       cleanup();
     }
-    expect(archived).toEqual(['archived-athlete-today', 'archived-athlete-nothing-logged']);
+    expect(archived).toEqual([
+      'archived-athlete-today',
+      'archived-athlete-nothing-logged',
+      'archived-athlete-occurrences',
+    ]);
   });
 
   it('🔴 passes the line the preview’s own link for a program’s name, as the page passes its own', async () => {
     const { programPreviewHref } = await import('./preview-registry');
-    for (const fixture of Object.keys(DAY_PLAN_FIXTURES)) {
+    for (const fixture of Object.keys(DAYS)) {
       render(<PreviewHarness screen="day" fixture={fixture} failNext={false} />);
       expect(latest('program-line').props.programHrefFor, fixture).toBe(programPreviewHref);
       cleanup();
@@ -338,8 +398,8 @@ describe('the preview harness', () => {
     });
     const linked: string[] = [];
     const unlinked: string[] = [];
-    for (const fixture of Object.keys(DAY_PLAN_FIXTURES) as (keyof typeof DAY_PLAN_FIXTURES)[]) {
-      const { world, athlete: id } = DAY_PLAN_FIXTURE_SOURCES[fixture];
+    for (const fixture of Object.keys(DAYS) as (keyof typeof DAYS)[]) {
+      const { world, athlete: id } = DAY_SOURCES[fixture];
       const athlete = world.athletes.find((a) => a.id === id)!;
       render(<PreviewHarness screen="day" fixture={fixture} failNext={false} />);
       const offered = offersProgramsLink({ archived: athlete.archived === true });

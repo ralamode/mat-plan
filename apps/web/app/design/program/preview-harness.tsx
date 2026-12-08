@@ -12,6 +12,13 @@ import {
   familyProgram,
   WORKOUT_DRAFT_FIXTURES,
 } from '@mat-plan/shared/program/fixtures';
+import {
+  PENDING_DAY_PLAN_FIXTURE_SOURCES,
+  PENDING_DAY_PLAN_FIXTURES,
+  PENDING_PROGRAM_VIEW_FIXTURES,
+  pendingDaySeed,
+  pendingProgramFacts,
+} from '@mat-plan/shared/program/fixtures/pending';
 import { useState, type ReactNode } from 'react';
 
 import { AthleteSwitcher } from '@/components/day/athlete-switcher';
@@ -77,10 +84,12 @@ function PreviewScreen({ screen, fixture, failNext }: PreviewSelection) {
         </ProgramsPreview>
       );
     case 'program': {
-      const program = named(PROGRAM_VIEW_FIXTURES, fixture);
+      const program = named(VIEWS, fixture);
+      // A pending view's fake decides from its athletes' facts (P59); a FAM-1 one has none.
+      const facts = isPendingView(fixture) ? pendingProgramFacts(fixture) : undefined;
       return (
         <ProgramsPreview
-          seed={{ ...BUILDER, programs: previewHouseholdOf(fixture, program), program }}
+          seed={{ ...BUILDER, programs: previewHouseholdOf(fixture, program), program, facts }}
           failNext={failNext}
         >
           {(state, actions) =>
@@ -124,6 +133,19 @@ function programOf(programs: ProgramList, programPublicId: string): ProgramList[
   if (!program) throw new Error(`program preview: no listed program ${programPublicId}`);
   return program;
 }
+
+/**
+ * Each screen's fixtures, main and pending (P71), as the registry lists them. A pending fixture's
+ * fake is seeded from its source (#918's P59): the program fake with its athletes' facts, the day
+ * fake with its world's today, facts, arrivals and picker items.
+ */
+const VIEWS = { ...PROGRAM_VIEW_FIXTURES, ...PENDING_PROGRAM_VIEW_FIXTURES };
+const DAYS = { ...DAY_PLAN_FIXTURES, ...PENDING_DAY_PLAN_FIXTURES };
+const DAY_SOURCES = { ...DAY_PLAN_FIXTURE_SOURCES, ...PENDING_DAY_PLAN_FIXTURE_SOURCES };
+const isPendingView = (name: string): name is keyof typeof PENDING_PROGRAM_VIEW_FIXTURES =>
+  Object.hasOwn(PENDING_PROGRAM_VIEW_FIXTURES, name);
+const isPendingDay = (name: string): name is keyof typeof PENDING_DAY_PLAN_FIXTURES =>
+  Object.hasOwn(PENDING_DAY_PLAN_FIXTURES, name);
 
 /** The fixture of that name. The route's parser has already checked the name is one of them. */
 function named<T>(fixtures: Record<string, T>, name: string): T {
@@ -185,16 +207,17 @@ function ProgramsPreview({
  */
 function DayPreview({ selection }: { selection: PreviewSelection }) {
   const { fixture, failNext } = selection;
-  const [plan, setPlan] = useState(() => named(DAY_PLAN_FIXTURES, fixture));
+  const [plan, setPlan] = useState(() => named(DAYS, fixture));
   const [fake] = useState(() => {
-    const made = createFakeDayActions(plan, setPlan);
+    const seed = isPendingDay(fixture) ? pendingDaySeed(fixture) : undefined;
+    const made = createFakeDayActions(plan, setPlan, seed);
     if (failNext) made.failNext();
     return made;
   });
   // The page's heading is the profile's name, which the page has from the profile and not from
   // the plan: `plan.athletes` is the switcher's list, and an archived athlete is not in it. So the
   // name comes from the world the fixture was built from.
-  const { world, athlete: athleteId } = named(DAY_PLAN_FIXTURE_SOURCES, fixture);
+  const { world, athlete: athleteId } = named(DAY_SOURCES, fixture);
   const athlete = world.athletes.find((a) => a.id === athleteId);
   if (!athlete) throw new Error(`program preview: ${fixture}'s world does not hold its athlete`);
   return (

@@ -4,6 +4,10 @@ import {
   PROGRAM_VIEW_FIXTURES,
   WORKOUT_DRAFT_FIXTURES,
 } from '@mat-plan/shared/program/fixtures';
+import {
+  PENDING_DAY_PLAN_FIXTURES,
+  PENDING_PROGRAM_VIEW_FIXTURES,
+} from '@mat-plan/shared/program/fixtures/pending';
 
 /**
  * What the program preview route can show: every screen, with every named fixture of the shape that
@@ -13,6 +17,10 @@ import {
  * exactly these, and `e2e/program-preview-a11y.spec.ts` scans each one. So a lane that adds a state
  * adds a fixture to the contract and edits nothing here, and a screen can never be on the route
  * without being in the scan.
+ *
+ * **Beta 1's pending fixtures are listed beside each main map** (chunk 0 PR 10, P71): a lane builds
+ * its screen against them here before the writer behind them exists. Their names are disjoint from
+ * the main maps' (`fixtures.test.ts` holds it), so one name picks one fixture.
  *
  * Data only, with relative and workspace imports only: the Playwright spec imports this module, and
  * it must not pull a component in with it.
@@ -34,7 +42,10 @@ export const PREVIEW_SCREENS = {
   program: {
     title: 'Program page',
     lane: 'B',
-    fixtures: Object.keys(PROGRAM_VIEW_FIXTURES),
+    fixtures: [
+      ...Object.keys(PROGRAM_VIEW_FIXTURES),
+      ...Object.keys(PENDING_PROGRAM_VIEW_FIXTURES),
+    ],
   },
   'workout-editor': {
     title: 'Workout editor',
@@ -44,7 +55,7 @@ export const PREVIEW_SCREENS = {
   day: {
     title: 'Day page',
     lane: 'C',
-    fixtures: Object.keys(DAY_PLAN_FIXTURES),
+    fixtures: [...Object.keys(DAY_PLAN_FIXTURES), ...Object.keys(PENDING_DAY_PLAN_FIXTURES)],
   },
 } as const satisfies Record<string, { title: string; lane: string; fixtures: readonly string[] }>;
 

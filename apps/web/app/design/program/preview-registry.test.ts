@@ -9,6 +9,10 @@ import {
   PROGRAM_VIEW_FIXTURES,
   WORKOUT_DRAFT_FIXTURES,
 } from '@mat-plan/shared/program/fixtures';
+import {
+  PENDING_DAY_PLAN_FIXTURES,
+  PENDING_PROGRAM_VIEW_FIXTURES,
+} from '@mat-plan/shared/program/fixtures/pending';
 import { describe, expect, it } from 'vitest';
 
 import { appSources, code, WEB_DIR } from '@/test/source-scan';
@@ -37,9 +41,16 @@ const paramsOf = (href: string) =>
 describe('the preview registry', () => {
   it('lists every named fixture of each screen’s shape, so a new fixture is on the route', () => {
     expect(PREVIEW_SCREENS['programs-list'].fixtures).toEqual(Object.keys(PROGRAM_LIST_FIXTURES));
-    expect(PREVIEW_SCREENS.program.fixtures).toEqual(Object.keys(PROGRAM_VIEW_FIXTURES));
+    // Each pending map's names beside its main map's (chunk 0 PR 10, P71).
+    expect(PREVIEW_SCREENS.program.fixtures).toEqual([
+      ...Object.keys(PROGRAM_VIEW_FIXTURES),
+      ...Object.keys(PENDING_PROGRAM_VIEW_FIXTURES),
+    ]);
     expect(PREVIEW_SCREENS['workout-editor'].fixtures).toEqual(Object.keys(WORKOUT_DRAFT_FIXTURES));
-    expect(PREVIEW_SCREENS.day.fixtures).toEqual(Object.keys(DAY_PLAN_FIXTURES));
+    expect(PREVIEW_SCREENS.day.fixtures).toEqual([
+      ...Object.keys(DAY_PLAN_FIXTURES),
+      ...Object.keys(PENDING_DAY_PLAN_FIXTURES),
+    ]);
   });
 
   it('has an entry per screen × fixture, plus the ✓ that fails', () => {
@@ -77,6 +88,12 @@ describe('the preview registry', () => {
     expect(parsePreview({ screen: 'day' })).toBeNull();
     expect(parsePreview({ screen: 'nope', fixture: 'today-two-programs' })).toBeNull();
     expect(parsePreview({ screen: 'day', fixture: 'family-program' })).toBeNull();
+    // A pending name parses on its own screen and on no other (P71).
+    expect(parsePreview({ screen: 'program', fixture: 'worst-case-program' })?.fixture).toBe(
+      'worst-case-program',
+    );
+    expect(parsePreview({ screen: 'day', fixture: 'worst-case-program' })).toBeNull();
+    expect(parsePreview({ screen: 'program', fixture: 'worst-case-day' })).toBeNull();
     expect(parsePreview({ screen: ['day', 'program'], fixture: 'today-two-programs' })).toBeNull();
     // `toString`, `constructor`: a name looked up on an object would find these.
     expect(parsePreview({ screen: 'toString', fixture: 'toString' })).toBeNull();
