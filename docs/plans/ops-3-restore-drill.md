@@ -68,7 +68,7 @@ rebuild from `db:migrate` and `db:seed`.
    3. **the extract holds exactly one `households` row**, and H is not a seed household
       (`seedTargetIssue`);
    4. **the ledger** (§4): every entry carries exactly one `target:` line, and every line that starts
-      `target` parses; on `--apply`, H's own `target:` line is found and is `reversing` (so a wrong or
+      `target` parses; in both modes, H's own `target:` line is found and is `reversing` (so a wrong or
       stale ledger file refuses); no other `target:` line names an id in the extract unless it is
       `reversed` (only H's own line may be `reversing`);
    5. **same schema**: source and target each match the checkout's migration journal;
@@ -254,7 +254,7 @@ lane (§ "The PRs", PR 2):
   only `reversed` entries and replays every other one, `reversing` included, with no presence test (a
   snapshot from before the erasure holds H too, so presence proves nothing). That fails closed: a
   restore whose read-back was never settled is deleted again, and can be restored again.
-- **On `--apply`, H's own target line must be present and `reversing`.** The deletion that removed H
+- **In both modes, H's own target line must be present and `reversing`.** The deletion that removed H
   wrote it, and retention keeps it while the held branch exists, so its absence means the wrong file.
 - **Any other target line naming an id in the extract refuses**, whatever its state, unless it is
   `reversed`, a reversal already committed and read back. **Only H's own line may be `reversing`**: a
@@ -348,9 +348,10 @@ flowchart LR
 7. **Clean up.** Erase the throwaway household again by the same procedure (the same account-block
    and total check first), this time with its step 6 as written, which deletes the second account: it
    has no live membership elsewhere. Check the real household again; only then delete **both held
-   branches** (the restore's source and the one the second erasure cut) and confirm each is gone; once
-   both are gone and 6 hours have passed since the second apply (the point-in-time window), delete the
-   ledger's drill entries and any ledger export; before `unset`,
+   branches** (the restore's source and the one the second erasure cut) and confirm each is gone;
+   delete the ledger export. The drill's ledger entries are **not** purged at the sitting: like every
+   entry they are kept 7 days and 6 hours after the second apply (§4), since a branch cut later from
+   a point before that apply could still hold the household. Before `unset`,
    `fc -l 1 | grep -c -- "$RESTORE_HOUSEHOLD_PUBLIC_ID"` prints 0; `unset` every variable including
    the claim's two; clear the scrollback; stop the timer.
 8. **Record it**: the Drill log row, in the record PR. A failed drill is recorded as `fail`.
@@ -405,7 +406,7 @@ PGlite, `db:verify`; one instance (the functions take a handle; two endpoints ar
    witness is unchanged; hidden rows keep `deleted_at`; microseconds survive; every graph sequence's
    `last_value` is unchanged; the extract run under a non-UTC session still carries `+00:00`.
 4. **Refusals**, each in a rolled-back transaction, in check order: H present (live, hidden); not one
-   `households` row; a seed id; ledger: H's line missing on apply, H `removed`, H already `reversed`, a
+   `households` row; a seed id; ledger: H's line missing (dry run and apply), H `removed`, H already `reversed`, a
    profile's line, a program's, a `pending` line, a non-canonical UUID, a malformed `target` line
    (`Target :`, a misspelled state), an entry with no `target:` line whose prose holds a valid UUID, an
    entry with two; H `reversing` and a profile's line also `reversing` (refused: only H's may be); a source label not on H's
@@ -609,3 +610,10 @@ findings from the fixes themselves, all accepted.
 | X14 | P0  | Accepting `reversing` on every matching line lets an unfinished athlete reversal through H's restore   | **accepted** | Only H's own line may be `reversing`; any other line refuses unless `reversed` (Acceptance 2.4, §4, tests) |
 | X15 | P1  | The drill's negative dry run can refuse on the missing `source:` line, never reaching the ledger state | **accepted** | `source:` added first; the refusal must be the ledger-state message (§6 step 3)                            |
 | X16 | P1  | Cleanup deletes the ledger while the second erasure's held branch survives                             | **accepted** | Both branches deleted, then the 6-hour window, then the drill entries (§6 step 7)                          |
+
+**Codex re-check 2** (`24c6d5a7`; `P0 0 · P1 2 · P2 0`): X13, X14, X16 closed; X15 partly.
+
+| #   | Sev | Critique (short)                                                                                           | Verdict      | Resolution                                                                                                  |
+| --- | --- | ---------------------------------------------------------------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------- |
+| X15 | P1  | Acceptance requires H's `reversing` line only on `--apply`, so the drill's negative dry run may not refuse | **accepted** | H's `reversing` line is required in both modes (Acceptance 2.4, §4, test plan 4)                            |
+| X17 | P1  | Purging the drill's ledger 6 hours after the second apply can outrun a later point-in-time branch          | **accepted** | The drill's entries keep the standard 7 days 6 hours; only the export is deleted at the sitting (§6 step 7) |
