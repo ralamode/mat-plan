@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index ec6dee5e..a5340c40 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1376,7 +1376,7 @@ const eraseAthleteEntry: Correction = {
+       async refusal(_txDb, _scope, { apply: applying }) {
+         const a = resolved();
+         return (
+-          requesterIssue(requester, a.kind) ??
++          requesterIssue(requester) ??
+           seedTargetIssue([a.publicId]) ??
+           (applying ? athleteTailIssue(process.env[EXPECT_ATHLETE_ID_TAIL], a.publicId) : null)
+         );

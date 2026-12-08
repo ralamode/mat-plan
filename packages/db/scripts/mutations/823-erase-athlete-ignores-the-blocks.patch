@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index ec6dee5e..7e08271c 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1383,7 +1383,7 @@ const eraseAthleteEntry: Correction = {
+       },
+       reportIssue: (report, { apply: applying }) =>
+         applying && report.grain === 'athlete'
+-          ? athleteBlocksIssue(process.env[EXPECT_ATHLETE_BLOCKS], report.blocks)
++          ? null
+           : null,
+       notFound: NOT_FOUND,
+       accounts: async (_txDb, _scope, report, at) =>

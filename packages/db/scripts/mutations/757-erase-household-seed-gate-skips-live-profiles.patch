@@ -1,13 +1,13 @@
 diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
-index 00699a2b..d3b605af 100644
+index ec6dee5e..d297c075 100644
 --- a/packages/db/scripts/corrections/registry.ts
 +++ b/packages/db/scripts/corrections/registry.ts
-@@ -1282,7 +1282,7 @@ async function storedIdsOf(db: Database, scope: HouseholdScope) {
+@@ -1305,7 +1305,7 @@ async function storedIdsOf(db: Database, scope: HouseholdScope): Promise<string[
      .select({ publicId: schema.profiles.publicId })
      .from(schema.profiles)
      .where(and(inHousehold(scope), isNull(schema.profiles.deletedAt)));
--  return { household: household?.publicId ?? '', liveProfiles: profiles.map((p) => p.publicId) };
-+  return { household: household?.publicId ?? '', liveProfiles: profiles.map(() => '') };
+-  return [household?.publicId ?? '', ...profiles.map((p) => p.publicId)];
++  return [household?.publicId ?? '', ...profiles.map(() => '')];
  }
  
- /** The account re-check's selector (`PRIV-3` 2b-ii, R2b-6). `db:verify` finds it by this. */
+ /** The standing athlete erasure's selector (`PRIV-3` 3-ii). `db:verify` finds it by this. */

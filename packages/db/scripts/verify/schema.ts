@@ -2274,18 +2274,6 @@ export async function tablesReachableFromProfiles(): Promise<string[]> {
   ).map((r) => r.t);
 }
 
-/** The runbook's "Erase one athlete": its step-4 table, and the labels of its step-3 count block. */
-function runbookEraseAthleteLists(): { order: string[]; counted: string[] } {
-  const file = readFileSync(new URL('../../../../docs/runbooks.md', import.meta.url), 'utf8');
-  const start = file.indexOf('## Erase one athlete');
-  assert.ok(start >= 0, 'FAM-1 5: the runbook has an "Erase one athlete" section');
-  const section = file.slice(start, file.indexOf('\n---', start));
-  const order = [...section.matchAll(/^\| \d+ +\| `([a-z_]+)` +\|/gm)].map((m) => m[1]);
-  const countBlock = section.slice(section.indexOf('```sql'), section.indexOf('-- PRE-FLIGHT'));
-  const counted = [...countBlock.matchAll(/SELECT '([a-z_]+)'/g)].map((m) => m[1]);
-  return { order, counted };
-}
-
 /**
  * Pre-flight for the optional "remove a program only P was on": another athlete's rows that point at
  * those blocks without an assignment (A2 §7: doing someone else's workout creates none). The block's
@@ -2354,7 +2342,7 @@ export async function mkAssignment(
 }
 
 async function verifyStep5({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
-  // ── (a) shapes, the weekday CHECK pinned to WEEKDAYS, the catalog and the runbook ─────────────────
+  // ── (a) shapes, the weekday CHECK pinned to WEEKDAYS, and the catalog ─────────────────────────────
   assert.deepEqual(
     await columnCatalogShape('program_assignments', 'active_from'),
     { data_type: 'date', is_nullable: 'NO', column_default: null },
@@ -2390,20 +2378,8 @@ async function verifyStep5({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
     [...ATHLETE_GRAPH_TABLES].sort(),
     'FAM-1 5: every table reachable from profiles is in the per-athlete erasure, and nothing else is',
   );
-  // The runbook IS the code: its step-4 order and its step-3 count block are exactly this list.
-  const runbook = runbookEraseAthleteLists();
-  assert.deepEqual(
-    runbook.order,
-    ATHLETE_GRAPH_TABLES,
-    "FAM-1 5: the runbook's erasure order is eraseAthlete's, table for table",
-  );
-  assert.deepEqual(
-    runbook.counted,
-    ATHLETE_GRAPH_TABLES,
-    "FAM-1 5: the runbook's step-3 counts cover eraseAthlete's tables, in its order",
-  );
   console.log(
-    "✓ FAM-1 5: shapes; the weekday CHECK is WEEKDAYS; Postgres's weekday is localWeekday's; every table reachable from profiles is in the erasure, and the runbook's order and counts are the code's",
+    "✓ FAM-1 5: shapes; the weekday CHECK is WEEKDAYS; Postgres's weekday is localWeekday's; every table reachable from profiles is in the erasure",
   );
 
   // ── (b) the keys, one column at a time; take off, back on, and the order ───────────────────────────

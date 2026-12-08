@@ -1,10 +1,10 @@
 diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
-index 32459a28..8619d9c1 100644
+index ec6dee5e..5b9e6efe 100644
 --- a/packages/db/scripts/corrections/registry.ts
 +++ b/packages/db/scripts/corrections/registry.ts
-@@ -1521,7 +1521,7 @@ async function runHouseholdErasure(
-         grain: HOUSEHOLD_GRAIN,
-       });
+@@ -1664,7 +1664,7 @@ async function runHouseholdErasure(
+       const reportRefused = entry.reportIssue?.(report, { apply: true });
+       if (reportRefused) throw new CorrectionRefusal(reportRefused);
        const lost = catalogLossIssue(catalogBefore, await globalCatalogIds(txDb));
 -      if (lost) throw new CorrectionRefusal(lost);
 +      if (lost && false) throw new CorrectionRefusal(lost);

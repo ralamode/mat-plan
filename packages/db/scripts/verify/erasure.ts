@@ -11,6 +11,7 @@ import {
   MUSCLE_ROLE,
   MUSCLES,
   newId,
+  PROFILE_KIND,
   QUANTITY_SLOT,
   SEED_HOUSEHOLD_PUBLIC_ID,
   SEED_PROFILE_2_PUBLIC_ID,
@@ -28,6 +29,7 @@ import {
   CORRECTIONS,
   CREATE_HOUSEHOLD_NAME,
   DELETE_LEGACY_MOVEMENTS_NAME,
+  ERASE_ATHLETE_NAME,
   ERASE_HOUSEHOLD_NAME,
   ERASE_SEEDED_HOUSEHOLD_NAME,
   ERASURE_ACCOUNT_RECHECK_NAME,
@@ -35,13 +37,26 @@ import {
 } from '../corrections/registry';
 import { CREATE_HOUSEHOLD_ACCOUNTS_ENV } from '../corrections/accounts';
 import {
+  ATHLETE_ID_TAIL_LENGTH,
+  ATHLETE_RUNBOOK_AFTER,
+  ATHLETE_RUNBOOK_BEFORE,
+  athleteApplyHint,
+  BLOCKS_HEADING,
+  blocksDigest,
+  COMPARE_HEADING,
+  elsewhereLine,
   ERASE_RECHECK_ACCOUNTS_ENV,
+  ERASE_REQUESTER_ENV,
   ERASURE_TARGET_ENV,
+  EXPECT_ATHLETE_BLOCKS,
+  EXPECT_ATHLETE_ID_TAIL,
   EXPECT_ERASED_ROWS,
+  NOT_FOUND,
   PERSONAL_HEADING,
   PINNED_ENV_FALLBACKS,
   PRODUCTION_PIN_PREFIX,
   REHEARSAL_DB_HOST,
+  REQUESTER_PREFIX,
 } from '../corrections/erasure-gates';
 import { LEGACY_COUNT_ENV } from '../corrections/movement-gates';
 import {
@@ -146,6 +161,7 @@ export async function verifyErasure(ctx: VerifyContext): Promise<void> {
   await verifyTimeoutsHold();
   await verifyOneShotErasure();
   await verifyHouseholdErasure();
+  await verifyAthleteEntry(ctx);
   await verifyAccountRecheck();
   await verifyLegacyMovementDeletion();
   await verifyFreshStartCounts();
@@ -2626,7 +2642,7 @@ async function verifyHouseholdErasure(): Promise<void> {
     // LIVE seed profile, refuse; once that profile is hidden, the dry run runs.
     await assert.rejects(
       run({ [ERASURE_TARGET_ENV.household]: SEED_HOUSEHOLD_PUBLIC_ID }, false),
-      /seed household or a live seed profile/,
+      /a seed household or seed profile is not erased here/,
       'PRIV-3 2b: erase-household refuses the seeded household',
     );
     await rolledBack(async (inner) => {
@@ -2637,13 +2653,13 @@ async function verifyHouseholdErasure(): Promise<void> {
       const innerDb = inner as unknown as Database;
       await assert.rejects(
         run(target, false, undefined, innerDb),
-        /seed household or a live seed profile/,
+        /a seed household or seed profile is not erased here/,
         'PRIV-3 2b: a household holding a live seed profile refuses',
       );
       const kept = await graphCounts(inner);
       await assert.rejects(
         run({ ...target, [EXPECT_ERASED_ROWS]: '1' }, true, undefined, innerDb),
-        /seed household or a live seed profile/,
+        /a seed household or seed profile is not erased here/,
         'PRIV-3 2b: --apply refuses a household holding a live seed profile',
       );
       assert.deepEqual(await graphCounts(inner), kept, 'PRIV-3 2b: …and erases nothing');
@@ -2930,6 +2946,572 @@ async function verifyHouseholdErasure(): Promise<void> {
   });
   console.log(
     '✓ PRIV-3 2b-i: erase-household refuses what it cannot recognise, reads the preview only to count, and prints accounts under PERSONAL only',
+  );
+}
+
+// ── PRIV-3 3-ii: the standing athlete erasure, `erase-athlete` ───────────────────────────────────
+//
+// Inside `rolledBack`, so nothing here persists. The skeleton's own proofs are R0's and 2b's above;
+// these hold what `erase-athlete` adds (plan → "Refresh · PR 3", R3-3 to R3-8): two ids, the
+// requester and seed gates, two NOT FOUND texts, the restated id tail and programs digest, and what it
+// prints. Its household is A, the seed household: the athlete is app-added, so the seed gate over the
+// target profile's id passes it (R3-6), and P6's fixture (`athleteFamily`) gives known rows.
+
+/** Both restatements present, so an --apply reaches the check a case is about (correctness 2). */
+const PRESENT_RESTATEMENTS = {
+  [EXPECT_ATHLETE_ID_TAIL]: 'abcd1234',
+  [EXPECT_ATHLETE_BLOCKS]: 'none',
+} as const;
+
+const NO_3II_ENV = {
+  ...NO_2B_ENV,
+  [ERASE_REQUESTER_ENV]: undefined,
+  [EXPECT_ATHLETE_ID_TAIL]: undefined,
+  [EXPECT_ATHLETE_BLOCKS]: undefined,
+} as const;
+
+/** The athletes' names here: each must print under `COMPARE_HEADING` on a production dry run only. */
+const ENTRY_NAMES = { p: 'Erase3iiProbe', s: 'Erase3iiSibling', k: 'Erase3iiOther' } as const;
+
+/**
+ * An entry's output in its three parts (PV1, PV2): the two lines under `COMPARE_HEADING`, the lines
+ * under `BLOCKS_HEADING` up to the digest, and everything else.
+ */
+function athleteOutputParts(lines: readonly string[]) {
+  const c = lines.indexOf(COMPARE_HEADING);
+  const b = lines.indexOf(BLOCKS_HEADING);
+  const d = lines.findIndex((l) => l.startsWith('programs digest: '));
+  const inCompare = (i: number) => c >= 0 && i > c && i <= c + 2;
+  const inBlocks = (i: number) => b >= 0 && i > b && i < d;
+  return {
+    compare: c < 0 ? null : lines.slice(c + 1, c + 3),
+    blocks: b < 0 ? null : lines.slice(b + 1, d),
+    rest: lines.filter((_, i) => !inCompare(i) && !inBlocks(i)),
+  };
+}
+
+async function profilePublicIdOf(tx: VerifyTx, profileId: number): Promise<string> {
+  return (await grainOf(tx, profileId)).profilePublicId;
+}
+
+async function verifyAthleteEntry({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
+  const erase = correctionNamed(ERASE_ATHLETE_NAME);
+  /** Every output and refusal text below, with whether a compare block may print in it (PV1, PV2). */
+  const seen: { what: string; lines: string[]; compare: boolean }[] = [];
+  /** Every fixture athlete's id tail: its VALUE must not print outside a compare block (Codex 4). */
+  const tails = new Set<string>();
+  const tailOf = (publicId: string) => {
+    const tail = publicId.slice(-ATHLETE_ID_TAIL_LENGTH);
+    tails.add(tail);
+    return tail;
+  };
+  const settle = (p: Promise<string[]>) =>
+    p.then(
+      (lines) => ({ lines, error: undefined as unknown }),
+      (error: unknown) => ({ lines: [] as string[], error }),
+    );
+
+  /** One family per case: P on the shared program and one only P is on; S on the shared one. */
+  const family = async (tx: VerifyTx) => {
+    const f = await athleteFamily(tx, A_SCOPE);
+    const P = await f.athlete(ENTRY_NAMES.p, [f.sharedBlock, f.onlyP]);
+    const S = await f.athlete(ENTRY_NAMES.s, [f.sharedBlock]);
+    const [{ publicId: aPublicId }] = await tx
+      .select({ publicId: schema.households.publicId })
+      .from(schema.households)
+      .where(householdRowIs(A_SCOPE));
+    const pPublicId = await profilePublicIdOf(tx, P.id);
+    tailOf(pPublicId);
+    tailOf(await profilePublicIdOf(tx, S.id));
+    const asDb = tx as unknown as Database;
+    /** The entry, as the runbook runs it: production's host, the two ids, `owner`. */
+    const run = async (
+      env: Record<string, string | undefined>,
+      apply: boolean,
+      on: Database = asDb,
+    ): Promise<string[]> => {
+      const sink: string[] = [];
+      const vars = {
+        ...NO_3II_ENV,
+        DATABASE_URL_UNPOOLED: REMOTE,
+        [ERASURE_TARGET_ENV.household]: aPublicId,
+        [ERASURE_TARGET_ENV.athlete]: pPublicId,
+        [ERASE_REQUESTER_ENV]: HOUSEHOLD_ROLE.owner,
+        ...env,
+      };
+      const what = `${apply ? '--apply' : 'dry run'} ${JSON.stringify(Object.keys(env))}`;
+      const out = await settle(
+        withEnv(vars, async () => (await erase.run(on, apply)).map(lineText), sink),
+      );
+      // A dry run against production's host, once found, is the one place a compare block may print.
+      const found = !out.lines.some((l) => l.startsWith('NOT FOUND: '));
+      const production = vars.DATABASE_URL_UNPOOLED === REMOTE;
+      seen.push({ what, lines: out.lines, compare: !apply && production && found });
+      seen.push({ what: `${what} console`, lines: sink, compare: false });
+      if (out.error !== undefined) {
+        const e = out.error as Error;
+        seen.push({
+          what: `${what} refusal`,
+          lines: [String(e.message), String(e.cause ?? '')],
+          compare: false,
+        });
+        throw out.error;
+      }
+      return out.lines;
+    };
+    /** The operator's two steps (R3-10): a dry run, then --apply restating what it printed. */
+    const twoSteps = async (env: Record<string, string | undefined> = {}, on: Database = asDb) => {
+      const dry = await settle(run(env, false, on));
+      const value = (prefix: string) =>
+        dry.lines.find((l) => l.startsWith(prefix))?.slice(prefix.length) ?? '';
+      const restated = {
+        [EXPECT_ERASED_ROWS]: value('total: ').replace(/ row\(s\)$/, ''),
+        [EXPECT_ATHLETE_ID_TAIL]: value('  id ends: '),
+        [EXPECT_ATHLETE_BLOCKS]: value('programs digest: '),
+      };
+      const applied = await settle(run({ ...env, ...restated }, true, on));
+      const threw = `dry run: ${messageOf(dry.error)}; --apply: ${messageOf(applied.error)}`;
+      return { dry: dry.lines, applied, restated, threw };
+    };
+    return { f, P, S, aPublicId, pPublicId, run, twoSteps, asDb };
+  };
+  const refuses = async (p: Promise<unknown>, re: RegExp, what: string) => {
+    const err = await thrownBy(() => p);
+    assert.ok(
+      err instanceof Error && re.test(err.message),
+      `PRIV-3 3-ii: ${what} (got: ${err === undefined ? 'no refusal' : messageOf(err)})`,
+    );
+  };
+
+  // ── 1 · Through --apply: P erased; the sibling, A's programs, A and B as they were (D1) ─────────
+  // First (DS3): mutation 819 passes the household grain, which no grain refusal can catch.
+  await rolledBack(async (tx) => {
+    const { f, P, S, pPublicId, twoSteps, run } = await family(tx);
+    const pIds = await athleteIds(tx, P.id);
+    const siblingBefore = await athleteRowTexts(tx, S.id);
+    const aBefore = await idsByTable(tx, A_SCOPE);
+    const bBefore = await idsByTable(tx, B_SCOPE);
+    const onlyP = await f.publicIdOf(f.onlyP);
+    const steps = await twoSteps();
+    assert.equal(
+      steps.applied.error,
+      undefined,
+      `PRIV-3 3-ii: erase-athlete erases athlete P through a dry run and --apply (${steps.threw})`,
+    );
+    assert.deepEqual(
+      await athleteRowTexts(tx, S.id),
+      siblingBefore,
+      "PRIV-3 3-ii: erase-athlete leaves the sibling's rows exactly as they were",
+    );
+    assert.deepEqual(
+      countsOf(await athleteIds(tx, P.id)),
+      Object.fromEntries(ATHLETE_GRAPH_TABLES.map((t) => [t, 0])),
+      'PRIV-3 3-ii: after erase-athlete P has no row in any athlete-grain table',
+    );
+    const aAfter = await idsByTable(tx, A_SCOPE);
+    for (const t of GRAPH_NAMES) {
+      const gone = new Set(pIds[t] ?? []);
+      assert.deepEqual(
+        aAfter[t],
+        aBefore[t].filter((id) => !gone.has(id)),
+        `PRIV-3 3-ii: erase-athlete takes exactly P's rows from household A's ${t} (its programs and the household stay)`,
+      );
+    }
+    assert.deepEqual(
+      await idsByTable(tx, B_SCOPE),
+      bBefore,
+      "PRIV-3 3-ii: erase-athlete leaves household B's rows unchanged",
+    );
+
+    // What it printed. The dry run: the kind, the compare block, the programs block and digest.
+    const known = f.known(2);
+    const total = Object.values(known).reduce((a, n) => a + n, 0);
+    const digest = blocksDigest([onlyP]);
+    const tail = pPublicId.slice(-ATHLETE_ID_TAIL_LENGTH);
+    assert.deepEqual(
+      steps.restated,
+      {
+        [EXPECT_ERASED_ROWS]: String(total),
+        [EXPECT_ATHLETE_ID_TAIL]: tail,
+        [EXPECT_ATHLETE_BLOCKS]: digest,
+      },
+      "PRIV-3 3-ii: the dry run prints P's known total, P's id tail and the digest of the program only P was on",
+    );
+    const dry = athleteOutputParts(steps.dry);
+    assert.ok(
+      steps.dry.includes(`kind: ${PROFILE_KIND.kid}`),
+      "PRIV-3 3-ii: the dry run prints the athlete's kind (V4)",
+    );
+    assert.deepEqual(
+      dry.compare,
+      [`  name: ${ENTRY_NAMES.p}`, `  id ends: ${tail}`],
+      'PRIV-3 3-ii: the dry run prints the name and the id tail under COMPARE_HEADING (D6, PV1)',
+    );
+    assert.deepEqual(
+      dry.blocks,
+      [`  ${onlyP}`],
+      'PRIV-3 3-ii: under BLOCKS_HEADING, the public_id of the program only P was on and nothing else: no name, no internal id (PV2)',
+    );
+    assert.ok(
+      steps.dry.includes(ATHLETE_RUNBOOK_BEFORE) && !steps.dry.includes(PERSONAL_HEADING),
+      "PRIV-3 3-ii: the dry run points at the runbook's before-apply steps and prints no PERSONAL block",
+    );
+    const owner = `${REQUESTER_PREFIX}${HOUSEHOLD_ROLE.owner}`;
+    assert.ok(
+      steps.dry.includes(owner) && steps.applied.lines.includes(owner),
+      'PRIV-3 3-ii: the dry run and --apply each print who asked (security 4)',
+    );
+    assert.ok(
+      steps.dry.some((l) => l.endsWith(`re-run with ${athleteApplyHint(total, [onlyP])}.`)),
+      "PRIV-3 3-ii: the dry run's summary names the total, the digest and the id tail --apply restates (correctness 4)",
+    );
+    // --apply: the kind and the digest; no name, no tail, no programs block.
+    const applied = steps.applied.lines;
+    const applyParts = athleteOutputParts(applied);
+    assert.ok(
+      applied.includes(`kind: ${PROFILE_KIND.kid}`) &&
+        applied.includes(`programs digest: ${digest}`) &&
+        applyParts.compare === null &&
+        applyParts.blocks === null,
+      'PRIV-3 3-ii: --apply prints the kind and the digest, and no compare or programs block',
+    );
+    assert.ok(
+      applied.includes(`✓ erased ${ATHLETE_GRAPH_TABLES.length} table(s), ${total} row(s).`) &&
+        applied.some((l) => /^restore point: .+ LSN [0-9A-F]+\/[0-9A-F]+$/.test(l)) &&
+        applied.includes(`${PRODUCTION_PIN_PREFIX}yes`) &&
+        applied.includes(ATHLETE_RUNBOOK_AFTER),
+      "PRIV-3 3-ii: --apply erases the dry run's total and prints the restore point, the pin and the after-apply pointer",
+    );
+    // The reconciliation the runbook's 4b and step 5 read (Codex 3): NOT FOUND, and in no household.
+    const after = await run({}, false);
+    assert.ok(
+      after.includes(NOT_FOUND.athlete) && after.includes(lineText(elsewhereLine(false))),
+      'PRIV-3 3-ii: a dry run after the commit says NOT FOUND for the athlete, and elsewhere: no',
+    );
+  });
+
+  // ── 2 · A hidden, non-seed athlete is erased (CX7) ───────────────────────────────────────────────
+  await rolledBack(async (tx) => {
+    const { P, twoSteps } = await family(tx);
+    await tx
+      .update(schema.profiles)
+      .set({ deletedAt: new Date() })
+      .where(eq(schema.profiles.id, P.id));
+    const planted = await athleteIds(tx, P.id);
+    const steps = await twoSteps();
+    assert.equal(
+      steps.applied.error,
+      undefined,
+      `PRIV-3 3-ii: erase-athlete erases a hidden, non-seed athlete (CX7) (${steps.threw})`,
+    );
+    assert.equal(
+      await stillThere(tx, new Map(Object.entries(planted))),
+      0,
+      'PRIV-3 3-ii: every row of the hidden athlete is gone, by raw id (CX7)',
+    );
+  });
+
+  // ── 3 · Two NOT FOUND texts, no id: the dry run notes which missed and exits; --apply refuses ────
+  await rolledBack(async (tx) => {
+    const { f, run, aPublicId } = await family(tx);
+    const kBlock = await mkTemplateBlock(f.exec, B_SCOPE, 'priv-3-3ii-not-found-k');
+    const kHousehold = await householdOf(tx, kBlock);
+    const kAthlete = await profilePublicIdOf(tx, await mkKid(tx, kHousehold, ENTRY_NAMES.k));
+    tailOf(kAthlete);
+    const [{ publicId: kPublicId }] = await tx
+      .select({ publicId: schema.households.publicId })
+      .from(schema.households)
+      .where(eq(schema.households.id, kHousehold));
+    const before = await graphCounts(tx);
+    // `elsewhere`: whether the athlete id is in any household (Codex 3); `null`, no such line.
+    for (const [what, env, missing, elsewhere] of [
+      [
+        "another household's athlete under H's id",
+        { [ERASURE_TARGET_ENV.athlete]: kAthlete },
+        'athlete',
+        true,
+      ],
+      [
+        "H's athlete under another household's id",
+        { [ERASURE_TARGET_ENV.household]: kPublicId },
+        'athlete',
+        true,
+      ],
+      ['an unknown athlete id', { [ERASURE_TARGET_ENV.athlete]: newId() }, 'athlete', false],
+      ['an unknown household id', { [ERASURE_TARGET_ENV.household]: newId() }, 'household', null],
+    ] as const) {
+      const dry = await settle(run(env, false));
+      assert.ok(
+        dry.lines.includes(NOT_FOUND[missing]) &&
+          !dry.lines.includes(NOT_FOUND[missing === 'athlete' ? 'household' : 'athlete']) &&
+          dry.lines.includes(`${PRODUCTION_PIN_PREFIX}yes`),
+        `PRIV-3 3-ii: a dry run with ${what} says NOT FOUND for the ${missing}, the other text never (got: ${dry.error === undefined ? 'no NOT FOUND line' : messageOf(dry.error)})`,
+      );
+      const elsewhereLines = dry.lines.filter((l) =>
+        [true, false].some((e) => l === lineText(elsewhereLine(e))),
+      );
+      assert.deepEqual(
+        elsewhereLines,
+        elsewhere === null ? [] : [lineText(elsewhereLine(elsewhere))],
+        `PRIV-3 3-ii: a dry run with ${what} says elsewhere: ${elsewhere === null ? '(no line)' : elsewhere ? 'yes' : 'no'} (Codex 3)`,
+      );
+      await refuses(
+        run(
+          {
+            ...env,
+            [EXPECT_ERASED_ROWS]: '1',
+            [EXPECT_ATHLETE_ID_TAIL]: kAthlete.slice(-ATHLETE_ID_TAIL_LENGTH),
+            [EXPECT_ATHLETE_BLOCKS]: 'none',
+          },
+          true,
+        ),
+        missing === 'athlete'
+          ? /^athlete not in this household: already erased, moved, or never here; nothing erased$/
+          : /^the household is not here: already erased, or never here; nothing erased$/,
+        `--apply with ${what} refuses as not found`,
+      );
+    }
+    assert.deepEqual(await graphCounts(tx), before, 'PRIV-3 3-ii: NOT FOUND erases nothing');
+    assert.notEqual(kPublicId, aPublicId, 'PRIV-3 3-ii: the NOT FOUND cases use two households');
+    assert.ok(
+      tails.has(kAthlete.slice(-ATHLETE_ID_TAIL_LENGTH)),
+      "PRIV-3 3-ii: the privacy check knows K's tail, the athlete these runs are given",
+    );
+  });
+
+  // ── 4 · Each variable missing or malformed refuses, naming the variable, never the value ────────
+  await rolledBack(async (tx) => {
+    const { pPublicId, run } = await family(tx);
+    for (const [variable, why] of [
+      [ERASURE_TARGET_ENV.household, /is not a household id/],
+      [ERASURE_TARGET_ENV.athlete, /is not a profile id/],
+    ] as const) {
+      for (const apply of [false, true]) {
+        await refuses(
+          run({ [variable]: undefined }, apply),
+          new RegExp(`^${variable} is not set: read it with read -rs`),
+          `erase-athlete refuses ${variable} unset (${apply ? '--apply' : 'dry run'})`,
+        );
+        await refuses(
+          run({ [variable]: `{${pPublicId}}` }, apply),
+          new RegExp(`^${variable} ${why.source}`),
+          `erase-athlete refuses ${variable} malformed (${apply ? '--apply' : 'dry run'})`,
+        );
+      }
+    }
+    for (const value of [undefined, HOUSEHOLD_ROLE.member, PROFILE_KIND.kid]) {
+      await refuses(
+        run({ [ERASE_REQUESTER_ENV]: value }, false),
+        new RegExp(`^${ERASE_REQUESTER_ENV} must be owner or adult`),
+        `erase-athlete refuses ${ERASE_REQUESTER_ENV}=${value ?? '(unset)'}`,
+      );
+    }
+    // Correctness 2: a missing tail or digest refuses before the entry touches the database.
+    const untouched = new Proxy(
+      {},
+      {
+        get() {
+          throw new Error('PRIV-3 3-ii: the entry reached the database');
+        },
+      },
+    ) as unknown as Database;
+    const restated = PRESENT_RESTATEMENTS;
+    for (const variable of [EXPECT_ATHLETE_ID_TAIL, EXPECT_ATHLETE_BLOCKS]) {
+      await refuses(
+        run({ ...restated, [EXPECT_ERASED_ROWS]: '1', [variable]: undefined }, true, untouched),
+        new RegExp(`^--apply needs ${variable}, .*; nothing erased$`),
+        `erase-athlete --apply refuses without ${variable}, before it connects`,
+      );
+    }
+    await refuses(
+      run(restated, true),
+      new RegExp(`needs ${EXPECT_ERASED_ROWS}`),
+      `erase-athlete --apply refuses without ${EXPECT_ERASED_ROWS}`,
+    );
+  });
+
+  // ── 5 · The requester: `adult` refuses on a child profile, in both modes (R3-5, V4) ────────────
+  await rolledBack(async (tx) => {
+    const { P, twoSteps, run } = await family(tx);
+    const before = await graphCounts(tx);
+    const adult = { [ERASE_REQUESTER_ENV]: PROFILE_KIND.adult };
+    for (const apply of [false, true]) {
+      await refuses(
+        run({ ...adult, ...PRESENT_RESTATEMENTS, [EXPECT_ERASED_ROWS]: '1' }, apply),
+        /^ERASE_REQUESTER is adult but this profile is not an adult's: stop and take it to the maintainer; never re-run it as owner; nothing erased$/,
+        `erase-athlete refuses ${ERASE_REQUESTER_ENV}=adult on a child profile (${apply ? '--apply' : 'dry run'})`,
+      );
+    }
+    assert.deepEqual(
+      await graphCounts(tx),
+      before,
+      'PRIV-3 3-ii: a requester refusal erases nothing',
+    );
+    // The control: the same athlete, now an adult, is erased on its own request.
+    await tx
+      .update(schema.profiles)
+      .set({ kind: PROFILE_KIND.adult })
+      .where(eq(schema.profiles.id, P.id));
+    const steps = await twoSteps(adult);
+    assert.ok(
+      steps.applied.error === undefined && steps.dry.includes(`kind: ${PROFILE_KIND.adult}`),
+      `PRIV-3 3-ii: ${ERASE_REQUESTER_ENV}=adult on an adult profile erases it (${steps.threw})`,
+    );
+    const asked = `${REQUESTER_PREFIX}${PROFILE_KIND.adult}`;
+    assert.ok(
+      steps.dry.includes(asked) && steps.applied.lines.includes(asked),
+      `PRIV-3 3-ii: the dry run and --apply print ${asked} (security 4)`,
+    );
+  });
+
+  // ── 6 · A seed profile refuses at athlete grain, hidden or live (R3-6) ──────────────────────────
+  await rolledBack(async (tx) => {
+    const { run } = await family(tx);
+    const seed = { [ERASURE_TARGET_ENV.athlete]: SEED_PROFILE_2_PUBLIC_ID };
+    const before = await graphCounts(tx);
+    for (const hidden of [false, true]) {
+      if (hidden) {
+        await tx
+          .update(schema.profiles)
+          .set({ deletedAt: new Date() })
+          .where(eq(schema.profiles.publicId, SEED_PROFILE_2_PUBLIC_ID));
+      }
+      for (const apply of [false, true]) {
+        await refuses(
+          run({ ...seed, ...PRESENT_RESTATEMENTS, [EXPECT_ERASED_ROWS]: '1' }, apply),
+          /^a seed household or seed profile is not erased here/,
+          `erase-athlete refuses a ${hidden ? 'hidden' : 'live'} seed profile (${apply ? '--apply' : 'dry run'})`,
+        );
+      }
+    }
+    assert.deepEqual(await graphCounts(tx), before, 'PRIV-3 3-ii: a seed refusal erases nothing');
+  });
+
+  // ── 7 · The preview and a copy: the dry run prints counts only; --apply refuses the preview ─────
+  await rolledBack(async (tx) => {
+    const { run } = await family(tx);
+    // Codex 1: a copy of production on another host is not production: the pin decides, not the name.
+    const copy = await run({ DATABASE_URL_UNPOOLED: COPY_URL }, false);
+    assert.ok(
+      copy.includes(
+        'programs only this athlete was on: 1; ids are printed against production only',
+      ) &&
+        copy.some((l) => l.startsWith(`${PRODUCTION_PIN_PREFIX}no, `)) &&
+        athleteOutputParts(copy).compare === null &&
+        athleteOutputParts(copy).blocks === null,
+      'PRIV-3 3-ii: a dry run against a copy of production prints counts only, beside production pin: no',
+    );
+    const preview = await run({ DATABASE_URL_UNPOOLED: PREVIEW_URL }, false);
+    assert.ok(
+      preview.includes(
+        'programs only this athlete was on: 1; ids are printed against production only',
+      ) &&
+        preview.some((l) => /^total: \d+ row\(s\)$/.test(l)) &&
+        athleteOutputParts(preview).compare === null &&
+        athleteOutputParts(preview).blocks === null,
+      'PRIV-3 3-ii: a dry run against the preview prints counts only: no compare block, no programs ids',
+    );
+    await refuses(
+      run({ DATABASE_URL_UNPOOLED: PREVIEW_URL, [EXPECT_ERASED_ROWS]: '1' }, true),
+      /preview database: --apply does not run against the preview/,
+      'erase-athlete --apply refuses the preview',
+    );
+  });
+
+  // ── 8 · --apply restates the dry run: a sibling's tail (CX1) and a stale digest (CX3) refuse ────
+  // Each mismatch before its own missing case, so 822 and 823 redden on the mismatch.
+  await rolledBack(async (tx) => {
+    const { f, P, S, run } = await family(tx);
+    const sTail = (await profilePublicIdOf(tx, S.id)).slice(-ATHLETE_ID_TAIL_LENGTH);
+    const dry = await run({}, false);
+    const value = (prefix: string) =>
+      dry.find((l) => l.startsWith(prefix))?.slice(prefix.length) ?? '';
+    const good = {
+      [EXPECT_ERASED_ROWS]: value('total: ').replace(/ row\(s\)$/, ''),
+      [EXPECT_ATHLETE_ID_TAIL]: value('  id ends: '),
+      [EXPECT_ATHLETE_BLOCKS]: value('programs digest: '),
+    };
+    const pRows = await athleteRowTexts(tx, P.id);
+    await refuses(
+      run({ ...good, [EXPECT_ATHLETE_ID_TAIL]: sTail }, true),
+      /^EXPECT_ATHLETE_ID_TAIL does not match this athlete: stop and compare with the request; nothing erased$/,
+      "erase-athlete --apply refuses a sibling's id tail (CX1)",
+    );
+    await refuses(
+      run({ ...good, [EXPECT_ATHLETE_ID_TAIL]: undefined }, true),
+      /^--apply needs EXPECT_ATHLETE_ID_TAIL/,
+      'erase-athlete --apply refuses without EXPECT_ATHLETE_ID_TAIL',
+    );
+    assert.deepEqual(
+      await athleteRowTexts(tx, P.id),
+      pRows,
+      "PRIV-3 3-ii: a refused id tail leaves P's rows as they were",
+    );
+    // A program only P is on, put on after the dry run: the old digest is stale, the total current.
+    const late = await mkTemplateBlock(f.exec, A_SCOPE, 'priv-3-3ii-late');
+    await mkAssignment(tx, { blockId: late, profileId: P.id, idx: 9 });
+    const current = await run({}, false);
+    const currentTotal = /^total: (\d+) row\(s\)$/.exec(
+      current.find((l) => l.startsWith('total: ')) ?? '',
+    )?.[1];
+    const latePRows = await athleteRowTexts(tx, P.id);
+    await refuses(
+      run({ ...good, [EXPECT_ERASED_ROWS]: currentTotal }, true),
+      /^EXPECT_ATHLETE_BLOCKS does not match the programs only this athlete was on: rolled back, nothing erased/,
+      'erase-athlete --apply refuses a stale programs digest with the current total (CX3)',
+    );
+    await refuses(
+      run(
+        { ...good, [EXPECT_ERASED_ROWS]: currentTotal, [EXPECT_ATHLETE_BLOCKS]: undefined },
+        true,
+      ),
+      /^--apply needs EXPECT_ATHLETE_BLOCKS/,
+      'erase-athlete --apply refuses without EXPECT_ATHLETE_BLOCKS',
+    );
+    assert.deepEqual(
+      await athleteRowTexts(tx, P.id),
+      latePRows,
+      "PRIV-3 3-ii: a refused programs digest leaves P's rows as they were",
+    );
+  });
+
+  // ── 9 · What every run above printed (PV1, PV2): no name, no public_id, no tail, no user_ id ────
+  // outside the compare block of a production dry run and the programs block's id lines.
+  const forbidden = Object.values(ENTRY_NAMES);
+  let compares = 0;
+  for (const { what, lines, compare } of seen) {
+    const parts = athleteOutputParts(lines);
+    if (!compare) {
+      assert.ok(
+        parts.compare === null && parts.blocks === null,
+        `PRIV-3 3-ii: only a production dry run prints the compare and programs blocks (${what})`,
+      );
+    } else if (parts.compare !== null) {
+      compares += 1;
+      assert.ok(
+        parts.compare.length === 2 &&
+          parts.compare[0].startsWith('  name: ') &&
+          /^ {2}id ends: [0-9a-f]{8}$/.test(parts.compare[1]) &&
+          (parts.blocks ?? []).every(
+            (l) => l === '  none' || new RegExp(`^  ${UUID.source}$`, 'i').test(l),
+          ),
+        `PRIV-3 3-ii: the compare block holds the name and the id tail, the programs block ids only (${what})`,
+      );
+    }
+    for (const line of parts.rest) {
+      assert.ok(
+        !UUID.test(line) &&
+          !/user_/.test(line) &&
+          !/id ends:/.test(line) &&
+          ![...tails].some((t) => line.includes(t)) &&
+          !forbidden.some((n) => line.includes(n)),
+        `PRIV-3 3-ii: no name, public_id, id tail (label or value) or account id outside the compare and programs blocks (${what}: ${line.slice(0, 40)})`,
+      );
+    }
+  }
+  assert.ok(compares > 0, 'PRIV-3 3-ii: the privacy check read at least one compare block');
+  console.log(
+    "✓ PRIV-3 3-ii: erase-athlete erases one athlete (a hidden one too) through a dry run and --apply, leaves the sibling, the household and its programs, says which id was NOT FOUND and whether the athlete is in another household, refuses each bad variable (a missing restatement before connecting), an adult requester on a child, a seed profile, the preview, a sibling's id tail and a stale programs digest, prints counts only against a copy of production, prints who asked, and prints a name, a public_id or an id tail only in its compare and programs blocks",
   );
 }
 

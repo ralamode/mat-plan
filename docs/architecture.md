@@ -1039,8 +1039,8 @@ restores _everyone_).
 `PRIV-3` turns the runbook's delete order into code: `HOUSEHOLD_GRAPH` in
 `packages/db/src/erasure/graph.ts`, proved against the catalog by `db:verify` (P1, P2, P7, P8 in
 `packages/db/scripts/verify/erasure.ts`). The guide is [erasure.md](./features/erasure.md). The graph,
-the core (2a), the fresh start's one-shot erasure (CAT-3 R0) and the standing `erase-household` (2b)
-exist; `erase-athlete` and the ledger replay are planned (PRIV-3 3 and `OPS-3`). The athlete grain is the graph's 11 tables reachable from `profiles`, which is `ATHLETE_GRAPH`.
+the core (2a), the fresh start's one-shot erasure (CAT-3 R0), the standing `erase-household` (2b)
+and the standing `erase-athlete` (3-ii) exist; the ledger replay is planned (`OPS-3`). The athlete grain is the graph's 11 tables reachable from `profiles`, which is `ATHLETE_GRAPH`.
 
 ```mermaid
 flowchart TD
@@ -1048,7 +1048,7 @@ flowchart TD
   P["db:verify P1 P2 P7 P8<br/>the catalog and a household in every table"]
   C["delete core (PRIV-3 2a, athlete grain 3-i)<br/>lock the grain's parent rows<br/>re-run pre-flights: a to h, or a b c h for one athlete<br/>delete in graph order"]
   EH["erase-household (PRIV-3 2b)<br/>household grain: all 21"]
-  EA["erase-athlete (planned, PRIV-3 3)<br/>athlete grain: the 11"]
+  EA["erase-athlete (PRIV-3 3-ii)<br/>athlete grain: the 11"]
   L["deletion ledger<br/>grain and public id"]
   OS["erase-seeded-household (CAT-3 R0)<br/>the fresh start, once, production only,<br/>tied to its dry run's total"]
   R["OPS-3 restore<br/>walks the graph in reverse,<br/>then replays the ledger through the core"]
