@@ -1512,9 +1512,9 @@ read-back, as 4b); `refused: asked again` (an app write in the gap); `withdrawn`
   afterwards), the athlete's branch no longer covers it for 3 days: the removal cuts its own branch,
   and both it and the entry are held until 3 days after the removal (Q8).
 - **`refused: asked again`** is kept until the household answers, then follows the program case's
-  rules (keep: deleted; remove, accepted: run by hand). _Proposed, maintainer decision owed
-  (erasure-19):_ the household is asked again once; with no answer after 30 days it counts as keep,
-  and the entry is deleted.
+  rules (keep: deleted; remove, accepted: run by hand). _Decided (erasure-19, maintainer, 2026-12-08):_ the household is asked again once; with no
+  answer after 30 days it counts as keep, and the entry is deleted. The notice and the inventory
+  both state it (3b-ii).
 - `unknown` and `withdrawn` follow the athlete entry's rules (`runbooks.md:2781-2786`).
 - An ordinary request for a never-assigned program keeps the hand case's rules (its own restore
   branch, Q8's 3 days).
@@ -1680,17 +1680,17 @@ nothing to add here._
 **Re-check (fix diff `40770890e..fed4dd107`, Fable correctness): P0 0 · P1 2 · P2 6.** The chain
 stops if the next round has no new P1.
 
-| #   | Critique (short)                                                                            | Verdict                      | Resolution                                                                              |
-| --- | ------------------------------------------------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------- |
-| RC1 | 842 (household conjunct dropped) cannot go red at program grain                             | **accepted**                 | dropped; 842 is now the empty-list refusal; R3b-2 says why the conjunct has no mutation |
-| RC2 | 3b-i does not compile without `erasure-gates.ts`'s wording, arm and branch                  | **accepted**                 | moved to 3b-i (R3b-0, files table)                                                      |
-| RC3 | 840's first red is the survivor proof, not `grainIssue`                                     | **accepted**                 | table corrected; the arm is unit-tested                                                 |
-| RC4 | the digest is checked after the walk, before the commit; the lists need a separator         | **accepted**                 | R3b-5                                                                                   |
-| RC5 | `verifyLocks` sat under 3b-ii; the derived-order assertion's home                           | **accepted**                 | moved under "Locks (3b-i)", in `verifyLocks`                                            |
-| RC6 | the regeneration lists are short                                                            | **accepted**                 | 279, 814, 826 added; "and any other that no longer applies" on both rows                |
-| RC7 | R3b-8's order arm read backwards                                                            | **accepted**                 | "earlier in the walk"                                                                   |
-| RC8 | retention: a late adult removal; no bound on `refused: asked again`; `unknown`, `withdrawn` | **accepted**, bound **owed** | R3b-6; the 30-day default is proposed and put to the maintainer (erasure-19)            |
-| —   | also: a duplicated id in the core; `removable`'s read from 3b-i; 848's first red            | **accepted**                 | R3b-2, R3b-0, the table                                                                 |
+| #   | Critique (short)                                                                            | Verdict      | Resolution                                                                              |
+| --- | ------------------------------------------------------------------------------------------- | ------------ | --------------------------------------------------------------------------------------- |
+| RC1 | 842 (household conjunct dropped) cannot go red at program grain                             | **accepted** | dropped; 842 is now the empty-list refusal; R3b-2 says why the conjunct has no mutation |
+| RC2 | 3b-i does not compile without `erasure-gates.ts`'s wording, arm and branch                  | **accepted** | moved to 3b-i (R3b-0, files table)                                                      |
+| RC3 | 840's first red is the survivor proof, not `grainIssue`                                     | **accepted** | table corrected; the arm is unit-tested                                                 |
+| RC4 | the digest is checked after the walk, before the commit; the lists need a separator         | **accepted** | R3b-5                                                                                   |
+| RC5 | `verifyLocks` sat under 3b-ii; the derived-order assertion's home                           | **accepted** | moved under "Locks (3b-i)", in `verifyLocks`                                            |
+| RC6 | the regeneration lists are short                                                            | **accepted** | 279, 814, 826 added; "and any other that no longer applies" on both rows                |
+| RC7 | R3b-8's order arm read backwards                                                            | **accepted** | "earlier in the walk"                                                                   |
+| RC8 | retention: a late adult removal; no bound on `refused: asked again`; `unknown`, `withdrawn` | **accepted** | R3b-6; the 30-day bound decided by the maintainer (erasure-19)                          |
+| —   | also: a duplicated id in the core; `removable`'s read from 3b-i; 848's first red            | **accepted** | R3b-2, R3b-0, the table                                                                 |
 
 ## Goal
 
