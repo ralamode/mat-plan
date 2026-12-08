@@ -16,6 +16,20 @@ import type {
   WeekDraft,
   WorkoutDraft,
 } from './program-shapes';
+import type {
+  AddExtra,
+  ChangeDays,
+  ChangeDaysResult,
+  CopyStarter,
+  CopyStarterResult,
+  ExtraResult,
+  MoveWorkout,
+  MoveWorkoutResult,
+  RemoveExtra,
+  RestoreExtra,
+  SetupHousehold,
+  SetupResult,
+} from './writes';
 
 /**
  * The actions objects (FAM-1 plan §4): **the only way a screen writes.** A route mounts one screen
@@ -238,6 +252,14 @@ export interface ProgramActions {
    * `since` alone. A repeat of a Take off that removed the start answers `lastDay: null` again.
    */
   takeOff?(input: TakeOff): Promise<ProgramResult<{ lastDay: string | null }>>;
+  /**
+   * Beta 1's members (chunk 0 plan § Who calls what; PR 8b): each parses with its schema in
+   * `./writes`, and a move is decided by `decideMove` (`./schedule-rules`) after the caller's
+   * ownership check.
+   */
+  moveWorkout?(input: MoveWorkout): Promise<MoveWorkoutResult>;
+  changeDays?(input: ChangeDays): Promise<ChangeDaysResult>;
+  copyStarter?(input: CopyStarter): Promise<CopyStarterResult>;
 }
 
 export interface DayActions {
@@ -252,4 +274,20 @@ export interface DayActions {
    * permutation of the athlete's `currentPrograms` answers `invalid`.
    */
   reorderPrograms?(input: ProgramOrder): Promise<ProgramResult>;
+  /** Beta 1's (§ Who calls what): an extra's three writes answer `ExtraResult`, in row words (K9). */
+  addExtra?(input: AddExtra): Promise<ExtraResult>;
+  removeExtra?(input: RemoveExtra): Promise<ExtraResult>;
+  restoreExtra?(input: RestoreExtra): Promise<ExtraResult>;
+  /** The move toast's Move back (lane L): the same write as `ProgramActions.moveWorkout`. */
+  moveWorkout?(input: MoveWorkout): Promise<MoveWorkoutResult>;
+  /** The not-on-a-program page's "Try the starter": the same write as `ProgramActions.copyStarter`. */
+  copyStarter?(input: CopyStarter): Promise<CopyStarterResult>;
+}
+
+/**
+ * **The setup screen's one write** (K13; chunk 0 plan P61). Required, unlike every other member:
+ * the screen has nothing else to do, so a route that mounts it has wired this.
+ */
+export interface SetupActions {
+  setupHousehold(input: SetupHousehold): Promise<SetupResult>;
 }

@@ -2137,10 +2137,37 @@ describe('moves on a day (P28, P42)', () => {
         toDay: FIXTURE_TODAY,
         firstDueDay: YESTERDAY_OF_FIXTURES,
         reason: 'travel',
+        // Through `scheduleKeys` (PR 8b): the move home is inside the window, so it is offered.
+        canMoveBack: true,
       },
     ]);
     expect(source.workouts.map((w) => w.name)).toEqual(['Morning habits']);
     expect(PENDING_DAY_PLAN_FIXTURES['move-destination'].movedAway).toEqual([]);
+  });
+
+  it('sets canMoveBack from the rule: offered for an unstarted move, not once it is started', () => {
+    expect(pendingWorkout('move-destination', 'Heavy A').moved?.canMoveBack).toBe(true);
+    // Control: the same moved workout with a set logged on the day it is on now is started (RG38).
+    const { world, athlete, day } = PENDING_DAY_PLAN_FIXTURE_SOURCES['move-destination'];
+    const started = edit(world, (w) => {
+      const v = { load: 25, reps: 8 };
+      w.unticked = [
+        {
+          n: 9001,
+          ath: athlete,
+          day,
+          prog: 'p1',
+          wid: 'w2',
+          iid: 'dbbench',
+          set: 1,
+          v,
+          unit: 'lb',
+        },
+      ];
+    });
+    const heavyA = dayPlan(started, athlete, day).workouts.find((w) => w.name === 'Heavy A');
+    expect(heavyA?.moved).toBeDefined();
+    expect(heavyA?.moved?.canMoveBack).toBeUndefined();
   });
 
   it('a move home clears the move: the workout is back home, and nothing is away', () => {
