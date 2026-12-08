@@ -200,7 +200,8 @@ deleted, renamed and sibling edges. Outside them, only those two files are targe
 **Still caught before the merge:**
 
 - unpatched `db:verify` on every PR (`changed-scopes.mjs:19-20`);
-- every patch on a PR that touches the packages, the infrastructure or `.github/`;
+- every patch on a PR that touches the packages, the infrastructure or `.github/`; _narrowed
+  2026-12-08 (#951): a `.github/` file in `INERT` no longer triggers_;
 - the touched target's own patch.
 
 **The fix-forward duty when main goes red** (proposed; Q3):

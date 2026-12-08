@@ -41,7 +41,8 @@ import { fileURLToPath } from 'node:url';
  * `.github/`: one under `apps/web/` is app content.
  *
  * ⚠️ A `.github/` entry here also exempts its files from the mutation proof (`MUTATION_TRIGGERS`
- * lists no `.github/` path). Nothing the mutation runner imports or runs may match one.
+ * lists no `.github/` path), except a `package.json` or `tsconfig*.json`, which trigger at any
+ * depth. Nothing the mutation runner imports or runs may match one.
  */
 export const INERT = [
   /^docs\//, // all docs (plans, lessons, ADRs)
