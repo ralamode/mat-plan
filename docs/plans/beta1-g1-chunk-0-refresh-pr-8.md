@@ -142,7 +142,13 @@ the view on screen (`ProgramView.today`), so with no program shown they are `not
 `ROW_RESULTS.replayed` (`applied: false`) is not reached by the day fake, which predates `applied`:
 an owed line. **Size: about 545 source lines, over the ~355 planned** (the fakes' facts upkeep for
 Put on, Take off and a week edit, and the extras' type table, were larger than counted); the cut
-named in § Size is still available._
+named in § Size is still available. **After the first review round** (Codex and the Fable contract
+lens, N50–N64): Take off ends an assignment and leaves its weekday rows, bounded by it, so Put on's
+undo has them; a start dated today with a set in the facts ends rather than going (an un-ticked set
+counts, which the writer's live-only check does not); a retried Add whose extra was since removed
+answers the stored entry with its `hiddenAt` (`addExtraSchema`: "a retry answers with the stored
+entry"); Remove and Undo check the writable window before the entry; a ✓ for a workout moved off the
+day is `not_scheduled`._
 
 ### Tests and their controls
 
@@ -325,5 +331,27 @@ or #913's branch before its verdict. Rows merge findings that two lenses made.
 | N49 | Codex: P2, PR 11's freeze list does not carry the two rulings                                                                            | **accepted in part, P2** | Already owed to PR 11 three times; an "Owed to PR 11's docs fixes" paragraph now lists both, as other refreshes do                                                                                             |
 
 N39 and N40 are not review findings: they record the maintainer's answers to § Open questions (PR 8).
+
+**8b's first review round** (#946 at `0013db8d`): Codex (P0 0 · P1 3 · P2 4) and the Fable contract
+lens (P0 0 · P1 2 · P2 6). Every finding was reproduced against the code; each fix has a test that
+fails without it.
+
+| #   | Critique (short)                                                                                | Verdict          | Resolution                                                                                 |
+| --- | ----------------------------------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------ |
+| N50 | Both: P1, Take off closes the weekday rows and Put on's undo reopens only the assignment        | **accepted**     | Take off leaves the rows; the undo reopens rows that ended today (a seed's); three tests   |
+| N51 | Codex: P1, a start dated today with a set logged is removed, not ended                          | **accepted**     | Decided from the facts' sets; the un-ticked difference stated in the code                  |
+| N52 | Both: P1/P2, a Change days receipt replays for another athlete                                  | **accepted**     | Keyed by athlete, program and `clientId`; a cross-athlete test                             |
+| N53 | Fable: P1, the facts' program order is never kept (a reorder; Put on's `order: null`)           | **accepted**     | The reorder writes it; Put on ranks by `keeps`; two tests                                  |
+| N54 | Fable: P2, rename, a saved or copied workout leave the facts stale                              | **accepted**     | `syncProgram(view)` after each; tests                                                      |
+| N55 | Both: P2, a retried Add after its Remove answers `own_hidden`                                   | **accepted**     | The stored entry with its `hiddenAt`, per `addExtraSchema`; a test                         |
+| N56 | Codex: P2, Remove and Undo check the fixture's day before the writable window                   | **accepted**     | `dayOpenFor` first, `closed_day`; then `not_found`; a test                                 |
+| N57 | Codex: P2, a workout moved back onto a day that lists it as left the week is shown twice        | **accepted**     | One card, the arriving one. No pending fixture reaches it                                  |
+| N58 | Both: P2, the extras test takes Remove's and Undo's id from their own answers; no count control | **accepted**     | Compared with Add's id; a count's whole-value, one-set and own-unit assertions             |
+| N59 | Fable: P2, two Undos in removal order list the extras in the wrong order                        | **accepted**     | Inserted by logged order; a test                                                           |
+| N60 | Fable: P2, the plain ✓ and archived-athlete branches have no test that can fail                 | **accepted**     | A time item's plain ✓; the archived Add                                                    |
+| N61 | Fable: P2, `copyStarter` answers `existed: false` when the seeded list already holds the copy   | **accepted**     | `firstClientWins` starts won; a test                                                       |
+| N62 | Fable: P2, a ✓ for a workout moved off the day answers `program_changed`                        | **accepted**     | `not_scheduled`; a test                                                                    |
+| N63 | Fable: P2, the plan's "✓ on X, then a move of Y" test is missing                                | **accepted**     | Added                                                                                      |
+| N64 | Fable: P2, no pending fixture pins `movedAway`'s order; a seeded hidden workout's move retry    | **accepted, P2** | The hidden case is stated in `moveOn`'s docblock; the order is 8a's, pinned in its vectors |
 
 N41–N49 are Codex's general read at `5a6444a3` (filed as P0 1 · P1 7 · P2 1). Each was checked against the code, the spec, ADR 0007 and chunk 1's plan before its verdict; none holds above P2.

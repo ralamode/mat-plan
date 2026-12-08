@@ -2485,8 +2485,10 @@ describe('the fake DayActions: extras (K9)', () => {
     const target = { profilePublicId: fake.plan().profilePublicId, day: TODAY, entryPublicId };
     const removed = await fake.actions.removeExtra({ ...target, clientId: newId() });
     const { hiddenAt } = removed as { hiddenAt: string };
+    // The entry Add minted, never one the later answer brings: compared against Add's id.
     expect(removed).toEqual({
-      ...withMintedId(EXTRA_RESULTS.removed, removed, 'entryPublicId'),
+      ...EXTRA_RESULTS.removed,
+      entryPublicId,
       hiddenAt: hiddenAtSchema.parse(hiddenAt),
     });
     expect(fake.plan().extras?.map((e) => e.name)).toEqual(['Watch one technique clip']);
@@ -2494,13 +2496,36 @@ describe('the fake DayActions: extras (K9)', () => {
     expect(await fake.actions.removeExtra({ ...target, clientId: newId() })).toEqual(removed);
 
     const restored = await fake.actions.restoreExtra({ ...target, clientId: newId() });
-    expect(restored).toEqual(withMintedId(EXTRA_RESULTS.restored, restored, 'entryPublicId'));
+    expect(restored).toEqual({ ...EXTRA_RESULTS.restored, entryPublicId });
     expect(fake.plan().extras?.map((e) => e.name)).toEqual([
       'Watch one technique clip',
       'Push-ups',
     ]);
     // Undo of an extra that is live answers it as it is.
     expect(await fake.actions.restoreExtra({ ...target, clientId: newId() })).toEqual(restored);
+  });
+
+  it('a retry of an Add after its Remove answers the stored entry, hidden, and leaves it hidden', async () => {
+    const fake = g1Day('extras-after-remove');
+    const input = add(fake.plan());
+    const added = (await fake.actions.addExtra(input)) as { entryPublicId: string };
+    const { profilePublicId } = fake.plan();
+    const target = { profilePublicId, day: TODAY, entryPublicId: added.entryPublicId };
+    const removed = await fake.actions.removeExtra({ ...target, clientId: newId() });
+    expect(await fake.actions.addExtra(input)).toEqual(removed);
+    expect(fake.plan().extras?.map((e) => e.name)).toEqual(['Watch one technique clip']);
+  });
+
+  it('Remove and Undo: a day outside the writable window is closed_day before any lookup; one inside it this fake does not hold is not_found', async () => {
+    const fake = g1Day('extras-today');
+    const { profilePublicId } = fake.plan();
+    const entryPublicId = fake.plan().extras![0]!.entryPublicId;
+    for (const write of [fake.actions.removeExtra, fake.actions.restoreExtra]) {
+      const at = (day: string) => write({ clientId: newId(), profilePublicId, day, entryPublicId });
+      expect(await at(addDays(TODAY, -3))).toEqual(EXTRA_RESULTS.refused);
+      expect(await at(YESTERDAY)).toEqual({ ok: false, reason: ROW_REFUSAL.not_found });
+    }
+    expect(fake.plan().extras).toHaveLength(2);
   });
 
   it('a retry under the same clientId answers the first add and adds nothing', async () => {
@@ -2511,13 +2536,37 @@ describe('the fake DayActions: extras (K9)', () => {
     expect(fake.plan().extras).toHaveLength(2);
   });
 
-  it('a plain ✓ has no amount and no unit', async () => {
+  it('a plain ✓ has no amount and no unit, even on an item whose unit is a time', async () => {
     const fake = g1Day('extras-after-remove');
-    const film = fixtureIds.item('film');
-    const plain = await fake.actions.addExtra(
-      add(fake.plan(), { itemPublicId: film, sets: undefined, amount: undefined }),
-    );
-    expect(plain).toMatchObject({ ok: true, sets: null, amount: null, unit: null });
+    for (const key of ['film', 'neck'] as const) {
+      const plain = await fake.actions.addExtra(
+        add(fake.plan(), {
+          itemPublicId: fixtureIds.item(key),
+          sets: undefined,
+          amount: undefined,
+        }),
+      );
+      expect(plain).toMatchObject({ ok: true, sets: null, amount: null, unit: null });
+    }
+  });
+
+  it('an archived athlete: Add is closed_day', async () => {
+    const fake = g1Day('archived-athlete-occurrences');
+    expect(await fake.actions.addExtra(add(fake.plan()))).toEqual(EXTRA_RESULTS.refused);
+  });
+
+  it('Undo of two removed extras puts each back where it was logged', async () => {
+    const fake = g1Day('extras-after-remove');
+    const first = (await fake.actions.addExtra(add(fake.plan()))) as { entryPublicId: string };
+    const neck = fixtureIds.item('neck');
+    await fake.actions.addExtra(add(fake.plan(), { itemPublicId: neck, sets: 1, amount: 30 }));
+    const order = fake.plan().extras!.map((e) => e.name);
+    const { profilePublicId } = fake.plan();
+    const ids = [fake.plan().extras![0]!.entryPublicId, first.entryPublicId];
+    const at = (entryPublicId: string) => ({ profilePublicId, day: TODAY, entryPublicId });
+    for (const id of ids) await fake.actions.removeExtra({ ...at(id), clientId: newId() });
+    for (const id of ids) await fake.actions.restoreExtra({ ...at(id), clientId: newId() });
+    expect(fake.plan().extras!.map((e) => e.name)).toEqual(order);
   });
 
   it.each([
@@ -2549,6 +2598,18 @@ describe('the fake DayActions: extras (K9)', () => {
     expect(
       await fake.actions.addExtra(add(fake.plan(), { itemPublicId: splits, sets: 1, amount: 60 })),
     ).toMatchObject({ ok: true, sets: 1, amount: 60, unit: 'sec' });
+    const vest = fixtureIds.item('vest');
+    for (const over of [
+      { sets: 1, amount: 2.5 },
+      { sets: 3, amount: 2 },
+    ]) {
+      expect(
+        await fake.actions.addExtra(add(fake.plan(), { itemPublicId: vest, ...over })),
+      ).toEqual({ ok: false, reason: ROW_REFUSAL.bad_value });
+    }
+    expect(
+      await fake.actions.addExtra(add(fake.plan(), { itemPublicId: vest, sets: 1, amount: 2 })),
+    ).toMatchObject({ ok: true, sets: 1, amount: 2, unit: 'lb' });
     const neck = fixtureIds.item('neck');
     expect(
       await fake.actions.addExtra(add(fake.plan(), { itemPublicId: neck, sets: 3, amount: 30 })),
@@ -2635,6 +2696,35 @@ describe('the fake DayActions: moves, from the facts (P59)', () => {
     expect(listed).toEqual([expect.objectContaining({ onDay: TODAY })]);
   });
 
+  it('a reorder holds through a later move: the workouts follow the new program order', async () => {
+    const fake = g1Day('today-with-occurrences');
+    const { profilePublicId, currentPrograms } = fake.plan();
+    expect(currentPrograms.length).toBeGreaterThan(1);
+    const reversed = currentPrograms.map((p) => p.programPublicId).reverse();
+    expect(
+      await fake.actions.reorderPrograms({ profilePublicId, programPublicIds: reversed }),
+    ).toEqual({ ok: true });
+    expect(await fake.move(W.heavyA, addDays(TODAY, 2), TODAY)).toMatchObject({ ok: true });
+    const plan = fake.plan();
+    const rank = plan.workouts
+      .filter((w) => w.scheduled)
+      .map((w) => reversed.indexOf(w.programPublicId!));
+    expect(rank).toEqual([...rank].sort((a, b) => a - b));
+    expect(new Set(rank).size).toBe(currentPrograms.length);
+  });
+
+  it('a ✓ sent for a workout that has since moved off the day is not_scheduled', async () => {
+    const fake = g1Day('today-with-occurrences');
+    const heavyB = workoutOf(fake.plan(), W.heavyB);
+    expect(heavyB).toBeDefined();
+    const stale = tick(fake.plan(), heavyB!.items[0]!.name);
+    expect(await fake.move(W.heavyB, TODAY, TOMORROW)).toMatchObject({ ok: true });
+    expect(await fake.actions.logRow(stale)).toEqual({
+      ok: false,
+      reason: ROW_REFUSAL.not_scheduled,
+    });
+  });
+
   it('a third move onto a full day is the named refusal', async () => {
     const fake = g1Day('moved-onto-a-full-day');
     expect(await fake.move(W.heavyA, addDays(TODAY, 2), TOMORROW)).toEqual(
@@ -2658,6 +2748,16 @@ describe('the fake DayActions: moves, from the facts (P59)', () => {
         ok: false,
         reason: PROGRAM_REFUSAL.started,
       });
+    });
+
+    it('a ✓ on the moved-in workout, then a move of another: the first keeps no canMoveBack', async () => {
+      const fake = g1Day('move-destination');
+      await tickHeavyA(fake);
+      // Heavy B leaves today, which rebuilds the day's workouts from the facts.
+      expect(await fake.move(W.heavyB, TODAY, TOMORROW)).toMatchObject({ ok: true });
+      expect(workoutOf(fake.plan(), W.heavyB)).toBeUndefined();
+      expect(workoutOf(fake.plan(), W.heavyA)?.moved).toMatchObject({ toDay: TODAY });
+      expect(workoutOf(fake.plan(), W.heavyA)?.moved).not.toHaveProperty('canMoveBack');
     });
 
     it('so does a ✓ then an un-tick', async () => {
@@ -2725,6 +2825,14 @@ describe('the fakes: the starter copy (K11)', () => {
       );
     },
   );
+
+  it('a household whose list already holds the copy finds it on the first call', async () => {
+    const starter = { ...starterStandIn, athletes: [] };
+    const fake = builder({ programs: [...programsList, starter] });
+    expect(await fake.actions.copyStarter({ clientId: newId() })).toEqual(
+      COPY_STARTER_RESULTS.existed,
+    );
+  });
 
   it('the copy is on the Programs list once', async () => {
     const fake = builder();
@@ -2872,6 +2980,162 @@ describe('the fake ProgramActions: moves and Change days, from the facts (P59)',
     });
     expect(await fake.actions.changeDays(drop)).toEqual(dropped);
     expect(athlete(fake, athleteTwo)?.days?.weekdays).toEqual([1, 3, 5]);
+  });
+
+  it("a Change days clientId is another athlete's own: the same id for them is judged, not replayed", async () => {
+    const fake = g1Builder('athlete-weekdays');
+    const clientId = newId();
+    expect(
+      await fake.actions.changeDays(changeDays(athleteOne, [1, 2, 3, 4, 0], clientId)),
+    ).toEqual({ ok: true, added: [], dropped: [6], from: TOMORROW });
+    expect(await fake.actions.changeDays(changeDays(athleteTwo, [1, 3], clientId))).toEqual({
+      ok: true,
+      added: [],
+      dropped: [5],
+      from: TODAY,
+    });
+    expect(athlete(fake, athleteTwo)?.days?.weekdays).toEqual([1, 3]);
+  });
+
+  it('a Take off ending today: the occurrences stop after today', async () => {
+    const fake = g1Builder('athlete-weekdays');
+    expect(athlete(fake, athleteTwo)?.occurrences?.some((o) => o.onDay > TODAY)).toBe(true);
+    await fake.actions.takeOff({ programPublicId: p1, profilePublicId: athleteTwo });
+    expect(athlete(fake, athleteTwo)?.occurrences?.some((o) => o.onDay > TODAY)).toBe(false);
+  });
+
+  it('Put on ranks the program among the ones the athlete keeps, in the occurrences too', async () => {
+    const fake = g1Builder('athlete-weekdays');
+    await fake.actions.putOn({
+      programPublicId: p1,
+      profilePublicIds: [adultOne],
+      from: TODAY,
+      weekdays: [0, 1, 2, 3, 4, 5, 6],
+    });
+    const keeps = fake.view().candidates.find((c) => c.profilePublicId === adultOne)!.keeps;
+    expect(keeps.length).toBeGreaterThan(1);
+    const occurrences = athlete(fake, adultOne)!.occurrences!;
+    for (const day of new Set(occurrences.map((o) => o.onDay))) {
+      const rank = occurrences
+        .filter((o) => o.onDay === day)
+        .map((o) => keeps.indexOf(o.programName));
+      expect(rank).toEqual([...rank].sort((a, b) => a - b));
+    }
+    expect(new Set(occurrences.map((o) => o.programName)).size).toBe(keeps.length);
+  });
+
+  it("a new workout put on the week, and a rename, reach every athlete's occurrences", async () => {
+    const fake = g1Builder('athlete-weekdays');
+    const saved = await fake.actions.saveWorkout({
+      ...newWorkoutEmpty,
+      programPublicId: p1,
+      name: 'Mobility',
+    });
+    expect(saved.ok).toBe(true);
+    const workoutPublicId = (saved as { workoutPublicId: string }).workoutPublicId;
+    const days = structuredClone(fake.view().week);
+    for (const k of [1, 3, 5] as const) days[k] = [...days[k], { workoutPublicId, label: '' }];
+    expect(await fake.actions.saveWeek({ programPublicId: p1, days })).toEqual({ ok: true });
+    expect(await fake.actions.renameProgram({ programPublicId: p1, name: 'Winter block' })).toEqual(
+      { ok: true },
+    );
+    const occurrences = athlete(fake, athleteTwo)!.occurrences!;
+    expect(occurrences.some((o) => o.workoutPublicId === workoutPublicId)).toBe(true);
+    expect(new Set(occurrences.map((o) => o.programName))).toEqual(new Set(['Winter block']));
+  });
+
+  it("a copy onto the week and a workout's new name reach the occurrences", async () => {
+    const fake = g1Builder('athlete-weekdays');
+    const copied = await fake.actions.copyWorkout({
+      clientId: newId(),
+      workoutPublicId: W.heavyA,
+      toProgramPublicId: p1,
+      weekdays: [2],
+      label: null,
+      name: 'Heavy A copy',
+    });
+    const copyId = (copied as { workoutPublicId: string }).workoutPublicId;
+    const copyIsDue = () =>
+      athlete(fake, athleteTwo)!.occurrences!.some((o) => o.workoutPublicId === copyId);
+    expect(copyIsDue()).toBe(true);
+    expect(
+      await fake.actions.saveWorkout({
+        ...heavyADraft,
+        programPublicId: p1,
+        workoutPublicId: W.heavyB,
+        name: 'Heavy B, long',
+      }),
+    ).toMatchObject({ ok: true });
+    const occurrences = athlete(fake, athleteTwo)!.occurrences!;
+    expect(occurrences.some((o) => o.workoutPublicId === copyId)).toBe(true);
+    const heavyB = occurrences.filter((o) => o.workoutPublicId === W.heavyB);
+    expect(heavyB.length).toBeGreaterThan(0);
+    expect(new Set(heavyB.map((o) => o.name))).toEqual(new Set(['Heavy B, long']));
+  });
+
+  it('a seeded assignment ending today, with its weekday rows: Put on undoes both', async () => {
+    const facts = pendingProgramFacts('athlete-weekdays');
+    const ending = <T extends { lastDay: string | null }>(row: T) => ({ ...row, lastDay: TODAY });
+    const two = facts[athleteTwo]!;
+    const onP1 = two.assignments.find((a) => a.programPublicId === p1)!.assignmentId;
+    facts[athleteTwo] = {
+      ...two,
+      assignments: two.assignments.map((a) => (a.assignmentId === onP1 ? ending(a) : a)),
+      weekdays: two.weekdays.map((w) => (w.assignmentId === onP1 ? ending(w) : w)),
+    };
+    const program = structuredClone(
+      PENDING_PROGRAM_VIEW_FIXTURES['athlete-weekdays'],
+    ) as ProgramView;
+    const shown = program.athletes.find((a) => a.profilePublicId === athleteTwo)!;
+    shown.lastDay = TODAY;
+    const fake = builder({ program, facts });
+    await fake.actions.putOn({
+      programPublicId: p1,
+      profilePublicIds: [athleteTwo],
+      from: TODAY,
+      weekdays: [1, 3, 5],
+    });
+    expect(athlete(fake, athleteTwo)?.occurrences?.some((o) => o.onDay > TODAY)).toBe(true);
+  });
+
+  it('a Take off ending today, then a Put on that undoes it, keeps the weekdays', async () => {
+    const fake = g1Builder('athlete-weekdays');
+    const before = athlete(fake, athleteTwo)?.days;
+    expect(
+      await fake.actions.takeOff({ programPublicId: p1, profilePublicId: athleteTwo }),
+    ).toEqual({ ok: true, lastDay: TODAY });
+    expect(
+      await fake.actions.putOn({
+        programPublicId: p1,
+        profilePublicIds: [athleteTwo],
+        from: TODAY,
+        weekdays: [1, 3, 5],
+      }),
+    ).toEqual({ ok: true });
+    expect(athlete(fake, athleteTwo)?.days).toEqual(before);
+    expect(athlete(fake, athleteTwo)?.occurrences).toContainEqual(
+      expect.objectContaining({ workoutPublicId: W.heavyA, onDay: addDays(TODAY, 2) }),
+    );
+  });
+
+  it('a start dated today with a set logged under it ends today; with none it is removed (control)', async () => {
+    const withSet = pendingProgramFacts('athlete-weekdays');
+    const p1Set = { programPublicId: p1, workoutPublicId: W.morningHabits, day: TODAY };
+    withSet[adultOne] = { ...withSet[adultOne]!, sets: [...withSet[adultOne]!.sets, p1Set] };
+    for (const [facts, lastDay] of [
+      [withSet, TODAY],
+      [pendingProgramFacts('athlete-weekdays'), null],
+    ] as const) {
+      const fake = builder({
+        program: structuredClone(PENDING_PROGRAM_VIEW_FIXTURES['athlete-weekdays']) as ProgramView,
+        facts,
+      });
+      const putOn = { programPublicId: p1, profilePublicIds: [adultOne], from: TODAY };
+      await fake.actions.putOn({ ...putOn, weekdays: [1, 3] });
+      expect(
+        await fake.actions.takeOff({ programPublicId: p1, profilePublicId: adultOne }),
+      ).toEqual({ ok: true, lastDay });
+    }
   });
 
   it('Put on keeps its weekdays in the facts, so the re-read has days', async () => {

@@ -1,5 +1,6 @@
 import {
   addDays,
+  dayOpenFor,
   assignDraftSchema,
   copyDraftSchema,
   copyName,
@@ -120,8 +121,9 @@ function failSwitch() {
  * share. `of` says whether an id is the one that won, another one, or the first seen (`none`, until
  * `claim`). A refused attempt claims nothing, so its retry is judged again.
  */
-function firstClientWins() {
-  let winner: string | null = null;
+function firstClientWins(wonBefore = false) {
+  // Won before this fake (a seeded copy): no id of ours matches it, so every one is `other`.
+  let winner: string | null = wonBefore ? '' : null;
   return {
     of: (clientId: string) => (winner === null ? 'none' : winner === clientId ? 'same' : 'other'),
     claim: (clientId: string) => void (winner = clientId),
@@ -130,7 +132,9 @@ function firstClientWins() {
 
 /**
  * **A move on one athlete's facts** (P59): step 3 finds the workout's program among the facts'
- * (a fake has no household, so a workout it does not hold is `not_found`), then `decideMove` is
+ * (a fake has no household, so a workout it does not hold is `not_found`; nor does it look among
+ * hidden workouts, so a retry of a move of a since-hidden workout is `not_found` here where the
+ * writer answers its receipt; no fake hides one, only a seed could), then `decideMove` is
  * steps 4 to 8 and `applyMove` its write. Facts that are `undefined` (a FAM-1 fixture) hold nothing.
  */
 function moveOn(facts: ScheduleFacts | undefined, input: MoveWorkout, today: string) {
@@ -144,9 +148,12 @@ function moveOn(facts: ScheduleFacts | undefined, input: MoveWorkout, today: str
   return { result, facts: write ? applyMove(facts, write) : facts, wrote: write !== undefined };
 }
 
-/** The stand-in starter's copy (7b): the first `clientId` copies it, any later one finds it. */
-function copyStarterOnce() {
-  const copied = firstClientWins();
+/**
+ * The stand-in starter's copy (7b): the first `clientId` copies it, any later one finds it. A
+ * household whose seeded list already holds the copy has one: every call finds it.
+ */
+function copyStarterOnce(copiedBefore = false) {
+  const copied = firstClientWins(copiedBefore);
   return (input: unknown): CopyStarterResult => {
     const parsed = copyStarterSchema.safeParse(input);
     if (!parsed.success) return { ok: false, reason: PROGRAM_REFUSAL.invalid };
@@ -217,7 +224,11 @@ export function createFakeDayActions(
     seed?.arrivals.map((w) => [w.workoutPublicId, structuredClone(w)]),
   );
   /** Extras removed in the session, by entry, with where each stood in the list. */
-  const hiddenExtras = new Map<string, { hiddenAt: string; extra: DayExtra; at: number }>();
+  const hiddenExtras = new Map<string, { hiddenAt: string; extra: DayExtra }>();
+  /** Each extra's place in the order it was logged (`DayPlan.extras`): the seed's, then each add. */
+  const loggedAt = new Map(plan.extras?.map((e, i) => [e.entryPublicId, i]));
+  const byLogged = (a: DayExtra, b: DayExtra) =>
+    (loggedAt.get(a.entryPublicId) ?? 0) - (loggedAt.get(b.entryPublicId) ?? 0);
   /** An extra's `clientId` → the entry it made. */
   const extraAttempts = new Map<string, string>();
   const copyStarter = copyStarterOnce();
@@ -267,7 +278,11 @@ export function createFakeDayActions(
         return w && (!showsOnlyLogged(plan) || w.items.length > 0) ? [w] : [];
       });
       for (const w of arriving) if (w.workoutPublicId) away.delete(w.workoutPublicId);
-      plan.workouts = [...arriving, ...plan.workouts.filter((w) => !w.scheduled)];
+      // A workout shown as left the week that a move brings back is one card, the arriving one: the
+      // seed built it with that day's logged rows, as the builder lists it once (`dayPlan`).
+      const back = new Set(arriving.map((w) => w.workoutPublicId));
+      const left = plan.workouts.filter((w) => !w.scheduled && !back.has(w.workoutPublicId));
+      plan.workouts = [...arriving, ...left];
     }
     for (const w of plan.workouts) {
       const keysOf = w.workoutPublicId ? keys.moved?.[w.workoutPublicId] : undefined;
@@ -277,6 +292,17 @@ export function createFakeDayActions(
     plan.movedAway = keys.movedAway ?? [];
     if (plan.occurrences) plan.occurrences = keys.occurrences;
   }
+  /**
+   * Remove and Undo's day (K9): another athlete is `not_found`; a day outside the writable window
+   * (or an archived athlete) is `closed_day`, before any entry is looked up; then a day this fake
+   * does not hold is outside its fixture, `not_found`.
+   */
+  const extraWindow = (input: { profilePublicId: string; day: string }) => {
+    if (input.profilePublicId !== plan.profilePublicId) return ROW_REFUSAL.not_found;
+    const open = dayOpenFor({ archived: facts?.archived ?? false }, input.day, today);
+    if (!open || (input.day === plan.day && !plan.writable)) return ROW_REFUSAL.closed_day;
+    return input.day === plan.day ? undefined : ROW_REFUSAL.not_found;
+  };
   const changed = (moved = false) => {
     rederive(moved);
     onChange?.(structuredClone(plan));
@@ -323,6 +349,8 @@ export function createFakeDayActions(
         const item = workout?.items.find(
           (i) => i.prescriptionPublicId === write.prescriptionPublicId,
         );
+        // A workout a move took off this day is no longer due on it: `not_scheduled`, not a change.
+        if (!workout && away.has(write.workoutPublicId)) return refuse(ROW_REFUSAL.not_scheduled);
         if (!workout || !item) return refuse(ROW_REFUSAL.program_changed);
         if (!workout.scheduled) return refuse(ROW_REFUSAL.not_scheduled);
         // The values before the slot, as the real writer has it (plan step 11b): it has no slot
@@ -486,6 +514,18 @@ export function createFakeDayActions(
         const rank = (w: DayWorkout) =>
           w.scheduled ? (place(w.programPublicId) ?? last) : last + 1;
         plan.workouts.sort((a, b) => rank(a) - rank(b));
+        // The facts hold the athlete's order too, so a later re-read sorts by this one (P59).
+        if (facts) {
+          const ranked = facts;
+          facts = {
+            ...ranked,
+            programs: ranked.programs.map((p) =>
+              order.includes(p.programPublicId)
+                ? { ...p, order: order.indexOf(p.programPublicId) }
+                : p,
+            ),
+          };
+        }
         changed();
         return { ok: true };
       },
@@ -521,8 +561,12 @@ export function createFakeDayActions(
         if (add.day !== plan.day) return refuseExtra(ROW_REFUSAL.not_found);
         const earlier = extraAttempts.get(add.clientId);
         if (earlier) {
+          // A retry answers the stored entry (K9), with its `hiddenAt` once a Remove hid it.
           const extra = plan.extras?.find((e) => e.entryPublicId === earlier);
-          return extra ? extraDone(extra) : refuseExtra(ROW_REFUSAL.own_hidden);
+          const gone = hiddenExtras.get(earlier);
+          if (extra) return extraDone(extra);
+          if (gone) return extraDone(gone.extra, gone.hiddenAt);
+          return refuseExtra(ROW_REFUSAL.not_found);
         }
         const item = seed?.items.find((i) => i.itemPublicId === add.itemPublicId);
         if (!item) return refuseExtra(ROW_REFUSAL.not_found);
@@ -539,6 +583,7 @@ export function createFakeDayActions(
           amount: add.amount ?? null,
           unit: add.amount === undefined ? null : unit,
         };
+        loggedAt.set(extra.entryPublicId, loggedAt.size);
         plan.extras = [...(plan.extras ?? []), extra];
         extraAttempts.set(add.clientId, extra.entryPublicId);
         changed();
@@ -549,8 +594,8 @@ export function createFakeDayActions(
         if (failed()) return refuseExtra(ROW_REFUSAL.retry);
         const parsed = removeExtraSchema.safeParse(input);
         if (!parsed.success) return refuseExtra(ROW_REFUSAL.bad_value);
-        if (!mine(parsed.data)) return refuseExtra(ROW_REFUSAL.not_found);
-        if (!plan.writable) return refuseExtra(ROW_REFUSAL.closed_day);
+        const outside = extraWindow(parsed.data);
+        if (outside) return refuseExtra(outside);
         const { entryPublicId } = parsed.data;
         const already = hiddenExtras.get(entryPublicId);
         if (already) return extraDone(already.extra, already.hiddenAt);
@@ -559,7 +604,7 @@ export function createFakeDayActions(
         if (!plan.extras || !extra) return refuseExtra(ROW_REFUSAL.not_found);
 
         const hiddenAt = hideToken();
-        hiddenExtras.set(entryPublicId, { hiddenAt, extra, at });
+        hiddenExtras.set(entryPublicId, { hiddenAt, extra });
         plan.extras = plan.extras.filter((e) => e !== extra);
         changed();
         return extraDone(extra, hiddenAt);
@@ -569,8 +614,8 @@ export function createFakeDayActions(
         if (failed()) return refuseExtra(ROW_REFUSAL.retry);
         const parsed = restoreExtraSchema.safeParse(input);
         if (!parsed.success) return refuseExtra(ROW_REFUSAL.bad_value);
-        if (!mine(parsed.data)) return refuseExtra(ROW_REFUSAL.not_found);
-        if (!plan.writable) return refuseExtra(ROW_REFUSAL.closed_day);
+        const outside = extraWindow(parsed.data);
+        if (outside) return refuseExtra(outside);
         const { entryPublicId } = parsed.data;
         // Recognised by state, as a re-tick is: an extra that is live answers as it is.
         const live = plan.extras?.find((e) => e.entryPublicId === entryPublicId);
@@ -579,9 +624,7 @@ export function createFakeDayActions(
         if (!gone) return refuseExtra(ROW_REFUSAL.not_found);
 
         hiddenExtras.delete(entryPublicId);
-        const extras = [...(plan.extras ?? [])];
-        extras.splice(gone.at, 0, gone.extra);
-        plan.extras = extras;
+        plan.extras = [...(plan.extras ?? []), gone.extra].sort(byLogged);
         changed();
         return extraDone(gone.extra);
       },
@@ -678,9 +721,11 @@ export function createFakeProgramActions(
   const copiedInto = new Map<string, string[]>();
   // The starts a Take off removed, as `program:profile`: a repeat of that call answers the same.
   const removedStarts = new Set<string>();
-  /** A Change days' `clientId` → its answer, recorded only when it wrote (RG46 (b)). */
+  /** A Change days' athlete, program and `clientId` → its answer, recorded only when it wrote (RG46 (b)). */
   const changedDays = new Map<string, Extract<ChangeDaysResult, { ok: true }>>();
-  const copyStarter = copyStarterOnce();
+  const copyStarter = copyStarterOnce(
+    seed.programs.some((p) => p.programPublicId === starterStandIn.programPublicId),
+  );
 
   const refuse = (reason: ProgramRefusal) => ({ ok: false, reason }) as const;
   /** A refusal that keeps its word's literal type, for a member whose result takes a subset. */
@@ -720,6 +765,23 @@ export function createFakeProgramActions(
       return week;
     }, emptyWeek<string>()),
   });
+  /**
+   * The program on screen, as each athlete's facts hold it: its name, workouts and week, from the
+   * view (P59), after any write that changes one of them. Its `order` and `live` are the athlete's.
+   */
+  const syncProgram = (view: ProgramView) => {
+    const program = asFacts(view);
+    for (const id of Object.keys(state.facts ?? {})) {
+      editFacts(id, (f) => ({
+        ...f,
+        programs: f.programs.map((p) =>
+          p.programPublicId === program.programPublicId
+            ? { ...program, order: p.order, live: p.live }
+            : p,
+        ),
+      }));
+    }
+  };
   const listed = (programPublicId: string) =>
     state.programs.find((p) => p.programPublicId === programPublicId);
   /** The program on screen, when it is the one this write names. */
@@ -769,6 +831,14 @@ export function createFakeProgramActions(
           // "Put someone on" names the programs each athlete keeps. A copy's "from" stays frozen.
           for (const c of view.candidates) c.keeps = c.keeps.map((k) => (k === was ? name : k));
         }
+        for (const id of Object.keys(state.facts ?? {})) {
+          editFacts(id, (f) => ({
+            ...f,
+            programs: f.programs.map((p) =>
+              p.programPublicId === programPublicId ? { ...p, name } : p,
+            ),
+          }));
+        }
         changed();
         return { ok: true };
       },
@@ -796,6 +866,7 @@ export function createFakeProgramActions(
         const summary = { name: saved.name, itemCount: saved.items.length };
         if (existing) Object.assign(existing, summary);
         else view?.workouts.push({ workoutPublicId, ...summary, usedOn: [], copiedFrom: null });
+        if (view) syncProgram(view);
         changed();
         return { ok: true, workoutPublicId };
       },
@@ -820,15 +891,7 @@ export function createFakeProgramActions(
         view.week = parsed.data.days;
         for (const workout of view.workouts) workout.usedOn = usedOn(view, workout.workoutPublicId);
         // A week edit is every athlete's on the program (P59): their facts get the new week.
-        const program = asFacts(view);
-        for (const id of Object.keys(state.facts ?? {})) {
-          editFacts(id, (f) => ({
-            ...f,
-            programs: f.programs.map((p) =>
-              p.programPublicId === program.programPublicId ? { ...p, week: program.week } : p,
-            ),
-          }));
-        }
+        syncProgram(view);
         changed();
         return { ok: true };
       },
@@ -871,6 +934,7 @@ export function createFakeProgramActions(
             usedOn: usedOn(view, workoutPublicId),
             copiedFrom: { programName: view.name, on: view.today },
           });
+          syncProgram(view);
         } else {
           // Another program's workouts are not in this fake's state, so it knows that program's
           // names only by what it has copied there: a second copy under a name already copied in
@@ -966,24 +1030,40 @@ export function createFakeProgramActions(
               (a) => a.profilePublicId === candidate.profilePublicId,
             );
             if (athlete) athlete.lastDay = null;
-            editFacts(candidate.profilePublicId, (f) => ({
-              ...f,
-              assignments: f.assignments.map((a) =>
-                a.programPublicId === programPublicId && a.lastDay === view.today
-                  ? { ...a, lastDay: null }
-                  : a,
-              ),
-            }));
+            editFacts(candidate.profilePublicId, (f) => {
+              const undone = f.assignments.find(
+                (a) => a.programPublicId === programPublicId && a.lastDay === view.today,
+              )?.assignmentId;
+              // The assignment and its weekday rows that ended with it (a seed's can) run on.
+              const reopen = <T extends { assignmentId: string; lastDay: string | null }>(
+                row: T,
+              ) =>
+                row.assignmentId === undone && row.lastDay === view.today
+                  ? { ...row, lastDay: null }
+                  : row;
+              return {
+                ...f,
+                assignments: f.assignments.map(reopen),
+                weekdays: f.weekdays.map(reopen),
+              };
+            });
             continue;
           }
           const { profilePublicId, name, keeps } = candidate;
-          // Put on keeps its weekdays in the facts (P62), so the re-read has `days`.
+          const later = keeps.findIndex((kept) => rank(kept) > rank(view.name));
+          const at = later < 0 ? keeps.length : later;
+          const nowKeeps = [...keeps.slice(0, at), view.name, ...keeps.slice(at)];
+          // Put on keeps its weekdays in the facts (P62), so the re-read has `days`; the program
+          // takes its rank among the ones the athlete keeps, as `keeps` lists them.
           const assignmentId = newId();
+          const ranked = (p: ScheduleFacts['programs'][number]) =>
+            nowKeeps.includes(p.name) ? { ...p, order: nowKeeps.indexOf(p.name) } : p;
           editFacts(profilePublicId, (f) => ({
             ...f,
-            programs: f.programs.some((p) => p.programPublicId === programPublicId)
+            programs: (f.programs.some((p) => p.programPublicId === programPublicId)
               ? f.programs
-              : [...f.programs, asFacts(view)],
+              : [...f.programs, asFacts(view)]
+            ).map(ranked),
             assignments: [...f.assignments, { assignmentId, programPublicId, from, lastDay: null }],
             weekdays: [
               ...f.weekdays,
@@ -991,9 +1071,7 @@ export function createFakeProgramActions(
             ],
           }));
           view.athletes.push({ profilePublicId, name, since: from, lastDay: null, alsoOn: keeps });
-          const later = keeps.findIndex((kept) => rank(kept) > rank(view.name));
-          const at = later < 0 ? keeps.length : later;
-          candidate.keeps = [...keeps.slice(0, at), view.name, ...keeps.slice(at)];
+          candidate.keeps = nowKeeps;
           candidate.on = true;
           listed(programPublicId)?.athletes.push(name);
         }
@@ -1020,11 +1098,15 @@ export function createFakeProgramActions(
         if (view && !athlete && removedStarts.has(startKey)) return { ok: true, lastDay: null };
         if (!view || !athlete) return refuse(PROGRAM_REFUSAL.not_found);
 
-        // A start that has not begun, or that begins today, is removed: nothing says they were ever
-        // on it. ⚠️ The real writer removes a start dated today only when nothing is logged under it
-        // (`takeOffSchema`); this fake holds no logged rows, so for it a start dated today never has
-        // any.
-        const removed = !hasStarted(athlete, view.today) || athlete.since === view.today;
+        // A start that has not begun, or that begins today with nothing logged under it, is removed:
+        // nothing says they were ever on it (`takeOffSchema`). The fake knows what is logged only
+        // from the athlete's facts, whose sets hold un-ticked rows too, so an un-ticked set keeps a
+        // start dated today here where the real writer would remove it. With no facts, nothing is.
+        const loggedToday = state.facts?.[profilePublicId]?.sets.some(
+          (set) => set.programPublicId === programPublicId && set.day === view.today,
+        );
+        const removed =
+          !hasStarted(athlete, view.today) || (athlete.since === view.today && !loggedToday);
         const start = (a: { programPublicId: string; lastDay: string | null }) =>
           a.programPublicId === programPublicId && a.lastDay === null;
         editFacts(profilePublicId, (f) => {
@@ -1036,11 +1118,12 @@ export function createFakeProgramActions(
               weekdays: f.weekdays.filter((w) => w.assignmentId !== ending),
             };
           }
-          const end = <T extends { assignmentId: string; lastDay: string | null }>(row: T) =>
-            row.assignmentId === ending && row.lastDay === null
-              ? { ...row, lastDay: view.today }
-              : row;
-          return { ...f, assignments: f.assignments.map(end), weekdays: f.weekdays.map(end) };
+          // The assignment ends today; its weekday rows stay as they are, bounded by it, so a Put on
+          // that undoes this Take off has its weekdays back (as the writer leaves them).
+          const assignments = f.assignments.map((a) =>
+            a.assignmentId === ending ? { ...a, lastDay: view.today } : a,
+          );
+          return { ...f, assignments };
         });
         if (removed) {
           removedStarts.add(startKey);
@@ -1084,11 +1167,13 @@ export function createFakeProgramActions(
         const today = state.program?.today;
         if (!facts || !today) return no(PROGRAM_REFUSAL.not_found);
         // The replay is the caller's (P57): only a Change days that wrote is recorded (RG46 (b)).
-        const replayed = changedDays.get(clientId);
+        // Scoped to the athlete and program its rows are stamped on: another's is not a replay.
+        const key = `${profilePublicId}:${programPublicId}:${clientId}`;
+        const replayed = changedDays.get(key);
         if (replayed) return replayed;
         const { result, write } = decideChangeDays(facts, programPublicId, parsed.data, today);
         if (write && result.ok) {
-          changedDays.set(clientId, result);
+          changedDays.set(key, result);
           editFacts(profilePublicId, (f) => applyChangeDays(f, write));
           changed();
         }

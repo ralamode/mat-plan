@@ -11,7 +11,7 @@ import {
 import { CATALOG_FIXTURE } from '../../catalog/fixture';
 import type { Supervision } from '../../catalog/vocabulary';
 import { TRACKING_TYPE, type TrackingType } from '../../movements';
-import { unitSchema, type Unit } from '../../units';
+import { UNIT_DIMENSION, unitSchema, type Unit } from '../../units';
 import {
   programsByStay,
   showsOnlyLogged,
@@ -769,7 +769,10 @@ function extraUnit(world: ProtoWorld, key: FixtureItemKey): Unit | null | undefi
   const { type } = world.catalog[key];
   const fields = TRACKING_TYPE_FIELDS[type];
   if (fields.slot === null || type === TRACKING_TYPE.weight_reps) return null;
-  if (fields.unit !== null) return 'sec';
+  // A type measured only in time is in seconds, whatever unit it shows by default (dayExtraSchema's
+  // table). A count may be a time too, but takes its item's own unit, below.
+  const [only, ...more] = fields.dimensions;
+  if (only === UNIT_DIMENSION.time && more.length === 0) return 'sec';
   // A distance or a count is in the item's own unit: the one a prescription of it names.
   const named = world.programs
     .flatMap((p) => p.workouts.flatMap((w) => w.items))

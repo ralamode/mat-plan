@@ -803,9 +803,11 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
     name); its ✓s go into the facts' sets, a move is `decideMove` then `applyMove`, and after every
     write it re-derives the day's keys with `scheduleKeys`. A workout leaving the day is kept by id;
     one arriving is the kept one or the seed's. The program fake holds each athlete's facts
-    (`FakeProgramState.facts`, `pendingProgramFacts`); Put on, Take off, a week edit, a move and
-    Change days keep them, and each athlete's `days` and `occurrences` are re-derived. A Change
-    days' `clientId` is recorded only when it wrote (RG46 (b)). **A fake with no facts (every
+    (`FakeProgramState.facts`, `pendingProgramFacts`); Put on (with the program's rank among the
+    athlete's), Take off (the assignment ends; its weekday rows stay, bounded by it), a week edit, a
+    rename, a saved or copied workout, a move and Change days keep them, and each athlete's `days`
+    and `occurrences` are re-derived. The day fake's reorder writes the facts' order. A Change
+    days' `clientId` is recorded only when it wrote (RG46 (b)), for its athlete and program. **A fake with no facts (every
     FAM-1 fixture) answers a move or a Change days `not_found`.** The starter's copy and setup share
     one rule, `firstClientWins`. Each fake answers its named value in `fixtures/results.ts` at a
     listed step, its minted id taken from the answer (`withMintedId`, `fakes.test.ts`). **In
