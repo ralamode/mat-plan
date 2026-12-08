@@ -658,7 +658,7 @@ gantt
   Contract frozen (Gate A)                             :milestone, ga, after c11, 0d
 
   section Ops and performance
-  OPS-3 restore drill (lane O plans, maintainer drills) :       ops3, after lanes, 7d
+  OPS-3 restore drill (lane O plans, maintainer drills) :active, ops3, after lanes, 7d
   PRIV-3 2b, 3 and 3b - lane O                         :        priv3, after lanes, 4d
   OSS-1 ref scan - lane O                              :        oss1, after lanes, 2d
   Maintainer - live Clerk email read (A3)              :done,   clerk, after lanes, 1d
