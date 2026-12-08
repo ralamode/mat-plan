@@ -5282,7 +5282,8 @@ console.log(
   // V1-1b's backfill fixture ~4,500 lines up inserts a `movements` row with RAW SQL and
   // `gen_random_uuid()`: non-seed `public_id`, `pattern IS NULL`, `household_id IS NULL`. Since
   // 2026-11-30 that fixture deletes its row once its own proofs have run, and since 2026-12-07 the
-  // table-wide form is asserted after (4/4) below, over THIS read; the scoped form here stays.
+  // table-wide form is asserted at (4/4) below, over THIS read; the scoped form here stays, and
+  // is the only scoped one (2026-12-08: (4/4)'s scoped copy of it was removed).
   //
   // So the honest invariant is scoped to **rows this run's resolver actually returned**: every one of
   // them is either a curated global row (global-first resolved reference data) or owned by the
@@ -5354,9 +5355,10 @@ console.log(
   // assertion redundant. (`db:verify` never runs against production, which is why the CHECK exists at
   // all; the CHECK cannot express membership, which is why this does.)
   //
-  // Scoped, then table-wide. The SCOPED form reads only rows the resolver returned, and TEN-2b THE
-  // COLUMN IS LIVE at (4) asserts the same set earlier, so a stray the resolver made fails there,
-  // naming the resolver as the writer. The TABLE-WIDE one after it reads every global row
+  // The SCOPED form is TEN-2b THE COLUMN IS LIVE at (4): the same predicate over the rows the
+  // resolver returned, so a stray the resolver made fails there, naming the resolver as the writer.
+  // (4/4) carried a second, identical scoped `deepEqual` that could never fail first; it was removed
+  // 2026-12-08, and only its anti-vacuity check stays here. The TABLE-WIDE one reads every global row
   // in `allMovements` (2026-12-07, plan: docs/plans/td-ten-2c-table-wide-membership.md), whoever wrote
   // it: V1-1b's raw-SQL backfill fixture mints a non-seed row at `household_id IS NULL` and must
   // delete it before (4), and mutation 650 is that cleanup removed.
@@ -5367,16 +5369,7 @@ console.log(
   const resolverGlobal = resolverTouched.filter((m) => m.householdId === null);
   assert.ok(
     resolverGlobal.length > 0,
-    'TEN-2c anti-vacuity: the resolver returned at least one GLOBAL row this run (global-first resolved curated reference data) — otherwise the membership assertion below holds for want of a row',
-  );
-  assert.deepEqual(
-    resolverGlobal
-      .filter((m) => !isFixtureLibraryRow(m))
-      .map((m) => m.publicId)
-      .filter((id) => !MOVEMENT_SEED_PUBLIC_IDS.has(id))
-      .sort(),
-    [],
-    'TEN-2c END-STATE MEMBERSHIP (4/4): every GLOBAL row the resolver returned is a member of MOVEMENT_SEED_PUBLIC_IDS — exact set membership, not a slug test and not a public_id-prefix test (both were tried in this arc and both were wrong). This is layer 2 of movements_global_row_has_pattern, which can only require a `pattern` (or, since CAT-3 A1, a non-strength modality)',
+    'TEN-2c anti-vacuity: the resolver returned at least one GLOBAL row this run (global-first resolved curated reference data) — otherwise TEN-2b THE COLUMN IS LIVE at (4) holds for want of a global row',
   );
   assert.deepEqual(
     appAuthored
@@ -5386,8 +5379,9 @@ console.log(
     [],
     'TEN-2c END-STATE MEMBERSHIP, TABLE-WIDE: as (4) read the table, no GLOBAL movements row written ' +
       'before this point, by any writer, is outside the curated catalog (an exact member of ' +
-      'MOVEMENT_SEED_PUBLIC_IDS, or a test-library row). The scoped assertion above covers only rows the ' +
-      'resolver returned. Rows written after (4) are not seen here',
+      'MOVEMENT_SEED_PUBLIC_IDS, or a global test-library row: a modality and an exact library slug) — exact ' +
+      'membership, never a slug-shape or public_id-prefix test, and layer 2 of movements_global_row_has_pattern, which can only require a `pattern` (or, since CAT-3 A1, a non-strength modality). TEN-2b THE ' +
+      'COLUMN IS LIVE at (4) covers the rows the resolver returned. Rows written after (4) are not seen here',
   );
   // CAT-3 F1-i: "every curated row carries the `pattern` the CHECK requires" read the old built-ins,
   // of which a fixtures database holds none; (1/4) above proves it over the test library's rows.
@@ -5410,7 +5404,8 @@ console.log(
       `duplicate, and a household holds its own row for a SEEDED slug alongside the curated one, on ` +
       `COMMITTED rows (the state movements_slug_unique forbade until 0017); and of ${allMovements.length} rows ` +
       `(${appAuthored.length} app-authored), every row the REAL resolver returned is either curated-global or ` +
-      `owned by the household that asked, with every global one an exact member of MOVEMENT_SEED_PUBLIC_IDS, ` +
+      `owned by the household that asked, with every global one an exact member of MOVEMENT_SEED_PUBLIC_IDS ` +
+      `or a test-library row, ` +
       `and no global row in the table as (4) read it is outside the curated catalog ` +
       `— 2a's all-NULL dark gate, re-taken and inverted twice`,
   );
