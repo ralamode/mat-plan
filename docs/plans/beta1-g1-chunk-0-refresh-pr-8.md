@@ -345,7 +345,7 @@ fails without it.
 | N54 | Fable: P2, rename, a saved or copied workout leave the facts stale                              | **accepted**     | `syncProgram(view)` after each; tests                                                      |
 | N55 | Both: P2, a retried Add after its Remove answers `own_hidden`                                   | **accepted**     | The stored entry with its `hiddenAt`, per `addExtraSchema`; a test                         |
 | N56 | Codex: P2, Remove and Undo check the fixture's day before the writable window                   | **accepted**     | `dayOpenFor` first, `closed_day`; then `not_found`; a test                                 |
-| N57 | Codex: P2, a workout moved back onto a day that lists it as left the week is shown twice        | **accepted**     | One card, the arriving one. No pending fixture reaches it                                  |
+| N57 | Codex: P2, a workout moved back onto a day that lists it as left the week is shown twice        | **accepted**     | One card, the arriving one; a test (N67)                                                   |
 | N58 | Both: P2, the extras test takes Remove's and Undo's id from their own answers; no count control | **accepted**     | Compared with Add's id; a count's whole-value, one-set and own-unit assertions             |
 | N59 | Fable: P2, two Undos in removal order list the extras in the wrong order                        | **accepted**     | Inserted by logged order; a test                                                           |
 | N60 | Fable: P2, the plain ✓ and archived-athlete branches have no test that can fail                 | **accepted**     | A time item's plain ✓; the archived Add                                                    |
@@ -353,5 +353,16 @@ fails without it.
 | N62 | Fable: P2, a ✓ for a workout moved off the day answers `program_changed`                        | **accepted**     | `not_scheduled`; a test                                                                    |
 | N63 | Fable: P2, the plan's "✓ on X, then a move of Y" test is missing                                | **accepted**     | Added                                                                                      |
 | N64 | Fable: P2, no pending fixture pins `movedAway`'s order; a seeded hidden workout's move retry    | **accepted, P2** | The hidden case is stated in `moveOn`'s docblock; the order is 8a's, pinned in its vectors |
+
+**The Fable re-check of the fix** (at `39b807ae`, P0 0 · P1 1 · P2 5), each fixed with a test that fails without it:
+
+| #   | Critique (short)                                                                                                     | Verdict      | Resolution                                                 |
+| --- | -------------------------------------------------------------------------------------------------------------------- | ------------ | ---------------------------------------------------------- |
+| N65 | P1: Put on's undo reopens weekday rows a Change days made today closed, so two live rows of one weekday overlap (K7) | **accepted** | Rows reopen only if they ended with the assignment; a test |
+| N66 | P2: a copy into another program leaves that program's facts stale                                                    | **accepted** | Its athletes' facts take the copy and its weekdays; a test |
+| N67 | P2: N57's branch has no test                                                                                         | **accepted** | A `move-source` day with Heavy A listed as left the week   |
+| N68 | P2: the Remove/Undo window test sends a live entry's id                                                              | **accepted** | An id nobody holds                                         |
+| N69 | P2: after Take off and Put on, the facts' order ignores C37 (a program ending today ranks last)                      | **accepted** | One `rerank` (`programsByStay`) after both; a test         |
+| N70 | P2: three docblocks describe the code before the fix                                                                 | **accepted** | Reworded                                                   |
 
 N41–N49 are Codex's general read at `5a6444a3` (filed as P0 1 · P1 7 · P2 1). Each was checked against the code, the spec, ADR 0007 and chunk 1's plan before its verdict; none holds above P2.

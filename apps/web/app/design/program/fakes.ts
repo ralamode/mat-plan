@@ -223,7 +223,7 @@ export function createFakeDayActions(
   const away = new Map<string | null, DayWorkout>(
     seed?.arrivals.map((w) => [w.workoutPublicId, structuredClone(w)]),
   );
-  /** Extras removed in the session, by entry, with where each stood in the list. */
+  /** Extras removed in the session, by entry, with the token their Remove answered. */
   const hiddenExtras = new Map<string, { hiddenAt: string; extra: DayExtra }>();
   /** Each extra's place in the order it was logged (`DayPlan.extras`): the seed's, then each add. */
   const loggedAt = new Map(plan.extras?.map((e, i) => [e.entryPublicId, i]));
@@ -666,8 +666,8 @@ export type FakeProgramState = {
   items: MovementOptionDTO[];
   /**
    * Each athlete's scheduling facts, by public id (P59; `pendingProgramFacts`): a move, Change days,
-   * Put on, Take off and a week edit keep them, and each athlete's `days` and `occurrences` on the
-   * view are re-derived from them. Absent for a FAM-1 fixture, whose moves are `not_found`.
+   * Put on, Take off, a week edit, a rename and a saved or copied workout keep them, and each
+   * athlete's `days` and `occurrences` on the view are re-derived from them. Absent for a FAM-1 fixture, whose moves are `not_found`.
    */
   facts?: Record<string, ScheduleFacts>;
 };
@@ -704,7 +704,7 @@ const sameName = (a: string, b: string) => foldName(a) === foldName(b);
  *   own type.
  * - Put on starts today or tomorrow and skips whoever is already on it, except someone whose last
  *   day is today: for them it undoes the Take off. Take off ends after today; a start that has not
- *   begun, or that began today (nothing is logged under it here), is removed instead. It answers
+ *   begun, or that began today with no set in the athlete's facts, is removed instead. It answers
  *   which (`lastDay`).
  * - A copy never makes a second workout of one name in a program: that is `name_taken`, and a copy
  *   may carry its own name.
@@ -765,6 +765,31 @@ export function createFakeProgramActions(
       return week;
     }, emptyWeek<string>()),
   });
+  /**
+   * The athlete's current programs renumbered in their order, a program ending today after every
+   * one that stays (C37, as the day's read and `programsByStay` rank them).
+   */
+  const rerank = (f: ScheduleFacts, today: string): ScheduleFacts => {
+    const runsOn = (id: string, test: (lastDay: string | null) => boolean) =>
+      f.assignments.some((a) => a.programPublicId === id && test(a.lastDay));
+    const current = f.programs
+      .filter((p) => p.order !== null)
+      .sort((a, b) => a.order! - b.order!)
+      .map((p) => ({
+        id: p.programPublicId,
+        endsToday:
+          runsOn(p.programPublicId, (d) => d === today) &&
+          !runsOn(p.programPublicId, (d) => d === null || d > today),
+      }));
+    const { staying, ending } = programsByStay(current);
+    const order = [...staying, ...ending].map((p) => p.id);
+    return {
+      ...f,
+      programs: f.programs.map((p) =>
+        order.includes(p.programPublicId) ? { ...p, order: order.indexOf(p.programPublicId) } : p,
+      ),
+    };
+  };
   /**
    * The program on screen, as each athlete's facts hold it: its name, workouts and week, from the
    * view (P59), after any write that changes one of them. Its `order` and `live` are the athlete's.
@@ -946,6 +971,18 @@ export function createFakeProgramActions(
           }
           copiedInto.set(copy.toProgramPublicId, [...there, name]);
           minted.set(copy.clientId, workoutPublicId);
+          // That program's own facts take the copy and its weekdays, for whoever is on it (P59).
+          for (const id of Object.keys(state.facts ?? {})) {
+            editFacts(id, (f) => ({
+              ...f,
+              programs: f.programs.map((p) => {
+                if (p.programPublicId !== copy.toProgramPublicId) return p;
+                const week = { ...p.week };
+                for (const k of copy.weekdays) week[k] = [...week[k], workoutPublicId];
+                return { ...p, workouts: [...p.workouts, { workoutPublicId, name }], week };
+              }),
+            }));
+          }
         }
         changed();
         return { ok: true, workoutPublicId };
@@ -1034,18 +1071,25 @@ export function createFakeProgramActions(
               const undone = f.assignments.find(
                 (a) => a.programPublicId === programPublicId && a.lastDay === view.today,
               )?.assignmentId;
-              // The assignment and its weekday rows that ended with it (a seed's can) run on.
               const reopen = <T extends { assignmentId: string; lastDay: string | null }>(
                 row: T,
               ) =>
                 row.assignmentId === undone && row.lastDay === view.today
                   ? { ...row, lastDay: null }
                   : row;
-              return {
-                ...f,
-                assignments: f.assignments.map(reopen),
-                weekdays: f.weekdays.map(reopen),
-              };
+              // Its weekday rows reopen only if they ended with it (a seed's can): when one runs
+              // past today, those ending today were closed by a Change days and stay closed (K7).
+              const endedWithIt = !f.weekdays.some(
+                (w) => w.assignmentId === undone && (w.lastDay === null || w.lastDay > view.today),
+              );
+              return rerank(
+                {
+                  ...f,
+                  assignments: f.assignments.map(reopen),
+                  weekdays: endedWithIt ? f.weekdays.map(reopen) : f.weekdays,
+                },
+                view.today,
+              );
             });
             continue;
           }
@@ -1058,18 +1102,26 @@ export function createFakeProgramActions(
           const assignmentId = newId();
           const ranked = (p: ScheduleFacts['programs'][number]) =>
             nowKeeps.includes(p.name) ? { ...p, order: nowKeeps.indexOf(p.name) } : p;
-          editFacts(profilePublicId, (f) => ({
-            ...f,
-            programs: (f.programs.some((p) => p.programPublicId === programPublicId)
-              ? f.programs
-              : [...f.programs, asFacts(view)]
-            ).map(ranked),
-            assignments: [...f.assignments, { assignmentId, programPublicId, from, lastDay: null }],
-            weekdays: [
-              ...f.weekdays,
-              ...weekdays.map((weekday) => ({ assignmentId, weekday, from, lastDay: null })),
-            ],
-          }));
+          editFacts(profilePublicId, (f) =>
+            rerank(
+              {
+                ...f,
+                programs: (f.programs.some((p) => p.programPublicId === programPublicId)
+                  ? f.programs
+                  : [...f.programs, asFacts(view)]
+                ).map(ranked),
+                assignments: [
+                  ...f.assignments,
+                  { assignmentId, programPublicId, from, lastDay: null },
+                ],
+                weekdays: [
+                  ...f.weekdays,
+                  ...weekdays.map((weekday) => ({ assignmentId, weekday, from, lastDay: null })),
+                ],
+              },
+              view.today,
+            ),
+          );
           view.athletes.push({ profilePublicId, name, since: from, lastDay: null, alsoOn: keeps });
           candidate.keeps = nowKeeps;
           candidate.on = true;
@@ -1123,7 +1175,7 @@ export function createFakeProgramActions(
           const assignments = f.assignments.map((a) =>
             a.assignmentId === ending ? { ...a, lastDay: view.today } : a,
           );
-          return { ...f, assignments };
+          return rerank({ ...f, assignments }, view.today);
         });
         if (removed) {
           removedStarts.add(startKey);

@@ -2521,8 +2521,10 @@ describe('the fake DayActions: extras (K9)', () => {
     const { profilePublicId } = fake.plan();
     const entryPublicId = fake.plan().extras![0]!.entryPublicId;
     for (const write of [fake.actions.removeExtra, fake.actions.restoreExtra]) {
-      const at = (day: string) => write({ clientId: newId(), profilePublicId, day, entryPublicId });
-      expect(await at(addDays(TODAY, -3))).toEqual(EXTRA_RESULTS.refused);
+      const at = (day: string, id = entryPublicId) =>
+        write({ clientId: newId(), profilePublicId, day, entryPublicId: id });
+      // An entry nobody holds: closed_day proves the window is judged before any lookup.
+      expect(await at(addDays(TODAY, -3), newId())).toEqual(EXTRA_RESULTS.refused);
       expect(await at(YESTERDAY)).toEqual({ ok: false, reason: ROW_REFUSAL.not_found });
     }
     expect(fake.plan().extras).toHaveLength(2);
@@ -2723,6 +2725,19 @@ describe('the fake DayActions: moves, from the facts (P59)', () => {
       ok: false,
       reason: ROW_REFUSAL.not_scheduled,
     });
+  });
+
+  it('a workout listed as left the week that a move brings back is one card', async () => {
+    const arrival = pendingDaySeed('move-source').arrivals.find(
+      (w) => w.workoutPublicId === W.heavyA,
+    )!;
+    const fake = g1Day('move-source', (plan) => {
+      plan.workouts.push({ ...structuredClone(arrival), scheduled: false });
+    });
+    expect(await fake.move(W.heavyA, YESTERDAY, YESTERDAY)).toEqual(MOVE_WORKOUT_RESULTS.movedHome);
+    expect(fake.plan().workouts.filter((w) => w.workoutPublicId === W.heavyA)).toEqual([
+      expect.objectContaining({ scheduled: true }),
+    ]);
   });
 
   it('a third move onto a full day is the named refusal', async () => {
@@ -3081,7 +3096,9 @@ describe('the fake ProgramActions: moves and Change days, from the facts (P59)',
     facts[athleteTwo] = {
       ...two,
       assignments: two.assignments.map((a) => (a.assignmentId === onP1 ? ending(a) : a)),
-      weekdays: two.weekdays.map((w) => (w.assignmentId === onP1 ? ending(w) : w)),
+      weekdays: two.weekdays.map((w) =>
+        w.assignmentId === onP1 && w.lastDay === null ? ending(w) : w,
+      ),
     };
     const program = structuredClone(
       PENDING_PROGRAM_VIEW_FIXTURES['athlete-weekdays'],
@@ -3096,6 +3113,48 @@ describe('the fake ProgramActions: moves and Change days, from the facts (P59)',
       weekdays: [1, 3, 5],
     });
     expect(athlete(fake, athleteTwo)?.occurrences?.some((o) => o.onDay > TODAY)).toBe(true);
+  });
+
+  it("a copy into another program reaches that program's athletes' occurrences", async () => {
+    const fake = g1Builder('occurrences-two-programs');
+    const stretching = fixtureIds.program('p2');
+    const copied = await fake.actions.copyWorkout({
+      clientId: newId(),
+      workoutPublicId: W.heavyA,
+      toProgramPublicId: stretching,
+      weekdays: [1],
+      label: null,
+    });
+    const copyId = (copied as { workoutPublicId: string }).workoutPublicId;
+    const copy = athlete(fake, athleteOne)?.occurrences?.filter(
+      (o) => o.workoutPublicId === copyId,
+    );
+    expect(copy?.length).toBeGreaterThan(0);
+    expect(new Set(copy?.map((o) => o.programName))).toEqual(new Set(['Stretching']));
+  });
+
+  it('a program ending today ranks after the one that stays (C37)', async () => {
+    const fake = g1Builder('occurrences-two-programs');
+    const today = () => athlete(fake, athleteOne)!.occurrences!.filter((o) => o.onDay === TODAY);
+    expect(today()[0]?.programName).toBe(fake.view().name);
+    await fake.actions.takeOff({ programPublicId: p1, profilePublicId: athleteOne });
+    const names = today().map((o) => o.programName);
+    expect(names).toContain(fake.view().name);
+    expect(names.at(-1)).toBe(fake.view().name);
+    expect(names[0]).toBe('Stretching');
+  });
+
+  it('Take off then Put on leaves a Change days made today alone', async () => {
+    const fake = g1Builder('athlete-weekdays');
+    const before = athlete(fake, athleteOne)?.days;
+    await fake.actions.takeOff({ programPublicId: p1, profilePublicId: athleteOne });
+    await fake.actions.putOn({
+      programPublicId: p1,
+      profilePublicIds: [athleteOne],
+      from: TODAY,
+      weekdays: [1],
+    });
+    expect(athlete(fake, athleteOne)?.days).toEqual(before);
   });
 
   it('a Take off ending today, then a Put on that undoes it, keeps the weekdays', async () => {
