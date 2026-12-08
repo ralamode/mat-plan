@@ -11,17 +11,17 @@ import {
 import { CATALOG_FIXTURE } from '../../catalog/fixture';
 import type { Supervision } from '../../catalog/vocabulary';
 import { TRACKING_TYPE, type TrackingType } from '../../movements';
-import { unitSchema, type Unit } from '../../units';
+import { UNIT_DIMENSION, unitSchema, type Unit } from '../../units';
 import {
   programsByStay,
   showsOnlyLogged,
+  type DayExtra,
   type DayItem,
   type DayPlan,
   type DayWorkout,
 } from '../day-shapes';
 import {
   assignmentsOn,
-  isActiveMove,
   movableOccurrences,
   occurrencesOn,
   type ScheduleAssignment,
@@ -39,6 +39,7 @@ import {
   type WorkoutDraftItem,
 } from '../program-shapes';
 import { MOVE_AHEAD_DAYS } from '../schedule';
+import { scheduleKeys, type DayMoveKeys } from '../schedule-rules';
 import { fixtureIds, type FixtureItemKey } from './ids';
 import type {
   ProtoEntry,
@@ -504,7 +505,7 @@ function dayWorkout(
   slot: { wid: string; label: string },
   scheduled: boolean,
   showing: Showing,
-  move?: ScheduleMove,
+  moved?: DayMoveKeys,
 ): DayWorkout {
   const workout = workoutOf(program, slot.wid);
   const logged = world.entries.filter(
@@ -622,25 +623,23 @@ function dayWorkout(
         ([group]) => groupSize(group) > 1 && shownGroups.has(group),
       ),
     ),
-    // The move that brought it here (P28). `canMoveBack` is PR 8's `decideMove`, so never set here.
-    ...(move ? { moved: dayMove(move) } : {}),
+    // The move that brought it here, with its `canMoveBack` (P28, P56: `scheduleKeys`).
+    ...(moved ? { moved } : {}),
   };
 }
 
-/** A move as a day lists it (`dayMoveSchema`): its days, and its reason when one was given. */
-function dayMove(move: ScheduleMove) {
-  const { fromDay, toDay, firstDueDay, reason } = move;
-  return { fromDay, toDay, firstDueDay, ...(reason ? { reason } : {}) };
-}
-
 /**
- * **A G1 world's day keys** (P46): `extras` (in the order logged), `movedAway` (each active move
- * of an occurrence first due here that took it elsewhere, in the order `workouts` would list it at
- * home) and `occurrences` (P43: the list as of today, on the days a card can open Move day, and
+ * **A G1 world's day keys** (P46): `extras` (in the order logged), and from `scheduleKeys` (P56)
+ * `movedAway` (each active move of an occurrence first due here that took it elsewhere, in its
+ * order) and `occurrences` (P43: the list as of today, on the days a card can open Move day, and
  * absent on the others). `extras` and `movedAway` are always there, `[]` for none.
  */
-function g1DayKeys(world: World, athlete: string, day: string, facts: ScheduleFacts) {
-  if (!world.g1) return {};
+function g1DayKeys(
+  world: World,
+  athlete: string,
+  day: string,
+  keys: ReturnType<typeof scheduleKeys>,
+) {
   const extras = (world.extras ?? [])
     .filter((e) => e.ath === athlete && e.day === day)
     .sort((x, y) => x.n - y.n)
@@ -654,37 +653,11 @@ function g1DayKeys(world: World, athlete: string, day: string, facts: ScheduleFa
       amount: e.amount ?? null,
       unit: e.unit ?? null,
     }));
-  const weekday = weekdayOf(day);
-  const programRank = assignmentsOn(facts, day).map((a) => a.programPublicId);
-  const away = facts.moves.flatMap((move) => {
-    if (!isActiveMove(move) || move.firstDueDay !== day || move.toDay === day) return [];
-    const program = facts.programs.find(
-      (p) => p.live && p.workouts.some((w) => w.workoutPublicId === move.workoutPublicId),
-    );
-    if (!program) return [];
-    const workout = program.workouts.find((w) => w.workoutPublicId === move.workoutPublicId)!;
-    const rank = [
-      programRank.indexOf(program.programPublicId),
-      program.week[weekday].indexOf(move.workoutPublicId),
-      program.workouts.indexOf(workout),
-    ];
-    const entry = {
-      programPublicId: program.programPublicId,
-      workoutPublicId: move.workoutPublicId,
-      name: workout.name,
-      ...dayMove(move),
-    };
-    return [{ rank, entry }];
-  });
-  const byRank = (x: { rank: number[] }, y: { rank: number[] }) =>
-    x.rank.reduce((found, n, i) => found || n - y.rank[i]!, 0);
   const ahead = isoDayDiff(day, world.today);
   return {
     extras,
-    movedAway: away.sort(byRank).map((a) => a.entry),
-    ...(ahead >= -1 && ahead <= MOVE_AHEAD_DAYS
-      ? { occurrences: movableOccurrences(facts, world.today) }
-      : {}),
+    movedAway: keys.movedAway ?? [],
+    ...(ahead >= -1 && ahead <= MOVE_AHEAD_DAYS ? { occurrences: keys.occurrences } : {}),
   };
 }
 
@@ -692,6 +665,8 @@ export function dayPlan(world: World, athlete: string, day: string): DayPlan {
   const writable = isWritable(world, athlete, day);
   const future = day > world.today;
   const facts = factsOf(world, athlete);
+  // The G1 schedule keys, derived once (P56); a world without `g1` has none.
+  const keys = world.g1 ? scheduleKeys(facts, world.today, day) : undefined;
   const current = currentPrograms(world, athlete);
   // One order for `programs` and for `workouts`: the programs the athlete is on this day, the
   // current ones in their own order, then any they have since come off, in theirs
@@ -763,13 +738,82 @@ export function dayPlan(world: World, athlete: string, day: string): DayPlan {
           s.slot,
           s.scheduled,
           showing(s.scheduled),
-          s.move,
+          s.move && keys?.moved?.[s.move.workoutPublicId],
         ),
       )
       // The contract's rule: where only what was logged shows, a workout nobody logged is not listed.
       .filter((workout) => !showsOnlyLogged({ writable, future }) || workout.items.length > 0),
-    ...g1DayKeys(world, athlete, day, facts),
+    ...(keys ? g1DayKeys(world, athlete, day, keys) : {}),
   };
+}
+
+/** An item an extra may be logged against (F80): its display fields, and the unit an amount of it is in. */
+export type ExtraItem = Pick<DayExtra, 'itemPublicId' | 'name' | 'trackingType' | 'supervision'> & {
+  unit: Unit | null;
+};
+
+/**
+ * **What the day fake needs beyond its `DayPlan`** (chunk 0 plan P59, F80): the athlete's facts and
+ * the fake's clock, each movable occurrence's workout as it would read on the shown day (one that
+ * arrives by a move comes from here), and the items an extra may name, as a picker lists them.
+ */
+export type DayFakeSeed = {
+  today: string;
+  facts: ScheduleFacts;
+  arrivals: DayWorkout[];
+  items: ExtraItem[];
+};
+
+/** An extra's `unit` by its item's type (`dayExtraSchema`'s table); `undefined` when the world names none. */
+function extraUnit(world: ProtoWorld, key: FixtureItemKey): Unit | null | undefined {
+  const { type } = world.catalog[key];
+  const fields = TRACKING_TYPE_FIELDS[type];
+  if (fields.slot === null || type === TRACKING_TYPE.weight_reps) return null;
+  // A type measured only in time is in seconds, whatever unit it shows by default (dayExtraSchema's
+  // table). A count may be a time too, but takes its item's own unit, below.
+  const [only, ...more] = fields.dimensions;
+  if (only === UNIT_DIMENSION.time && more.length === 0) return 'sec';
+  // A distance or a count is in the item's own unit: the one a prescription of it names.
+  const named = world.programs
+    .flatMap((p) => p.workouts.flatMap((w) => w.items))
+    .find((item) => item.iid === key && item.unit !== undefined);
+  return named?.unit === undefined ? undefined : unitSchema.parse(named.unit);
+}
+
+/** The day fake's seed for one athlete's day of a G1 world (P59): built here, with the read it seeds. */
+export function dayFakeSeed(world: World, athlete: string, day: string): DayFakeSeed {
+  const facts = factsOf(world, athlete);
+  const future = day > world.today;
+  const showing: Showing = future ? 'preview' : isWritable(world, athlete, day) ? 'all' : 'logged';
+  const weekday = weekdayOf(day);
+  const seen = new Set<string>();
+  const arrivals = movableOccurrences(facts, world.today).flatMap((o) => {
+    if (seen.has(o.workoutPublicId)) return [];
+    seen.add(o.workoutPublicId);
+    const program = programByPublicId(world, o.programPublicId);
+    const workout = program.workouts.find((w) => fixtureIds.workout(w.wid) === o.workoutPublicId)!;
+    const slot = program.week[weekday].find((s) => s.wid === workout.wid);
+    return [
+      dayWorkout(
+        world,
+        athlete,
+        day,
+        program,
+        slot ?? { wid: workout.wid, label: '' },
+        true,
+        showing,
+      ),
+    ];
+  });
+  const keys = Object.keys(world.catalog) as FixtureItemKey[];
+  const items = keys.flatMap((key) => {
+    const unit = extraUnit(world, key);
+    if (unit === undefined) return [];
+    const { name, type } = world.catalog[key];
+    const item = { itemPublicId: fixtureIds.item(key), name, trackingType: type };
+    return [{ ...item, ...supervisionOf(world, key), unit }];
+  });
+  return { today: world.today, facts, arrivals, items };
 }
 
 export function workoutDraft(world: World, programId: string, wid: string): WorkoutDraft {
@@ -820,7 +864,7 @@ export function programView(world: World, programId: string): ProgramView {
         since: assignment.from,
         lastDay: assignment.lastDay,
         alsoOn: namesOf(a.id).filter((name) => name !== program.name),
-        ...g1AthleteKeys(world, a.id, programId, assignment.from),
+        ...g1AthleteKeys(world, a.id, programId),
       };
     }),
     candidates: unarchived(world).map((a) => ({
@@ -853,35 +897,15 @@ export function programView(world: World, programId: string): ProgramView {
 }
 
 /**
- * **A G1 world's athlete keys on a program page** (P46): `days`, the weekdays in effect from the
- * day a Change days made now would take effect (today, or tomorrow when this program is logged
- * today by them) or from `since` if later, Monday first, and absent where no weekday row covers that
- * day; and `occurrences`, their list as of today across every program (P43).
+ * **A G1 world's athlete keys on a program page** (P46), from `scheduleKeys` (P56): `days`, the
+ * weekdays in effect from the day a Change days made now would take effect (`changeDaysFrom`),
+ * absent where none is; and `occurrences`, their list as of today across every program (P43).
  */
-function g1AthleteKeys(world: World, athlete: string, programId: string, since: string) {
+function g1AthleteKeys(world: World, athlete: string, programId: string) {
   if (!world.g1) return {};
-  const facts = factsOf(world, athlete);
-  // A set of the program today, live or un-ticked, as `started` counts it (P57).
-  const loggedToday = [...world.entries, ...(world.unticked ?? [])].some(
-    (e) => e.ath === athlete && e.prog === programId && e.day === world.today,
-  );
-  const changeFrom = loggedToday ? addDays(world.today, 1) : world.today;
-  const from = since > changeFrom ? since : changeFrom;
-  const assignment = facts.assignments.find(
-    (a) => a.programPublicId === fixtureIds.program(programId) && coversDay(a, from),
-  );
-  const weekdays = MONDAY_FIRST.filter((weekday) =>
-    facts.weekdays.some(
-      (row) =>
-        row.assignmentId === assignment?.assignmentId &&
-        row.weekday === weekday &&
-        coversDay(row, from),
-    ),
-  );
-  return {
-    ...(weekdays.length ? { days: { weekdays, from } } : {}),
-    occurrences: movableOccurrences(facts, world.today),
-  };
+  const keys = scheduleKeys(factsOf(world, athlete), world.today);
+  const days = keys.days[fixtureIds.program(programId)];
+  return { ...(days ? { days } : {}), occurrences: keys.occurrences };
 }
 
 /**

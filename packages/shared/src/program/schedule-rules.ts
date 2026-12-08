@@ -25,7 +25,8 @@ import type { ChangeDays, ChangeDaysResult, MoveWorkout, MoveWorkoutResult } fro
  * database and no clock (the caller passes `today`). `./dueness` answers "is it due"; this module
  * answers "may it move", "what changes" and "may Move back be offered", from the same facts.
  *
- * **Who reads it:** from PR 8b, the contract's fixture builder and the preview's fakes; then
+ * **Who reads it:** the contract's fixture builder and the preview's fakes (in `apps/web`, the
+ * fakes alone: `program-imports.test.ts`); then
  * chunk 2w's schedule writers, which map a decision's `write` to SQL under the profile lock and are held to
  * this module by the case table (owed). On its own subpath,
  * `@mat-plan/shared/program/schedule-rules`, never the barrel.
@@ -456,8 +457,7 @@ export type MovedAwayKeys = DayMoveKeys & {
 };
 
 /**
- * **The G1 schedule keys, derived once** (P56), for the builder and both fakes, which switch to it
- * in PR 8b (until then `./fixtures/build` derives them itself):
+ * **The G1 schedule keys, derived once** (P56), for the builder and both fakes:
  *
  * - `occurrences`: `movableOccurrences`, each moved one with its `canMoveBack`;
  * - `days`: per program the athlete is on from `changeDaysFrom`'s day, the weekdays in effect then

@@ -93,9 +93,8 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
     '2w: a Change days replay looks up both stamps on soft-deleted weekday rows too, so a replay of an add dropped the same day never re-adds it (bound (a))',
   );
   it.todo(
-    'PR 8b and 2w: a workout or athlete not the caller’s answers `not_found` before the replay lookup (the order’s step 3, the caller’s: `decideMove` is steps 4 to 8)',
+    '2w: a workout or athlete not the caller’s answers `not_found` before the replay lookup (the order’s step 3, the caller’s: `decideMove` is steps 4 to 8; the fakes’ is in `fakes.test.ts`)',
   );
-  it.todo('PR 8b: the fake keeps Put on’s weekdays and returns them as ProgramView’s `days`');
   it.todo(
     '2w: the resolver fills `moved` (its toDay the day), `movedAway` (its firstDueDay the day), both `canMoveBack`s and `days`, live workouts of live programs only',
   );
@@ -104,9 +103,6 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
   );
   it.todo(
     '2w: the resolver fills `occurrences` on the day reads P43 names (yesterday, today, the days to MOVE_AHEAD_DAYS; absent on the others) and on the program view, by P42’s range and order, from `dueness.ts`, held to it by the case table (0b-iii)',
-  );
-  it.todo(
-    'PR 8b: the fakes return `occurrences` on a re-read after a move, the moved occurrence listed once on its new day (0b-iii)',
   );
   it.todo(
     '2w: db:verify holds that no two active moves of one workout land on one day for one athlete (`dueness.ts` keeps the earliest firstDueDay and the other would be due nowhere; PR 7a)',
@@ -129,16 +125,13 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
 // and the named results are written; what reads them is owed here.
 describe('The pending fixtures and the named results: owed by PR 8, PR 10, 2w and each Gate B', () => {
   it.todo(
-    'PR 8b: each fake answers the named value in `fixtures/results.ts` (deep-equal) at a listed step, so a fixture and its fake cannot drift (P49)',
+    'contract owner: the day fake answers `ROW_RESULTS.replayed` (a replay of a row changed since answers it as stored, `applied: false`); PR 8b reached every other named value in `fakes.test.ts` (P49)',
   );
   it.todo(
     'PR 10: the preview lists the pending fixtures through READ_FIXTURE_MAPS (the registry, the harness’s lookups, the route parser and the a11y walk together), with the pending-screen pins (P47)',
   );
   it.todo(
     'PR 10: lanes.ts gives the contract owner the athletes a1001–a1022 of the worst-case household (`worst-case-program`, 7b), outside every lane’s block',
-  );
-  it.todo(
-    'PR 8b: the builder derives its G1 schedule keys through `scheduleKeys` (`schedule-rules.ts`), so a pending fixture’s `movedAway` takes 8a’s order (a workout the week no longer holds on that weekday sorts after the ones it does) and its `canMoveBack`s are set',
   );
   it.todo(
     '2w: the resolver’s three `canMoveBack`s and `days`, and the schedule writers’ answers and writes, agree with `schedule-rules.ts` on the case table',
@@ -164,7 +157,7 @@ describe('The pending fixtures and the named results: owed by PR 8, PR 10, 2w an
 describe('The day shape and the tolerant read: owed by the contract owner', () => {
   it.todo('valueOriginsSchema refuses a slot repeated in `quantities`, as the writers refuse one');
   it.todo(
-    'addExtra’s writer and PR 8’s fake: dayExtraSchema’s table per type, `duration` and `count` as one value with sets 1 (sequencing thread, 2026-12-01)',
+    'addExtra’s writer: dayExtraSchema’s table per type, `duration` and `count` as one value with sets 1 (sequencing thread, 2026-12-01; the fake’s is in `fakes.test.ts`)',
   );
   it.todo(
     'tolerantDayPlanSchema answers a payload nested deeper than a DayPlan without a RangeError',

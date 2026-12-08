@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import * as sharedRoot from '@mat-plan/shared';
+import * as duenessSubpath from '@mat-plan/shared/program/dueness';
+import * as scheduleRulesSubpath from '@mat-plan/shared/program/schedule-rules';
 import * as tolerantSubpath from '@mat-plan/shared/program/tolerant';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
@@ -82,6 +84,15 @@ const WEB_TEST = 'apps/web/test/';
 const DAY_PAGE = 'apps/web/app/p/[profileId]/page.tsx';
 /** The tolerant day reader: `@mat-plan/shared/program/tolerant`, never the root barrel. */
 const TOLERANT = 'packages/shared/src/program/tolerant.ts';
+/**
+ * The schedule rules (Beta 1 chunk 0, PR 8b, P58): "is it due" and "may it move". In `apps/web` only
+ * the preview's fakes decide from facts; a screen reads the keys a read carries, never the rule.
+ */
+const SCHEDULE_RULES = [
+  'packages/shared/src/program/dueness.ts',
+  'packages/shared/src/program/schedule-rules.ts',
+];
+const PREVIEW_FAKES = 'apps/web/app/design/program/fakes.ts';
 /** Beta 1 chunk 0, PR 6: the case table's real runner, and the one module it takes from `scripts/`. */
 const REAL_RUNNER = 'apps/web/test/case-table/real-runner.test.ts';
 const TEST_DATABASE = 'packages/db/scripts/verify/test-database.ts';
@@ -226,6 +237,7 @@ const MODULES: readonly { files: readonly string[]; may: (file: string) => boole
     files: [TOLERANT],
     may: () => false,
   },
+  { files: SCHEDULE_RULES, may: (f) => f === PREVIEW_FAKES },
 ];
 
 /** The kinds that reach the package without naming what they take: refused everywhere. */
@@ -1452,6 +1464,33 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
         // The control: a planted import from packages/db resolves to the module.
         const planted = importsOf(join(REPO_DIR, 'packages/db/src/planted.ts'), IMPORT_IT);
         expect(planted.imports.map((i) => i.resolved)).toEqual([TOLERANT]);
+      });
+    });
+
+    describe('the schedule rules: the preview’s fakes alone (Beta 1 chunk 0, PR 8b, P58)', () => {
+      it('neither module is in the root barrel, which client components import', () => {
+        const exported = [...Object.keys(duenessSubpath), ...Object.keys(scheduleRulesSubpath)];
+        expect(exported.filter((name) => name in sharedRoot)).toEqual([]);
+        // The control: each subpath has its rules.
+        expect(duenessSubpath).toHaveProperty('occurrencesOn');
+        expect(scheduleRulesSubpath).toHaveProperty('decideMove');
+      });
+
+      it('in apps/web only the fakes import them', () => {
+        const importers = webDomain().filter((f) =>
+          importsOf(join(REPO_DIR, f)).imports.some(
+            (i) => i.resolved !== null && SCHEDULE_RULES.includes(i.resolved),
+          ),
+        );
+        expect(importers).toEqual([PREVIEW_FAKES]);
+        // The control: the same import from a lane's screen is a `module` violation.
+        for (const subpath of ['dueness', 'schedule-rules']) {
+          const text = `import { x } from '@mat-plan/shared/program/${subpath}';`;
+          expect(violations('apps/web/components/day/day-screen.tsx', text)).toContainEqual(
+            expect.objectContaining({ rule: 'module' }),
+          );
+          expect(violations(PREVIEW_FAKES, text).map((v) => v.rule)).not.toContain('module');
+        }
       });
     });
 
