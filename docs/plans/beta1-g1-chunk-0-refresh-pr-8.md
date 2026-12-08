@@ -374,4 +374,12 @@ fails without it.
 | N73 | P2: a copy into another program can write a second workout of one name into its facts                                                | **accepted**         | The names its facts hold are a clash too (`name_taken`); its caps stay uncounted, said in the code; a test           |
 | N74 | P2, latent: a seed with a Change days from tomorrow and a Take off today has no rows from tomorrow, so the undo reopens the old ones | **accepted, stated** | No pending fixture is that world; the limit is in the code beside `endedWithIt`                                      |
 
+**The Fable re-check 3** (at `b2ec3f33`, P0 0 · P1 0 · P2 3), which ends the chain:
+
+| #   | Critique (short)                                                                                          | Verdict              | Resolution                                                                                                                |
+| --- | --------------------------------------------------------------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| N75 | P2: a repeated Take off overwrites the recorded place                                                     | **accepted**         | A repeat with nothing open changes nothing, as the writer returns early; the undo drops the record and ends with `rerank` |
+| N76 | P2: N71's test proves "back to first", not "back in its place"                                            | **accepted**         | A program in the middle of three, with a repeated Take off; it fails without the placement or the guard                   |
+| N77 | P2, latent: a seed's ending-today assignment has no record, so its undo goes after the programs that stay | **accepted, stated** | No pending fixture has one; the docblock and the undo say it differs from the writer                                      |
+
 N41–N49 are Codex's general read at `5a6444a3` (filed as P0 1 · P1 7 · P2 1). Each was checked against the code, the spec, ADR 0007 and chunk 1's plan before its verdict; none holds above P2.

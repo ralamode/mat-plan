@@ -3212,6 +3212,51 @@ describe('the fake ProgramActions: moves and Change days, from the facts (P59)',
     ).toMatchObject({ ok: true });
   });
 
+  it('an undone Take off of a program in the middle puts it back between the same two, even after a repeat', async () => {
+    const facts = pendingProgramFacts('athlete-weekdays');
+    const own = facts[adultOne]!.programs[0]!;
+    const one = facts[athleteOne]!;
+    facts[athleteOne] = {
+      ...one,
+      programs: [
+        { ...own, order: 0 },
+        ...one.programs.map((p) => ({ ...p, order: p.order === null ? null : p.order + 1 })),
+      ],
+      assignments: [
+        ...one.assignments,
+        {
+          assignmentId: newId(),
+          programPublicId: own.programPublicId,
+          from: '2026-11-09',
+          lastDay: null,
+        },
+      ],
+    };
+    const program = structuredClone(
+      PENDING_PROGRAM_VIEW_FIXTURES['athlete-weekdays'],
+    ) as ProgramView;
+    const fake = builder({ program, facts });
+    const order = () =>
+      fake
+        .state()
+        .facts![athleteOne]!.programs.filter((p) => p.order !== null)
+        .sort((a, b) => a.order! - b.order!)
+        .map((p) => p.programPublicId);
+    const before = order();
+    expect(before.indexOf(p1)).toBe(1);
+    const takeOff = { programPublicId: p1, profilePublicId: athleteOne };
+    await fake.actions.takeOff(takeOff);
+    expect(await fake.actions.takeOff(takeOff)).toEqual({ ok: true, lastDay: TODAY });
+    expect(order().at(-1)).toBe(p1);
+    await fake.actions.putOn({
+      programPublicId: p1,
+      profilePublicIds: [athleteOne],
+      from: TODAY,
+      weekdays: [1],
+    });
+    expect(order()).toEqual(before);
+  });
+
   it('Take off then Put on leaves a Change days made today alone', async () => {
     const fake = g1Builder('athlete-weekdays');
     const before = athlete(fake, athleteOne)?.days;

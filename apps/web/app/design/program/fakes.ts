@@ -723,7 +723,8 @@ export function createFakeProgramActions(
   const removedStarts = new Set<string>();
   /**
    * The programs ahead of one a Take off ended, as `program:profile` → their ids: an undo puts it
-   * back after the last of them that still stays (D41, as the writer does).
+   * back after the last of them that still stays (D41, as the writer does for a Take off this
+   * fake made; a seed's ending assignment has no record, so its undo puts it after the others).
    */
   const endedPlaces = new Map<string, string[]>();
   /** A Change days' athlete, program and `clientId` → its answer, recorded only when it wrote (RG46 (b)). */
@@ -1103,9 +1104,13 @@ export function createFakeProgramActions(
                 view.today,
               );
               // Back in its place: after the last program ahead of it at the Take off that is
-              // still current (D41). With no record (a seed's), `rerank` keeps it where it is.
-              const ahead = endedPlaces.get(`${programPublicId}:${candidate.profilePublicId}`);
+              // still current (D41). ⚠️ With no record (a seed's assignment ending today) it goes
+              // after the programs that stay, where the writer would put it back in its old place;
+              // no pending fixture has one.
+              const key = `${programPublicId}:${candidate.profilePublicId}`;
+              const ahead = endedPlaces.get(key);
               if (!ahead) return reopened;
+              endedPlaces.delete(key);
               const order = reopened.programs
                 .filter((p) => p.order !== null && p.programPublicId !== programPublicId)
                 .sort((a, b) => a.order! - b.order!)
@@ -1113,7 +1118,7 @@ export function createFakeProgramActions(
               let after = -1;
               order.forEach((id, i) => void (ahead.includes(id) && (after = i)));
               order.splice(after + 1, 0, programPublicId);
-              return {
+              const placed = {
                 ...reopened,
                 programs: reopened.programs.map((p) =>
                   order.includes(p.programPublicId)
@@ -1121,6 +1126,8 @@ export function createFakeProgramActions(
                     : p,
                 ),
               };
+              // Never behind a program that ends today (C37).
+              return rerank(placed, view.today);
             });
             continue;
           }
@@ -1203,6 +1210,8 @@ export function createFakeProgramActions(
           }
           // The assignment ends today; its weekday rows stay as they are, bounded by it, so a Put on
           // that undoes this Take off has its weekdays back (as the writer leaves them).
+          // A repeat, with nothing left open to end, changes nothing (as the writer returns early).
+          if (ending === undefined) return f;
           const assignments = f.assignments.map((a) =>
             a.assignmentId === ending ? { ...a, lastDay: view.today } : a,
           );
