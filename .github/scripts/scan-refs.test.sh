@@ -90,6 +90,14 @@ wg checkout -q main
 SIGNED="$(printf 'tree %s\nparent %s\nauthor A <a@example.com> 1700000000 +0000\ncommitter A <a@example.com> 1700000000 +0000\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n x%sy\n -----END PGP SIGNATURE-----\n\na clean message\n' \
   "$(wg rev-parse 'main^{tree}')" "$(wg rev-parse main)" "$THIRD" | wg hash-object -t commit -w --stdin)"
 pushq origin "$SIGNED:refs/heads/signed"
+# A merge tag's text is text (only its signature is not); a wrong encoding label hides nothing; a
+# signed tag's signature, at the end of its message, is not text.
+hdr="tree $(wg rev-parse 'main^{tree}')\nparent $(wg rev-parse main)\nauthor A <a@example.com> 1700000000 +0000\ncommitter A <a@example.com> 1700000000 +0000"
+MERGETAG="$(printf "$hdr"'\nmergetag object %s\n type commit\n tag v0\n tagger T <t@example.com> 1700000000 +0000\n \n a merged tag for %s\n\nclean\n' "$(wg rev-parse main)" "$THIRD" | wg hash-object -t commit -w --stdin)"
+MISLABELLED="$(printf "$hdr"'\nencoding UTF-16LE\n\nsays %s\n' "$THIRD" | wg hash-object -t commit -w --stdin)"
+UNKNOWN_HDR="$(printf "$hdr"'\nx-reviewed-by %s\n\nclean\n' "$THIRD" | wg hash-object -t commit -w --stdin)"
+SIGNED_TAG="$(printf 'object %s\ntype commit\ntag v9\ntagger T <t@example.com> 1700000000 +0000\n\nclean\n-----BEGIN PGP SIGNATURE-----\n\nx%sy\n-----END PGP SIGNATURE-----\n' "$(wg rev-parse main)" "$THIRD" | wg hash-object -t tag -w --stdin)"
+pushq origin "$UNKNOWN_HDR:refs/heads/unknown-header" "$MERGETAG:refs/heads/mergetag" "$MISLABELLED:refs/heads/mislabelled" "$SIGNED_TAG:refs/tags/v9"
 check "setup: the replaced head is on no ref of the remote" '[ -z "$(rg for-each-ref --contains "$FP_OLD" 2>/dev/null)" ]'
 
 # The fake GitHub API. Its content is a JSON file the test rewrites between phases.
@@ -113,7 +121,7 @@ const server = createServer((req, res) => {
       const { query, variables } = JSON.parse(body);
       if (query.includes('timelineItems')) {
         if (!query.includes('HEAD_REF_FORCE_PUSHED_EVENT')) return res.writeHead(400).end();
-        const nodes = variables.ids.map((id) => ({ id, timelineItems: { pageInfo: { hasNextPage: false }, nodes: (fx.forcePushed[id] ?? []).map((oid) => ({ beforeCommit: { oid } })) } }));
+        const nodes = variables.ids.map((id) => ({ id, timelineItems: { pageInfo: { hasNextPage: false }, nodes: (fx.forcePushed[id] ?? []).map((e) => (typeof e === 'string' ? { createdAt: '2026-11-01T00:00:00Z', beforeCommit: { oid: e } } : { createdAt: e.at, beforeCommit: { oid: e.oid } })) } }));
         return json(res, { data: { nodes } });
       }
       if (!query.includes('userContentEdits') || !query.includes('after:$after')) return res.writeHead(400).end();
@@ -208,12 +216,12 @@ q() {
 }
 
 # 1. Every surface is found; nothing printed or recorded holds a term; a stale mirror is swept.
-FIX_P1_COMMENTS='[{"body":"Gorp Wazzle","issue_url":"https://x/issues/8","created_at":"2026-11-01T00:00:00Z","node_id":"C9","html_url":"https://x/issues/8#Gorp%20Wazzle"}]'
+FIX_P1_COMMENTS='[{"body":"Gorp Wazzle","issue_url":"https://x/issues/8","created_at":"2026-11-01T00:00:00Z","node_id":"C9","html_url":"https://x/issues/8#Gorp%20Wazzle%ZZ%C3"}]'
 FIX_P1='{"reviewComments":[{"body":"fine","diff_hunk":"+ @THIRD@","path":"a.txt","pull_request_url":"https://x/pulls/7","created_at":"2026-11-01T00:00:00Z","node_id":"RC1","html_url":"https://x/pull/7#rc1"}],
   "pulls":[{"number":7,"head":{"ref":"topic-@THIRD@","label":"o:topic"},"base":{"ref":"main"},"created_at":"2026-11-01T00:00:00Z","html_url":"https://x/pull/7"}],
   "edits":{"N7":[[{"diff":"clean","editedAt":"2026-11-02T00:00:00Z"}],[{"diff":"old text with @THIRD@","editedAt":"2026-11-01T00:00:00Z"}]]},
   "forcePushed":{"N9":["'"$FP_OLD"'"]},
-  "activity":[{"activity_type":"branch_deletion","ref":"refs/heads/gone-@THIRD@","before":"'"$FP_OLD"'"}],
+  "activity":[{"id":101,"activity_type":"branch_deletion","ref":"refs/heads/gone-@THIRD@","before":"'"$FP_OLD"'","timestamp":"2026-11-01T00:00:00Z"}],
   "labels":[{"name":"@THIRD@ label","description":"","url":"https://x/labels/@THIRD@%20label"}]}'
 fixture "$FIX_P1_COMMENTS" "$FIX_P1"
 mkdir -p "$TMPDIR/scan-refs-stale"
@@ -237,6 +245,10 @@ check "found in a deleted branch's name in the activity log" 'q "x.kind===\"bran
 check "found in a label, recorded at an address without its name" 'q "x.kind===\"label\" && x.url.endsWith(\"(one of them)\")"'
 check "a percent-encoded term in an address is not printed or recorded" '! grep -rqi "gorp%20wazzle" "$T/out" "$W/.local-secrets/" --exclude=pii-terms.txt && q "x.url===\"(withheld)\""'
 check "a signature block holding the term is not message text" '! q "x.commit===a[0]" "$SIGNED"'
+check "a merge tag's message inside a commit is read" 'q "x.commit===a[0] && x.where===\"commit message\"" "$MERGETAG"'
+check "a header git does not know is read as text" 'q "x.commit===a[0]" "$UNKNOWN_HDR"'
+check "a commit labelled with a wrong encoding is still read" 'q "x.commit===a[0]" "$MISLABELLED"'
+check "a signed tag's signature is not message text" '! q "x.tag===a[0]" "$SIGNED_TAG"'
 check "found in a review comment's quoted lines" 'q "x.kind===\"review comment\""'
 check "found in an earlier revision on the second page of edit history" 'q "x.kind===\"pull request (an earlier revision)\""'
 check "found in a pull request's branch name" 'q "x.kind===\"pull request branch names\""'
@@ -309,10 +321,12 @@ rg update-ref -d "refs/heads/topic-$THIRD"
 FIX_PRTEXT='[{"body":"thanks @HOME@","issue_url":"https://x/issues/7","created_at":"2026-11-01T00:00:00Z","node_id":"C2","html_url":"https://x/pull/7#c2"}]'
 FIX_ISSUETEXT='[{"body":"thanks @HOME@","issue_url":"https://x/issues/8","created_at":"2026-11-01T00:00:00Z","node_id":"C3","html_url":"https://x/issues/8#c3"}]'
 wg checkout -q --detach main && commit hp.txt "replaced, says $HOME_TERM" "a head replaced before the sign-off"
-HP_OLD="$(wg rev-parse HEAD)" && pushq origin HEAD:refs/pull/11/head
+HP_OLD="$(wg rev-parse HEAD)" && HP_BLOB="$(wg rev-parse HEAD:hp.txt)" && pushq origin HEAD:refs/pull/11/head
 wg reset -q --hard main && pushq -f origin HEAD:refs/pull/11/head && wg checkout -q main
 pushq origin "main:refs/heads/topic-$HOME_TERM" # a household term in a ref name, signed with the rest
-FIX_HP='{"forcePushed":{"N7":["'"$HP_OLD"'"]}}'
+# Replaced, and the branch pushed, before the sign-off (the events' times, not the commit's).
+FIX_HP='{"forcePushed":{"N7":[{"oid":"'"$HP_OLD"'","at":"2026-11-01T00:00:00Z"}]},
+  "activity":[{"id":201,"activity_type":"push","ref":"refs/heads/topic-@HOME@","timestamp":"2026-11-01T00:00:00Z"}]}'
 fixture "$FIX_PRTEXT" "$FIX_HP"
 terms '[third-party]\nNobodyAtAllHere\n[household]\n%s\nScratch | author-ok\n' "$HOME_TERM"
 scan; code=$?
@@ -324,6 +338,7 @@ check "a second --sign-off is refused" '[ "$code" -eq 2 ]'
 scan; code=$?
 check "inside the snapshot, the household class passes (pull-request text before it too)" '[ "$code" -eq 0 ] && grep -q "Household: pass" "$T/out" && grep -q "pull requests 7" "$T/out"'
 check "a match still present after the rename date is listed" 'grep -Eq "still present after the 2026-10-08 rename .*: [1-9]" "$T/out"'
+check "an accepted match in a replaced head is listed too" 'grep -q "$HP_BLOB" "$T/out"'
 commit later.txt "plain" "after the sign-off, by an author-ok author" && pushq origin main
 scan; code=$?
 check "a commit after the sign-off by an author-ok author passes" '[ "$code" -eq 0 ]'
@@ -334,6 +349,17 @@ terms '[third-party]\nNobodyAtAllHere\n[household]\n%s\nScratch | author-ok\n' "
 fixture '[{"body":"thanks @HOME@","issue_url":"https://x/issues/7","created_at":"2099-01-01T00:00:00Z","node_id":"C4","html_url":"https://x/pull/7#c4"}]' "$FIX_HP"
 scan; code=$?
 check "household text on a pull request after the sign-off is not accepted" '[ "$code" -eq 1 ] && q "x.kind===\"pull request comment\""'
+fixture "$FIX_PRTEXT" '{"forcePushed":{"N7":[{"oid":"'"$HP_OLD"'","at":"2099-01-01T00:00:00Z"}]}}'
+scan; code=$?
+check "a head replaced after the sign-off is not accepted, whatever its commit date" '[ "$code" -eq 1 ] && q "x.blob===a[0]" "$HP_BLOB"'
+fixture "$FIX_PRTEXT" '{"forcePushed":{"N7":[{"oid":"'"$HP_OLD"'","at":"2026-11-01T00:00:00Z"}]},
+  "activity":[{"id":202,"activity_type":"push","ref":"refs/heads/new-@HOME@","timestamp":"2099-01-01T00:00:00Z"}]}'
+scan; code=$?
+check "a branch name first in the activity log after the sign-off is not accepted" '[ "$code" -eq 1 ] && q "x.kind===\"branch name in the activity log\" && x.url.includes(\"202\")"'
+fixture "$FIX_PRTEXT" '{"forcePushed":{"N7":[{"oid":"'"$HP_OLD"'","at":"2026-11-01T00:00:00Z"}]},
+  "issues":[{"number":7,"pull_request":{},"title":"for @HOME@","body":"clean","created_at":"2026-11-01T00:00:00Z","updated_at":"2099-01-01T00:00:00Z","node_id":"N7","html_url":"https://x/pull/7"}]}'
+scan; code=$?
+check "a pull request retitled after the sign-off is not accepted" '[ "$code" -eq 1 ] && q "x.kind===\"pull request title\""'
 fixture "$FIX_ISSUETEXT" "$FIX_HP"
 scan; code=$?
 check "household text on an issue (not a pull request) is never accepted" '[ "$code" -eq 1 ] && q "x.kind===\"issue comment\""'
@@ -349,6 +375,11 @@ wg reset -q --hard HEAD~1 && pushq -f origin main
 terms '[third-party]\nNobodyAtAllHere\n[household]\n%s\nScratch | author-ok\nwritten by\n' "$HOME_TERM"
 scan; code=$?
 check "a household term added after the sign-off is not accepted until signed" '[ "$code" -eq 1 ] && grep -q "not in the sign-off" "$T/out"'
+terms '[third-party]\nNobodyAtAllHere\n[household]\n%s\nScratch | author-ok\nNewauthorx | author-ok\n' "$HOME_TERM"
+wg -c user.name="Newauthorx" commit -q --allow-empty -m "an author-ok term added after the sign-off" && pushq origin main
+scan; code=$?
+check "an author-ok term added after the sign-off is not accepted until signed" '[ "$code" -eq 1 ] && q "x.where===\"author\""'
+wg reset -q --hard HEAD~1 && pushq -f origin main
 check "still no term in any output or record" '! leaks'
 
 # 6. The pre-push hook, on real pushes from a worktree.
@@ -377,8 +408,10 @@ wtg push -q origin --delete "old-$THIRD" >"$T/out" 2>&1; code=$?
 check "deleting a branch whose name holds a term is not refused (it is the removal)" '[ "$code" -eq 0 ] && ! rg rev-parse -q --verify "refs/heads/old-$THIRD" >/dev/null'
 terms '[third-party]\n%s\n[household]\n%s | author-ok\n' "$THIRD" "$HOME_TERM"
 wtg -c user.name="$HOME_TERM" commit -q --allow-empty -m "the maintainer's own author line"
+check "the hook refuses an author-ok term the sign-off did not sign" 'refused from-worktree'
+mv "$W/.local-secrets/pii-signoff.json" "$T/signoff-away.json"
 wtg push origin from-worktree >"$T/out" 2>&1; code=$?
-check "a push by an author-ok household author passes" '[ "$code" -eq 0 ]'
+check "a push by an author-ok household author passes (no sign-off yet)" '[ "$code" -eq 0 ]'
 terms '[third-party]\n%s\n' "$THIRD"
 printf 'plain\n' >"$T/wt/push.txt" && wtg add -A && wtg commit -qm "clean push"
 wtg push origin from-worktree >"$T/out" 2>&1; code=$?

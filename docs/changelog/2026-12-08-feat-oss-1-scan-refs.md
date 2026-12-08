@@ -9,8 +9,8 @@ Tooling and docs only; the app does not change.
   a renamed file is still seen under its old name), commit and tag messages and author lines; and,
   through the API, every pull request's and issue's text and branch names, review, review comment,
   label, milestone and edit history. Third-party names must match nowhere; the household's own may
-  match only inside the snapshot and the terms the maintainer signs off. It prints a term only as its
-  line number, keeps its mirror clone in a temporary folder it always removes, records the ids of every
+  match only where they were public before the maintainer's sign-off, for the terms it signed. It
+  prints a term only as its line number, keeps its mirror clone in a temporary folder it always removes, records the ids of every
   failing match locally for the GitHub Support request and the proof of removal, and treats an
   incomplete run as no pass.
 - **The pre-push hook** runs the same search over the commits being pushed, on the machine that has

@@ -1691,7 +1691,8 @@ pnpm scan:refs          # from the main checkout; needs `gh auth login` for the 
 ```
 
 It mirrors the remote into a private temporary folder (removed on exit, failure and every catchable
-signal; a folder a killed run left is removed by the next scan or push) and reads every object the branches,
+signal; a folder a killed run left is removed by the next scan or push that uses the same temp
+directory) and reads every object the branches,
 pull-request refs and tags reach, one walk per class: each text file, each **file and directory
 name** (per tree, so a renamed or duplicated file is still seen under its old name), each commit
 message and author line, each annotated tag. Through the API (~1,000+ calls, no term sent) it reads
@@ -1727,9 +1728,12 @@ the proof use. A file from a passing run holds nothing; delete it.
 - **The sign-off.** Once the maintainer has signed the household's acceptance (the plan's Q1),
   `pnpm scan:refs --sign-off` records, for this remote, a digest of each of today's ref names with its
   commit id and a digest of each household term with its options to `.local-secrets/pii-signoff.json` (once; it refuses a second). After that a
-  household term passes only in objects reachable from those refs or from a replaced head committed
-  before the sign-off, in pull-request text dated before the sign-off, and, for an `author-ok` term, in author lines. A household term added later is not
-  accepted until a new sign-off. The scan lists every accepted match **still present after the
+  household term passes only where it was public before the sign-off: in objects reachable from
+  those refs or from a head **replaced or deleted** before it (by GitHub's event time, not the
+  commit's date), in pull-request text and activity-log branch names dated before it, and, for a
+  signed `author-ok` term, in author lines (the hook too). A household term, or an option such as
+  `allow=`, added later is not accepted until a new sign-off; re-signing moves the snapshot to that
+  day, so everything published since is accepted with it: run the scan first and fix what it lists. The scan lists every accepted match **still present after the
   2026-10-08 rename**: each is **fixed**, except the applied migration's comment.
 
 ### 4. Remove the third party's data
@@ -1746,6 +1750,9 @@ the proof use. A file from a passing run holds nothing; delete it.
    runs of the affected pull requests (their logs are public for 90 days):
    `gh run list --branch <head branch> --limit 1000 --json databaseId -q '.[].databaseId'`, then
    `gh run delete <id>` for each. Their preview deployments: `pnpm preview:purge` (OPS-1 step 7).
+   A label or milestone that names someone: renamed or deleted (Issues → Labels, Milestones).
+4. **What only Support removes:** a branch name in the activity log (the ids file records its entry
+   ids): name those entry ids in the Support request too.
 
 ### 5. The proof, signed out (after Support answers)
 

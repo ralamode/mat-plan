@@ -31,8 +31,9 @@
  *   commits that introduced each, the refs that still reach them and the public text's addresses, to a
  *   NEW `.local-secrets/pii-scan-ids-<time>.json` each run: the proof by id needs the ids from before.
  * - **Household acceptance** (the plan's Q1), for the terms the sign-off recorded: objects reachable
- *   from the signed-off refs of THIS remote; pull-request text dated before the sign-off; author lines
- *   for `author-ok` terms. A match still present after the 2026-10-08 rename is listed on its own line.
+ *   from the signed-off refs of THIS remote, or from a head replaced or deleted before the sign-off;
+ *   pull-request text and activity-log branch names dated before it; author lines for signed
+ *   `author-ok` terms. A match still present after the 2026-10-08 rename is listed on its own line.
  *   A third-party match is never accepted.
  * - Exit: 0 both classes hold · 1 a term matched where it may not · 2 could not scan · 3 clean but
  *   incomplete (`--no-api`, a text or replaced head it could not read). Only 0 is a pass.
@@ -94,8 +95,19 @@ export const digest = (t) =>
   sha256(`${t.cls}\n${t.norm}\n${t.authorOk ? 'author-ok' : ''}\n${[...t.allow].sort().join(',')}`);
 /** A ref name or remote in the sign-off: a digest, so no name is stored and line numbers can move. */
 const nameKey = (s) => sha256(`name\n${s}`);
-/** A remote address without any user or token in it. */
-const bareRemote = (s) => String(s).replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, '$1');
+/** A remote address without any user or token in it (up to the last `@` before the path). */
+const bareRemote = (s) => String(s).replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/]*@/i, '$1');
+/** One remote, however it is written: host and path, lower-cased host, no user, no `.git`. */
+const remoteId = (s) => {
+  const b = bareRemote(s).trim();
+  const ssh = /^[^/@:]+@([^:/]+):(.+)$/.exec(b); // git@github.com:owner/repo
+  const url = /^[a-z][a-z0-9+.-]*:\/\/([^/]*)(\/.*)?$/i.exec(b);
+  const [host, path] = ssh ? [ssh[1], ssh[2]] : url ? [url[1], url[2] ?? ''] : ['', b];
+  return `${host.toLowerCase()}/${path
+    .replace(/^\/+/, '')
+    .replace(/\.git\/?$/, '')
+    .replace(/\/+$/, '')}`;
+};
 
 /**
  * An untrusted value with every term replaced by `[#<line>]` (the same matching as the scan, longest
@@ -116,15 +128,19 @@ export function redact(value) {
     .split(OID_RUN)
     .filter((_p, i) => i % 2 === 0)
     .join(' ');
-  let decoded = rest;
-  try {
-    decoded = decodeURIComponent(rest);
-  } catch {
-    // not percent-encoded
-  }
+  // Each run of %XX on its own, twice (a double-encoded value): one bad escape spoils nothing else.
+  const decodeRuns = (v) =>
+    v.replace(/(?:%[0-9a-f]{2})+/gi, (run) => {
+      try {
+        return decodeURIComponent(run);
+      } catch {
+        return Buffer.from(run.replaceAll('%', ''), 'hex').toString('latin1');
+      }
+    });
+  const decoded = decodeRuns(decodeRuns(rest));
   return termsIn(rest).length ||
     termsIn(decoded).length ||
-    termsIn(decoded.replace(/[+_-]/g, ' ')).length
+    termsIn(decoded.replace(/[+_.-]/g, ' ')).length
     ? '(withheld)'
     : out;
 }
@@ -205,7 +221,8 @@ function termsIn(text, oid) {
 }
 
 /** Q1 accepts the maintainer's commit author: a household term marked `author-ok`, in a people line. */
-const isPeopleOk = (m) => m.where === 'author' && m.term.cls === 'household' && m.term.authorOk;
+const isPeopleOk = (m) =>
+  m.where === 'author' && m.term.cls === 'household' && m.term.authorOk && !m.term.unsigned;
 
 // ---------------------------------------------------------------- git
 
@@ -355,37 +372,53 @@ function* treeEntries(buf) {
 }
 
 /**
- * Splits a commit or tag into its people lines, its date and its message (a tag's name included).
- * The other headers are ids and signatures (`tree`, `parent`, `gpgsig` and its continuation lines,
- * `mergetag`): base64 matches short names at random, so they are not text. The message is decoded
- * by the object's `encoding` header, as git log would.
+ * Splits a commit or tag into its people lines, its date and the rest: every header but the ids
+ * (`tree`, `parent`, `object`, `type`) and the signatures (`gpgsig*`, and the armoured block inside a
+ * `mergetag`, whose tag text is kept), then the message. Base64 matches short names at random, so a
+ * signature is not text; a signed tag's signature at the end of its message is cut too. Read both as
+ * the `encoding` header says and as UTF-8, so a wrong label hides nothing.
  */
+const ID_HEADERS = /^(tree|parent|object|type) /;
+const ARMOUR = /-----BEGIN [A-Z ]*SIGNATURE-----[\s\S]*?(-----END [A-Z ]*SIGNATURE-----|$)/g;
 function splitHeaders(buf) {
   const raw = buf.toString('latin1');
   const end = raw.indexOf('\n\n');
   const head = end < 0 ? raw : raw.slice(0, end);
-  const enc = /^encoding (.+)$/m.exec(head)?.[1]?.trim() ?? 'utf-8';
-  let decode = (b) => b.toString('utf8');
+  const enc = /^encoding (.+)$/m.exec(head)?.[1]?.trim();
+  const readings = [(b) => b.toString('utf8')];
   try {
-    const d = new TextDecoder(enc);
-    decode = (b) => d.decode(b);
+    if (enc) {
+      const d = new TextDecoder(enc);
+      readings.push((b) => d.decode(b));
+    }
   } catch {
-    // an encoding Node does not know: read it as UTF-8
+    // an encoding Node does not know: the UTF-8 reading stands
   }
   const people = [];
   const rest = [];
   let date = null;
-  for (const l of decode(buf.subarray(0, end < 0 ? buf.length : end)).split('\n')) {
-    const m = /^(author|committer|tagger) (.*) (\d+) [+-]\d{4}$/.exec(l);
-    if (m) {
-      people.push(m[2]);
-      if (m[1] !== 'author') date = new Date(Number(m[3]) * 1000).toISOString();
-    } else if (l.startsWith('tag ')) rest.push(l.slice(4));
+  for (const decode of readings) {
+    let inSig = false;
+    for (const l of decode(buf.subarray(0, end < 0 ? buf.length : end)).split('\n')) {
+      if (l.startsWith(' ')) {
+        if (!inSig) rest.push(l.slice(1));
+        continue;
+      }
+      inSig = /^gpgsig/.test(l);
+      if (inSig || ID_HEADERS.test(l)) continue;
+      const m = /^(author|committer|tagger) (.*) (\d+) [+-]\d{4}$/.exec(l);
+      if (m) {
+        people.push(m[2]);
+        if (m[1] !== 'author') date = new Date(Number(m[3]) * 1000).toISOString();
+      } else if (/^(author|committer|tagger) /.test(l)) people.push(l);
+      else rest.push(l);
+    }
+    if (end >= 0) rest.push(decode(buf.subarray(end + 2)));
   }
   return {
     people: people.join('\n'),
     date,
-    rest: `${rest.join('\n')}\n${end < 0 ? '' : decode(buf.subarray(end + 2))}`,
+    rest: rest.join('\n').replace(ARMOUR, ''),
   };
 }
 
@@ -645,13 +678,18 @@ async function fetchPublic(base, repo, token) {
 
   const issues = await paged(base, `/repos/${repo}/issues?state=all`, token);
   const isPr = new Set(issues.filter((i) => i.pull_request).map((i) => i.number));
-  // A title's edits have no history: date the item by its last update, which only errs late.
-  for (const i of issues)
-    push(isPr.has(i.number) ? 'pull request' : 'issue', i, `${i.title ?? ''}\n${i.body ?? ''}`, {
-      pr: isPr.has(i.number),
-      number: i.number,
-      date: i.created_at,
+  // A title's edits have no history: date it by the item's last update, which only errs late. The
+  // body is dated by its creation; an edit to it dates it later, through its edit history.
+  for (const i of issues) {
+    const kind = isPr.has(i.number) ? 'pull request' : 'issue';
+    const extra = { pr: isPr.has(i.number), number: i.number };
+    push(`${kind} title`, i, i.title, {
+      ...extra,
+      date: i.updated_at ?? i.created_at,
+      edits: false,
     });
+    push(kind, i, i.body, { ...extra, date: i.created_at });
+  }
   warn`public text: ${issues.length} pull requests and issues`;
   const pulls = await paged(base, `/repos/${repo}/pulls?state=all`, token);
   for (const p of pulls) {
@@ -750,13 +788,17 @@ async function fetchPublic(base, repo, token) {
   }
 
   // Heads a force-push replaced, and tips of deleted branches: on no ref, still served by id.
-  const replaced = new Set();
+  const replaced = new Map(); // oid → the earliest time it was replaced or deleted
+  const replacedAt = (oid, at) => {
+    const prev = replaced.get(oid);
+    if (prev === undefined || when(at) < when(prev)) replaced.set(oid, at ?? null);
+  };
   const prNodes = issues
     .filter((i) => i.pull_request)
     .map((i) => i.node_id)
     .filter(Boolean);
   const pushQuery =
-    'query($ids:[ID!]!){nodes(ids:$ids){... on PullRequest{id timelineItems(itemTypes:[HEAD_REF_FORCE_PUSHED_EVENT], first:100){pageInfo{hasNextPage} nodes{... on HeadRefForcePushedEvent{beforeCommit{oid}}}}}}}';
+    'query($ids:[ID!]!){nodes(ids:$ids){... on PullRequest{id timelineItems(itemTypes:[HEAD_REF_FORCE_PUSHED_EVENT], first:100){pageInfo{hasNextPage} nodes{... on HeadRefForcePushedEvent{createdAt beforeCommit{oid}}}}}}}';
   for (let i = 0; i < prNodes.length; i += 100) {
     const batch = prNodes.slice(i, i + 100);
     const nodes = (await graphql(base, token, pushQuery, { ids: batch })).data?.nodes ?? [];
@@ -764,28 +806,38 @@ async function fetchPublic(base, repo, token) {
       const items = nodes[k]?.timelineItems;
       if (!items) return void (incomplete += 1);
       if (items.pageInfo?.hasNextPage) incomplete += 1;
-      for (const e of items.nodes) if (e?.beforeCommit?.oid) replaced.add(e.beforeCommit.oid);
+      for (const e of items.nodes)
+        if (e?.beforeCommit?.oid) replacedAt(e.beforeCommit.oid, e.createdAt);
     });
   }
   // Every push, force-push and branch deletion: the replaced head, and the branch name it was on
-  // (the Activity page shows deleted branches' names).
+  // (the Activity page shows deleted branches' names). One text per branch name, dated by its
+  // earliest entry and recorded by entry ids, which hold no name.
+  const branches = new Map(); // ref → { at, ids }
   for (const a of await paged(base, `/repos/${repo}/activity`, token)) {
     if (
       ['force_push', 'branch_deletion'].includes(a.activity_type) &&
       a.before &&
       !ZERO.test(a.before)
     )
-      replaced.add(a.before);
-    if (a.ref)
-      texts.push({
-        kind: 'branch name in the activity log',
-        url: `${base}/repos/${repo}/activity (one entry)`,
-        text: a.ref,
-        edits: false,
-        pr: false,
-      });
+      replacedAt(a.before, a.timestamp);
+    if (!a.ref) continue;
+    const b = branches.get(a.ref) ?? { at: a.timestamp, ids: [] };
+    if (when(a.timestamp) < when(b.at)) b.at = a.timestamp;
+    b.ids.push(a.id);
+    branches.set(a.ref, b);
   }
-  return { texts, incomplete, replaced: [...replaced] };
+  for (const [ref, b] of branches)
+    texts.push({
+      kind: 'branch name in the activity log',
+      url: `${base}/repos/${repo}/activity (entries ${b.ids.slice(0, 5).join(', ')}${b.ids.length > 5 ? ', …' : ''})`,
+      text: ref,
+      date: b.at,
+      edits: false,
+      pr: false,
+      activity: true,
+    });
+  return { texts, incomplete, replaced: [...replaced.keys()], replacedAt: replaced };
 }
 
 /** Is a commit id still served? Asked of the API, for a replaced head the mirror could not fetch. */
@@ -882,11 +934,6 @@ const lsRemote = (remote, env) =>
     .map(([oid, name]) => ({ oid, name }));
 
 /** The oids of `oids` this repository holds (one `cat-file --batch-check`). */
-/** A commit's committer date (ISO), or null. */
-function commitDateOf(gitDir, oid) {
-  const r = git(['--git-dir', gitDir, 'show', '-s', '--format=%cI', oid], { allowFail: true });
-  return r.ok ? r.out.trim() : null;
-}
 function present(gitDir, oids, env) {
   if (!oids.length) return [];
   const out = git(['--git-dir', gitDir, 'cat-file', '--batch-check'], {
@@ -913,6 +960,12 @@ async function pushMode(remote, url) {
   }
   loadTerms(file);
   sweepStale();
+  // Once there is a sign-off, an author-ok term counts only as it was signed.
+  const signoffPath = join(main, SIGNOFF_FILE);
+  if (existsSync(signoffPath)) {
+    const signed = new Set(JSON.parse(readFileSync(signoffPath, 'utf8')).household ?? []);
+    for (const t of TERMS) t.unsigned = t.cls === 'household' && !signed.has(digest(t));
+  }
   // The hook's own repository: its GIT_DIR is the right one here, so ask git with the hook's env.
   const gitDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], {
     env: process.env,
@@ -1031,7 +1084,7 @@ async function fullScan(opts) {
     const refs = Object.fromEntries(lsRemote(remote).map((r) => [nameKey(r.name), r.oid]));
     const household = TERMS.filter((t) => t.cls === 'household').map(digest);
     const at = new Date().toISOString();
-    writeRecord(signoffPath, { at, remote: nameKey(bareRemote(remote)), household, refs });
+    writeRecord(signoffPath, { at, remote: nameKey(remoteId(remote)), household, refs });
     say`sign-off recorded at ${T(at)}: ${Object.keys(refs).length} refs, ${household.length} household terms. Write the date in the data inventory.`;
     return EXIT.clean;
   }
@@ -1043,7 +1096,7 @@ async function fullScan(opts) {
     );
   const tok = opts.noApi ? null : token();
   const signoff = existsSync(signoffPath) ? JSON.parse(readFileSync(signoffPath, 'utf8')) : null;
-  if (signoff && signoff.remote !== nameKey(bareRemote(remote)))
+  if (signoff && signoff.remote !== nameKey(remoteId(remote)))
     throw new ScanError(`${SIGNOFF_FILE} was signed for another remote; refusing to use it`);
   const signed = new Set(signoff?.household ?? []);
   for (const t of TERMS) t.unsigned = t.cls === 'household' && signoff && !signed.has(digest(t));
@@ -1083,7 +1136,7 @@ async function fullScan(opts) {
   )}`;
 
   let incomplete = 0;
-  let pub = { texts: [], replaced: [] };
+  let pub = { texts: [], replaced: [], replacedAt: new Map() };
   let got = [];
   let unfetchedServed = [];
   const walks = walksOf(refs);
@@ -1113,10 +1166,10 @@ async function fullScan(opts) {
   const accepted = new Set();
   const there = signoff ? present(gitDir, [...new Set(Object.values(signoff.refs))]) : [];
   if (there.length) for (const oid of objectsOf(gitDir, there)) accepted.add(oid);
-  // Q1 accepts the household's names in any commit made before the sign-off, a replaced head too:
-  // those reachable from a replaced head committed before it are accepted the same way.
+  // Q1 accepts what was public before the sign-off. A head replaced (or deleted) before it was
+  // public then; one replaced after it was on a signed ref, or was published after the sign-off.
   if (signoff) {
-    const before = got.filter((o) => when(commitDateOf(gitDir, o)) < when(signoff.at));
+    const before = got.filter((o) => when(pub.replacedAt.get(o)) < when(signoff.at));
     if (before.length) for (const oid of objectsOf(gitDir, before)) accepted.add(oid);
   }
 
@@ -1145,27 +1198,32 @@ async function fullScan(opts) {
         url: t.url,
         number: t.number,
         date: t.date,
-        accepted: !!(t.pr && when(t.date) < signedAt),
+        accepted: !!((t.pr || t.activity) && when(t.date) < signedAt),
       });
     }
   }
   // Only signed household terms are accepted; and "late" = still present after the rename.
   const lateObjects = new Set(
-    git([
-      '--git-dir',
-      gitDir,
-      'rev-list',
-      '--objects',
-      '--no-object-names',
-      `--since=${AFTER_RENAME}`,
-      '--all',
-    ])
+    git(
+      [
+        '--git-dir',
+        gitDir,
+        'rev-list',
+        '--objects',
+        '--no-object-names',
+        `--since=${AFTER_RENAME}`,
+        '--all',
+        '--stdin',
+      ],
+      { input: got.join('\n') + '\n' },
+    )
       .out.split('\n')
       .filter(Boolean),
   );
   for (const m of matches) {
     if (m.term.cls !== 'household') continue;
-    if (m.term.unsigned || !signoff) m.accepted = m.accepted && isPeopleOk(m);
+    if (m.term.unsigned) m.accepted = false;
+    else if (!signoff) m.accepted = m.accepted && isPeopleOk(m);
     m.late =
       m.kind === 'blob' || m.kind === 'tree'
         ? lateObjects.has(m.id)
@@ -1195,8 +1253,8 @@ async function fullScan(opts) {
   const idsPath = join(main, `${IDS_PREFIX}${stamp}.json`);
   writeRecord(idsPath, {
     at: new Date().toISOString(),
-    remote: redact(remote),
-    replaced: { read: got, notFetchableButServed: unfetchedServed },
+    remote: redact(bareRemote(remote)),
+    replacedNotFetchableButServed: unfetchedServed,
     matches: failing.map((m) => ({
       class: m.term.cls,
       termLine: m.term.line,
@@ -1220,7 +1278,7 @@ async function fullScan(opts) {
   const exts = Object.entries(unread.byExt).sort((a, b) => b[1] - a[1]);
   if (exts.length)
     say`    by extension: ${T(exts.map(([k, v]) => `${v} ${redact(k)}`).join(', '))}`;
-  say`  numbers (ages, bodyweights), images, encoded or compressed text, a term split across lines or path parts, title edit history`;
+  say`  numbers (ages, bodyweights), images, encoded or compressed text, a term split across lines or path parts, title edit history, workflow logs, check output, deployments, signature blocks`;
   if (opts.noApi)
     say`  public text and replaced heads: SKIPPED (--no-api). An incomplete run: it does not prove the criterion.`;
   if (incomplete)
