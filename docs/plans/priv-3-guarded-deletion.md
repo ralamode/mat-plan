@@ -23,6 +23,10 @@
 > **Refreshed again 2026-12-07, the database gate only** (CX2): § "Refresh · CX2" gives every
 > `--apply` and production-only read a positive test for production, its pinned host. R2b-1's
 > "cannot be told apart" bullet is superseded by it.
+>
+> **Refreshed again 2026-12-08, PR 3b only** (erasure-17): § "Refresh · PR 3b" supersedes § PR 3b,
+> D7's last paragraph and R3-11's lock note; 3b is the program removal only, and the workout, item
+> and Q12 rename move to a later 3c.
 
 ## Where this sits
 
@@ -1260,6 +1264,247 @@ the certificate authorities `verify-full` trusts (P2).
 that run printed, which the maintainer confirmed as production's direct host; the dry run is re-run
 for `yes` before the double-check.
 
+## Refresh · PR 3b (2026-12-08): remove the programs an erased athlete leaves behind
+
+> Drafted against #942's head `9c97076e` (3-ii, stacked; it holds every file 3b edits). Panel
+> pending. _Decided (erasure-17, maintainer, 2026-12-08): 3b is the program removal only; the
+> workout, item and Q12 rename go to a later 3c; mutations 830–839 granted (block 800–839); 3b runs
+> as its own entry after the athlete erasure, so R3-11's lock note is superseded._
+
+**Why a refresh.** § PR 3b (2026-11-18) and D7's last paragraph predate the code they now sit beside,
+and three of their claims no longer hold:
+
+- `blocksOnlyThisAthleteWasOn` already lives in `preflight.ts` (3-i, R3-2) and mutation 204 was
+  regenerated there; only `othersOnTheseBlocks` (`verify/schema.ts:2283-2310`) is left to move.
+- R3-11 says 3b "locks the listed blocks, block before profile", which only means something if the
+  removal runs inside the athlete erasure; D7 (and round 2's 2S3) says it runs after the erasure
+  commits. erasure-16 (a) settles it: an adult's own erasure goes ahead and a program's remove runs
+  **afterwards**, so 3b must work after the commit, and one path serves both (R3b-1).
+- "About 150 lines" covered the program removal **and** the one-workout removal, the typed-item
+  removal and Q12's rename. erasure-16 (b) says only a program's remove waits; the other three do not
+  (R3b-0).
+
+**Unchanged:** D7's policy, the runbook's "Remove one program, workout or typed item on request"
+preconditions (Q7–Q11 and the 2026-11-18 principle), and migration (c)'s wait on 3b.
+
+### R3b-0. Scope: the program removal only (erasure-17)
+
+3b scripts **removing a program after the athlete who was its only athlete is erased**: the case an
+owner's "remove" waits on (erasure-9 Q1) and an adult's own erasure runs afterwards (erasure-16 (a)).
+The one-workout removal, the typed-item removal and Q12's rename stay the runbook's hand
+transactions, scripted by a later **PR 3c**, which is not on migration (c)'s path. Q12's "PR 3b
+scripts it with the removal" moves to 3c with them.
+
+A program **other athletes are on, or logged against,** is not 3b's: 3b refuses it (R3b-3), and the
+runbook's program case (told who, accepted, their logs' links cleared) stays by hand.
+
+### R3b-1. Its own entry, after the athlete erasure commits
+
+`remove-programs`, a standing registry entry beside `erase-athlete`, run once the athlete erasure's
+`✓ erased` line is in the ledger. _Rejected:_ a remove list inside `erase-athlete`'s transaction
+(R3-11's lock note): it serves only the owner's case, since erasure-16 (a) runs an adult's remove
+after the commit, so it would be a second path; and it adds a mode to the one entry that erases a
+person. R3-11's "block before profile" and `erase.ts`'s module-doc line "PR 3b locks the programs
+itself" are superseded by R3b-4, which takes no profile lock at all.
+
+The cost, stated: between the erasure's commit and the removal's, the program exists with no
+assignment. An app write in that gap (an adult puts someone on it, or logs against it) makes the
+removal refuse (R3b-3), and the household is asked again. Nothing is deleted that the household did
+not answer for. The runbook runs both in one sitting (R3b-6).
+
+### R3b-2. The core: a third grain
+
+`eraseHousehold(exec, scope, { apply, grain })` gains
+`{ kind: 'programs'; blockPublicIds: readonly string[] }`, on R3-1's pattern, so the lock, count,
+delete and owner check stay one code path and mutations 284–288 keep proving it. _Rejected:_ a sibling
+`removePrograms`, for R3-1's reason (its copied loops would be proved by nothing).
+
+- **`PROGRAM_GRAPH`** in `graph.ts`, beside `ATHLETE_GRAPH`: the household graph's program rows, in
+  graph order, each with a scope over a list of block ids: `prescription_quantities`,
+  `prescriptions`, `block_day_workouts`, `workouts`, `program_blocks`. The program's athlete-grain
+  rows (`prescription_targets`, `program_assignment_weekdays`, `program_assignments`) are **not
+  walked**: after the erasure they must be empty, and any row there is another athlete's, so it is a
+  refusal (R3b-3), never a delete.
+- **`rowsFor`** at program grain: the household's rows AND the table's `PROGRAM_GRAPH` scope for the
+  resolved block ids. The household conjunct keeps a broken scope inside H.
+- **Resolve.** Every listed `public_id` resolves through `templateBlockIn(scope)`
+  (`ownership.ts:605`): H's, `kind = template`. **All or nothing:** fewer rows than ids refuses with
+  a sixth typed error, `ErasureProgramNotInHousehold`, fixed text, the counts only. A `legacy` block,
+  another household's, the shared catalog's or a mistyped id all land there. The core resolves
+  again after the lock, as the athlete grain does (DF2). An empty list or a duplicate is the entry's
+  refusal, before the core (R3b-5).
+- **Owner check.** Each `RETURNING` returns the row's block (`block_id`; `program_blocks.id`;
+  `prescription_quantities` through its prescription, which still exists because the walk deletes
+  child before parent), and it must be one of the resolved ids, else `ErasureForeignRow(table,
+'program')`. `program_blocks` must return exactly the list's length.
+- **Report.** `ProgramErasureReport`: `grain: 'programs'`, the counts, the checks (R3b-3),
+  `members: []`, and `copiesKept`: how many of these programs' workouts were copied into H's
+  other programs (R3b-3, kept).
+
+### R3b-3. The checks
+
+`othersOnTheseBlocks` moves from `verify/schema.ts` into `preflight.ts` as
+`programRefsRows(exec, blocks: IdIn, except: IdIn | null)`, ids by check, one join per shape (so a
+mutation on a shape reaches the core and P6 alike); 206 is regenerated against it. P6 keeps calling
+it with `except` = P, before the erasure (its positive control). The core calls it with `except =
+null`: after the erasure, every row it finds is someone else's.
+
+| Check         | Rows that refuse                                                      | Why it refuses                                        |
+| ------------- | --------------------------------------------------------------------- | ----------------------------------------------------- |
+| `assignments` | any `program_assignments` row on a listed block, hidden ones included | someone is (or was) on it: not "only that athlete"    |
+| `targets`     | any `prescription_targets` row on a listed block's prescription       | someone's own target on it (`NO ACTION`: would abort) |
+| `sessions`    | any session whose workout is a listed block's                         | `SET NULL` would clear another athlete's log's link   |
+| `entries`     | any entry whose prescription is a listed block's                      | as above                                              |
+| `copies`      | a copy of a listed block's workout in **another household's** program | (e)'s case: another family's row would change         |
+
+`PROGRAM_PREFLIGHT_CHECKS` is a named list on `ATHLETE_PREFLIGHT_CHECKS`' pattern; the refusal loop
+iterates the grain's list, so a missing check refuses instead of passing. `ErasurePreflightRefused`'s
+`check` widens to the union.
+
+**A copy inside H is kept**, its link cleared by the `SET NULL` key and its
+`copied_from_program_name` left: the runbook's "keep it as is" (report (3)), which changes no
+athlete's data. The dry run prints `copiesKept`, so the household can ask to clear the name, by hand.
+_Rejected:_ refusing on any copy, which would send the common case (a workout copied into the next
+block) back to a hand transaction.
+
+**The dry run of `erase-athlete` says which programs 3b can remove.** Its blocks heading gains, per
+program, `removable: yes|no` from `programRefsRows(…, except = P)`, so a household is not offered a
+scripted remove that will refuse. The programs digest (`EXPECT_ATHLETE_BLOCKS`) stays over the ids
+only.
+
+### R3b-4. The lock
+
+At program grain, one `FOR UPDATE` statement per table over `PROGRAM_LOCK_ORDER`: the listed
+`program_blocks` rows first, then their `workouts`, then their `prescriptions`, each in id order;
+then the re-resolve; then the checks, the counts, the walk. **No profile, no household row.**
+
+- Blocks first matches `lockProgram` (`writers/program/assign.ts:25`), so `putOn`, `takeOff` and
+  `reorderPrograms` wait on it and cannot deadlock with it.
+- The workouts and prescriptions locks stop a session or an entry being inserted against them: the
+  insert's FK check takes `KEY SHARE`, which `FOR UPDATE` blocks. A write that waited fails `23503`
+  after the commit.
+- ⚠️ It can still deadlock with a log write that already holds `KEY SHARE` on a workout and then
+  wants a prescription; Postgres aborts one side (`40P01`) and the removal rolls back whole: re-run
+  from the dry run. `verifyLocks` pins the order and the mode from source, as for the other grains
+  (PGlite cannot show a wait).
+- `setLocalTimeouts(tx, '60s')`, as the other grains.
+
+### R3b-5. The entry, `remove-programs`
+
+```
+read -rs ERASE_HOUSEHOLD_PUBLIC_ID; read -rs ERASE_REMOVE_PROGRAMS; read -rs DB
+… pnpm --filter @mat-plan/db db:correct remove-programs
+… EXPECT_ERASED_ROWS=NNN … --apply
+```
+
+- **Input.** `ERASE_HOUSEHOLD_PUBLIC_ID` (the requester's household, as `erase-athlete`'s step 0
+  takes it) and `ERASE_REMOVE_PROGRAMS`: the "remove" answers, program `public_id`s, comma-separated,
+  from the ledger. Parsed before connecting: each a UUID, at least one, no duplicate.
+  `ERASE_ATHLETE_PUBLIC_ID` set beside them refuses (an athlete target never rides into a removal,
+  as R2b-4 for the household).
+- **No `ERASE_REQUESTER`.** A program is the household's; the owner answers for it, in both cases
+  (Q-list item 1 of the runbook's removal section). The adult's own remove was put to the owner at
+  the erasure's step 3.
+- **The shared skeleton** (`runHouseholdErasure`): the dry run may read the preview, `--apply` needs
+  production's pin (CX2); migration note; catalog compare; `EXPECT_ERASED_ROWS`. No account block.
+- **Output.** Both modes: the per-table counts, `copiesKept`, the checks. The program ids print only
+  where the pin passes, under `BLOCKS_HEADING` (R3-3's rule: never against the preview or a copy).
+  NOT FOUND (a program, or the household) is followed by how many of the list resolved, no id.
+- **No restatement of the ids at `--apply`.** The ids are the input, read again by the same prompt;
+  the total is the restatement. _Rejected:_ a digest of the ids, which would only restate the input
+  against itself.
+
+### R3b-6. The runbook, the notice and the inventory
+
+- **"Erase one athlete"**: the owner's "remove" no longer waits. After step 5 the same sitting runs
+  `remove-programs` for the programs answered "remove" and marked `removable: yes`: dry run, compare
+  the counts, apply, record. An adult's own erasure does the same, afterwards (erasure-16 (a), now
+  scripted). A `removable: no` program, or a removal that refuses, goes back to the owner: keep it, or
+  the hand program case below (told who, accepted).
+- **"Remove one program, workout or typed item on request"**: the program case gains "scripted when
+  it has no assignment, target or log of anyone (after its only athlete's erasure): `remove-programs`";
+  otherwise unchanged. The workout and item cases, and Q12, unchanged (3c).
+- **The ledger**: the removal's entry records the household `public_id`, the program ids, the
+  outcome, the restore point and the target host; the restore branch is held 3 days (Q8).
+- **`notice.md`** (the wait sentence, `notice.md:320-322` as 3-ii left it) and **inventory §8** (the
+  waiting ledger entry and its retention): the wait is gone for a program; the entry is kept as any
+  removal's. The privacy lens checks both against the as-built text.
+- `docs/features/erasure.md`: the third grain, `PROGRAM_GRAPH`, the lock list, invariants.
+  `docs/architecture.md`: the core's flowchart node.
+
+### R3b-7. Proofs (`verify/erasure.ts`, P6b) and mutations
+
+**P6b, behavioural.** Household A: P alone on `onlyP` (workouts, prescriptions and their quantities,
+a `block_day_workouts` row, P's sessions and entries), a copy of an `onlyP` workout in A's
+`sharedBlock`, a sibling S on `sharedBlock`; household B mirrors it. Erase P (athlete grain), then
+remove `[onlyP]`:
+
+- `onlyP`'s rows are zero in every `PROGRAM_GRAPH` table ("removed, not hidden");
+- every **unlisted** block of A and every table of B keep the same id sets;
+- the copy in `sharedBlock` survives, `copied_from_workout_id` NULL, its program name unchanged;
+- a second run is NOT FOUND, and changes nothing.
+
+**Refusals roll back** (each planted alone, every id unchanged): a hidden assignment of S on `onlyP`;
+S's target on it; S's session on its workout; S's entry on its prescription; a copy of its workout in
+B; a `legacy` block in the list; B's block in the list; a list with one id that does not resolve.
+**Entry proofs** through `withEnv`: each variable missing or malformed, a duplicate, an athlete id
+beside it, the preview's counts only (no id), `--apply` without the pin, without the total.
+`verifyLocks`: program grain locks `program_blocks` first, then workouts, then prescriptions, and no
+profile.
+
+**Mutations** (830–839, erasure-17):
+
+| #   | Mutation                                                     | Turns red          |
+| --- | ------------------------------------------------------------ | ------------------ |
+| 206 | regenerated: `programRefsRows` drops its session arm         | P6 and P6b         |
+| 830 | `PROGRAM_GRAPH`'s scope drops the block-list conjunct        | P6b unlisted ids   |
+| 831 | the core skips the `assignments` check                       | P6b refusal        |
+| 832 | the core skips the `targets` check                           | P6b refusal        |
+| 833 | `programRefsRows`' entry arm drops                           | P6b refusal        |
+| 834 | `copies` checks H instead of other households                | P6b copy kept      |
+| 835 | the resolve drops `kind = template` (accepts a legacy block) | P6b refusal        |
+| 836 | the resolve accepts a partial list                           | P6b refusal        |
+| 837 | the lock list drops prescriptions                            | `verifyLocks`      |
+| 838 | the owner check at program grain skipped                     | 288-style widening |
+| 839 | the entry ignores `ERASE_ATHLETE_PUBLIC_ID` beside the list  | entry proof        |
+
+### R3b-8. What migration (c) owes
+
+`workout_moves` references a workout, so it hangs off a program. A **P2-style proof** holds
+`PROGRAM_GRAPH` against the catalog: every graph table with a foreign-key path to `program_blocks`
+is in `PROGRAM_GRAPH`, is athlete grain (a refusal check), or reaches it only through a
+`NON_ABORTING_EDGES` key. Migration (c) turns it red until `workout_moves` is classified, beside its
+`ATHLETE_GRAPH` scope (R3-11). Sent through the board to chunk 1's owner when 3b merges.
+
+### PR 3b's files
+
+About 1.2–1.6k diff lines, judged from 3-i and 3-ii.
+
+| Path                                                                           | Change          | What                                                                                                                            |
+| ------------------------------------------------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/db/src/erasure/graph.ts`                                             | EDIT            | `PROGRAM_GRAPH` and its scopes (R3b-2)                                                                                          |
+| `packages/db/src/erasure/preflight.ts`                                         | EDIT            | `programRefsRows` (moved), `PROGRAM_PREFLIGHT_CHECKS` (R3b-3)                                                                   |
+| `packages/db/src/erasure/erase.ts`                                             | EDIT            | the program grain, `PROGRAM_LOCK_ORDER`, `ErasureProgramNotInHousehold`, the owner check, the report; module doc (R3b-2, R3b-4) |
+| `packages/db/scripts/corrections/registry.ts`, `erasure-gates.ts` + `.test.ts` | EDIT            | `remove-programs`; its parse and refusals; `removable:` on `erase-athlete`'s blocks lines (R3b-3, R3b-5)                        |
+| `packages/db/scripts/corrections/README.md`                                    | EDIT            | the standing entry's row                                                                                                        |
+| `packages/db/scripts/verify/schema.ts`, `verify/erasure.ts`                    | EDIT            | `othersOnTheseBlocks` removed; P6 calls the moved one; P6b, the refusals, the entry proofs, `verifyLocks`, R3b-8's proof        |
+| `packages/db/scripts/mutations/`                                               | NEW; REGENERATE | 830–839; 206; `README.md`                                                                                                       |
+| `docs/runbooks.md`, `docs/privacy/notice.md`, `docs/privacy/data-inventory.md` | EDIT            | R3b-6                                                                                                                           |
+| `docs/features/erasure.md`, `docs/architecture.md`                             | EDIT            | R3b-6                                                                                                                           |
+| this plan                                                                      | EDIT            | this section; banners on § PR 3b and D7's last paragraph; Q12's pointer to 3c (erasure-17)                                      |
+
+**`ID-1`'s six keep-open items:** none touched. An operator script; no principal, no session, no
+membership read; the scope is minted by `householdScopeByPublicId`; no `kind` or age logic (the
+program grain reads no profile).
+
+_Roadmap alignment (2026-12-08): advances `PRIV-3` PR 3b, which Beta 1 chunk 1's migration (c) waits
+on; ends the owner's "remove" wait (erasure-9 Q1, erasure-16); checked against the private roadmap;
+nothing to add here._
+
+### Review-response log (refresh · PR 3b)
+
+_Pending: the panel has not run yet._
+
 ## Goal
 
 Today a household deletion is a hand-typed procedure in [runbooks.md](../runbooks.md) → "Delete a
@@ -1654,6 +1899,8 @@ turns its SQL into the core at athlete grain and **adds and restates no policy**
 - **Sign-in:** an athlete erasure deletes no membership (`household_members` has no profile link,
   `schema.ts:175-186`) and prints no Clerk id, as step 0 and the ledger (`:1908-1912`) already say.
 
+> ⚠️ **Refreshed 2026-12-08:** § "Refresh · PR 3b" supersedes how this paragraph is built.
+
 **The optional program removal (step 4b) is PR 3b (Q6).** It runs as **its own guarded transaction
 after the athlete erasure commits**, not inside it. The dry-run report cannot be recomputed after
 the commit (P's assignments are gone), so what the correction checks is narrower and says so: each
@@ -1762,6 +2009,8 @@ arms, and each `.expect` is confirmed by running `pnpm db:mutations` before it i
 | `docs/runbooks.md`                                                                                                      | EDIT   | "Erase one athlete" steps 2–4 become commands; "Who may ask" is untouched                                                                                                                                                  |
 
 ### PR 3b (Q6): `db/priv-3-3b-remove-programs` (about 150 lines)
+
+> ⚠️ **Refreshed 2026-12-08:** § "Refresh · PR 3b" supersedes this section (scope, shape, files, size).
 
 The program removal (D7), and from 2026-11-18 the runbook's one-program, workout and item removal and
 the Q12 rename, each with its proof: a correction, `blocksOnlyThisAthleteWasOn` and `othersOnTheseBlocks` moved
