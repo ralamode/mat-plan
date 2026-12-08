@@ -3144,6 +3144,74 @@ describe('the fake ProgramActions: moves and Change days, from the facts (P59)',
     expect(names[0]).toBe('Stretching');
   });
 
+  it('an undone Take off puts the program back in its place (D41)', async () => {
+    const fake = g1Builder('occurrences-two-programs');
+    const first = () =>
+      athlete(fake, athleteOne)!.occurrences!.find((o) => o.onDay === TODAY)?.programName;
+    const before = first();
+    await fake.actions.takeOff({ programPublicId: p1, profilePublicId: athleteOne });
+    expect(first()).not.toBe(before);
+    await fake.actions.putOn({
+      programPublicId: p1,
+      profilePublicIds: [athleteOne],
+      from: TODAY,
+      weekdays: [1],
+    });
+    expect(first()).toBe(before);
+  });
+
+  it('Put on ranks a new program ahead of a kept one ending today (C37)', async () => {
+    const facts = pendingProgramFacts('athlete-weekdays');
+    const adult = facts[adultOne]!;
+    facts[adultOne] = {
+      ...adult,
+      assignments: adult.assignments.map((a) => ({ ...a, lastDay: TODAY })),
+    };
+    const program = structuredClone(
+      PENDING_PROGRAM_VIEW_FIXTURES['athlete-weekdays'],
+    ) as ProgramView;
+    // The household lists the adult's program first, so by rank alone it would stay ahead.
+    const kept = adult.programs[0]!;
+    const programs = [
+      { programPublicId: kept.programPublicId, name: kept.name, athletes: [] },
+      ...programsList,
+    ];
+    const fake = builder({ program, facts, programs });
+    await fake.actions.putOn({
+      programPublicId: p1,
+      profilePublicIds: [adultOne],
+      from: TODAY,
+      weekdays: [0, 1, 2, 3, 4, 5, 6],
+    });
+    const names = athlete(fake, adultOne)!
+      .occurrences!.filter((o) => o.onDay === TODAY)
+      .map((o) => o.programName);
+    expect(new Set(names).size).toBe(2);
+    expect(names[0]).toBe(fake.view().name);
+    expect(names.at(-1)).not.toBe(fake.view().name);
+  });
+
+  it('a copy into another program under a name its facts hold is name_taken', async () => {
+    const fake = g1Builder('occurrences-two-programs');
+    const stretching = fixtureIds.program('p2');
+    const held = pendingProgramFacts('occurrences-two-programs')[athleteOne]!.programs.find(
+      (p) => p.programPublicId === stretching,
+    )!.workouts[0]!.name;
+    const copy = {
+      workoutPublicId: W.heavyA,
+      toProgramPublicId: stretching,
+      weekdays: [],
+      label: null,
+    };
+    expect(await fake.actions.copyWorkout({ ...copy, clientId: newId(), name: held })).toEqual({
+      ok: false,
+      reason: PROGRAM_REFUSAL.name_taken,
+    });
+    expect(
+      await fake.actions.copyWorkout({ ...copy, clientId: newId(), name: 'Heavy A, again' }),
+    ).toMatchObject({ ok: true });
+  });
+
   it('Take off then Put on leaves a Change days made today alone', async () => {
     const fake = g1Builder('athlete-weekdays');
     const before = athlete(fake, athleteOne)?.days;

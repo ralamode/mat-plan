@@ -721,6 +721,11 @@ export function createFakeProgramActions(
   const copiedInto = new Map<string, string[]>();
   // The starts a Take off removed, as `program:profile`: a repeat of that call answers the same.
   const removedStarts = new Set<string>();
+  /**
+   * The programs ahead of one a Take off ended, as `program:profile` → their ids: an undo puts it
+   * back after the last of them that still stays (D41, as the writer does).
+   */
+  const endedPlaces = new Map<string, string[]>();
   /** A Change days' athlete, program and `clientId` → its answer, recorded only when it wrote (RG46 (b)). */
   const changedDays = new Map<string, Extract<ChangeDaysResult, { ok: true }>>();
   const copyStarter = copyStarterOnce(
@@ -961,12 +966,16 @@ export function createFakeProgramActions(
           });
           syncProgram(view);
         } else {
-          // Another program's workouts are not in this fake's state, so it knows that program's
-          // names only by what it has copied there: a second copy under a name already copied in
-          // is the clash, and the dialog then asks for a name (maintainer, 2026-11-16).
+          // Another program's workouts are in this fake's state only as the athletes' facts hold
+          // them (a seed's) and as this fake has copied there: a name in either is the clash, and
+          // the dialog then asks for a name (maintainer, 2026-11-16). Its caps are not counted.
           const name = copy.name ?? source.name;
           const there = copiedInto.get(copy.toProgramPublicId) ?? [];
-          if (there.some((taken) => sameName(taken, name))) {
+          const held = Object.values(state.facts ?? {}).flatMap(
+            (f) =>
+              f.programs.find((p) => p.programPublicId === copy.toProgramPublicId)?.workouts ?? [],
+          );
+          if ([...there, ...held.map((w) => w.name)].some((taken) => sameName(taken, name))) {
             return refuse(PROGRAM_REFUSAL.name_taken);
           }
           copiedInto.set(copy.toProgramPublicId, [...there, name]);
@@ -1082,7 +1091,10 @@ export function createFakeProgramActions(
               const endedWithIt = !f.weekdays.some(
                 (w) => w.assignmentId === undone && (w.lastDay === null || w.lastDay > view.today),
               );
-              return rerank(
+              // ⚠️ A seed whose Change days from tomorrow came with a Take off today has no rows
+              // from tomorrow (the builder drops rows after the assignment), so its undo reopens the
+              // old ones; no pending fixture is that world, and in the session the rows are kept.
+              const reopened = rerank(
                 {
                   ...f,
                   assignments: f.assignments.map(reopen),
@@ -1090,6 +1102,25 @@ export function createFakeProgramActions(
                 },
                 view.today,
               );
+              // Back in its place: after the last program ahead of it at the Take off that is
+              // still current (D41). With no record (a seed's), `rerank` keeps it where it is.
+              const ahead = endedPlaces.get(`${programPublicId}:${candidate.profilePublicId}`);
+              if (!ahead) return reopened;
+              const order = reopened.programs
+                .filter((p) => p.order !== null && p.programPublicId !== programPublicId)
+                .sort((a, b) => a.order! - b.order!)
+                .map((p) => p.programPublicId);
+              let after = -1;
+              order.forEach((id, i) => void (ahead.includes(id) && (after = i)));
+              order.splice(after + 1, 0, programPublicId);
+              return {
+                ...reopened,
+                programs: reopened.programs.map((p) =>
+                  order.includes(p.programPublicId)
+                    ? { ...p, order: order.indexOf(p.programPublicId) }
+                    : p,
+                ),
+              };
             });
             continue;
           }
@@ -1175,6 +1206,11 @@ export function createFakeProgramActions(
           const assignments = f.assignments.map((a) =>
             a.assignmentId === ending ? { ...a, lastDay: view.today } : a,
           );
+          const ranked = f.programs
+            .filter((p) => p.order !== null)
+            .sort((a, b) => a.order! - b.order!)
+            .map((p) => p.programPublicId);
+          endedPlaces.set(startKey, ranked.slice(0, Math.max(0, ranked.indexOf(programPublicId))));
           return rerank({ ...f, assignments }, view.today);
         });
         if (removed) {

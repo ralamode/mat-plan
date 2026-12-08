@@ -365,4 +365,13 @@ fails without it.
 | N69 | P2: after Take off and Put on, the facts' order ignores C37 (a program ending today ranks last)                      | **accepted** | One `rerank` (`programsByStay`) after both; a test         |
 | N70 | P2: three docblocks describe the code before the fix                                                                 | **accepted** | Reworded                                                   |
 
+**The Fable re-check 2** (at `915789cc`, P0 0 · P1 1 · P2 3):
+
+| #   | Critique (short)                                                                                                                     | Verdict              | Resolution                                                                                                           |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| N71 | P1: N69's `rerank` leaves an undone Take off's program last, not in its place (D41)                                                  | **accepted**         | Take off records the programs ahead of it; the undo puts it back after the last still current; a test                |
+| N72 | P2: Put on's `rerank` calls are untested                                                                                             | **accepted**         | The undo's by N71's test; a new Put on beside a kept program ending today, with the household ranking that one first |
+| N73 | P2: a copy into another program can write a second workout of one name into its facts                                                | **accepted**         | The names its facts hold are a clash too (`name_taken`); its caps stay uncounted, said in the code; a test           |
+| N74 | P2, latent: a seed with a Change days from tomorrow and a Take off today has no rows from tomorrow, so the undo reopens the old ones | **accepted, stated** | No pending fixture is that world; the limit is in the code beside `endedWithIt`                                      |
+
 N41–N49 are Codex's general read at `5a6444a3` (filed as P0 1 · P1 7 · P2 1). Each was checked against the code, the spec, ADR 0007 and chunk 1's plan before its verdict; none holds above P2.
