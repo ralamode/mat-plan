@@ -1,8 +1,8 @@
 # DX-18 — catalog batches and runbook edits stop running all 470 mutation patches
 
-> **Status: draft, revised after a five-lens panel (2026-11-19); maintainer decisions owed (§ Open
-> questions).** Backlog: [plan.md](../plan.md) → `DX-18`. Branch: `docs/dx-18-mutation-savings-plan`
-> (this plan), then one branch per PR below.
+> **Status: closed (2026-12-08).** Approved 2026-11-19 (§ Decided). PR 1, saving (c), shipped as
+> #738. PR 2, narrow (b), is **not built**: re-measured, it would spare no run today (§ Re-measured
+> 2026-12-08). Backlog: [plan.md](../plan.md) → `DX-18`.
 
 ## Where this sits
 
@@ -389,6 +389,26 @@ records that output.
   and fix forward.
 
 **Build order:** the coalescing PR, then PR 1 (c), then PR 2 (narrow b) only if still needed.
+
+## Re-measured 2026-12-08: PR 2 is not built
+
+PR 2's gate was "PR 1's measured relief … **Stop here if the queue is short enough**". It was
+re-measured before building, the same way as the table above: each first-parent commit on `main`
+since 2026-11-24 stands in for its PR (130 commits; 57 of them run the patches under today's rules).
+
+| Saving                    | Commits it would spare | Which                                                      |
+| ------------------------- | ---------------------- | ---------------------------------------------------------- |
+| (c), shipped as #738      | 1                      | catalog batch 15 (#824), the last batch; CAT-3 is done     |
+| narrow (b), PR 2, unbuilt | 0 from 2026-12-08 on   | 2 in the window (#885, #943), both `docs/runbooks.md` only |
+
+- **Narrow (b)'s whole measured saving is gone.** It came from runbook-only PRs, which ran all the
+  patches because `docs/runbooks.md` was patch 200's target. #942 deleted patch 200 on 2026-12-08, so
+  a runbook-only PR now triggers no patch at all, with no rule needed.
+- **The one target left outside the packages,** `apps/web/lib/dal/entries.ts` (patch 03), was the
+  only trigger of no commit in the window, nor of any in the 150 measured on 2026-11-19.
+- **So PR 2 would add about 200 lines of CI logic, a new runner mode and a new job output for no
+  run.** It is not built. Re-open it only if new patch targets land outside `packages/`, and measure
+  again first; B1–B4 above stay as its design. (a) stays deferred, as § Decided records.
 
 ## Unverified claims, and the probe for each
 
