@@ -1691,13 +1691,14 @@ pnpm scan:refs          # from the main checkout; needs `gh auth login` for the 
 ```
 
 It mirrors the remote into a private temporary folder (removed on exit, failure and every catchable
-signal; a folder a killed run left is removed by the next run) and reads every object the branches,
+signal; a folder a killed run left is removed by the next scan or push) and reads every object the branches,
 pull-request refs and tags reach, one walk per class: each text file, each **file and directory
 name** (per tree, so a renamed or duplicated file is still seen under its old name), each commit
 message and author line, each annotated tag. Through the API (~1,000+ calls, no term sent) it reads
 every pull request's and issue's title, description, comments and branch names, every review and
 review comment with the lines it quotes, every commit comment, the labels, milestones and repository
-description, and each comment's edit history. It also finds **the heads a force-push replaced and the
+description, each comment's edit history, and the branch names in the activity log (deleted branches
+included). It also finds **the heads a force-push replaced and the
 tips of deleted branches**, which are on no ref but still served by id, fetches each by id, and walks
 them as their own class.
 
@@ -1706,8 +1707,9 @@ them as their own class.
 pass.** It also lists the third-party terms that matched nowhere: check their spelling and form.
 
 **It cannot see** numbers (ages, bodyweights), images and other binary files (it counts them by
-extension), encoded or compressed text, a term split across lines or path parts, or the edit history
-of titles. **It proves the list, not the repo:** a name not on the list is not found.
+extension), encoded or compressed text, a term split across lines or path parts, the edit history
+of titles, or workflow logs, check output and deployments (step 4.3 deals with those by pull request).
+A signature block is not text: base64 matches short names at random. **It proves the list, not the repo:** a name not on the list is not found.
 
 Each run writes `.local-secrets/pii-scan-ids-<time>.json` with the ids of every **failing** match:
 blob, tree, commit or tag, the commits that introduced it, the refs that still reach them, and the
@@ -1723,10 +1725,10 @@ the proof use. A file from a passing run holds nothing; delete it.
   If one shows a third party, the branch is deleted, its last commit id goes into the Support request
   (step 4), and it gets the same proof.
 - **The sign-off.** Once the maintainer has signed the household's acceptance (the plan's Q1),
-  `pnpm scan:refs --sign-off` records, for this remote, today's refs and commit ids and a digest of
-  each household term to `.local-secrets/pii-signoff.json` (once; it refuses a second). After that a
-  household term passes only in objects reachable from those refs, in pull-request text dated before
-  the sign-off, and, for an `author-ok` term, in author lines. A household term added later is not
+  `pnpm scan:refs --sign-off` records, for this remote, a digest of each of today's ref names with its
+  commit id and a digest of each household term with its options to `.local-secrets/pii-signoff.json` (once; it refuses a second). After that a
+  household term passes only in objects reachable from those refs or from a replaced head committed
+  before the sign-off, in pull-request text dated before the sign-off, and, for an `author-ok` term, in author lines. A household term added later is not
   accepted until a new sign-off. The scan lists every accepted match **still present after the
   2026-10-08 rename**: each is **fixed**, except the applied migration's comment.
 
@@ -1754,7 +1756,7 @@ are limited to 60 an hour, and a **403 is not "not found"**: wait and ask again.
 - each recorded commit id: `https://api.github.com/repos/<owner>/<repo>/commits/<id>` and
   `https://github.com/<owner>/<repo>/commit/<id>` (plus `.patch` and `.diff`) answer **404**;
 - each recorded blob id: `https://api.github.com/repos/<owner>/<repo>/git/blobs/<id>`, and each tree
-  id: `…/git/trees/<id>`, answer **404**;
+  id: `…/git/trees/<id>`, and each tag id: `…/git/tags/<id>`, answer **404**;
 - each affected pull request's `.patch` and `.diff` answer **404**, and its "Files changed" shows no
   changed lines;
 - `pnpm scan:refs` again exits **0**.

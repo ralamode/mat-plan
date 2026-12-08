@@ -88,7 +88,14 @@ const termRe = (t, flags) =>
   t.text.length < SHORT_TERM
     ? new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(t.norm)}(?![\\p{L}\\p{N}])`, flags)
     : new RegExp(escapeRe(t.norm), flags);
-export const digest = (t) => createHash('sha256').update(`${t.cls}\n${t.norm}`).digest('hex');
+const sha256 = (s) => createHash('sha256').update(s).digest('hex');
+/** What the sign-off signs for one term: its class, its text and its options. */
+export const digest = (t) =>
+  sha256(`${t.cls}\n${t.norm}\n${t.authorOk ? 'author-ok' : ''}\n${[...t.allow].sort().join(',')}`);
+/** A ref name or remote in the sign-off: a digest, so no name is stored and line numbers can move. */
+const nameKey = (s) => sha256(`name\n${s}`);
+/** A remote address without any user or token in it. */
+const bareRemote = (s) => String(s).replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, '$1');
 
 /**
  * An untrusted value with every term replaced by `[#<line>]` (the same matching as the scan, longest
@@ -109,7 +116,17 @@ export function redact(value) {
     .split(OID_RUN)
     .filter((_p, i) => i % 2 === 0)
     .join(' ');
-  return TERMS.some((t) => termRe(t, 'iu').test(rest)) ? '(withheld)' : out;
+  let decoded = rest;
+  try {
+    decoded = decodeURIComponent(rest);
+  } catch {
+    // not percent-encoded
+  }
+  return termsIn(rest).length ||
+    termsIn(decoded).length ||
+    termsIn(decoded.replace(/[+_-]/g, ' ')).length
+    ? '(withheld)'
+    : out;
 }
 /** Marks a value this script composed from fixed words, numbers and ids: printed as it is. */
 const T = (s) => ({ trusted: String(s) });
@@ -200,7 +217,8 @@ function git(args, { cwd, input, env = cleanEnv(), allowFail = false } = {}) {
   const r = spawnSync('git', args, { cwd, input, env, maxBuffer: 1 << 30 });
   if (r.error) throw new ScanError('git could not start', r.error.message);
   if (r.status !== 0 && !allowFail) {
-    const verb = args.find((a) => /^[a-z-]+$/.test(a)) ?? 'command';
+    const verb =
+      args.find((a, i) => /^[a-z][a-z-]*$/.test(a) && args[i - 1] !== '--git-dir') ?? 'command';
     throw new ScanError(`git ${verb} failed`, r.stderr.toString().trim().split('\n').pop());
   }
   return { ok: r.status === 0, out: r.stdout.toString('utf8') };
@@ -336,24 +354,38 @@ function* treeEntries(buf) {
   }
 }
 
-/** Splits a commit or tag into its people lines, its date and the rest (other headers and message). */
-function splitHeaders(text) {
-  const end = text.indexOf('\n\n');
-  const head = end < 0 ? text : text.slice(0, end);
+/**
+ * Splits a commit or tag into its people lines, its date and its message (a tag's name included).
+ * The other headers are ids and signatures (`tree`, `parent`, `gpgsig` and its continuation lines,
+ * `mergetag`): base64 matches short names at random, so they are not text. The message is decoded
+ * by the object's `encoding` header, as git log would.
+ */
+function splitHeaders(buf) {
+  const raw = buf.toString('latin1');
+  const end = raw.indexOf('\n\n');
+  const head = end < 0 ? raw : raw.slice(0, end);
+  const enc = /^encoding (.+)$/m.exec(head)?.[1]?.trim() ?? 'utf-8';
+  let decode = (b) => b.toString('utf8');
+  try {
+    const d = new TextDecoder(enc);
+    decode = (b) => d.decode(b);
+  } catch {
+    // an encoding Node does not know: read it as UTF-8
+  }
   const people = [];
   const rest = [];
   let date = null;
-  for (const l of head.split('\n')) {
+  for (const l of decode(buf.subarray(0, end < 0 ? buf.length : end)).split('\n')) {
     const m = /^(author|committer|tagger) (.*) (\d+) [+-]\d{4}$/.exec(l);
     if (m) {
       people.push(m[2]);
       if (m[1] !== 'author') date = new Date(Number(m[3]) * 1000).toISOString();
-    } else rest.push(l);
+    } else if (l.startsWith('tag ')) rest.push(l.slice(4));
   }
   return {
     people: people.join('\n'),
     date,
-    rest: `${rest.join('\n')}\n${end < 0 ? '' : text.slice(end + 2)}`,
+    rest: `${rest.join('\n')}\n${end < 0 ? '' : decode(buf.subarray(end + 2))}`,
   };
 }
 
@@ -406,7 +438,7 @@ const objectsOf = (gitDir, lines, env) =>
 async function scanObjects(
   gitDir,
   walks,
-  { accepted = new Set(), dates = true, env = cleanEnv() } = {},
+  { accepted = new Set(), dates = true, env = cleanEnv(), tips = [] } = {},
 ) {
   const classesOf = new Map(); // oid → Set<class>
   for (const [cls, lines] of walks) {
@@ -422,6 +454,7 @@ async function scanObjects(
   const binary = [];
   const extOf = new Map();
   const rootOf = new Map(); // root tree → commits
+  const seenPath = new Set();
   const commitDate = new Map();
 
   await readObjects(
@@ -437,11 +470,15 @@ async function scanObjects(
       } else if (type === 'tree') {
         for (const [name, child] of treeEntries(buf)) {
           if (!extOf.has(child)) extOf.set(child, extname(name).toLowerCase() || '(none)');
-          for (const t of termsIn(name)) add({ where: 'path', kind: 'tree', term: t, id: oid });
+          for (const t of termsIn(name)) {
+            if (seenPath.has(`${oid}:${t.line}`)) continue;
+            seenPath.add(`${oid}:${t.line}`);
+            add({ where: 'path', kind: 'tree', term: t, id: oid });
+          }
         }
       } else if (type === 'commit' || type === 'tag') {
-        const text = buf.toString('utf8');
-        const { people, date, rest } = splitHeaders(text);
+        const text = buf.toString('latin1');
+        const { people, date, rest } = splitHeaders(buf);
         const commits = type === 'commit' ? [oid] : [];
         if (type === 'commit') {
           const tree = /^tree ([0-9a-f]+)/.exec(text)?.[1];
@@ -483,6 +520,7 @@ async function scanObjects(
         gitDir,
         'log',
         '--all',
+        '--stdin',
         '--root',
         '-m',
         '-t',
@@ -491,7 +529,7 @@ async function scanObjects(
         '--no-abbrev',
         '--format=%x01%H %ct',
       ],
-      { env },
+      { env, input: tips.join('\n') + '\n' },
     ).out;
     for (const l of raw.split('\n')) {
       if (l.startsWith('\x01')) {
@@ -612,7 +650,7 @@ async function fetchPublic(base, repo, token) {
     push(isPr.has(i.number) ? 'pull request' : 'issue', i, `${i.title ?? ''}\n${i.body ?? ''}`, {
       pr: isPr.has(i.number),
       number: i.number,
-      date: i.updated_at ?? i.created_at,
+      date: i.created_at,
     });
   warn`public text: ${issues.length} pull requests and issues`;
   const pulls = await paged(base, `/repos/${repo}/pulls?state=all`, token);
@@ -646,7 +684,12 @@ async function fetchPublic(base, repo, token) {
     if ((k + 1) % 100 === 0) warn`public text: reviews of ${k + 1}/${prs.length} pull requests`;
   }
   for (const l of await paged(base, `/repos/${repo}/labels`, token))
-    push('label', l, `${l.name ?? ''}\n${l.description ?? ''}`, { pr: false, edits: false });
+    push(
+      'label',
+      { url: `${base}/repos/${repo}/labels (one of them)` },
+      `${l.name ?? ''}\n${l.description ?? ''}`,
+      { pr: false, edits: false },
+    );
   for (const m of await paged(base, `/repos/${repo}/milestones?state=all`, token))
     push('milestone', m, `${m.title ?? ''}\n${m.description ?? ''}`, { pr: false, edits: false });
   const [r] = await paged(base, `/repos/${repo}`, token);
@@ -724,10 +767,23 @@ async function fetchPublic(base, repo, token) {
       for (const e of items.nodes) if (e?.beforeCommit?.oid) replaced.add(e.beforeCommit.oid);
     });
   }
-  for (const type of ['force_push', 'branch_deletion']) {
-    for (const a of await paged(base, `/repos/${repo}/activity?activity_type=${type}`, token)) {
-      if (a.before && !ZERO.test(a.before)) replaced.add(a.before);
-    }
+  // Every push, force-push and branch deletion: the replaced head, and the branch name it was on
+  // (the Activity page shows deleted branches' names).
+  for (const a of await paged(base, `/repos/${repo}/activity`, token)) {
+    if (
+      ['force_push', 'branch_deletion'].includes(a.activity_type) &&
+      a.before &&
+      !ZERO.test(a.before)
+    )
+      replaced.add(a.before);
+    if (a.ref)
+      texts.push({
+        kind: 'branch name in the activity log',
+        url: `${base}/repos/${repo}/activity (one entry)`,
+        text: a.ref,
+        edits: false,
+        pr: false,
+      });
   }
   return { texts, incomplete, replaced: [...replaced] };
 }
@@ -826,6 +882,11 @@ const lsRemote = (remote, env) =>
     .map(([oid, name]) => ({ oid, name }));
 
 /** The oids of `oids` this repository holds (one `cat-file --batch-check`). */
+/** A commit's committer date (ISO), or null. */
+function commitDateOf(gitDir, oid) {
+  const r = git(['--git-dir', gitDir, 'show', '-s', '--format=%cI', oid], { allowFail: true });
+  return r.ok ? r.out.trim() : null;
+}
 function present(gitDir, oids, env) {
   if (!oids.length) return [];
   const out = git(['--git-dir', gitDir, 'cat-file', '--batch-check'], {
@@ -843,7 +904,7 @@ function present(gitDir, oids, env) {
  * objects the remote does not have: what the pushed tips reach, minus what the remote's refs reach as
  * `ls-remote` reports them now (not the possibly stale remote-tracking refs).
  */
-async function pushMode(remote) {
+async function pushMode(remote, url) {
   const main = mainCheckout(process.cwd(), process.env);
   const file = termsPath(main);
   if (!existsSync(file)) {
@@ -851,6 +912,7 @@ async function pushMode(remote) {
     return EXIT.clean;
   }
   loadTerms(file);
+  sweepStale();
   // The hook's own repository: its GIT_DIR is the right one here, so ask git with the hook's env.
   const gitDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], {
     env: process.env,
@@ -859,14 +921,16 @@ async function pushMode(remote) {
   const tips = [];
   for (const l of readFileSync(0, 'utf8').split('\n').filter(Boolean)) {
     const [, localOid, remoteRef = ''] = l.split(' ');
+    if (!localOid || ZERO.test(localOid)) continue; // a delete pushes nothing; it may be the removal
     for (const t of termsIn(remoteRef))
       matches.push({ where: 'ref name', kind: 'commit', term: t, id: localOid });
-    if (localOid && !ZERO.test(localOid)) tips.push(localOid); // a delete pushes nothing
+    tips.push(localOid);
   }
   if (tips.length) {
     const theirs = present(
       gitDir,
-      [...new Set(lsRemote(remote || 'origin', process.env).map((r) => r.oid))],
+      // The address the push goes to (the hook's second argument), not the remote's fetch address.
+      [...new Set(lsRemote(url || remote || 'origin', process.env).map((r) => r.oid))],
       process.env,
     );
     const walk = new Map([['push', [...tips, ...theirs.map((o) => `^${o}`)]]]);
@@ -936,8 +1000,11 @@ function sweepStale() {
     const dir = join(tmpdir(), name);
     let alive = false;
     try {
-      process.kill(Number(readFileSync(join(dir, 'pid'), 'utf8')), 0);
-      alive = true;
+      const pid = Number(readFileSync(join(dir, 'pid'), 'utf8'));
+      if (Number.isInteger(pid) && pid > 0) {
+        process.kill(pid, 0);
+        alive = true;
+      }
     } catch {
       // no record, or no such process
     }
@@ -961,10 +1028,10 @@ async function fullScan(opts) {
       throw new ScanError(
         `${SIGNOFF_FILE} exists; a sign-off is recorded once (delete it by hand to re-sign)`,
       );
-    const refs = Object.fromEntries(lsRemote(remote).map((r) => [redact(r.name), r.oid]));
+    const refs = Object.fromEntries(lsRemote(remote).map((r) => [nameKey(r.name), r.oid]));
     const household = TERMS.filter((t) => t.cls === 'household').map(digest);
     const at = new Date().toISOString();
-    writeRecord(signoffPath, { at, remote: redact(remote), household, refs });
+    writeRecord(signoffPath, { at, remote: nameKey(bareRemote(remote)), household, refs });
     say`sign-off recorded at ${T(at)}: ${Object.keys(refs).length} refs, ${household.length} household terms. Write the date in the data inventory.`;
     return EXIT.clean;
   }
@@ -976,7 +1043,7 @@ async function fullScan(opts) {
     );
   const tok = opts.noApi ? null : token();
   const signoff = existsSync(signoffPath) ? JSON.parse(readFileSync(signoffPath, 'utf8')) : null;
-  if (signoff && signoff.remote !== redact(remote))
+  if (signoff && signoff.remote !== nameKey(bareRemote(remote)))
     throw new ScanError(`${SIGNOFF_FILE} was signed for another remote; refusing to use it`);
   const signed = new Set(signoff?.household ?? []);
   for (const t of TERMS) t.unsigned = t.cls === 'household' && signoff && !signed.has(digest(t));
@@ -987,14 +1054,27 @@ async function fullScan(opts) {
   if (insideWorkTree(TEMP))
     throw new ScanError('the temporary folder is inside a git work tree; set TMPDIR elsewhere');
   const gitDir = join(TEMP, 'mirror.git');
-  say`mirroring ${remote} into a private temporary folder…`;
-  git(['clone', '--quiet', '--mirror', remote, gitDir]);
+  say`mirroring ${bareRemote(remote)} into a private temporary folder…`;
+  // No background gc: it could still be writing the mirror when the folder is removed.
+  git([
+    '-c',
+    'gc.auto=0',
+    '-c',
+    'maintenance.auto=false',
+    'clone',
+    '--quiet',
+    '--mirror',
+    remote,
+    gitDir,
+  ]);
+  git(['--git-dir', gitDir, 'config', 'gc.auto', '0']);
+  git(['--git-dir', gitDir, 'config', 'maintenance.auto', 'false']);
   const refs = git(['--git-dir', gitDir, 'for-each-ref', '--format=%(objectname) %(refname)'])
     .out.split('\n')
     .filter(Boolean)
     .map((l) => {
       const [oid, name] = l.split(' ');
-      return { oid, name, inSnapshot: signoff?.refs?.[redact(name)] === oid };
+      return { oid, name, inSnapshot: signoff?.refs?.[nameKey(name)] === oid };
     });
   say`refs: ${T(
     countBy(refs, (r) => refClass(r.name))
@@ -1004,17 +1084,27 @@ async function fullScan(opts) {
 
   let incomplete = 0;
   let pub = { texts: [], replaced: [] };
+  let got = [];
+  let unfetchedServed = [];
   const walks = walksOf(refs);
   if (!opts.noApi) {
     pub = await fetchPublic(opts.api, repo, tok);
     incomplete += pub.incomplete;
     // Fetch each replaced head by id into the mirror; one still served but not fetchable is unread.
-    const missing = pub.replaced.filter((o) => !present(gitDir, [o]).length);
-    for (const oid of missing)
-      git(['--git-dir', gitDir, 'fetch', '--quiet', 'origin', oid], { allowFail: true });
-    const got = present(gitDir, pub.replaced);
+    const have = new Set(present(gitDir, pub.replaced));
+    const missing = pub.replaced.filter((o) => !have.has(o));
+    if (missing.length) {
+      const fetch = (oids) =>
+        git(['--git-dir', gitDir, 'fetch', '--quiet', 'origin', ...oids], { allowFail: true }).ok;
+      if (!fetch(missing)) for (const oid of missing) fetch([oid]);
+    }
+    got = present(gitDir, pub.replaced);
     const unfetched = pub.replaced.filter((o) => !got.includes(o));
-    for (const oid of unfetched) if (await served(opts.api, repo, tok, oid)) incomplete += 1;
+    for (const oid of unfetched)
+      if (await served(opts.api, repo, tok, oid)) {
+        incomplete += 1;
+        unfetchedServed.push(oid);
+      }
     if (got.length) walks.set(NO_REF, got);
     say`replaced heads and deleted branch tips: ${pub.replaced.length} (${got.length} read, ${unfetched.length} not fetchable)`;
   }
@@ -1023,8 +1113,14 @@ async function fullScan(opts) {
   const accepted = new Set();
   const there = signoff ? present(gitDir, [...new Set(Object.values(signoff.refs))]) : [];
   if (there.length) for (const oid of objectsOf(gitDir, there)) accepted.add(oid);
+  // Q1 accepts the household's names in any commit made before the sign-off, a replaced head too:
+  // those reachable from a replaced head committed before it are accepted the same way.
+  if (signoff) {
+    const before = got.filter((o) => when(commitDateOf(gitDir, o)) < when(signoff.at));
+    if (before.length) for (const oid of objectsOf(gitDir, before)) accepted.add(oid);
+  }
 
-  const { matches, unread } = await scanObjects(gitDir, walks, { accepted });
+  const { matches, unread } = await scanObjects(gitDir, walks, { accepted, tips: got });
   for (const r of refs) {
     for (const t of termsIn(r.name)) {
       matches.push({
@@ -1100,6 +1196,7 @@ async function fullScan(opts) {
   writeRecord(idsPath, {
     at: new Date().toISOString(),
     remote: redact(remote),
+    replaced: { read: got, notFetchableButServed: unfetchedServed },
     matches: failing.map((m) => ({
       class: m.term.cls,
       termLine: m.term.line,
@@ -1152,7 +1249,7 @@ async function main() {
   process.on('unhandledRejection', fatal);
   try {
     const opts = parseArgs(process.argv.slice(2));
-    return opts.push ? await pushMode(opts.rest[0]) : await fullScan(opts);
+    return opts.push ? await pushMode(opts.rest[0], opts.rest[1]) : await fullScan(opts);
   } catch (e) {
     if (e instanceof ScanError)
       process.stderr.write(

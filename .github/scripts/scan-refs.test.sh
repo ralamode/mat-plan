@@ -86,6 +86,10 @@ FP_OLD="$(wg rev-parse HEAD)" && FP_BLOB="$(wg rev-parse HEAD:fp.txt)"
 pushq origin HEAD:refs/pull/9/head
 wg reset -q --hard main && commit fp.txt "clean again" "second head" && pushq -f origin HEAD:refs/pull/9/head
 wg checkout -q main
+# A commit whose signature block holds the term (base64 matches short names at random): not message text.
+SIGNED="$(printf 'tree %s\nparent %s\nauthor A <a@example.com> 1700000000 +0000\ncommitter A <a@example.com> 1700000000 +0000\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n x%sy\n -----END PGP SIGNATURE-----\n\na clean message\n' \
+  "$(wg rev-parse 'main^{tree}')" "$(wg rev-parse main)" "$THIRD" | wg hash-object -t commit -w --stdin)"
+pushq origin "$SIGNED:refs/heads/signed"
 check "setup: the replaced head is on no ref of the remote" '[ -z "$(rg for-each-ref --contains "$FP_OLD" 2>/dev/null)" ]'
 
 # The fake GitHub API. Its content is a JSON file the test rewrites between phases.
@@ -131,10 +135,10 @@ const server = createServer((req, res) => {
     '/repos/o/r/pulls/comments': fx.reviewComments,
     '/repos/o/r/comments': [],
     '/repos/o/r/pulls': fx.pulls,
-    '/repos/o/r/labels': [{ name: 'OSS-1', description: 'Feature' }],
+    '/repos/o/r/labels': fx.labels ?? [{ name: 'OSS-1', description: 'Feature' }],
     '/repos/o/r/milestones': [{ title: 'Beta 1', description: '' }],
     '/repos/o/r': { description: 'a test repo', topics: [] },
-    '/repos/o/r/activity': [],
+    '/repos/o/r/activity': fx.activity ?? [],
   };
   if (p === '/repos/o/r/issues') {
     const page = Number(url.searchParams.get('page') ?? 1);
@@ -204,14 +208,18 @@ q() {
 }
 
 # 1. Every surface is found; nothing printed or recorded holds a term; a stale mirror is swept.
+FIX_P1_COMMENTS='[{"body":"Gorp Wazzle","issue_url":"https://x/issues/8","created_at":"2026-11-01T00:00:00Z","node_id":"C9","html_url":"https://x/issues/8#Gorp%20Wazzle"}]'
 FIX_P1='{"reviewComments":[{"body":"fine","diff_hunk":"+ @THIRD@","path":"a.txt","pull_request_url":"https://x/pulls/7","created_at":"2026-11-01T00:00:00Z","node_id":"RC1","html_url":"https://x/pull/7#rc1"}],
   "pulls":[{"number":7,"head":{"ref":"topic-@THIRD@","label":"o:topic"},"base":{"ref":"main"},"created_at":"2026-11-01T00:00:00Z","html_url":"https://x/pull/7"}],
   "edits":{"N7":[[{"diff":"clean","editedAt":"2026-11-02T00:00:00Z"}],[{"diff":"old text with @THIRD@","editedAt":"2026-11-01T00:00:00Z"}]]},
-  "forcePushed":{"N9":["'"$FP_OLD"'"]}}'
-fixture '[]' "$FIX_P1"
+  "forcePushed":{"N9":["'"$FP_OLD"'"]},
+  "activity":[{"activity_type":"branch_deletion","ref":"refs/heads/gone-@THIRD@","before":"'"$FP_OLD"'"}],
+  "labels":[{"name":"@THIRD@ label","description":"","url":"https://x/labels/@THIRD@%20label"}]}'
+fixture "$FIX_P1_COMMENTS" "$FIX_P1"
 mkdir -p "$TMPDIR/scan-refs-stale"
 # Line 6 is a household term that is a run of hex digits from an id the report prints: ids stay whole.
-terms '# made up\n[third-party]\n%s\n[household]\n%s\n%s\n' "$THIRD" "$HOME_TERM" "$(printf '%s' "$BRANCH_BLOB" | cut -c5-12)"
+# Line 7 is a two-word term, which an address carries percent-encoded.
+terms '# made up\n[third-party]\n%s\n[household]\n%s\n%s\n[third-party]\nGorp Wazzle\n' "$THIRD" "$HOME_TERM" "$(printf '%s' "$BRANCH_BLOB" | cut -c5-12)"
 scan; code=$?
 check "the scan exits 1 on a third-party match" '[ "$code" -eq 1 ]'
 check "found in a branch's file, reached only from the branch" 'q "x.blob===a[0] && x.refs.includes(\"refs/heads/feature\") && !x.refs.includes(\"refs/heads/main\")" "$BRANCH_BLOB"'
@@ -224,6 +232,11 @@ check "found in a file name whose content also sits under a clean name" \
 check "found in an annotated tag" 'q "x.where===\"tag message\" && x.tag"'
 check "found in a ref name, recorded without the term" 'q "x.where===\"ref name\" && x.ref.includes(\"[#3]\")"'
 check "found in a head a force-push replaced (on no ref)" 'q "x.blob===a[0] && x.refs.length===0" "$FP_BLOB" && grep -q "commits on no ref" "$T/out"'
+check "the replaced head's commit id is recorded, for the Support request" 'q "x.blob===a[0] && x.commits.includes(a[1])" "$FP_BLOB" "$FP_OLD" && grep -q "$FP_OLD" "$(latest_ids)"'
+check "found in a deleted branch's name in the activity log" 'q "x.kind===\"branch name in the activity log\""'
+check "found in a label, recorded at an address without its name" 'q "x.kind===\"label\" && x.url.endsWith(\"(one of them)\")"'
+check "a percent-encoded term in an address is not printed or recorded" '! grep -rqi "gorp%20wazzle" "$T/out" "$W/.local-secrets/" --exclude=pii-terms.txt && q "x.url===\"(withheld)\""'
+check "a signature block holding the term is not message text" '! q "x.commit===a[0]" "$SIGNED"'
 check "found in a review comment's quoted lines" 'q "x.kind===\"review comment\""'
 check "found in an earlier revision on the second page of edit history" 'q "x.kind===\"pull request (an earlier revision)\""'
 check "found in a pull request's branch name" 'q "x.kind===\"pull request branch names\""'
@@ -295,7 +308,12 @@ check "an allow-listed blob is not a match, and is counted" '[ "$code" -eq 0 ] &
 rg update-ref -d "refs/heads/topic-$THIRD"
 FIX_PRTEXT='[{"body":"thanks @HOME@","issue_url":"https://x/issues/7","created_at":"2026-11-01T00:00:00Z","node_id":"C2","html_url":"https://x/pull/7#c2"}]'
 FIX_ISSUETEXT='[{"body":"thanks @HOME@","issue_url":"https://x/issues/8","created_at":"2026-11-01T00:00:00Z","node_id":"C3","html_url":"https://x/issues/8#c3"}]'
-fixture "$FIX_PRTEXT"
+wg checkout -q --detach main && commit hp.txt "replaced, says $HOME_TERM" "a head replaced before the sign-off"
+HP_OLD="$(wg rev-parse HEAD)" && pushq origin HEAD:refs/pull/11/head
+wg reset -q --hard main && pushq -f origin HEAD:refs/pull/11/head && wg checkout -q main
+pushq origin "main:refs/heads/topic-$HOME_TERM" # a household term in a ref name, signed with the rest
+FIX_HP='{"forcePushed":{"N7":["'"$HP_OLD"'"]}}'
+fixture "$FIX_PRTEXT" "$FIX_HP"
 terms '[third-party]\nNobodyAtAllHere\n[household]\n%s\nScratch | author-ok\n' "$HOME_TERM"
 scan; code=$?
 check "before a sign-off, a household match fails" '[ "$code" -eq 1 ] && grep -q "Household: FAIL" "$T/out"'
@@ -309,10 +327,17 @@ check "a match still present after the rename date is listed" 'grep -Eq "still p
 commit later.txt "plain" "after the sign-off, by an author-ok author" && pushq origin main
 scan; code=$?
 check "a commit after the sign-off by an author-ok author passes" '[ "$code" -eq 0 ]'
-fixture "$FIX_ISSUETEXT"
+terms '[third-party]\nNobodyAtAllHere\nAnotherNobodyHere\n[household]\n%s\nScratch | author-ok\n' "$HOME_TERM"
+scan; code=$?
+check "a term inserted above the others leaves the signed ref names signed" '[ "$code" -eq 0 ]'
+terms '[third-party]\nNobodyAtAllHere\n[household]\n%s\nScratch | author-ok\n' "$HOME_TERM"
+fixture '[{"body":"thanks @HOME@","issue_url":"https://x/issues/7","created_at":"2099-01-01T00:00:00Z","node_id":"C4","html_url":"https://x/pull/7#c4"}]' "$FIX_HP"
+scan; code=$?
+check "household text on a pull request after the sign-off is not accepted" '[ "$code" -eq 1 ] && q "x.kind===\"pull request comment\""'
+fixture "$FIX_ISSUETEXT" "$FIX_HP"
 scan; code=$?
 check "household text on an issue (not a pull request) is never accepted" '[ "$code" -eq 1 ] && q "x.kind===\"issue comment\""'
-fixture "$FIX_PRTEXT"
+fixture "$FIX_PRTEXT" "$FIX_HP"
 wg -c user.name="$HOME_TERM" commit -q --allow-empty -m "authored under a child's name" && pushq origin main
 scan; code=$?
 check "a household term in an author line without author-ok fails" '[ "$code" -eq 1 ] && q "x.where===\"author\" && x.commits.length===1"'
@@ -347,6 +372,14 @@ wtg reset -q --hard HEAD~1
 wtg tag -a v2 -m "for $THIRD"
 check "a tag push whose annotation holds a term is refused" 'refused v2'
 wtg tag -d v2 >/dev/null
+rg update-ref "refs/heads/old-$THIRD" "$(rg rev-parse main)"
+wtg push -q origin --delete "old-$THIRD" >"$T/out" 2>&1; code=$?
+check "deleting a branch whose name holds a term is not refused (it is the removal)" '[ "$code" -eq 0 ] && ! rg rev-parse -q --verify "refs/heads/old-$THIRD" >/dev/null'
+terms '[third-party]\n%s\n[household]\n%s | author-ok\n' "$THIRD" "$HOME_TERM"
+wtg -c user.name="$HOME_TERM" commit -q --allow-empty -m "the maintainer's own author line"
+wtg push origin from-worktree >"$T/out" 2>&1; code=$?
+check "a push by an author-ok household author passes" '[ "$code" -eq 0 ]'
+terms '[third-party]\n%s\n' "$THIRD"
 printf 'plain\n' >"$T/wt/push.txt" && wtg add -A && wtg commit -qm "clean push"
 wtg push origin from-worktree >"$T/out" 2>&1; code=$?
 check "a clean push from a worktree passes, printing no term count" '[ "$code" -eq 0 ] && grep -q "carries no listed term$" "$T/out"'
