@@ -220,10 +220,10 @@ test.
 
 ### Assumptions and unverified claims (PR 8)
 
-| #   | Claim                                                                                                                                                                                | Status                            | Probe                                                                     |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- | ------------------------------------------------------------------------- |
-| A33 | #912's `ScheduleFacts` carries what `movableOccurrences` needs to name an occurrence (the workout's and the program's names), so a fake can re-derive `occurrences` from facts alone | **Unverified:** 7a is not written | 8b's fake tests; if not, the fake keeps its view's names beside the facts |
-| A34 | The preview route grows by under 8 KiB with 8b                                                                                                                                       | **Unmeasured**                    | CI's bundle step on 8b; the baseline is updated in 8b either way          |
+| #   | Claim                                                                                                                                                                                | Status                            | Probe                                                                                                                                                              |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A33 | #912's `ScheduleFacts` carries what `movableOccurrences` needs to name an occurrence (the workout's and the program's names), so a fake can re-derive `occurrences` from facts alone | **Unverified:** 7a is not written | 8b's fake tests; if not, the fake keeps its view's names beside the facts                                                                                          |
+| A34 | The preview route grows by under 8 KiB with 8b                                                                                                                                       | **False (measured)**              | +20.5 KiB on `/design/program` alone (1,128,184 → 1,149,192 B); every other route +24 to +320 B. The preview route is not shipped to users; baseline updated in 8b |
 
 ### Risks (PR 8)
 
