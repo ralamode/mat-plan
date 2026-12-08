@@ -21,7 +21,8 @@
  *   one), each commit's message and people lines, each annotated tag. The walks are the refs, one per
  *   class, plus the heads a force-push replaced and the tips of deleted branches, fetched by id (they
  *   are on no ref, and GitHub still serves them). Then, through the API, every public text.
- * - **Matching:** NFKC, fixed strings, case-insensitive; a term under four characters on word boundaries.
+ * - **Matching:** NFKC, case-insensitive, a term's words with any whitespace between them; a term under
+ *   four characters on word boundaries.
  * - **Nothing it prints or writes contains a term.** Only the untrusted values in a line (ref names,
  *   addresses, git's errors) are redacted, to `[#<line>]`; fixed text and object ids never are, so a
  *   gap cannot spell a term. A value that would still show one is withheld.
@@ -52,7 +53,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 export const TERMS_FILE = '.local-secrets/pii-terms.txt';
 export const SIGNOFF_FILE = '.local-secrets/pii-signoff.json';
@@ -1282,7 +1283,7 @@ async function fullScan(opts) {
   const exts = Object.entries(unread.byExt).sort((a, b) => b[1] - a[1]);
   if (exts.length)
     say`    by extension: ${T(exts.map(([k, v]) => `${v} ${redact(k)}`).join(', '))}`;
-  say`  numbers (ages, bodyweights), images, encoded or compressed text, a term split across path parts or by more than whitespace (a quote mark at a line start), title edit history, workflow logs, check output, deployments, signature blocks`;
+  say`  numbers (ages, bodyweights), images, encoded or compressed text, a term split across path parts, joined by - _ . or nothing (list that form as its own term), or broken by a + > or comment marker at a line start, title edit history, workflow logs, check output, deployments, signature blocks`;
   if (opts.noApi)
     say`  public text and replaced heads: SKIPPED (--no-api). An incomplete run: it does not prove the criterion.`;
   if (incomplete)
@@ -1324,6 +1325,7 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+// Both sides with symlinks resolved: through a linked path (macOS /var → /private/var) main() must still run.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   process.exitCode = await main();
 }

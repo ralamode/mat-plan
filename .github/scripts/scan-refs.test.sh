@@ -212,7 +212,7 @@ scan() {
 }
 # leaks: 0 if a term is in the output or any record file, 1 if not; a read error fails the test.
 leaks() {
-  grep -rqi -e "$THIRD" -e "$HOME_TERM" "$T/out" "$W/.local-secrets/" --exclude=pii-terms.txt
+  grep -rqi -e "$THIRD" -e "$HOME_TERM" -e Gorp -e Wazzle "$T/out" "$W/.local-secrets/" --exclude=pii-terms.txt
   local c=$?
   [ "$c" -le 1 ] || { no "the leak check could read its files"; return 0; }
   return $c
@@ -225,7 +225,7 @@ q() {
 }
 
 # 1. Every surface is found; nothing printed or recorded holds a term; a stale mirror is swept.
-FIX_P1_COMMENTS='[{"body":"Gorp Wazzle","issue_url":"https://x/issues/8","created_at":"2026-11-01T00:00:00Z","node_id":"C9","html_url":"https://x/issues/8#Gorp%20Wazzle%ZZ%C3"}]'
+FIX_P1_COMMENTS='[{"body":"Gorp Wazzle","issue_url":"https://x/issues/8","created_at":"2026-11-01T00:00:00Z","node_id":"C9","html_url":"https://x/issues/8#Gorp%20Wazzle%ZZ%C3"},{"body":"Gorp Wazzle","issue_url":"https://x/issues/8","created_at":"2026-11-01T00:00:00Z","node_id":"C10","html_url":"https://x/issues/8#Gorp%0A%20Wazzle"}]'
 FIX_P1='{"reviewComments":[{"body":"fine","diff_hunk":"+ @THIRD@","path":"a.txt","pull_request_url":"https://x/pulls/7","created_at":"2026-11-01T00:00:00Z","node_id":"RC1","html_url":"https://x/pull/7#rc1"}],
   "pulls":[{"number":7,"head":{"ref":"topic-@THIRD@","label":"o:topic"},"base":{"ref":"main"},"created_at":"2026-11-01T00:00:00Z","html_url":"https://x/pull/7"}],
   "edits":{"N7":[[{"diff":"clean","editedAt":"2026-11-02T00:00:00Z"}],[{"diff":"old text with @THIRD@","editedAt":"2026-11-01T00:00:00Z"}]]},
@@ -323,7 +323,7 @@ LONG_BLOB="$(wg rev-parse HEAD:long.txt)"
 terms '[third-party]\nJo\n[household]\nLi | author-ok\n'
 scan; code=$?
 check "a short term matches as a word, not inside one" 'q "x.blob===a[0]" "$SHORT_BLOB" && ! q "x.blob===a[0]" "$LONG_BLOB"'
-check "a short term inside a fixed word is not redacted (no gap spells it)" 'grep -q "lines or path parts" "$T/out" && grep -q "public text" "$T/out"'
+check "a short term inside a fixed word is not redacted (no gap spells it)" 'grep -q "split across path parts" "$T/out" && grep -q "public text" "$T/out"'
 terms '[third-party]\nJo | allow=%s\n' "$SHORT_BLOB"
 scan; code=$?
 check "an allow-listed blob is not a match, and is counted" '[ "$code" -eq 0 ] && grep -q "allow-listed blob matches set aside" "$T/out"'

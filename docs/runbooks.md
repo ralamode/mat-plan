@@ -1679,7 +1679,8 @@ never leaves that machine.
 <a name that is also a common word> | allow=<blob id>,<blob id>
 ```
 
-Matching is fixed strings, case-insensitive, after Unicode NFKC on both sides; a term under four
+Matching is case-insensitive, after Unicode NFKC on both sides, and a term's words match with any
+run of whitespace between them (a wrapped or double-spaced name); a term under four
 characters matches on word boundaries only. `allow=` sets aside the blobs a term may match (read each
 blob first); the report counts what it set aside. `author-ok` is Q1's "the maintainer's commit author
 and email": no other household term is accepted in an author line. Errors name a term by its line.
@@ -1708,9 +1709,10 @@ them as their own class.
 pass.** It also lists the third-party terms that matched nowhere: check their spelling and form.
 
 **It cannot see** numbers (ages, bodyweights), images and other binary files (it counts them by
-extension), encoded or compressed text, a term split across path parts or by more than whitespace
-(a `>` quote mark or a comment marker at the start of the next line; a wrapped or double-spaced name
-is found), the edit history of titles, or workflow logs, check output and deployments (step 4.3 deals with those by pull request).
+extension), encoded or compressed text, a term split across path parts, a term joined by `-`, `_`, `.` or
+nothing (a branch or file name cannot hold a space: list that form as its own term), or one broken by
+a `+` diff marker, a `>` quote mark or a comment marker at the start of the next line (a wrapped or
+double-spaced name is found), the edit history of titles, or workflow logs, check output and deployments (step 4.3 deals with those by pull request).
 A signature block is not text: base64 matches short names at random. **It proves the list, not the repo:** a name not on the list is not found.
 
 Each run writes `.local-secrets/pii-scan-ids-<time>.json` with the ids of every **failing** match:
