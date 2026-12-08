@@ -11,8 +11,8 @@ anything.
 whether to run and how many shards (4, on every event since #728; `ci.yml`'s "Shard count" step is the one place it is written), the `mutations`
 matrix runs `--shard i/n`, each shard writes a `--report`, and `mutations-total` checks with `--verify-reports`
 that together they ran every patch exactly once. `changed-scopes.mjs` skips the shards on a PR that
-touches nothing a patch reaches (its `--list-paths`, the packages, the lockfile, `pnpm-workspace.yaml`, a manifest, a tsconfig or
-`.github/`). Locally, run what you are writing: `pnpm --filter @mat-plan/db db:mutations --only 335`
+touches nothing a patch reaches (its `--list-paths`, the packages, the lockfile, `pnpm-workspace.yaml`, a manifest, a tsconfig, the root
+`.npmrc`, or a `.github/` file outside `INERT`: a workflow or a CI script). Locally, run what you are writing: `pnpm --filter @mat-plan/db db:mutations --only 335`
 (a number, a range such as `330-335`, or text in the file name).
 
 ## Stopping a run, and what it leaves behind
