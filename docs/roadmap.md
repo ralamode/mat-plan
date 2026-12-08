@@ -253,7 +253,6 @@ The full list is the [changelog](./changelog/). The last few, for orientation:
 
 | PR                     | Pillar                 | What                                                                                                         |
 | ---------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------ |
-| #738                   | Platform               | `DX-18` savings: a catalog-only PR skips the mutation proof; the rest was not needed                         |
 | #708, #710 + the run   | Platform               | `CAT-3`'s fresh start: the seeded household erased, the old movement list gone, run in production 2026-11-26 |
 | #770                   | Logging & Measurement  | Production's seed writes the movement library                                                                |
 | #724                   | Platform               | The migration snapshot chain is checked on every event                                                       |
@@ -261,6 +260,7 @@ The full list is the [changelog](./changelog/). The last few, for orientation:
 | #789, #798             | Logging & Measurement  | The day page's title and a second phone's change are read to a screen reader                                 |
 | #740, #731, #730       | Logging & Measurement  | Clear this day, and Restore all                                                                              |
 | `FAM-1` (72 PRs)       | Authoring & Scheduling | The family program, complete 2026-11-20                                                                      |
+| #738                   | Platform               | `DX-18` savings PR 1: a catalog-only PR skips the mutation proof; PR 2 not needed                            |
 | #713, #805             | Platform               | `PERF-1` (b): a per-route client JavaScript budget                                                           |
 | #654                   | Platform               | `PRIV-3` 2a: the erasure core                                                                                |
 | #592                   | Platform               | `OPS-2` PR 1: production's seed writes reference data only                                                   |

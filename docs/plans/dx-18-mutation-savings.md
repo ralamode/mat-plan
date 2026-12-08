@@ -2,7 +2,8 @@
 
 > **Status: closed (2026-12-08).** Approved 2026-11-19 (§ Decided). PR 1, saving (c), shipped as
 > #738. PR 2, narrow (b), is **not built**: re-measured, it would spare no run today (§ Re-measured
-> 2026-12-08). Backlog: [plan.md](../plan.md) → `DX-18`.
+> 2026-12-08). Backlog: [plan.md](../plan.md) → `DX-18`. The counts and "today" in the sections
+> above that one are as of 2026-11-19: patch 200, for example, no longer exists.
 
 ## Where this sits
 
@@ -394,21 +395,28 @@ records that output.
 
 PR 2's gate was "PR 1's measured relief … **Stop here if the queue is short enough**". It was
 re-measured before building, the same way as the table above: each first-parent commit on `main`
-since 2026-11-24 stands in for its PR (130 commits; 57 of them run the patches under today's rules).
+since 2026-11-24 stands in for its PR, classified by `changed-scopes.mjs` as it stands. Of 130
+commits, 59 ran the patches (58 under today's patch set, which no longer includes patch 200).
 
-| Saving                    | Commits it would spare | Which                                                      |
-| ------------------------- | ---------------------- | ---------------------------------------------------------- |
-| (c), shipped as #738      | 1                      | catalog batch 15 (#824), the last batch; CAT-3 is done     |
-| narrow (b), PR 2, unbuilt | 0 from 2026-12-08 on   | 2 in the window (#885, #943), both `docs/runbooks.md` only |
+| Saving                    | What it would have done in the window       | From 2026-12-08 on |
+| ------------------------- | ------------------------------------------- | ------------------ |
+| (c), shipped as #738      | skipped the proof for 1 commit (#824)       | 0: CAT-3 is done   |
+| narrow (b), PR 2, unbuilt | cut 1 commit (#885) from all patches to one | 0                  |
 
-- **Narrow (b)'s whole measured saving is gone.** It came from runbook-only PRs, which ran all the
-  patches because `docs/runbooks.md` was patch 200's target. #942 deleted patch 200 on 2026-12-08, so
-  a runbook-only PR now triggers no patch at all, with no rule needed.
+- **Narrow (b)'s whole measured saving is gone.** It came from commits whose only trigger was
+  `docs/runbooks.md`, patch 200's target. #942 deleted patch 200 on 2026-12-08, so such a commit now
+  runs no patch at all, with no rule needed.
 - **The one target left outside the packages,** `apps/web/lib/dal/entries.ts` (patch 03), was the
   only trigger of no commit in the window, nor of any in the 150 measured on 2026-11-19.
 - **So PR 2 would add about 200 lines of CI logic, a new runner mode and a new job output for no
-  run.** It is not built. Re-open it only if new patch targets land outside `packages/`, and measure
-  again first; B1–B4 above stay as its design. (a) stays deferred, as § Decided records.
+  run.** It is not built. Re-open it only if a commit whose only trigger is a patch target outside
+  `packages/` (patch 03's, or a new one) shows up again, and measure first; B1–B4 above stay as its
+  design. (a) stays deferred, as § Decided records.
+- **Found while measuring, not built here:** B1 describes the `.github/` trigger as "a non-inert
+  `.github/**` path, exactly today's rule", but `MUTATION_TRIGGERS` also lists `^\.github\/`, so an
+  inert file there (`SECURITY.md`, the PR template) runs every patch. Three commits in the window
+  ran all the patches for that reason alone (#847, #934, #943), more than narrow (b) ever saved. It is
+  a separate, smaller CI change, filed as tech debt.
 
 ## Unverified claims, and the probe for each
 
