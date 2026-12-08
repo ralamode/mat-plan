@@ -1952,9 +1952,10 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   at most two runs since 2026-11-19), and
   `.github/scripts/changed-scopes.mjs` decides which heavy steps a pull request needs. `pnpm verify`
   becomes optional before a PR.
-  **Follow-up, closed 2026-12-08** ([plan](./plans/dx-18-mutation-savings.md)): ✅ a catalog batch
-  stops running the mutation proof on its PR (PR 1, #738). PR 2, a PR whose only trigger is a patch's
-  target file outside the packages runs just that patch, is not built: re-measured, it spares no run.
+  **Follow-up, closed 2026-12-08** ([plan](./plans/dx-18-mutation-savings.md)): a catalog batch
+  stops running the mutation proof on its PR while nothing in `packages/db` reaches the data (PR 1,
+  #738); since #703 a `db:verify` proof does, so it runs. PR 2, a PR whose only trigger is a patch's
+  target outside the packages runs just that patch, is not built: re-measured, it narrows no run.
   `main` still runs every patch. Skipping main's run after a PR proof is deferred, pending the
   maintainer.
 

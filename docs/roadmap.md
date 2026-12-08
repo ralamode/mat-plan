@@ -260,8 +260,8 @@ The full list is the [changelog](./changelog/). The last few, for orientation:
 | #789, #798             | Logging & Measurement  | The day page's title and a second phone's change are read to a screen reader                                 |
 | #740, #731, #730       | Logging & Measurement  | Clear this day, and Restore all                                                                              |
 | `FAM-1` (72 PRs)       | Authoring & Scheduling | The family program, complete 2026-11-20                                                                      |
-| #738                   | Platform               | `DX-18` savings PR 1: a catalog-only PR skips the mutation proof; PR 2 not needed                            |
 | #713, #805             | Platform               | `PERF-1` (b): a per-route client JavaScript budget                                                           |
+| #738                   | Platform               | `DX-18` savings PR 1: a catalog-only PR may skip the mutation proof; PR 2 not needed                         |
 | #654                   | Platform               | `PRIV-3` 2a: the erasure core                                                                                |
 | #592                   | Platform               | `OPS-2` PR 1: production's seed writes reference data only                                                   |
 | #675, #700, #704       | Platform               | `DX-18` 2: the mutation proof runs in CI                                                                     |
