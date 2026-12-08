@@ -1365,13 +1365,16 @@ be proved by nothing).
   a sixth typed error, `ErasureProgramNotInHousehold`, carrying the positions that did not resolve
   ("2 of 3"), never an id, in both modes. A `legacy` block, another household's or a mistyped id all
   land there (`program_blocks.household_id` is `NOT NULL`: there is no catalog program). An empty list
-  refuses in the core too, and so does a duplicated id (named as a duplicate, by position). The core resolves again after the lock, as the athlete grain does (DF2).
+  refuses in the core too, and so does a duplicated id: checked before the resolve, case folded (`public_id` is a `uuid`),
+  as the same `ErasureProgramNotInHousehold` with a second field, `duplicates` (positions). The core resolves again after the lock, as the athlete grain does (DF2).
   `erasureRefusal` (`erasure-gates.ts:874-907`) gains its branch.
 - **Owner check.** Each `RETURNING` returns the row's block (`block_id`; `program_blocks.id`;
   `prescription_quantities` through its prescription, which still exists because the walk deletes
   child before parent); a `null` or an unlisted block is `ErasureForeignRow(table, 'program')`.
   `program_blocks` must return exactly the list's length.
-- **Report.** `ProgramErasureReport`: `grain: 'programs'`, the counts, the checks (R3b-3),
+- **Report.** `ProgramErasureReport`: `grain: 'programs'`, the counts, the checks as
+  `preflights: Record<ProgramPreflightCheck, number>` (the field `preflightNotes` reads over every
+  report, `erasure-gates.ts:495-496`, so 3b-i compiles without touching it) (R3b-3),
   `members: []`, and `copiesKept`: the `public_id`s of H's workouts outside the list that were copied
   from a listed program's workout, **read in `measure`, before the walk** clears the link it counts
   (the trap `erase.ts:224-227` documents for `blocks`).
@@ -1515,7 +1518,8 @@ read-back, as 4b); `refused: asked again` (an app write in the gap); `withdrawn`
   rules (keep: deleted; remove, accepted: run by hand). _Decided (erasure-19, maintainer, 2026-12-08):_ the household is asked again once; with no
   answer after 30 days it counts as keep, and the entry is deleted. The notice and the inventory
   both state it (3b-ii).
-- `unknown` and `withdrawn` follow the athlete entry's rules (`runbooks.md:2781-2786`).
+- `unknown` follows the athlete entry's (its read-back, as 4b); `withdrawn` is deleted then, as a
+  `cancelled` athlete entry is.
 - An ordinary request for a never-assigned program keeps the hand case's rules (its own restore
   branch, Q8's 3 days).
 - The workout and item cases' pointers move to 3c: `runbooks.md:2569`, `:2794`, `:3101`.
@@ -1559,14 +1563,15 @@ assignment on `onlyP` (`assignments`); S's target (`targets`); S's hidden sessio
 (`sessions`); S's hidden entry on its prescription, in a session not on a listed workout (`entries`);
 B's session and B's entry on A's program (named, FK value unchanged); a hidden copy of its workout in
 B (`copies`). `ErasureProgramNotInHousehold`, both modes: a bare `legacy` block with no rows; B's
-block; a list with one unresolved id (positions); an empty list.
+block; a list with one unresolved id (positions); an empty list; a duplicated id, in mixed case
+(`duplicates`, positions).
 
 **Entry proofs (3b-ii)** through `withEnv`: each variable missing or malformed, a duplicate (case
 folded), the athlete variable beside it and the list variable beside the other two entries; the
-preview **and a copy on another host** print counts only; `--apply` without the pin, the total or the
-digest, or with a copy made since the dry run; **a successful `--apply` through the registry** removes
-exactly the listed programs, every other row of A (sibling, household, memberships, movements) and of
-B unchanged. `erase-household` against `COPY_URL` prints no `PERSONAL` block.
+preview **and a copy on another host** print counts only; **first, a successful `--apply` through the
+registry** removes exactly the listed programs, every other row of A (sibling, household,
+memberships, movements) and of B unchanged (840's first red, so it runs before the refusals below);
+then `--apply` without the pin, the total or the digest, or with a copy made since the dry run. `erase-household` against `COPY_URL` prints no `PERSONAL` block.
 
 **Locks (3b-i).** `verifyLocks`: program grain locks `program_blocks`, then workouts, then
 prescriptions, and no profile; and `PROGRAM_LOCK_ORDER` equals the parent tables R3b-8 derives. That
@@ -1606,8 +1611,8 @@ every FK whose parent is a `PROGRAM_GRAPH` table is either from a `PROGRAM_GRAPH
 walk (child before parent, P2's "at a lower index"), or its `conname` is in `PROGRAM_EDGES`, an exhaustive map to a `PROGRAM_PREFLIGHT_CHECKS`
 member (today's five: `program_assignments_block_id…` → `assignments`,
 `prescription_targets_prescription_id…` → `targets`, `sessions_workout_id…` → `sessions`,
-`entries_prescription_id…` → `entries`, `workouts_copied_from_workout_id…` → `copies`). The same
-proof derives `PROGRAM_LOCK_ORDER` as the parent tables the walk and the map reach (the
+`entries_prescription_id…` → `entries`, `workouts_copied_from_workout_id…` → `copies`). `verifyLocks`
+derives `PROGRAM_LOCK_ORDER` as the parent tables the walk and the map reach (the
 `PARENT_TABLES` assertion, `verify/erasure.ts:766-778`), so a new child of `prescription_quantities`
 or `block_day_workouts` cannot be added without its parent joining the lock list.
 
@@ -1691,6 +1696,12 @@ stops if the next round has no new P1.
 | RC7 | R3b-8's order arm read backwards                                                            | **accepted** | "earlier in the walk"                                                                   |
 | RC8 | retention: a late adult removal; no bound on `refused: asked again`; `unknown`, `withdrawn` | **accepted** | R3b-6; the 30-day bound decided by the maintainer (erasure-19)                          |
 | —   | also: a duplicated id in the core; `removable`'s read from 3b-i; 848's first red            | **accepted** | R3b-2, R3b-0, the table                                                                 |
+
+**Re-check 2 (fix diff `fed4dd107..7ab07cc02`, Fable correctness): P0 0 · P1 0 · P2 4.** No new P1:
+the chain stops. All four accepted: the duplicate refusal gets a field and a proof (R3b-2, R3b-7);
+the report's checks are named `preflights` so 3b-i compiles alone (R3b-2); the successful apply runs
+before the entry's refusals, so it is 840's first red (R3b-7); two wordings (R3b-8, R3b-6). It also
+confirmed 842 is reachable, the split compiles, the 4-day rule has no gap, and the conjunct note.
 
 ## Goal
 
