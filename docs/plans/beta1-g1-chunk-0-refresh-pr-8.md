@@ -131,6 +131,19 @@ effect on `from` is the no-op (P57), even when another device changed a later da
 keeps a sent weekday only when its row runs on, and leaves an unsent row still to come alone. The home arm of the assignment bound is defence in
 depth._
 
+_As built (2026-12-08, PR 8b): the day fake's seed is `DayFakeSeed` (`fixtures/build.ts`'
+`dayFakeSeed`, through `pending.ts`' `pendingDaySeed`), and the program fake's facts come from
+`pendingProgramFacts`. **Arrivals** are each movable occurrence's workout once, by workout, built
+for the shown day. **A removed extra** is held in its own map beside the row `hidden` map, under
+un-tick's `hideToken`: the row map's entries carry a row and an item, which an extra has not.
+**`FakeFactory`** is generic over its seed, so `day-test-utils.tsx` imports nothing of the preview
+(the source scan in `fakes.test.ts`). The program fake's move and Change days read their clock from
+the view on screen (`ProgramView.today`), so with no program shown they are `not_found`.
+`ROW_RESULTS.replayed` (`applied: false`) is not reached by the day fake, which predates `applied`:
+an owed line. **Size: about 545 source lines, over the ~355 planned** (the fakes' facts upkeep for
+Put on, Take off and a week edit, and the extras' type table, were larger than counted); the cut
+named in § Size is still available._
+
 ### Tests and their controls
 
 - **`schedule-rules.test.ts` (8a).** Every vector is built from facts by one local builder

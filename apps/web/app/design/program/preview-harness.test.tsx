@@ -126,8 +126,22 @@ const MEMBERS = {
     'newItem',
     'putOn',
     'takeOff',
+    'moveWorkout',
+    'changeDays',
+    'copyStarter',
   ],
-  day: ['logRow', 'untickRow', 'retickRow', 'amendRow', 'reorderPrograms'],
+  day: [
+    'logRow',
+    'untickRow',
+    'retickRow',
+    'amendRow',
+    'reorderPrograms',
+    'addExtra',
+    'removeExtra',
+    'restoreExtra',
+    'moveWorkout',
+    'copyStarter',
+  ],
 } as const;
 
 describe('the preview harness', () => {

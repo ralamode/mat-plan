@@ -5,7 +5,6 @@ import {
   type RowRefusal,
   type RowResult,
 } from '@mat-plan/shared';
-import type { DayFakeSeed } from '@mat-plan/shared/program/fixtures/pending';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { Profiler, useState, type ProfilerOnRenderCallback } from 'react';
 import { vi, type Mock } from 'vitest';
@@ -28,12 +27,13 @@ import { DayScreen } from './day-screen';
 
 /**
  * What the preview's `createFakeDayActions` is: a plan and a setter in, every action out. A Beta 1
- * fixture's facts come as the optional seed (`pendingDaySeed`).
+ * fixture's facts come as the optional seed (`pendingDaySeed`), whose type this file leaves to the
+ * fake, so it imports nothing of the preview's (the source scan above).
  */
-type FakeFactory = (
+type FakeFactory<Seed> = (
   fixture: DayPlan,
   onChange?: (plan: DayPlan) => void,
-  seed?: DayFakeSeed,
+  seed?: Seed,
 ) => { actions: Required<DayActions>; failNext(): void };
 
 type Actions = Required<DayActions>;
@@ -45,7 +45,7 @@ export type Spies = { [K in keyof Actions]: Mock<Actions[K]> };
  * replaces any action, to answer what the fake never does (a rejection, a stale page, a write held
  * in flight). Every action is a spy, so a test can read what the screen sent.
  */
-export function makeMount(createFake: FakeFactory) {
+export function makeMount<Seed>(createFake: FakeFactory<Seed>) {
   return { mount, mountHeld, show };
 
   /**
@@ -82,6 +82,8 @@ export function makeMount(createFake: FakeFactory) {
     fixture: DayPlan,
     options: {
       failNext?: boolean;
+      /** The fake's seed (a Beta 1 fixture's facts), passed through to it. */
+      seed?: Seed;
       wrap?: (actions: Actions) => Partial<DayActions>;
       /** Hand the screen `amendRow`, as the day page does since 12d: Change (13b-ii). */
       change?: boolean;
@@ -102,7 +104,7 @@ export function makeMount(createFake: FakeFactory) {
       control.plan = plan;
       control.setPlan = setPlan;
       const [actions] = useState(() => {
-        const fake = createFake(fixture, setPlan);
+        const fake = createFake(fixture, setPlan, options.seed);
         if (options.failNext) fake.failNext();
         const wrapped = { ...fake.actions, ...options.wrap?.(fake.actions) };
         // Every member the fake has, so a member added to `DayActions` is a spy with no edit here.

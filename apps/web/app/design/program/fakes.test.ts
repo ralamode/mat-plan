@@ -21,6 +21,10 @@ import {
   type Weekday,
   WEEKDAYS,
   type AssignDraft,
+  lowerCaseUuidSchema,
+  SETUP_REFUSALS,
+  type AddExtra,
+  type ProgramView,
 } from '@mat-plan/shared';
 import {
   adultProgramWithCopy,
@@ -44,13 +48,31 @@ import {
   unitEditedAfterLogging,
   workoutLeftTheWeek,
   yesterdayEditedAfterLogging,
+  starterStandIn,
 } from '@mat-plan/shared/program/fixtures';
+import {
+  CHANGE_DAYS_RESULTS,
+  COPY_STARTER_RESULTS,
+  EXTRA_RESULTS,
+  MOVE_WORKOUT_RESULTS,
+  PENDING_DAY_PLAN_FIXTURES,
+  PENDING_PROGRAM_VIEW_FIXTURES,
+  pendingDaySeed,
+  pendingProgramFacts,
+  SETUP_RESULTS,
+} from '@mat-plan/shared/program/fixtures/pending';
 import { describe, expect, it } from 'vitest';
 
 import type { MovementOptionDTO } from '@/lib/movements/movement-option';
 import { appSources, code, WEB_DIR } from '@/test/source-scan';
 
-import { createFakeDayActions, createFakeProgramActions, type FakeProgramState } from './fakes';
+import {
+  createFakeDayActions,
+  createFakeProgramActions,
+  createFakeSetupActions,
+  type FakeProgramState,
+  type FakeSetupState,
+} from './fakes';
 import { catalogPickerOptions, pickerOptions } from './picker-options';
 
 /**
@@ -2391,5 +2413,550 @@ describe('the fakes stay on the preview route', () => {
     expect(app.length).toBeGreaterThan(100);
     const importers = app.filter((file) => IMPORTS_E2E_OR_SCRIPTS.test(code(file)));
     expect(importers.map((file) => file.slice(WEB_DIR.length + 1))).toEqual([]);
+  });
+});
+
+// ── Beta 1's members (chunk 0 PR 8b) ────────────────────────────────────────────────────────────
+
+/**
+ * **A fake's answer is its named value in `results.ts`, its minted id taken from the answer** (P63):
+ * the id is checked as a lower-case UUID, never compared as a literal, since a fake mints a new one
+ * on every run (F81).
+ */
+function withMintedId<T extends object>(value: T, answer: object, key: keyof T & string): T {
+  const id: unknown = (answer as Record<string, unknown>)[key];
+  expect(lowerCaseUuidSchema.parse(id)).toBe(id);
+  return { ...value, [key]: id };
+}
+
+const TODAY = FIXTURE_TODAY;
+const YESTERDAY = addDays(TODAY, -1);
+const TOMORROW = addDays(TODAY, 1);
+const W = {
+  morningHabits: fixtureIds.workout('w1'),
+  heavyA: fixtureIds.workout('w2'),
+  heavyB: fixtureIds.workout('w3'),
+  conditioning: fixtureIds.workout('w4'),
+};
+
+/** A day fake over a pending fixture, seeded with its facts (P59), and the latest plan it handed back. */
+function g1Day(name: keyof typeof PENDING_DAY_PLAN_FIXTURES, change?: (plan: DayPlan) => void) {
+  const fixture = structuredClone(PENDING_DAY_PLAN_FIXTURES[name]) as DayPlan;
+  change?.(fixture);
+  let latest = fixture;
+  const fake = createFakeDayActions(fixture, (plan) => void (latest = plan), pendingDaySeed(name));
+  const move = (workoutPublicId: string, firstDueDay: string, toDay: string, clientId = newId()) =>
+    fake.actions.moveWorkout({
+      clientId,
+      profilePublicId: fixture.profilePublicId,
+      workoutPublicId,
+      firstDueDay,
+      toDay,
+    });
+  return { ...fake, move, plan: () => latest };
+}
+
+const names = (plan: DayPlan) => plan.workouts.map((w) => w.name);
+const workoutOf = (plan: DayPlan, id: string) =>
+  plan.workouts.find((w) => w.workoutPublicId === id);
+
+describe('the fake DayActions: extras (K9)', () => {
+  const pushUps = fixtureIds.item('pushups');
+  const add = (plan: DayPlan, over: Partial<AddExtra> = {}): AddExtra => ({
+    clientId: newId(),
+    profilePublicId: plan.profilePublicId,
+    day: plan.day,
+    itemPublicId: pushUps,
+    sets: 3,
+    amount: 15,
+    ...over,
+  });
+
+  it('adds, removes and restores, answering each named value', async () => {
+    const fake = g1Day('extras-after-remove');
+    const added = await fake.actions.addExtra(add(fake.plan()));
+    expect(added).toEqual(withMintedId(EXTRA_RESULTS.added, added, 'entryPublicId'));
+    expect(fake.plan().extras?.map((e) => e.name)).toEqual([
+      'Watch one technique clip',
+      'Push-ups',
+    ]);
+
+    const { entryPublicId } = added as { entryPublicId: string };
+    const target = { profilePublicId: fake.plan().profilePublicId, day: TODAY, entryPublicId };
+    const removed = await fake.actions.removeExtra({ ...target, clientId: newId() });
+    const { hiddenAt } = removed as { hiddenAt: string };
+    expect(removed).toEqual({
+      ...withMintedId(EXTRA_RESULTS.removed, removed, 'entryPublicId'),
+      hiddenAt: hiddenAtSchema.parse(hiddenAt),
+    });
+    expect(fake.plan().extras?.map((e) => e.name)).toEqual(['Watch one technique clip']);
+    // A second Remove answers the same token (recognised by state).
+    expect(await fake.actions.removeExtra({ ...target, clientId: newId() })).toEqual(removed);
+
+    const restored = await fake.actions.restoreExtra({ ...target, clientId: newId() });
+    expect(restored).toEqual(withMintedId(EXTRA_RESULTS.restored, restored, 'entryPublicId'));
+    expect(fake.plan().extras?.map((e) => e.name)).toEqual([
+      'Watch one technique clip',
+      'Push-ups',
+    ]);
+    // Undo of an extra that is live answers it as it is.
+    expect(await fake.actions.restoreExtra({ ...target, clientId: newId() })).toEqual(restored);
+  });
+
+  it('a retry under the same clientId answers the first add and adds nothing', async () => {
+    const fake = g1Day('extras-after-remove');
+    const input = add(fake.plan());
+    const first = await fake.actions.addExtra(input);
+    expect(await fake.actions.addExtra(input)).toEqual(first);
+    expect(fake.plan().extras).toHaveLength(2);
+  });
+
+  it('a plain ✓ has no amount and no unit', async () => {
+    const fake = g1Day('extras-after-remove');
+    const film = fixtureIds.item('film');
+    const plain = await fake.actions.addExtra(
+      add(fake.plan(), { itemPublicId: film, sets: undefined, amount: undefined }),
+    );
+    expect(plain).toMatchObject({ ok: true, sets: null, amount: null, unit: null });
+  });
+
+  it.each([
+    ['a day that is not today', { day: YESTERDAY }, EXTRA_RESULTS.refused],
+    ['an unknown item', { itemPublicId: newId() }, { ok: false, reason: ROW_REFUSAL.not_found }],
+    [
+      'a check item sent an amount',
+      { itemPublicId: fixtureIds.item('film') },
+      { ok: false, reason: ROW_REFUSAL.bad_value },
+    ],
+    ['10.5 reps', { amount: 10.5 }, { ok: false, reason: ROW_REFUSAL.bad_value }],
+    [
+      "another athlete's day",
+      { profilePublicId: newId() },
+      { ok: false, reason: ROW_REFUSAL.not_found },
+    ],
+  ])('%s is refused, and nothing is added', async (_case, over, answer) => {
+    const fake = g1Day('extras-after-remove');
+    expect(await fake.actions.addExtra(add(fake.plan(), over))).toEqual(answer);
+    expect(fake.plan().extras).toHaveLength(1);
+  });
+
+  it('a duration or a count is one value (sets: 1), in its own unit; a time in seconds', async () => {
+    const fake = g1Day('extras-after-remove');
+    const splits = fixtureIds.item('splits');
+    expect(
+      await fake.actions.addExtra(add(fake.plan(), { itemPublicId: splits, sets: 3, amount: 60 })),
+    ).toEqual({ ok: false, reason: ROW_REFUSAL.bad_value });
+    expect(
+      await fake.actions.addExtra(add(fake.plan(), { itemPublicId: splits, sets: 1, amount: 60 })),
+    ).toMatchObject({ ok: true, sets: 1, amount: 60, unit: 'sec' });
+    const neck = fixtureIds.item('neck');
+    expect(
+      await fake.actions.addExtra(add(fake.plan(), { itemPublicId: neck, sets: 3, amount: 30 })),
+    ).toMatchObject({ ok: true, sets: 3, amount: 30, unit: 'sec' });
+  });
+
+  it('an athlete on no program that day is not_scheduled; on one, the same add succeeds (control)', async () => {
+    const off = g1Day('extras-after-remove', (plan) => void (plan.onProgram = 'never'));
+    expect(await off.actions.addExtra(add(off.plan()))).toEqual({
+      ok: false,
+      reason: ROW_REFUSAL.not_scheduled,
+    });
+    const on = g1Day('extras-after-remove');
+    expect(await on.actions.addExtra(add(on.plan()))).toMatchObject({ ok: true });
+  });
+
+  it('Remove and Undo outside the writable window are closed_day', async () => {
+    const fake = g1Day('extras-today', (plan) => void (plan.writable = false));
+    const [extra] = fake.plan().extras!;
+    const target = {
+      clientId: newId(),
+      profilePublicId: fake.plan().profilePublicId,
+      day: TODAY,
+      entryPublicId: extra!.entryPublicId,
+    };
+    expect(await fake.actions.removeExtra(target)).toEqual(EXTRA_RESULTS.refused);
+    expect(await fake.actions.restoreExtra(target)).toEqual(EXTRA_RESULTS.refused);
+  });
+});
+
+describe('the fake DayActions: moves, from the facts (P59)', () => {
+  it("moves today's moved-in Heavy A home: the named value, and it leaves the day", async () => {
+    const fake = g1Day('move-destination');
+    const clientId = newId();
+    const home = await fake.move(W.heavyA, YESTERDAY, YESTERDAY, clientId);
+    expect(home).toEqual(MOVE_WORKOUT_RESULTS.movedHome);
+    expect(names(fake.plan())).not.toContain('Heavy A');
+    // A retry answers the same receipt.
+    expect(await fake.move(W.heavyA, YESTERDAY, YESTERDAY, clientId)).toEqual(home);
+  });
+
+  it('Move back on the source day brings Heavy A back from the seed, and empties movedAway', async () => {
+    const fake = g1Day('move-source');
+    expect(fake.plan().movedAway).toHaveLength(1);
+    expect(await fake.move(W.heavyA, YESTERDAY, YESTERDAY)).toEqual(MOVE_WORKOUT_RESULTS.movedHome);
+    expect(names(fake.plan())).toEqual(['Morning habits', 'Heavy A']);
+    expect(fake.plan().movedAway).toEqual([]);
+  });
+
+  it('a move off the day leaves a movedAway entry with canMoveBack, and Move back restores it with its rows', async () => {
+    const fake = g1Day('after-move-home');
+    const before = workoutOf(fake.plan(), W.heavyA);
+    expect(await fake.move(W.heavyA, YESTERDAY, TODAY)).toEqual(MOVE_WORKOUT_RESULTS.moved);
+    expect(workoutOf(fake.plan(), W.heavyA)).toBeUndefined();
+    expect(fake.plan().movedAway).toEqual([
+      expect.objectContaining({ workoutPublicId: W.heavyA, toDay: TODAY, canMoveBack: true }),
+    ]);
+
+    expect(await fake.move(W.heavyA, YESTERDAY, YESTERDAY)).toEqual(MOVE_WORKOUT_RESULTS.movedHome);
+    expect(workoutOf(fake.plan(), W.heavyA)).toEqual(before);
+    expect(fake.plan().movedAway).toEqual([]);
+  });
+
+  it("a later occurrence moved onto today arrives from the seed, with its move's keys", async () => {
+    const fake = g1Day('today-with-occurrences');
+    const monday = addDays(TODAY, 2);
+    expect(await fake.move(W.heavyA, monday, TODAY)).toEqual({
+      ok: true,
+      fromDay: monday,
+      toDay: TODAY,
+    });
+    const arrived = workoutOf(fake.plan(), W.heavyA);
+    expect(arrived?.items.length).toBeGreaterThan(0);
+    expect(arrived?.moved).toEqual({
+      fromDay: monday,
+      toDay: TODAY,
+      firstDueDay: monday,
+      canMoveBack: true,
+    });
+    // The list as of today follows: the moved occurrence once, on today, not on Monday.
+    const listed = fake
+      .plan()
+      .occurrences?.filter((o) => o.workoutPublicId === W.heavyA && o.firstDueDay === monday);
+    expect(listed).toEqual([expect.objectContaining({ onDay: TODAY })]);
+  });
+
+  it('a third move onto a full day is the named refusal', async () => {
+    const fake = g1Day('moved-onto-a-full-day');
+    expect(await fake.move(W.heavyA, addDays(TODAY, 2), TOMORROW)).toEqual(
+      MOVE_WORKOUT_RESULTS.refused,
+    );
+  });
+
+  describe('control for the facts: a ✓ in the session counts as started', () => {
+    async function tickHeavyA(fake: ReturnType<typeof g1Day>) {
+      const answer = await fake.actions.logRow(tick(fake.plan(), 'DB bench press'));
+      expect(answer).toMatchObject({ ok: true });
+      return answer as Extract<RowResult, { ok: true }>;
+    }
+
+    it('a ✓ on the moved-in workout takes away its canMoveBack, and its move is started', async () => {
+      const fake = g1Day('move-destination');
+      expect(workoutOf(fake.plan(), W.heavyA)?.moved?.canMoveBack).toBe(true);
+      await tickHeavyA(fake);
+      expect(workoutOf(fake.plan(), W.heavyA)?.moved).not.toHaveProperty('canMoveBack');
+      expect(await fake.move(W.heavyA, YESTERDAY, YESTERDAY)).toEqual({
+        ok: false,
+        reason: PROGRAM_REFUSAL.started,
+      });
+    });
+
+    it('so does a ✓ then an un-tick', async () => {
+      const fake = g1Day('move-destination');
+      const { entryPublicId } = await tickHeavyA(fake);
+      const plan = fake.plan();
+      expect(
+        await fake.actions.untickRow({
+          profilePublicId: plan.profilePublicId,
+          day: plan.day,
+          entryPublicId,
+        }),
+      ).toMatchObject({ ok: true });
+      expect(await fake.move(W.heavyA, YESTERDAY, YESTERDAY)).toEqual({
+        ok: false,
+        reason: PROGRAM_REFUSAL.started,
+      });
+    });
+  });
+
+  it("another athlete's retry of a move is not_found before its replay (step 3, the caller's)", async () => {
+    const fake = g1Day('move-destination');
+    const clientId = newId();
+    expect(await fake.move(W.heavyA, YESTERDAY, YESTERDAY, clientId)).toMatchObject({ ok: true });
+    const retry = {
+      clientId,
+      profilePublicId: fixtureIds.athlete('a1'),
+      workoutPublicId: W.heavyA,
+      firstDueDay: YESTERDAY,
+      toDay: YESTERDAY,
+    };
+    expect(await fake.actions.moveWorkout(retry)).toEqual({
+      ok: false,
+      reason: PROGRAM_REFUSAL.not_found,
+    });
+  });
+
+  it('a FAM-1 fixture, which has no facts, answers a move not_found', async () => {
+    const { actions } = day(todayTwoPrograms);
+    expect(
+      await actions.moveWorkout({
+        clientId: newId(),
+        profilePublicId: todayTwoPrograms.profilePublicId,
+        workoutPublicId: W.heavyA,
+        firstDueDay: TODAY,
+        toDay: TOMORROW,
+      }),
+    ).toEqual({ ok: false, reason: PROGRAM_REFUSAL.not_found });
+  });
+});
+
+describe('the fakes: the starter copy (K11)', () => {
+  it.each([
+    ['the day fake', () => day(todayTwoPrograms).actions],
+    ['the program fake', () => builder().actions],
+  ])(
+    '%s: the first clientId copies it, a retry answers the same, another finds it',
+    async (_name, make) => {
+      const actions = make();
+      const clientId = newId();
+      expect(await actions.copyStarter({ clientId })).toEqual(COPY_STARTER_RESULTS.created);
+      expect(await actions.copyStarter({ clientId })).toEqual(COPY_STARTER_RESULTS.created);
+      expect(await actions.copyStarter({ clientId: newId() })).toEqual(
+        COPY_STARTER_RESULTS.existed,
+      );
+    },
+  );
+
+  it('the copy is on the Programs list once', async () => {
+    const fake = builder();
+    await fake.actions.copyStarter({ clientId: newId() });
+    await fake.actions.copyStarter({ clientId: newId() });
+    const listed = fake
+      .state()
+      .programs.filter((p) => p.programPublicId === starterStandIn.programPublicId);
+    expect(listed).toEqual([
+      { programPublicId: starterStandIn.programPublicId, name: starterStandIn.name, athletes: [] },
+    ]);
+  });
+
+  it('a failing call is the named refusal', async () => {
+    const fake = builder();
+    fake.failNext();
+    expect(await fake.actions.copyStarter({ clientId: newId() })).toEqual(
+      COPY_STARTER_RESULTS.refused,
+    );
+  });
+});
+
+describe('the fake ProgramActions: moves and Change days, from the facts (P59)', () => {
+  function g1Builder(name: keyof typeof PENDING_PROGRAM_VIEW_FIXTURES) {
+    return builder({
+      program: structuredClone(PENDING_PROGRAM_VIEW_FIXTURES[name]) as ProgramView,
+      facts: pendingProgramFacts(name),
+    });
+  }
+  const [athleteOne, athleteTwo, adultOne] = [1, 2, 3].map((n) => fixtureIds.athlete(`a${n}`));
+  const athlete = (fake: ReturnType<typeof builder>, id: string) =>
+    fake.view().athletes.find((a) => a.profilePublicId === id);
+  const p1 = fixtureIds.program('p1');
+  const changeDays = (profilePublicId: string, weekdays: Weekday[], clientId = newId()) => ({
+    clientId,
+    profilePublicId,
+    programPublicId: p1,
+    weekdays,
+  });
+  const moveOf = (
+    profilePublicId: string,
+    workoutPublicId: string,
+    firstDueDay: string,
+    toDay: string,
+  ) => ({
+    clientId: newId(),
+    profilePublicId,
+    workoutPublicId,
+    firstDueDay,
+    toDay,
+  });
+
+  it("a move re-derives the athlete's occurrences, with Move back offered", async () => {
+    const fake = g1Builder('athlete-weekdays');
+    expect(await fake.actions.moveWorkout(moveOf(athleteTwo, W.heavyA, YESTERDAY, TODAY))).toEqual(
+      MOVE_WORKOUT_RESULTS.moved,
+    );
+    // Listed once, on its new day (0b-iii).
+    const listed = athlete(fake, athleteTwo)?.occurrences?.filter(
+      (o) => o.workoutPublicId === W.heavyA && o.firstDueDay === YESTERDAY,
+    );
+    expect(listed).toEqual([
+      expect.objectContaining({ onDay: TODAY, fromDay: YESTERDAY, canMoveBack: true }),
+    ]);
+  });
+
+  it('a move, then a week that takes the workout off its first day: no Move back, and it is not_scheduled (RG45)', async () => {
+    const fake = g1Builder('athlete-weekdays');
+    await fake.actions.moveWorkout(moveOf(athleteTwo, W.heavyA, YESTERDAY, TODAY));
+    const week = structuredClone(fake.view().week);
+    week[5] = week[5].filter((slot) => slot.workoutPublicId !== W.heavyA);
+    expect(await fake.actions.saveWeek({ programPublicId: p1, days: week })).toEqual({ ok: true });
+    const moved = athlete(fake, athleteTwo)?.occurrences?.find(
+      (o) => o.workoutPublicId === W.heavyA && o.firstDueDay === YESTERDAY,
+    );
+    expect(moved).toBeDefined();
+    expect(moved).not.toHaveProperty('canMoveBack');
+    expect(
+      await fake.actions.moveWorkout(moveOf(athleteTwo, W.heavyA, YESTERDAY, YESTERDAY)),
+    ).toEqual({
+      ok: false,
+      reason: PROGRAM_REFUSAL.not_scheduled,
+    });
+  });
+
+  it("Change days answers the named value, and the re-read's days follow", async () => {
+    const fake = g1Builder('occurrences-two-programs');
+    expect(await fake.actions.changeDays(changeDays(athleteOne, [1, 2, 3, 4, 6, 0]))).toEqual(
+      CHANGE_DAYS_RESULTS.changed,
+    );
+    expect(athlete(fake, athleteOne)?.days).toEqual({
+      weekdays: [1, 2, 3, 4, 6, 0],
+      from: TOMORROW,
+    });
+  });
+
+  it('a Change days that makes a moved workout due where it was moved is refused, and nothing changes', async () => {
+    const fake = g1Builder('athlete-weekdays');
+    // Wednesday's Heavy B, moved onto today, a Saturday Athlete Two does not train.
+    const wednesday = addDays(TODAY, -3);
+    expect(
+      await fake.actions.moveWorkout(moveOf(athleteTwo, W.heavyB, wednesday, TODAY)),
+    ).toMatchObject({
+      ok: true,
+    });
+    const before = athlete(fake, athleteTwo)?.days;
+    expect(await fake.actions.changeDays(changeDays(athleteTwo, [1, 3, 5, 6]))).toEqual(
+      CHANGE_DAYS_RESULTS.refused,
+    );
+    expect(athlete(fake, athleteTwo)?.days).toEqual(before);
+    // Control: another weekday is not refused.
+    expect(await fake.actions.changeDays(changeDays(athleteTwo, [1, 3, 5, 2]))).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it('an unchanged Change days stores nothing, so its retry after a change applies again (RG46 (b))', async () => {
+    const fake = g1Builder('athlete-weekdays');
+    const unchanged = changeDays(athleteTwo, [1, 3, 5]);
+    expect(await fake.actions.changeDays(unchanged)).toEqual({
+      ok: true,
+      added: [],
+      dropped: [],
+      from: TODAY,
+    });
+    expect(await fake.actions.changeDays(changeDays(athleteTwo, [1, 3]))).toMatchObject({
+      dropped: [5],
+    });
+    expect(await fake.actions.changeDays(unchanged)).toEqual({
+      ok: true,
+      added: [5],
+      dropped: [],
+      from: TODAY,
+    });
+    expect(athlete(fake, athleteTwo)?.days?.weekdays).toEqual([1, 3, 5]);
+  });
+
+  it('a drop, an add back, then the drop retried: the first answer, and the weekday stays (RG22)', async () => {
+    const fake = g1Builder('athlete-weekdays');
+    const drop = changeDays(athleteTwo, [1, 3]);
+    const dropped = await fake.actions.changeDays(drop);
+    expect(dropped).toEqual({ ok: true, added: [], dropped: [5], from: TODAY });
+    expect(await fake.actions.changeDays(changeDays(athleteTwo, [1, 3, 5]))).toMatchObject({
+      added: [5],
+    });
+    expect(await fake.actions.changeDays(drop)).toEqual(dropped);
+    expect(athlete(fake, athleteTwo)?.days?.weekdays).toEqual([1, 3, 5]);
+  });
+
+  it('Put on keeps its weekdays in the facts, so the re-read has days', async () => {
+    const fake = g1Builder('athlete-weekdays');
+    expect(
+      await fake.actions.putOn({
+        programPublicId: p1,
+        profilePublicIds: [adultOne],
+        from: TODAY,
+        weekdays: [1, 3],
+      }),
+    ).toEqual({ ok: true });
+    expect(athlete(fake, adultOne)?.days).toEqual({ weekdays: [1, 3], from: TODAY });
+  });
+
+  it('a FAM-1 fixture, which has no facts, answers a move and a Change days not_found', async () => {
+    const fake = builder();
+    expect(await fake.actions.moveWorkout(moveOf(athleteOne, W.heavyA, TODAY, TOMORROW))).toEqual({
+      ok: false,
+      reason: PROGRAM_REFUSAL.not_found,
+    });
+    expect(await fake.actions.changeDays(changeDays(athleteOne, [1]))).toEqual({
+      ok: false,
+      reason: PROGRAM_REFUSAL.not_found,
+    });
+  });
+});
+
+describe('the fake SetupActions: the table, in order (P61)', () => {
+  const setup = (state: FakeSetupState) => createFakeSetupActions(state).actions;
+  const input = (clientId = newId()) => ({ clientId, name: 'Home' });
+
+  it('the first setup makes the household; its retry is the identical first result', async () => {
+    const actions = setup({ member: false, admission: 'create' });
+    const first = input();
+    expect(await actions.setupHousehold(first)).toEqual(SETUP_RESULTS.created);
+    expect(await actions.setupHousehold(first)).toEqual(SETUP_RESULTS.created);
+    // Another clientId from the member it made is `existed`.
+    expect(await actions.setupHousehold(input())).toEqual(SETUP_RESULTS.existing);
+  });
+
+  it('a member calling again is existed: true', async () => {
+    expect(
+      await setup({ member: true, admission: 'admission_used' }).setupHousehold(input()),
+    ).toEqual(SETUP_RESULTS.existing);
+  });
+
+  it.each(SETUP_REFUSALS)('no usable admission (%s) is not_linked', async (admission) => {
+    expect(await setup({ member: false, admission }).setupHousehold(input())).toEqual(
+      SETUP_RESULTS.notLinked,
+    );
+  });
+
+  it("another household's clientId is not_found with a create admission, which stays usable", async () => {
+    const used = newId();
+    const actions = setup({ member: false, admission: 'create', usedElsewhere: [used] });
+    expect(await actions.setupHousehold(input(used))).toEqual(SETUP_RESULTS.notFound);
+    expect(await actions.setupHousehold(input())).toEqual(SETUP_RESULTS.created);
+  });
+
+  it("another household's clientId is not_linked with none, and existed for a member", async () => {
+    const used = newId();
+    expect(
+      await setup({
+        member: false,
+        admission: 'no_admission',
+        usedElsewhere: [used],
+      }).setupHousehold(input(used)),
+    ).toEqual(SETUP_RESULTS.notLinked);
+    expect(
+      await setup({
+        member: true,
+        admission: 'admission_used',
+        usedElsewhere: [used],
+      }).setupHousehold(input(used)),
+    ).toEqual(SETUP_RESULTS.existing);
+  });
+
+  it('a name the schema refuses is invalid, and a failing call is the named retry', async () => {
+    const fake = createFakeSetupActions({ member: false, admission: 'create' });
+    expect(await fake.actions.setupHousehold({ clientId: newId(), name: '' })).toEqual({
+      ok: false,
+      reason: 'invalid',
+    });
+    fake.failNext();
+    expect(await fake.actions.setupHousehold(input())).toEqual(SETUP_RESULTS.retry);
   });
 });
