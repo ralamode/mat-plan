@@ -85,10 +85,12 @@ let TERMS =
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const norm = (s) => s.normalize('NFKC').toLowerCase();
 const when = (s) => (s ? Date.parse(s) : NaN);
+/** A term's words, escaped, with any run of whitespace between them (a wrapped or double-spaced name). */
+const termBody = (t) => t.norm.split(/\s+/u).map(escapeRe).join('\\s+');
 const termRe = (t, flags) =>
   t.text.length < SHORT_TERM
-    ? new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(t.norm)}(?![\\p{L}\\p{N}])`, flags)
-    : new RegExp(escapeRe(t.norm), flags);
+    ? new RegExp(`(?<![\\p{L}\\p{N}])${termBody(t)}(?![\\p{L}\\p{N}])`, flags)
+    : new RegExp(termBody(t), flags);
 const sha256 = (s) => createHash('sha256').update(s).digest('hex');
 /** What the sign-off signs for one term: its class, its text and its options. */
 export const digest = (t) =>
@@ -1280,7 +1282,7 @@ async function fullScan(opts) {
   const exts = Object.entries(unread.byExt).sort((a, b) => b[1] - a[1]);
   if (exts.length)
     say`    by extension: ${T(exts.map(([k, v]) => `${v} ${redact(k)}`).join(', '))}`;
-  say`  numbers (ages, bodyweights), images, encoded or compressed text, a term split across lines or path parts, title edit history, workflow logs, check output, deployments, signature blocks`;
+  say`  numbers (ages, bodyweights), images, encoded or compressed text, a term split across path parts or by more than whitespace (a quote mark at a line start), title edit history, workflow logs, check output, deployments, signature blocks`;
   if (opts.noApi)
     say`  public text and replaced heads: SKIPPED (--no-api). An incomplete run: it does not prove the criterion.`;
   if (incomplete)

@@ -6,8 +6,8 @@
 # a commit message, in a directory name, in a file name whose content also sits under a clean name, in
 # an annotated tag, in a ref name, in a head a force-push replaced (on no ref at all), and in public
 # text served by a fake API (a review comment's quoted lines, an earlier revision on the second page of
-# its history, a pull request's branch name). Each must be found and no output or record may hold the
-# term. It also proves the refusals (tracked, force-added, world-readable or malformed term lists),
+# its history, a pull request's branch name), plus a two-word term wrapped across lines or
+# double-spaced. Each must be found and no output or record may hold the term. It also proves the refusals (tracked, force-added, world-readable or malformed term lists),
 # the private temporary folder's removal (success, failure, SIGHUP, a stale one), the household
 # class's acceptance rules around a sign-off, and real `git push`es from a worktree through the hook.
 #
@@ -100,6 +100,13 @@ SIGNED_TAG="$(printf 'object %s\ntype commit\ntag v9\ntagger T <t@example.com> 1
 ARM="$(printf "$hdr"'\n\nthe cut starts at -----BEGIN PGP SIGNATURE----- here\n\nthanks %s\n-----BEGIN PGP SIGNATURE-----\nnot base64: %s\n-----END PGP SIGNATURE-----\n' "$THIRD" "$THIRD" | wg hash-object -t commit -w --stdin)"
 pushq origin "$ARM:refs/heads/armour"
 pushq origin "$UNKNOWN_HDR:refs/heads/unknown-header" "$MERGETAG:refs/heads/mergetag" "$MISLABELLED:refs/heads/mislabelled" "$SIGNED_TAG:refs/tags/v9"
+# A two-word term wrapped across lines, or with two spaces, in a file and in a message: still the term.
+wg checkout -q --detach main
+printf 'the roster lists Gorp\n   Wazzle today\n' >"$W/wrapped.txt" && printf 'Gorp  Wazzle\n' >"$W/spaced.txt"
+wg add wrapped.txt spaced.txt && wg commit -qm "$(printf 'thanks to Gorp\nWazzle')"
+WRAP_BLOB="$(wg rev-parse HEAD:wrapped.txt)" && SPACE_BLOB="$(wg rev-parse HEAD:spaced.txt)" && WRAP_MSG="$(wg rev-parse HEAD)"
+pushq origin HEAD:refs/heads/wrapped
+wg checkout -q main
 check "setup: the replaced head is on no ref of the remote" '[ -z "$(rg for-each-ref --contains "$FP_OLD" 2>/dev/null)" ]'
 
 # The fake GitHub API. Its content is a JSON file the test rewrites between phases.
@@ -246,6 +253,9 @@ check "the replaced head's commit id is recorded, for the Support request" 'q "x
 check "found in a deleted branch's name in the activity log" 'q "x.kind===\"branch name in the activity log\""'
 check "found in a label, recorded at an address without its name" 'q "x.kind===\"label\" && x.url.endsWith(\"(one of them)\")"'
 check "a percent-encoded term in an address is not printed or recorded" '! grep -rqi "gorp%20wazzle" "$T/out" "$W/.local-secrets/" --exclude=pii-terms.txt && q "x.url===\"(withheld)\""'
+check "a two-word term wrapped across lines in a file is found" 'q "x.blob===a[0]" "$WRAP_BLOB"'
+check "a two-word term with two spaces between its words is found" 'q "x.blob===a[0]" "$SPACE_BLOB"'
+check "a two-word term wrapped across lines in a commit message is found" 'q "x.commit===a[0] && x.where===\"commit message\"" "$WRAP_MSG"'
 check "a signature block holding the term is not message text" '! q "x.commit===a[0]" "$SIGNED"'
 check "a merge tag's message inside a commit is read" 'q "x.commit===a[0] && x.where===\"commit message\"" "$MERGETAG"'
 check "a header git does not know is read as text" 'q "x.commit===a[0]" "$UNKNOWN_HDR"'

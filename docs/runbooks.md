@@ -1708,8 +1708,9 @@ them as their own class.
 pass.** It also lists the third-party terms that matched nowhere: check their spelling and form.
 
 **It cannot see** numbers (ages, bodyweights), images and other binary files (it counts them by
-extension), encoded or compressed text, a term split across lines or path parts, the edit history
-of titles, or workflow logs, check output and deployments (step 4.3 deals with those by pull request).
+extension), encoded or compressed text, a term split across path parts or by more than whitespace
+(a `>` quote mark or a comment marker at the start of the next line; a wrapped or double-spaced name
+is found), the edit history of titles, or workflow logs, check output and deployments (step 4.3 deals with those by pull request).
 A signature block is not text: base64 matches short names at random. **It proves the list, not the repo:** a name not on the list is not found.
 
 Each run writes `.local-secrets/pii-scan-ids-<time>.json` with the ids of every **failing** match:
