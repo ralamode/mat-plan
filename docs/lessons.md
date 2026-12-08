@@ -160,6 +160,14 @@ ON CONFLICT specification`, against an index that plainly exists.** → The inde
 
 ## GitHub / PRs
 
+- **A push to a PR started no `ci.yml` run, so `quality` never reported and the PR read `BLOCKED`.**
+  → On #943 (2026-12-07), the merge-of-`main` push (`95cc10d4`) and an empty commit after it
+  (`e691c8a2`) each started the Vercel and PR Mermaid checks but no `ci.yml` run (`gh run list
+--workflow ci.yml` listed nothing for either head SHA). Cause not found: the
+  workflow file and its bare `pull_request:` trigger were unchanged. → **Close and reopen the PR** (`gh pr close <n> && gh pr
+reopen <n>`): the `reopened` event started CI at once. A second push is not enough. Check
+  `gh run list --workflow ci.yml --commit <sha>` before waiting on a missing required check.
+
 - **Merge-conflict markers shipped in a markdown table, and every gate stayed green.** → A merge of
   `main` conflicted in several files; only the last lines of `git merge`'s output were read (one
   `CONFLICT`), and `git add -A` committed the rest with their markers. Prettier then reflowed
