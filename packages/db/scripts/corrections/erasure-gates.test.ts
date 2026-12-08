@@ -1,11 +1,17 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-import { SEED_HOUSEHOLD_PUBLIC_ID, SEED_PROFILE_PUBLIC_ID } from '@mat-plan/shared';
+import {
+  HOUSEHOLD_ROLE,
+  PROFILE_KIND,
+  SEED_HOUSEHOLD_PUBLIC_ID,
+  SEED_PROFILE_PUBLIC_ID,
+} from '@mat-plan/shared';
 import { DrizzleQueryError } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  ErasureAthleteNotInHousehold,
   ErasureCountMismatch,
   ErasureForeignRow,
   ErasurePreflightRefused,
@@ -13,8 +19,37 @@ import {
   type ErasureReport,
 } from '../../src/erasure/erase';
 import {
+  ATHLETE_ID_TAIL_LENGTH,
+  ATHLETE_RUNBOOK_AFTER,
+  ATHLETE_RUNBOOK_BEFORE,
+  ATHLETE_RUNBOOK_CITES,
+  ATHLETE_RUNBOOK_HEADING,
+  athleteApplyHint,
+  athleteBlocksIssue,
+  athleteLines,
+  athleteTailIssue,
+  BLOCKS_HEADING,
+  blocksDigest,
   catalogLossIssue,
+  COMPARE_HEADING,
+  ELSEWHERE_PREFIX,
+  elsewhereLine,
+  ERASE_REQUESTER_ENV,
+  erasureAthleteTargetOf,
   ERASURE_TARGET_ENV,
+  ERASURE_WORDING,
+  EXPECT_ATHLETE_BLOCKS,
+  EXPECT_ATHLETE_ID_TAIL,
+  EXPECT_ERASED_ROWS,
+  grainIssue,
+  missingRestatementIssue,
+  NOT_FOUND,
+  preflightNotes,
+  printableName,
+  productionPinned,
+  REQUESTER_PREFIX,
+  requesterIssue,
+  SEED_RUNBOOK_HEADING,
   erasureRefusal,
   erasureTargetIssue,
   erasureTargetOf,
@@ -349,18 +384,69 @@ describe('the target: one household id from the environment (R2b-4)', () => {
   });
 });
 
-describe('the seed refusal reads stored ids (precondition 2, R2b-4)', () => {
-  const OTHER = '0198a1b2-0000-7000-8000-000000000999';
-  it('refuses a seed household, or a household holding a live seed profile', () => {
-    expect(seedTargetIssue({ household: SEED_HOUSEHOLD_PUBLIC_ID, liveProfiles: [] })).toMatch(
-      /seed household or a live seed profile/,
-    );
-    expect(seedTargetIssue({ household: OTHER, liveProfiles: [SEED_PROFILE_PUBLIC_ID] })).toMatch(
-      /nothing erased/,
+describe("the athlete's targets: two ids from the environment (R3-4)", () => {
+  const H = ERASURE_TARGET_ENV.household;
+  const A = ERASURE_TARGET_ENV.athlete;
+  const AA = '0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c';
+
+  it('takes both, lower-cased', () => {
+    expect(erasureAthleteTargetOf({ [H]: HH.toUpperCase(), [A]: AA.toUpperCase() })).toEqual({
+      ok: true,
+      householdPublicId: HH,
+      athletePublicId: AA,
+    });
+  });
+
+  it.each([
+    ['the household unset', { [A]: AA }, new RegExp(`^${H} is not set`)],
+    ['the athlete unset', { [H]: HH }, new RegExp(`^${A} is not set`)],
+    ['the athlete empty', { [H]: HH, [A]: '' }, new RegExp(`^${A} is not set`)],
+    [
+      'a malformed household',
+      { [H]: `{${HH}}`, [A]: AA },
+      new RegExp(`^${H} is not a household id`),
+    ],
+    ['a malformed athlete', { [H]: HH, [A]: ` ${AA}` }, new RegExp(`^${A} is not a profile id`)],
+  ])('refuses %s, naming the variable and never the value', (_what, env, why) => {
+    const out = erasureAthleteTargetOf(env as Record<string, string>);
+    expect(out.ok).toBe(false);
+    const refusal = out.ok ? '' : out.refusal;
+    expect(refusal).toMatch(why);
+    expect(refusal).not.toMatch(/[0-9a-f]{8}/i);
+  });
+});
+
+describe('the requester gate (R3-5)', () => {
+  it('takes owner, or adult on an adult profile', () => {
+    expect(requesterIssue('owner')).toBeNull();
+    expect(requesterIssue('owner', PROFILE_KIND.kid)).toBeNull();
+    expect(requesterIssue('adult')).toBeNull();
+    expect(requesterIssue('adult', PROFILE_KIND.adult)).toBeNull();
+  });
+
+  it.each([undefined, '', 'member', 'Owner', 'parent'])('refuses %s as the value', (value) => {
+    expect(requesterIssue(value)).toMatch(
+      new RegExp(`^${ERASE_REQUESTER_ENV} must be owner or adult`),
     );
   });
-  it('passes any other household (a hidden seed profile is not in the list it is given)', () => {
-    expect(seedTargetIssue({ household: OTHER, liveProfiles: [HH] })).toBeNull();
+
+  it('refuses adult on a profile that is not an adult, and never says to re-run as owner', () => {
+    const out = requesterIssue('adult', PROFILE_KIND.kid) ?? '';
+    expect(out).toMatch(/not an adult's: stop and take it to the maintainer/);
+    expect(out).toMatch(/never re-run it as owner/);
+  });
+});
+
+describe('the seed refusal reads stored ids (precondition 2, R2b-4, R3-6)', () => {
+  const OTHER = '0198a1b2-0000-7000-8000-000000000999';
+  it('refuses any seed id in the list it is given', () => {
+    expect(seedTargetIssue([SEED_HOUSEHOLD_PUBLIC_ID])).toMatch(/seed household or seed profile/);
+    expect(seedTargetIssue([OTHER, SEED_PROFILE_PUBLIC_ID])).toMatch(/nothing erased/);
+    expect(seedTargetIssue([SEED_PROFILE_PUBLIC_ID])).toContain(`'${SEED_RUNBOOK_HEADING}'`);
+  });
+  it('passes any other list (the caller decides whether a hidden seed profile is in it)', () => {
+    expect(seedTargetIssue([OTHER, HH])).toBeNull();
+    expect(seedTargetIssue([])).toBeNull();
   });
 });
 
@@ -397,7 +483,7 @@ const member = (clerkUserId: string, hidden: boolean, liveElsewhere: boolean) =>
   liveElsewhere,
 });
 
-describe('the runbook pointers (R2b-8)', () => {
+describe('the runbook pointers (R2b-8, R3-7)', () => {
   const runbooks = readFileSync(new URL('../../../../docs/runbooks.md', import.meta.url), 'utf8');
   /** The text of the `## ` section whose heading starts with `heading`, up to the next `## `. */
   const section = (heading: string) => {
@@ -441,6 +527,25 @@ describe('the runbook pointers (R2b-8)', () => {
     expect(HOUSEHOLD_RUNBOOK_BEFORE).toContain(HOUSEHOLD_RUNBOOK_HEADING);
     expect(HOUSEHOLD_RUNBOOK_AFTER).toContain(CONSENT_RUNBOOK_HEADING);
     expect(HOUSEHOLD_RUNBOOK_AFTER).toMatch(/here: hidden is never deleted/);
+  });
+
+  it("cites only the athlete section's step labels, and names each one it cites", () => {
+    const athlete = section(ATHLETE_RUNBOOK_HEADING);
+    for (const label of ATHLETE_RUNBOOK_CITES.athlete) {
+      expect(athlete, `athlete step ${label}`).toMatch(
+        new RegExp(`^\\*\\*${escaped(label)}\\. `, 'm'),
+      );
+    }
+    const unique = (labels: string[]) => [...new Set(labels)];
+    expect(unique([...cited(ATHLETE_RUNBOOK_BEFORE), ...cited(ATHLETE_RUNBOOK_AFTER)])).toEqual([
+      ...ATHLETE_RUNBOOK_CITES.athlete,
+    ]);
+    expect(ATHLETE_RUNBOOK_BEFORE).toContain(`"${ATHLETE_RUNBOOK_HEADING}"`);
+    expect(ATHLETE_RUNBOOK_AFTER).toContain(`"${ATHLETE_RUNBOOK_HEADING}"`);
+  });
+
+  it('the seed refusal names a section that exists', () => {
+    section(SEED_RUNBOOK_HEADING);
   });
 
   it("points the re-check's last-household refusal at step 6 of the household section", () => {
@@ -507,8 +612,186 @@ describe('the PERSONAL block (R2b-5)', () => {
   });
 });
 
+describe("the athlete's output (R3-3, PF5, PV1, PV2)", () => {
+  const AA = '0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c';
+  const athlete = { publicId: AA, name: 'Sam Example', kind: PROFILE_KIND.kid };
+  const owner = HOUSEHOLD_ROLE.owner;
+  const production = { apply: false, countsOnly: false, requester: owner };
+  const blocks = ['0198b000-0000-7000-8000-000000000002', '0198b000-0000-7000-8000-000000000001'];
+
+  it('the digest is the sorted ids, one per line, 12 hex characters; none when empty', () => {
+    const sorted = [...blocks].sort().join('\n');
+    expect(blocksDigest(blocks)).toBe(
+      createHash('sha256').update(sorted).digest('hex').slice(0, 12),
+    );
+    expect(blocksDigest([...blocks].reverse())).toBe(blocksDigest(blocks));
+    expect(blocksDigest([])).toBe('none');
+  });
+
+  it('a dry run against production: kind, requester, then the compare block, then the programs', () => {
+    expect(athleteLines(athlete, blocks, production).map(lineText)).toEqual([
+      `kind: ${PROFILE_KIND.kid}`,
+      `${REQUESTER_PREFIX}${owner}`,
+      COMPARE_HEADING,
+      '  name: Sam Example',
+      `  id ends: ${AA.slice(-ATHLETE_ID_TAIL_LENGTH)}`,
+      BLOCKS_HEADING,
+      `  ${[...blocks].sort()[0]}`,
+      `  ${[...blocks].sort()[1]}`,
+      `programs digest: ${blocksDigest(blocks)}`,
+    ]);
+  });
+
+  it('counts only (the preview, or a target the pin refuses): no name, no tail, no public_id', () => {
+    const text = athleteLines(athlete, blocks, { ...production, countsOnly: true })
+      .map(lineText)
+      .join('\n');
+    expect(text).toContain(`${REQUESTER_PREFIX}${owner}`);
+    expect(text).not.toContain('Sam');
+    expect(text).not.toMatch(/[0-9a-f]{8}-/);
+    expect(text).not.toContain(AA.slice(-ATHLETE_ID_TAIL_LENGTH));
+    expect(text).toMatch(/programs only this athlete was on: 2/);
+  });
+
+  it('--apply prints the kind, the requester and the digest, never the name or the tail', () => {
+    const text = athleteLines(athlete, blocks, { ...production, apply: true, requester: 'adult' })
+      .map(lineText)
+      .join('\n');
+    expect(text).toBe(
+      `kind: ${PROFILE_KIND.kid}\n${REQUESTER_PREFIX}adult\nprograms digest: ${blocksDigest(blocks)}`,
+    );
+  });
+
+  it('the compare block prints control and format characters escaped (security 5)', () => {
+    const hostile = { ...athlete, name: 'Sam\u001b[2J\nkind: adult\u202eX' };
+    const lines = athleteLines(hostile, blocks, production).map(lineText);
+    const name = lines.find((l) => l.startsWith('  name: ')) ?? '';
+    expect(name).toBe('  name: Sam\\u{1b}[2J\\u{a}kind: adult\\u{202e}X');
+    expect(lines.join('')).not.toMatch(/[\p{Cc}\p{Cf}]/u);
+    expect(printableName('Sam Example')).toBe('Sam Example');
+    expect(printableName('Zoë Ünal-Ng')).toBe('Zoë Ünal-Ng');
+  });
+
+  it('the pin, not the database name, decides production (Codex 1): a copy is not production', () => {
+    expect(productionPinned(PROD)).toBe(true);
+    expect(productionPinned(COPY)).toBe(false);
+  });
+
+  it("the dry run's summary names all three values --apply restates, the tail by name only", () => {
+    const hint = athleteApplyHint(42, blocks);
+    expect(hint).toContain(`${EXPECT_ERASED_ROWS}=42`);
+    expect(hint).toContain(`${EXPECT_ATHLETE_BLOCKS}=${blocksDigest(blocks)}`);
+    expect(hint).toContain(`${EXPECT_ATHLETE_ID_TAIL} (`);
+    expect(hint).toContain('at a hidden prompt');
+    expect(athleteApplyHint(0, [])).toContain(`${EXPECT_ATHLETE_BLOCKS}=none`);
+  });
+
+  it('--apply refuses before connecting when the tail or the digest is not given (correctness 2)', () => {
+    const both = { [EXPECT_ATHLETE_ID_TAIL]: 'abcd1234', [EXPECT_ATHLETE_BLOCKS]: 'none' };
+    expect(missingRestatementIssue(both)).toBeNull();
+    for (const [name, value] of [
+      [EXPECT_ATHLETE_ID_TAIL, undefined],
+      [EXPECT_ATHLETE_ID_TAIL, ' '],
+      [EXPECT_ATHLETE_BLOCKS, undefined],
+      [EXPECT_ATHLETE_BLOCKS, ''],
+    ] as const) {
+      const out = missingRestatementIssue({ ...both, [name]: value }) ?? '';
+      expect(out).toBe(
+        `--apply needs ${name}, the ${name === EXPECT_ATHLETE_ID_TAIL ? 'id ending' : 'programs digest'} this sitting's dry run printed; nothing erased`,
+      );
+    }
+  });
+
+  it('--apply restates the tail and the digest; a refusal names the variable, never the value', () => {
+    const tail = AA.slice(-ATHLETE_ID_TAIL_LENGTH);
+    expect(athleteTailIssue(tail.toUpperCase(), AA)).toBeNull();
+    expect(athleteTailIssue(undefined, AA)).toMatch(new RegExp(`needs ${EXPECT_ATHLETE_ID_TAIL}`));
+    const sibling = athleteTailIssue('00000000', AA) ?? '';
+    expect(sibling).toMatch(new RegExp(`^${EXPECT_ATHLETE_ID_TAIL} does not match`));
+    expect(sibling).not.toContain(tail);
+    expect(athleteBlocksIssue(blocksDigest(blocks), blocks)).toBeNull();
+    expect(athleteBlocksIssue('none', [])).toBeNull();
+    expect(athleteBlocksIssue('', blocks)).toMatch(new RegExp(`needs ${EXPECT_ATHLETE_BLOCKS}`));
+    const stale = athleteBlocksIssue('none', blocks) ?? '';
+    expect(stale).toMatch(new RegExp(`^${EXPECT_ATHLETE_BLOCKS} does not match`));
+    expect(stale).not.toContain(blocksDigest(blocks));
+  });
+
+  it('the pre-flight note names who depends on the rows, by grain (U6)', () => {
+    const report = (grain: 'household' | 'athlete') =>
+      ({ grain, preflights: { b: 1 }, counts: [], total: 0 }) as unknown as ErasureReport;
+    expect(lineText(preflightNotes(report('athlete'))[0])).toContain(
+      ERASURE_WORDING.athlete.dependent,
+    );
+    expect(lineText(preflightNotes(report('household'))[0])).toMatch(
+      /until another household stops/,
+    );
+  });
+
+  it('the two NOT FOUND texts say which id missed, and hold no id', () => {
+    expect(NOT_FOUND.household).toMatch(/^NOT FOUND: no household has that id/);
+    expect(NOT_FOUND.athlete).toMatch(/^NOT FOUND: athlete not in this household/);
+  });
+
+  it("the athlete's NOT FOUND says yes or no for any other household, and names none (Codex 3)", () => {
+    expect(lineText(elsewhereLine(false))).toMatch(new RegExp(`^${ELSEWHERE_PREFIX}no \\(`));
+    expect(lineText(elsewhereLine(true))).toMatch(
+      new RegExp(`^${ELSEWHERE_PREFIX}yes \\(.*take it to the maintainer\\)$`),
+    );
+  });
+
+  describe("the report's grain against the grain asked for (correctness 1, security 2)", () => {
+    const counts = (tables: Record<string, number>) =>
+      Object.entries(tables).map(([table, rows]) => ({ table, rows }));
+    const report = (grain: 'household' | 'athlete', tables: Record<string, number>) =>
+      ({ grain, counts: counts(tables), total: 0 }) as unknown as ErasureReport;
+
+    it('passes a report of the grain asked for, inside its tables', () => {
+      expect(
+        grainIssue('household', report('household', { households: 1, entries: 3 })),
+      ).toBeNull();
+      expect(grainIssue('athlete', report('athlete', { profiles: 1, entries: 3 }))).toBeNull();
+      // A table outside the athlete's with no row is not counted against it.
+      expect(grainIssue('athlete', report('athlete', { profiles: 1, households: 0 }))).toBeNull();
+    });
+
+    it('refuses an athlete report that counts a row outside the athlete tables', () => {
+      expect(grainIssue('athlete', report('athlete', { profiles: 1, households: 1 }))).toMatch(
+        /^aborted: the athlete erasure counted rows outside the athlete's tables \(households\); rolled back, nothing erased$/,
+      );
+    });
+
+    it('refuses a report of another grain than the one asked for, either way', () => {
+      expect(grainIssue('athlete', report('household', { profiles: 1 }))).toMatch(
+        /^aborted: the erasure was asked for athlete grain and reported household grain/,
+      );
+      expect(grainIssue('household', report('athlete', { profiles: 1 }))).toMatch(
+        /^aborted: the erasure was asked for household grain and reported athlete grain/,
+      );
+    });
+  });
+});
+
 describe("erasureRefusal: the core's errors by their fixed fields, anything else redacted (R2b-3)", () => {
-  const entry = { name: 'erase-household', subject: 'the household' };
+  const entry = { name: 'erase-household', subject: 'the household', grain: 'household' } as const;
+
+  it("at athlete grain: the pre-flight's words, and the re-resolve's fixed text (R3-3, DF2)", () => {
+    const athlete = { name: 'erase-athlete', subject: 'the athlete', grain: 'athlete' } as const;
+    expect(erasureRefusal(new ErasurePreflightRefused('b', 1), athlete).message).toMatch(
+      /another athlete or household depends on/,
+    );
+    expect(erasureRefusal(new ErasureAthleteNotInHousehold(), athlete).message).toMatch(
+      /^athlete not in this household \(erased or moved since the dry run\)/,
+    );
+    expect(erasureRefusal(new ErasureForeignRow('entries'), athlete).message).toMatch(
+      /entries row was not the athlete's/,
+    );
+    // The core throws it for a missing household row: never "the athlete is not here" (correctness 3).
+    expect(erasureRefusal(new ErasureTargetNotFound(), athlete).message).toBe(
+      'the household is not here; nothing erased',
+    );
+  });
+
   it.each([
     [new ErasurePreflightRefused('d', 2), /pre-flight \(d\) found 2 row/],
     [new ErasureCountMismatch('entries', 3, 4), /entries expected 3 row\(s\), got 4/],

@@ -1,0 +1,14 @@
+diff --git a/packages/db/src/erasure/preflight.ts b/packages/db/src/erasure/preflight.ts
+index d0a4296c..a0601cfd 100644
+--- a/packages/db/src/erasure/preflight.ts
++++ b/packages/db/src/erasure/preflight.ts
+@@ -212,7 +212,8 @@ export async function blocksOnlyThisAthleteWasOn(
+        WHERE ${templateBlockIn(scope)}
+          AND EXISTS (SELECT 1 FROM program_assignments a WHERE a.block_id = ${b.id})
+          AND NOT EXISTS (SELECT 1 FROM program_assignments a
+-                          WHERE a.block_id = ${b.id} AND NOT ${athlete(sql`a.profile_id`)})`),
++                          WHERE a.block_id = ${b.id} AND NOT ${athlete(sql`a.profile_id`)}
++                            AND a.active_to IS NULL AND a.deleted_at IS NULL)`),
+   )
+     .map((r) => String(r.id))
+     .sort();

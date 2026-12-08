@@ -80,9 +80,9 @@ export function graphTableName(t: PgTable): string {
 /**
  * 🔴 **"Erase one athlete" as ONE ordered list** (FAM-1 step 5; ADR 0007 A2 §8, §10): child before
  * parent; a hidden row is still erased, so no `deleted_at` filter anywhere. Each scope selects one
- * profile's rows by its internal id. `db:verify` reads the runbook's step-4 table and step-3 count
- * block and requires both to be exactly this list, in this order, and P2 requires it to be
- * `HOUSEHOLD_GRAPH`'s athlete-grain tables in graph order.
+ * profile's rows by its internal id. The runbook types no table of it: `erase-athlete` runs it
+ * through the core (`PRIV-3` 3-ii), and the runbook points at the household's reference table for
+ * the order. P2 requires it to be `HOUSEHOLD_GRAPH`'s athlete-grain tables in graph order.
  *
  * ⚠️ The scopes take an internal id and check no household. The erasure core (`erase.ts`, `PRIV-3`
  * PR 3-i) resolves `p` from a `public_id` inside its `HouseholdScope` first, and ANDs each scope with

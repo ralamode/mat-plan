@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index ec6dee5e..fbc16eca 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1378,7 +1378,7 @@ const eraseAthleteEntry: Correction = {
+         return (
+           requesterIssue(requester, a.kind) ??
+           seedTargetIssue([a.publicId]) ??
+-          (applying ? athleteTailIssue(process.env[EXPECT_ATHLETE_ID_TAIL], a.publicId) : null)
++          null
+         );
+       },
+       reportIssue: (report, { apply: applying }) =>
