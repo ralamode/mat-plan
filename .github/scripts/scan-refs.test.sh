@@ -97,6 +97,8 @@ MERGETAG="$(printf "$hdr"'\nmergetag object %s\n type commit\n tag v0\n tagger T
 MISLABELLED="$(printf "$hdr"'\nencoding UTF-16LE\n\nsays %s\n' "$THIRD" | wg hash-object -t commit -w --stdin)"
 UNKNOWN_HDR="$(printf "$hdr"'\nx-reviewed-by %s\n\nclean\n' "$THIRD" | wg hash-object -t commit -w --stdin)"
 SIGNED_TAG="$(printf 'object %s\ntype commit\ntag v9\ntagger T <t@example.com> 1700000000 +0000\n\nclean\n-----BEGIN PGP SIGNATURE-----\n\nx%sy\n-----END PGP SIGNATURE-----\n' "$(wg rev-parse main)" "$THIRD" | wg hash-object -t tag -w --stdin)"
+ARM="$(printf "$hdr"'\n\nthe cut starts at -----BEGIN PGP SIGNATURE----- here\n\nthanks %s\n-----BEGIN PGP SIGNATURE-----\nnot base64: %s\n-----END PGP SIGNATURE-----\n' "$THIRD" "$THIRD" | wg hash-object -t commit -w --stdin)"
+pushq origin "$ARM:refs/heads/armour"
 pushq origin "$UNKNOWN_HDR:refs/heads/unknown-header" "$MERGETAG:refs/heads/mergetag" "$MISLABELLED:refs/heads/mislabelled" "$SIGNED_TAG:refs/tags/v9"
 check "setup: the replaced head is on no ref of the remote" '[ -z "$(rg for-each-ref --contains "$FP_OLD" 2>/dev/null)" ]'
 
@@ -249,6 +251,7 @@ check "a merge tag's message inside a commit is read" 'q "x.commit===a[0] && x.w
 check "a header git does not know is read as text" 'q "x.commit===a[0]" "$UNKNOWN_HDR"'
 check "a commit labelled with a wrong encoding is still read" 'q "x.commit===a[0]" "$MISLABELLED"'
 check "a signed tag's signature is not message text" '! q "x.tag===a[0]" "$SIGNED_TAG"'
+check "text after a quoted signature opening line is still read" 'q "x.commit===a[0]" "$ARM"'
 check "found in a review comment's quoted lines" 'q "x.kind===\"review comment\""'
 check "found in an earlier revision on the second page of edit history" 'q "x.kind===\"pull request (an earlier revision)\""'
 check "found in a pull request's branch name" 'q "x.kind===\"pull request branch names\""'

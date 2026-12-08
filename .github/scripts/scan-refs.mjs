@@ -379,7 +379,9 @@ function* treeEntries(buf) {
  * the `encoding` header says and as UTF-8, so a wrong label hides nothing.
  */
 const ID_HEADERS = /^(tree|parent|object|type) /;
-const ARMOUR = /-----BEGIN [A-Z ]*SIGNATURE-----[\s\S]*?(-----END [A-Z ]*SIGNATURE-----|$)/g;
+// A whole-line BEGIN..END block whose every line is base64: anything else between them is text.
+const ARMOUR =
+  /^-----BEGIN [A-Z ]+SIGNATURE-----\n(?:[A-Za-z0-9+/=]*\n)*-----END [A-Z ]+SIGNATURE-----$/gm;
 function splitHeaders(buf) {
   const raw = buf.toString('latin1');
   const end = raw.indexOf('\n\n');

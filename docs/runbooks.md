@@ -1730,7 +1730,9 @@ the proof use. A file from a passing run holds nothing; delete it.
   commit id and a digest of each household term with its options to `.local-secrets/pii-signoff.json` (once; it refuses a second). After that a
   household term passes only where it was public before the sign-off: in objects reachable from
   those refs or from a head **replaced or deleted** before it (by GitHub's event time, not the
-  commit's date), in pull-request text and activity-log branch names dated before it, and, for a
+  commit's date), in pull-request text and activity-log branch names dated before it (a title by
+  its item's last update, so later activity on an old pull request can fail one: read it, and fix
+  it if it names someone), and, for a
   signed `author-ok` term, in author lines (the hook too). A household term, or an option such as
   `allow=`, added later is not accepted until a new sign-off; re-signing moves the snapshot to that
   day, so everything published since is accepted with it: run the scan first and fix what it lists. The scan lists every accepted match **still present after the
@@ -1777,7 +1779,7 @@ delete the ids files the inventory says are done with.
 the remote with `ls-remote`, so a stale tracking ref cannot hide one), on the machine that has the
 term list, worktrees included; elsewhere it prints `no term list here` and passes. It refuses a push
 that carries a term anywhere the full scan looks in git: a file, a file or directory name (a rename
-too), a message, a tag, an author line (household terms only with `author-ok`), a ref name. Offline,
+too), a message, a tag, an author line (household terms only with a signed `author-ok`), a ref name. Offline,
 it cannot ask the remote, so the push is refused; a push needs the network anyway. It covers `git
 push` only. Screenshots published through the API, edits on the site and pull-request text are
 covered by step 2, before each invite.
