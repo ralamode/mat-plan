@@ -1,11 +1,15 @@
 import {
+  DAY_PLAN_FIXTURE_SOURCES,
   DAY_PLAN_FIXTURES,
   PROGRAM_LIST_FIXTURES,
+  PROGRAM_VIEW_FIXTURE_SOURCES,
   PROGRAM_VIEW_FIXTURES,
   WORKOUT_DRAFT_FIXTURES,
 } from '@mat-plan/shared/program/fixtures';
 import {
+  PENDING_DAY_PLAN_FIXTURE_SOURCES,
   PENDING_DAY_PLAN_FIXTURES,
+  PENDING_PROGRAM_VIEW_FIXTURE_SOURCES,
   PENDING_PROGRAM_VIEW_FIXTURES,
 } from '@mat-plan/shared/program/fixtures/pending';
 
@@ -28,6 +32,21 @@ import {
 
 export const PROGRAM_PREVIEW_PATH = '/design/program';
 
+/**
+ * Each read shape the preview shows, main then pending (P71), and the sources the fakes are seeded
+ * from: the one place the maps are merged. The harness, its test and the screens below read these.
+ */
+export const PREVIEW_PROGRAM_VIEWS = { ...PROGRAM_VIEW_FIXTURES, ...PENDING_PROGRAM_VIEW_FIXTURES };
+export const PREVIEW_PROGRAM_VIEW_SOURCES = {
+  ...PROGRAM_VIEW_FIXTURE_SOURCES,
+  ...PENDING_PROGRAM_VIEW_FIXTURE_SOURCES,
+};
+export const PREVIEW_DAY_PLANS = { ...DAY_PLAN_FIXTURES, ...PENDING_DAY_PLAN_FIXTURES };
+export const PREVIEW_DAY_SOURCES = {
+  ...DAY_PLAN_FIXTURE_SOURCES,
+  ...PENDING_DAY_PLAN_FIXTURE_SOURCES,
+};
+
 /** The route's search params. `fail=next` arms the fake's switch: the next write answers `retry`. */
 export const PREVIEW_PARAM = { screen: 'screen', fixture: 'fixture', fail: 'fail' } as const;
 export const PREVIEW_FAIL_NEXT = 'next';
@@ -42,10 +61,7 @@ export const PREVIEW_SCREENS = {
   program: {
     title: 'Program page',
     lane: 'B',
-    fixtures: [
-      ...Object.keys(PROGRAM_VIEW_FIXTURES),
-      ...Object.keys(PENDING_PROGRAM_VIEW_FIXTURES),
-    ],
+    fixtures: Object.keys(PREVIEW_PROGRAM_VIEWS),
   },
   'workout-editor': {
     title: 'Workout editor',
@@ -55,7 +71,7 @@ export const PREVIEW_SCREENS = {
   day: {
     title: 'Day page',
     lane: 'C',
-    fixtures: [...Object.keys(DAY_PLAN_FIXTURES), ...Object.keys(PENDING_DAY_PLAN_FIXTURES)],
+    fixtures: Object.keys(PREVIEW_DAY_PLANS),
   },
 } as const satisfies Record<string, { title: string; lane: string; fixtures: readonly string[] }>;
 

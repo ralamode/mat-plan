@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -23,6 +22,8 @@ import {
   originsOf,
   REPO_DIR,
   runtimeClosure,
+  TEST_FILE,
+  trackedAll,
   type FileImports,
   type GraphRefusal,
   type Origin,
@@ -92,17 +93,19 @@ const SCHEDULE_RULES = [
   'packages/shared/src/program/dueness.ts',
   'packages/shared/src/program/schedule-rules.ts',
 ];
-const PREVIEW_FAKES = 'apps/web/app/design/program/fakes.ts';
 /**
  * **The preview route and the pending screens** (Beta 1 chunk 0, PR 10, P68). The route is a sink:
- * nothing outside `app/design/` imports a file inside it. A screen built against a pending fixture
+ * nothing outside it imports a file inside it, `app/design/`'s other routes included, so no chain of
+ * unmarked modules carries a live route into it. A screen built against a pending fixture
  * marks itself with a `// pending-screen: <the fixture field it waits on>` line above its imports,
  * and may then be imported only from the route or from another marked file, so no live route reaches
  * it before its Gate B. The screen drops the line in the PR that passes that gate. The marker is
  * opt-in: an unmarked pending screen is not caught, so each lane's first-screen PR names its marker.
+ * A mistyped marker is caught: a file that mentions `pending-screen:` carries the exact line.
  */
 const DESIGN_DIR = 'apps/web/app/design/';
 const PREVIEW_DIR = 'apps/web/app/design/program/';
+const PREVIEW_FAKES = `${PREVIEW_DIR}fakes.ts`;
 const E2E_DIR = 'apps/web/e2e/';
 const PENDING_SCREEN = /^\/\/ pending-screen: \S/m;
 /** Beta 1 chunk 0, PR 6: the case table's real runner, and the one module it takes from `scripts/`. */
@@ -126,7 +129,6 @@ const SCRIPTS_REACHED_FROM = [SCRIPTS_MAY_LAND.from, E2E_DIR];
 const SHARED_SOURCES = ['packages/shared/src/', 'packages/engine/src/'];
 const THIRD_PARTY = 'node_modules/';
 
-const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
 /** A path segment that is exactly one of these is not source, and is never tracked. */
 const NOT_SOURCE = /(?:^|\/)(?:node_modules|\.next)(?:\/|$)/;
 
@@ -253,12 +255,13 @@ const MODULES: readonly ModuleRule[] = [
   },
   { files: SCHEDULE_RULES, may: (f) => f === PREVIEW_FAKES },
   {
-    // The preview route is a sink (P68): a live route cannot reach a marked screen through it. The
-    // Playwright specs walk its registry; they are never part of a route's bundle.
+    // The preview route is a sink (P68): a live route cannot reach a marked screen through it, even
+    // by way of another `app/design/` file. The Playwright specs walk its registry; they are never
+    // part of a route's bundle.
     get files() {
       return (previewFiles ??= tracked(PREVIEW_DIR).filter((f) => !TEST_FILE.test(f)));
     },
-    may: (f) => f.startsWith(DESIGN_DIR) || f.startsWith(E2E_DIR),
+    may: (f) => f.startsWith(PREVIEW_DIR) || f.startsWith(E2E_DIR),
   },
 ];
 
@@ -278,10 +281,6 @@ const within = (file: string, where: string) =>
   where.endsWith('/') ? file.startsWith(where) : file === where;
 const under = (file: string, dirs: readonly string[]) => dirs.some((d) => file.startsWith(d));
 
-const git = (...args: string[]) =>
-  execFileSync('git', args, { cwd: REPO_DIR, encoding: 'utf8' }).split('\0').filter(Boolean);
-/** Every tracked path under `paths`, whatever its kind. */
-const trackedAll = (...paths: string[]) => git('ls-files', '-z', '--', ...paths);
 /** The tracked code files under `paths`. A tracked `node_modules` or `.next` path fails a test below. */
 const tracked = (...paths: string[]) =>
   trackedAll(...paths).filter((f) => CODE_EXT.test(f) && !NOT_SOURCE.test(f));
@@ -302,6 +301,9 @@ function isPendingScreen(text: string): boolean {
   const firstImport = text.search(/^import\b/m);
   return PENDING_SCREEN.test(firstImport === -1 ? text : text.slice(0, firstImport));
 }
+
+/** A file that mentions the marker but does not carry it as `isPendingScreen` reads it: a typo. */
+const mistypedMarker = (text: string) => /pending-screen:/.test(text) && !isPendingScreen(text);
 
 /**
  * The marked files as one module rule (P68): importable only from the preview route or another
@@ -1493,8 +1495,7 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
         );
         expect(importers).toEqual([]);
         // The control: a planted import in the fakes is a `module` violation.
-        const fakes = 'apps/web/app/design/program/fakes.ts';
-        expect(violations(fakes, IMPORT_IT).map((v) => v.rule)).toContain('module');
+        expect(violations(PREVIEW_FAKES, IMPORT_IT).map((v) => v.rule)).toContain('module');
       });
 
       // ⚠️ `packages/db/scripts/` is outside `runImportPins`' scope (except `scripts/verify/`), so a PR
@@ -1560,11 +1561,43 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
         expect(isPendingScreen(`${screenText()}\n// pending-screen: movedAway\n`)).toBe(false);
       });
 
-      it('the preview route is a sink: nothing outside app/design/ imports a file in it', () => {
+      it('a file that mentions the marker carries it exactly; the tree’s scan holds the marker rule', () => {
+        const typos = webDomain().filter((f) =>
+          mistypedMarker(readFileSync(join(REPO_DIR, f), 'utf8')),
+        );
+        expect(typos).toEqual([]);
+        const imports = "import { a } from 'a';\n";
+        for (const typo of [
+          `//pending-screen: x\n${imports}`,
+          `/* pending-screen: x */\n${imports}`,
+          `${imports}// pending-screen: x\n`,
+        ])
+          expect(mistypedMarker(typo), typo).toBe(true);
+        expect(mistypedMarker(`// pending-screen: x\n${imports}`)).toBe(false);
+        expect(mistypedMarker(imports)).toBe(false);
+        // `violations`' default rules, the ones the tree's scan uses, carry the marker rule: plant a
+        // marked screen in them and the route's import is refused with no rules passed.
+        const saved = modulesCache;
+        modulesCache = [
+          ...MODULES,
+          pendingScreens({ [SCREEN]: `// pending-screen: movedAway\n${screenText()}` }),
+        ];
+        try {
+          expect(moduleHits(ROUTE, IMPORT_SCREEN)).toEqual([SCREEN]);
+        } finally {
+          modulesCache = saved;
+        }
+      });
+
+      it('the preview route is a sink: nothing outside its folder imports a file in it', () => {
         const harness = `${PREVIEW_DIR}preview-harness.tsx`;
         const text = "import { PreviewHarness } from '@/app/design/program/preview-harness';";
         expect(moduleHits(ROUTE, text)).toEqual([harness]);
-        expect(moduleHits(`${DESIGN_DIR}layout.tsx`, text)).toEqual([]);
+        expect(moduleHits(`${PREVIEW_DIR}page.tsx`, text)).toEqual([]);
+        // Another `app/design/` file is outside the sink too, so a live route cannot reach the
+        // preview through an unmarked bridge there (#952 round 1).
+        expect(moduleHits(`${DESIGN_DIR}bridge.ts`, text)).toEqual([harness]);
+        expect(moduleHits(`${DESIGN_DIR}layout.tsx`, text)).toEqual([harness]);
         // The rule covers the route's files, and the tree's own scan (above) holds it today.
         expect(modules().some((m) => m.files.includes(harness))).toBe(true);
       });

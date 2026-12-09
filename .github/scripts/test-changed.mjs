@@ -78,7 +78,7 @@ export const REQUIRED_SCANNERS = [
 const TRACED = /^(apps\/web|packages)\//;
 
 /** The Beta 1 spec, whose register `register.test.ts` reads (Beta 1 chunk 0 PR 10, F89). */
-const REGISTER_SPEC = 'docs/specs/beta-1-g1-first-invited-family.md';
+export const REGISTER_SPEC = 'docs/specs/beta-1-g1-first-invited-family.md';
 
 /**
  * A change made only of these reaches no scanner. Markdown, except the privacy notice and inventory,

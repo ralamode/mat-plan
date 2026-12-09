@@ -123,7 +123,7 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
 
 // Chunk 0 PR 7b (`docs/plans/beta1-g1-chunk-0-refresh-pr-7.md`, P47–P52): the pending fixtures
 // and the named results are written; what reads them is owed here.
-describe('The pending fixtures and the named results: owed by PR 8, PR 10, 2w and each Gate B', () => {
+describe('The pending fixtures and the named results: owed by the contract owner, PR 11, 2w and each Gate B', () => {
   it.todo(
     'contract owner: the day fake answers `ROW_RESULTS.replayed` (a replay of a row changed since answers it as stored, `applied: false`); PR 8b reached every other named value in `fakes.test.ts` (P49)',
   );
@@ -160,6 +160,9 @@ describe('The register’s concurrency and page halves: owed by 2w, the admit co
     '2w: a ✓ racing a move home, in both orders, on a real Postgres (spec § Workout occurrences, Locks)',
   );
   it.todo('RG48: the page half, the not-linked landing and its Sentry tag (lane O’s sign-in test)');
+  it.todo(
+    'G1a release PR: `register.test.ts` asserts `releaseFaults` is empty, replacing the test that asserts it is not met (P70; #952 round 1)',
+  );
   it.todo(
     'P19: the isolation strategy, chosen by the first writer PR that adds a case changing shared household, assignment or history state',
   );

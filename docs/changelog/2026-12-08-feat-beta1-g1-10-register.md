@@ -5,7 +5,8 @@ helpers and the preview route only; nothing a person sees on a live page changes
 
 - **2026-12-08** — **BETA1-G1 chunk 0 PR 10: the lane blocks, the register and the pending marker.**
   `LANE_BLOCKS` records each lane's mutation-patch numbers, fixture ordinals and test athletes, and
-  tests hold every committed patch and every fixture id to exactly one block (the patches below 640
+  tests hold every committed patch, and every fixture id in the read maps and named results, to
+  exactly one block (the patches below 640
   to the runs they already form). `register.ts` lists the spec's 40 live regression ids with their
   layer and the writer capabilities each waits on; its test reads the ids and gates from the spec
   and holds the cases to them, and the real runner now fails a register case whose steps never call

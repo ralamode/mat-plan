@@ -5,7 +5,8 @@
  * to these public names, which name the work, never a session.
  *
  * Every range is inclusive. **A block only grows, by appending a range** (P66): nothing that already
- * holds a number moves. Membership is checked by tests (`fixtures.test.ts`, P67 (c), and
+ * holds a number moves. Membership is checked by tests (`fixtures.test.ts`, P67 (c), on every id in
+ * the read maps, the named results and `FIXTURE_ITEMS`, never in a lane's own test or seed file; and
  * `mutations-readme.test.ts`, P67 (a)); which lane minted a number inside its block is a review.
  *
  * - `mutations`: `packages/db/scripts/mutations/<n>-*.patch` numbers from 640 up. The numbers below
@@ -17,11 +18,14 @@
  */
 export type LaneRange = readonly [first: number, last: number];
 
-export interface LaneBlock {
-  readonly mutations: readonly LaneRange[];
-  readonly ordinals?: readonly LaneRange[];
-  readonly athletes?: readonly LaneRange[];
-}
+/** Every resource a block holds: what the overlap check walks, and `LaneBlock`'s keys. */
+export const LANE_RESOURCES = ['mutations', 'ordinals', 'athletes'] as const;
+export type LaneResource = (typeof LANE_RESOURCES)[number];
+
+/** A lane's block: every lane has patch numbers; ordinals and athletes only where it mints them. */
+export type LaneBlock = { readonly mutations: readonly LaneRange[] } & {
+  readonly [R in Exclude<LaneResource, 'mutations'>]?: readonly LaneRange[];
+};
 
 export const LANE_BLOCKS = {
   /** The contract's own fixtures and proofs. a1001–a1022: the 25-athlete household's generated athletes. */
@@ -57,7 +61,6 @@ export const LANE_BLOCKS = {
 } as const satisfies Record<string, LaneBlock>;
 
 export type Lane = keyof typeof LANE_BLOCKS;
-export type LaneResource = keyof LaneBlock;
 
 /**
  * The lanes whose `resource` block holds `n`: exactly one for a number in use, none for a stray.
@@ -71,4 +74,20 @@ export function lanesHolding(
   return Object.entries(blocks)
     .filter(([, block]) => (block[resource] ?? []).some(([first, last]) => n >= first && n <= last))
     .map(([lane]) => lane);
+}
+
+/**
+ * Each range end held by other than exactly one lane (P67 (b)): two overlapping ranges put an end
+ * of one inside the other, and a reversed range holds neither of its ends.
+ */
+export function overlapsIn(blocks: Record<string, LaneBlock> = LANE_BLOCKS): string[] {
+  return Object.entries(blocks).flatMap(([lane, block]) =>
+    LANE_RESOURCES.flatMap((resource) =>
+      (block[resource] ?? []).flatMap(([first, last]) =>
+        [first, last]
+          .filter((n) => lanesHolding(resource, n, blocks).length !== 1)
+          .map((n) => `${lane} ${resource} ${n}`),
+      ),
+    ),
+  );
 }

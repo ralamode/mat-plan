@@ -17,6 +17,9 @@
  * The G1b ids have no `requires` until G1b's plans name their capabilities.
  */
 
+/** Whether a writer capability's real writer exists yet. */
+export type CapabilityState = 'pending' | 'implemented';
+
 /** A writer capability an action case needs before it can pass on the real runner. */
 export const CAPABILITIES = {
   /** `moveWorkout` and the move home (chunk 2w). */
@@ -29,7 +32,7 @@ export const CAPABILITIES = {
   'unticked-read': 'pending',
   /** `setupHousehold` (chunk 2w). */
   setup: 'pending',
-} as const satisfies Record<string, 'pending' | 'implemented'>;
+} as const satisfies Record<string, CapabilityState>;
 
 export type Capability = keyof typeof CAPABILITIES;
 
@@ -38,8 +41,10 @@ export type RegisterEntry =
   | { id: string; layer: 'component' | 'correction'; owner: string }
   | { id: string; layer: 'example' };
 
+/** An `RG` id's shape, unanchored, for the scans that find one inside a line. */
+export const RG_ID_PATTERN = 'RG\\d{2}';
 /** An `RG` id: what makes a case a register case rather than a contract case (`tick-read-untick`). */
-export const RG_ID = /^RG\d{2}$/;
+export const RG_ID = new RegExp(`^${RG_ID_PATTERN}$`);
 
 const moves = (id: string): RegisterEntry => ({ id, layer: 'action', requires: ['moves'] });
 const g1b = (id: string): RegisterEntry => ({ id, layer: 'action' });

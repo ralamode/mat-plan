@@ -12,6 +12,7 @@ import {
 import {
   PENDING_DAY_PLAN_FIXTURES,
   PENDING_PROGRAM_VIEW_FIXTURES,
+  READ_FIXTURE_MAPS,
 } from '@mat-plan/shared/program/fixtures/pending';
 import { describe, expect, it } from 'vitest';
 
@@ -51,6 +52,13 @@ describe('the preview registry', () => {
       ...Object.keys(DAY_PLAN_FIXTURES),
       ...Object.keys(PENDING_DAY_PLAN_FIXTURES),
     ]);
+  });
+
+  it('lists every fixture of every read map, so a new pending map is on a screen (P71)', () => {
+    const listed = Object.values(PREVIEW_SCREENS).flatMap((s) => s.fixtures);
+    const all = Object.values(READ_FIXTURE_MAPS).flatMap((map) => Object.keys(map));
+    expect(new Set(listed)).toEqual(new Set(all));
+    expect(listed).toHaveLength(all.length);
   });
 
   it('has an entry per screen × fixture, plus the ✓ that fails', () => {

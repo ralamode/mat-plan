@@ -1,14 +1,22 @@
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
-import { REPO_DIR } from '../import-graph';
-import type { Runner } from './case';
+import { REGISTER_SPEC } from '../../../../.github/scripts/test-changed.mjs';
+import { REPO_DIR, TEST_FILE, trackedAll } from '../import-graph';
+import type { Case } from './case';
 import { CASES } from './cases';
-import { CAPABILITIES, RG_ID, RG_REGISTER, type RegisterEntry } from './register';
+import {
+  CAPABILITIES,
+  RG_ID,
+  RG_ID_PATTERN,
+  RG_REGISTER,
+  type Capability,
+  type CapabilityState,
+  type RegisterEntry,
+} from './register';
 
 /**
  * 🔴 **The register's guard** (Beta 1 chunk 0 PR 10, P69, P70). The spec is the source of the ids
@@ -17,29 +25,33 @@ import { CAPABILITIES, RG_ID, RG_REGISTER, type RegisterEntry } from './register
  * real one.
  */
 
-const SPEC = 'docs/specs/beta-1-g1-first-invited-family.md';
 const GATES = ['G1a', 'G1b', 'v1.5', '—'] as const;
 type Gate = (typeof GATES)[number];
 type Row = { id: string; gate: string };
-type CaseLike = { id: string; runners: readonly Runner[] };
-type Capabilities = Record<string, 'pending' | 'implemented'>;
+type CaseLike = Pick<Case, 'id' | 'runners'>;
+type Capabilities = Record<string, CapabilityState>;
 
-/** Every row of the spec's register, indented or not: `| RG01 | G1a  | …`. */
+/** Every row of the spec's register, indented or not: `| RG01 | G1a  | …`. Any digits, so a row
+ * past `RG_ID`'s shape is read and refused rather than skipped. */
 const rowsOf = (text: string): Row[] =>
   [...text.matchAll(/^\s*\|\s*(RG\d+)\s*\|\s*([^|]*?)\s*\|/gm)].map(([, id, gate]) => ({
     id: id!,
     gate: gate!,
   }));
 
-/** (1) The rows run from RG01 without a gap or a repeat, each with a known gate. */
+/** (1) The rows run from RG01 without a gap or a repeat, each an `RG_ID` with a known gate. */
 function rowFaults(rows: readonly Row[]): string[] {
   return rows.flatMap(({ id, gate }, i) => [
     ...(id === `RG${String(i + 1).padStart(2, '0')}` ? [] : [`row ${i + 1} is ${id}`]),
+    ...(RG_ID.test(id) ? [] : [`${id}: not an RG id`]),
     ...((GATES as readonly string[]).includes(gate) ? [] : [`${id}: gate "${gate}"`]),
   ]);
 }
 
-/** (1) The register holds exactly the spec's live ids, and a G1a action entry names what it requires. */
+/**
+ * (1) The register holds exactly the spec's live ids; a G1a action entry names what it requires, and
+ * only a v1.5 id is an example (no runner executes one, so a G1a id filed as one would never run).
+ */
 function idFaults(rows: readonly Row[], register: readonly RegisterEntry[]): string[] {
   const live = rows.filter((r) => r.gate !== '—').map((r) => r.id);
   const registered = register.map((e) => e.id);
@@ -55,6 +67,9 @@ function idFaults(rows: readonly Row[], register: readonly RegisterEntry[]): str
         (e) =>
           `${e.id}: ${gate.get(e.id)} with requires ${JSON.stringify(e.layer === 'action' && e.requires)}`,
       ),
+    ...register
+      .filter((e) => e.layer === 'example' && gate.get(e.id) !== 'v1.5')
+      .map((e) => `${e.id}: an example at ${gate.get(e.id)}`),
   ];
 }
 
@@ -90,9 +105,13 @@ function caseFaults(
   ];
 }
 
+/** A call that vitest never runs the body of: `.skip`, `.todo` or `.skipIf(…)` on any test API. */
+const SKIPPED = /^(?:describe|suite|it|test)\.(?:skip|todo|skipIf\([\s\S]*\))$/;
+
 /**
  * P70: a component or correction entry's test is a test title that starts with its id (never
- * `.todo` or `.skip`), in a test file under its `owner`, whose callback calls `expect`.
+ * `.todo` or `.skip`, nor inside a skipped suite), in a test file under its `owner`, whose callback
+ * calls `expect`.
  */
 function ownerTestFound(id: string, owner: string, files: Record<string, string>): boolean {
   const titled = new RegExp(`^${id}\\b`);
@@ -105,9 +124,11 @@ function ownerTestFound(id: string, owner: string, files: Record<string, string>
           node.expression.expression.text === 'expect')) ||
     ts.forEachChild(node, callsExpect) === true;
   return Object.entries(files).some(([path, text]) => {
-    if (!path.startsWith(owner) || !/\.test\.tsx?$/.test(path)) return false;
+    if (!path.startsWith(owner) || !TEST_FILE.test(path)) return false;
     let found = false;
     const visit = (node: ts.Node): void => {
+      // Nothing under a skipped suite or test runs, so nothing there counts.
+      if (ts.isCallExpression(node) && SKIPPED.test(node.expression.getText())) return;
       if (
         ts.isCallExpression(node) &&
         ts.isIdentifier(node.expression) &&
@@ -134,7 +155,7 @@ function ownerTestFound(id: string, owner: string, files: Record<string, string>
 /**
  * **The G1a release assertion** (P70), off until the G1a release PR turns it on: every G1a entry is
  * active (an action entry has a case; a component or correction entry has its owner's test), and no
- * `it.todo` titled with a G1a id is left in any `owed.test.ts`.
+ * `.todo` (on `it`, `test` or `describe`) titled with a G1a id is left in any `owed.test.ts`.
  */
 function releaseFaults(
   rows: readonly Row[],
@@ -146,7 +167,11 @@ function releaseFaults(
   const owed = Object.entries(files)
     .filter(([path]) => path.endsWith('owed.test.ts'))
     .flatMap(([path, text]) =>
-      [...text.matchAll(/\bit\.todo\(\s*['"`](RG\d{2})\b/g)]
+      [
+        ...text.matchAll(
+          new RegExp(`\\b(?:it|test|describe)\\.todo\\(\\s*['"\`](${RG_ID_PATTERN})\\b`, 'g'),
+        ),
+      ]
         .filter(([, id]) => g1a.has(id!))
         .map(([, id]) => `${id}: still owed in ${path}`),
     );
@@ -161,15 +186,20 @@ function releaseFaults(
   return [...inactive, ...owed];
 }
 
-const specText = readFileSync(join(REPO_DIR, SPEC), 'utf8');
+const specText = readFileSync(join(REPO_DIR, REGISTER_SPEC), 'utf8');
 const rows = rowsOf(specText);
 const trackedTexts = (...paths: string[]): Record<string, string> =>
   Object.fromEntries(
-    execFileSync('git', ['ls-files', '-z', '--', ...paths], { cwd: REPO_DIR, encoding: 'utf8' })
-      .split('\0')
-      .filter(Boolean)
-      .map((path) => [path, readFileSync(join(REPO_DIR, path), 'utf8')]),
+    trackedAll(...paths).map((path) => [path, readFileSync(join(REPO_DIR, path), 'utf8')]),
   );
+/** Every component or correction entry's owner, read from the register, never listed by hand. */
+const OWNERS = [
+  ...new Set(
+    RG_REGISTER.flatMap((e) =>
+      e.layer === 'component' || e.layer === 'correction' ? [e.owner] : [],
+    ),
+  ),
+];
 
 describe('(1) the register holds the spec’s live ids', () => {
   it('reads every row of the spec’s register: RG01 to RG50, ten retired, 40 live', () => {
@@ -192,6 +222,7 @@ describe('(1) the register holds the spec’s live ids', () => {
     const repeated = rowsOf(`${specText}\n  | RG50 | G1a  | again |\n`);
     expect(rowFaults(repeated)).toEqual(['row 51 is RG50']);
     expect(rowFaults([{ id: 'RG01', gate: 'G2' }])).toEqual(['RG01: gate "G2"']);
+    expect(rowFaults([{ id: 'RG1', gate: 'G1a' }])).toEqual(['row 1 is RG1', 'RG1: not an RG id']);
     // A G1b id given a capability, and a G1a action entry with none.
     const misfiled = RG_REGISTER.map((e): RegisterEntry =>
       e.id === 'RG12'
@@ -201,6 +232,11 @@ describe('(1) the register holds the spec’s live ids', () => {
           : e,
     );
     expect(idFaults(rows, misfiled)).toHaveLength(2);
+    // A G1a id filed as an example would need no capability and no case; only v1.5's may be one.
+    const example = RG_REGISTER.map((e): RegisterEntry =>
+      e.id === 'RG10' ? { id: 'RG10', layer: 'example' } : e,
+    );
+    expect(idFaults(rows, example)).toEqual(['RG10: an example at G1a']);
   });
 });
 
@@ -209,14 +245,30 @@ describe('(2)–(5) the cases agree with the register and the capabilities', () 
     expect(caseFaults(RG_REGISTER, CASES, CAPABILITIES)).toEqual([]);
   });
 
-  describe('controls, on made-up cases and capabilities', () => {
-    const pending: Capabilities = { ...CAPABILITIES };
-    const movesDone: Capabilities = { ...CAPABILITIES, moves: 'implemented' };
+  // Made-up entries and capability states, so a writer PR's flip in `register.ts` changes none of
+  // these controls (#952 round 1).
+  describe('controls, on a made-up register, cases and capabilities', () => {
+    const states = (done: readonly Capability[] = []): Capabilities =>
+      Object.fromEntries(
+        Object.keys(CAPABILITIES).map((c) => [
+          c,
+          done.includes(c as Capability) ? 'implemented' : 'pending',
+        ]),
+      );
+    const pending = states();
+    const movesDone = states(['moves']);
+    const bothDone = states(['moves', 'setup']);
+    const REGISTER: readonly RegisterEntry[] = [
+      { id: 'RG02', layer: 'action', requires: ['moves'] },
+      { id: 'RG06', layer: 'component', owner: 'apps/web/components/day/' },
+      { id: 'RG12', layer: 'action' },
+    ];
     const real = (id: string): CaseLike => ({ id, runners: ['real', 'fake'] });
 
     it('(2) a capability flipped with no case fails, and a case before its capability fails', () => {
-      expect(caseFaults(RG_REGISTER, [], movesDone)).toContain('RG02: moves implemented, no case');
-      expect(caseFaults(RG_REGISTER, [real('RG02')], pending)).toEqual([
+      expect(caseFaults(REGISTER, [], movesDone)).toEqual(['RG02: moves implemented, no case']);
+      expect(caseFaults(REGISTER, [real('RG02')], movesDone)).toEqual([]);
+      expect(caseFaults(REGISTER, [real('RG02')], pending)).toEqual([
         'RG02: a case, but moves not all implemented',
       ]);
     });
@@ -225,42 +277,40 @@ describe('(2)–(5) the cases agree with the register and the capabilities', () 
       const two: RegisterEntry[] = [{ id: 'RG01', layer: 'action', requires: ['moves', 'setup'] }];
       expect(caseFaults(two, [], movesDone)).toEqual([]);
       expect(caseFaults(two, [real('RG01')], movesDone)).toHaveLength(1);
-      expect(caseFaults(two, [], { ...movesDone, setup: 'implemented' })).toHaveLength(1);
-      expect(caseFaults(two, [real('RG01')], { ...movesDone, setup: 'implemented' })).toEqual([]);
+      expect(caseFaults(two, [], bothDone)).toHaveLength(1);
+      expect(caseFaults(two, [real('RG01')], bothDone)).toEqual([]);
     });
 
     it('(3) an active case on the fake alone fails', () => {
       const fakeOnly: CaseLike = { id: 'RG02', runners: ['fake'] };
-      const others = RG_REGISTER.filter((e) => e.id === 'RG02');
-      expect(caseFaults(others, [fakeOnly], movesDone)).toEqual([
+      expect(caseFaults(REGISTER, [fakeOnly], movesDone)).toEqual([
         'RG02: active, but not on the real runner',
       ]);
     });
 
     it('(4) a case for an entry with no `requires` fails', () => {
-      expect(caseFaults(RG_REGISTER, [real('RG12')], pending)).toEqual([
+      expect(caseFaults(REGISTER, [real('RG12')], pending)).toEqual([
         'RG12: a case, but nothing it requires',
       ]);
-      expect(caseFaults(RG_REGISTER, [real('RG06')], pending)).toEqual([
+      expect(caseFaults(REGISTER, [real('RG06')], pending)).toEqual([
         'RG06: a case, but nothing it requires',
         'RG06: a case with no action entry',
       ]);
     });
 
     it('(5) an RG case with no action entry fails; a contract case is not an RG case', () => {
-      expect(caseFaults(RG_REGISTER, [real('RG99')], pending)).toEqual([
+      expect(caseFaults(REGISTER, [real('RG99')], pending)).toEqual([
         'RG99: a case with no action entry',
       ]);
-      expect(caseFaults(RG_REGISTER, [real('tick-read-untick')], pending)).toEqual([]);
+      expect(caseFaults(REGISTER, [real('tick-read-untick')], pending)).toEqual([]);
     });
   });
 });
 
 describe('component and correction entries: their owner’s test (P70)', () => {
-  it('each owner is a tracked directory, and no action entry names one', () => {
-    for (const e of RG_REGISTER)
-      if (e.layer === 'component' || e.layer === 'correction')
-        expect(Object.keys(trackedTexts(e.owner)).length, e.id).toBeGreaterThan(0);
+  it('each component or correction owner is a tracked directory', () => {
+    expect(OWNERS.length).toBeGreaterThan(0);
+    for (const owner of OWNERS) expect(trackedAll(owner).length, owner).toBeGreaterThan(0);
   });
 
   describe('controls, on made-up text', () => {
@@ -288,13 +338,28 @@ describe('component and correction entries: their owner’s test (P70)', () => {
       };
       expect(ownerTestFound('RG06', owner, outside)).toBe(false);
     });
+    it('a titled test inside a skipped suite is not; inside a running suite it is', () => {
+      const inside = (suite: string) =>
+        file(`${suite}('day', () => { it('RG06: x', () => { expect(1).toBe(1); }); });`);
+      expect(ownerTestFound('RG06', owner, inside('describe'))).toBe(true);
+      for (const skipped of ['describe.skip', 'describe.todo', 'describe.skipIf(true)'])
+        expect(ownerTestFound('RG06', owner, inside(skipped)), skipped).toBe(false);
+      expect(
+        ownerTestFound(
+          'RG06',
+          owner,
+          file("test.skipIf(ci)('RG06: x', () => { expect(1).toBe(1); });"),
+        ),
+      ).toBe(false);
+    });
   });
 });
 
 describe('the G1a release assertion (P70): off until the G1a release PR', () => {
-  const files = () =>
-    trackedTexts('*owed.test.ts', 'apps/web/components/day/', 'packages/db/scripts/corrections/');
+  const files = () => trackedTexts('*owed.test.ts', ...OWNERS);
 
+  // The flip is an owed line in `packages/shared/src/program/owed.test.ts` (P70); this inverted test
+  // is the second reminder: it goes red once every fault is gone.
   it('is not met today, so the release PR is the one that turns it on (by asserting it is empty)', () => {
     expect(releaseFaults(rows, RG_REGISTER, CASES, files()).length).toBeGreaterThan(0);
   });
@@ -322,5 +387,13 @@ describe('the G1a release assertion (P70): off until the G1a release PR', () => 
     expect(
       releaseFaults(rows, RG_REGISTER, allActive, { ...ownerTests, ...owed('RG12: later') }),
     ).toEqual([]);
+    for (const api of ['test', 'describe'])
+      expect(
+        releaseFaults(rows, RG_REGISTER, allActive, {
+          ...ownerTests,
+          'x/owed.test.ts': `${api}.todo('RG10: x');`,
+        }),
+        api,
+      ).toEqual(['RG10: still owed in x/owed.test.ts']);
   });
 });

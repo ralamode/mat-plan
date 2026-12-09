@@ -2,18 +2,13 @@
 
 import type { ProgramList, ProgramView } from '@mat-plan/shared';
 import {
-  DAY_PLAN_FIXTURE_SOURCES,
-  DAY_PLAN_FIXTURES,
   PROGRAM_LIST_FIXTURE_SOURCES,
   PROGRAM_LIST_FIXTURES,
-  PROGRAM_VIEW_FIXTURE_SOURCES,
-  PROGRAM_VIEW_FIXTURES,
   programsList,
   familyProgram,
   WORKOUT_DRAFT_FIXTURES,
 } from '@mat-plan/shared/program/fixtures';
 import {
-  PENDING_DAY_PLAN_FIXTURE_SOURCES,
   PENDING_DAY_PLAN_FIXTURES,
   PENDING_PROGRAM_VIEW_FIXTURES,
   pendingDaySeed,
@@ -43,6 +38,10 @@ import {
   dayPreviewHrefFor,
   PREVIEW_PROGRAMS_HREF,
   programPreviewHref,
+  PREVIEW_DAY_PLANS as DAYS,
+  PREVIEW_DAY_SOURCES as DAY_SOURCES,
+  PREVIEW_PROGRAM_VIEW_SOURCES,
+  PREVIEW_PROGRAM_VIEWS as VIEWS,
   type PreviewSelection,
 } from './preview-registry';
 
@@ -135,13 +134,10 @@ function programOf(programs: ProgramList, programPublicId: string): ProgramList[
 }
 
 /**
- * Each screen's fixtures, main and pending (P71), as the registry lists them. A pending fixture's
- * fake is seeded from its source (#918's P59): the program fake with its athletes' facts, the day
- * fake with its world's today, facts, arrivals and picker items.
+ * Each screen's fixtures, main and pending (P71), are the registry's merged maps. A pending
+ * fixture's fake is seeded from its source (#918's P59): the program fake with its athletes' facts,
+ * the day fake with its world's today, facts, arrivals and picker items.
  */
-const VIEWS = { ...PROGRAM_VIEW_FIXTURES, ...PENDING_PROGRAM_VIEW_FIXTURES };
-const DAYS = { ...DAY_PLAN_FIXTURES, ...PENDING_DAY_PLAN_FIXTURES };
-const DAY_SOURCES = { ...DAY_PLAN_FIXTURE_SOURCES, ...PENDING_DAY_PLAN_FIXTURE_SOURCES };
 const isPendingView = (name: string): name is keyof typeof PENDING_PROGRAM_VIEW_FIXTURES =>
   Object.hasOwn(PENDING_PROGRAM_VIEW_FIXTURES, name);
 const isPendingDay = (name: string): name is keyof typeof PENDING_DAY_PLAN_FIXTURES =>
@@ -164,18 +160,29 @@ const BUILDER: FakeProgramState = {
 /**
  * The Programs list a program's page belongs to: the list fixture built from the SAME world as the
  * page's fixture where there is one (so a page that leaves an archived athlete out sits beside a
- * list that does too, C36), else the seeded household's; plus the program itself when it is new.
+ * list that does too, C36), else the seeded household's with the page's program listing the page's
+ * athletes (a pending world, such as the 25-athlete household, has no list fixture); plus the
+ * program itself when it is new.
  */
 export function previewHouseholdOf(fixture: string, program: ProgramView): ProgramList {
-  const views: Record<string, { world: unknown }> = PROGRAM_VIEW_FIXTURE_SOURCES;
+  const views: Record<string, { world: unknown }> = PREVIEW_PROGRAM_VIEW_SOURCES;
   const world = views[fixture]?.world;
   const sameWorld = Object.entries(PROGRAM_LIST_FIXTURE_SOURCES).find(
     ([, source]) => source.world === world,
   )?.[0] as keyof typeof PROGRAM_LIST_FIXTURES | undefined;
-  const list: ProgramList = sameWorld ? PROGRAM_LIST_FIXTURES[sameWorld] : programsList;
   const { programPublicId, name } = program;
-  if (list.some((listed) => listed.programPublicId === programPublicId)) return [...list];
-  return [...list, { programPublicId, name, athletes: program.athletes.map((a) => a.name) }];
+  const entry = { programPublicId, name, athletes: program.athletes.map((a) => a.name) };
+  if (sameWorld) {
+    const list = PROGRAM_LIST_FIXTURES[sameWorld];
+    return list.some((listed) => listed.programPublicId === programPublicId)
+      ? [...list]
+      : [...list, entry];
+  }
+  if (!programsList.some((listed) => listed.programPublicId === programPublicId))
+    return [...programsList, entry];
+  return programsList.map((listed) =>
+    listed.programPublicId === programPublicId ? entry : listed,
+  );
 }
 
 function ProgramsPreview({

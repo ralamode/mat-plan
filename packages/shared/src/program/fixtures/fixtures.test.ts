@@ -70,7 +70,8 @@ import {
   yesterdayHalfDone,
 } from './index';
 import { parseFixtureId, type FixtureKind } from './ids';
-import { LANE_BLOCKS, lanesHolding, type LaneBlock, type LaneResource } from './lanes';
+import { lanesHolding, overlapsIn, type LaneBlock, type LaneResource } from './lanes';
+import * as NAMED_RESULTS from './results';
 import {
   G1_READ_PATHS,
   PENDING_DAY_PLAN_FIXTURE_SOURCES,
@@ -2379,6 +2380,8 @@ describe("every fixture id lies in one lane's block (chunk 0 PR 10, P67 (b), (c)
       return fault ? [`${id} (${parsed.kind}): ${fault}`] : [];
     });
   }
+  // The read maps and the items. A lane's own test or seed file is not read: an id minted there is
+  // a review (P67).
   const fixtures = { ...READ_FIXTURE_MAPS, FIXTURE_ITEMS };
 
   it.each(Object.entries(fixtures))('%s', (_name, map) => {
@@ -2386,20 +2389,29 @@ describe("every fixture id lies in one lane's block (chunk 0 PR 10, P67 (b), (c)
     expect(faults(map)).toEqual([]);
   });
 
+  it('the named results a fake answers (some carry no id at all)', () => {
+    expect(uuidsIn(NAMED_RESULTS).length).toBeGreaterThan(0);
+    expect(faults(NAMED_RESULTS)).toEqual([]);
+  });
+
   it("each resource's blocks are disjoint across lanes (P67 (b))", () => {
-    const overlaps = (Object.keys(LANE_BLOCKS) as (keyof typeof LANE_BLOCKS)[]).flatMap((lane) =>
-      (['mutations', 'ordinals', 'athletes'] as const).flatMap((resource) =>
-        ((LANE_BLOCKS[lane] as LaneBlock)[resource] ?? []).flatMap(([first, last]) =>
-          [first, last]
-            .filter((n) => lanesHolding(resource, n).length !== 1)
-            .map((n) => `${lane} ${resource} ${n}`),
-        ),
-      ),
-    );
-    expect(overlaps).toEqual([]);
-    // Control: a made-up table whose two lanes share 745.
+    expect(overlapsIn()).toEqual([]);
+    // Controls, on made-up tables: two lanes sharing 745, a range inside another lane's, a third
+    // lane on the same number, and a reversed range.
     const shared = { a: { mutations: [[740, 749]] }, b: { mutations: [[745, 745]] } } as const;
-    expect(lanesHolding('mutations', 745, shared)).toEqual(['a', 'b']);
+    expect(overlapsIn(shared)).toEqual(['b mutations 745', 'b mutations 745']);
+    const inside = { a: { mutations: [[740, 749]] }, b: { mutations: [[742, 744]] } } as const;
+    expect(overlapsIn(inside)).toEqual(['b mutations 742', 'b mutations 744']);
+    const three = { ...shared, c: { mutations: [[745, 746]] } } as const;
+    expect(overlapsIn(three)).toContain('c mutations 745');
+    const reversed = { a: { mutations: [[749, 740]] } } as const;
+    expect(overlapsIn(reversed)).toEqual(['a mutations 749', 'a mutations 740']);
+    // Any resource: athletes shared across two lanes fail too.
+    const athletes = {
+      a: { mutations: [[1, 1]], athletes: [[1, 9]] },
+      b: { mutations: [[2, 2]], athletes: [[9, 9]] },
+    } as const;
+    expect(overlapsIn(athletes)).toEqual(['a athletes 9', 'b athletes 9', 'b athletes 9']);
   });
 
   it('controls: a stray, an unknown kind, a block edge and a bad item each fail; a good id passes', () => {

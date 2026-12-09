@@ -58,6 +58,7 @@ import { WEB_DIR } from '@/test/source-scan';
 
 import { type Case, exactlyOne, type Transport } from './case';
 import { CASES } from './cases';
+import { noHouseholdTick } from './cases/no-household-tick';
 import { PROGRAM, tickReadUntick } from './cases/tick-read-untick';
 import { WITHOUT_A_CASE } from './coverage';
 import { RG_ID } from './register';
@@ -85,9 +86,13 @@ const calls: { member: string; transactions: Observed['transactions'] }[] = [];
 function watched<A, R>(member: string, call: (input: A) => Promise<R>) {
   return async (input: A): Promise<R> => {
     gate.observe();
-    const answer = await call(input);
-    calls.push({ member, transactions: { ...gate.observed.transactions } });
-    return answer;
+    try {
+      return await call(input);
+    } finally {
+      // A call that throws was still made: a case that expects its action to refuse by throwing
+      // has called it.
+      calls.push({ member, transactions: { ...gate.observed.transactions } });
+    }
   };
 }
 
@@ -315,6 +320,15 @@ describe('a register case activates only when its steps call its action (P69 (3)
       steps: async () => {},
     };
     await expect(run(empty)).rejects.toThrow('RG02: its steps never called moveWorkout');
+    expect(await testDb.storedCounts(real)).toStrictEqual(before);
+  });
+
+  it('control: an RG case whose steps call another member, not its action, fails', async () => {
+    // The steps call `logRow` (refused: no household) and write nothing; the action is another.
+    const before = await testDb.storedCounts(real);
+    const other: Case = { ...noHouseholdTick, id: 'RG02', action: 'moveWorkout' };
+    await expect(run(other)).rejects.toThrow('RG02: its steps never called moveWorkout');
+    expect(calls.map((call) => call.member)).toContain('logRow');
     expect(await testDb.storedCounts(real)).toStrictEqual(before);
   });
 });

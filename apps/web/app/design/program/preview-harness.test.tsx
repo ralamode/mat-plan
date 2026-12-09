@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { newId, PROGRAM_REFUSAL, ROW_REFUSAL } from '@mat-plan/shared';
 import {
-  DAY_PLAN_FIXTURE_SOURCES,
   DAY_PLAN_FIXTURES,
   fixtureIds,
   PROGRAM_LIST_FIXTURES,
@@ -9,11 +8,6 @@ import {
   todayStretchingFirst,
   WORKOUT_DRAFT_FIXTURES,
 } from '@mat-plan/shared/program/fixtures';
-import {
-  PENDING_DAY_PLAN_FIXTURE_SOURCES,
-  PENDING_DAY_PLAN_FIXTURES,
-  PENDING_PROGRAM_VIEW_FIXTURES,
-} from '@mat-plan/shared/program/fixtures/pending';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -76,6 +70,9 @@ import {
   previewEntries,
   previewHref,
   previewLabel,
+  PREVIEW_DAY_PLANS as DAYS,
+  PREVIEW_DAY_SOURCES as DAY_SOURCES,
+  PREVIEW_PROGRAM_VIEWS as VIEWS,
   type PreviewSelection,
 } from './preview-registry';
 
@@ -98,9 +95,6 @@ function latest(of?: (typeof DAY_PARTS)[number]): Mounted & { actions: Record<st
 }
 
 /** Each screen's fixtures, main and pending, as the registry lists them (chunk 0 PR 10, P71). */
-const VIEWS = { ...PROGRAM_VIEW_FIXTURES, ...PENDING_PROGRAM_VIEW_FIXTURES };
-const DAYS = { ...DAY_PLAN_FIXTURES, ...PENDING_DAY_PLAN_FIXTURES };
-const DAY_SOURCES = { ...DAY_PLAN_FIXTURE_SOURCES, ...PENDING_DAY_PLAN_FIXTURE_SOURCES };
 
 /** The data props each screen must be handed for a fixture, read from the contract's own lists. */
 function expectedData({ screen: name, fixture }: PreviewSelection): Record<string, unknown> {
@@ -447,6 +441,16 @@ describe('the Programs list beside a program page on the preview (C36)', () => {
       ...seeded,
       { programPublicId: fresh.programPublicId, name: fresh.name, athletes: [] },
     ]);
+    // A pending page from a world with no list fixture: its program lists the page's athletes, so
+    // the 25-athlete page does not sit beside the seeded household's three (#952 round 1).
+    const worstCase = VIEWS['worst-case-program'];
+    const listed = previewHouseholdOf('worst-case-program', worstCase).find(
+      (p) => p.programPublicId === worstCase.programPublicId,
+    )!;
+    expect(listed.athletes).toEqual(worstCase.athletes.map((a) => a.name));
+    expect(listed.athletes.length).toBeGreaterThan(
+      seeded.find((p) => p.programPublicId === worstCase.programPublicId)!.athletes.length,
+    );
     // A copy of the list each time: a fake may change what it is handed.
     expect(previewHouseholdOf('family-program', PROGRAM_VIEW_FIXTURES['family-program'])).not.toBe(
       seeded,
