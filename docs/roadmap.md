@@ -78,7 +78,7 @@ This is the progress view only.
 | `PRIV-1` sign-off                                           | ✅ 2026-11-26, the maintainer (#827): a dated line in [notice.md](./privacy/notice.md) → "About this notice". Ahead of the run-through, by choice |
 | The scan of every ref, and the maintainer's three steps     | ☐ `OSS-1` follow-up                                                                                                                               |
 | `DX-5(a)` required checks                                   | ✅ 2026-12-01: `quality` + `gitleaks` required                                                                                                    |
-| `OPS-3`, one household restored from backup, rehearsed      | ☐ **planned** ([plan](./plans/ops-3-restore-drill.md), 2026-12-08): tool, then one drill, before the first outside invite                         |
+| `OPS-3`, one household restored from backup, rehearsed      | ◐ **building** ([plan](./plans/ops-3-restore-drill.md)): copy core (PR 3), ledger reader, runner, one drill; before the first invite              |
 | PRs beside it, all planned                                  | four `CAT-3` PRs · `PRIV-3` 2b, 3, 3b · the ref scan                                                                                              |
 
 ## Next per pillar

@@ -292,7 +292,7 @@ async function householdOf(tx: VerifyTx, blockId: number): Promise<number> {
  * A row of `scope`'s household in EVERY graph table, through the real writers where one exists, and
  * the ids planted, by table. The household row itself is the one table nothing inserts into.
  */
-async function populateEveryGraphTable(
+export async function populateEveryGraphTable(
   tx: VerifyTx,
   scope: HouseholdScope,
   label: string,

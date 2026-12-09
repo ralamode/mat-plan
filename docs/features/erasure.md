@@ -131,6 +131,10 @@ erasure graph".
 - `OPS-3` restores in reverse graph order into a database that already holds `REFERENCE_TABLES` and
   every global movement the household references, **with those movements' equipment and muscle
   rows** (`CAT-3` A1): no household's `householdRows` match them, so an extract never carries them.
+  The copy core is `packages/db/scripts/restore/` (`OPS-3` PR 3): it walks `HOUSEHOLD_GRAPH` through
+  `householdRows`, so a new graph table turns its `RESTORE_PLAN` proof red until it is classified,
+  and its round trip (`verify/restore.ts`) builds its fixture with this module's exported
+  `populateEveryGraphTable`.
 - A library movement's join rows are matched by no household (`CAT-3` A1's S2 proof in
   `verify/catalog.ts`, mutations `318` and `319`). P7 cannot see that case: none of its fixture rows is
   on a global movement.
