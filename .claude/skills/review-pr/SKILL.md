@@ -340,8 +340,10 @@ these hold:
 
 - every P0 and P1 is fixed (or explicitly declined with the reason), and the P2s are fixed or filed
 - each P0 and P1 fix was re-checked by a lens that didn't write it, reading only the fix (AGENTS.md → Review by risk, "One pass per finding set"); none is owed when the review found no P0 or P1
-- CI is green on the current head (CodeQL excepted: a red CodeQL check whose every alert is fixed,
-  rejected with a reason or filed, or a fork-refused `analyze`, does not block), and the PR is **MERGEABLE** and up to date with `main`, checked with
+- CI is green on the current head (CodeQL excepted: a red results check does not block once each
+  alert is graded by the CodeQL rule and resolved under the first bullet, P0 and P1 fixed or declined
+  and P2 fixed or filed; a red `analyze` other than an exempt fork refusal, or a red check with no
+  alerts, still blocks), and the PR is **MERGEABLE** and up to date with `main`, checked with
   git (`git fetch origin && git merge-base --is-ancestor origin/main origin/<branch>`): with branch
   protection off, GitHub shows a behind PR as `clean`. **Behind only by unrelated commits is
   allowed** _(maintainer, 2026-11-16)_; see "Merging a PR that is behind" below.

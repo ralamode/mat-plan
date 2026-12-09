@@ -21,8 +21,8 @@ are recorded in [tech-debt.md](../tech-debt.md) → the CodeQL note). Part (a) o
   - **Spoofing.** A PR can add a job named `CodeQL` that reports success. A required check must pin
     its source app in the ruleset, and an agent reading checks by name must check `app.slug`.
   - **Coverage.** The PR check reports only alerts on changed lines. Whether a loosened guard
-    upstream of an unchanged sink ever turns it red is unverified, and worth a probe before it
-    blocks a merge.
+    upstream of an unchanged sink ever turns it red is unverified; a probe of it is owed before the
+    check is made required.
   - **The Dependabot skip** below is job-level, which is fine for an advisory check; a required one
     needs it at step level (same plan).
 - **Gates nothing.** No lane waits on it.
@@ -239,4 +239,6 @@ because a workflow's triggers and the token in reach change. No external read (C
   exemption reads: fixed in `review-pr` (by source app and workflow path; no exemption for such a PR).
 - Rejected: ADR 0007's `codeql.yml:23-27` line reference is a dated record of the repo at the time,
   not a live pointer.
-- Re-check: each lens reads only the fix diff.
+- Re-check (each lens read only the fix diff 9edf6447..0ced8dab, effort medium): correctness and
+  security closed every round-1 finding; both raised one new P2, the shipit carve-out read alone
+  could pass a red `analyze` with no alerts or a filed P1 alert. Fixed (one bullet, author's check).
