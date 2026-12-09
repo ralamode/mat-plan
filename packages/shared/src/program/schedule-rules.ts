@@ -488,7 +488,7 @@ export function scheduleKeys(
   };
   // A moved occurrence is listed only when a request with its key names its row: a leftover row
   // of an ended assignment can share (workout, firstDueDay) with the new assignment's occurrence,
-  // and the wire key cannot tell the two apart (owed to PR 11's Delta).
+  // and the wire key cannot tell the two apart (a stated limit: spec § Delta 6, decision 11).
   const occurrences = movableOccurrences(facts, today).flatMap((o) => {
     if (o.fromDay === undefined) return [o];
     const named = occurrenceFor(facts, o.programPublicId, o.workoutPublicId, o.firstDueDay);

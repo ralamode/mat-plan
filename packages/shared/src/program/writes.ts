@@ -229,7 +229,7 @@ export type ChangeDays = z.infer<typeof changeDaysSchema>;
  * **All or nothing** (chunk 0 plan P24): when an added weekday would make a workout regularly due
  * on a day a move already lands it on, the whole change is refused `already_on_day`, and nothing is
  * written. What a replay answers once its rows have been soft-deleted or purged is a stated bound
- * in the spec, beside RG22 (chunk 0 plan § PR 11, item 4).
+ * in the spec, beside RG22 (spec § Delta 6, decision 7).
  */
 export const changeDaysResultSchema = z.discriminatedUnion('ok', [
   z
