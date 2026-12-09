@@ -9,14 +9,13 @@ The source rules are [docs/plans/README.md](../../../docs/plans/README.md), whic
 and the lens definitions, and [AGENTS.md](../../../AGENTS.md) → "UI PR rules" for the UX panel. When
 this skill and those files disagree, **the files win**; fix this skill in the same PR.
 
-## 0. Pick the mode and depth
+## 0. Pick the lenses
 
-| Change                                | Engineering panel                                                                                                   | UX panel                 | Log lives in       |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------------------ |
-| Migration / auth / CI / new subsystem | full: 4 standing lenses + DB-safety (migration) and/or security (auth, CI, unauthenticated surface), then re-review | if UI touched: full      | the plan           |
-| Non-trivial multi-file feature        | 4 standing lenses, single pass                                                                                      | if UI touched: full      | the plan           |
-| New screen or flow                    | as above                                                                                                            | **full, 3 lenses**       | the plan           |
-| Small visual change (plan-exempt)     | none                                                                                                                | **1 reviewer**, required | the PR description |
+[AGENTS.md → "Review by risk"](../../../AGENTS.md#review-by-risk) names the lenses for each kind of
+change (at most three), whether an external read is owed, and the plan threshold. Read the row (or
+rows) the change matches and write the lens list at the top of the plan's review-response log before
+spawning anything. A UI change below the plan threshold still gets its `ux-reviewer` pass before
+implementation; its log goes in the PR description.
 
 **Scale the depth of a panel, never whether it runs.**
 
@@ -53,21 +52,15 @@ draft from its answers, including its "claimed but not wired" section.
 ## 2. Run the panel: lenses in parallel, one named agent each
 
 The lenses are **named agents in [`.claude/agents/`](../../agents/)**, one lens each (each pins its own `model`/`effort` in frontmatter — DX-11; **pass `model: "fable"` when the plan is high-stakes** per [the table](../README.md#when-a-lens-runs-on-fable), otherwise leave the frontmatter's `opus`), so the
-≥3 independent reviewers AGENTS.md and `docs/plans/README.md` require stay independent. Each carries
+reviewers stay independent. Spawn exactly the agents the risk table names, no more. Each carries
 its own checklist and follows the shared
 [reporting contract](../review-pr/reporting-contract.md). Send them **in one message** so they run
 concurrently. The prompt only has to name the target: _"Review the plan at `docs/plans/<file>`
-(worktree `<path>`)."_
+(worktree `<path>`)."_ For a new screen or flow, `ux-reviewer` runs three times, one per sub-lens
+(`Lens: 1` interaction · `Lens: 2` a11y/360px · `Lens: 3` trust); for any other UI change, once with
+all three sub-lenses, spawned `effort: medium`.
 
-| Change                                                          | Agents (each is a separate, parallel invocation)                                                                   |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Any significant plan (the four standing lenses)                 | `correctness-reviewer` · `scope-reviewer` · `architecture-reviewer` · `reuse-reviewer`                             |
-| A migration, schema, seed or correction                         | + `db-safety-reviewer` (the dedicated DB-safety reviewer)                                                          |
-| Auth, secrets, CI/workflows, anything reachable unauthenticated | + `security-reviewer`                                                                                              |
-| New screen or flow                                              | + `ux-reviewer` **three times**, one per sub-lens (`Lens: 1` interaction · `Lens: 2` a11y/360px · `Lens: 3` trust) |
-| Small visual change (plan-exempt)                               | + `ux-reviewer` once, all three sub-lenses (**required**; spawn `effort: medium` — the sanctioned downscale)       |
-
-Add a one-off lens (perf/CWV for a heavy page) with an inline prompt when no agent fits.
+A one-off lens with an inline prompt (perf/CWV for a heavy page) counts toward the three and may replace only `architecture-` or `correctness-reviewer`; name the lens it replaces.
 
 **Claims about third-party behaviour cite the source at the pinned version**, not its README. On
 DX-1 that rule turned "read-only by default" into "writes the job token into `.git/config`".
@@ -108,8 +101,9 @@ authority check and leaves them unanswered has skipped a repo rule, not a nicety
 
 ## 4. Re-review and hand off
 
-- If any BLOCKING critique was accepted in a way that reshaped the plan, send the **revised** plan
-  back to the lens that raised it (one light pass, spawned with `effort: medium`). Iterate until no blocking concern survives.
+- Re-review only a fix to a BLOCKING or SHOULD critique: send the **revised** passages back to the lens that raised it
+  (one light pass, spawned with `effort: medium`). Iterate until no blocking concern survives. A NIT
+  fix is your own check.
 - Link the plan from its row in `docs/plan.md`.
 - **Stop and hand the plan to the user for human review.** Summarise what the panels changed, the
   pushbacks, and any open questions. No implementation code gets committed until they approve.
@@ -129,8 +123,8 @@ authority check and leaves them unanswered has skipped a repo rule, not a nicety
 
 ## Done when
 
-- [ ] The plan is at `docs/plans/<id>-<slug>.md`, linked from its `docs/plan.md` row, with its roadmap-alignment line.
-- [ ] Every required lens ran, in parallel, and every UI change got its UX panel before implementation.
+- [ ] When a plan is owed: it is at `docs/plans/<id>-<slug>.md`, linked from its `docs/plan.md` row, with its roadmap-alignment line.
+- [ ] Exactly the lenses the risk table names ran, in parallel, and every UI change got its UX panel before implementation.
 - [ ] Every material critique has a verdict in the review-response log, and the rejections stay.
 - [ ] Each fix the log claims is in the plan's text.
 - [ ] No implementation code was committed before the panel was reconciled.

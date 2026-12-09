@@ -1,6 +1,6 @@
 ---
 name: reuse-reviewer
-description: Adversarial code-reuse / DRY reviewer for a mat-plan plan or PR — a constant, enum, schema, type, helper, query or rule that already exists and should be imported, or is now written twice. One of the four standing panel lenses (docs/plans/README.md).
+description: Adversarial code-reuse / DRY reviewer for a mat-plan plan or PR — a constant, enum, schema, type, helper, query or rule that already exists and should be imported, or is now written twice. Not a standing lens: runs when AGENTS.md → Review by risk or the maintainer asks for it.
 tools: Read, Grep, Glob, Bash
 model: opus
 effort: high
