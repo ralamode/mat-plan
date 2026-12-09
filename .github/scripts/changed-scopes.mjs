@@ -303,9 +303,16 @@ function main() {
 }
 
 // Run when executed, not when imported: compared by real path, because the copy CI runs sits in
-// $RUNNER_TEMP and a symlinked temp dir would otherwise never match.
-if (
-  process.argv[1] &&
-  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
-)
-  main();
+// $RUNNER_TEMP and a symlinked temp dir would otherwise never match. An argv[1] that no longer
+// exists means "imported" (an importer, such as code-health.mjs, run from a deleted path).
+const runAsScript = () => {
+  try {
+    return (
+      !!process.argv[1] &&
+      realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+    );
+  } catch {
+    return false;
+  }
+};
+if (runAsScript()) main();

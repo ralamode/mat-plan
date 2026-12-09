@@ -36,7 +36,10 @@ export const THRESHOLDS = Object.freeze({
 
 const EXTENSION = /\.(ts|tsx|mjs)$/;
 
-/** Generated, forward-only, or config: never measured. Anything else unclassified fails the run. */
+/**
+ * Generated, forward-only, or config: never measured. A file is also out of scope when its first five
+ * lines carry GENERATED_MARK. Any other tracked source file in no category fails the run.
+ */
 export const OUT_OF_SCOPE = [
   /^packages\/db\/migrations\//,
   /^apps\/web\/(eslint|postcss)\.config\.mjs$/,
@@ -45,7 +48,9 @@ export const OUT_OF_SCOPE = [
   /^commitlint\.config\.mjs$/,
   /^packages\/db\/drizzle\.config\.ts$/,
 ];
-const GENERATED_MARK = 'GENERATED — DO NOT EDIT';
+export const GENERATED_MARK = 'GENERATED — DO NOT EDIT';
+export const isGenerated = (source) =>
+  source.split('\n', 5).some((l) => l.includes(GENERATED_MARK));
 
 /** Checked in order, so a test under a product folder is a test. */
 const CATEGORIES = [
@@ -105,7 +110,13 @@ function historyMarkers(text) {
 // Tests that read source as text: the scanner pattern test-changed.mjs defines, or a named helper.
 const SCANNER = new RegExp(`\\b(${SCANNER_PATTERN})\\b`);
 const SOURCE_PATH_LITERAL = /(['"`])[^'"`\n]*\.(tsx?|mjs)\1/;
-const IMPORT_OR_REEXPORT = /^(import\s|export\s.*\sfrom\s)/;
+// An import specifier is never a path being read: a static import or re-export (its last line too),
+// and the argument of import(), require() or vi.mock().
+const IMPORT_LINE = /^(import\s|export\s.*\sfrom\s|\}\s*from\s)/;
+const SPECIFIER_CALL = /\b(import|require|vi\.mock|vi\.doMock)\(\s*(['"`])[^'"`\n]*\2/g;
+const STRING_LITERAL = /(['"`])(?:\\.|(?!\1)[^\\\n])*\1/g;
+/** A code line with its strings emptied and any trailing comment dropped: what it calls. */
+const callsOn = (line) => line.replace(STRING_LITERAL, "''").replace(/\/\/.*$/, '');
 const SOURCE_READING_HELPERS =
   /(from\s+|require\(\s*|import\(\s*)['"][^'"]*\b(source-scan|import-graph)(\.ts)?['"]/;
 
@@ -121,7 +132,7 @@ function classifyLine(line, state) {
     const end = from.indexOf('*/');
     if (end < 0) return null;
     text += from.slice(0, end) + ' ';
-    let after = from.slice(end + 2);
+    let after = from.slice(end + 2).trimStart();
     if (state.jsx && after.startsWith('}')) after = after.slice(1);
     state.inBlock = false;
     return after.trim();
@@ -167,18 +178,24 @@ export function measureFile(path, source) {
   const result = {
     category,
     lines,
-    commentShare: lines ? Math.round((commentLines / lines) * 1000) / 1000 : 0,
+    // Unrounded here, so a threshold compares the real share; rounded only when printed.
+    commentShare: lines ? commentLines / lines : 0,
     historyMarkers: markers,
   };
   if (category === 'test') {
     const codeText = code.map((c) => c.text);
-    result.mocks = codeText.reduce((n, l) => n + (l.match(/\bvi\.mock\(/g) ?? []).length, 0);
+    result.mocks = codeText.reduce(
+      (n, l) => n + (callsOn(l).match(/\bvi\.mock\(/g) ?? []).length,
+      0,
+    );
     // File-level: the scanner call and the source path need not share a line (a list of names
     // read in a loop counts), but an import specifier is never a path being read.
     const helper = codeText.some((l) => SOURCE_READING_HELPERS.test(l));
     const scans =
       codeText.some((l) => SCANNER.test(l)) &&
-      codeText.some((l) => !IMPORT_OR_REEXPORT.test(l) && SOURCE_PATH_LITERAL.test(l));
+      codeText.some(
+        (l) => !IMPORT_LINE.test(l) && SOURCE_PATH_LITERAL.test(l.replace(SPECIFIER_CALL, '')),
+      );
     result.readsSourceAsText = helper || scans ? 1 : 0;
   }
   return { result, code: code.filter((c) => !/^import\s/.test(c.text)) };
@@ -221,33 +238,40 @@ export function duplication(codeByPath) {
 
 class Refusal extends Error {}
 
-function listFiles(root) {
-  let listed;
+const git = (args, what) => {
   try {
-    listed = execFileSync('git', ['-C', root, 'ls-files', '-z'], { encoding: 'utf8' });
+    return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (e) {
-    throw new Refusal(`git ls-files failed in ${root}: ${e.message}`);
+    throw new Refusal(`${what}: ${String(e.stderr || e.message).trim()}`);
   }
-  const unclassified = [];
-  const files = [];
-  for (const path of listed.split('\0')) {
-    if (!EXTENSION.test(path) || OUT_OF_SCOPE.some((re) => re.test(path))) continue;
-    if (categoryOf(path)) files.push(path);
-    else unclassified.push(path);
-  }
-  if (unclassified.length)
-    throw new Refusal(
-      `tracked files in no category (add them to a category or OUT_OF_SCOPE in code-health.mjs):\n  ${unclassified.join('\n  ')}`,
-    );
-  return files.sort();
+};
+
+/**
+ * The work tree's top folder. `git ls-files` lists paths relative to the folder it runs in, so a
+ * subfolder would list paths no category matches: refuse it rather than report on them.
+ */
+export function resolveRoot(given) {
+  const top = git(
+    ['-C', given ?? '.', 'rev-parse', '--show-toplevel'],
+    `${given ?? 'this folder'} is not in a git work tree`,
+  ).trim();
+  if (given && realpathSync(given) !== realpathSync(top))
+    throw new Refusal(`--root ${given} is not the top of its work tree; use --root ${top}`);
+  return top;
 }
 
 /** Every measured file, sorted by path, with duplication filled in. */
 export function measureRepo(root) {
+  const listed = git(['-C', root, 'ls-files', '-z'], `git ls-files failed in ${root}`);
   const unreadable = [];
+  const unclassified = [];
   const measured = new Map();
   const codeByPath = new Map();
-  for (const path of listFiles(root)) {
+  const paths = listed
+    .split('\0')
+    .filter((path) => EXTENSION.test(path) && !OUT_OF_SCOPE.some((re) => re.test(path)))
+    .sort();
+  for (const path of paths) {
     let source;
     try {
       source = readFileSync(join(root, path), 'utf8');
@@ -255,7 +279,12 @@ export function measureRepo(root) {
       unreadable.push(path);
       continue;
     }
-    if (source.split('\n', 5).some((l) => l.includes(GENERATED_MARK))) continue;
+    // The header is read before the category, so a generated file anywhere is out of scope.
+    if (isGenerated(source)) continue;
+    if (!categoryOf(path)) {
+      unclassified.push(path);
+      continue;
+    }
     const { result, code } = measureFile(path, source);
     measured.set(path, result);
     codeByPath.set(path, code);
@@ -263,6 +292,10 @@ export function measureRepo(root) {
   if (unreadable.length)
     throw new Refusal(
       `tracked files that cannot be read (commit or restore them):\n  ${unreadable.join('\n  ')}`,
+    );
+  if (unclassified.length)
+    throw new Refusal(
+      `tracked files in no category (add them to a category or OUT_OF_SCOPE in code-health.mjs):\n  ${unclassified.join('\n  ')}`,
     );
   const empty = CATEGORY_NAMES.filter(
     (name) => ![...measured.values()].some((r) => r.category === name),
@@ -304,7 +337,16 @@ function sortKeys(value) {
 export function toJson(measured) {
   return (
     JSON.stringify(
-      sortKeys({ version: 1, thresholds: THRESHOLDS, files: Object.fromEntries(measured) }),
+      sortKeys({
+        version: 1,
+        thresholds: THRESHOLDS,
+        files: Object.fromEntries(
+          [...measured].map(([path, r]) => [
+            path,
+            { ...r, commentShare: Math.round(r.commentShare * 1000) / 1000 },
+          ]),
+        ),
+      }),
       null,
       2,
     ) + '\n'
@@ -368,10 +410,7 @@ function parseArgs(argv) {
 function main() {
   try {
     const opts = parseArgs(process.argv.slice(2));
-    const root =
-      opts.root ??
-      execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
-    const measured = measureRepo(root);
+    const measured = measureRepo(resolveRoot(opts.root));
     process.stdout.write(opts.json ? toJson(measured) : toMarkdown(measured, opts.top));
     return 0;
   } catch (e) {
@@ -381,9 +420,16 @@ function main() {
   }
 }
 
-// Run when executed, not when imported: compared by real path, as changed-scopes.mjs does.
-if (
-  process.argv[1] &&
-  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
-)
-  process.exitCode = main();
+// Run when executed, not when imported: compared by real path, as changed-scopes.mjs does. An
+// argv[1] that no longer exists (an importer run from a deleted path) means "imported".
+const runAsScript = () => {
+  try {
+    return (
+      !!process.argv[1] &&
+      realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+    );
+  } catch {
+    return false;
+  }
+};
+if (runAsScript()) process.exitCode = main();
