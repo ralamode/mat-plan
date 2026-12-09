@@ -4552,19 +4552,22 @@ async function verifyRemoveProgramsEntry({ A_SCOPE, B_SCOPE }: VerifyContext): P
     const values = restated(await run({}, false));
     const L = ERASURE_TARGET_ENV.programs;
     // Round 1 (db-safety P2-2): a list changed since the dry run, typed back with its own total and
-    // the old digest. Only the digest's program half can refuse it.
-    const single = restated(await run({ [L]: list[0] }, false));
+    // the old digest. The added program has no workout, so the kept copies are the same and only the
+    // digest's program half can refuse it.
+    const extra = await f.publicIdOf(await mkTemplateBlock(f.exec, A_SCOPE, 'priv-3-3b-ii-extra'));
+    const longer = `${list.join(' ')} ${extra}`;
+    const own = restated(await run({ [L]: longer }, false));
     await refuses(
       run(
         {
-          [L]: list[0],
-          [EXPECT_ERASED_ROWS]: single[EXPECT_ERASED_ROWS],
+          [L]: longer,
+          [EXPECT_ERASED_ROWS]: own[EXPECT_ERASED_ROWS],
           [EXPECT_REMOVE_PROGRAMS]: values[EXPECT_REMOVE_PROGRAMS],
         },
         true,
       ),
       /^EXPECT_REMOVE_PROGRAMS does not match these programs/,
-      "remove-programs --apply refuses the two-program digest on a one-program list, with that list's own total (mutation 868)",
+      "remove-programs --apply refuses the dry run's digest on a list with a program added since, with that list's own total and the same kept copies (mutation 868)",
     );
     // Round 1 (Codex P2): the right digest with a stale total.
     await refuses(
@@ -4625,6 +4628,12 @@ async function verifyRemoveProgramsEntry({ A_SCOPE, B_SCOPE }: VerifyContext): P
       assert.ok(
         !UUID.test(line) && !/user_/.test(line),
         `PRIV-3 3b-ii: no public_id or account id outside the id block (${what}: ${line.slice(0, 40)})`,
+      );
+      // Round 1 (privacy P2-5): no planted name either; `copied_from_program_name` ('Only P') is the
+      // column that can read as a child's name.
+      assert.ok(
+        !['Only P', 'Removal probe', 'Removal sibling', 'priv-3-3b-'].some((n) => line.includes(n)),
+        `PRIV-3 3b-ii: no program, workout or athlete name in the output (${what}: ${line.slice(0, 40)})`,
       );
     }
   }

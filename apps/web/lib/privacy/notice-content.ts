@@ -2558,7 +2558,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " A\nprogram you ask to have removed when an athlete is erased is removed right after the erasure, in\nthe same sitting. If, in between, another athlete starts on it or logs against it, it is not removed\nand we ask you again; with no reply within 30 days, it is kept."
+              "text": " A\nprogram you ask to have removed when an athlete is erased is removed right after the erasure, or,\nwhen an adult asked for their own erasure, once you have answered. If, in between, another athlete starts on it or logs against it, it is not removed\nand we ask you again; with no reply within 30 days, it is kept."
             }
           ]
         }
@@ -2578,7 +2578,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " with the internal identifiers of your\nhousehold, the programs removed and any copied workout we kept with your answer. No names. It is\nkept until the restore window after the erasure has passed."
+              "text": " with the internal identifiers of your\nhousehold, the programs removed and any copied workout we kept with your answer. No names. It is\nkept until the restore window covering the removal has passed."
             }
           ]
         }

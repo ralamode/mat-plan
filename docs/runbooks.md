@@ -2689,7 +2689,9 @@ ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" ERASE_ATHLETE_PUBLIC_ID="
   **Before telling the household anything about a `no`, run the hand program case's STOP 1 for it**
   (["Remove one program"](#remove-one-program-workout-or-typed-item-on-request) → "A program"): a
   row there is another household's, goes to the maintainer only, and is never told to the requester
-  or written to the ledger. Otherwise tell the household only that it cannot be removed with the
+  or written to the ledger. The household is told nothing for that program; if they answered
+  "remove", it leaves step 5a's list, its removal entry is `held: maintainer`, and step 5a runs for it
+  once the maintainer's correction has cleared that row. Otherwise tell the household only that it cannot be removed with the
   athlete, and offer to keep it, or the hand program case (told who, accepted). Which check made it
   `no` is read after step 4, in step 5a's dry run for that one program, by the operator only. The
   marks are never the removal's list, and are not recorded: the household's "remove" answers are
@@ -2909,10 +2911,13 @@ answers`, each id must be one the ledger records as "remove", and every "remove"
 - `NOT FOUND: N of M program(s) are not this household's (position(s) …)`: an id already removed,
   mistyped, or not this household's. Stop and check those positions against the ledger.
 - **A `pre-flight (…)` line**: someone's data refers to a listed program (`assignments`, `targets`,
-  `sessions`, `entries`), or another household holds a copy of its workout (`copies`). Run the hand
-  program case's STOP 1 for it first, as step 3 says for a `no`: another household's row goes to the
-  maintainer only. Otherwise the program goes back to the owner: keep it, or the hand program case.
-  Record `refused: asked again`, and take it out of the list.
+  `sessions`, `entries`), or another household holds a copy of its workout (`copies`). Take the
+  program out of the list, and run the hand program case's STOP 1 for it, as step 3 says for a `no`:
+  - **STOP 1 is not 0:** another household's row. It goes to the maintainer only. Tell the household
+    nothing, start no clock, and record `held: maintainer`; step 5a runs for the program once the
+    maintainer's correction has cleared that row.
+  - **STOP 1 is 0:** the program goes back to the owner: keep it, or the hand program case (told
+    who, accepted). Record `refused: asked again`.
 - Keep the `total` and the `removal digest:` for the apply.
 
 ```sh
@@ -3169,8 +3174,9 @@ its prescriptions, run the script, not the transaction below.** (Check the last 
 Nothing then refers to the program but its own rows and copies of its workouts, which is exactly what
 `remove-programs` removes, with its checks, its locks and its digest. Run ["Erase one
 athlete"](#erase-one-athlete-fam-1-step-5) → step 5a in a sitting of its own: step 2's sitting rules
-(one shell, each value by hidden prompt, merges to `main` frozen) with only the household id, the
-list and the direct string, and this section's restore branch (held 3 days) cut first. Report (3)'s
+(one shell, each value by hidden prompt, merges to `main` frozen) with only the household id (taken
+as "Erase one athlete" step 0 takes it, from the requester's own sign-in, never from the program row
+or a link in the request), the list and the direct string, and this section's restore branch (held 3 days) cut first. Report (3)'s
 copies are the ones its dry run lists. A program someone is or was on, has a target on, or has logged
 against, is refused by the script (a `pre-flight (…)` line): that one is this section's hand
 transaction, told who and accepted.
@@ -3411,17 +3417,21 @@ program, workout or item (`OPS-3`'s replay re-applies the removal after a restor
 channel, the household's keep-or-remove answer to report lines (3) and (4) **by the copy's or the
 item's `public_id`**, `alternative offered: yes/no`, `accepted: yes/no`, `adult athletes told: a count and the date`, `copy sent` and `copy confirmed` dates (or "not
 confirmed, 3 days"), and for a Q12 rename `name replaced: yes`, the new name and a count, the apply date and the restore-branch-deleted date. **A removal run by `remove-programs`**
-("Erase one athlete" → step 5a) records instead the household's `public_id`, the programs'
-`public_id`s, each kept copy's `public_id` with its answer (keep, clear the name, or remove), the
-outcome (`committed`; `unknown`, then step 5a's read-back; `refused: asked again`, an app write since
-the dry run or a `pre-flight` line; or `withdrawn`), the target host, and the dates. Never the
+("Erase one athlete" → step 5a) is **one entry per program removed** (`OPS-3`'s restore reader takes
+one target per entry), and each records instead the household's `public_id`, the program's
+`public_id`, the run's kept copies' `public_id`s with their answers (keep, clear the name, or
+remove), the outcome (`committed`; `unknown`, then step 5a's read-back; `refused: asked again`, an
+app write since the dry run or a `pre-flight` line with STOP 1 at 0; `held: maintainer`, STOP 1 not
+0; or `withdrawn`), the target host, and the dates. Never the
 `removable` marks, and never which check refused or whose row it was. **Kept:** after an athlete
 erasure, until that erasure's restore window has passed (7 days; no second branch is cut, and
 `OPS-3`'s replay re-applies it from this entry; the restore guard's target lines for it are `OPS-3`
 PR 2's to define, as for every entry), or, when it ran more than 4 days
-after that erasure, until 3 days after the removal, with its own branch; a `refused: asked again`
-entry until the household answers (asked once more; with no answer after 30 days it counts as keep,
-and the entry is deleted), then as this section's program case; a `withdrawn` one is deleted then.
+after that erasure, until 3 days after the removal, with its own branch; on an ordinary request (no
+erasure before it), until 3 days after the removal, with its own branch; a `refused: asked again`
+entry until the household answers (asked once more; with no answer 30 days after that question it
+counts as keep, and the entry is deleted), then as this section's program case; a `held: maintainer`
+one until step 5a has run for it, then as `committed`; a `withdrawn` one is deleted then.
 An entry an athlete erasure's step 1 opened is marked `follows an athlete erasure` with that request's date, and holds nothing of the athlete's (never the profile's `public_id`). **Never who was on the program
 or trained on it** (reports (1) and (2) are told, not answered): that is the record the removal deletes.
 No names, no `profile_id`, no Clerk ids.

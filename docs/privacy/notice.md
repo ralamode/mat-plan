@@ -397,12 +397,12 @@ Because this cannot be undone, both of the steps below stay in place:
 ## What changed on 9 December 2026
 
 - **Removing a program alongside an athlete is built, so nothing holds up an athlete's erasure.** A
-  program you ask to have removed when an athlete is erased is removed right after the erasure, in
-  the same sitting. If, in between, another athlete starts on it or logs against it, it is not removed
+  program you ask to have removed when an athlete is erased is removed right after the erasure, or,
+  when an adult asked for their own erasure, once you have answered. If, in between, another athlete starts on it or logs against it, it is not removed
   and we ask you again; with no reply within 30 days, it is kept.
 - **Removing a program keeps a short record of its own,** with the internal identifiers of your
   household, the programs removed and any copied workout we kept with your answer. No names. It is
-  kept until the restore window after the erasure has passed.
+  kept until the restore window covering the removal has passed.
 
 ## What changed on 7 December 2026
 

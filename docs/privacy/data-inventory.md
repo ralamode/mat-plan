@@ -1281,16 +1281,19 @@ program's on an adult's own request) is opened when the household gives that ans
 an athlete erasure` with that request's date, holds nothing of the athlete's (never the profile's
 `public_id`), and is held until the erasure has run; if the erasure is withdrawn, it is deleted then
 unless the household says that removal still stands. **A program removal run by `remove-programs`**
-("Erase one athlete" step 5a, or a program nothing refers to, `PRIV-3` 3b-ii) holds the household's
-`public_id`, the removed programs' `public_id`s, each kept copy's `public_id` with the household's
-answer (keep, clear the name, or remove), the outcome (`committed`; `unknown` and its read-back;
-`refused: asked again`; `withdrawn`), the target host and the dates; never which check refused or
+("Erase one athlete" step 5a, or a program nothing refers to, `PRIV-3` 3b-ii) is one entry per
+program removed, each holding the household's `public_id`, the program's `public_id`, the run's kept
+copies' `public_id`s with the household's answer (keep, clear the name, or remove), the outcome
+(`committed`; `unknown` and its read-back; `refused: asked again`; `held: maintainer`, when another
+household's row blocks it, told to no one; `withdrawn`), the target host and the dates; never which check refused or
 whose row it was. After an athlete erasure it is kept until that erasure's restore window has passed
 (7 days), since no second branch is cut and a replay after a restore re-applies the removal from it; when it ran
 more than 4 days after the erasure, until 3 days after the removal, with its own branch; on an
 ordinary request, as an item entry (3 days). `refused: asked again` is kept until the household
-answers: asked once more, with no answer after 30 days it counts as keep and the entry is deleted
-_(maintainer, 2026-12-08, erasure-19)_; `withdrawn` is deleted then. It exists only because `OPS-3` cannot
+answers: asked once more, with no answer 30 days after that question it counts as keep and the
+entry is deleted _(maintainer, 2026-12-08, erasure-19)_; `held: maintainer` until the removal runs,
+then as `committed`; `withdrawn` is deleted then. A `waiting` athlete entry left from before 3b-ii is
+kept as it was until step 5a runs for its programs, then as an athlete entry. It exists only because `OPS-3` cannot
 make a deletion survive a database restore without it, it lives **outside git and outside the restorable database**,
 and it is deleted once the restore windows have passed.
 
