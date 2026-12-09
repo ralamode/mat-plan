@@ -12,6 +12,7 @@ import {
   MUSCLES,
   newId,
   PROFILE_KIND,
+  PROGRAM_BLOCK_KIND,
   QUANTITY_SLOT,
   SEED_HOUSEHOLD_PUBLIC_ID,
   SEED_PROFILE_2_PUBLIC_ID,
@@ -69,7 +70,9 @@ import { lineText } from '../corrections/summary';
 import {
   ErasureAthleteNotInHousehold,
   ErasureCountMismatch,
+  ErasureForeignRow,
   ErasurePreflightRefused,
+  ErasureProgramNotInHousehold,
   ErasureTargetNotFound,
   eraseHousehold,
   ATHLETE_LOCK_ORDER,
@@ -98,6 +101,7 @@ import {
   PREFLIGHT_CHECKS,
   type PreflightCheck,
   PROGRAM_PREFLIGHT_CHECKS,
+  type ProgramPreflightCheck,
   programRefsRows,
 } from '../../src/erasure/preflight';
 import { type HouseholdScope } from '../../src/scope';
@@ -158,6 +162,7 @@ export async function verifyErasure(ctx: VerifyContext): Promise<void> {
   await verifyDeleteCountChecked();
   await verifyPreflightsRefuse();
   await verifyAthleteErasure(ctx);
+  await verifyProgramRemoval(ctx);
   await verifyHiddenHouseholdErased();
   await verifyTimeoutsHold();
   await verifyOneShotErasure();
@@ -1906,6 +1911,484 @@ async function verifyAthleteErasure({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
   });
   console.log(
     `✓ PRIV-3 3-i: P6 erasing one athlete through the core removes exactly their rows in all ${ATHLETE_GRAPH_TABLES.length} athlete-grain tables (a hidden athlete too), leaves a sibling, household A's other rows and household B as they were, refuses an athlete outside the household in both modes, refuses each of (a), (b), (c) and (h) planted alone, and lists only this household's program only they were on`,
+  );
+}
+
+// ── P6b: the program grain (PRIV-3 PR 3b, the plan's R3b-7) ─────────────────────────────────────
+
+/** Every graph row of a household as `id:md5(row)`, by table, so a nulled pointer shows, not only a gone row. */
+async function graphRowTexts(
+  tx: VerifyTx,
+  scope: HouseholdScope,
+): Promise<Record<string, string[]>> {
+  const out: Record<string, string[]> = {};
+  for (const g of HOUSEHOLD_GRAPH) {
+    out[graphTableName(g.table)] = rowsOf<{ r: string }>(
+      await tx.execute(
+        sql`SELECT x.id::text || ':' || md5(x::text) AS r FROM ${g.table} x WHERE x.id IN (SELECT ${g.table.id} FROM ${g.table} WHERE ${g.householdRows(scope)}) ORDER BY x.id`,
+      ),
+    ).map((row) => row.r);
+  }
+  return out;
+}
+
+/** `texts` without the rows whose id is in `drop`, by table. */
+function withoutRows(
+  texts: Record<string, string[]>,
+  drop: ReadonlyMap<string, readonly number[]>,
+): Record<string, string[]> {
+  return Object.fromEntries(
+    Object.entries(texts).map(([t, rows]) => [
+      t,
+      rows.filter((r) => !(drop.get(t) ?? []).includes(Number(r.split(':')[0]))),
+    ]),
+  );
+}
+
+/**
+ * P6b's world. Household A: athlete P alone on `onlyP` and `onlyP2`, each with a workout, its day
+ * slot, a prescription and its quantity; a copy of `onlyP`'s workout inside `onlyP` and one in
+ * `onlyP2` (both removed with the list); a copy of it in A's `sharedBlock` (kept); P's own session,
+ * entry and target on `onlyP`; sibling S on `sharedBlock`, which holds a prescription quantity of
+ * its own. Household B: a program of its own, an athlete on it and a session of it. `removed` holds
+ * the ids the removal of `[onlyP, onlyP2]` must delete, by table, written as they are planted so no
+ * count checks itself.
+ */
+async function programFamily(tx: VerifyTx, A_SCOPE: HouseholdScope, B_SCOPE: HouseholdScope) {
+  const f = await athleteFamily(tx, A_SCOPE);
+  const onlyP2 = await mkTemplateBlock(f.exec, A_SCOPE, 'priv-3-3b-only-p2');
+  const P = await f.athlete('Removal probe', [f.sharedBlock, f.onlyP, onlyP2]);
+  const S = await f.athlete('Removal sibling', [f.sharedBlock]);
+  const movementId = f.entryBase.movementId!;
+  const removed = new Map<string, number[]>();
+  const track = (t: string, id: number, listed: boolean) => {
+    if (listed) removed.set(t, [...(removed.get(t) ?? []), Number(id)]);
+  };
+
+  /** A workout in `blockId` (a copy of `from`, if given), through the real writer. */
+  const workout = async (
+    scope: HouseholdScope,
+    blockId: number,
+    name: string,
+    listed: boolean,
+    from?: number,
+  ) => {
+    const w = (await insertWorkoutOwnedBy(asTx(tx), scope, {
+      blockId,
+      clientId: newId(),
+      name,
+      description: null,
+      ...(from === undefined ? {} : { copiedFrom: { workoutId: from, programName: 'Only P' } }),
+    }))!;
+    track('workouts', w.id, listed);
+    return w;
+  };
+  /** A program's day: a workout, its slot, a prescription and its quantity. */
+  const programDay = async (
+    scope: HouseholdScope,
+    blockId: number,
+    label: string,
+    listed: boolean,
+  ) => {
+    const w = await workout(scope, blockId, `${label} day`, listed);
+    const [slot] = await tx
+      .insert(schema.blockDayWorkouts)
+      .values({ blockId, weekday: 1, idx: 0, workoutId: w.id })
+      .returning({ id: schema.blockDayWorkouts.id });
+    track('block_day_workouts', slot.id, listed);
+    const [x] = await tx
+      .insert(schema.prescriptions)
+      .values({
+        publicId: newId(),
+        blockId,
+        workoutId: w.id,
+        clientId: newId(),
+        movementId,
+        idx: 0,
+      })
+      .returning({ id: schema.prescriptions.id });
+    track('prescriptions', x.id, listed);
+    const [q] = await tx
+      .insert(schema.prescriptionQuantities)
+      .values({
+        prescriptionId: x.id,
+        slot: QUANTITY_SLOT.primary,
+        dimension: UNIT_DIMENSION.mass,
+        unit: 'lb',
+        valueMin: '45',
+      })
+      .returning({ id: schema.prescriptionQuantities.id });
+    track('prescription_quantities', q.id, listed);
+    return { workoutId: w.id, workoutPublicId: w.publicId, prescriptionId: x.id };
+  };
+  /** A session of `workoutId` for a profile (hidden, if asked). */
+  const sessionOn = async (profileId: number, workoutId: number | null, hidden = false) =>
+    (
+      await tx
+        .insert(schema.sessions)
+        .values({
+          publicId: newId(),
+          clientId: newId(),
+          profileId,
+          activityDate: '2026-11-12',
+          sessionType: workoutId === null ? SESSION_TYPES[0] : SESSION_TYPE.workout,
+          workoutId,
+          workoutName: workoutId === null ? null : 'Only P day',
+          deletedAt: hidden ? new Date() : null,
+        })
+        .returning({ id: schema.sessions.id })
+    )[0].id;
+  /** An entry on `prescriptionId` in `sessionId` (hidden, if asked). */
+  const entryOn = async (
+    profileId: number,
+    sessionId: number,
+    prescriptionId: number,
+    hidden = false,
+  ) =>
+    (
+      await tx
+        .insert(schema.entries)
+        .values({
+          ...f.entryBase,
+          publicId: newId(),
+          clientId: newId(),
+          profileId,
+          sessionId,
+          supersetId: null,
+          supersetOrder: null,
+          prescriptionId,
+          prescriptionSet: 1,
+          deletedAt: hidden ? new Date() : null,
+        })
+        .returning({ id: schema.entries.id })
+    )[0].id;
+
+  track('program_blocks', f.onlyP, true);
+  track('program_blocks', onlyP2, true);
+  const day = await programDay(A_SCOPE, f.onlyP, 'Only P', true);
+  await programDay(A_SCOPE, onlyP2, 'Only P2', true);
+  await workout(A_SCOPE, f.onlyP, 'Only P copy inside', true, day.workoutId);
+  await workout(A_SCOPE, onlyP2, 'Only P copy into P2', true, day.workoutId);
+  const kept = await workout(A_SCOPE, f.sharedBlock, 'Only P copy kept', false, day.workoutId);
+  await programDay(A_SCOPE, f.sharedBlock, 'Shared', false);
+  // P's own rows on `onlyP`: the athlete erasure deletes them, and `removable` does not count them.
+  const pSession = await sessionOn(P.id, day.workoutId);
+  await entryOn(P.id, pSession, day.prescriptionId);
+  await tx
+    .insert(schema.prescriptionTargets)
+    .values({ publicId: newId(), prescriptionId: day.prescriptionId, profileId: P.id, load: '50' });
+
+  const bBlock = await mkTemplateBlock(asTx(tx), B_SCOPE, 'priv-3-3b-b-program');
+  const bDay = await programDay(B_SCOPE, bBlock, 'B', false);
+  const bKid = await mkKid(tx, await householdOf(tx, bBlock), 'Removal probe B');
+  await mkAssignment(tx, { blockId: bBlock, profileId: bKid, idx: 0 }, WEEKDAYS);
+  const bSession = await sessionOn(bKid, bDay.workoutId);
+
+  const publicIdOf = f.publicIdOf;
+  return {
+    ...f,
+    onlyP2,
+    P,
+    S,
+    day,
+    kept,
+    bBlock,
+    bKid,
+    bSession,
+    removed,
+    sessionOn,
+    entryOn,
+    workout,
+    list: async () => [await publicIdOf(f.onlyP), await publicIdOf(onlyP2)],
+  };
+}
+
+const programs = (blockPublicIds: readonly string[]) =>
+  ({ kind: 'programs', blockPublicIds }) as const;
+
+async function verifyProgramRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
+  const h = asOwner(A_SCOPE, 'PRIV-3 3b: P6b household A');
+
+  // ── 1 · Before the erasure: the athlete report's `removable` (R3b-2, mutation 846) ──────────────
+  await rolledBack(async (tx) => {
+    const f = await programFamily(tx, A_SCOPE, B_SCOPE);
+    const grain = await grainOf(tx, f.P.id);
+    const list = await f.list();
+    const before = await eraseHousehold(asTx(tx), h, { apply: false, grain });
+    assert.deepEqual(
+      before.removable,
+      [...list].sort(),
+      "PRIV-3 3b: P6b before the erasure the athlete report's removable holds both programs only P was on (P's own session, entry and target do not count)",
+    );
+    await f.sessionOn(f.S.id, f.day.workoutId);
+    assert.deepEqual(
+      (await eraseHousehold(asTx(tx), h, { apply: false, grain })).removable,
+      [list[1]],
+      "PRIV-3 3b: P6b a sibling's session on a workout of a program only P was on drops it from removable",
+    );
+  });
+
+  // ── 2 · The resolve: all or nothing, by position, in both modes (first: 835, 836, 841, 842) ──────
+  await rolledBack(async (tx) => {
+    const f = await programFamily(tx, A_SCOPE, B_SCOPE);
+    const [legacy] = await tx
+      .insert(schema.programBlocks)
+      .values({
+        publicId: newId(),
+        householdId: f.householdId,
+        kind: PROGRAM_BLOCK_KIND.legacy,
+        slug: 'priv-3-3b-bare-legacy',
+        name: 'Bare legacy',
+      })
+      .returning({ publicId: schema.programBlocks.publicId });
+    const onlyP = await f.publicIdOf(f.onlyP);
+    const cases: [string, readonly string[], (e: ErasureProgramNotInHousehold) => boolean][] = [
+      [
+        'a list with one id that does not resolve',
+        [onlyP, newId()],
+        (e) => e.listed === 2 && e.unresolved.join() === '2',
+      ],
+      ['a bare legacy block', [legacy.publicId], (e) => e.unresolved.join() === '1'],
+      ["household B's program", [await f.publicIdOf(f.bBlock)], (e) => e.unresolved.join() === '1'],
+      ['an empty list', [], (e) => e.listed === 0],
+      [
+        'a repeated id in another case',
+        [onlyP, onlyP.toUpperCase()],
+        (e) => e.duplicates.join() === '2',
+      ],
+    ];
+    const before = [await graphRowTexts(tx, A_SCOPE), await graphRowTexts(tx, B_SCOPE)];
+    for (const [what, ids, named] of cases) {
+      for (const apply of [false, true]) {
+        const thrown = await thrownBy(() =>
+          eraseHousehold(asTx(tx), h, { apply, grain: programs(ids) }),
+        );
+        assert.ok(
+          thrown instanceof ErasureProgramNotInHousehold && named(thrown),
+          `PRIV-3 3b: P6b ${what} refuses as not in the household, by position (${apply ? 'apply' : 'dry run'}; threw: ${messageOf(thrown)})`,
+        );
+      }
+    }
+    assert.deepEqual(
+      [await graphRowTexts(tx, A_SCOPE), await graphRowTexts(tx, B_SCOPE)],
+      before,
+      'PRIV-3 3b: P6b a refused resolve changes no row of A or B',
+    );
+  });
+
+  // ── 3 · The removal: exactly the listed programs, removed not hidden; the kept copy unlinked ────
+  await rolledBack(async (tx) => {
+    const f = await programFamily(tx, A_SCOPE, B_SCOPE);
+    await eraseHousehold(asTx(tx), h, { apply: true, grain: await grainOf(tx, f.P.id) });
+    const list = await f.list();
+    const aBefore = await graphRowTexts(tx, A_SCOPE);
+    const bBefore = await graphRowTexts(tx, B_SCOPE);
+    const known = Object.fromEntries(
+      PROGRAM_GRAPH_TABLES.map((t) => [t, f.removed.get(t)?.length]),
+    );
+
+    const dry = await eraseHousehold(asTx(tx), h, { apply: false, grain: programs(list) });
+    assert.deepEqual(
+      dry.preflights,
+      Object.fromEntries(PROGRAM_PREFLIGHT_CHECKS.map((c) => [c, 0])),
+      'PRIV-3 3b: P6b nothing refers to the two programs once P is erased (a copy inside the household is kept, not refused)',
+    );
+    assert.deepEqual(
+      dry.copiesKept,
+      [f.kept.publicId],
+      'PRIV-3 3b: P6b the dry run lists the copy kept in the shared program',
+    );
+    assert.deepEqual(
+      (await eraseHousehold(asTx(tx), h, { apply: false, grain: programs([list[1]]) })).copiesKept,
+      [],
+      'PRIV-3 3b: P6b a program nothing outside the list was copied from keeps no copy',
+    );
+
+    let report: Awaited<ReturnType<typeof eraseHousehold>> | undefined;
+    const thrown = await thrownBy(async () => {
+      report = await eraseHousehold(asTx(tx), h, { apply: true, grain: programs(list) });
+    });
+    assert.ok(
+      !(thrown instanceof ErasureForeignRow),
+      `PRIV-3 3b: P6b every row the removal deletes is a listed program's (owner check; threw: ${messageOf(thrown)})`,
+    );
+    assert.equal(
+      thrown,
+      undefined,
+      `PRIV-3 3b: P6b the core removes the two programs (threw: ${messageOf(thrown)})`,
+    );
+    for (const [t, ids] of f.removed) {
+      assert.deepEqual(
+        idsOf(
+          await tx.execute(
+            sql`SELECT id FROM ${sql.identifier(t)} WHERE id IN (${sql.join(
+              ids.map((id) => sql`${id}`),
+              sql`, `,
+            )})`,
+          ),
+        ),
+        [],
+        `PRIV-3 3b: P6b the programs' ${t} rows are removed, not hidden`,
+      );
+    }
+    const keptId = String(f.kept.id);
+    const exceptKept = (texts: Record<string, string[]>) => ({
+      ...texts,
+      workouts: texts.workouts.filter((r) => r.split(':')[0] !== keptId),
+    });
+    const aAfter = await graphRowTexts(tx, A_SCOPE);
+    assert.deepEqual(
+      exceptKept(aAfter),
+      exceptKept(withoutRows(aBefore, f.removed)),
+      'PRIV-3 3b: P6b every other row of household A is exactly as it was, row by row',
+    );
+    const bAfter = await graphRowTexts(tx, B_SCOPE);
+    assert.deepEqual(
+      bAfter,
+      bBefore,
+      "PRIV-3 3b: P6b household B's rows are exactly as they were, row by row",
+    );
+    const [copy] = await tx
+      .select({
+        copiedFrom: schema.workouts.copiedFromWorkoutId,
+        programName: schema.workouts.copiedFromProgramName,
+        name: schema.workouts.name,
+      })
+      .from(schema.workouts)
+      .where(eq(schema.workouts.id, f.kept.id));
+    assert.deepEqual(
+      copy,
+      { copiedFrom: null, programName: 'Only P', name: 'Only P copy kept' },
+      'PRIV-3 3b: P6b the copy in the shared program survives, its link cleared and its program name kept',
+    );
+    assert.deepEqual(
+      report?.grain === 'programs' ? report.copiesKept : null,
+      [f.kept.publicId],
+      'PRIV-3 3b: P6b the applied report lists the kept copy, read before the walk cleared its link',
+    );
+    // The counts after the row proofs, so a widened scope fails on the rows it took (838), not here.
+    for (const [mode, r] of [
+      ['dry run', dry],
+      ['apply', report],
+    ] as const) {
+      assert.deepEqual(
+        Object.fromEntries((r?.counts ?? []).map((c) => [c.table, c.rows])),
+        known,
+        `PRIV-3 3b: P6b the ${mode} counts exactly the rows planted in the two programs, per table`,
+      );
+    }
+    // A second run: the programs are gone, so it is NOT FOUND, in both modes, and changes nothing.
+    for (const apply of [false, true]) {
+      const again = await thrownBy(() =>
+        eraseHousehold(asTx(tx), h, { apply, grain: programs(list) }),
+      );
+      assert.ok(
+        again instanceof ErasureProgramNotInHousehold &&
+          again.unresolved.join() === '1,2' &&
+          again.listed === 2,
+        `PRIV-3 3b: P6b a second run is NOT FOUND (${apply ? 'apply' : 'dry run'}; threw: ${messageOf(again)})`,
+      );
+    }
+    assert.deepEqual(
+      [await graphRowTexts(tx, A_SCOPE), await graphRowTexts(tx, B_SCOPE)],
+      [aAfter, bAfter],
+      'PRIV-3 3b: P6b a second run changes nothing',
+    );
+  });
+
+  // ── 4 · The checks: each planted alone refuses naming itself, in both modes, and changes nothing ─
+  type Plant = (f: Awaited<ReturnType<typeof programFamily>>, tx: VerifyTx) => Promise<unknown>;
+  const refusals: [string, ProgramPreflightCheck, Plant][] = [
+    [
+      "S's hidden assignment to a listed program",
+      'assignments',
+      (f, tx) =>
+        mkAssignment(tx, {
+          blockId: f.onlyP,
+          profileId: f.S.id,
+          idx: 20,
+          activeFrom: '2026-12-01',
+          deletedAt: new Date(),
+        }),
+    ],
+    [
+      "S's own target on a listed program's prescription",
+      'targets',
+      (f, tx) =>
+        tx.insert(schema.prescriptionTargets).values({
+          publicId: newId(),
+          prescriptionId: f.day.prescriptionId,
+          profileId: f.S.id,
+          load: '30',
+        }),
+    ],
+    [
+      "S's hidden session of a listed program's workout",
+      'sessions',
+      (f) => f.sessionOn(f.S.id, f.day.workoutId, true),
+    ],
+    [
+      "S's hidden entry on a listed program's prescription, in a session of no listed workout",
+      'entries',
+      (f) => f.entryOn(f.S.id, f.S.sessionId, f.day.prescriptionId, true),
+    ],
+    [
+      "household B's session of a listed program's workout",
+      'sessions',
+      (f) => f.sessionOn(f.bKid, f.day.workoutId),
+    ],
+    [
+      "household B's entry on a listed program's prescription",
+      'entries',
+      (f) => f.entryOn(f.bKid, f.bSession, f.day.prescriptionId),
+    ],
+    [
+      "a hidden copy of a listed program's workout in household B",
+      'copies',
+      // No writer copies across households (the copy writer refuses), so the row is planted as the
+      // schema allows it: the shape the check exists for.
+      (f, tx) =>
+        tx.insert(schema.workouts).values({
+          publicId: newId(),
+          clientId: newId(),
+          blockId: f.bBlock,
+          name: 'B copy',
+          copiedFromWorkoutId: f.day.workoutId,
+          copiedFromProgramName: 'Only P',
+          deletedAt: new Date(),
+        }),
+    ],
+  ];
+  for (const [what, check, plant] of refusals) {
+    await rolledBack(async (tx) => {
+      const f = await programFamily(tx, A_SCOPE, B_SCOPE);
+      await eraseHousehold(asTx(tx), h, { apply: true, grain: await grainOf(tx, f.P.id) });
+      await plant(f, tx);
+      const list = await f.list();
+      const before = [await graphRowTexts(tx, A_SCOPE), await graphRowTexts(tx, B_SCOPE)];
+      const dry = await eraseHousehold(asTx(tx), h, { apply: false, grain: programs(list) });
+      assert.deepEqual(
+        dry.preflights,
+        { ...Object.fromEntries(PROGRAM_PREFLIGHT_CHECKS.map((c) => [c, 0])), [check]: 1 },
+        `PRIV-3 3b: P6b ${what}: the dry run counts it under \`${check}\` only`,
+      );
+      const thrown = await thrownBy(() =>
+        eraseHousehold(asTx(tx), h, { apply: true, grain: programs(list) }),
+      );
+      assert.ok(
+        thrown instanceof ErasurePreflightRefused && thrown.check === check && thrown.count === 1,
+        `PRIV-3 3b: P6b ${what} refuses as \`${check}\` with its count (threw: ${messageOf(thrown)})`,
+      );
+      assert.deepEqual(
+        [await graphRowTexts(tx, A_SCOPE), await graphRowTexts(tx, B_SCOPE)],
+        before,
+        `PRIV-3 3b: P6b ${what}: the refusal changes no row of A or B`,
+      );
+    });
+  }
+
+  console.log(
+    `✓ PRIV-3 3b: P6b the program grain removes exactly the listed programs (removed, not hidden), keeps and unlinks a copy in the household, leaves every other row of A and B as it was, refuses each of the ${PROGRAM_PREFLIGHT_CHECKS.length} checks naming itself, and resolves all or nothing; the athlete report's removable ignores P's own rows`,
   );
 }
 

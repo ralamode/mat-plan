@@ -15,6 +15,7 @@ import {
   ErasureCountMismatch,
   ErasureForeignRow,
   ErasurePreflightRefused,
+  ErasureProgramNotInHousehold,
   ErasureTargetNotFound,
   type ErasureReport,
 } from '../../src/erasure/erase';
@@ -743,7 +744,7 @@ describe("the athlete's output (R3-3, PF5, PV1, PV2)", () => {
   describe("the report's grain against the grain asked for (correctness 1, security 2)", () => {
     const counts = (tables: Record<string, number>) =>
       Object.entries(tables).map(([table, rows]) => ({ table, rows }));
-    const report = (grain: 'household' | 'athlete', tables: Record<string, number>) =>
+    const report = (grain: ErasureReport['grain'], tables: Record<string, number>) =>
       ({ grain, counts: counts(tables), total: 0 }) as unknown as ErasureReport;
 
     it('passes a report of the grain asked for, inside its tables', () => {
@@ -761,12 +762,31 @@ describe("the athlete's output (R3-3, PF5, PV1, PV2)", () => {
       );
     });
 
+    it('passes a program report inside the program tables, and refuses one outside them (PRIV-3 3b)', () => {
+      expect(
+        grainIssue('programs', report('programs', { program_blocks: 2, workouts: 4, profiles: 0 })),
+      ).toBeNull();
+      // The program's athlete-grain rows are never the program grain's: they refuse (R3b-2).
+      expect(
+        grainIssue('programs', report('programs', { program_blocks: 1, program_assignments: 1 })),
+      ).toMatch(
+        /^aborted: the program erasure counted rows outside the program's tables \(program_assignments\); rolled back, nothing erased$/,
+      );
+      expect(grainIssue('programs', report('programs', { households: 1 }))).toMatch(
+        /outside the program's tables \(households\)/,
+      );
+    });
+
     it('refuses a report of another grain than the one asked for, either way', () => {
       expect(grainIssue('athlete', report('household', { profiles: 1 }))).toMatch(
         /^aborted: the erasure was asked for athlete grain and reported household grain/,
       );
       expect(grainIssue('household', report('athlete', { profiles: 1 }))).toMatch(
         /^aborted: the erasure was asked for household grain and reported athlete grain/,
+      );
+      // An entry that asks for programs and is handed a household report (mutation 840's shape).
+      expect(grainIssue('programs', report('household', { program_blocks: 1 }))).toMatch(
+        /^aborted: the erasure was asked for programs grain and reported household grain/,
       );
     });
   });
@@ -788,6 +808,32 @@ describe("erasureRefusal: the core's errors by their fixed fields, anything else
     );
     // The core throws it for a missing household row: never "the athlete is not here" (correctness 3).
     expect(erasureRefusal(new ErasureTargetNotFound(), athlete).message).toBe(
+      'the household is not here; nothing erased',
+    );
+  });
+
+  it('at program grain: the check by name, positions never ids, and the household when it is gone (PRIV-3 3b)', () => {
+    const programs = {
+      name: 'remove-programs',
+      subject: 'the program',
+      grain: 'programs',
+    } as const;
+    expect(erasureRefusal(new ErasurePreflightRefused('sessions', 2), programs).message).toBe(
+      `pre-flight (sessions) found 2 row(s) ${ERASURE_WORDING.programs.dependent} depends on; nothing erased`,
+    );
+    expect(erasureRefusal(new ErasureProgramNotInHousehold(3, [1, 3]), programs).message).toMatch(
+      /^2 of 3 program\(s\) not found in this household \(position\(s\) 1, 3;/,
+    );
+    expect(erasureRefusal(new ErasureProgramNotInHousehold(2, [], [2]), programs).message).toBe(
+      'the program list repeats position(s) 2; nothing erased',
+    );
+    expect(erasureRefusal(new ErasureProgramNotInHousehold(0, []), programs).message).toBe(
+      'no program listed; nothing erased',
+    );
+    expect(erasureRefusal(new ErasureForeignRow('workouts', 'program'), programs).message).toMatch(
+      /workouts row was not the program's/,
+    );
+    expect(erasureRefusal(new ErasureTargetNotFound(), programs).message).toBe(
       'the household is not here; nothing erased',
     );
   });
