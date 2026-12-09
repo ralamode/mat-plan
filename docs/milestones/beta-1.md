@@ -22,7 +22,8 @@ convention — and a bad write can be restored without rolling back everyone els
 It ships in two steps, because the full feature set is months away at ~4h/week and a real family's
 feedback is worth more than another month of guessing:
 
-- **Beta 0 — one invited family.** The thinnest slice that is _safe_: isolation, identity, privacy, and
+- **Beta 0 — the maintainer's household** (re-scoped 2026-11-14: nobody is invited until Beta 1).
+  The thinnest slice that is _safe_: isolation, identity, privacy, and
   just enough self-serve to start. **≈ 20–25 PRs.**
 - **Beta 1 — 3–5 families, all the major features.** Program editing, schedules, streaks, invites,
   in-place correction. **≈ 20–30 more.**
@@ -54,14 +55,19 @@ Everything after that is post-beta (offline, the engine, the MCP, NL logging).
 Confirmed against the backlog. Most of the logging core already ships; the gaps are everything a
 stranger needs _around_ it.
 
-| Feature                    | Today                                             | Beta 0                                                                                                      | Beta 1                                               |
+⚠️ **A snapshot of 2026-09-30, kept as written** (corrected 2026-12-09). Its "Today" column is that
+day's: what has shipped since is in [status.md](../status.md) and [roadmap.md](../roadmap.md), and
+Beta 1's first gate is scoped by [its spec](../specs/beta-1-g1-first-invited-family.md), not by
+this table.
+
+| Feature                    | Today (2026-09-30)                                | Beta 0                                                                                                      | Beta 1                                               |
 | -------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | Bodyweight log + correct   | ✅ V1-24 1a/1b                                    | —                                                                                                           | 1c/1d (duplicate cleanup + index)                    |
 | Strength logging           | ✅, with **P0s V1-27, V1-30** open                | both P0s                                                                                                    | V1-24 3a/3b (correct a set)                          |
 | Check-ins, life activities | ✅                                                | —                                                                                                           | V1-24 2 (correct a check-in)                         |
 | Daily routine + editor     | ✅ (`/p/<id>/routine`)                            | —                                                                                                           | moot with one item (tech-debt: routine editor)       |
 | History / day paging       | ✅ V1-15                                          | —                                                                                                           | —                                                    |
-| **Delete / clear a day**   | ❌ only `db:correct`, which only Ray can run      | **V1-9b** — the only way a stranger undoes a mis-tap                                                        | —                                                    |
+| **Delete / clear a day**   | ❌ only `db:correct`, run by the maintainer       | **V1-9b** — the only way a stranger undoes a mis-tap                                                        | —                                                    |
 | **Athletes**               | ❌ created by the seed only                       | ~~**ONB-0** empty state~~ ✅ 2026-10-07; **PROF-1** create                                                  | PROF-1 rename + archive                              |
 | **Programs**               | ❌ seed-only (`PROGRAM_SEED`)                     | **ONB-2** — a new household starts on The Daily Five (seeded under both A/B days, so no SCHED-1 dependency) | **V1-22** edit, **SCHED-1** which days               |
 | **Sign-in + households**   | ❌ one shared access code, existence-only scoping | **TEN-1**, **AUTH-1**                                                                                       | invites, roles, step-up                              |
@@ -72,7 +78,7 @@ stranger needs _around_ it.
 and LLM adapter (v3), NL logging (AI-1), the dashboard and charts (V1-16), DUALS, i18n, Facebook
 login, child accounts, kid PINs.
 
-## Beta 0 — one invited family
+## Beta 0 — the maintainer's household
 
 ⚠️ **Re-scoped 2026-11-14 (maintainer): Beta 0 is the maintainer's family only; nobody is invited
 until Beta 1.** _"No one will use the app in this stage, until we can program our own workouts."_ So:

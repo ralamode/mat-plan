@@ -1071,6 +1071,29 @@ file; this is where to find it.
 - **The preview lists the pending fixtures** beside each main map, and seeds each pending fake from
   its source (`pendingDaySeed`, `pendingProgramFacts`).
 
+### The freeze (Beta 1 chunk 0, PR 11): Gate A
+
+**The contract is frozen at the commit PR 11 merges as** (recorded here when it merges). From that
+commit, any change to a shape, a refusal word, a named fixture or result, a fake's answer or this
+guide's invariants is a **contract change**: its own PR, the contract owner's, with a cross-lane
+impact note naming each lane's files it reaches (spec § Lanes, the board's review triggers). The
+rulings it rests on are the spec's [§ Delta 6](../specs/beta-1-g1-first-invited-family.md).
+
+The six checks of the [chunk 0 plan's § PR 11](../plans/beta1-g1-chunk-0-contract.md#pr-11--0e-i-and-0f--ownership-the-docs-fixes-and-the-freeze-docs-only),
+each run on `main` at `4b772f25` (2026-12-09):
+
+| #   | Check                                                  | Result                                                                                                                                                                                                                                                                                                                                                                                              |
+| --- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | The cold dry run, lanes L, P and O                     | ⏳ **Open.** Lane L imports `builder-text.ts` and `routes.ts` from lane P's folder (`day-copy.ts`, `program-order-dialog.tsx`); lane O's starter needs lane P's `takeArrival`; the preview has no setup screen; the Move sheet's and `e2e/a11y-checks.ts`' owners are unnamed. Freeze item 1 moves these into the contract before the freeze; the order is the board's question `contract-shapes-5` |
+| 2   | Gate 1 with chunk 2w's files                           | ✅ `pnpm guides:check`: "Lanes OK" after this PR's moves (the day and program DAL, the row actions and the four `actions*` files go to the writer guides; lane P's guide lists its pages). FAM-1's finished lane lists are kept as comments in its milestone                                                                                                                                        |
+| 3   | The inventory, lane by lane                            | ⏳ **Open for lane L.** Lanes P and O: every inventory entry exists, parses and is reached by a fake. Lane L: `origins-and-marked-weight` and `unticked-set` parse and render, but no fake answers them (the day fake keeps no origins, and its un-tick never answers `unticked`), and `ROW_RESULTS.replayed` is still an owed line. Same question                                                  |
+| 4   | Each replay row against the column that holds its fact | ✅ once § Delta 6 lands: every row rests on an existing column or on chunk 1's (a) origins, (b) weekday stamps, (c) `workout_moves`, (d) `admissions.used_client_id`, (e) `starter_slug`. Change days' bounds (b) and (c), K13's `not_found` row and the ✓ row's `values` key were the gaps; the Delta states each                                                                                  |
+| 5   | ADR 0010, section by section                           | ✅ Nothing forecloses a second transport. Four lines recorded in the ADR's § Delta 2026-12-09: `not_linked` is about the caller; a new `reason` is a generic failure to a client; any UUID accepted, clients mint v7; setup's outcomes have one copy, K13                                                                                                                                           |
+| 6   | The frozen commit                                      | ⏳ PR 11's merge commit, written here when it merges                                                                                                                                                                                                                                                                                                                                                |
+
+**The owed line PR 11 retired:** a move's wire key cannot tell two assignments apart; it is now a
+stated limit, the spec's § Delta 6 decision 11.
+
 ## Changing it
 
 - **A new state:** add the fixture to `fixtures/index.ts` and to the list of its shape
