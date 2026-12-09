@@ -1,8 +1,10 @@
 # DX-18 — catalog batches and runbook edits stop running all 470 mutation patches
 
-> **Status: draft, revised after a five-lens panel (2026-11-19); maintainer decisions owed (§ Open
-> questions).** Backlog: [plan.md](../plan.md) → `DX-18`. Branch: `docs/dx-18-mutation-savings-plan`
-> (this plan), then one branch per PR below.
+> **Status: closed (2026-12-08).** Approved 2026-11-19 (§ Decided). PR 1, saving (c), shipped as
+> #738 but has skipped nothing since #703 (§ Re-measured 2026-12-08). PR 2, narrow (b), is **not
+> built**: re-measured, it would narrow no run today. Backlog: [plan.md](../plan.md) → `DX-18`. The
+> counts and "today" in the sections above that one are as of 2026-11-19: patch 200, for example, no
+> longer exists.
 
 ## Where this sits
 
@@ -389,6 +391,39 @@ records that output.
   and fix forward.
 
 **Build order:** the coalescing PR, then PR 1 (c), then PR 2 (narrow b) only if still needed.
+
+## Re-measured 2026-12-08: PR 2 is not built
+
+PR 2's gate was "PR 1's measured relief … **Stop here if the queue is short enough**". It was
+re-measured before building, the same way as the table above: each first-parent commit on `main`
+since 2026-11-24 stands in for its PR, classified by `changed-scopes.mjs` as it stands. Of 130
+commits, 60 ran the patches (59 under today's patch set, which no longer includes patch 200).
+
+| Saving                    | What it did, or would have done, in the window | From 2026-12-08 on |
+| ------------------------- | ---------------------------------------------- | ------------------ |
+| (c), shipped as #738      | nothing: catalog batch 15 (#824) ran them all  | 0                  |
+| narrow (b), PR 2, unbuilt | cut 1 commit (#885) from all patches to one    | 0                  |
+
+- **(c) has skipped nothing since #703** (2026-11-20, hours after #738). That PR's
+  `packages/db/scripts/verify/catalog.ts` imports `@mat-plan/shared/catalog/data`, so C2's walk
+  finds the data reachable from `packages/db` and, as designed, keeps catalog files as a trigger.
+  #824's run logged `run_mutations=true` and ran four shards. That is the fail-safe working, not a
+  fault. No batch remains, so it costs little: a fix to the data alone (#838 was one) runs every
+  patch, as it did before (c).
+- **Narrow (b)'s whole measured saving is gone.** It came from commits whose only trigger was
+  `docs/runbooks.md`, patch 200's target. #942 deleted patch 200 on 2026-12-08, so such a commit now
+  runs no patch at all, with no rule needed.
+- **The one target left outside the packages,** `apps/web/lib/dal/entries.ts` (patch 03), was the
+  only trigger of no commit in the window, nor of any in the 150 measured on 2026-11-19.
+- **So PR 2 would add about 200 lines of CI logic, a new runner mode and a new job output for no
+  run.** It is not built. Re-open it only if a commit whose only trigger is a patch target outside
+  `packages/` (patch 03's, or a new one) shows up again, and measure first; B1–B4 above stay as its
+  design. (a) stays deferred, as § Decided records.
+- **Found while measuring, not changed here:** B1 describes the `.github/` trigger as "a non-inert
+  `.github/**` path, exactly today's rule", but `MUTATION_TRIGGERS` also lists `^\.github\/`, so an
+  inert file there (`SECURITY.md`, the PR template) runs every patch. #847 and #934 ran all the
+  patches for that reason alone, and #943 would today. It is a separate, small CI change, left on
+  the maintainer's tech-debt list.
 
 ## Unverified claims, and the probe for each
 

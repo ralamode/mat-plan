@@ -9,8 +9,9 @@ import { MISSED_MOVE_WINDOW_DAYS, MOVE_AHEAD_DAYS, type MoveReason } from './sch
  *
  * **Who reads it:** the contract's fixture builder (`./fixtures/build`, from PR 7a), PR 8's
  * `decideMove` and fakes, and chunk 2w's SQL, which is held to it by the case table (owed). It is
- * on its own subpath, `@mat-plan/shared/program/dueness`, not the barrel: nothing client-side
- * calls it. It is not zod-free (it imports `../day`), so `@mat-plan/shared/values` must never
+ * on its own subpath, `@mat-plan/shared/program/dueness`, not the barrel: no screen calls it. The
+ * preview's fakes do, on the client (chunk 0 plan P58), and they alone in `apps/web`
+ * (`program-imports.test.ts`). It is not zod-free (it imports `../day`), so `@mat-plan/shared/values` must never
  * re-export it.
  *
  * ⚠️ **Facts, never a screen's view of them.** `MOT-1` reads the same occurrence facts, so nothing

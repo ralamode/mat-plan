@@ -445,8 +445,8 @@ flowchart TD
   X[export a month] --> Q{snapshot IS NULL?}
   Q -- no --> U[use the frozen string<br/>including '']
   Q -- yes --> V[read today's program] --> M
-  style M fill:#fde68a,stroke:#b45309
-  style U fill:#bbf7d0,stroke:#15803d
+  style M fill:#fde68a,stroke:#b45309,color:#111827
+  style U fill:#bbf7d0,stroke:#15803d,color:#111827
 ```
 
 ⚠️ **The log-time half (top) was the legacy strength writer's, deleted by LEGACY-1.** The rows it
@@ -475,7 +475,7 @@ flowchart LR
   K -- no --> E[one row per entry]
   P --> B["buildStrengthLog<br/>+ workout_name · RFC 4180"]
   E --> B
-  style P fill:#fde68a,stroke:#b45309
+  style P fill:#fde68a,stroke:#b45309,color:#111827
 ```
 
 ## 2i. Logging a program row — `logRow` (FAM-1 11b)
