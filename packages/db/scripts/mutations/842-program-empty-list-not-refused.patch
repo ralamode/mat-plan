@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
+index 1ce1da7bb..820095b69 100644
+--- a/packages/db/src/erasure/erase.ts
++++ b/packages/db/src/erasure/erase.ts
+@@ -525,7 +525,6 @@ async function programsOf(
+   scope: OwnerScope,
+   listed: readonly string[],
+ ): Promise<Target> {
+-  if (listed.length === 0) throw new ErasureProgramNotInHousehold(0, []);
+   const folded = listed.map((id) => id.trim().toLowerCase());
+   const duplicates = folded.flatMap((id, i) => (folded.indexOf(id) < i ? [i + 1] : []));
+   if (duplicates.length > 0) {

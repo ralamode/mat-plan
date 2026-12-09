@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
+index 1ce1da7bb..560783d67 100644
+--- a/packages/db/src/erasure/erase.ts
++++ b/packages/db/src/erasure/erase.ts
+@@ -531,7 +531,7 @@ async function programsOf(
+   if (duplicates.length > 0) {
+     throw new ErasureProgramNotInHousehold(listed.length, [], duplicates);
+   }
+-  const wellFormed = folded.filter((id) => uuidSchema.safeParse(id).success);
++  const wellFormed = folded;
+   const b = schema.programBlocks;
+   const rows =
+     wellFormed.length === 0
