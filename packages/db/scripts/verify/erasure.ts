@@ -4551,33 +4551,6 @@ async function verifyRemoveProgramsEntry({ A_SCOPE, B_SCOPE }: VerifyContext): P
     const { f, list, run, restated } = await family(tx);
     const values = restated(await run({}, false));
     const L = ERASURE_TARGET_ENV.programs;
-    // Round 1 (db-safety P2-2): a list changed since the dry run, typed back with its own total and
-    // the old digest. The added program has no workout, so the kept copies are the same and only the
-    // digest's program half can refuse it.
-    const extra = await f.publicIdOf(await mkTemplateBlock(f.exec, A_SCOPE, 'priv-3-3b-ii-extra'));
-    const longer = `${list.join(' ')} ${extra}`;
-    const own = restated(await run({ [L]: longer }, false));
-    await refuses(
-      run(
-        {
-          [L]: longer,
-          [EXPECT_ERASED_ROWS]: own[EXPECT_ERASED_ROWS],
-          [EXPECT_REMOVE_PROGRAMS]: values[EXPECT_REMOVE_PROGRAMS],
-        },
-        true,
-      ),
-      /^EXPECT_REMOVE_PROGRAMS does not match these programs/,
-      "remove-programs --apply refuses the dry run's digest on a list with a program added since, with that list's own total and the same kept copies (mutation 868)",
-    );
-    // Round 1 (Codex P2): the right digest with a stale total.
-    await refuses(
-      run(
-        { ...values, [EXPECT_ERASED_ROWS]: String(Number(values[EXPECT_ERASED_ROWS]) + 1) },
-        true,
-      ),
-      new RegExp(`but ${EXPECT_ERASED_ROWS} is `),
-      'remove-programs --apply refuses a total unlike the dry run, with the right digest',
-    );
     // A second copy of the listed workout, into the shared program: a row no count of the walk sees.
     await f.workout(A_SCOPE, f.sharedBlock, 'Copied since the dry run', false, f.day.workoutId);
     const aBefore = await graphRowTexts(tx, A_SCOPE);
@@ -4590,6 +4563,32 @@ async function verifyRemoveProgramsEntry({ A_SCOPE, B_SCOPE }: VerifyContext): P
       await graphRowTexts(tx, A_SCOPE),
       aBefore,
       'PRIV-3 3b-ii: a refused digest changes no row of A',
+    );
+    // Read again after the copy above, so what follows restates a current dry run.
+    const now = restated(await run({}, false));
+    // Round 1 (db-safety P2-2): a list changed since the dry run, typed back with its own total and
+    // the old digest. The added program has no workout, so the kept copies are the same and only the
+    // digest's program half can refuse it.
+    const extra = await f.publicIdOf(await mkTemplateBlock(f.exec, A_SCOPE, 'priv-3-3b-ii-extra'));
+    const longer = `${list.join(' ')} ${extra}`;
+    const own = restated(await run({ [L]: longer }, false));
+    await refuses(
+      run(
+        {
+          [L]: longer,
+          [EXPECT_ERASED_ROWS]: own[EXPECT_ERASED_ROWS],
+          [EXPECT_REMOVE_PROGRAMS]: now[EXPECT_REMOVE_PROGRAMS],
+        },
+        true,
+      ),
+      /^EXPECT_REMOVE_PROGRAMS does not match these programs/,
+      "remove-programs --apply refuses the dry run's digest on a list with a program added since, with that list's own total and the same kept copies (mutation 868)",
+    );
+    // Round 1 (Codex P2): the right digest with a stale total.
+    await refuses(
+      run({ ...now, [EXPECT_ERASED_ROWS]: String(Number(now[EXPECT_ERASED_ROWS]) + 1) }, true),
+      new RegExp(`but ${EXPECT_ERASED_ROWS} is `),
+      'remove-programs --apply refuses a total unlike the dry run, with the right digest',
     );
     // A pre-flight: another athlete put on a listed program since. The dry run says so; --apply refuses.
     await mkAssignment(tx, { blockId: f.onlyP, profileId: f.S.id, idx: 7 });

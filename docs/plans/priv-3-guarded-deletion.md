@@ -1744,6 +1744,29 @@ Built as R3b-5 to R3b-7 say, with these decisions the plan left open or that the
   not-here line is its context).
 - Q12's rename, the one-workout and the typed-item removals: the runbook now points them at 3c.
 
+**Round 1 (#968: db-safety, privacy, security, Codex; correctness dropped at the cap).** Taken:
+
+- A dry run that prints no id prints no digest and no apply values (Codex P1, db-safety P2-1): the
+  read-back cannot be skipped by restating a copy's or the preview's run. Mutation `867`.
+- The digest's program half has a proof of its own (db-safety P2-2): a program added since the dry
+  run, with no copies, typed back with its own total, refuses (`868`); a stale total with the right
+  digest refuses too (Codex P2). `erase-household` refusing the list has a mutation (`869`).
+- A pre-flight or `no` whose STOP 1 is not 0 is `held: maintainer`: the household is told nothing and
+  no 30-day clock starts (privacy P2-2). `refused: asked again` is for STOP 1 at 0 only.
+- A removal's ledger is one entry per program (privacy P2-4, Codex P1): `OPS-3`'s restore reader
+  (#966) takes one target per entry. The target line's form stays `OPS-3` PR 2's.
+- The runbook: the household id from the requester's sign-in on an ordinary request (privacy P2-3);
+  a program with a household target goes to the hand case (Codex P1); the list joined on one line
+  before the hidden prompt (security P2); no migration note in step 5a's `unknown` read-back
+  (db-safety NIT). The notice: the record's window is the one covering the removal (privacy P1).
+
+Not taken: a digest over every deleted row's identity (Codex P1). A workout replaced inside a listed
+program since the dry run is still that program's, which the household asked to remove; the total
+catches a change in size, and the digest guards the two things that reach outside the list, the list
+itself and the copies kept. No mutation for `erase-athlete` refusing the list, nor for the entry's
+own `printIds` call site (security NIT, privacy P2-5): erasure's mutation block is full; both are
+Tech-Debt rows, and their `db:verify` assertions can fail.
+
 ### Review-response log (refresh · PR 3b)
 
 > Panel 2026-12-08 at `40770890e`, all Fable plus Codex: db-safety 0·3·5, correctness 0·5·3,
