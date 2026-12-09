@@ -135,7 +135,7 @@ flowchart LR
    shared table ([write-path.md](./write-path.md) invariant 1 names the three files).
 8. **A screen links by `lib/program-routes.ts` (`routes.ts` until BETA1-G1 chunk 0 PR 13), and 7b's pages live at those paths** _(maintainer, 2026-11-15)_.
    The props carry only data and actions, so the screens build their own links; on the preview
-   route they lead nowhere. Since 7b-ii every path has its page (`routes.test.ts` holds a
+   route they lead nowhere. Since 7b-ii every path has its page (`lib/program-routes.test.ts` holds a
    `page.tsx` or `route.ts` per path).
 9. **"Used by … Changes apply to …" counts everyone in `athletes`**, someone whose last day is
    today included: they are on it through today, so an edit now still changes their day.

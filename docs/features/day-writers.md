@@ -295,7 +295,7 @@ same way, except:
   - **An un-tick** leaves the day plan's row for a prescribed set with `unticked` set (the row
     DTO's field; the action itself answers `hiddenAt`). The fake drops the row of an added or
     removed-prescription set, and the item with its last row; a re-tick puts the item back at its
-    former index.
+    place in the workout's item order as the fake was made.
   - **A ✓ replay after an amend** answers `{ ok: true, applied: false }` with the current values in
     the fake, which keeps a per-entry "amended" flag set by its amend and cleared by a revive. The
     writer today answers the identical first result; 2w reads `entries.amended_at` (a chunk 1

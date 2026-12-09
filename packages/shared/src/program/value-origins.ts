@@ -144,7 +144,8 @@ export function rowOrigins(
  * A ✓'s stored values and their origins together: `fillRowValues`, then `rowOrigins` over the
  * row's `unticked` (L5). `null` where `fillRowValues` refuses (`bad_value`). An absent number is
  * the prescription's, as for any ✓ (`rowWriteSchema`): the screen fills its fields with the held
- * numbers and sends them, so an un-ticked set ✓'d unchanged keeps its held origins.
+ * numbers and sends them, so an un-ticked set ✓'d unchanged keeps its held origins. A held quantity
+ * in a unit other than the item's is refused like any other (`null`), so the screen leaves it out.
  */
 export function fillRowWithOrigins(
   item: { trackingType: TrackingType; unit: Unit | null },

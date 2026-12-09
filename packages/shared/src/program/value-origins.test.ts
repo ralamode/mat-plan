@@ -305,6 +305,19 @@ describe('rowOrigins and fillRowWithOrigins (P80)', () => {
     });
   });
 
+  it('held numbers in a unit the item no longer has: sent, `bad_value`; a fresh ✓ fills in the item’s (E2)', () => {
+    // The prescription moved to kg after the un-tick; the set still holds pounds (L5's fixture).
+    const kgBench = { trackingType: 'weight_reps', unit: 'kg' } as const;
+    const kgTarget: PrescribedTarget = { reps: 8, quantities: [{ slot, unit: 'kg', value: 12.5 }] };
+    const held = { values: { reps: 8, ...lb(25) }, origins: marked };
+    expect(fillRowWithOrigins(kgBench, { reps: 8, ...lb(25) }, kgTarget, held)).toBeNull();
+    // So the screen sends no held quantity in another unit: the ✓ fills from the prescription.
+    expect(fillRowWithOrigins(kgBench, { reps: 8, quantities: [] }, kgTarget, held)).toEqual({
+      values: { reps: 8, quantities: [{ slot, unit: 'kg', value: 12.5 }] },
+      origins: { reps: marked.reps, quantities: [{ slot, origin: prescribed }] },
+    });
+  });
+
   it('an amend: a changed number becomes typed and loses noCopy; the rest keep theirs', () => {
     const logged = { values: { reps: 8, ...lb(30) }, origins: marked };
     expect(
