@@ -4,6 +4,13 @@ owns:
   - packages/db/src/writers/program/
   - packages/db/src/queries/program/
   - packages/db/scripts/verify/program.ts
+  # Beta 1 chunk 0 PR 11: the program DAL and the four `actions*` files, from program-builder.md
+  # (F16, Delta 2). Chunk 2w adds moveWorkout, changeDays and copyStarter here: the contract owner's PRs.
+  - apps/web/lib/dal/program/
+  - apps/web/app/programs/actions.ts
+  - apps/web/app/programs/actions.contract.ts
+  - apps/web/app/programs/actions.registry.ts
+  - apps/web/app/programs/actions.test.ts
 ---
 
 # Program writers and reads
@@ -64,10 +71,21 @@ rules it starts under. Each step below adds its files, its diagram and its invar
 | `packages/db/src/writers/program/reorder-programs.ts`   | `reorderPrograms`: the athlete's full order, a permutation of their `currentPrograms` (a different set is `invalid`, which also covers a list made stale by a put on, take off or midnight; two reorders of one set: the last one wins), written by `placeAssignments`; a program ending today keeps its row; an unchanged order writes nothing.                                                                                                                                                                                                                                            |
 | `packages/db/src/queries/program/index.ts`              | The lane's reads, by name: what `packages/db/src/index.ts` publishes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `packages/db/scripts/verify/program.ts`                 | The lane's `db:verify` proofs. Its header lists what each step owes and how to compare a read with a fixture.                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `apps/web/app/programs/actions.ts`                      | The builder's Server Actions (7a-i: create, rename, save a workout; 7a-ii: week, copy, new item; 15: Put on, Take off); each one's steps are in the module's header. Only a page under `app/programs/` imports it (since 7b-i).                                                                                                                                                                                                                                                                                                                                                             |
+| `apps/web/app/programs/actions.registry.ts`             | Each action's refusal set and scope, read by the boundary matrices ([write-path.md](./write-path.md) invariant 1).                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `apps/web/lib/dal/program/writes.ts`                    | One function per write: the caller's scope, then lane P's writer inside `quietDbErrors`. A `not_found` for an id the input carries goes through its `report-miss.ts` report. Put on and Take off take `today` from their action, and so does `reorderHouseholdPrograms` (15c PR 2, called by the day page's `reorderProgramsAction`).                                                                                                                                                                                                                                                       |
+| `apps/web/lib/dal/program/new-item-lock.test.ts`        | Through the recording pool, the order `newItem` emits: `begin`, then the transaction-local `lock_timeout` (`set_config(…, true)`, bound to `LOCK_TIMEOUT`), then the household-items lock, whose statement reads the household row `FOR KEY SHARE` (an erasure mid-call is `not_found`). `db:verify` proves the setting is set and the lock mode; only the emitted SQL shows the order.                                                                                                                                                                                                     |
+| `apps/web/lib/dal/program/reads.ts`                     | `getProgramList`, `getProgramView` (7b-i, primitive arguments for `cache()`), `getProgramEntry` (7b-ii: one entry of the list, by the id lower-cased), `getProgramsByAthlete` (15 PR 3: Home's tiles, `null` with no household) and `getWorkoutDraft`: the editor's read. A non-uuid id is `null` with no query; a miss is reported; the read goes through `quietDbErrors`, as the writes do.                                                                                                                                                                                               |
+| `apps/web/lib/dal/program/report-miss.ts`               | `reportProgramMiss`, `reportWeekMiss`, `reportCopyMiss`, `reportAssignMiss` (15), `reportAthleteMiss` (15c, the athlete alone; the same athlete probe as Put on's), `reportOrderProgramMiss` (15c, an `invalid` order's first foreign program; `programIdsIn`, one query for every id): on a miss only, which id missed the household, reported once through `reportScopeMiss`.                                                                                                                                                                                                             |
+| `apps/web/lib/dal/program/revalidate.ts`                | `refreshPrograms` and `refreshAssignment`: what a program write revalidates (15c PR 2 moved them out of `app/programs/actions.ts`, unchanged). The builder's actions and the day page's Program order both call them, after a success only.                                                                                                                                                                                                                                                                                                                                                 |
 
 ## Invariants
 
-1. 🔴 **The lane's files go in these three paths and nowhere else.** It never edits `seed.ts`,
+1. 🔴 **The lane's files go in these three paths and nowhere else.** (Since Beta 1 chunk 0 PR 11 this
+   guide also owns the program DAL and the four `app/programs/actions*` files, and chunk 2w's
+   writers and actions are the contract owner's PRs. The setup action's module,
+   `apps/web/app/setup-actions.ts` with its registry and test beside it, is named by the spec and is
+   not yet written: the 2w PR that creates it lists it here.) It never edits `seed.ts`,
    `writers/ownership.ts` or `schema.ts` (plan §5): those are lane A's. A column the plan missed is
    a **column request** to lane A, added expand-only in its next migration (plan §6). The one
    exception is a **seam turn the board grants**: 6a-ii's line in `packages/db/src/index.ts` and its
@@ -337,6 +355,16 @@ flowchart TD
     rows** (Beta 1 chunk 0 plan P27); only all seven are accepted until chunk 2w (`putOnAction`'s
     docblock). Every draft in `verify/program.ts` goes through one file-scoped `draft()`, so each
     refusal row still tests its own defect; two rows test `weekdays` itself.
+
+24. **The DAL resolves the household scope itself** (moved from [program-builder.md](./program-builder.md)
+    invariant 6 at Beta 1 chunk 0 PR 11). Every function under `lib/dal/program/` that
+    reaches the database calls `getHouseholdScope()`, or takes the `HouseholdScope` its caller
+    resolved (`reportProgramMiss`); the shared `lib/dal/quiet-db-errors.ts` (moved there at FAM-1 12b, for the day page's writes too) touches no data. The tenancy scan (`lib/dal/scoped.test.ts`)
+    reaches sub-directories, so it holds this directory to that. [write-path.md](./write-path.md) invariants 1, 2 and 8 still apply to the actions
+    and the DAL, though the guide gate no longer sends a PR there.
+25. **A new Server Action module brings its own registry and test files** (moved from
+    [program-builder.md](./program-builder.md) invariant 7 at Beta 1 chunk 0 PR 11), so a PR edits no
+    shared table ([write-path.md](./write-path.md) invariant 1 names the three files).
 
 ## Changing it
 
