@@ -2932,12 +2932,13 @@ Its refusals rolled back:
 
 - `EXPECT_REMOVE_PROGRAMS does not match these programs and the copies they keep …`: a copy was made,
   or the list changed, since the dry run. Dry run again, and read it back again.
-- `pre-flight (…)`: an app write since the dry run (someone put on it, or a log against it). As
-  above; the outcome is `refused: asked again`.
+- `pre-flight (…)`: a write since the dry run (someone put on it, a log against it, or a copy in
+  another household). As above: take it out of the list, and STOP 1 decides between `held:
+maintainer` and `refused: asked again`.
 - A `40P01` (a deadlock) or a `55P03` (the lock timeout): it rolled back; re-run from the dry run.
 
 No `✓ erased` line and no refusal: the outcome is `unknown`. Dry run again in the same shell: it
-counts as committed only when the `target:` is the same, it prints `production pin: yes` and no migration note, and it says
+counts as committed only when the `target:` is the same, it prints `production pin: yes` and no `migration check:` line, and it says
 `NOT FOUND` for every position (`M of M`). Found: nothing committed; start again at the dry run.
 
 Then `unset ERASE_HOUSEHOLD_PUBLIC_ID ERASE_REMOVE_PROGRAMS PROD_DB PROD_DB_PASSWORD`, close the
@@ -3419,10 +3420,11 @@ item's `public_id`**, `alternative offered: yes/no`, `accepted: yes/no`, `adult 
 confirmed, 3 days"), and for a Q12 rename `name replaced: yes`, the new name and a count, the apply date and the restore-branch-deleted date. **A removal run by `remove-programs`**
 ("Erase one athlete" → step 5a) is **one entry per program removed** (`OPS-3`'s restore reader takes
 one target per entry), and each records instead the household's `public_id`, the program's
-`public_id`, the run's kept copies' `public_id`s with their answers (keep, clear the name, or
-remove), the outcome (`committed`; `unknown`, then step 5a's read-back; `refused: asked again`, an
-app write since the dry run or a `pre-flight` line with STOP 1 at 0; `held: maintainer`, STOP 1 not
-0; or `withdrawn`), the target host, and the dates. Never the
+`public_id`, and the first entry of a run also the run's kept copies' `public_id`s with their answers
+(keep, clear the name, or remove; the dry run does not say which program each came from), the
+outcome (`committed`; `unknown`, then step 5a's read-back; `refused: asked again`, a `pre-flight`
+line, on the dry run or the apply, with STOP 1 at 0; `held: maintainer`, STOP 1 not 0; or
+`withdrawn`), the target host, and the dates. Never the
 `removable` marks, and never which check refused or whose row it was. **Kept:** after an athlete
 erasure, until that erasure's restore window has passed (7 days; no second branch is cut, and
 `OPS-3`'s replay re-applies it from this entry; the restore guard's target lines for it are `OPS-3`
@@ -3431,7 +3433,10 @@ after that erasure, until 3 days after the removal, with its own branch; on an o
 erasure before it), until 3 days after the removal, with its own branch; a `refused: asked again`
 entry until the household answers (asked once more; with no answer 30 days after that question it
 counts as keep, and the entry is deleted), then as this section's program case; a `held: maintainer`
-one until step 5a has run for it, then as `committed`; a `withdrawn` one is deleted then.
+one until step 5a has run for it, then as `committed`. **A hold has a limit:** when the maintainer's
+correction has not let step 5a run within 7 days of the request's answer, the household is told only
+that the program could not be removed yet, and asked again (keep it, or wait); from then it is
+`refused: asked again`, with its 30 days. A `withdrawn` entry is deleted then.
 An entry an athlete erasure's step 1 opened is marked `follows an athlete erasure` with that request's date, and holds nothing of the athlete's (never the profile's `public_id`). **Never who was on the program
 or trained on it** (reports (1) and (2) are told, not answered): that is the record the removal deletes.
 No names, no `profile_id`, no Clerk ids.
@@ -3591,8 +3596,9 @@ still honoured, but tell the maintainer first.
    its trash; the waitlist entry absent; the invitation no longer usable; the mailbox and the operator's
    copies searched again and clear; for a household, the Clerk users gone, except an account kept by step 6's rule. A store that failed is recorded as pending in the ledger and retried, without
    re-running the database erasure. For one child, a program removal Erase one athlete's step 5a
-   left `refused: asked again` is recorded as pending too: the household's program, asked about
-   once more, which does not hold up the child's close-out. The family is not told it is done until every applicable store
+   left `refused: asked again` or `held: maintainer` is recorded as pending too: the household's
+   program, asked about once more or waiting on the maintainer, which does not hold up the child's
+   close-out. The family is not told it is done until every applicable store
    reads back.
 8. **Close out:** record completion in the ledger, delete the held restore branch once its window
    has passed (the chosen runbook's rule), delete the withdrawal thread, and send the last message

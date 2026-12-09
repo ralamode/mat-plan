@@ -4631,7 +4631,15 @@ async function verifyRemoveProgramsEntry({ A_SCOPE, B_SCOPE }: VerifyContext): P
       // Round 1 (privacy P2-5): no planted name either; `copied_from_program_name` ('Only P') is the
       // column that can read as a child's name.
       assert.ok(
-        !['Only P', 'Removal probe', 'Removal sibling', 'priv-3-3b-'].some((n) => line.includes(n)),
+        ![
+          'Only P',
+          'Removal probe',
+          'Removal sibling',
+          'priv-3-3b-',
+          'priv-3-3i-',
+          'Copied since',
+          'Kept copy',
+        ].some((n) => line.includes(n)),
         `PRIV-3 3b-ii: no program, workout or athlete name in the output (${what}: ${line.slice(0, 40)})`,
       );
     }

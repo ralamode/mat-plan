@@ -325,7 +325,8 @@ log, or a program you chose to remove, used. A program another athlete has train
 removed, and we will tell you. **Nothing you answer holds up the athlete's erasure.** A program you
 ask to have removed is removed right after it. If, in between, another athlete starts on that
 program or logs against it, it is not removed, and we ask you again; if you don't reply within 30
-days, it is kept. A copied workout or a movement you ask to have removed is removed afterwards too, as
+days, it is kept. If something on our side holds a removal up, we remove it as soon as we have fixed
+that, and ask you again if it takes more than a week. A copied workout or a movement you ask to have removed is removed afterwards too, as
 its own request (below). For an athlete, the record of the deletion holds the athlete's internal identifier,
 the internal identifier of the household the request came from, whether the owner or the adult
 athlete asked, and the internal identifier of each program we asked you about with your answer (keep
@@ -334,7 +335,7 @@ request, it is deleted then. Removing a program keeps a record of its own: the i
 of the household and of each program removed, and of each copied workout we kept with your answer,
 and whether it was removed. It is kept until the restore window after the athlete's erasure has
 passed, or, if the program is removed more than four days after the erasure, until three days after
-it; when we have asked you again, until you answer or the 30 days are up. Any athlete can be erased on request: every athlete in the app was
+the removal; when we have asked you again, until you answer or the 30 days are up. Any athlete can be erased on request: every athlete in the app was
 added through it.
 
 **A program, a workout or a movement you typed can't be deleted in the app, but the household owner

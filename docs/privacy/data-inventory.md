@@ -33,7 +33,8 @@ only way a notice about minors' health data is worth anything.
 > waits either. `remove-programs` removes it right after the erasure, so the `waiting` entry is gone,
 > and the removal's own entry (household `public_id`, program ids, each kept copy's id with its answer,
 > outcome, target host) is kept to the erasure's restore window; a `refused: asked again` one until the
-> household answers, at most 30 days _(maintainer, 2026-12-08, erasure-19)_. §8 says what it holds and
+> household answers, at most 30 days _(maintainer, 2026-12-08, erasure-19)_; a `held: maintainer` one
+> until the removal runs, asked again after 7 days. §8 says what it holds and
 > how long. Nothing is received or sent anywhere new. The entry also records who asked (`owner` or `adult`), and its household id comes from the requester's own
 > sign-in. The athlete's name and id tail are printed to the
 > operator to compare with the request and recorded nowhere. Nothing is received or sent anywhere new.
@@ -1282,8 +1283,9 @@ an athlete erasure` with that request's date, holds nothing of the athlete's (ne
 `public_id`), and is held until the erasure has run; if the erasure is withdrawn, it is deleted then
 unless the household says that removal still stands. **A program removal run by `remove-programs`**
 ("Erase one athlete" step 5a, or a program nothing refers to, `PRIV-3` 3b-ii) is one entry per
-program removed, each holding the household's `public_id`, the program's `public_id`, the run's kept
-copies' `public_id`s with the household's answer (keep, clear the name, or remove), the outcome
+program removed, each holding the household's `public_id` and the program's `public_id`, the run's
+first entry also its kept copies' `public_id`s with the household's answer (keep, clear the name, or
+remove), the outcome
 (`committed`; `unknown` and its read-back; `refused: asked again`; `held: maintainer`, when another
 household's row blocks it, told to no one; `withdrawn`), the target host and the dates; never which check refused or
 whose row it was. After an athlete erasure it is kept until that erasure's restore window has passed
@@ -1292,7 +1294,7 @@ more than 4 days after the erasure, until 3 days after the removal, with its own
 ordinary request, as an item entry (3 days). `refused: asked again` is kept until the household
 answers: asked once more, with no answer 30 days after that question it counts as keep and the
 entry is deleted _(maintainer, 2026-12-08, erasure-19)_; `held: maintainer` until the removal runs,
-then as `committed`; `withdrawn` is deleted then. A `waiting` athlete entry left from before 3b-ii is
+then as `committed`, or, after 7 days, asked again as `refused: asked again`; `withdrawn` is deleted then. A `waiting` athlete entry left from before 3b-ii is
 kept as it was until step 5a runs for its programs, then as an athlete entry. It exists only because `OPS-3` cannot
 make a deletion survive a database restore without it, it lives **outside git and outside the restorable database**,
 and it is deleted once the restore windows have passed.
