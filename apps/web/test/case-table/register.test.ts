@@ -97,6 +97,10 @@ function caseFaults(
     ...cases
       .filter((c) => RG_ID.test(c.id) && !c.runners.includes('real'))
       .map((c) => `${c.id}: active, but not on the real runner`),
+    // An id that starts like one but is not an `RG_ID` (`RG02b`, `RG2`) would skip (3) and (5).
+    ...cases
+      .filter((c) => c.id.startsWith('RG') && !RG_ID.test(c.id))
+      .map((c) => `${c.id}: not an RG id`),
     // (5) Every RG case is a registered action entry.
     ...cases
       .filter((c) => RG_ID.test(c.id))
@@ -303,6 +307,9 @@ describe('(2)–(5) the cases agree with the register and the capabilities', () 
         'RG99: a case with no action entry',
       ]);
       expect(caseFaults(REGISTER, [real('tick-read-untick')], pending)).toEqual([]);
+      expect(caseFaults(REGISTER, [{ id: 'RG02b', runners: ['fake'] }], pending)).toEqual([
+        'RG02b: not an RG id',
+      ]);
     });
   });
 });
