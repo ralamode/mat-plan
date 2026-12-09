@@ -11,15 +11,19 @@ name: CodeQL
 # results; the plan's "Next" lists the traps of that change.
 #
 # WHAT A GREEN PR RESULT PROVES: no NEW alert of the default suite, at or above the
-# repository's failure threshold (a setting, not this file), against main's latest
-# analysis, with dataflow inside one package only (no install, below). A PR that
-# edits this file controls its own scan, so its green proves nothing.
+# repository's failure threshold (a setting, not this file), LOCATED ON A LINE THE
+# PR CHANGED ("No new alerts in code changed by this pull request"), with dataflow
+# inside one package only (no install, below). A new alert whose sink sits on an
+# unchanged line (a loosened guard upstream of an old sink) is not covered. A PR
+# that edits this file, or any CodeQL config or pack, controls its own scan, so its
+# green proves nothing.
 #
 # Triggers:
 #   pull_request into main — so a finding shows on the PR while it is cheap to fix.
 #                     Into main only: a stacked PR's base branch is never analysed,
-#                     so there would be nothing to compare with; it is scanned once
-#                     it is retargeted to main.
+#                     so there would be nothing to compare with; it is scanned on its
+#                     first push after it is retargeted to main (retargeting fires
+#                     `edited`, which this trigger does not listen to).
 #                     Dependabot's PRs are skipped (the job's `if:`): GitHub honours
 #                     `permissions:` for them, so a bump of an action below would run
 #                     the new, unreviewed SHA with security-events: write, which can

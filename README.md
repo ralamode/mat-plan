@@ -38,7 +38,8 @@ The feature-level version of this, with the invariants that live between files, 
 
 Accessibility is checked, not aspired to: a Playwright spec runs axe (WCAG 2.1 AA) plus a 44px
 tap-target measurement on every PR that touches code, unless the `ci-skip-e2e` label is set. Tests are
-Playwright E2E + Vitest, and CodeQL scans every pull request (advisory), every push to `main`, and runs weekly. Two CI checks are
+Playwright E2E + Vitest, and CodeQL scans every pull request into `main`
+(advisory), every push to `main`, and runs weekly. Two CI checks are
 required to merge, `quality` and `gitleaks`; the rest, the Playwright smoke included, are not yet
 ([AGENTS.md](./AGENTS.md) → "Local hooks vs CI merge-gates").
 

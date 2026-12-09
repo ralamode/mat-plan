@@ -1501,7 +1501,7 @@ success.` Harmless there — nothing referenced the files yet.
   (Mon 06:17 UTC), and `workflow_dispatch`** ([plan](./plans/td-codeql-on-pull-requests.md)). On a PR it is
   **advisory**: not a required check, and not a safety gate. A red result is graded by what it reports
   ([review-pr](../.claude/skills/review-pr/SKILL.md)), and a green one means only that no new default-suite
-  alert crossed the repository's threshold against `main`'s latest analysis. It is part (a) of the Beta 1
+  alert over the repository's threshold sits on a line the PR changed. It is part (a) of the Beta 1
   tech-debt item "CodeQL never runs on a pull request, e2e and the mutation proof are not required
   checks…"; part (b), `e2e` and `mutations-total` as required checks, is the maintainer's ruleset change,
   and part (c), an e2e set for two devices, forced colours and 200% text, waits for the day page's Beta 1

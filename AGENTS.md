@@ -384,8 +384,8 @@ movement picker.
   **CodeQL is NOT a gate**: it runs on every PR into `main` (Dependabot's skipped), on push to
   `main`, weekly and on demand, but is not required and is never cited as a safety argument. A red
   result is graded by what it reports, not as an automatic P0 (the rule:
-  [review-pr](./.claude/skills/review-pr/SKILL.md) → "CodeQL"); a finding shows on the PR as the
-  results check's annotations ([plan](./docs/plans/td-codeql-on-pull-requests.md)).
+  [review-pr](./.claude/skills/review-pr/SKILL.md) → "CodeQL"), and a green one covers only new
+  alerts on the lines the PR changed ([plan](./docs/plans/td-codeql-on-pull-requests.md)).
   **The sign-in drift check is NOT a PR check** (`signin-drift.yml`: weekly against production, on
   demand, and on a PR only when its own files change); a red scheduled run opens one issue.
   **The PR Mermaid check (`pr-mermaid`) runs on every PR but is NOT required**: its own workflow,

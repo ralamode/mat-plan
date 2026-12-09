@@ -20,6 +20,9 @@ are recorded in [tech-debt.md](../tech-debt.md) → the CodeQL note). Part (a) o
     [ci-e2e-auto-skip.md](./ci-e2e-auto-skip.md).
   - **Spoofing.** A PR can add a job named `CodeQL` that reports success. A required check must pin
     its source app in the ruleset, and an agent reading checks by name must check `app.slug`.
+  - **Coverage.** The PR check reports only alerts on changed lines. Whether a loosened guard
+    upstream of an unchanged sink ever turns it red is unverified, and worth a probe before it
+    blocks a merge.
   - **The Dependabot skip** below is job-level, which is fine for an advisory check; a required one
     needs it at step level (same plan).
 - **Gates nothing.** No lane waits on it.
@@ -77,7 +80,8 @@ while it is still cheap to fix.
   a new `error`-level, or high or critical security, alert); the agents' token cannot read it, and
   this change does not touch it.
 - **Base branch: `main` only.** A stacked PR's base is a feature branch that is never analysed, so
-  its comparison would have nothing to compare with. It is scanned once it is retargeted to `main`,
+  its comparison would have nothing to compare with. It is scanned on its first push after it is retargeted to `main` (retargeting fires `edited`, which
+  the trigger does not listen to),
   which AGENTS.md requires before its parent merges. _Unverified:_ what the check shows when `main`'s
   analysis of the base commit is not uploaded yet (the two minutes after a merge, or a dropped main
   run); expected a warning or a comparison with an older analysis, graded as unknown (Severity rule).
@@ -99,8 +103,11 @@ write` and `contents: read`. Two other cases:
   - **Never `pull_request_target`.** It would run with the base repo's write token against a fork's
     code. The header says so, as `pr-mermaid.yml`'s does.
 - **What green proves, and what it does not.** Green means no new alert of the default suite at or
-  above the repository's threshold, against `main`'s latest analysis, with dataflow inside one
-  package only (no install, so `@mat-plan/*` imports are not resolved). A PR that edits `codeql.yml`
+  above the repository's threshold **located on a line the PR changed** (the check's own title: "No
+  new alerts in code changed by this pull request"; the run log shows diff-informed analysis), with
+  dataflow inside one package only (no install, so `@mat-plan/*` imports are not resolved). A new
+  alert whose sink is on an unchanged line, such as a loosened guard upstream of an old sink, is not
+  covered, so the diff is still read for it. A PR that edits any CodeQL workflow, config or pack file
   controls its own scan, so its green proves nothing. CodeQL is not cited as a safety gate.
 
 ## Severity rule (AGENTS.md and `review-pr`)
@@ -211,3 +218,25 @@ because a workflow's triggers and the token in reach change. No external read (C
 - Security: S1 to S4 closed; P0 0 · P1 0 · P2 1. A fork-refused or skipped run is unknown, not
   clean, and the cause is read from the job log: **accepted** (Severity rule).
 - All three are wording fixes, checked by the author (AGENTS.md → "One pass per finding set").
+
+**Diff review, round 1** (head 9edf6447; comments on #963)
+
+- Correctness P0 0 · P1 1 · P2 4; security P0 0 · P1 1 · P2 2.
+- Correctness P1, the shipit bar still needs every check green: **holds.** `review-pr`'s `checks.txt`
+  reading and shipit bar carve CodeQL out, pointing at its rule.
+- Security P1 (and correctness P2-2), green was described as "no new alert" while GitHub reports
+  only alerts on changed lines: **holds.** Every green definition now says "on a line the PR
+  changed" and names what it misses. The second probe it proposes (a loosened guard upstream of an
+  unchanged sink) is **not run**: the docs no longer claim that case, and it needs a real sink a
+  guard protects on `main`. It is a question for the decision to make CodeQL required (Next).
+- Correctness P2-3, a retargeted stacked PR is not scanned until its next push: fixed (wording).
+- Correctness P2-4, the definition of done's stale "No check is required": filed in the Beta 1
+  tech-debt list.
+- Correctness P2-5, the README overstated the PRs scanned: fixed.
+- Security P2-1, alerts on a check that is not red were never read: fixed in `review-pr` (read them
+  whenever the count is above 0; a medium alert is P2 at least).
+- Security P2-2, `analyze` read by name, and a fork PR editing CodeQL's files controls the log the
+  exemption reads: fixed in `review-pr` (by source app and workflow path; no exemption for such a PR).
+- Rejected: ADR 0007's `codeql.yml:23-27` line reference is a dated record of the repo at the time,
+  not a live pointer.
+- Re-check: each lens reads only the fix diff.
