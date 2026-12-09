@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
 # Self-test for check-no-symlinks.mjs: throwaway git repos, one per case. Offline only.
+# Every inherited GIT_* variable is removed first (a hook exports GIT_DIR: docs/lessons.md), global
+# and system config are ignored, and this repository is checked unchanged at the end.
 #
 #   bash .github/scripts/check-no-symlinks.test.sh
 set -uo pipefail
 
-guard="$(cd "$(dirname "$0")" && pwd)/check-no-symlinks.mjs"
+here="$(cd "$(dirname "$0")" && pwd)"
+guard="$here/check-no-symlinks.mjs"
+repo="$(cd "$here/../.." && pwd)"
+for v in $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; done
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+bare_before="$(git -C "$repo" config --get core.bare)"
+head_before="$(git -C "$repo" rev-parse HEAD)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 fails=0
@@ -17,6 +25,8 @@ fresh() {
   git -C "$tmp/r" -c user.email=t@t -c user.name=t commit -qm t
 }
 commit() { git -C "$tmp/r" -c user.email=t@t -c user.name=t commit -qm t; }
+# must <cmd…>: a fixture step that fails stops the suite, so a pass case cannot pass on a broken setup
+must() { "$@" || { printf '✗ fixture setup failed: %s\n' "$*"; exit 1; }; }
 
 # expect <name> <exit> <text-or-empty> [<absent-text>]: runs the guard in $tmp/r
 expect() {
@@ -31,12 +41,13 @@ expect() {
 
 # --- pass ---
 fresh
-printf '#!/bin/sh\n' >"$tmp/r/run.sh" && chmod +x "$tmp/r/run.sh"
-git -C "$tmp/r" add run.sh && commit
+printf '#!/bin/sh\n' >"$tmp/r/run.sh" && must chmod +x "$tmp/r/run.sh"
+must git -C "$tmp/r" add run.sh && must commit
+must grep -q '^100755 ' <<<"$(git -C "$tmp/r" ls-files --stage -- run.sh)"
 expect "regular and executable files pass" 0 "no symbolic links"
 
 fresh
-ln -s a.txt "$tmp/r/untracked-link"
+must ln -s a.txt "$tmp/r/untracked-link" && must test -L "$tmp/r/untracked-link"
 expect "an untracked link is not in the index" 0 ""
 
 # --- fail ---
@@ -66,7 +77,7 @@ expect "  … the second" 1 '"two\tlink"'
 
 # A link removed from the working tree but still in the index is still tracked.
 fresh
-ln -s a.txt "$tmp/r/gone" && git -C "$tmp/r" add gone && commit && rm "$tmp/r/gone"
+ln -s a.txt "$tmp/r/gone" && git -C "$tmp/r" add gone && commit && must rm "$tmp/r/gone"
 expect "a committed link deleted only from disk still fails" 1 '"gone"'
 
 # The index is the source, not the disk: a link recorded with a regular file in its place on disk.
@@ -87,12 +98,50 @@ if [ "$code" -eq 1 ] && grep -qF '"top-link"' <<<"$out"; then
   printf '✓ run from a subdirectory, a link elsewhere fails\n'
 else printf '✗ from a subdirectory: want exit 1 + "top-link", got %s\n%s\n' "$code" "$out"; fails=$((fails + 1)); fi
 
+# A link-versus-link merge conflict leaves stages 1-3, all mode 120000: one link, named once.
+fresh
+ln -s a.txt "$tmp/r/l" && git -C "$tmp/r" add l && commit
+base="$(git -C "$tmp/r" symbolic-ref --short HEAD)"
+git -C "$tmp/r" branch -q other
+printf 'b\n' >"$tmp/r/b.txt" && ln -sfn b.txt "$tmp/r/l" && git -C "$tmp/r" add -A && commit
+git -C "$tmp/r" checkout -q other
+printf 'c\n' >"$tmp/r/c.txt" && ln -sfn c.txt "$tmp/r/l" && git -C "$tmp/r" add -A && commit
+git -C "$tmp/r" -c user.email=t@t -c user.name=t merge -q "$base" >/dev/null 2>&1 # conflicts: exit 1
+out="$(cd "$tmp/r" && node "$guard" 2>&1)"
+code=$?
+stages="$(git -C "$tmp/r" ls-files --stage -- l | wc -l | tr -d ' ')"
+if [ "$stages" -eq 3 ] && [ "$code" -eq 1 ] && [ "$(grep -c '^  "l"$' <<<"$out")" -eq 1 ]; then
+  printf '✓ a conflicted link (3 stages) fails and is named once\n'
+else printf '✗ conflicted link: want 3 stages, exit 1, "l" once; got %s stages, exit %s\n%s\n' "$stages" "$code" "$out"; fails=$((fails + 1)); fi
+
+# A pathspec mode from the environment cannot narrow the listing to nothing.
+fresh
+ln -s a.txt "$tmp/r/env-link" && git -C "$tmp/r" add env-link && commit
+out="$(cd "$tmp/r" && GIT_LITERAL_PATHSPECS=1 node "$guard" 2>&1)"
+code=$?
+if [ "$code" -eq 1 ] && grep -qF '"env-link"' <<<"$out"; then printf '✓ GIT_LITERAL_PATHSPECS=1 still finds the link\n'
+else printf '✗ GIT_LITERAL_PATHSPECS: want exit 1, got %s\n%s\n' "$code" "$out"; fails=$((fails + 1)); fi
+
 # --- fails closed ---
+out="$(cd "$tmp/r" && GIT_INDEX_FILE="$tmp/no-such-index" node "$guard" 2>&1)"
+code=$?
+if [ "$code" -eq 2 ]; then printf '✓ an index that lists nothing (missing GIT_INDEX_FILE) exits 2, never 0\n'
+else printf '✗ missing GIT_INDEX_FILE: want exit 2, got %s\n%s\n' "$code" "$out"; fails=$((fails + 1)); fi
+
+rm -rf "$tmp/r" && mkdir -p "$tmp/r" && git -C "$tmp/r" init -q
+expect "a repository that tracks nothing exits 2" 2 "any tracked file"
+
 mkdir -p "$tmp/nogit"
 out="$(cd "$tmp/nogit" && GIT_CEILING_DIRECTORIES="$tmp" node "$guard" 2>&1)"
 code=$?
 if [ "$code" -eq 2 ]; then printf '✓ outside a repo exits 2, never 0\n'
 else printf '✗ outside a repo: want exit 2, got %s\n%s\n' "$code" "$out"; fails=$((fails + 1)); fi
+
+if [ "$(git -C "$repo" config --get core.bare)" != "$bare_before" ] ||
+  [ "$(git -C "$repo" rev-parse HEAD)" != "$head_before" ]; then
+  printf '✗ this repository changed during the test (core.bare or HEAD)\n'
+  fails=$((fails + 1))
+fi
 
 if [ "$fails" -ne 0 ]; then echo "check-no-symlinks self-test: $fails failure(s)"; exit 1; fi
 echo "check-no-symlinks self-test: all passed"
