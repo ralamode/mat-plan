@@ -20,7 +20,8 @@ approved plan, except `OPS-3`'s restore drill. The forward view is [roadmap.md](
 "Active milestone".
 
 **Beta 1's first gate (2026-12-09):** its contract, chunk 0, is merged through PR 10, and PR 11
-records the freeze, which is Gate A: after it, the migrations and the three screen lanes start
+records the freeze checks. Gate A passes when the two still open (the cold dry run and lane L's
+inventory) close; after it, the migrations and the three screen lanes start
 ([spec](./specs/beta-1-g1-first-invited-family.md), [milestone](./milestones/beta-1.md)).
 
 ### Earlier — the picture before `FAM-1` (kept as written, 2026-11-13)

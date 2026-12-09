@@ -84,7 +84,7 @@ describe('Household setup: owed by the setup writer (chunk 2w)', () => {
 // and the resolver).
 describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w', () => {
   it.todo(
-    '2w: the dated Put on deletes putOnAction’s all-seven guard, its test, and every pointer to it (assignDraftSchema, program-contract 39, program-builder, program-writers 23) (plan P27)',
+    '2w: the dated Put on deletes putOnAction’s all-seven guard, its test, and every pointer to it (assignDraftSchema, program-contract 39, program-writers 23 and 26) (plan P27)',
   );
   it.todo(
     '2w: one `already_on_day` refuses the whole Change days, and no weekday row is written (P24; spec § Delta 6, decision 7, bound (d))',

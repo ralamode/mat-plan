@@ -1,4 +1,4 @@
-# Beta 1 gate 1, chunk 0 — the contract freeze (Gate A)
+# Beta 1 gate 1, chunk 0 — the contract freeze record (Gate A's checks)
 
 [Plan → § PR 11](../plans/beta1-g1-chunk-0-contract.md#pr-11--0e-i-and-0f--ownership-the-docs-fixes-and-the-freeze-docs-only).
 Documents, guide ownership and one number block; nothing a person sees changes.
@@ -11,4 +11,4 @@ Documents, guide ownership and one number block; nothing a person sees changes.
   another household's id, and Gate A without a board file), and ADR 0010 and ADR 0007 gain the lines
   the freeze's re-read found. The six docs fixes the spec listed are made. Erasure's number block
   grows by 860–869. `program-contract.md` records the six freeze checks; the cold dry run and lane
-  L's inventory are still open.
+  L's inventory are still open, so Gate A has not passed yet.

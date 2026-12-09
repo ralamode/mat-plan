@@ -297,6 +297,20 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
     database failure the lookup throws to `error.tsx` as `rowScope`'s own query would.
     [write-path.md](./write-path.md) invariants 1, 2 and 8 still apply to the actions and the DAL,
     though the guide gate no longer sends a PR there.
+32. **A new Server Action module brings its own registry and test files** (moved from
+    [day-page.md](./day-page.md) invariant 13 at Beta 1 chunk 0 PR 11), so a PR edits no
+    shared table ([write-path.md](./write-path.md) invariant 1 names the three files). The
+    exceptions are the two pinned lists: the module list in `app/pages-need-a-session.test.ts`, and
+    the row-limit list in `mutating-actions.test.ts` (one line each, sorted).
+33. 🔴 **Today is read in the row actions and nowhere below** (moved from [day-page.md](./day-page.md)
+    invariant 17 at Beta 1 chunk 0 PR 11; AGENTS.md → Server conventions, Time; FAM-1 board, 2026-11-16; plan row 12b's "works out the athlete's `today`" is the action's job, not `day.ts`'s). The
+    action calls `getActiveLocalDay()`; `lib/dal/day/day.ts` and lane E's writers take `today` as an
+    argument, and the writer holds the row's `day` to the window itself (`rowDayOpen`: today and
+    yesterday, never a later day, an archived athlete never). So a crafted older or future day
+    answers `closed_day` whatever the page rendered. Since 12c the older forms' `isWritableDay` and
+    `resolveDeclaredDay` are the same window (they call the shared `inWritableWindow`, D32), so
+    bodyweight, practice and a row agree. The page reads today too, from the same zone, to resolve
+    the day it renders and hand it to `getDayPlan`.
 
 ## Fake parity
 

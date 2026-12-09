@@ -158,10 +158,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     message and no longer counts as "not saved": there is nothing left to retry. The count is an
     effect of the row's own failure, so a row that succeeds, reloads or leaves the page stops
     counting.
-13. **A new Server Action module brings its own registry and test files**, so the lane edits no
-    shared table ([write-path.md](./write-path.md) invariant 1 names the three files). The
-    exceptions are the two pinned lists: the module list in `app/pages-need-a-session.test.ts`, and
-    the row-limit list in `mutating-actions.test.ts` (one line each, sorted).
+13. **A new Server Action module brings its own registry and test files**: moved to
+    [day-writers.md](./day-writers.md) invariant 32 at Beta 1 chunk 0 PR 11, with the row actions.
 14. 🔴 **Change never puts a load in the wrong unit.** The writer judges a Change in the unit the
     row was LOGGED in (`loggedRowUnit`, contract change C28), but this screen's field shows and
     sends the item's current unit, so **a load logged in another unit is never a field**
@@ -209,14 +207,10 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     An added node is read alone where the engine honours `aria-atomic="false"` (a device pass is
     owed for VoiceOver and TalkBack); joining sentences in one node re-read the earlier ones (#786).
 
-17. 🔴 **Today is read in the row actions and nowhere below** (AGENTS.md → Server conventions, Time; FAM-1 board, 2026-11-16; plan row 12b's "works out the athlete's `today`" is the action's job, not `day.ts`'s). The
-    action calls `getActiveLocalDay()`; `lib/dal/day/day.ts` and lane E's writers take `today` as an
-    argument, and the writer holds the row's `day` to the window itself (`rowDayOpen`: today and
-    yesterday, never a later day, an archived athlete never). So a crafted older or future day
-    answers `closed_day` whatever the page rendered. Since 12c the older forms' `isWritableDay` and
-    `resolveDeclaredDay` are the same window (they call the shared `inWritableWindow`, D32), so
-    bodyweight, practice and a row agree. The page reads today too, from the same zone, to resolve
-    the day it renders and hand it to `getDayPlan`.
+17. 🔴 **Today is read in the row actions and nowhere below**: moved to
+    [day-writers.md](./day-writers.md) invariant 33 at Beta 1 chunk 0 PR 11, with the row actions.
+    The page reads today too, from the same zone, to resolve the day it renders and hand it to
+    `getDayPlan`, and never below that.
 18. **No refusal marks the field.** The screen checks every number by the writer's own rule
     (`fillRowValues`) before sending it, so a refused ✓ or Change is never the typed number's
     fault: `bad_value` from the server means the item changed under the page, and offers Reload.

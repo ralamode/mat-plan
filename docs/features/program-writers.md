@@ -365,6 +365,85 @@ flowchart TD
 25. **A new Server Action module brings its own registry and test files** (moved from
     [program-builder.md](./program-builder.md) invariant 7 at Beta 1 chunk 0 PR 11), so a PR edits no
     shared table ([write-path.md](./write-path.md) invariant 1 names the three files).
+26. 🔴 **The actions and the program DAL** (step 7a-i; engineering panel, 2026-11-16; moved from
+    [program-builder.md](./program-builder.md) invariant 19 at Beta 1 chunk 0 PR 11):
+    - Only `lib/dal/program/` imports lane P's writers and reads; everything else reaches them
+      through it (`apps/web/test/program-imports.test.ts`, its `ALLOWED_IN`). The one exception is
+      `workoutInHousehold`, which the day DAL (`lib/dal/day/`, 12b) may import as well, for its
+      scope-miss report.
+    - A miss is reported only after a writer or read has said "not here", never on a success, and
+      once per request: the program first, then the workout; an item's miss reports nothing. A
+      failed check reports nothing and never changes the answer.
+    - **Only a page under `app/programs/` imports `actions.ts` or `actions.contract.ts`** (since
+      7b-i, when the stay-dark pin lifted with the privacy list it owed). A component gets the
+      actions as props; no client component imports lane P's reads or `lib/dal/program/`. The same
+      test holds the notice and inventory to the sentences 7b-i rewrote.
+    - **The page reads** (`getProgramList`, `getProgramView`, 7b-i) take primitives, because
+      `cache()` compares by identity. The view keeps `getWorkoutDraft`'s order: a non-uuid id is
+      `null` with no report; no scope or a miss is reported once. The list names no id, so a missing
+      scope reports nothing and the page sends the caller Home.
+    - **Home's programs lines are ONE read for the page** (`getProgramsByAthlete(today)`, 15 PR 3),
+      never one per tile; Home skips it with no household or no athletes. A tile with no entry
+      shows no line rather than "No program yet". The line uses the day page's words
+      (`PROGRAM_COPY.line`), `startsText` for a program that has not begun (`hasStarted`, the
+      program page's rule), `lastDayText` for one taken off today (dates with no-break spaces,
+      `unbrokenDay`) and `NO_PROGRAM_YET_LINE` for none. The tile's link is named by
+      `aria-labelledby` (name and kind) and described by the line, so a program named after an
+      athlete never changes what the link is called.
+    - **The real `ProgramActions` is `PROGRAM_ACTIONS`** (`actions.contract.ts`, 7a-ii), the six
+      required members, and `putOn` and `takeOff` since step 15. Not in `actions.ts`: a
+      `'use server'` module exports only async functions.
+    - **Put on and Take off** (15 PR 1) read today in the action (`getActiveLocalDay`) and hand it
+      to the DAL and lane P's writer, which is the one check of `from` (today or tomorrow); the
+      action does not check it again. ⚠️ **Until chunk 2w, Put on takes only all seven weekdays**
+      (`putOnAction`'s docblock says why); the dialog sends all seven and offers no choice of days. A success revalidates the builder, Home and the day page of
+      each athlete named. Take off answers the writer's `lastDay`, never its own. A `not_found`
+      reports the program, then the first athlete id (input order) not among the household's
+      athletes, archived ones included (`reportAssignMiss`, one `listHouseholdAthletes` read): an
+      archived athlete of this household names nothing outside it, so it is not reported.
+    - **Program order** (15c PR 2) is the one action outside `app/programs/` that reaches
+      `lib/dal/program/`: the day page's `reorderProgramsAction` (`app/p/[profileId]/row-actions.ts`,
+      lane C's module) calls `reorderHouseholdPrograms` and, on success, `refreshAssignment`
+      (`lib/dal/program/revalidate.ts`, shared with Put on and Take off). Today comes from the action,
+      as for Put on. A `not_found` reports the athlete alone (`reportAthleteMiss`, the same athlete
+      probe); an `invalid` reports the first program id that is not the household's
+      (`reportOrderProgramMiss`: one `programIdsIn` query for every id, on a refusal only), and a stale list of its own programs
+      reports nothing. The answer is the writer's either way.
+    - **A week that names a workout twice on a day is `once_per_day`**, not `invalid`, before the
+      DAL (`weekRepeatsAWorkout`), as the preview's fake and lane P's writer answer (C25); the
+      editor reads it as a stale page.
+    - **The caps stop at their entry points, and `limit_reached` has words per screen** (contract
+      C35; 7b plan §Caps). On the program page (7b-i): "+ New workout" at `MAX_PROGRAM_WORKOUTS` is
+      an `aria-disabled` button with `programFullText` under it; a day's "+ Add" at
+      `MAX_DAY_SLOTS` is `aria-disabled` + `PENDING_CLASS`, a tap says `dayFullText` and opens no
+      form, the hint sits under the header row (`aria-describedby` only while full), and focus stays
+      on it after the 30th add; a full day's checkbox in the add form and in Copy (this program
+      only) is inactive, "Tuesday, full". `weekRefusal(reason, sent)` names the full days and does
+      not refresh; `copyRefusal` names both causes (D13), or only the program's into this program
+      with no day picked, on To (`aria-invalid`, focused). The words come from the shared consts and
+      say "is full … holds at most N". In the editor (7b-ii): `saveRefusal(limit_reached)` says the
+      program is full and the workout wasn't saved; `newItemRefusal(limit_reached)` and the
+      "+ New item" stop are invariant 16's. `saveWeekAction`
+      answers a day past `MAX_DAY_SLOTS` as `limit_reached`, after `once_per_day` and before
+      `invalid`, as the preview's fake does.
+    - **Each miss report walks its ids in the writer's order** (`report-miss.ts`, one first-miss
+      helper): a week's program, then each workout it names (distinct, every one, looked up in
+      one read of the program's live workout ids, lane P's `programWorkoutIds`, 6c-ii); a copy's
+      TARGET program, then its source workout by id alone
+      (`workoutInHousehold`).
+    - **"How to"** (`getHowTo`, `lib/dal/program/picker.ts`, 7b): one option's steps, resolved
+      among the caller's own options (one cached `householdMovementRows` read, shared with the
+      picker's data), or `null`; served by `app/programs/how-to/[optionId]/route.ts`.
+    - **The item picker's data** (`lib/dal/program/picker.ts`, CAT-3 P11-i): the household's own
+      items and every library row (since CAT-3 PR 2 the catalog arm is `movementIsCatalog()` alone;
+      production holds no old built-in since the
+      fresh start, and the persistent preview none once it is reset). Lane P's read builds each one
+      (`catalogArmOption`): the taxonomy from `movement_equipment` and `movement_muscles`, on the
+      DATABASE ROW's name, tracking type, unit and bodyweight flag, since the row is what a save and
+      a log use (board, 2026-11-17), and the library entry's aliases, so `newItem` matches over
+      exactly the aliases the picker shows. `pickerOptionOf` only copies the option field by field
+      and returns a `ListedOption`, so the read cannot send an `UnreadLibraryRow`. The slug never
+      leaves the DAL (a keys test).
 
 ## Changing it
 
