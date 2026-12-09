@@ -88,7 +88,7 @@ high-stakes:** run Opus, and escalate a single lens if a finding turns out to ne
 **Record the call, every time** _(maintainer, 2026-11-16)_, so this table can be tuned from
 evidence: every review report, every `## shipit` comment and every panel log carries one line:
 
-> Models: high-stakes <area from the table | no> · <lens>: <model>, … · external: <model | not run> · second pass: <model>
+> Models: high-stakes <area from the table | no> · <lens>: <model>, … · external: <model | not run> · second pass: <model | none needed>
 
 A single-pass review with no lens agents names the reviewing session's own model. Do not leave it out
 when the answer is "opus, not high-stakes": that is the data point that shows where the line sits.

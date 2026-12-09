@@ -69,7 +69,7 @@ Tell the user, in one short block, what this task owes before it can ship:
 | changes the schema                                                   | a generated migration + the DB rules (AGENTS.md → "Database / migration PR rules")              |
 | touches a file a feature guide owns                                  | that guide updated in the same PR (`pnpm guides:check`)                                         |
 | changes a pivotal flow or data model                                 | a Mermaid diagram in the PR description + [docs/architecture.md](../../../docs/architecture.md) |
-| is docs, copy, a config one-liner or a single-file mechanical change | no plan; still `ship-pr`                                                                        |
+| is docs, copy, a config one-liner or a single-file mechanical change | no plan; the lenses of any row it matches in AGENTS.md → "Review by risk"; still `ship-pr`      |
 
 If a plan is owed, **no implementation code is committed before the plan is reviewed**. Go to
 `plan-with-panel` next.

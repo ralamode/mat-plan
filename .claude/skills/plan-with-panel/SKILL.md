@@ -60,7 +60,7 @@ concurrently. The prompt only has to name the target: _"Review the plan at `docs
 (`Lens: 1` interaction · `Lens: 2` a11y/360px · `Lens: 3` trust); for any other UI change, once with
 all three sub-lenses, spawned `effort: medium`.
 
-A one-off lens with an inline prompt (perf/CWV for a heavy page) counts toward the three; name the table lens it replaces.
+A one-off lens with an inline prompt (perf/CWV for a heavy page) counts toward the three and may replace only `architecture-` or `correctness-reviewer`; name the lens it replaces.
 
 **Claims about third-party behaviour cite the source at the pinned version**, not its README. On
 DX-1 that rule turned "read-only by default" into "writes the job token into `.git/config`".
@@ -101,8 +101,8 @@ authority check and leaves them unanswered has skipped a repo rule, not a nicety
 
 ## 4. Re-review and hand off
 
-- Re-review only a fix to a P0 or P1: send the **revised** passages back to the lens that raised it
-  (one light pass, spawned with `effort: medium`). Iterate until no blocking concern survives. A P2
+- Re-review only a fix to a BLOCKING or SHOULD critique: send the **revised** passages back to the lens that raised it
+  (one light pass, spawned with `effort: medium`). Iterate until no blocking concern survives. A NIT
   fix is your own check.
 - Link the plan from its row in `docs/plan.md`.
 - **Stop and hand the plan to the user for human review.** Summarise what the panels changed, the
@@ -123,7 +123,7 @@ authority check and leaves them unanswered has skipped a repo rule, not a nicety
 
 ## Done when
 
-- [ ] The plan is at `docs/plans/<id>-<slug>.md`, linked from its `docs/plan.md` row, with its roadmap-alignment line.
+- [ ] When a plan is owed: it is at `docs/plans/<id>-<slug>.md`, linked from its `docs/plan.md` row, with its roadmap-alignment line.
 - [ ] Exactly the lenses the risk table names ran, in parallel, and every UI change got its UX panel before implementation.
 - [ ] Every material critique has a verdict in the review-response log, and the rejections stay.
 - [ ] Each fix the log claims is in the plan's text.

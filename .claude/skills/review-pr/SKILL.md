@@ -149,7 +149,7 @@ with no rule citation is taste. Mark it P2, or drop it.
    only checks that it was touched, not that it's right; read the diff against its invariants),
    `docs/plan.md` row, the plan's review-response log, lessons.md if a failure took several attempts,
    `docs/architecture.md` + a Mermaid diagram for a pivotal flow or model change.
-8. **Process obligations.** Is a plan owed (CI/migration/auth/subsystem/multi-file logic)? Did UI
+8. **Process obligations.** Is a plan owed (the plan threshold in AGENTS.md → Review by risk), and did the lenses its rows name run? Did UI
    get a UX panel log and three-width screenshots? Is the title a lowercase Conventional Commit? Does
    the description claim a gate that isn't in `.github/workflows/`? **If the diff touches identity,
    the household scope, roles, sharing or the movement catalog, does the plan's review-response log
@@ -273,6 +273,8 @@ and list what was checked.
 The workflow runs this skill with a narrow tool set and no subagents. Everything above applies,
 except:
 
+- **No external read and no lens agents.** The report's `Models:` line says `external: not run (CI)`;
+  where the risk table owes an external read, it runs locally before the shipit.
 - **Tools:** `Read`, `Grep`, `Glob`, and `Edit` on the one output file the prompt names. No shell,
   no network, no subagents, so the review is a **single pass** (the fan-out table is local-only).
   Skip the `debug-ci-failure` hand-off, the `pnpm verify` re-run, and step 5's throwaway probe: when a
@@ -309,7 +311,7 @@ When asked to iterate until a PR is ready, post the approval as a PR comment who
 these hold:
 
 - every P0 and P1 is fixed (or explicitly declined with the reason), and the P2s are fixed or filed
-- a **fresh** second-pass review confirms it: an agent that didn't write the fixes
+- each P0 and P1 fix was re-checked by a lens that didn't write it, reading only the fix (AGENTS.md → Review by risk, "One pass per finding set"); none is owed when the review found no P0 or P1
 - CI is green on the current head, and the PR is **MERGEABLE** and up to date with `main`, checked with
   git (`git fetch origin && git merge-base --is-ancestor origin/main origin/<branch>`): with branch
   protection off, GitHub shows a behind PR as `clean`. **Behind only by unrelated commits is
@@ -317,7 +319,7 @@ these hold:
 
 The comment lists what changed since the review, the merge order if other approved PRs overlap, and
 the **`Models:` line** for every pass that led to it: high-stakes or not, and the model each lens and
-the second pass ran on ([the policy](../README.md#when-a-lens-runs-on-fable)).
+any re-check ran on ([the policy](../README.md#when-a-lens-runs-on-fable)).
 
 ### Merging a PR that is behind `main`
 

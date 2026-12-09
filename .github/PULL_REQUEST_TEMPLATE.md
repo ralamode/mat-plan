@@ -49,7 +49,7 @@
 
 <!-- The lenses AGENTS.md → "Review by risk" names for this change, the `Models:` line, and each
      finding's verdict (fixed / rejected, why). A PR with a plan points to its review-response log.
-     Docs, copy and single-file mechanical changes: "none (author re-read)". -->
+     Docs, copy and single-file mechanical changes that match no other row: "none (author re-read)". -->
 
 ## Test Configuration
 

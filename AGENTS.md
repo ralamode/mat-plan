@@ -415,36 +415,47 @@ build`; default-to-run). Override with the
 The kind of change decides which reviewers it gets, so two similar changes always get the same
 check, and a small change carries no more paperwork than its risk earns. The lenses are the named
 agents in [`.claude/agents/`](./.claude/agents/); their models follow
-[the Fable table](./.claude/skills/README.md#when-a-lens-runs-on-fable).
+[the Fable table](./.claude/skills/README.md#when-a-lens-runs-on-fable). Read the rows top to bottom
+and take every row the change matches.
 
-| Kind of change                                                                                                                                                          | Lenses                                                                                                                                     | External read |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
-| Schema, migration, seed or correction (`packages/db/migrations/**`, `schema.ts`, the seed, `scripts/corrections/**`)                                                    | `db-safety-reviewer` · `correctness-reviewer`                                                                                              | yes           |
-| Auth, the household scope, erasure, export or another privacy path, a new dependency or third-party call (`lib/dal/**`, `docs/privacy/**`, the erasure and export code) | `security-reviewer` · `privacy-reviewer`                                                                                                   | yes           |
-| The write path, loads or a contract shape (`packages/db/src/writers/**`, `packages/engine/**`, `packages/shared/src/program/**`, `*-shapes.ts`, `*actions*.ts`)         | `correctness-reviewer` · `architecture-reviewer`, prompted on the shape's consumers                                                        | yes           |
-| Anything a person sees (a `.tsx` that renders, copy on a screen)                                                                                                        | `ux-reviewer`, **before implementation**: three times (one per sub-lens) for a new screen or flow, once (all sub-lenses) for anything else | no            |
-| CI, hooks and guards (`.github/**`, `.claude/hooks/**`, a `package.json` script a gate runs)                                                                            | `correctness-reviewer`, plus `security-reviewer` when a workflow's permissions, secrets or third-party actions change                      | no            |
-| Any other product code (a feature, a refactor, a test)                                                                                                                  | `correctness-reviewer`                                                                                                                     | no            |
-| Docs, copy outside a screen, a config one-liner, a single-file mechanical change                                                                                        | none: the author re-reads the diff against its description                                                                                 | no            |
+| Kind of change                                                                                                                                                  | Lenses                                                                                                                                       | External read |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| Schema, migration, seed or correction (`packages/db/migrations/**`, `schema.ts`, the seed, `scripts/corrections/**`)                                            | `db-safety-reviewer` · `privacy-reviewer` · `correctness-reviewer`                                                                           | yes           |
+| Auth, the household scope, a secret, anything reachable unauthenticated (`lib/dal/**`, `app/p/mutation-entry.ts`, `writers/ownership.ts`)                       | `security-reviewer` · `privacy-reviewer`                                                                                                     | yes           |
+| Erasure, export, logging or error-reporting context, a new dependency or third-party call, `docs/privacy/**`                                                    | `privacy-reviewer` · `security-reviewer`                                                                                                     | yes           |
+| The write path, loads or a contract shape (`packages/db/src/writers/**`, `packages/engine/**`, `packages/shared/src/program/**`, `*-shapes.ts`, `*actions*.ts`) | `correctness-reviewer` · `architecture-reviewer`, prompted on the shape's consumers                                                          | yes           |
+| A new subsystem, runner or package                                                                                                                              | `correctness-reviewer` · `architecture-reviewer`; a plan may add `scope-reviewer`                                                            | no            |
+| CI, hooks and guards (`.github/workflows/**`, `.github/scripts/**`, `.claude/hooks/**`, `.husky/**`, a `package.json` script a gate runs)                       | `correctness-reviewer`, plus `security-reviewer` when a workflow's permissions, secrets, third-party actions or the steps around them change | no            |
+| Anything a person sees (a `.tsx` that renders, copy on a screen)                                                                                                | `ux-reviewer`, **before implementation**: three times (one per sub-lens) for a new screen or flow, once (all sub-lenses) for anything else   | no            |
+| Any other product code (a feature, a refactor, a test)                                                                                                          | `correctness-reviewer`                                                                                                                       | no            |
+| Docs, copy outside a screen, a config one-liner or a single-file mechanical change **that matches no row above**                                                | none: the author re-reads the diff against its description                                                                                   | no            |
 
-- **Several rows: take each row's lenses, at most three.** Past three, split the PR; if it cannot be
-  split, keep the lenses of the rows nearest the top and name the dropped one in the PR description.
-  The external read (a reviewer from another vendor, [review-pr](./.claude/skills/review-pr/SKILL.md)
-  → step 5) does not count toward the three and never replaces a lens. A change no row names takes
-  "Any other product code".
-- **`scope-reviewer` and `reuse-reviewer` are not standing lenses.** A plan for a new subsystem may
-  add `scope-reviewer` as its third lens; either runs when the maintainer asks for it. Style and
-  duplication findings no lens catches become tech-debt rows, not a reason for a wider panel.
+- **At most three engineering lenses.** The cap counts distinct agents. `ux-reviewer`, at any
+  depth, and the external read sit outside it. `db-safety-reviewer`, `privacy-reviewer`,
+  `security-reviewer` and `ux-reviewer` are never dropped. Past three, split the PR; if it cannot be
+  split, drop `architecture-reviewer`, then `correctness-reviewer`, and name the dropped lens in the
+  PR description. The external read (a reviewer from another vendor,
+  [review-pr → step 5](./.claude/skills/review-pr/SKILL.md#5-verify-before-reporting)) never
+  replaces a lens; it runs locally, and its result is recorded before the shipit.
+- **`scope-reviewer` and `reuse-reviewer` are not standing lenses.** They run where the table names
+  them or when the maintainer asks. Style and duplication findings no lens catches become tech-debt
+  rows, not a reason for a wider panel.
 - **Plan threshold.** A committed plan with its review-response log is owed for a migration, auth,
-  CI or hooks, a new subsystem or runner, a new screen or flow, or more than about 200 changed lines
-  across two or more files (tests, generated files, lockfiles and docs not counted). The table's
-  lenses review the plan before implementation, then the diff once. Below the threshold there is no
-  plan: the lenses review the diff (the UX lens still reviews the proposed change before it is
-  built), and the PR description's `## Review` section records the lenses
-  that ran, the `Models:` line and each finding's verdict.
-- **One pass per finding set.** A fix to a P0 or P1 is re-reviewed by the lens that raised it,
-  reading only the fix commits and the open findings (`effort: medium`). A fix to a P2 gets the
-  author's own check, not a re-review. A second full pass needs the maintainer's ask.
+  CI or hooks, a new subsystem, runner or package, a new screen or flow, a change to a contract
+  shape or a writer's behaviour across two or more files, or more than about 200 changed lines
+  across two or more files (tests, generated files, lockfiles and docs not counted). **Exempt,
+  whatever row they match:** docs, copy, config one-liners and single-file mechanical changes. The
+  table's lenses review the plan before implementation, then the diff once. Below the threshold
+  there is no plan: the lenses review the diff (the UX lens still reviews the proposed change before
+  it is built), and the PR description's `## Review` section records the lenses that ran, the
+  `Models:` line and each finding's verdict.
+- **One pass per finding set.** A fix to a P0 or P1 on a diff (BLOCKING or SHOULD on a plan) is
+  re-reviewed by the lens that raised it, reading only the fix and the open findings
+  (`effort: medium`); a finding from the author or the external read is re-checked by a lens that
+  did not write the fix. A fix to a P2 or NIT gets the author's own check. A second full pass needs
+  the maintainer's ask.
+- **A spec keeps its own panel:** [write-spec](./.claude/skills/write-spec/SKILL.md) → step 4. This
+  table governs plans and PRs.
 
 ## UI PR rules
 
