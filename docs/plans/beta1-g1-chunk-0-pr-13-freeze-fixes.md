@@ -172,8 +172,132 @@ target. Cut if it grows: P76 (the guard) first, into its own PR before PR 11.
 
 ## Open questions
 
-None: the maintainer answered the shape (option 1, 2026-12-09).
+None for this PR: the maintainer answered the shape (option 1, 2026-12-09). One the panel raised
+for PR 11 is asked: `contract-shapes-6` (§ Amendment, P79).
+
+## Amendment (2026-12-09): the panel's round 1, reconciled
+
+Each change below is a finding of § Review-response log that held. Where this section and the
+decisions above differ, this section wins; the decisions above are kept as written so the log reads
+against them.
+
+**F100 · Lane P imports lane L too** (C1, K3). `e2e/program-builder.spec.ts:31` (lane P's) takes
+`PROGRAM_COPY` from `components/day/day-copy` (lane L's), for the journey that crosses both: a new
+athlete's day page links to Programs, they are put on, a ✓, Take off and back on (`:260-395`).
+**P83:** that journey moves to a contract-owned spec, `apps/web/e2e/program-day-journey.spec.ts`,
+in `program-contract.md`'s `owns:` (the milestone: "the contract owner's real-only cases go in spec
+files of their own"). Lane P's spec keeps the builder-only cases and imports nothing of lane L's.
+P76's "the real tree passes" holds only after this.
+
+**F101 · Lane O's setup form builds on lane P's form parts** (C2). O-6 reuses `NameField`,
+`FieldLabel` and `useAttempt` (lane O plan `:356-360`); `field-label.tsx` takes `BUILDER_COPY`, and
+`use-name-form.ts` reaches the zod barrel, which O-6's zod-free screen cannot. **P84:**
+`use-attempt.ts`, `name-field.tsx` and `field-label.tsx` move to `components/ui/` (the contract
+owner's shared UI), `FieldLabel`'s "(optional)" word to `lib/constants.ts`. `useNameForm` stays lane
+P's; lane O writes its own submit hook over `useAttempt`.
+
+**P79, amended (K1, K2, C7).** "Amended since" is not a remembered answer. The fake keeps, per
+entry, one flag, **set by a successful amend and by nothing else** (an un-tick, a re-tick and a
+revive leave it). A replay of the ✓ holding a `clientId`: the flag clear → the identical first
+answer; set → `{ ok: true, entryPublicId, values: <as stored>, applied: false }`; the entry hidden
+→ `own_hidden` (`day-shapes.ts:504`). A revive replaces the `clientId` and drops the old one's
+record, so the old one answers `slot_taken` (`:506`, held by `fakes.test.ts:462`). An amend A→B→A
+sets the flag: the contract's "amended", not a value comparison. **The writer's stored fact** was asked as
+`contract-shapes-6` and answered the same day (maintainer, through the board, 2026-12-09): a
+nullable `entries.amended_at`, set only by the amend writer; a ✓ replay is "amended since" when it
+is set and later than that ✓'s write (`created_at`, or the revive's time). PR 11's Delta names it;
+the column lands in chunk 1, after Gate A. The fake's flag is that column's stand-in.
+
+**P80, amended (C3, K4).** The origin rule lives in **one shared helper beside `fillRowValues`**
+(`packages/shared/src/program/pieces.ts`), which the fake calls now and 2w's writer calls later, so
+it is not derived twice. A ✓: a number sent is `typed`, one filled from the prescription
+`prescribed`. A `check` row stores no origins block (spec `:754`). An amend: a changed number
+becomes `typed` and **loses `noCopy`**; an unchanged one keeps its origin and its mark (spec `:996`,
+L9). A ✓ on a row that carries `unticked`: every number not changed keeps the held value and origin
+(L5, spec `:1546`); a changed one is `typed`. **`copied` is not derived by the fake** (L4's fill
+from the set before changes the fill rule itself, which is the live writer's, so 2w's): a Fake parity
+row in `day-writers.md` and an owed line for 2w. `rowWriteSchema`'s docblock, which still says
+prescription-only fill (`day-shapes.ts:477-479`, `:495`), is reported to PR 11's Delta.
+
+**P78, amended (K5).** A row whose prescription was removed (`prescriptionPublicId: null`) is
+dropped on un-tick, as an added set is, and its item with it when it has no rows left. After every
+un-tick, re-tick and ✓ path, the test parses the whole plan with `dayPlanSchema`, so an `unticked`
+left beside `logged` fails.
+
+**P81, amended (K2).** "Reached" is defined per state, each from a named start and action.
+`ROW_RESULTS.replayed`: the fake seeded with a ✓ on entry 1101 (the seed carries the entry id, a
+`DayFakeSeed` field), amended to the fixture's values, then the first ✓ replayed; the result
+deep-equals `ROW_RESULTS.replayed`, whose docblock is reworded ("amended", not "re-ticked").
+`unticked-set`: the fixture's logged neighbour, un-ticked; the row deep-equals the fixture's.
+`origins-and-marked-weight`: rendered from the fixture, then an amend of one field leaves every
+other origin and the `noCopy` mark as the fixture has them, and a ✓ on `dbbench` set 1 with one
+number sent derives `typed` and `prescribed`.
+
+**P76, amended (K6).** The guard asserts `readLanes` returned no errors and exactly three non-empty
+lanes, so a renamed key or a CRLF spec cannot pass it empty. It resolves `@/` and relative paths,
+and reads `import … from`, `export … from`, `vi.mock(…)` and `import(…)`.
+
+**P77, amended (C4, C5, U1–U7, K8, C8).**
+
+- **Frozen exports:** `SetupScreen` and `StarterScreen`. Both are imported by the `'use client'`
+  harness, so each stays synchronous with no server-only import, said in its docblock; O-8's
+  server/island split happens inside lane O's file.
+- **The starter's props gain `programHrefFor: (programPublicId: string) => string`**: the composing
+  page passes `programPath`, the harness `programPreviewHref`, so O-8's arrival and "Open your copy"
+  stay on the preview, as the day preview's `programHrefFor` does.
+- **Each seed carries its `clientId`**, a fixed id, so the used-elsewhere seed answers `not_found`
+  and the server-rendered harness matches the client. The harness test drives the mounted actions
+  with the mounted `clientId`.
+- **One seed per public result,** prefixed so link names stay unique: `setup-created`,
+  `setup-existed`, `setup-not-linked`, `setup-not-found`; `starter-first-copy`, `starter-existed`,
+  `starter-limit-reached` (the starter fake gains an at-cap seed). `retry` is a row each in
+  `FAILING`, and that test's count moves with it. The per-refusal cases stay in `fakes.test.ts`.
+  They are **result-seeded** states: loading one shows the form; the result shows after a tap,
+  which is lane O's own spec's job.
+- **Each stub passes the preview's a11y walk:** one non-empty `<h1>` (the starter: the program's
+  name; setup: `ONBOARDING_COPY.setup.heading`, "Set up your household", O-6's text, the one key
+  added now), a list of workout names with `NAME_WRAP_CLASS`, no JSON, nothing wider than 360px.
+  The harness test asserts one `<h1>` per stub.
+- The seeds live in `app/design/program/preview-seeds.ts`, so the registry stays data only. New
+  comments avoid the phrase the mistyped-marker check reads. Setup's success leaves the preview for
+  a live route (`/p/new`, `/p`): accepted on a dev route, said in the entry's comment.
+
+**P82, amended (C6, K7).** `lib/program-routes.ts`, `lib/arrival.ts` and `lib/date.ts` join the
+milestone's Shared UI row (contract owner, integration), with `components/ui/`'s new parts; not a
+guide's `owns:`, which would bill every date change to one guide. `lib/arrival.ts`' docblock says it
+is per-document client state, never imported by a Server Component.
+
+**Size, amended (K-size).** The moves touch about 40 files, and the fake work is nearer 100 lines.
+**About 420 source lines,** past the target. The cut, if the re-check or the desk wants one: the
+moves, the form parts and the guard (P73–P76, P83, P84) first, then the preview and the fake
+(P77–P81), both before PR 11.
 
 ## Review-response log
 
-_(filled by the panel)_
+### Round 1 (2026-12-09, at `a674249a`): contract (Fable), correctness (Opus), UX once (Opus)
+
+Contract: P0 2 · P1 4 · P2 2. Correctness: P0 3 · P1 5 · P2 2. UX: P0 0 · P1 3 · P2 4. Rows merge
+findings two lenses made. Severities are the author's verdicts after checking each against the code.
+
+| Id              | Lens                  | Sev | Finding                                                                                                 | Verdict                                                                              | Where            |
+| --------------- | --------------------- | --- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- |
+| C1 = K3         | Contract, Correctness | P0  | Lane P's e2e spec imports lane L's `PROGRAM_COPY`; check 1 still fails                                  | **holds**                                                                            | F100, P83        |
+| C2              | Contract              | P0  | O-6 builds on lane P's form parts; in place is not zod-free                                             | **holds**                                                                            | F101, P84        |
+| K1              | Correctness           | P0  | "Amended since" has no stored fact; remembering the first answer is not the contract                    | **holds**: the fake's rule fixed here; the writer's fact asked (`contract-shapes-6`) | P79 amended      |
+| K2              | Correctness           | P0  | P81 cannot reach `replayed` (new id) or the origins fixture's `copied`/`last`                           | **holds**                                                                            | P81 amended      |
+| C3 = K4         | Contract, Correctness | P1  | P80 contradicts the spec (`noCopy` on amend, L5's ✓ on un-ticked, `check` rows) and copies a derivation | **holds**; `copied` kept out, as a parity row                                        | P80 amended      |
+| C4 = U2         | Contract, UX          | P1  | Starter props give O-8 no destination on the preview; export names unfrozen                             | **holds**                                                                            | P77 amended      |
+| C5 = U1, U3, K8 | All three             | P1  | Stubs fail the a11y walk; `clientId` source unstated; seed names collide; `retry` needs `FAILING` rows  | **holds**                                                                            | P77 amended      |
+| C6 = K7         | Contract, Correctness | P1  | The moved modules get no owner                                                                          | **holds**                                                                            | P82 amended      |
+| K5              | Correctness           | P1  | Removed-prescription rows; `unticked` clearing enforced only by a refine no test parses                 | **holds**                                                                            | P78 amended      |
+| K6              | Correctness           | P1  | The guard passes with zero lanes; import forms unspecified                                              | **holds**                                                                            | P76 amended      |
+| C7              | Contract              | P2  | P79's un-ticked-since and revive cases unnamed; the parity list                                         | held at P2, fixed in the plan                                                        | P79 amended      |
+| C8              | Contract              | P2  | `arrival` is client-only; the marker phrase; seeds out of the registry                                  | held at P2, fixed in the plan                                                        | P77, P82 amended |
+| U4 = K-seeds    | UX, Correctness       | P2  | Duplicate seeds; "result-preloaded" overstates                                                          | held at P2, fixed in the plan                                                        | P77 amended      |
+| U5              | UX                    | P2  | No `limit_reached` starter seed                                                                         | held at P2, fixed in the plan                                                        | P77 amended      |
+| U6              | UX                    | P2  | The starter must stay importable from the client harness                                                | held at P2, merged into C4                                                           | P77 amended      |
+| U7              | UX                    | P2  | Setup's success leaves for live routes                                                                  | held at P2, accepted                                                                 | P77 amended      |
+| K-size          | Correctness           | P2  | Size undercounted                                                                                       | held at P2                                                                           | Size, amended    |
+
+**Re-check owed:** the contract lens (C1, C2, C3–C6, and the UX P1s U1–U3 it shares) and the
+correctness lens (K1–K6) read only this amendment, at `effort: medium`.
