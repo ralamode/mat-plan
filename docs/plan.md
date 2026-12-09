@@ -1952,9 +1952,10 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   at most two runs since 2026-11-19), and
   `.github/scripts/changed-scopes.mjs` decides which heavy steps a pull request needs. `pnpm verify`
   becomes optional before a PR.
-  **Follow-up, planned 2026-11-19** ([plan](./plans/dx-18-mutation-savings.md), draft): a catalog
-  batch stops running the mutation proof on its PR (PR 1), and a PR whose only trigger is a patch's
-  target file outside the packages runs just that patch (PR 2, built only if PR 1 is not enough).
+  **Follow-up, closed 2026-12-08** ([plan](./plans/dx-18-mutation-savings.md)): a catalog batch
+  stops running the mutation proof on its PR while nothing in `packages/db` reaches the data (PR 1,
+  #738); since #703 a `db:verify` proof does, so it runs. PR 2, a PR whose only trigger is a patch's
+  target outside the packages runs just that patch, is not built: re-measured, it narrows no run.
   `main` still runs every patch. Skipping main's run after a PR proof is deferred, pending the
   maintainer.
 
@@ -2231,6 +2232,9 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   point-in-time restore rolls back other families and un-deletes deleted ones. One drill; delete the
   drill branch. _(Before the first outside invite. Moved off Beta 0's path to the family's trial week
   by the maintainer, 2026-11-18; the precondition below stands for any outside family's data.)_
+  **Planned** ([plan](./plans/ops-3-restore-drill.md), 2026-12-08): the plan, then the restore tool,
+  then one drill in production on a throwaway household (created, deleted, restored, bound and
+  deleted again), then its dated record.
 
   **The deletion ledger is now defined** — `PRIV-1` was its first writer, so it specified it rather
   than naming an artifact that did not exist:

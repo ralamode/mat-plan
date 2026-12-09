@@ -273,11 +273,11 @@ status:check` enforces the fragment.
   one-liners, single-file mechanical changes. The plan is hardened by an **adversarial review panel**
   (≥3 independent lenses) first, each critique incorporated or pushed back in a committed
   **review-response log**: [docs/plans/README.md](./docs/plans/README.md) → "Adversarial plan review".
-- **Every PR description opens with "In plain words"**: two to four sentences for a reader who
+- **Every PR description opens with `## Summary`**: two to four sentences for a reader who
   doesn't know the project, saying what changes for a person using the app or working on the code,
   and why. No ids, file names or coined terms in it; the technical detail follows. The template
-  carries the guidance _(maintainer, 2026-12-06)_.
-- **A PR that advances something larger says where it sits.** After In plain words and Description
+  carries the guidance _(maintainer, 2026-12-06; renamed from "In plain words", maintainer, 2026-12-08)_.
+- **A PR that advances something larger says where it sits.** After Summary and Description
   comes a **Where this sits** block — pillar, milestone (linked), what this PR is within it, what
   comes next and what gates it. **The test:** can you name the milestone, spec or multi-PR track it
   advances? A standalone PR (dependency bump, one-off bug, typo, config one-liner) omits the section;
@@ -287,9 +287,12 @@ status:check` enforces the fragment.
   Reuse and update [docs/architecture.md](./docs/architecture.md), the diagram home; the two must
   agree. First in the description, revisions as PR comments. The `pr-mermaid` check parses the
   description's diagrams on every edit; the traps are in [lessons.md](./docs/lessons.md) → Mermaid.
+  **A `style` or `classDef` that sets `fill` also sets `color`**, at least 4.5:1 against the fill:
+  without it, GitHub's dark theme draws light text on a light fill.
 - **Milestone PRs also embed a progress chart.** A PR in a cross-PR milestone
   ([docs/milestones/](./docs/milestones/)) copies the milestone's canonical Mermaid step chart, done
-  steps ✅ and this PR's step given a `style` line. The milestone doc owns the chart; if the order
+  steps ✅ and this PR's step highlighted with
+  `style <id> fill:#fde68a,stroke:#b45309,color:#111827`. The milestone doc owns the chart; if the order
   changed, fix it in the same PR. Live example: [beta-1.md](./docs/milestones/beta-1.md). Not for a
   standalone PR. ⚠️ **The template prompts for it**, inside "Where this sits" — a PR that fills that
   section is by definition one that owes a chart. It was prose here and nowhere else until

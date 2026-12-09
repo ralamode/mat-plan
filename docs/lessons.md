@@ -234,6 +234,13 @@ movement'`), which `architecture.md:99` already does and which renders. ⚠️ *
       out of task names.** (#863, 2026-12-01)
     - The check that caught both: open the file on GitHub after pushing and look for the pink
       "Unable to render rich display" box.
+  - **A highlighted node is unreadable in GitHub's dark theme: light text on a light fill.** →
+    A `style` or `classDef` that sets `fill` and no `color` keeps the theme's text colour, which is
+    near-white in dark mode. **Every `fill` comes with a `color`**, at least 4.5:1 against it (the
+    progress chart's highlight: AGENTS.md → "Milestone PRs also embed a progress chart"). ⚠️ It
+    parses either way, so the `pr-mermaid` check below does not catch it: grep the block for
+    `fill:` before posting.
+    (2026-12-08: three `style` lines in `architecture.md` and one in `roadmap.md`.)
   - **Since DX-20 the `pr-mermaid` check parses every block in a PR description** with the Mermaid
     version GitHub renders with (12.3.0 on 2026-12-05), on open, push and every description edit.
     Comments and tracked docs are not checked by CI: before posting, write the body to a file and
@@ -750,6 +757,18 @@ same-origin` (`REFERRER_POLICY`); never `serverActions.allowedOrigins: ['null']`
   Also declare the DOM per-file: `// @vitest-environment jsdom` (the suite default is `node`). (V1-3)
 
 ## CI / secrets
+
+- **`quality` turns red on its next run, on `main` and on any open PR, on a change that touched no
+  dependency, with `check-audit: 1 high/critical production advisory(ies): <package> (GHSA-…)`.**
+  → An advisory was newly published against a package already in the production tree. `audit:check`
+  reads the live advisory database when it runs, so a tree that passed yesterday fails today with
+  no diff. Re-running does not help. → **Fix it first, in its own `fix(deps)` PR**: a patched
+  version, or a pnpm override as #898 did for `ws`. Then merge `main` into the open PRs. The
+  expiring exception is only for a `high` with no published fix; a `critical`, like cross-spawn's,
+  never qualifies ([SECURITY.md](../.github/SECURITY.md) → Supply chain). ⚠️ The fix commit's own
+  CI on `main` often shows `cancelled`, because a newer push superseded it, so read the next
+  completed run, not that one. (cross-spawn: #868 and #862 red, #871 fixed; ws: #885 and #879 red,
+  #898 fixed; 2026-12-01 and 2026-12-03.)
 
 - **`pnpm verify` is green, `guides:check` is green, and CI's `quality` still fails — because
   `status:check` is NOT in `verify`.** → `package.json:27` lists eleven commands and `status:check`

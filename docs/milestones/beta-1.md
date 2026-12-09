@@ -516,8 +516,9 @@ before the first invite:
 - **PRs, each with an approved plan:** four `CAT-3` PRs
   ([plan](../plans/cat-3-after-the-fresh-start.md)), `PRIV-3` 2b, 3 and 3b, and the ref scan
   ([plan](../plans/oss-1-scan-every-ref.md)).
-- **No plan yet:** `OPS-3`, the per-household restore drill. It left the trial week's path on
-  2026-11-18 and still gates the first outside invite.
+- **Planned 2026-12-08:** `OPS-3`, the per-household restore drill
+  ([plan](../plans/ops-3-restore-drill.md)). It left the trial week's path on 2026-11-18 and still
+  gates the first outside invite.
 
 **Status on 2026-11-19.** The table below is the picture of 2026-11-13, kept as written. Since then:
 
@@ -657,7 +658,7 @@ gantt
   Contract frozen (Gate A)                             :milestone, ga, after c11, 0d
 
   section Ops and performance
-  OPS-3 restore drill (lane O plans, maintainer drills) :       ops3, after lanes, 7d
+  OPS-3 restore drill (lane O plans, maintainer drills) :active, ops3, after lanes, 7d
   PRIV-3 2b, 3 and 3b - lane O                         :        priv3, after lanes, 4d
   OSS-1 ref scan - lane O                              :        oss1, after lanes, 2d
   Maintainer - live Clerk email read (A3)              :done,   clerk, after lanes, 1d
