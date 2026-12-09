@@ -12,7 +12,7 @@
 # watches both this checkout and any inherited git directory and index: the end check compares their
 # HEAD, branch, local core.*/user.* config and staged entries. It is a backstop: other refs, the stash
 # and work-tree files are not watched; removing every GIT_* is what protects the repository. Plan: docs/plans/td-selftest-git-env.md. Self-test:
-# scratch-git.test.sh, which also fails a guards:test entry whose own text has a `git` token but does
+# scratch-git.test.sh, which also fails a guards:test entry whose own text runs a bare `git` but does
 # not source this file first and call the check last (a git started by a script it runs is not seen).
 #
 # Bash 3.2 (macOS's /bin/bash): no arrays, since an empty one fails under `set -u` there. Every name

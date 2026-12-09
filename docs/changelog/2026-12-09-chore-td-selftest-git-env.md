@@ -10,7 +10,7 @@ Tooling and docs only; the app does not change.
   this checkout and any inherited git directory and index are unchanged: `HEAD`, branch, local
   config and the staged entries ([plan](../plans/td-selftest-git-env.md)). The helper's self-test,
   `scratch-git.test.sh`, plants a hook's `GIT_DIR` and a global config. It also fails any
-  `guards:test` entry whose own text names `git` without the helper (a git started by a script the
+  `guards:test` entry whose own text runs a bare `git` without the helper (a git started by a script the
   test runs is not seen). The hazard was latent: no hook runs these
   self-tests today.
 - **Docs:** the #531 lesson names the helper, and says to check against a linked-worktree git
