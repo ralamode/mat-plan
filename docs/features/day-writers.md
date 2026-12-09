@@ -284,6 +284,18 @@ same way, except:
   first, else the slot's prescribed unit. `DayItem.unit` calls it through `prescriptionTerms` for a
   live prescription (a removed one takes the unit its entry was stored in), so a row's placeholder
   and its ✓ agree.
+- **Value origins** come from one rule, `rowOrigins` / `fillRowWithOrigins`
+  (`packages/shared/src/program/value-origins.ts`): a number the client sent is `typed`, one filled
+  from the prescription `prescribed`; an amend makes each changed number `typed` and keeps the rest.
+  The fake calls it; 2w's writer calls the same helper, never a copy. `copied` and `last` come only
+  from a fixture in the fake, which has no history to copy from (chunk 0 PR 13, P80).
+- **An un-tick** answers `unticked` on a prescribed set in both. The fake drops the row of an added
+  or removed-prescription set, and the item with its last row; a re-tick puts the item back at its
+  former index (P78).
+- **A ✓ replay after an amend** answers `{ ok: true, applied: false }` with the current values. The
+  writer reads `entries.amended_at` (later than the ✓ that holds the `clientId`); the fake keeps a
+  per-entry "amended" flag set by its amend and cleared by a revive. A replay while the entry is
+  hidden answers `own_hidden` first in both (P79).
 
 ## Changing it
 

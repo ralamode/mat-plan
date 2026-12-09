@@ -4,5 +4,9 @@
 tests, test fakes and the preview route only; nothing a person sees on a live page changes.
 
 - **2026-12-09** — **BETA1-G1 chunk 0 PR 13: lanes stop importing each other, setup and the starter
-  join the preview, and the day fake reaches the last three named states.** Plan committed; its
-  panel runs before any code.
+  join the preview, and the day fake reaches the last three named states.** Shared route paths,
+  day words and form parts move from the program builder to contract-owned modules, and a test
+  fails any lane that imports another's files. The setup and starter screens are stubs on the
+  preview route until onboarding builds them. The day fake answers value origins through the
+  shared rule 2w's writer will call, keeps un-ticked sets, and answers a replay after an amend as
+  not applied.

@@ -337,6 +337,15 @@ file is the onboarding-screens lane's: the desk is told, and the lane's start am
 to "`NameField`, `FieldLabel`, `useAttempt` from `components/ui/`; its own submit hook". Owed line
 in the handoff.
 
+## Built (2026-12-09)
+
+Built as § Amendment 2 has it, with one deviation. **The origins helper lives in
+`value-origins.ts`, not `pieces.ts`:** `rowOrigins` and `fillRowWithOrigins` sit beside the origin
+shapes, because `value-origins.ts` already imports `pieces.ts` at module scope and the helper in
+`pieces.ts` would close an import cycle. The rule is the same one P80 states, and 2w's writer calls
+the same export. Two existing fake tests also expect `origins` on their rows now: an expectation
+added, nothing thinned.
+
 ## Review-response log
 
 ### Round 1 (2026-12-09, at `a674249a`): contract (Fable), correctness (Opus), UX once (Opus)

@@ -7,6 +7,9 @@ owns:
   # list, so a lane never edits it; a change to how the states are scanned is a contract change.
   - apps/web/e2e/program-preview-a11y.spec.ts
   - apps/web/e2e/program-day-journey.spec.ts # the builder-to-day journey (chunk 0 PR 13, P83)
+  # The suite's one link check and its a11y helpers: every lane's spec calls them, so a change
+  # to how a link is measured is a contract change (chunk 0 PR 13, P82).
+  - apps/web/e2e/a11y-checks.ts
   # The two spellings `quantityText` is built from (`formatNumeric`, and seconds as `s`). Outside
   # `program/` because the CSV reads them too, and owned here so a change to either is a contract
   # change: they are the bytes frozen on every logged row.
@@ -113,6 +116,7 @@ flowchart LR
 | `apps/web/app/design/program/fakes.ts`                 | `createFakeProgramActions`, `createFakeDayActions`, `createFakeSetupActions`: the prototype's rules over one fixture, with a `failNext()` switch. The program fake's clock is `ProgramView.today`; the day fake's is its seed's `today`. A Beta 1 fake decides a move and a Change days from facts (invariant 45).                                                                                                                                                                                                                                                  |
 | `apps/web/app/design/program/picker-options.ts`        | The `picker-options` fixture: the test library as library rows (`catalogOptionOf` over `CATALOG_FIXTURE`) and the prototype's items as the household's own, one row a name (a name in both is the library's row under the item's id; the two always log alike, and the module throws if a pair differs); and `previewHowTo(publicId)`, the preview's "How to" read. Here because its shape is the web's `MovementOptionDTO`.                                                                                                                                        |
 | `apps/web/app/design/program/preview-registry.ts`      | Which screens exist and which fixtures each takes; the merged main-then-pending maps (`PREVIEW_PROGRAM_VIEWS`, `PREVIEW_DAY_PLANS`) and their sources; the route's URL scheme. Data only.                                                                                                                                                                                                                                                                                                                                                                           |
+| `apps/web/app/design/program/preview-seeds.ts`         | The result-seeded states the registry names but cannot hold as data: `SETUP_SEEDS` and `STARTER_SEEDS`, each a fake's answer with a fixed `clientId`. Loading one shows the form; the answer shows after a tap (lane O's own spec checks that).                                                                                                                                                                                                                                                                                                                     |
 | `apps/web/app/design/program/preview-harness.tsx`      | The client component that mounts a screen with a fixture and a fake, and feeds a fake's changes back as props. It hands the picker `previewHowTo` as its "How to" loader. It wraps every screen in `<BuilderLinkPrefetch value={false}>`, so no builder link prefetches a fixture id's page (a 404).                                                                                                                                                                                                                                                                |
 | `apps/web/app/design/program/page.tsx`                 | `/design/program`: the index of states, or one state. Behind `requireSession()`, `noindex`, linked from nowhere.                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `apps/web/e2e/program-preview-a11y.spec.ts`            | Walks every state of the registry: axe, 44px targets, no sideways scroll at 360px. Links are measured by the suite's one link check, `expectLinkTargets(page.getByRole('main'), context)` in `e2e/a11y-checks.ts`: every link in `<main>` is a 44px target, at least one link or it fails "found no links, so the selector is wrong", and each message carries the fixture's label as `context`.                                                                                                                                                                    |
@@ -123,8 +127,11 @@ flowchart LR
 
 **The screens it mounts** are the lanes' own: `apps/web/components/program-builder/`
 ([program-builder.md](./program-builder.md)) and `apps/web/components/day/`
-([day-page.md](./day-page.md)). The data lanes are [program-writers.md](./program-writers.md) and
-[day-writers.md](./day-writers.md).
+([day-page.md](./day-page.md)), plus two stubs in `apps/web/components/onboarding/` until lane O
+builds them: `setup-screen.tsx` (`SetupScreen`, `{ clientId, actions }`) and `starter-screen.tsx`
+(`StarterScreen`, `{ program, clientId, copyStarter, copyHref? }`), each marked `// pending-screen:`.
+Lane O replaces their bodies and keeps the files, exports and props (chunk 0 PR 13, P77). The data
+lanes are [program-writers.md](./program-writers.md) and [day-writers.md](./day-writers.md).
 
 ### Helpers the lanes import
 
