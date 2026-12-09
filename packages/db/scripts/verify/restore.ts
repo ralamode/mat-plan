@@ -209,17 +209,30 @@ async function refusalOf(
   } catch (e) {
     thrown = e;
   }
-  assert.ok(thrown instanceof RestoreRefusal, `OPS-3 3: ${what} refuses with a RestoreRefusal`);
-  const message = (thrown as Error).message;
-  // The reason is printed (it is value-free, asserted below), so a mutation's .expect can name the
-  // reason it must be replaced by, not only the assertion that fails.
-  assert.match(message, pattern, `OPS-3 3: ${what}: refused for that reason (got: ${message})`);
+  // The outcome's kind is printed (never a message), so a mutation's .expect can tell a copy that
+  // went through ("no error") from one that failed some other way.
+  const got =
+    thrown === undefined
+      ? 'no error'
+      : thrown instanceof RestoreRefusal
+        ? 'a RestoreRefusal'
+        : thrown instanceof Error
+          ? `an ${thrown.name}`
+          : typeof thrown;
+  assert.ok(
+    thrown instanceof RestoreRefusal,
+    `OPS-3 3: ${what} refuses with a RestoreRefusal (got: ${got})`,
+  );
+  const message = thrown.message;
   assert.ok(
     message.endsWith('nothing restored') &&
       !holdsUuid(message) &&
       fixtureTexts.every((t) => !message.includes(t)),
     `OPS-3 3: ${what}: the refusal names no value and says nothing was restored`,
   );
+  // Printed only once it is proved value-free (above), so a mutation's .expect can name the reason
+  // it must be replaced by, not only the assertion that fails.
+  assert.match(message, pattern, `OPS-3 3: ${what}: refused for that reason (got: ${message})`);
   return message;
 }
 
@@ -285,11 +298,14 @@ async function verifyRoundTrip(): Promise<void> {
       await tx.execute(sql`
         SELECT m.id::text AS id FROM ${schema.movements} m
          WHERE m.household_id IS NULL AND m.deleted_at IS NULL
-           AND EXISTS (SELECT 1 FROM ${schema.movementEquipment} e WHERE e.movement_id = m.id)
+           AND (SELECT count(*) FROM ${schema.movementEquipment} e WHERE e.movement_id = m.id) >= 2
            AND EXISTS (SELECT 1 FROM ${schema.movementMuscles} u WHERE u.movement_id = m.id)
          ORDER BY m.id LIMIT 1`),
     );
-    assert.ok(global, 'OPS-3 3: a global movement with equipment and muscles exists to reference');
+    assert.ok(
+      global,
+      'OPS-3 3: a global movement with two equipment rows and a muscle row exists to reference',
+    );
     const globalId = Number(global.id);
     await tx.execute(sql`
       INSERT INTO ${schema.entries} (public_id, client_id, profile_id, activity_date, kind, unit,
@@ -614,6 +630,30 @@ async function verifyCopyRefusals(
     );
     return extract;
   });
+  // Two codes on the source, one code holding both joined by a comma on the target: a key that
+  // joins codes into one string reads them as equal; the jsonb array does not.
+  await refuses(
+    'a global movement whose equipment codes merged on the target',
+    differs,
+    async (sp) => {
+      const [{ joined }] = rowsOf<{ joined: string }>(
+        await sp.execute(sql`
+        SELECT string_agg(equipment_code, ',' ORDER BY equipment_code) AS joined
+          FROM ${schema.movementEquipment} WHERE movement_id = ${globalId}`),
+      );
+      assert.ok(joined.includes(','), 'OPS-3 3: the merge probe starts from two equipment codes');
+      await sp.execute(sql`INSERT INTO ${schema.equipment} (code) VALUES (${joined})`);
+      // An UPDATE and a DELETE, not an INSERT: a rolled-back nextval would still move the sequence.
+      await sp.execute(sql`
+        WITH keep AS (SELECT min(id) AS id FROM ${schema.movementEquipment} WHERE movement_id = ${globalId})
+        DELETE FROM ${schema.movementEquipment}
+         WHERE movement_id = ${globalId} AND id <> (SELECT id FROM keep)`);
+      await sp.execute(
+        sql`UPDATE ${schema.movementEquipment} SET equipment_code = ${joined} WHERE movement_id = ${globalId}`,
+      );
+      return extract;
+    },
+  );
 
   const entries = extract.tables.find((t) => t.table === 'entries')!;
   await refuses('a sequence below a copied id', /entries ids are above/, async (sp) => {

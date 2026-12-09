@@ -10,5 +10,6 @@
     an id above its table's sequence. Every refusal names tables and counts only, and a database
     error comes out redacted.
   - `db:verify` proves the round trip (extract, erase through the erasure core, copy back, every
-    other row unchanged) and each refusal; mutations 850 to 852 (a copy that skips a table, a
-    compare that counts rows only, a target transaction left unprepared) each turn it red.
+    other row unchanged) and each refusal; mutations 850 to 854 (a copy that skips a table, a
+    compare that counts rows only, a target transaction left unprepared, a catalog check blind to
+    equipment or reading two codes as one) each turn it red.
