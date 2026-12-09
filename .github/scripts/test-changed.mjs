@@ -50,7 +50,7 @@ export const FORCE_RERUN = [
  * What a scanner looks like: a test that reads files rather than importing them. Whole words, via
  * `git grep -w` (git's ERE has no portable word boundary).
  */
-const SCANNER_PATTERN = 'globSync|readFileSync';
+export const SCANNER_PATTERN = 'globSync|readFileSync';
 
 /**
  * The import-pins guard: a scanner, run only when `runImportPins` (changed-scopes.mjs, the predicate
