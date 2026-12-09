@@ -339,18 +339,24 @@ const SUDO_WITH_VALUE = new Set(['-u', '-g', '-C', '-D', '-h', '-p', '-U', '-r',
 //   - its assignment is in the OPENING RUN of the string: plain assignments (`export` allowed) before
 //     any other command, separated by `;`, `&&` or newlines, never beside `|`, `&` or `(`. Those run
 //     first, always, in this shell;
-//   - the name is assigned once there, and appears NOWHERE else in the raw text as a bare word (a
-//     second assignment, `read`, `for`, `export`, `unset`, inside a loop, an `eval` or `sh -c`
-//     string, a heredoc): `$NAME` and `${NAME}` are the only other mentions allowed;
+//   - the name is assigned once there, and appears NOWHERE else in the raw text as a whole
+//     identifier except as `$NAME` or `${NAME}` (a second assignment, `read`, `for`, `export`,
+//     `unset`, `${NAME:=…}`, a nameref, inside a loop, an `eval` or `sh -c` string, a heredoc);
 //   - the value is a non-empty literal after expanding earlier ones, or `$(mktemp -d …)`.
 // A new process (`sh -c`, a heredoc fed to a shell, `watch`, `script -c`, `env -S`) gets no
 // variables: an assignment that was not exported is empty there.
 
-/** `name` as a bare word in `text`: not after `$` or `${`, not inside a longer name. */
-const bareMentions = (text, name) =>
-  text.match(
-    new RegExp(`(?<![^\\s;&|(){}'"\`])(?<!\\$\\{)${name}(?=\\+?=|[[\\s;&|(){}'"\`]|$)`, 'g'),
-  )?.length ?? 0;
+/**
+ * How often `name` appears in `text` as a whole identifier, less its plain references `$NAME` and
+ * `${NAME}`. Anything else counts, so a form this file does not know (`read G<f`, `${G::=x}`, a
+ * backslash-newline inside `G=x`, `N=G` for a nameref) makes the value unknown.
+ */
+const bareMentions = (text, name) => {
+  const count = (re) => text.match(new RegExp(re, 'g'))?.length ?? 0;
+  const end = '(?![A-Za-z0-9_])';
+  const all = count(`(?<![A-Za-z0-9_])${name}${end}`);
+  return all - count(`\\$${name}${end}`) - count(`\\$\\{${name}\\}`);
+};
 
 /** The leaf standing in for the directory `mktemp -d` makes: it does not exist yet. */
 const MKTEMP_LEAF = '.mktemp-unborn';

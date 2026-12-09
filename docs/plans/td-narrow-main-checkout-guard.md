@@ -30,7 +30,7 @@ was fixed since). Of the other 307, most are not writes to the main checkout at 
 | `git archive` / `git merge-tree`             |       33 | Read-only: an archive to stdout (the isolated copies lenses patch in), a trial merge (`merge-tree --write-tree` writes objects, never a ref).                                     |
 | the same, through `git -C $W` / `cd $S`      |       36 | A worktree or scratch path held in a variable assigned a literal earlier in the same command.                                                                                     |
 
-After this change, **196 of today's 307 pass** and 111 are still refused. They are real writes or
+After this change, **194 of today's 307 pass** and 113 are still refused. They are real writes or
 forms outside the row: `git push` from the main checkout (24), `git branch -D ${w#*:}` and other
 names the guard cannot read (10), and `git init` / `add` / `merge` / `apply` in a directory from a
 variable this change does not trust: one the command never sets (`$CLAUDE_JOB_DIR`), one assigned
@@ -98,8 +98,9 @@ All in `.claude/hooks/guard-main-checkout.mjs`; the guard stays one file.
   run: segments made only of assignments (`export` allowed), separated by `;`, `&&` or newlines,
   stopping at the first other command or at `|`, `&` or `(`. Those always run first, in this shell.
   A name set there gets its value when (a) it is set once there, (b) it appears nowhere else in the
-  raw text as a bare word (`bareMentions`: not after `$` or `${`), which covers a second assignment,
-  `read`, `for`, `unset`, `export`, a loop and a string handed to `eval` or `sh -c`, and (c) the value
+  raw text as a whole identifier except as `$NAME` or `${NAME}` (`bareMentions` counts every
+  occurrence and subtracts those two), which covers a second assignment, `read`, `for`, `unset`,
+  `export`, `${NAME:=…}`, a nameref, a loop and a string handed to `eval` or `sh -c`, and (c) the value
   is a non-empty literal after expanding earlier ones (`R=$T/repo`) or `$(mktemp -d …)`. Every other
   variable is unknown. No control flow is followed, so there is no depth or branch to get wrong.
   A string read by a new process (`sh -c`, a heredoc fed to a shell, `watch`, `script -c`,
@@ -159,8 +160,8 @@ All in `.claude/hooks/guard-main-checkout.mjs`; the guard stays one file.
   three more control-flow shapes that a tracker of conditions missed (a nested body, a `case`
   pattern, a line break after `&&`), so the rule follows no control flow at all: a value comes only
   from the opening run, which always runs first, and only for a name the rest of the text never
-  mentions as a bare word. What can still set it unseen is a sourced file (already a known gap: a
-  script run by name) or a name built at run time (`declare -n`, `printf -v "$x"`), which a
+  mentions except as `$NAME` or `${NAME}`. What can still set it unseen is a sourced file (already
+  a known gap: a script run by name) or a name built at run time (`printf -v "$x"`), which a
   well-meaning command does not do.
 - **`worktree remove --force` deletes uncommitted work in that worktree.** It cannot touch the main
   checkout (git refuses to remove the main worktree), and `rm -rf <worktree> && git worktree prune`,
@@ -247,3 +248,14 @@ removed) and a rule with no allow case (a braced `${W}` is a reference, not a me
 The author's own read of the rewrite added two rules a lens had not raised: an assignment with a
 substitution returns the substitution's status, so `X=$(false) && RUN=echo` ends the opening run
 after `X`; and `RUN[0]=…` reassigns a scalar, so a name followed by `[` is a mention. A case each.
+
+**Re-check of diff round 1 (same lens, fix diff only), 2026-12-09: P0 0 · P1 1 · P2 1.** Every
+round-1 finding closed, each command re-run. New P1, held and fixed: the mention count accepted a
+name only between listed delimiters, so `read G<<<git`, `eval G\=git`, a backslash-newline inside
+`G=git`, zsh's `${G::=git}` and a nameref (`declare -n N=G`) reassigned a known name unseen (each
+switched a real scratch checkout's branch). `bareMentions` now counts every whole-identifier
+occurrence and subtracts only `$NAME` and `${NAME}`; a deny case for each form, and the old count
+put back in a scratch copy fails exactly those four. New P2, held and fixed: the `sh -c`
+reassignment case was refused because a new process sees no variables, not by the count; it is
+replaced by a function-body reassignment that only the count catches. The stricter count costs two
+replayed commands (194 of 307).

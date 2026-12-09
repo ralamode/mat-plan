@@ -331,7 +331,11 @@ guard "watch does not see it" "$repo" "W=$wt; watch -n 5 'git -C \"\$W\" checkou
 guard "a case pattern done|… after ;;" "$repo" 'case $s in a) :;; done|merged) RUN=echo;; esac; $RUN git checkout -b y' deny
 guard "a polling loop with a done|MERGED pattern" "$repo" 'while :; do s=$(gh pr view 1 --json state -q .state); case $s in OPEN) :;; done|MERGED) break;; esac; RUN=echo; done; $RUN git checkout -b y' deny
 guard "reassigned inside an eval string" "$repo" "G=echo; eval 'while true; do \$G checkout -b y; G=git; done'" deny
-guard "reassigned inside an sh -c string" "$repo" "G=echo; sh -c 'G=echo; while true; do \$G checkout -b y; G=git; done'" deny
+guard "reassigned inside a function body" "$repo" 'G=echo; f() { G=git; }; f; $G checkout -b y' deny
+guard "read with no space before <<<" "$repo" 'G=echo; read G<<<git; $G checkout -b y' deny
+guard "zsh ::= reassigns" "$repo" 'G=echo; : ${G::=git}; $G checkout -b y' deny
+guard "a backslash-newline inside the name's assignment" "$repo" "$(printf 'G=echo; true\nG\\\n=git; $G checkout -b y')" deny
+guard "a nameref names it" "$repo" 'G=echo; declare -n N=G; N=git; $G checkout -b y' deny
 guard "time GIT_DIR=… git (time is a reserved word)" "$wt" "time GIT_DIR=$repo/.git git checkout -b y" deny
 guard "assigned after the loop that used it" "$repo" 'G=echo; while true; do $G checkout -b y; G=git; done' deny
 guard "read: unknown" "$repo" 'G=echo; read G <<< git; $G checkout -b y' deny

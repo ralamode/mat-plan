@@ -4,7 +4,7 @@ Hooks and docs only; the app does not change.
 
 - **2026-12-09** — **The guard that keeps the shared main checkout on `main` refuses far fewer
   harmless commands** ([plan](../plans/td-narrow-main-checkout-guard.md)). Replayed against the 307
-  commands from this project's sessions that it still refused, 196 now pass, and none of those
+  commands from this project's sessions that it still refused, 194 now pass, and none of those
   writes to the main checkout. A loop that polls with `s=$(gh …)` is no longer read as a command
   named by a variable (`DX-4`). A variable set in the command's opening run of plain assignments,
   and mentioned nowhere else but where it is used, is expanded there, so a scratch path, a worktree
