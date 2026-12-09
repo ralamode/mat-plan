@@ -10,7 +10,7 @@
 #
 #   bash .github/scripts/probe.test.sh
 set -uo pipefail
-source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh"
+source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh" || exit 1
 
 probe="$(cd "$(dirname "$0")" && pwd)/probe.mjs"
 tmp="$(mktemp -d)"

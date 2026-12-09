@@ -4,7 +4,7 @@
 #
 #   bash .github/scripts/default-base.test.sh
 set -uo pipefail
-source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh"
+source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh" || exit 1
 
 here="$(cd "$(dirname "$0")" && pwd)"
 helper="$here/default-base.mjs"
