@@ -1,0 +1,10 @@
+diff --git a/packages/db/migrations/0033_beta1_g1_1a_value_origins.sql b/packages/db/migrations/0033_beta1_g1_1a_value_origins.sql
+index 563a77225..f7ba297c3 100644
+--- a/packages/db/migrations/0033_beta1_g1_1a_value_origins.sql
++++ b/packages/db/migrations/0033_beta1_g1_1a_value_origins.sql
+@@ -37,4 +37,4 @@ ALTER TABLE "entry_sets" ADD CONSTRAINT "entry_sets_reps_origin_check" CHECK ("e
+ ALTER TABLE "entry_set_quantities" ADD COLUMN "value_origin" text, ADD COLUMN "origin_set" integer, ADD COLUMN "no_copy" boolean;--> statement-breakpoint
+ -- Locked above; both columns are NULL on every row, which both CHECKs accept: one scan.
+ -- squawk-ignore constraint-missing-not-valid
+-ALTER TABLE "entry_set_quantities" ADD CONSTRAINT "entry_set_quantities_value_origin_check" CHECK ("entry_set_quantities"."value_origin" in ('typed', 'copied', 'prescribed', 'last')), ADD CONSTRAINT "entry_set_quantities_origin_set_check" CHECK ("entry_set_quantities"."origin_set" >= 1);
++ALTER TABLE "entry_set_quantities" ADD CONSTRAINT "entry_set_quantities_value_origin_check" CHECK ("entry_set_quantities"."value_origin" in ('typed', 'copied', 'prescribed', 'last', 'estimated')), ADD CONSTRAINT "entry_set_quantities_origin_set_check" CHECK ("entry_set_quantities"."origin_set" >= 1);
