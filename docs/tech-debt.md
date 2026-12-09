@@ -15,6 +15,25 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### Nothing measures code health, so the maintenance work has no queue (added 2026-12-09)
+
+- **What & why it's debt:** the code grows with every feature and nothing counts it: the largest
+  product component is about 1,800 lines, a third or more of some library folders is comment
+  lines, product comments carry thousands of backlog ids and markers, and the heaviest tests mock
+  nine modules. Clean-up work is picked by whoever notices, and no check stops a change making a
+  file worse.
+- **Impact:** each file a change touches costs more to read than the last time, for people and
+  agents alike, and the maintenance work runs out of items while the debt is still there.
+- **Proposed fix, three parts:** (1) a read-only report, `pnpm health:report`, that ranks files and
+  tests by size, comment share, history markers in comments, duplicated lines, mocks per test and
+  tests that read source as text ([plan](./plans/td-code-health-measure.md)); its queue is the
+  maintenance work's next item. (2) A ratchet in CI: a changed file may not get worse than its
+  recorded baseline on those numbers, with an escape label used with a reason. Its own plan, after
+  (1) has run on `main`. (3) Standing capacity for maintenance: a workflow rule, outside the repo.
+- **Picking an item from the queue:** take the top row whose files no lane in flight owns
+  ([parallel-work.md](./parallel-work.md), gate 1), and say in the PR which measure it moves.
+- **Severity:** medium.
+
 ### Mermaid in tracked docs is not checked, and the root workspace has no minimum release age (added 2026-12-05, DX-20)
 
 - **What & why it's debt:** DX-20's `pr-mermaid` check parses diagrams in PR descriptions only.
