@@ -13,7 +13,7 @@ import { FieldLabel } from './field-label';
 export const FIELD_CLASS = `${INPUT_CLASS} placeholder:text-muted-foreground w-full min-w-0`;
 
 /**
- * A short text field with its counter and its refusal (FAM-1 lane B): a program's or a workout's
+ * A short text field with its counter and its refusal (FAM-1 lane B; shared UI since chunk 0 PR 13): a program's or a workout's
  * name, and, `multiline`, a workout's description or an item's instructions. Still one line of text
  * as stored (the contract refuses a line break): `multiline` only lets a long one wrap.
  *

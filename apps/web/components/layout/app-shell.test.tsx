@@ -25,7 +25,7 @@ import { MAIN_CONTENT_ID, NAV_RAIL_COPY, SETTINGS_COPY, athletePath } from '@/li
 import type { ProfileDTO } from '@/lib/dal/profiles';
 
 import { BUILDER_COPY } from '@/components/program-builder/builder-text';
-import { PROGRAMS_PATH } from '@/components/program-builder/routes';
+import { PROGRAMS_PATH } from '@/lib/program-routes';
 import DayLoading from '@/app/p/[profileId]/loading';
 import ProgramsLoading from '@/app/programs/loading';
 

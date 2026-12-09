@@ -4,7 +4,13 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { howToPath, newWorkoutPath, programPath, PROGRAMS_PATH, workoutPath } from './routes';
+import {
+  howToPath,
+  newWorkoutPath,
+  programPath,
+  PROGRAMS_PATH,
+  workoutPath,
+} from './program-routes';
 
 /**
  * A contract test: it pins the paths, so a change here is a change step 7b's pages must follow
@@ -25,9 +31,9 @@ describe('the program builder’s paths', () => {
 });
 
 /** The app directory, from this file. */
-const APP = join(dirname(fileURLToPath(import.meta.url)), '../../app');
+const APP = join(dirname(fileURLToPath(import.meta.url)), '../app');
 
-describe('7b: every path in routes.ts has its page.tsx or route.ts under app/programs/', () => {
+describe('7b: every path in program-routes.ts has its page.tsx or route.ts under app/programs/', () => {
   // Each path built with a sample id, and the segment file that must serve it: Next maps a uuid to
   // `[programId]`, `[workoutId]` or `[optionId]`, and the static `new` and `how-to` win over them.
   const ID = '019826b4-0000-7000-8000-0000000000a1';
@@ -46,8 +52,8 @@ describe('7b: every path in routes.ts has its page.tsx or route.ts under app/pro
     expect(existsSync(join(APP, file)), file).toBe(true);
   });
 
-  it('names every path routes.ts exports (non-vacuity)', async () => {
-    const paths = Object.keys(await import('./routes'));
+  it('names every path program-routes.ts exports (non-vacuity)', async () => {
+    const paths = Object.keys(await import('./program-routes'));
     expect(paths.sort()).toEqual(
       ['PROGRAMS_PATH', 'howToPath', 'newWorkoutPath', 'programPath', 'workoutPath'].sort(),
     );

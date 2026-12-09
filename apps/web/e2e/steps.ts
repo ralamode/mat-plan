@@ -21,9 +21,9 @@ import {
   startingNamesText,
   startLabel,
   WEEK_COPY,
-  weekdayName,
 } from '../components/program-builder/builder-text';
-import { PROGRAMS_PATH } from '../components/program-builder/routes';
+import { weekdayName } from '../lib/date';
+import { PROGRAMS_PATH } from '../lib/program-routes';
 import {
   ADD_ATHLETE_PATH,
   APP_HOME_PATH,
@@ -269,7 +269,7 @@ export async function clearAnyPractice(page: Page): Promise<void> {
 
 /**
  * A program row on the day page: the item's card in its workout's region, and its ✓. Lifted from
- * `day-page.spec.ts` at FAM-1 15, when `program-builder.spec.ts` became the second spec to tick one.
+ * `day-page.spec.ts` at FAM-1 15, when the builder's journey (now `program-day-journey.spec.ts`) became the second spec to tick one.
  */
 export const programRowCard = (page: Page, workout: string, item: string) =>
   page

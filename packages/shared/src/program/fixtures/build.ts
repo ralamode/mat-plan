@@ -762,6 +762,17 @@ export type DayFakeSeed = {
   facts: ScheduleFacts;
   arrivals: DayWorkout[];
   items: ExtraItem[];
+  /**
+   * The entries behind the day's un-ticked sets (K5, L5; chunk 0 PR 13, P81): a ✓ on one of these
+   * sets brings that entry back, as the writer does (`rowWriteSchema`, plan D35), so the fake can
+   * answer with ITS id. The fake reads the values from the row's `unticked`. Absent: none.
+   */
+  hidden?: Array<{
+    entryPublicId: string;
+    workoutPublicId: string;
+    prescriptionPublicId: string;
+    set: number;
+  }>;
 };
 
 /** An extra's `unit` by its item's type (`dayExtraSchema`'s table); `undefined` when the world names none. */
@@ -813,7 +824,15 @@ export function dayFakeSeed(world: World, athlete: string, day: string): DayFake
     const item = { itemPublicId: fixtureIds.item(key), name, trackingType: type };
     return [{ ...item, ...supervisionOf(world, key), unit }];
   });
-  return { today: world.today, facts, arrivals, items };
+  const hidden = (world.unticked ?? [])
+    .filter((u) => u.ath === athlete && u.day === day)
+    .map((u) => ({
+      entryPublicId: fixtureIds.entry(u.n),
+      workoutPublicId: fixtureIds.workout(u.wid),
+      prescriptionPublicId: fixtureIds.prescription(u.wid, u.iid),
+      set: u.set,
+    }));
+  return { today: world.today, facts, arrivals, items, ...(hidden.length > 0 && { hidden }) };
 }
 
 export function workoutDraft(world: World, programId: string, wid: string): WorkoutDraft {

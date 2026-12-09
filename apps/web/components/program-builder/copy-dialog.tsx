@@ -40,10 +40,10 @@ import {
   thisProgramOption,
   WEEK_COPY,
 } from './builder-text';
-import { FieldLabel } from './field-label';
-import { NameField } from './name-field';
-import { workoutPath } from './routes';
-import { focusField, useAttempt } from './use-attempt';
+import { FieldLabel } from '@/components/ui/field-label';
+import { NameField } from '@/components/ui/name-field';
+import { workoutPath } from '@/lib/program-routes';
+import { focusField, useAttempt } from '@/components/ui/use-attempt';
 import { DaysFieldset, SlotLabelField } from './week-editor/days-label-fields';
 
 const SHEET_ID = 'copy-workout';

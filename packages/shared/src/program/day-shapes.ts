@@ -477,7 +477,11 @@ export type DayRow = z.infer<typeof dayRowSchema>;
  * **`values` holds what was typed. An absent `reps`, or a slot with no quantity, means "the
  * prescription's"** (plan D13): the writer fills it from the row's prescription, and answers
  * `bad_value` where the prescription has no number to give. So an empty ✓ on a prescribed row sends
- * `{ quantities: [] }`, and the result's `values` says what was written.
+ * `{ quantities: [] }`, and the result's `values` says what was written. A ✓ on a row that carries
+ * `unticked` sends the held numbers; one left out is the prescription's, as for any ✓. ⚠️ A held
+ * quantity in a unit the item no longer has (the prescription's unit changed after the un-tick)
+ * is NOT sent: the writer refuses a unit other than the item's (`bad_value`), so that ✓ leaves the
+ * quantity out and takes the prescription's, in the item's unit, as a new ✓ would.
  *
  * **`set` is any set number (`setNumberSchema`) that has no logged row: a prescribed set, or an
  * added one.** The writer does not require an added set to be the next number. The screen numbers

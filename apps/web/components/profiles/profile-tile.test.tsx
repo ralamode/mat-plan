@@ -5,11 +5,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { PROFILE_KIND_LABELS, PROGRAM_NAME_MAX } from '@mat-plan/shared';
 
 import { PROGRAM_COPY } from '@/components/day/day-copy';
-import {
-  lastDayText,
-  NO_PROGRAM_YET_LINE,
-  startsText,
-} from '@/components/program-builder/builder-text';
+import { NO_PROGRAM_YET_LINE, startsText } from '@/components/program-builder/builder-text';
+import { lastDayText } from '@/lib/date';
 import { athletePath, NAME_WRAP_CLASS } from '@/lib/constants';
 import type { AthleteProgramDTO } from '@/lib/dal/program/reads';
 import type { ProfileDTO } from '@/lib/dal/profiles';

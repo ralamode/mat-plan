@@ -1,5 +1,7 @@
 import { addDays, isMinuteOfDay, isoDaySchema, localWeekday } from '@mat-plan/shared';
 
+import { APP_LOCALE } from './i18n/locale';
+
 /**
  * Date helpers for the "declared date" of an entry (activity_date is a plain DATE,
  * not a timestamp).
@@ -180,4 +182,24 @@ export function formatDayLong(iso: string): string {
     day: 'numeric',
     timeZone: 'UTC',
   }).format(new Date(`${iso}T00:00:00Z`));
+}
+
+/**
+ * A short day with no-break spaces inside it, "Fri,\u00a0Nov\u00a020", so a wrapping line (Home's
+ * tile, the Put-on dialog) never splits the date across two lines (15 PR 3's UX review).
+ */
+export const unbrokenDay = (day: string) => formatDayShort(day).replace(/ /g, '\u00a0');
+
+/**
+ * An athlete's last day, the one rule for "Who's on it" and the Put-on dialog: "last day today" when
+ * it is today (as recorded, C15; Take off only ever writes today), else the date.
+ */
+export const lastDayText = (day: string, today: string) =>
+  `last day ${day === today ? 'today' : unbrokenDay(day)}`;
+
+/** A weekday's name, from a fixed week that starts on a Sunday (2026-11-15). */
+export function weekdayName(weekday: number, style: 'long' | 'short' = 'long'): string {
+  return new Intl.DateTimeFormat(APP_LOCALE, { weekday: style, timeZone: 'UTC' }).format(
+    new Date(Date.UTC(2026, 10, 15 + weekday)),
+  );
 }

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { NAME_WRAP_CLASS, SAVING_LABEL } from '@/lib/constants';
 
 import { BUILDER_COPY, PENDING_CLASS, renameLabel } from './builder-text';
-import { NameField } from './name-field';
+import { NameField } from '@/components/ui/name-field';
 import { useNameForm } from './use-name-form';
 
 const NAME_ID = 'program-name';

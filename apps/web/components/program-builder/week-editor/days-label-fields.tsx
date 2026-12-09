@@ -12,8 +12,9 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-import { dayFullLabel, hasItLabel, WEEK_COPY, weekdayName } from '../builder-text';
-import { NameField } from '../name-field';
+import { dayFullLabel, hasItLabel, WEEK_COPY } from '../builder-text';
+import { weekdayName } from '@/lib/date';
+import { NameField } from '@/components/ui/name-field';
 
 /**
  * A slot's label and the days it goes on (FAM-1 step 10's add form; step 10b's Copy dialog takes

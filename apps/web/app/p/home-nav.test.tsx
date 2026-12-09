@@ -20,7 +20,7 @@ vi.mock('@/components/theme/theme-toggle', () => ({ ThemeToggle: () => null }));
 vi.mock('./add-athlete-tile', () => ({ AddAthleteTile: () => null }));
 
 import { BUILDER_COPY } from '@/components/program-builder/builder-text';
-import { PROGRAMS_PATH } from '@/components/program-builder/routes';
+import { PROGRAMS_PATH } from '@/lib/program-routes';
 import { SETTINGS_COPY, SETTINGS_PATH } from '@/lib/constants';
 
 import ProfilePickerPage from './page';

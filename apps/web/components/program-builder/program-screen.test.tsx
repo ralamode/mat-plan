@@ -29,9 +29,9 @@ import {
   workoutSavedText,
   workoutSummary,
 } from './builder-text';
-import { noteArrival, takeArrival } from './arrival';
+import { noteArrival, takeArrival } from '@/lib/arrival';
 import { ProgramScreen } from './program-screen';
-import { newWorkoutPath, PROGRAMS_PATH, workoutPath } from './routes';
+import { newWorkoutPath, PROGRAMS_PATH, workoutPath } from '@/lib/program-routes';
 
 afterEach(() => {
   cleanup();

@@ -22,8 +22,15 @@ import {
   type Weekday,
 } from '@mat-plan/shared';
 
-import { AMEND_COPY, HOME_LINK, itemCountText, PROGRAMS_LABEL } from '@/lib/constants';
-import { formatDayShort, onDayText } from '@/lib/date';
+import {
+  AMEND_COPY,
+  HOME_LINK,
+  itemCountText,
+  OPTIONAL_LABEL,
+  PROGRAMS_LABEL,
+  SAVE_FAILED,
+} from '@/lib/constants';
+import { formatDayShort, lastDayText, onDayText, unbrokenDay, weekdayName } from '@/lib/date';
 import { formatValueUnit } from '@/lib/entries/format-value-unit';
 import { APP_LOCALE } from '@/lib/i18n/locale';
 import { formatList, plural, quote } from '@/lib/i18n/plural';
@@ -77,11 +84,8 @@ export const BUILDER_COPY = {
   newWorkout: '+ New workout',
   week: 'Week',
   restDay: 'Rest day',
-  optional: '(optional)',
+  optional: OPTIONAL_LABEL,
 } as const;
-
-/** What a refused write says when trying again is the only advice. */
-export const SAVE_FAILED = 'Couldn’t save. Try again.';
 
 /**
  * Text typed the way the schemas store it: runs of whitespace (a pasted tab or line break
@@ -126,19 +130,6 @@ export const renameLabel = (program: string) => `${BUILDER_COPY.rename} ${progra
 export const takeOffLabel = (athlete: string) => `${BUILDER_COPY.takeOff} ${athlete}`;
 export const takingOffLabel = (athlete: string) => `${BUILDER_COPY.takingOff} ${athlete}`;
 
-/**
- * A short day with no-break spaces inside it, "Fri,\u00a0Nov\u00a020", so a wrapping line (Home's
- * tile, the Put-on dialog) never splits the date across two lines (15 PR 3's UX review).
- */
-export const unbrokenDay = (day: string) => formatDayShort(day).replace(/ /g, '\u00a0');
-
-/**
- * An athlete's last day, the one rule for "Who's on it" and the Put-on dialog: "last day today" when
- * it is today (as recorded, C15; Take off only ever writes today), else the date.
- */
-export const lastDayText = (day: string, today: string) =>
-  `last day ${day === today ? 'today' : unbrokenDay(day)}`;
-
 /** A start after today, "starts Fri, Nov 20": the program page's athlete line and Home's tile. */
 export const startsText = (day: string) => `starts ${unbrokenDay(day)}`;
 
@@ -166,13 +157,6 @@ export function takenOffText(athlete: string, program: string, started: boolean)
 
 export function takeOffFailedText(athlete: string): string {
   return `Couldn’t take ${athlete} off. Try again.`;
-}
-
-/** A weekday's name, from a fixed week that starts on a Sunday (2026-11-15). */
-export function weekdayName(weekday: number, style: 'long' | 'short' = 'long'): string {
-  return new Intl.DateTimeFormat(APP_LOCALE, { weekday: style, timeZone: 'UTC' }).format(
-    new Date(Date.UTC(2026, 10, 15 + weekday)),
-  );
 }
 
 /** "6 items · Used Mon, Tue" or "… · Not on any day yet". */
@@ -738,7 +722,7 @@ export const COPY_COPY = {
   chooseProgram: 'Choose a program',
   chooseFirst: 'Choose where to copy it',
   days: 'On which days',
-  optional: '(optional)',
+  optional: OPTIONAL_LABEL,
   labelHint: 'Shown above the workout on those days.',
   separate: 'The copy is separate: editing one never changes the other.',
   /** The copy's permanence, as `BUILDER_COPY.createHint` says the program's (H7 (a)). */

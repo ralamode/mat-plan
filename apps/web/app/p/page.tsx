@@ -7,7 +7,7 @@ import { RememberRail } from '@/components/layout/nav-rail-memory';
 import { NoHouseholdState } from '@/components/onboarding/no-household-state';
 import { PickerEmptyState } from '@/components/onboarding/picker-empty-state';
 import { BUILDER_COPY } from '@/components/program-builder/builder-text';
-import { PROGRAMS_PATH } from '@/components/program-builder/routes';
+import { PROGRAMS_PATH } from '@/lib/program-routes';
 
 import { AddAthleteTile } from './add-athlete-tile';
 import { ProfileTile } from '@/components/profiles/profile-tile';

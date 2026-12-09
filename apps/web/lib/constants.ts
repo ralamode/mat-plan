@@ -939,6 +939,12 @@ export const AMEND_COPY = {
   valueLabel: (unit: string) => `${BODYWEIGHT_COPY.weightLabel} (${unit})`,
 } as const;
 
+/** What a refused write says when trying again is the only advice. */
+export const SAVE_FAILED = 'Couldn’t save. Try again.';
+
+/** Beside a field's label where a blank is allowed (`FieldLabel`): the builder's forms and setup's. */
+export const OPTIONAL_LABEL = '(optional)';
+
 /**
  * "1 movement" / "3 movements": the one spelling, shared by the movement picker's counts.
  *

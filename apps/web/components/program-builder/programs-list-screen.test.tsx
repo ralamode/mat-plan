@@ -9,7 +9,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
 import { BUILDER_COPY, nameRefusal } from './builder-text';
 import { ProgramsListScreen } from './programs-list-screen';
-import { programPath } from './routes';
+import { programPath } from '@/lib/program-routes';
 
 afterEach(cleanup);
 beforeEach(() => push.mockReset());
