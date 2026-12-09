@@ -35,6 +35,7 @@ import {
   ERASE_SEEDED_HOUSEHOLD_NAME,
   ERASURE_ACCOUNT_RECHECK_NAME,
   MOVEMENTS_OWNERSHIP_REPORT_NAME,
+  REMOVE_PROGRAMS_NAME,
 } from '../corrections/registry';
 import { CREATE_HOUSEHOLD_ACCOUNTS_ENV } from '../corrections/accounts';
 import {
@@ -52,8 +53,17 @@ import {
   EXPECT_ATHLETE_BLOCKS,
   EXPECT_ATHLETE_ID_TAIL,
   EXPECT_ERASED_ROWS,
+  EXPECT_REMOVE_PROGRAMS,
+  KEPT_COPIES_LINE,
   NOT_FOUND,
   PERSONAL_HEADING,
+  programsNotFound,
+  REMOVABLE_MARK,
+  REMOVAL_DIGEST_PREFIX,
+  REMOVAL_HEADING,
+  REMOVAL_RUNBOOK_AFTER,
+  REMOVAL_RUNBOOK_BEFORE,
+  removalDigest,
   PINNED_ENV_FALLBACKS,
   PRODUCTION_PIN_PREFIX,
   REHEARSAL_DB_HOST,
@@ -169,6 +179,7 @@ export async function verifyErasure(ctx: VerifyContext): Promise<void> {
   await verifyOneShotErasure();
   await verifyHouseholdErasure();
   await verifyAthleteEntry(ctx);
+  await verifyRemoveProgramsEntry(ctx);
   await verifyAccountRecheck();
   await verifyLegacyMovementDeletion();
   await verifyFreshStartCounts();
@@ -2988,6 +2999,8 @@ const NO_2B_ENV = {
   ...NO_ERASE_ENV,
   [ERASURE_TARGET_ENV.household]: undefined,
   [ERASURE_TARGET_ENV.athlete]: undefined,
+  [ERASURE_TARGET_ENV.programs]: undefined,
+  [EXPECT_REMOVE_PROGRAMS]: undefined,
 } as const;
 const PREVIEW_URL = `postgres://u:p@${REHEARSAL_DB_HOST}/mat_plan_preview?sslmode=require`;
 
@@ -3327,6 +3340,13 @@ async function verifyHouseholdErasure(): Promise<void> {
         ),
       ),
       'PRIV-3 CX2: a dry run against a copy of production on another host says the pin does not match',
+    );
+    // Row 62 (mutation 848): the copy keeps production's accounts, so the ids are not printed there.
+    const copyDry = await texts(run({ ...target, DATABASE_URL_UNPOOLED: COPY_URL }, false));
+    assert.ok(
+      copyDry.some((l) => l.startsWith('sign-in accounts: 2 (here: live 1, hidden 1')) &&
+        !copyDry.some((l) => /user_/.test(l) || l === PERSONAL_HEADING),
+      'PRIV-3 3b-ii: a dry run against a copy of production on another host prints the accounts as counts only, no PERSONAL block (idsPrintable)',
     );
     assert.ok(
       (await texts(run(target, false))).includes(`${PRODUCTION_PIN_PREFIX}yes`),
@@ -3849,8 +3869,8 @@ async function verifyAthleteEntry({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<
     );
     assert.deepEqual(
       dry.blocks,
-      [`  ${onlyP}`],
-      'PRIV-3 3-ii: under BLOCKS_HEADING, the public_id of the program only P was on and nothing else: no name, no internal id (PV2)',
+      [`  ${onlyP}${REMOVABLE_MARK}yes`],
+      'PRIV-3 3-ii: under BLOCKS_HEADING, the public_id of the program only P was on, marked removable (3b-ii), and nothing else: no name, no internal id (PV2)',
     );
     assert.ok(
       steps.dry.includes(ATHLETE_RUNBOOK_BEFORE) && !steps.dry.includes(PERSONAL_HEADING),
@@ -4094,7 +4114,7 @@ async function verifyAthleteEntry({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<
     const copy = await run({ DATABASE_URL_UNPOOLED: COPY_URL }, false);
     assert.ok(
       copy.includes(
-        'programs only this athlete was on: 1; ids are printed against production only',
+        'programs only this athlete was on: 1 (removable: 1 of 1); ids are printed against production only',
       ) &&
         copy.some((l) => l.startsWith(`${PRODUCTION_PIN_PREFIX}no, `)) &&
         athleteOutputParts(copy).compare === null &&
@@ -4104,7 +4124,7 @@ async function verifyAthleteEntry({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<
     const preview = await run({ DATABASE_URL_UNPOOLED: PREVIEW_URL }, false);
     assert.ok(
       preview.includes(
-        'programs only this athlete was on: 1; ids are printed against production only',
+        'programs only this athlete was on: 1 (removable: 1 of 1); ids are printed against production only',
       ) &&
         preview.some((l) => /^total: \d+ row\(s\)$/.test(l)) &&
         athleteOutputParts(preview).compare === null &&
@@ -4193,7 +4213,9 @@ async function verifyAthleteEntry({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<
           parts.compare[0].startsWith('  name: ') &&
           /^ {2}id ends: [0-9a-f]{8}$/.test(parts.compare[1]) &&
           (parts.blocks ?? []).every(
-            (l) => l === '  none' || new RegExp(`^  ${UUID.source}$`, 'i').test(l),
+            (l) =>
+              l === '  none' ||
+              new RegExp(`^  ${UUID.source}${REMOVABLE_MARK}(yes|no)$`, 'i').test(l),
           ),
         `PRIV-3 3-ii: the compare block holds the name and the id tail, the programs block ids only (${what})`,
       );
@@ -4212,6 +4234,371 @@ async function verifyAthleteEntry({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<
   assert.ok(compares > 0, 'PRIV-3 3-ii: the privacy check read at least one compare block');
   console.log(
     "✓ PRIV-3 3-ii: erase-athlete erases one athlete (a hidden one too) through a dry run and --apply, leaves the sibling, the household and its programs, says which id was NOT FOUND and whether the athlete is in another household, refuses each bad variable (a missing restatement before connecting), an adult requester on a child, a seed profile, the preview, a sibling's id tail and a stale programs digest, prints counts only against a copy of production, prints who asked, and prints a name, a public_id or an id tail only in its compare and programs blocks",
+  );
+}
+
+/** The ids `remove-programs` printed under `REMOVAL_HEADING`, its programs and its kept copies. */
+function removalOutputParts(lines: readonly string[]) {
+  const r = lines.indexOf(REMOVAL_HEADING);
+  const k = lines.indexOf(KEPT_COPIES_LINE);
+  const d = lines.findIndex((l) => l.startsWith(REMOVAL_DIGEST_PREFIX));
+  const inBlock = (i: number) => r >= 0 && i > r && i < d;
+  return {
+    programs: r < 0 ? null : lines.slice(r + 1, k),
+    copies: r < 0 ? null : lines.slice(k + 1, d),
+    rest: lines.filter((_, i) => i !== r && !inBlock(i)),
+  };
+}
+
+/**
+ * `PRIV-3` 3b-ii (R3b-7): `remove-programs` through the registry, as the runbook runs it after an
+ * athlete's erasure. P6b's world (`programFamily`) with P erased first, so the two programs only P
+ * was on are what the household's "remove" answers list. The successful `--apply` runs first
+ * (mutation 840's first red); the refusals follow, each on its own rolled-back family.
+ */
+async function verifyRemoveProgramsEntry({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
+  const entry = correctionNamed(REMOVE_PROGRAMS_NAME);
+  const h = asOwner(A_SCOPE, 'PRIV-3 3b-ii: remove-programs');
+  /** Every output and refusal, with whether a production dry run's id block may print in it. */
+  const seen: { what: string; lines: string[]; ids: boolean }[] = [];
+  const settle = (p: Promise<string[]>) =>
+    p.then(
+      (lines) => ({ lines, error: undefined as unknown }),
+      (error: unknown) => ({ lines: [] as string[], error }),
+    );
+
+  /** P6b's world, P erased: `list` is the two programs only P was on, `kept` the copy outside. */
+  const family = async (tx: VerifyTx) => {
+    const f = await programFamily(tx, A_SCOPE, B_SCOPE);
+    await eraseHousehold(asTx(tx), h, { apply: true, grain: await grainOf(tx, f.P.id) });
+    const [{ publicId: aPublicId }] = await tx
+      .select({ publicId: schema.households.publicId })
+      .from(schema.households)
+      .where(householdRowIs(A_SCOPE));
+    const list = await f.list();
+    const asDb = tx as unknown as Database;
+    /** The entry, as step 5a runs it: production's host, the household and the list. */
+    const run = async (
+      env: Record<string, string | undefined>,
+      apply: boolean,
+      on: Database = asDb,
+    ): Promise<string[]> => {
+      const sink: string[] = [];
+      const vars = {
+        ...NO_2B_ENV,
+        ...NO_3II_ENV,
+        DATABASE_URL_UNPOOLED: REMOTE,
+        [ERASURE_TARGET_ENV.household]: aPublicId,
+        [ERASURE_TARGET_ENV.programs]: list.join(' '),
+        ...env,
+      };
+      const what = `${apply ? '--apply' : 'dry run'} ${JSON.stringify(Object.keys(env))}`;
+      const out = await settle(
+        withEnv(vars, async () => (await entry.run(on, apply)).map(lineText), sink),
+      );
+      const production = vars.DATABASE_URL_UNPOOLED === REMOTE;
+      seen.push({ what, lines: out.lines, ids: !apply && production });
+      seen.push({ what: `${what} console`, lines: sink, ids: false });
+      if (out.error !== undefined) {
+        const e = out.error as Error;
+        seen.push({
+          what: `${what} refusal`,
+          lines: [String(e.message), String(e.cause ?? '')],
+          ids: false,
+        });
+        throw out.error;
+      }
+      return out.lines;
+    };
+    /** The dry run's total and digest, as the operator types them back. */
+    const restated = (dry: readonly string[]) => {
+      const value = (prefix: string) =>
+        dry.find((l) => l.startsWith(prefix))?.slice(prefix.length) ?? '';
+      return {
+        [EXPECT_ERASED_ROWS]: value('total: ').replace(/ row\(s\)$/, ''),
+        [EXPECT_REMOVE_PROGRAMS]: value(REMOVAL_DIGEST_PREFIX),
+      };
+    };
+    return { f, aPublicId, list, run, restated, asDb };
+  };
+  const refuses = async (p: Promise<unknown>, re: RegExp, what: string) => {
+    const err = await thrownBy(() => p);
+    assert.ok(
+      err instanceof Error && re.test(err.message),
+      `PRIV-3 3b-ii: ${what} (got: ${err === undefined ? 'no refusal' : messageOf(err)})`,
+    );
+  };
+
+  // ── 1 · Through --apply: exactly the listed programs go; A's other rows and B's stay (840) ──────
+  await rolledBack(async (tx) => {
+    const { f, list, run, restated } = await family(tx);
+    const aBefore = await graphRowTexts(tx, A_SCOPE);
+    const bBefore = await graphRowTexts(tx, B_SCOPE);
+    const dry = await settle(run({}, false));
+    const values = restated(dry.lines);
+    const applied = await settle(run(values, true));
+    assert.equal(
+      applied.error,
+      undefined,
+      `PRIV-3 3b-ii: remove-programs removes the two programs through a dry run and --apply (dry run: ${messageOf(dry.error)}; --apply: ${messageOf(applied.error)})`,
+    );
+    // Every unlisted row of A keeps its text but the kept copy, whose link alone is cleared.
+    const aAfter = await graphRowTexts(tx, A_SCOPE);
+    const expected = withoutRows(aBefore, f.removed);
+    const keptAt = (texts: Record<string, string[]>) =>
+      texts.workouts.findIndex((r) => Number(r.split(':')[0]) === f.kept.id);
+    const keptIndex = keptAt(expected);
+    assert.ok(keptIndex >= 0 && keptAt(aAfter) >= 0, 'PRIV-3 3b-ii: the kept copy is still there');
+    expected.workouts = expected.workouts.filter((_, i) => i !== keptIndex);
+    aAfter.workouts = aAfter.workouts.filter((_, i) => i !== keptAt(aAfter));
+    assert.deepEqual(
+      aAfter,
+      expected,
+      "PRIV-3 3b-ii: remove-programs takes exactly the listed programs' rows from household A: the sibling, the household, its memberships, movements and other programs stay as they were",
+    );
+    assert.deepEqual(
+      await graphRowTexts(tx, B_SCOPE),
+      bBefore,
+      "PRIV-3 3b-ii: remove-programs leaves household B's rows exactly as they were",
+    );
+    const [kept] = await tx
+      .select({ from: schema.workouts.copiedFromWorkoutId })
+      .from(schema.workouts)
+      .where(eq(schema.workouts.id, f.kept.id));
+    assert.equal(kept?.from, null, "PRIV-3 3b-ii: the kept copy's link is cleared");
+
+    // What it printed. The dry run: the ids, the kept copy, the digest, the pointer.
+    const parts = removalOutputParts(dry.lines);
+    const digest = removalDigest(list, [f.kept.publicId]);
+    const total = [...f.removed.values()].reduce((n, ids) => n + ids.length, 0);
+    assert.deepEqual(
+      parts.programs,
+      [...list].sort().map((id) => `  ${id}`),
+      'PRIV-3 3b-ii: the dry run lists the two programs under REMOVAL_HEADING, ids only',
+    );
+    assert.deepEqual(
+      parts.copies,
+      [`  ${f.kept.publicId}`],
+      'PRIV-3 3b-ii: the dry run lists the kept copy after the programs',
+    );
+    assert.deepEqual(
+      values,
+      { [EXPECT_ERASED_ROWS]: String(total), [EXPECT_REMOVE_PROGRAMS]: digest },
+      'PRIV-3 3b-ii: the dry run prints the planted total and the digest over the programs and the kept copy',
+    );
+    assert.ok(
+      dry.lines.includes(REMOVAL_RUNBOOK_BEFORE) &&
+        applied.lines.includes(REMOVAL_RUNBOOK_AFTER) &&
+        !dry.lines.includes(PERSONAL_HEADING) &&
+        !dry.lines.includes(BLOCKS_HEADING),
+      "PRIV-3 3b-ii: the dry run and --apply point at the runbook's step 5a; no PERSONAL or athlete programs block",
+    );
+    assert.ok(
+      applied.lines.includes(
+        `✓ erased ${PROGRAM_GRAPH_TABLES.length} table(s), ${total} row(s).`,
+      ) &&
+        applied.lines.includes(`${REMOVAL_DIGEST_PREFIX}${digest}`) &&
+        removalOutputParts(applied.lines).programs === null,
+      'PRIV-3 3b-ii: --apply removes the dry run total, prints the digest, and prints no id',
+    );
+    // A second run: NOT FOUND by position, and nothing changes.
+    const again = await run({}, false);
+    assert.ok(
+      again.includes(programsNotFound(2, [1, 2])),
+      `PRIV-3 3b-ii: a dry run after the commit says NOT FOUND for both positions (got: ${again.join(' | ').slice(0, 200)})`,
+    );
+    await refuses(
+      run(values, true),
+      /^2 of 2 program\(s\) not found in this household \(position\(s\) 1, 2;/,
+      'a second --apply refuses as not found, by position',
+    );
+  });
+
+  // ── 2 · The input: each variable missing, malformed or repeated, and one target per sitting ────
+  await rolledBack(async (tx) => {
+    const { list, run } = await family(tx);
+    const before = await graphCounts(tx);
+    const L = ERASURE_TARGET_ENV.programs;
+    for (const apply of [false, true]) {
+      const at = apply ? { [EXPECT_ERASED_ROWS]: '1', [EXPECT_REMOVE_PROGRAMS]: 'x' } : {};
+      const mode = apply ? '--apply' : 'dry run';
+      await refuses(
+        run({ ...at, [ERASURE_TARGET_ENV.athlete]: newId() }, apply),
+        new RegExp(`^${ERASURE_TARGET_ENV.athlete} is set beside .*one target per sitting`),
+        `remove-programs refuses ${ERASURE_TARGET_ENV.athlete} beside the list (${mode}; mutation 839)`,
+      );
+      for (const [what, value, re] of [
+        ['unset', undefined, new RegExp(`^${L} is not set`)],
+        ['a malformed id', `${list[0]} {${list[1]}}`, /program 2 of 2 is not a program id/],
+        [
+          'a repeat in another case',
+          `${list[0]} ${list[0].toUpperCase()}`,
+          /program 2 of 2 repeats program 1/,
+        ],
+      ] as const) {
+        await refuses(
+          run({ ...at, [L]: value }, apply),
+          re,
+          `remove-programs refuses ${L} ${what} (${mode})`,
+        );
+      }
+      await refuses(
+        run({ ...at, [ERASURE_TARGET_ENV.household]: undefined }, apply),
+        new RegExp(`^${ERASURE_TARGET_ENV.household} is not set`),
+        `remove-programs refuses ${ERASURE_TARGET_ENV.household} unset (${mode})`,
+      );
+    }
+    // The list beside the other two entries refuses them (R2b-4, R3b-5).
+    for (const name of [ERASE_HOUSEHOLD_NAME, ERASE_ATHLETE_NAME]) {
+      await refuses(
+        withEnv(
+          {
+            ...NO_2B_ENV,
+            ...NO_3II_ENV,
+            DATABASE_URL_UNPOOLED: REMOTE,
+            [ERASURE_TARGET_ENV.household]: newId(),
+            [ERASURE_TARGET_ENV.athlete]: name === ERASE_ATHLETE_NAME ? newId() : undefined,
+            [ERASE_REQUESTER_ENV]: HOUSEHOLD_ROLE.owner,
+            [L]: list.join(' '),
+          },
+          () => correctionNamed(name).run(tx as unknown as Database, false),
+        ),
+        new RegExp(`^${L} is set beside .*one target per sitting`),
+        `${name} refuses while ${L} is set`,
+      );
+    }
+    assert.deepEqual(
+      await graphCounts(tx),
+      before,
+      'PRIV-3 3b-ii: an input refusal erases nothing',
+    );
+  });
+
+  // ── 3 · NOT FOUND by position; the preview and a copy print counts only; --apply's gates ────────
+  await rolledBack(async (tx) => {
+    const { list, run, restated } = await family(tx);
+    const before = await graphCounts(tx);
+    const missing = await run({ [ERASURE_TARGET_ENV.programs]: `${list[0]} ${newId()}` }, false);
+    assert.ok(
+      missing.includes(programsNotFound(2, [2])) && missing.includes(`${PRODUCTION_PIN_PREFIX}yes`),
+      "PRIV-3 3b-ii: a list with an id that is not the household's is NOT FOUND at its position, on the dry run",
+    );
+    assert.ok(
+      (await run({ [ERASURE_TARGET_ENV.household]: newId() }, false)).includes(NOT_FOUND.household),
+      'PRIV-3 3b-ii: an unknown household is NOT FOUND',
+    );
+    for (const [what, url] of [
+      ['the preview', PREVIEW_URL],
+      ['a copy of production on another host', COPY_URL],
+    ] as const) {
+      const lines = await run({ DATABASE_URL_UNPOOLED: url }, false);
+      assert.ok(
+        lines.includes('programs: 2; copies kept: 1; ids are printed against production only') &&
+          removalOutputParts(lines).programs === null,
+        `PRIV-3 3b-ii: a dry run against ${what} prints counts only, no id`,
+      );
+    }
+    const values = restated(await run({}, false));
+    await refuses(
+      run({ ...values, DATABASE_URL_UNPOOLED: COPY_URL }, true),
+      /not production's pinned host/,
+      'remove-programs --apply refuses a copy of production on another host',
+    );
+    await refuses(
+      run({ ...values, DATABASE_URL_UNPOOLED: PREVIEW_URL }, true),
+      /preview database: --apply does not run against the preview/,
+      'remove-programs --apply refuses the preview',
+    );
+    await refuses(
+      run({ ...values, [EXPECT_ERASED_ROWS]: undefined }, true),
+      new RegExp(`needs ${EXPECT_ERASED_ROWS}`),
+      `remove-programs --apply refuses without ${EXPECT_ERASED_ROWS}`,
+    );
+    const untouched = new Proxy(
+      {},
+      {
+        get() {
+          throw new Error('PRIV-3 3b-ii: the entry reached the database');
+        },
+      },
+    ) as unknown as Database;
+    await refuses(
+      run({ ...values, [EXPECT_REMOVE_PROGRAMS]: undefined }, true, untouched),
+      new RegExp(`^--apply needs ${EXPECT_REMOVE_PROGRAMS}, .*; nothing erased$`),
+      `remove-programs --apply refuses without ${EXPECT_REMOVE_PROGRAMS}, before it connects`,
+    );
+    await refuses(
+      run({ ...values, [ERASURE_TARGET_ENV.programs]: `${list[0]} ${newId()}` }, true),
+      /^1 of 2 program\(s\) not found in this household \(position\(s\) 2;/,
+      "remove-programs --apply refuses a list with an id that is not the household's, by position",
+    );
+    assert.deepEqual(
+      await graphCounts(tx),
+      before,
+      'PRIV-3 3b-ii: a refused removal erases nothing',
+    );
+  });
+
+  // ── 4 · --apply restates the dry run: a copy made since refuses, the total unchanged (847) ──────
+  await rolledBack(async (tx) => {
+    const { f, run, restated } = await family(tx);
+    const values = restated(await run({}, false));
+    // A second copy of the listed workout, into the shared program: a row no count of the walk sees.
+    await f.workout(A_SCOPE, f.sharedBlock, 'Copied since the dry run', false, f.day.workoutId);
+    const aBefore = await graphRowTexts(tx, A_SCOPE);
+    await refuses(
+      run(values, true),
+      /^EXPECT_REMOVE_PROGRAMS does not match these programs and the copies they keep: rolled back, nothing erased/,
+      'remove-programs --apply refuses a copy made since the dry run, with the same total (mutation 847)',
+    );
+    assert.deepEqual(
+      await graphRowTexts(tx, A_SCOPE),
+      aBefore,
+      'PRIV-3 3b-ii: a refused digest changes no row of A',
+    );
+    // A pre-flight: another athlete put on a listed program since. The dry run says so; --apply refuses.
+    await mkAssignment(tx, { blockId: f.onlyP, profileId: f.S.id, idx: 7 });
+    const dry = await run({}, false);
+    assert.ok(
+      dry.some((l) => /^pre-flight \(assignments\) 1: --apply WILL refuse/.test(l)),
+      'PRIV-3 3b-ii: the dry run names the assignments check when an athlete is on a listed program',
+    );
+    await refuses(
+      run(restated(dry), true),
+      /^pre-flight \(assignments\) found 1 row\(s\) an athlete or another household depends on; nothing erased$/,
+      'remove-programs --apply refuses a program an athlete is on, naming the check',
+    );
+  });
+
+  // ── 5 · What every run printed: an id only in a production dry run's REMOVAL_HEADING block ─────
+  let blocks = 0;
+  for (const { what, lines, ids } of seen) {
+    const parts = removalOutputParts(lines);
+    if (!ids) {
+      assert.equal(
+        parts.programs,
+        null,
+        `PRIV-3 3b-ii: only a production dry run prints ids (${what})`,
+      );
+    } else if (parts.programs !== null) {
+      blocks += 1;
+      assert.ok(
+        [...parts.programs, ...(parts.copies ?? [])].every(
+          (l) => l === '  none' || new RegExp(`^  ${UUID.source}$`, 'i').test(l),
+        ),
+        `PRIV-3 3b-ii: the id block holds ids only (${what})`,
+      );
+    }
+    for (const line of parts.rest) {
+      assert.ok(
+        !UUID.test(line) && !/user_/.test(line),
+        `PRIV-3 3b-ii: no public_id or account id outside the id block (${what}: ${line.slice(0, 40)})`,
+      );
+    }
+  }
+  assert.ok(blocks > 0, 'PRIV-3 3b-ii: the privacy check read at least one id block');
+  console.log(
+    "✓ PRIV-3 3b-ii: remove-programs removes exactly the listed programs through a dry run and --apply (household A's other rows and B's unchanged, the kept copy unlinked), says NOT FOUND by position, refuses each bad variable, an athlete id beside the list (and the other entries refuse the list), the preview, a copy of production, a missing total or digest, a copy made since the dry run and a program an athlete is on, and prints ids only in a production dry run's removal block",
   );
 }
 

@@ -46,6 +46,7 @@ import {
 } from './target-url';
 import {
   eraseHousehold,
+  ErasureProgramNotInHousehold,
   type ErasureGrain,
   type ErasureReport,
   HOUSEHOLD_GRAIN,
@@ -64,6 +65,15 @@ import {
   ERASE_REQUESTER_ENV,
   erasureAthleteTargetOf,
   erasureLines,
+  erasureProgramsTargetOf,
+  EXPECT_REMOVE_PROGRAMS,
+  missingRemovalDigestIssue,
+  programsNotFound,
+  removalApplyHint,
+  removalDigestIssue,
+  removalLines,
+  REMOVAL_RUNBOOK_AFTER,
+  REMOVAL_RUNBOOK_BEFORE,
   erasureRefusal,
   erasureTargetIssue,
   productionPinLine,
@@ -75,14 +85,13 @@ import {
   grainIssue,
   HOUSEHOLD_RUNBOOK_AFTER,
   HOUSEHOLD_RUNBOOK_BEFORE,
-  isPreviewTarget,
+  idsPrintable,
   migrationIssue,
   missingRestatementIssue,
   NOT_FOUND,
   parseExpectedRows,
   personalLines,
   preflightNotes,
-  productionPinned,
   recheckLines,
   recheckLastHousehold,
   recheckRefusal,
@@ -1293,7 +1302,7 @@ const eraseHouseholdEntry: Correction = {
       refusal: async (txDb, scope) => seedTargetIssue(await storedIdsOf(txDb, scope)),
       notFound: { household: NOT_FOUND.household },
       accounts: async (_txDb, _scope, report, { url }) =>
-        personalLines(report.members, { preview: isPreviewTarget(url) }),
+        personalLines(report.members, { countsOnly: !idsPrintable(url) }),
       pointer: { dry: note(HOUSEHOLD_RUNBOOK_BEFORE), apply: note(HOUSEHOLD_RUNBOOK_AFTER) },
     });
   },
@@ -1409,12 +1418,85 @@ const eraseAthleteEntry: Correction = {
         athleteLines(resolved(), report.grain === 'athlete' ? report.blocks : [], {
           apply: at.apply,
           // R3-3, Codex 1: the name, tail and programs print only where the pin passes.
-          countsOnly: isPreviewTarget(at.url) || !productionPinned(at.url),
+          countsOnly: !idsPrintable(at.url),
           requester: requester ?? '',
+          removable: report.grain === 'athlete' ? report.removable : null,
         }),
       applyHint: (report) =>
         athleteApplyHint(report.total, report.grain === 'athlete' ? report.blocks : []),
       pointer: { dry: note(ATHLETE_RUNBOOK_BEFORE), apply: note(ATHLETE_RUNBOOK_AFTER) },
+    });
+  },
+};
+
+/** The standing program removal's selector (`PRIV-3` 3b-ii). `db:verify` finds it by this. */
+export const REMOVE_PROGRAMS_NAME = 'remove-programs';
+
+/**
+ * `PRIV-3` 3b-ii — remove a list of a household's programs that no one's data refers to, on request
+ * (`docs/runbooks.md` → "Erase one athlete", step 5a; plan `docs/plans/priv-3-guarded-deletion.md` →
+ * "Refresh · PR 3b", R3b-5).
+ *
+ * ```
+ * read -rs ERASE_HOUSEHOLD_PUBLIC_ID; read -rs ERASE_REMOVE_PROGRAMS; read -rs DB
+ * ERASE_HOUSEHOLD_PUBLIC_ID="$…" ERASE_REMOVE_PROGRAMS="$…" DATABASE_URL_UNPOOLED="$DB" \
+ *   pnpm --filter @mat-plan/db db:correct remove-programs
+ * … EXPECT_ERASED_ROWS=NNN EXPECT_REMOVE_PROGRAMS=<digest> … --apply
+ * ```
+ *
+ * - **Two variables** (R3b-5): the requesting household's id and the "remove" answers, program
+ *   `public_id`s on one line (`erasureProgramsTargetOf`, parsed before connecting). The core resolves
+ *   every id inside the household, `kind = template`, live or hidden, or refuses: a dry run prints
+ *   NOT FOUND with the positions that missed, never an id.
+ * - **One target per sitting:** `ERASE_ATHLETE_PUBLIC_ID` beside the list refuses, and the other two
+ *   entries refuse while the list is set.
+ * - **No requester and no seed gate** (R3b-5): a program is the household's, and the `template`
+ *   resolve keeps the seed's `legacy` block out.
+ * - **The shared skeleton** at program grain: the dry run may read the preview, `--apply` needs
+ *   production's pin; the migration check, the catalog compare and the total.
+ * - **`--apply` restates the dry run's digest** over the programs and the copies the removal keeps
+ *   (`removalDigest`), required before connecting and compared with what the core read under its
+ *   lock, before the commit: a copy made since the dry run refuses.
+ * - **Output:** counts and the digest in both modes; the ids, under `REMOVAL_HEADING`, only on a dry
+ *   run `idsPrintable` passes. Standing: never dated.
+ */
+const removeProgramsEntry: Correction = {
+  name: REMOVE_PROGRAMS_NAME,
+  what: "a household asked for programs no one's data refers to to be removed, and the app cannot remove a program",
+  issue: 'PRIV-3 (standing)',
+  async run(db, apply) {
+    const target = erasureProgramsTargetOf(process.env);
+    const programs = target.ok ? target.programPublicIds : [];
+    const copiesOf = (report: ErasureReport) =>
+      report.grain === 'programs' ? report.copiesKept : [];
+    return runHouseholdErasure(db, apply, {
+      name: REMOVE_PROGRAMS_NAME,
+      subject: 'the program list',
+      productionOnly: false,
+      grain: { kind: 'programs', blockPublicIds: programs },
+      targetIssue: target.ok
+        ? apply
+          ? missingRemovalDigestIssue(process.env)
+          : null
+        : target.refusal,
+      resolve: async (txDb) =>
+        householdTarget(
+          target.ok ? await householdScopeByPublicId(txDb, target.householdPublicId) : null,
+        ),
+      reportIssue: (report, { apply: applying }) =>
+        !applying
+          ? null
+          : report.grain !== 'programs'
+            ? `aborted: the removal reported ${report.grain} grain; rolled back, nothing erased`
+            : removalDigestIssue(process.env[EXPECT_REMOVE_PROGRAMS], programs, report.copiesKept),
+      notFound: { household: NOT_FOUND.household },
+      accounts: async (_txDb, _scope, report, at) =>
+        removalLines(programs, copiesOf(report), {
+          apply: at.apply,
+          printIds: idsPrintable(at.url),
+        }),
+      applyHint: (report) => removalApplyHint(report.total, programs, copiesOf(report)),
+      pointer: { dry: note(REMOVAL_RUNBOOK_BEFORE), apply: note(REMOVAL_RUNBOOK_AFTER) },
     });
   },
 };
@@ -1536,7 +1618,7 @@ function householdTarget(scope: HouseholdScope | null): ErasureTarget {
  */
 type HouseholdErasure = {
   name: string;
-  /** `'the seeded household'`, `'the household'` or `'the athlete'`, in refusals. */
+  /** `'the seeded household'`, `'the household'`, `'the athlete'` or `'the program list'`, in refusals. */
   subject: string;
   productionOnly: boolean;
   /** Passed to the core (R3-3): `HOUSEHOLD_GRAIN`, or the athlete the entry was given. */
@@ -1626,16 +1708,28 @@ async function runHouseholdErasure(
         if (refused) throw new CorrectionRefusal(refused);
         // A checkout ahead of the database fails its count on a table the database does not have
         // yet; with a mismatch on record, that failure is the migration note, not a bare SQLSTATE.
-        const report = await eraseHousehold(tx as unknown as Executor, asOwnerScope(scope), {
+        const counted = await eraseHousehold(tx as unknown as Executor, asOwnerScope(scope), {
           apply: false,
           grain: entry.grain,
         }).catch((err: unknown) => {
+          // R3b-5: a list that does not resolve is the program grain's NOT FOUND, a note, as an
+          // athlete's is. An empty or repeating list is a refusal (the entry's parse prevents both).
+          if (err instanceof ErasureProgramNotInHousehold && err.unresolved.length > 0) return err;
           if (!migration) throw err;
           // Redacted like every other failure: the SQLSTATE and constraint, nothing bound.
           throw new CorrectionRefusal(
             `migration check: ${migration}; ${redactedFailure(entry.name, err).message}`,
           );
         });
+        if (counted instanceof ErasureProgramNotInHousehold) {
+          return [
+            note(programsNotFound(counted.listed, counted.unresolved)),
+            pin,
+            others,
+            ...migrationNotes,
+          ];
+        }
+        const report = counted;
         const wrongGrain = grainIssue(entry.grain.kind, report);
         if (wrongGrain) throw new CorrectionRefusal(wrongGrain);
         return [
@@ -1681,7 +1775,7 @@ async function runHouseholdErasure(
         throw new CorrectionRefusal(
           target.missing === 'athlete'
             ? 'athlete not in this household: already erased, moved, or never here; nothing erased'
-            : `${entry.grain.kind === 'athlete' ? 'the household' : entry.subject} is not here: ` +
+            : `${entry.grain.kind === 'household' ? entry.subject : 'the household'} is not here: ` +
                 'already erased, or never here; nothing erased',
         );
       }
@@ -1985,4 +2079,5 @@ export const CORRECTIONS: readonly Correction[] = [
   eraseHouseholdEntry,
   erasureAccountRecheck,
   eraseAthleteEntry,
+  removeProgramsEntry,
 ];
