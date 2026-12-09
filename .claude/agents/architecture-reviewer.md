@@ -1,6 +1,6 @@
 ---
 name: architecture-reviewer
-description: Adversarial architecture & consistency reviewer for a mat-plan plan or PR — does it fight AGENTS.md or docs/spec.md, paint later PRs into a corner, or break the repo's seams and naming? One of the four standing panel lenses (docs/plans/README.md).
+description: Adversarial architecture & consistency reviewer for a mat-plan plan or PR — does it fight AGENTS.md or docs/spec.md, paint later PRs into a corner, or break the repo's seams and naming? Runs where AGENTS.md → Review by risk names it (the write path, loads and contract shapes).
 tools: Read, Grep, Glob, Bash
 model: opus
 effort: high

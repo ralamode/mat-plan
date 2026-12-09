@@ -61,15 +61,15 @@ Read these in order and stop as soon as you have enough:
 
 Tell the user, in one short block, what this task owes before it can ship:
 
-| If the change…                                                                           | It owes                                                                                         |
-| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| touches CI, a migration, auth, a new subsystem/runner, or non-trivial logic across files | a committed plan at `docs/plans/<id>-<slug>.md` + the engineering panel → `plan-with-panel`     |
-| touches anything a person sees                                                           | a **UX panel before implementation** (any size; depth scales) → `plan-with-panel`               |
-| adds or changes a Server Action / Route Handler                                          | the 7-point backend checklist + boundary tests (AGENTS.md → "Backend / API PR rules")           |
-| changes the schema                                                                       | a generated migration + the DB rules (AGENTS.md → "Database / migration PR rules")              |
-| touches a file a feature guide owns                                                      | that guide updated in the same PR (`pnpm guides:check`)                                         |
-| changes a pivotal flow or data model                                                     | a Mermaid diagram in the PR description + [docs/architecture.md](../../../docs/architecture.md) |
-| is docs, copy, a config one-liner or a single-file mechanical change                     | no plan; still `ship-pr`                                                                        |
+| If the change…                                                       | It owes                                                                                         |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| is above the plan threshold in AGENTS.md → "Review by risk"          | a committed plan at `docs/plans/<id>-<slug>.md` + the table's lenses → `plan-with-panel`        |
+| touches anything a person sees                                       | a **UX panel before implementation** (any size; depth scales) → `plan-with-panel`               |
+| adds or changes a Server Action / Route Handler                      | the 7-point backend checklist + boundary tests (AGENTS.md → "Backend / API PR rules")           |
+| changes the schema                                                   | a generated migration + the DB rules (AGENTS.md → "Database / migration PR rules")              |
+| touches a file a feature guide owns                                  | that guide updated in the same PR (`pnpm guides:check`)                                         |
+| changes a pivotal flow or data model                                 | a Mermaid diagram in the PR description + [docs/architecture.md](../../../docs/architecture.md) |
+| is docs, copy, a config one-liner or a single-file mechanical change | no plan; still `ship-pr`                                                                        |
 
 If a plan is owed, **no implementation code is committed before the plan is reviewed**. Go to
 `plan-with-panel` next.

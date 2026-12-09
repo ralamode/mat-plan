@@ -1,6 +1,6 @@
 ---
 name: scope-reviewer
-description: Adversarial simplicity & scope reviewer for a mat-plan plan or PR — over-engineering, YAGNI, a smaller path, one concern and <400 lines, fit with ~4h/week. One of the four standing panel lenses (docs/plans/README.md).
+description: Adversarial simplicity & scope reviewer for a mat-plan plan or PR — over-engineering, YAGNI, a smaller path, one concern and <400 lines, fit with ~4h/week. Not a standing lens: runs when AGENTS.md → Review by risk (a new subsystem's plan) or the maintainer asks for it.
 tools: Read, Grep, Glob, Bash
 model: opus
 effort: high

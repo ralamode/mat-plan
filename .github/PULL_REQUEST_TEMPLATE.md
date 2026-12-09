@@ -45,6 +45,12 @@
      A bug fix: paste the new test FAILING on the parent commit (command + assertion message) —
      docs/definition-of-done.md, "A bug fix proves it". -->
 
+## Review
+
+<!-- The lenses AGENTS.md → "Review by risk" names for this change, the `Models:` line, and each
+     finding's verdict (fixed / rejected, why). A PR with a plan points to its review-response log.
+     Docs, copy and single-file mechanical changes: "none (author re-read)". -->
+
 ## Test Configuration
 
 <!-- Node version, DB (embedded Postgres via `e2e:local` / the seed-only preview project), relevant env. -->

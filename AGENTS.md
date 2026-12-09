@@ -266,12 +266,11 @@ origin/main -- <path>`), never the label. Race and recovery: [lessons.md](./docs
   ([docs/changelog/](./docs/changelog/README.md), one file per change) and move `docs/status.md`'s
   "where we are" pointer and backlog row if the change moves them. No status-bump PRs. `pnpm
 status:check` enforces the fragment.
-- **Implementation plans for significant PRs.** A PR that touches CI, a DB migration, auth, a new
-  subsystem/runner, or non-trivial multi-file logic gets a committed file-by-file plan at
+- **Implementation plans for significant PRs.** A PR above the plan threshold in
+  ["Review by risk"](#review-by-risk) gets a committed file-by-file plan at
   `docs/plans/<id>-<slug>.md`, **reviewed before** implementation code is committed, shipped in the
-  **same PR**, linked from its [docs/plan.md](./docs/plan.md) row. **Exempt:** docs, copy, config
-  one-liners, single-file mechanical changes. The plan is hardened by an **adversarial review panel**
-  (≥3 independent lenses) first, each critique incorporated or pushed back in a committed
+  **same PR**, linked from its [docs/plan.md](./docs/plan.md) row. The plan is hardened by the lenses
+  that table names for the change, each critique incorporated or pushed back in a committed
   **review-response log**: [docs/plans/README.md](./docs/plans/README.md) → "Adversarial plan review".
 - **Every PR description opens with `## Summary`**: two to four sentences for a reader who
   doesn't know the project, saying what changes for a person using the app or working on the code,
@@ -411,6 +410,42 @@ build`; default-to-run). Override with the
   rule, not a cleanup claim: the commit author is in every commit, and `git log -S` finds what a
   working-tree sweep removes (the limit `docs/plan.md` records for the seeded fixture names).
 
+## Review by risk
+
+The kind of change decides which reviewers it gets, so two similar changes always get the same
+check, and a small change carries no more paperwork than its risk earns. The lenses are the named
+agents in [`.claude/agents/`](./.claude/agents/); their models follow
+[the Fable table](./.claude/skills/README.md#when-a-lens-runs-on-fable).
+
+| Kind of change                                                                                                                                                          | Lenses                                                                                                                                     | External read |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| Schema, migration, seed or correction (`packages/db/migrations/**`, `schema.ts`, the seed, `scripts/corrections/**`)                                                    | `db-safety-reviewer` · `correctness-reviewer`                                                                                              | yes           |
+| Auth, the household scope, erasure, export or another privacy path, a new dependency or third-party call (`lib/dal/**`, `docs/privacy/**`, the erasure and export code) | `security-reviewer` · `privacy-reviewer`                                                                                                   | yes           |
+| The write path, loads or a contract shape (`packages/db/src/writers/**`, `packages/engine/**`, `packages/shared/src/program/**`, `*-shapes.ts`, `*actions*.ts`)         | `correctness-reviewer` · `architecture-reviewer`, prompted on the shape's consumers                                                        | yes           |
+| Anything a person sees (a `.tsx` that renders, copy on a screen)                                                                                                        | `ux-reviewer`, **before implementation**: three times (one per sub-lens) for a new screen or flow, once (all sub-lenses) for anything else | no            |
+| CI, hooks and guards (`.github/**`, `.claude/hooks/**`, a `package.json` script a gate runs)                                                                            | `correctness-reviewer`, plus `security-reviewer` when a workflow's permissions, secrets or third-party actions change                      | no            |
+| Any other product code (a feature, a refactor, a test)                                                                                                                  | `correctness-reviewer`                                                                                                                     | no            |
+| Docs, copy outside a screen, a config one-liner, a single-file mechanical change                                                                                        | none: the author re-reads the diff against its description                                                                                 | no            |
+
+- **Several rows: take each row's lenses, at most three.** Past three, split the PR; if it cannot be
+  split, keep the lenses of the rows nearest the top and name the dropped one in the PR description.
+  The external read (a reviewer from another vendor, [review-pr](./.claude/skills/review-pr/SKILL.md)
+  → step 5) does not count toward the three and never replaces a lens. A change no row names takes
+  "Any other product code".
+- **`scope-reviewer` and `reuse-reviewer` are not standing lenses.** A plan for a new subsystem may
+  add `scope-reviewer` as its third lens; either runs when the maintainer asks for it. Style and
+  duplication findings no lens catches become tech-debt rows, not a reason for a wider panel.
+- **Plan threshold.** A committed plan with its review-response log is owed for a migration, auth,
+  CI or hooks, a new subsystem or runner, a new screen or flow, or more than about 200 changed lines
+  across two or more files (tests, generated files, lockfiles and docs not counted). The table's
+  lenses review the plan before implementation, then the diff once. Below the threshold there is no
+  plan: the lenses review the diff (the UX lens still reviews the proposed change before it is
+  built), and the PR description's `## Review` section records the lenses
+  that ran, the `Models:` line and each finding's verdict.
+- **One pass per finding set.** A fix to a P0 or P1 is re-reviewed by the lens that raised it,
+  reading only the fix commits and the open findings (`effort: medium`). A fix to a P2 gets the
+  author's own check, not a re-review. A second full pass needs the maintainer's ask.
+
 ## UI PR rules
 
 - **Every PR that touches the UI gets a UX / interaction-design panel — BEFORE implementation.**
@@ -424,7 +459,7 @@ build`; default-to-run). Override with the
     - data-entry burden** (does the question demand expertise the user lacks; is the mitigation real
       or theatre; what is the recovery path).
   - **Scale the depth, never the existence.** A new screen or flow gets all three lenses; a small
-    visual change gets one reviewer.
+    visual change gets one reviewer ([Review by risk](#review-by-risk)).
   - Same reconcile loop and committed review-response log as the engineering panel
     ([docs/plans/README.md](./docs/plans/README.md)); a plan-exempt change logs it in the PR
     description. Pushbacks stay in the log.
