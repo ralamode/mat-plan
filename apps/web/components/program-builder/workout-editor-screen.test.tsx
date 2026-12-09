@@ -20,7 +20,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace }) }));
 
 import { SAVING_LABEL } from '@/lib/constants';
 
-import { takeArrival } from './arrival';
+import { takeArrival } from '@/lib/arrival';
 import {
   backToLabel,
   BUILDER_COPY,
@@ -38,7 +38,7 @@ import {
   workoutSavedText,
 } from './builder-text';
 import { unitFieldId } from './editor-draft';
-import { programPath } from './routes';
+import { programPath } from '@/lib/program-routes';
 import { tapClock } from './test-taps';
 import { WorkoutEditorScreen } from './workout-editor-screen';
 

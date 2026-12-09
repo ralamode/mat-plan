@@ -37,11 +37,11 @@ import {
   restoredText,
   undoLabel,
   WEEK_COPY,
-  weekdayName,
   weekRefusal,
 } from '../builder-text';
+import { weekdayName } from '@/lib/date';
 import type { StatusTone } from '../status-line';
-import { focusField, holdUnderThumb, isSameTap } from '../use-attempt';
+import { focusField, holdUnderThumb, isSameTap } from '@/components/ui/use-attempt';
 import { AddForm, addWorkoutId } from './add-form';
 import { SlotLabelField } from './days-label-fields';
 import {

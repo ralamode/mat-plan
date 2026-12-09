@@ -19,8 +19,8 @@ import {
   restoredText,
   undoLabel,
   WEEK_COPY,
-  weekdayName,
 } from '../builder-text';
+import { weekdayName } from '@/lib/date';
 import { ProgramScreen } from '../program-screen';
 import { tapClock } from '../test-taps';
 

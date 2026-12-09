@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 import { PROFILE_KIND_LABELS } from '@mat-plan/shared/values';
 
-import { PROGRAMS_PATH } from '@/components/program-builder/routes';
+import { PROGRAMS_PATH } from '@/lib/program-routes';
 import type { ProfileDTO } from '@/lib/dal/profiles';
 import {
   NAME_WRAP_CLASS,

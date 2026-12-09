@@ -14,8 +14,8 @@ import {
   PENDING_CLASS,
   WEEK_COPY,
 } from '../builder-text';
-import { FieldLabel } from '../field-label';
-import { focusField } from '../use-attempt';
+import { FieldLabel } from '@/components/ui/field-label';
+import { focusField } from '@/components/ui/use-attempt';
 import { DaysLabelFields } from './days-label-fields';
 import { daysWith, type Slot, type Week } from './week-draft';
 

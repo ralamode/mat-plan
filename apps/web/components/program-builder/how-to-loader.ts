@@ -1,6 +1,6 @@
 import { catalogHowToSchema, type CatalogHowTo } from '@mat-plan/shared';
 
-import { howToPath } from './routes';
+import { howToPath } from '@/lib/program-routes';
 
 /**
  * The real "How to" loader (FAM-1 7b), for the picker's `howTo` prop. Movement-picker invariant 14:

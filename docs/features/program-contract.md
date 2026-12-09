@@ -6,6 +6,7 @@ owns:
   # The scan of every state a fixture can load on the preview route. It reads the route's own
   # list, so a lane never edits it; a change to how the states are scanned is a contract change.
   - apps/web/e2e/program-preview-a11y.spec.ts
+  - apps/web/e2e/program-day-journey.spec.ts # the builder-to-day journey (chunk 0 PR 13, P83)
   # The two spellings `quantityText` is built from (`formatNumeric`, and seconds as `s`). Outside
   # `program/` because the CSV reads them too, and owned here so a change to either is a contract
   # change: they are the bytes frozen on every logged row.

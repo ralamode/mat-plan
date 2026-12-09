@@ -29,7 +29,6 @@ import {
   fromText,
   keepLabel,
   keepsText,
-  lastDayText,
   orderHintText,
   PUT_ON_COPY,
   putOnTitle,
@@ -42,8 +41,9 @@ import {
   stayOnEitherWayText,
   switchHintText,
 } from './builder-text';
+import { lastDayText } from '@/lib/date';
 import { BuilderLink } from './route-link';
-import { useAttempt } from './use-attempt';
+import { useAttempt } from '@/components/ui/use-attempt';
 
 const SHEET_ID = 'put-on';
 const FORM_ID = 'put-on-form';

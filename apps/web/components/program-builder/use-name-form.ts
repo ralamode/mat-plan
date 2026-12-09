@@ -4,7 +4,7 @@ import { PROGRAM_REFUSAL, type ProgramResult } from '@mat-plan/shared';
 import { useRef, useState, type FormEvent } from 'react';
 
 import { cleanName, nameRefusal } from './builder-text';
-import { focusField, useAttempt } from './use-attempt';
+import { focusField, useAttempt } from '@/components/ui/use-attempt';
 
 /**
  * One name form's state and submit (FAM-1 lane B: Create, Rename). The workout editor shares its

@@ -272,6 +272,71 @@ is per-document client state, never imported by a Server Component.
 moves, the form parts and the guard (P73–P76, P83, P84) first, then the preview and the fake
 (P77–P81), both before PR 11.
 
+## Amendment 2 (2026-12-09): the re-check, reconciled
+
+The re-check read only § Amendment. Each change below is a finding of the log's round 2 that held;
+where this section and § Amendment differ, this section wins.
+
+**P77, amended again (contract N1).** `programHrefFor`, a function, cannot cross from the composing
+page (a Server Component) to O-8's client island, and the copy's id is known only from the tap's
+result. The starter's props replace it with **`copyHref?: string`**: where the copy opens when the
+caller already knows it. The harness passes `programPreviewHref(starterStandIn.programPublicId)` (the
+id the starter fake answers); the composing page omits it, and the island calls
+`programPath(result.programPublicId)` from `lib/program-routes.ts`. Serialisable, and the preview and
+the live route take the same code path past one `??`.
+
+**P79, amended again (correctness N1, N3).** The fake's flag means **"amended since the entry's
+current ✓"**: set by a successful amend, **cleared by a revive** (the ✓ that brings a hidden entry
+back), left by an un-tick and a re-tick. That is the writer's fact read the same way (`amended_at`
+later than the revive's time). The replay's order: the entry hidden → `own_hidden` first (the
+contract's "while it is hidden", `day-shapes.ts:498-500`); else the flag set → `applied: false`;
+else the identical first answer. Control: ✓, amend, un-tick, revive under a new `clientId`, replay
+that `clientId` → the identical answer, no `applied`.
+
+**P78, amended again (correctness N2, N4).** The re-tick of a row whose item P78 dropped puts the
+item back **at its former index** with the row in it, so the entry is in the plan and can be
+un-ticked again (the test does both). Dropping a removed-prescription row leaves `progress`
+unchanged (such rows are in neither number, `fakes.ts:327-330`); the test asserts it.
+
+**P80, amended again (correctness K4 P2, contract N3 and N4).** On a ✓ over a row that carries
+`unticked`, a number is **not changed** when it is **sent and equal** to the held one (spec `:997`,
+"retyping the same number is not a change"): it keeps the held origin and mark. An **absent**
+number fills from the prescription and is `prescribed`, as for any ✓ (plan D13; the revive docblock,
+`day-shapes.ts:494-497`); L5's "nothing changed" is met because lane L's fields hold the held
+numbers (L5) and send them. So the fill rule is unchanged, and the one shared helper takes the row's
+`unticked` as an input and returns the values and their origins together, so the held-value merge is
+not derived twice. Its docblock says `copied` (L4) and re-marking a newly typed number (RG30) are
+2w's and G1b's, added later as further fill sources; the per-number source is data
+(`{ value, origin }`), so they land additively.
+
+**P81, amended again (correctness K2, not resolved by § Amendment).** The three paths, each probed
+against `PENDING_DAY_PLAN_FIXTURES`:
+
+- `unticked-set`: start from the same world without `unticked` (athlete a1, today); ✓ the Neck set 1
+  sending 30 sec; un-tick it; the row deep-equals the fixture's.
+- `origins-and-marked-weight`: a ✓ on `dbbench` **set 3** (unlogged) sending only the weight derives
+  reps `prescribed` and weight `typed` (set 1 is logged and answers `slot_taken`); an amend of one
+  field of a logged row leaves every other origin and the `noCopy` mark as the fixture has them.
+- `ROW_RESULTS.replayed`: the `DayFakeSeed` field registers entry 1101 as the **hidden** entry on the
+  Neck set 1; a ✓ under `clientId` C revives 1101; an amend to 45; the replay of C deep-equals
+  `ROW_RESULTS.replayed`.
+
+**P83, amended (correctness K3 P2).** The journey moves with what it uses from
+`program-builder.spec.ts`: `programsLink`, `homeTile`, `familyProgramId`, `CHECK_WORKOUT`,
+`CHECK_ITEM`, and `added` with its `afterEach`.
+
+**P76, amended again (correctness K6 P2).** The guard reads imports through `test/import-graph.ts`'s
+`importsOf`, the compiler's resolver the import-pins guard uses (static, type-only, side-effect,
+re-export, `export *`, `import()`, `require`, multi-line; extensions and index files resolved), plus
+the literal first argument of `vi.mock`, `vi.doMock`, `vi.importActual`, `vi.importMock` and
+`vi.unmock`. One control per form.
+
+**Lane O's plan (contract N2, P2).** `beta1-g1-5a-onboarding-and-ops.md:356-360` and `:411` still
+describe reusing `useNameForm` and a read-only import of lane P's parts, which P76 now fails. That
+file is the onboarding-screens lane's: the desk is told, and the lane's start amends those passages
+to "`NameField`, `FieldLabel`, `useAttempt` from `components/ui/`; its own submit hook". Owed line
+in the handoff.
+
 ## Review-response log
 
 ### Round 1 (2026-12-09, at `a674249a`): contract (Fable), correctness (Opus), UX once (Opus)
@@ -301,3 +366,41 @@ findings two lenses made. Severities are the author's verdicts after checking ea
 
 **Re-check owed:** the contract lens (C1, C2, C3–C6, and the UX P1s U1–U3 it shares) and the
 correctness lens (K1–K6) read only this amendment, at `effort: medium`.
+
+### Round 2 (2026-12-09, at `00901d81`): the re-check of § Amendment — contract (Fable), correctness (Opus)
+
+Contract: P0 0 · P1 1 · P2 3; C1–C6 and U1–U3 resolved. Correctness: P0 0 · P1 3 · P2 4; K1, K3, K5,
+K6 resolved (K1 and K5 with a new finding each), K4 resolved with a P2, **K2 not resolved**.
+
+| Id         | Lens        | Sev | Finding                                                                                     | Verdict                                                                                                           | Where            |
+| ---------- | ----------- | --- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------- |
+| N1 (C)     | Contract    | P1  | `programHrefFor`, a function, cannot cross to O-8's island on the live route                | **holds**                                                                                                         | P77, Amendment 2 |
+| K2         | Correctness | P1  | Two of P81's three paths cannot produce the deep-equal; `replayed` needs 1101 hidden        | **holds**                                                                                                         | P81, Amendment 2 |
+| N1 (K)     | Correctness | P1  | A revive must clear the amended flag, or the fake answers `applied: false` the writer won't | **holds**                                                                                                         | P79, Amendment 2 |
+| N2 (K)     | Correctness | P1  | A re-tick after P78 dropped the item leaves the row in no list                              | **holds**                                                                                                         | P78, Amendment 2 |
+| N2 (C)     | Contract    | P2  | Lane O's plan still describes the arrangement P84 replaces                                  | held at P2; lane O's file, so owed to that lane, desk told                                                        | Amendment 2      |
+| N3 (C), K4 | Both        | P2  | What "not changed" means on a ✓ over `unticked`; the held-value merge derived twice         | held at P2, fixed in the plan; contract's "absent = not changed" rejected: D13 fills absent from the prescription | P80, Amendment 2 |
+| N4 (C)     | Contract    | P2  | The helper's signature should leave room for `copied` and re-marking                        | held at P2, fixed in the plan                                                                                     | P80, Amendment 2 |
+| N3 (K)     | Correctness | P2  | Precedence of hidden over amended unstated                                                  | held at P2, fixed in the plan                                                                                     | P79, Amendment 2 |
+| N4 (K)     | Correctness | P2  | `progress` on a removed-prescription drop unstated                                          | held at P2, fixed in the plan                                                                                     | P78, Amendment 2 |
+| K3         | Correctness | P2  | P83 must name the helpers the journey uses                                                  | held at P2, fixed (and built so)                                                                                  | P83, Amendment 2 |
+| K6         | Correctness | P2  | The guard's import forms and resolution                                                     | held at P2, fixed: the compiler's resolver                                                                        | P76, Amendment 2 |
+
+**Re-check owed** on the four P1 fixes only (one pass per finding set): contract on N1 (C), correctness
+on K2, N1 (K) and N2 (K), each reading only § Amendment 2.
+
+**Round 3, the contract lens's re-check of Amendment 2** (2026-12-09): P0 0 · P1 0 · P2 1. N1 (C)
+resolved; the N3 verdict (an absent number fills from the prescription) confirmed and the finding
+withdrawn. New, held at P2 and fixed here as a one-sentence docblock plus a test case:
+`rowWriteSchema`'s docblock (contract-owned) gains "a ✓ on a row that carries `unticked` sends the held
+numbers; one left out is the prescription's, as for any ✓", and P81's `unticked-set` path gains a re-✓
+sending the held values (same values and origins) with its control (an empty ✓ gives `prescribed`).
+Optional, taken: the harness test asserts the starter's `copyHref` equals `programPreviewHref` of the id
+the mounted fake answers.
+
+**Round 3, the correctness lens's re-check of Amendment 2** (2026-12-09): P0 0 · P1 0 · P2 1. K2, N1,
+N2, N3 and N4 resolved; P80 holds. Build note taken: the seeded hidden 1101 holds the plan's own item
+and row objects (`hiddenOn` compares by reference). New, held at P2 and fixed in the plan: P78's
+restore records each dropped item's place in the workout's **original item order**, not a raw index,
+so two items dropped and re-ticked in drop order come back in their order; a control drops two and
+re-ticks both. **The plan is settled: no P0 or P1 open in any lens.**

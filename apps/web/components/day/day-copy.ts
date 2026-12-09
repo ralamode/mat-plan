@@ -1,9 +1,11 @@
 import { localWeekday, ROW_REFUSAL, type DayPlan, type RowRefusal } from '@mat-plan/shared';
 
-import { BUILDER_COPY, SAVE_FAILED, weekdayName } from '@/components/program-builder/builder-text';
+import { weekdayName } from '@/lib/date';
 import {
   ATHLETE_SWITCHER_LABEL,
   NOT_SAVED_RELOAD,
+  PROGRAMS_LABEL,
+  SAVE_FAILED,
   UNDO_LABEL,
   VALUE_JOINER,
 } from '@/lib/constants';
@@ -230,7 +232,7 @@ export const PROGRAM_COPY = {
   notYetLogHere: 'Bodyweight and practice log here.',
   notYetPutOn: (athlete: string) => `Put ${athlete} on a program to see their workouts.`,
   /** The Programs page's own heading, so the link and the page it opens cannot drift. */
-  programs: BUILDER_COPY.programs,
+  programs: PROGRAMS_LABEL,
   notThisDay: 'Not on a program on this day.',
   /**
    * Today, for an athlete whose program starts tomorrow (`startsTomorrow`; D46, maintainer,

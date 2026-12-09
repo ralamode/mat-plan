@@ -28,10 +28,10 @@ import {
   skippedFullText,
   thisProgramFullOption,
   WEEK_COPY,
-  weekdayName,
 } from './builder-text';
+import { weekdayName } from '@/lib/date';
 import { ProgramScreen } from './program-screen';
-import { newWorkoutPath, workoutPath } from './routes';
+import { newWorkoutPath, workoutPath } from '@/lib/program-routes';
 
 /**
  * The program page's caps (FAM-1 7b-i, plan §Caps): each stops at its entry point, before the person

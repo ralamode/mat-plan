@@ -40,8 +40,8 @@ import {
   type EditorError,
   type EditorField,
 } from './editor-draft';
-import { FieldLabel } from './field-label';
-import { FIELD_CLASS, NameField } from './name-field';
+import { FieldLabel } from '@/components/ui/field-label';
+import { FIELD_CLASS, NameField } from '@/components/ui/name-field';
 
 /** A card's controls the screen refocuses after a move or a remove. */
 export type CardControl = MoveDirection | 'remove' | 'link';

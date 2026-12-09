@@ -2,7 +2,6 @@ import {
   emptyWeek,
   MAX_DAY_SLOTS,
   MAX_PROGRAM_WORKOUTS,
-  MONDAY_FIRST,
   PROGRAM_REFUSAL,
   PROGRAM_REFUSALS,
   WEEKDAYS,
@@ -26,10 +25,8 @@ import {
   saveRefusal,
   supersetLetterOf,
   supersetSpoken,
-  lastDayText,
   takenOffText,
   usedByText,
-  weekdayName,
   weekRefusal,
   workoutSummary,
 } from './builder-text';
@@ -53,10 +50,6 @@ describe('the program builder’s sentences (the prototype’s wording)', () => 
     expect(athleteHint(two, familyProgramAfterTakeOff.today)).toBe(
       'since Mon,\u00a0Nov\u00a09 · last day today',
     );
-    // The one rule: a last day that is not today (no writer makes one) is its date.
-    expect(lastDayText('2026-11-14', '2026-11-14')).toBe('last day today');
-    // No-break spaces inside the date (15 PR 3): a wrapping line never splits it.
-    expect(lastDayText('2026-11-15', '2026-11-14')).toBe('last day Sun,\u00a0Nov\u00a015');
     expect(athleteHint({ ...two, since: '2026-11-15', lastDay: null }, '2026-11-14')).toBe(
       'starts Sun,\u00a0Nov\u00a015',
     );
@@ -79,18 +72,6 @@ describe('the program builder’s sentences (the prototype’s wording)', () => 
     expect(copiedFromText({ programName: 'Family program', on: '2026-11-14' })).toBe(
       'Copied from Family program · Sat, Nov 14',
     );
-  });
-
-  it('the week runs Monday to Sunday', () => {
-    expect(MONDAY_FIRST.map((day) => weekdayName(day))).toEqual([
-      'Monday',
-      'Tuesday',
-      'Wednesday',
-      'Thursday',
-      'Friday',
-      'Saturday',
-      'Sunday',
-    ]);
   });
 
   it('each refusal has its own words (pinned once, here)', () => {
