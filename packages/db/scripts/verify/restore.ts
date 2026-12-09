@@ -1,0 +1,741 @@
+import assert from 'node:assert/strict';
+
+import {
+  newId,
+  SEED_HOUSEHOLD_PUBLIC_ID,
+  SEED_PROFILE_2_PUBLIC_ID,
+  uuidSchema,
+} from '@mat-plan/shared';
+import { eq, sql, type SQL } from 'drizzle-orm';
+
+import { schema } from '../../src/client';
+import { eraseHousehold, HOUSEHOLD_GRAIN } from '../../src/erasure/erase';
+import { graphTableName, HOUSEHOLD_GRAPH, REFERENCE_TABLES } from '../../src/erasure/graph';
+import { type HouseholdScope } from '../../src/scope';
+import { householdScopeForScript } from '../../src/writers/household-scope-script';
+import {
+  copiedColumns,
+  copyHousehold,
+  extractHousehold,
+  extractIssue,
+  type HouseholdExtract,
+  outwardForeignKeys,
+  RestoreRefusal,
+} from '../restore/copy';
+import {
+  CATALOG_DEPENDENTS,
+  CATALOG_GLOBAL_ONLY,
+  CATALOG_KEYS,
+  COPIED_TABLES,
+  RESTORE_COLUMN_TYPES,
+  RESTORE_NAME,
+  RESTORE_PLAN,
+} from '../restore/plan';
+import { populateEveryGraphTable } from './erasure';
+import { asOwner, asTx, rolledBack, rowsOf, type VerifyContext, type VerifyTx } from './harness';
+import { mkKid } from './schema';
+
+/**
+ * `db:verify` proofs for `OPS-3`'s copy core (`docs/plans/ops-3-restore-drill.md` → Test plan, PR 3):
+ * `scripts/restore/plan.ts` against the catalog, and `scripts/restore/copy.ts` on one PGlite, which
+ * is both the source and the target (two endpoints are the runner's, PR 4b).
+ *
+ * - classification: `RESTORE_PLAN` names exactly the graph's tables; every copied column's type is on
+ *   `RESTORE_COLUMN_TYPES`; every foreign key from a copied table to a reference table, and to
+ *   `movements`, has a `CATALOG_KEYS` entry whose columns exist;
+ * - the round trip: extract household H, erase it through the erasure core, copy it back, and H's
+ *   rows read byte for byte as before, every other row in every graph and reference table unchanged,
+ *   every sequence unchanged, no membership restored;
+ * - each refusal this module owns, in a rolled-back savepoint, with no value in its message, and a
+ *   driver error redacted;
+ * - the target's own `SET LOCAL` timeouts and UTC.
+ *
+ * Mutations: 850 (the copy skips a table), 851 (the compare checks row counts only), 852 (the copy
+ * does not prepare the target's transaction).
+ */
+export async function verifyRestore(_ctx: VerifyContext): Promise<void> {
+  await verifyClassification();
+  await verifyRoundTrip();
+}
+
+const GRAPH_NAMES = HOUSEHOLD_GRAPH.map((g) => graphTableName(g.table));
+const REFERENCE_NAMES = new Set(REFERENCE_TABLES.map(graphTableName));
+const sorted = (xs: Iterable<string>) => [...xs].sort();
+/** Whether any word of `text` is a UUID, by the one validator (`@mat-plan/shared`'s `uuidSchema`). */
+const holdsUuid = (text: string) =>
+  text.split(/[^0-9a-fA-F-]+/).some((w) => uuidSchema.safeParse(w).success);
+
+// ── Classification ──────────────────────────────────────────────────────────────────────────────
+
+async function verifyClassification(): Promise<void> {
+  await rolledBack(async (tx) => {
+    assert.deepEqual(
+      sorted(Object.keys(RESTORE_PLAN)),
+      sorted(GRAPH_NAMES),
+      'OPS-3 3: RESTORE_PLAN classifies exactly the HOUSEHOLD_GRAPH tables, each as copy or skip',
+    );
+    const columns = await copiedColumns(asTx(tx));
+    assert.deepEqual(
+      sorted(new Set(columns.map((c) => c.table))),
+      sorted(COPIED_TABLES),
+      'OPS-3 3: the column catalog read covers every copied table',
+    );
+    const allowed: readonly string[] = RESTORE_COLUMN_TYPES;
+    assert.deepEqual(
+      columns
+        .filter((c) => !allowed.includes(c.type))
+        .map((c) => `${c.table}.${c.column} ${c.type}`),
+      [],
+      'OPS-3 3: every copied column has a type on RESTORE_COLUMN_TYPES (a new type is a decision)',
+    );
+
+    const fks = await outwardForeignKeys(asTx(tx));
+    const needKeys = fks.filter((fk) => REFERENCE_NAMES.has(fk.to) || fk.to === 'movements');
+    assert.deepEqual(
+      sorted(new Set(needKeys.map((fk) => fk.to).filter((t) => !(t in CATALOG_KEYS)))),
+      [],
+      'OPS-3 3: every foreign key from a copied table to a reference table or to movements has a CATALOG_KEYS entry',
+    );
+    // A copied row may point only at another copied table or at a keyed catalog table: an FK into a
+    // skipped table (a membership) would fail 23503 only when a fixture happened to fill it.
+    assert.deepEqual(
+      fks
+        .filter((fk) => !COPIED_TABLES.has(fk.to) && !(fk.to in CATALOG_KEYS))
+        .map((fk) => fk.name),
+      [],
+      'OPS-3 3: every foreign key from a copied table lands in a copied table or a CATALOG_KEYS table',
+    );
+    const columnsOf = async (table: string) =>
+      rowsOf<{ c: string }>(
+        await tx.execute(sql`
+          SELECT column_name AS c FROM information_schema.columns
+           WHERE table_schema = 'public' AND table_name = ${table}`),
+      ).map((r) => r.c);
+    for (const [table, keys] of Object.entries(CATALOG_KEYS)) {
+      const have = await columnsOf(table);
+      const keyList: readonly string[] = keys;
+      assert.ok(
+        keyList.length > 0 && have.length > 0 && keyList.every((k) => have.includes(k)),
+        `OPS-3 3: CATALOG_KEYS.${table} is not empty and names columns its table has`,
+      );
+    }
+    for (const [table, column] of Object.entries(CATALOG_GLOBAL_ONLY)) {
+      assert.ok(
+        table in CATALOG_KEYS && (await columnsOf(table)).includes(column),
+        `OPS-3 3: CATALOG_GLOBAL_ONLY.${table} is a keyed table with a ${column} column`,
+      );
+    }
+    for (const [table, deps] of Object.entries(CATALOG_DEPENDENTS)) {
+      for (const dep of deps) {
+        const have = await columnsOf(dep.table);
+        assert.ok(
+          table in CATALOG_KEYS && [dep.via, ...dep.columns].every((c) => have.includes(c)),
+          `OPS-3 3: CATALOG_DEPENDENTS.${table} names ${dep.table} columns that exist`,
+        );
+      }
+    }
+    // ID-1 item 1: a sign-in id is never copied (memberships are skipped; no copied column holds one).
+    assert.deepEqual(
+      columns.filter((c) => c.column === 'clerk_user_id').map((c) => c.table),
+      [],
+      'OPS-3 3: no copied table has a clerk_user_id column',
+    );
+    console.log(
+      `✓ OPS-3 3: RESTORE_PLAN classifies all ${GRAPH_NAMES.length} graph tables (${COPIED_TABLES.size} copied); ${columns.length} copied columns on ${RESTORE_COLUMN_TYPES.length} reviewed types; ${needKeys.length} outward foreign keys keyed by CATALOG_KEYS`,
+    );
+  });
+}
+
+// ── The round trip and the refusals ─────────────────────────────────────────────────────────────
+
+/** Every graph table's rows of H (`own`), or every other row (`others`), as Postgres's own text. */
+async function graphText(
+  tx: VerifyTx,
+  scope: HouseholdScope,
+  side: 'own' | 'others',
+): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const g of HOUSEHOLD_GRAPH) {
+    const pred = g.householdRows(scope);
+    const where: SQL = side === 'own' ? pred : sql`(${pred}) IS NOT TRUE`;
+    out[graphTableName(g.table)] = rowsOf<{ d: string }>(
+      await tx.execute(sql`
+        SELECT count(*)::text || ':' || coalesce(json_agg(${g.table} ORDER BY ${g.table.id})::text, '')
+               AS d FROM ${g.table} WHERE ${where}`),
+    )[0].d;
+  }
+  return out;
+}
+
+/** The reference tables, whole, as text. */
+async function referenceText(tx: VerifyTx): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const t of REFERENCE_TABLES) {
+    out[graphTableName(t)] = rowsOf<{ d: string }>(
+      await tx.execute(
+        sql`SELECT count(*)::text || ':' || coalesce(string_agg(x::text, '|' ORDER BY x::text), '') AS d FROM ${t} x`,
+      ),
+    )[0].d;
+  }
+  return out;
+}
+
+/** Every graph table's sequence position, as text (`null` for a sequence never used). */
+async function sequences(tx: VerifyTx): Promise<Record<string, string | null>> {
+  const out: Record<string, string | null> = {};
+  for (const name of GRAPH_NAMES) {
+    out[name] = rowsOf<{ v: string | null }>(
+      await tx.execute(
+        sql`SELECT pg_sequence_last_value(pg_get_serial_sequence(${name}, 'id')::regclass)::text AS v`,
+      ),
+    )[0].v;
+  }
+  return out;
+}
+
+/**
+ * The refusal `p` throws: a `RestoreRefusal` for `pattern`'s reason, asserted to carry no id and no
+ * fixture text.
+ */
+async function refusalOf(
+  p: Promise<unknown>,
+  what: string,
+  fixtureTexts: readonly string[],
+  pattern: RegExp,
+): Promise<string> {
+  let thrown: unknown;
+  try {
+    await p;
+  } catch (e) {
+    thrown = e;
+  }
+  // The outcome's kind is printed (never a message), so a mutation's .expect can tell a copy that
+  // went through ("no error") from one that failed some other way.
+  const got =
+    thrown === undefined
+      ? 'no error'
+      : thrown instanceof RestoreRefusal
+        ? 'a RestoreRefusal'
+        : thrown instanceof Error
+          ? `an ${thrown.name}`
+          : typeof thrown;
+  assert.ok(
+    thrown instanceof RestoreRefusal,
+    `OPS-3 3: ${what} refuses with a RestoreRefusal (got: ${got})`,
+  );
+  const message = thrown.message;
+  assert.ok(
+    message.endsWith('nothing restored') &&
+      !holdsUuid(message) &&
+      fixtureTexts.every((t) => !message.includes(t)),
+    `OPS-3 3: ${what}: the refusal names no value and says nothing was restored`,
+  );
+  // Printed only once it is proved value-free (above), so a mutation's .expect can name the reason
+  // it must be replaced by, not only the assertion that fails.
+  assert.match(message, pattern, `OPS-3 3: ${what}: refused for that reason (got: ${message})`);
+  return message;
+}
+
+async function householdRows(tx: VerifyTx, publicId: string): Promise<number> {
+  return (
+    await tx
+      .select({ id: schema.households.id })
+      .from(schema.households)
+      .where(eq(schema.households.publicId, publicId))
+  ).length;
+}
+
+/** The session's lock and statement timeouts and TimeZone, as Postgres shows them. */
+async function sessionSettings(tx: VerifyTx) {
+  return rowsOf<{ lock: string; statement: string; tz: string }>(
+    await tx.execute(sql`
+      SELECT current_setting('lock_timeout')::interval::text AS lock,
+             current_setting('statement_timeout')::interval::text AS statement,
+             current_setting('TimeZone') AS tz`),
+  )[0];
+}
+
+const LABEL = 'ops-3-copy';
+const ODD_TEXT = `it's a "quote", a back\\slash,\na newline and 🤼`;
+const MICROS = '2026-11-10 12:34:56.123456+00';
+
+async function verifyRoundTrip(): Promise<void> {
+  await rolledBack(async (tx) => {
+    const exec = asTx(tx);
+    const publicId = newId();
+    const [{ id: householdId }] = await tx
+      .insert(schema.households)
+      .values({ publicId, name: 'verify OPS-3 H' })
+      .returning({ id: schema.households.id });
+    const H = householdScopeForScript(householdId);
+    const { planted } = await populateEveryGraphTable(tx, H, LABEL);
+    const one = (t: string) => planted.get(t)![0];
+
+    // The fixture's edges: a hidden row, microseconds, a jsonb object, '' against NULL, an odd text,
+    // a second profile whose jsonb is SQL NULL, a workout copied from a LATER workout (the self-FK
+    // inserted forwards in one statement), and an entry on a global movement that has equipment and
+    // muscle rows (a row outside the household, recognised by CATALOG_KEYS and CATALOG_DEPENDENTS).
+    await tx.execute(
+      sql`UPDATE ${schema.entries} SET deleted_at = ${MICROS}::timestamptz, prescribed_snapshot = '' WHERE id = ${one('entries')}`,
+    );
+    await tx.execute(
+      sql`UPDATE ${schema.profiles} SET updated_at = ${MICROS}::timestamptz, routine_config = '{"v": 1, "nested": {"a": [1, "x", null]}}'::jsonb WHERE id = ${one('profiles')}`,
+    );
+    await mkKid(tx, householdId, `${LABEL} second athlete`);
+    const [later] = await tx
+      .insert(schema.workouts)
+      .values({
+        publicId: newId(),
+        clientId: newId(),
+        blockId: one('program_blocks'),
+        name: `${LABEL} later workout`,
+      })
+      .returning({ id: schema.workouts.id });
+    await tx.execute(
+      sql`UPDATE ${schema.workouts} SET description = ${ODD_TEXT}, copied_from_workout_id = ${later.id}, copied_from_program_name = ${LABEL} WHERE id = ${one('workouts')}`,
+    );
+    const [global] = rowsOf<{ id: string }>(
+      await tx.execute(sql`
+        SELECT m.id::text AS id FROM ${schema.movements} m
+         WHERE m.household_id IS NULL AND m.deleted_at IS NULL
+           AND (SELECT count(*) FROM ${schema.movementEquipment} e WHERE e.movement_id = m.id) >= 2
+           AND EXISTS (SELECT 1 FROM ${schema.movementMuscles} u WHERE u.movement_id = m.id)
+         ORDER BY m.id LIMIT 1`),
+    );
+    assert.ok(
+      global,
+      'OPS-3 3: a global movement with two equipment rows and a muscle row exists to reference',
+    );
+    const globalId = Number(global.id);
+    await tx.execute(sql`
+      INSERT INTO ${schema.entries} (public_id, client_id, profile_id, activity_date, kind, unit,
+                                     movement_name, activity_type_id, movement_id)
+      SELECT ${newId()}, ${newId()}, profile_id, activity_date, kind, unit, 'global probe',
+             activity_type_id, ${globalId}
+        FROM ${schema.entries} WHERE id = ${one('entries')}`);
+
+    // Every reviewed type has a non-NULL value in a copied column of H, so the round trip proves it.
+    const columns = await copiedColumns(exec);
+    const typesHeld = new Set<string>();
+    for (const c of columns) {
+      const g = HOUSEHOLD_GRAPH.find((x) => graphTableName(x.table) === c.table)!;
+      const [r] = rowsOf<{ n: number }>(
+        await tx.execute(sql`
+          SELECT count(*)::int AS n FROM ${g.table}
+           WHERE ${g.householdRows(H)} AND ${g.table}.${sql.identifier(c.column)} IS NOT NULL`),
+      );
+      if (r.n > 0) typesHeld.add(c.type);
+    }
+    assert.deepEqual(
+      sorted(typesHeld),
+      sorted(RESTORE_COLUMN_TYPES),
+      'OPS-3 3: the fixture holds a non-NULL value of every reviewed type in a copied column',
+    );
+
+    const fixtureTexts = [publicId, LABEL, 'verify OPS-3 H', 'global probe'];
+    const ownBefore = await graphText(tx, H, 'own');
+    const othersBefore = await graphText(tx, H, 'others');
+    const referenceBefore = await referenceText(tx);
+    const signIns = rowsOf<{ id: string }>(
+      await tx.execute(
+        sql`SELECT clerk_user_id AS id FROM ${schema.householdMembers} WHERE household_id = ${householdId}`,
+      ),
+    ).map((r) => r.id);
+
+    // The extract, under a session that is not UTC: it sets UTC itself.
+    await tx.execute(sql`SELECT set_config('TimeZone', 'America/New_York', true)`);
+    const extract = await extractHousehold(exec, publicId);
+    const entries = extract.tables.find((t) => t.table === 'entries')!;
+    assert.ok(
+      entries.json.includes('+00:00') && !entries.json.includes('-05:00'),
+      'OPS-3 3: the extract writes timestamps in UTC under a non-UTC session',
+    );
+    assert.deepEqual(
+      extract.tables.map((t) => t.table),
+      GRAPH_NAMES.filter((t) => COPIED_TABLES.has(t)),
+      'OPS-3 3: the extract holds every copied table, in graph order',
+    );
+    assert.ok(
+      extract.outside.some((o) => o.table === 'movements' && o.rows === 1),
+      'OPS-3 3: the extract records the one global movement H references, to be checked on the target',
+    );
+    assert.equal(extractIssue(extract), null, 'OPS-3 3: the extract of H has no issue');
+    assert.deepEqual(
+      extract.members.reduce((n, m) => n + m.n, 0),
+      signIns.length,
+      "OPS-3 3: the extract counts H's memberships, which the copy skips",
+    );
+    const carried = [...extract.tables, ...extract.outside].map((t) => t.json).join('\n');
+    assert.ok(
+      signIns.length > 0 && signIns.every((id) => !carried.includes(id)),
+      "OPS-3 3: no sign-in id of H's members is in the extract (ID-1 item 1)",
+    );
+
+    await verifyExtractRefusals(tx, publicId, householdId, planted, fixtureTexts);
+
+    // H, live and then hidden, is already on the target.
+    const present = /already holds the household/;
+    await refusalOf(copyHousehold(exec, extract), 'H live on the target', fixtureTexts, present);
+    await rolledBack(async (sp) => {
+      await sp.execute(
+        sql`UPDATE ${schema.households} SET deleted_at = now() WHERE id = ${householdId}`,
+      );
+      await refusalOf(
+        copyHousehold(asTx(sp), extract),
+        'H hidden on the target',
+        fixtureTexts,
+        present,
+      );
+    }, tx);
+
+    const sequencesBefore = await sequences(tx);
+    await eraseHousehold(exec, asOwner(H, 'OPS-3 3: H'), { apply: true, grain: HOUSEHOLD_GRAIN });
+    assert.equal(await householdRows(tx, publicId), 0, 'OPS-3 3: the erasure core removed H');
+
+    await verifyCopyRefusals(tx, publicId, extract, globalId, fixtureTexts);
+
+    // The target's transaction is the copy's to prepare: unset here, and set by the copy.
+    await tx.execute(sql`
+      SELECT set_config('lock_timeout', '0', true), set_config('statement_timeout', '0', true),
+             set_config('TimeZone', 'America/New_York', true)`);
+    let report: Awaited<ReturnType<typeof copyHousehold>> | undefined;
+    try {
+      report = await copyHousehold(exec, extract);
+    } catch (e) {
+      assert.fail(
+        `OPS-3 3: the round trip copies H back and every copied table matches the source (refused: ${(e as Error).message})`,
+      );
+    }
+    assert.deepEqual(
+      await sessionSettings(tx),
+      { lock: '00:00:05', statement: '00:01:00', tz: 'UTC' },
+      "OPS-3 3: the copy sets the target's own lock and statement timeouts and UTC",
+    );
+    assert.ok(
+      report!.tables.length === COPIED_TABLES.size && report!.tables.every((t) => t.match),
+      'OPS-3 3: the copy reports every copied table, each a match',
+    );
+    const ownAfter = await graphText(tx, H, 'own');
+    const { household_members: membersBefore, ...copiedBefore } = ownBefore;
+    const { household_members: membersAfter, ...copiedAfter } = ownAfter;
+    assert.deepEqual(
+      copiedAfter,
+      copiedBefore,
+      "OPS-3 3: H's rows read byte for byte as before the erasure, in every copied table",
+    );
+    assert.ok(
+      Number(membersBefore.split(':')[0]) > 0 && membersAfter === '0:',
+      'OPS-3 3: no membership is restored (access is bound after verification)',
+    );
+    assert.ok(
+      copiedAfter.entries.includes('"deleted_at":"2026-11-10T12:34:56.123456+00:00"') &&
+        copiedAfter.profiles.includes('"updated_at":"2026-11-10T12:34:56.123456+00:00"') &&
+        copiedAfter.profiles.includes('"routine_config":null'),
+      'OPS-3 3: a hidden row keeps its deleted_at, microseconds survive, and a NULL jsonb stays NULL',
+    );
+    assert.deepEqual(
+      await graphText(tx, H, 'others'),
+      othersBefore,
+      'OPS-3 3: every other row of every graph table is unchanged',
+    );
+    assert.deepEqual(
+      await referenceText(tx),
+      referenceBefore,
+      'OPS-3 3: the reference tables are unchanged',
+    );
+    assert.deepEqual(
+      await sequences(tx),
+      sequencesBefore,
+      'OPS-3 3: no graph sequence moved (ids kept, no nextval, no setval)',
+    );
+    await refusalOf(copyHousehold(exec, extract), 'a second copy', fixtureTexts, present);
+
+    console.log(
+      `✓ OPS-3 3: the round trip: H extracted (${extract.tables.reduce((n, t) => n + t.rows, 0)} rows, ${extract.tables.length} tables), erased by the core, copied back byte for byte under the target's own timeouts and UTC, every other row, reference table and sequence unchanged, no membership restored; each refusal names no value, and a driver error is redacted`,
+    );
+  });
+}
+
+/** The refusals the extract finds on the source (H still there), each in a rolled-back savepoint. */
+async function verifyExtractRefusals(
+  tx: VerifyTx,
+  publicId: string,
+  householdId: number,
+  planted: Map<string, number[]>,
+  fixtureTexts: readonly string[],
+): Promise<void> {
+  await refusalOf(
+    extractHousehold(asTx(tx), newId()),
+    'a household the source does not hold',
+    fixtureTexts,
+    /source does not hold the household/,
+  );
+  await refusalOf(
+    extractHousehold(asTx(tx), 'not-a-uuid'),
+    'a household id that is not a UUID',
+    fixtureTexts,
+    /not a UUID/,
+  );
+  await rolledBack(async (sp) => {
+    // A real row whose bigint id a JS number would round (2^53 + 1): refused, and the id not printed.
+    const big = newId();
+    await sp.execute(sql`
+      INSERT INTO ${schema.households} (id, public_id, name) OVERRIDING SYSTEM VALUE
+      VALUES (${'9007199254740993'}::bigint, ${big}, 'verify OPS-3 big id')`);
+    const message = await refusalOf(
+      extractHousehold(asTx(sp), big),
+      'a household id beyond 2^53',
+      fixtureTexts,
+      /beyond 2\^53/,
+    );
+    assert.ok(!/9007199254740\d{3}/.test(message), 'OPS-3 3: the beyond-2^53 refusal prints no id');
+  }, tx);
+
+  assert.match(
+    extractIssue(await extractHousehold(asTx(tx), SEED_HOUSEHOLD_PUBLIC_ID)) ?? '',
+    /seed row/,
+    'OPS-3 3: the seed household is refused',
+  );
+  await rolledBack(async (sp) => {
+    // A seed PROFILE in an ordinary household: the profile arm of the seed check, on its own.
+    await sp.execute(
+      sql`UPDATE ${schema.profiles} SET household_id = ${householdId} WHERE public_id = ${SEED_PROFILE_2_PUBLIC_ID}`,
+    );
+    assert.match(
+      extractIssue(await extractHousehold(asTx(sp), publicId)) ?? '',
+      /seed row/,
+      'OPS-3 3: a household holding a seed profile is refused',
+    );
+  }, tx);
+
+  await rolledBack(async (sp) => {
+    await sp.execute(
+      sql`UPDATE ${schema.profiles} SET routine_config = 'null'::jsonb WHERE id = ${planted.get('profiles')![0]}`,
+    );
+    assert.match(
+      extractIssue(await extractHousehold(asTx(sp), publicId)) ?? '',
+      /jsonb 'null'.*profiles\.routine_config/,
+      "OPS-3 3: a jsonb 'null' in a copied column is refused",
+    );
+  }, tx);
+
+  await rolledBack(async (sp) => {
+    await sp.execute(sql`ALTER TABLE ${schema.profiles} ADD COLUMN probe float8 DEFAULT 1`);
+    assert.match(
+      extractIssue(await extractHousehold(asTx(sp), publicId)) ?? '',
+      /not on RESTORE_COLUMN_TYPES: profiles\.probe/,
+      'OPS-3 3: a copied column of a type nobody reviewed is refused',
+    );
+  }, tx);
+
+  await rolledBack(async (sp) => {
+    // H's session on household K's workout, and H's entry on K's movement: rows outside H that are
+    // not catalog (no CATALOG_KEYS entry; another household's movement).
+    const other = householdScopeForScript(
+      (
+        await sp
+          .insert(schema.households)
+          .values({ publicId: newId(), name: 'verify OPS-3 K' })
+          .returning({ id: schema.households.id })
+      )[0].id,
+    );
+    const k = await populateEveryGraphTable(sp, other, `${LABEL}-k`);
+    await sp.execute(
+      sql`UPDATE ${schema.sessions} SET workout_id = ${k.planted.get('workouts')![0]} WHERE id = ${planted.get('sessions')![0]}`,
+    );
+    await sp.execute(
+      sql`UPDATE ${schema.entries} SET movement_id = ${k.planted.get('movements')![0]} WHERE id = ${planted.get('entries')![0]}`,
+    );
+    const issue = extractIssue(await extractHousehold(asTx(sp), publicId)) ?? '';
+    assert.match(
+      issue,
+      /another household's rows.*workouts \(sessions_workout_id_workouts_id_fk\)/,
+      "OPS-3 3: a reference to another household's workout is refused",
+    );
+    assert.match(
+      issue,
+      /movements \(entries_movement_id_movements_id_fk\)/,
+      "OPS-3 3: a reference to another household's movement is refused (only a global one is catalog)",
+    );
+  }, tx);
+
+  const doctored = { ...(await extractHousehold(asTx(tx), publicId)) };
+  assert.match(
+    extractIssue({
+      ...doctored,
+      tables: doctored.tables.map((t) => (t.table === 'households' ? { ...t, rows: 2 } : t)),
+    }) ?? '',
+    /2 households rows/,
+    'OPS-3 3: two households rows are refused',
+  );
+}
+
+/** The refusals the copy finds on the target (H erased), each in a rolled-back savepoint. */
+async function verifyCopyRefusals(
+  tx: VerifyTx,
+  publicId: string,
+  extract: HouseholdExtract,
+  globalId: number,
+  fixtureTexts: readonly string[],
+): Promise<void> {
+  // `written`: the compare refuses after the inserts, so only the caller's rollback removes them.
+  const refuses = async (
+    what: string,
+    pattern: RegExp,
+    prepare: (sp: VerifyTx) => Promise<HouseholdExtract>,
+    written = false,
+  ) =>
+    rolledBack(async (sp) => {
+      await refusalOf(copyHousehold(asTx(sp), await prepare(sp)), what, fixtureTexts, pattern);
+      if (!written) {
+        assert.equal(await householdRows(sp, publicId), 0, `OPS-3 3: ${what}: nothing written`);
+      }
+    }, tx);
+
+  await refuses('an extract with a jsonb null', /jsonb 'null'/, async () => ({
+    ...extract,
+    jsonbNulls: [{ table: 'profiles', column: 'routine_config' }],
+  }));
+  await refuses('an extract with two households rows', /2 households rows/, async () => ({
+    ...extract,
+    tables: extract.tables.map((t) => (t.table === 'households' ? { ...t, rows: 2 } : t)),
+  }));
+  await refuses('a seed household', /seed row/, async () => ({ ...extract, holdsSeedId: true }));
+  await refuses('a reference that is not catalog', /another household's rows/, async () => ({
+    ...extract,
+    unkeyed: [{ table: 'workouts', foreignKey: 'sessions_workout_id_workouts_id_fk' }],
+  }));
+  await refuses('an unreviewed column type', /not on RESTORE_COLUMN_TYPES/, async () => ({
+    ...extract,
+    untypedColumns: [{ table: 'profiles', column: 'probe' }],
+  }));
+
+  const differs = /movements rows .* name a different row/;
+  await refuses('a global movement whose slug differs on the target', differs, async (sp) => {
+    await sp.execute(
+      sql`UPDATE ${schema.movements} SET slug = slug || '-renamed' WHERE id = ${globalId}`,
+    );
+    return extract;
+  });
+  await refuses('a global movement missing a muscle row on the target', differs, async (sp) => {
+    await sp.execute(
+      sql`DELETE FROM ${schema.movementMuscles} WHERE id = (SELECT min(id) FROM ${schema.movementMuscles} WHERE movement_id = ${globalId})`,
+    );
+    return extract;
+  });
+  // Each CATALOG_DEPENDENTS entry on its own: dropping either from the map turns one of these green.
+  await refuses('a global movement missing an equipment row on the target', differs, async (sp) => {
+    await sp.execute(
+      sql`DELETE FROM ${schema.movementEquipment} WHERE id = (SELECT min(id) FROM ${schema.movementEquipment} WHERE movement_id = ${globalId})`,
+    );
+    return extract;
+  });
+  // Two codes on the source, one code holding both joined by a comma on the target: a key that
+  // joins codes into one string reads them as equal; the jsonb array does not.
+  await refuses(
+    'a global movement whose equipment codes merged on the target',
+    differs,
+    async (sp) => {
+      const [{ joined }] = rowsOf<{ joined: string }>(
+        await sp.execute(sql`
+        SELECT string_agg(equipment_code, ',' ORDER BY equipment_code) AS joined
+          FROM ${schema.movementEquipment} WHERE movement_id = ${globalId}`),
+      );
+      assert.ok(joined.includes(','), 'OPS-3 3: the merge probe starts from two equipment codes');
+      await sp.execute(sql`INSERT INTO ${schema.equipment} (code) VALUES (${joined})`);
+      // An UPDATE and a DELETE, not an INSERT: a rolled-back nextval would still move the sequence.
+      await sp.execute(sql`
+        WITH keep AS (SELECT min(id) AS id FROM ${schema.movementEquipment} WHERE movement_id = ${globalId})
+        DELETE FROM ${schema.movementEquipment}
+         WHERE movement_id = ${globalId} AND id <> (SELECT id FROM keep)`);
+      await sp.execute(
+        sql`UPDATE ${schema.movementEquipment} SET equipment_code = ${joined} WHERE movement_id = ${globalId}`,
+      );
+      return extract;
+    },
+  );
+
+  const entries = extract.tables.find((t) => t.table === 'entries')!;
+  await refuses('a sequence below a copied id', /entries ids are above/, async (sp) => {
+    await sp.execute(sql`ALTER TABLE ${schema.entries} ALTER COLUMN id RESTART WITH 1`);
+    await sp.execute(sql`SELECT nextval(pg_get_serial_sequence('entries', 'id'))`);
+    const [{ v }] = rowsOf<{ v: string | null }>(
+      await sp.execute(
+        sql`SELECT pg_sequence_last_value(pg_get_serial_sequence('entries', 'id')::regclass)::text AS v`,
+      ),
+    );
+    assert.ok(
+      v !== null && BigInt(v) < BigInt(entries.maxId!),
+      'OPS-3 3: the low arm holds a used sequence below the copied maximum (not the NULL arm)',
+    );
+    return extract;
+  });
+  await refuses('a sequence never used', /entries id sequence has never been used/, async (sp) => {
+    await sp.execute(sql`ALTER TABLE ${schema.entries} ALTER COLUMN id RESTART`);
+    return extract;
+  });
+
+  // The compare's text arm: same rows, one value the target stores differently (numeric(8,3) pads
+  // 45.0 to 45.000), so only a byte-for-byte compare sees it.
+  await refuses(
+    'a value the target reads differently',
+    /does not match the source in: entry_set_quantities/,
+    async () => {
+      const t = extract.tables.find((x) => x.table === 'entry_set_quantities')!;
+      const json = t.json.replace('"value_num":45.000', '"value_num":45.0');
+      assert.notEqual(json, t.json, 'OPS-3 3: the fixture holds the numeric the probe rewrites');
+      return {
+        ...extract,
+        tables: extract.tables.map((x) => (x === t ? { ...t, json } : x)),
+      };
+    },
+    true,
+  );
+  // An insert that turns SQL NULL into jsonb 'null' prints the same text; the compare's own check.
+  await refuses(
+    "a jsonb 'null' the insert made",
+    /jsonb 'null' appeared on the target in: profiles\.routine_config/,
+    async (sp) => {
+      await sp.execute(sql`
+        CREATE FUNCTION ops3_probe_null() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          IF NEW.routine_config IS NULL THEN NEW.routine_config := 'null'::jsonb; END IF;
+          RETURN NEW;
+        END $$`);
+      await sp.execute(sql`
+        CREATE TRIGGER ops3_probe_null BEFORE INSERT ON ${schema.profiles}
+           FOR EACH ROW EXECUTE FUNCTION ops3_probe_null()`);
+      return extract;
+    },
+    true,
+  );
+
+  // A driver error (H's household id taken on the target) carries no value out: no bound
+  // parameter, no cause, no detail.
+  await rolledBack(async (sp) => {
+    await sp.execute(sql`
+      INSERT INTO ${schema.households} (id, public_id, name) OVERRIDING SYSTEM VALUE
+      VALUES (${extract.householdId}, ${newId()}, 'verify OPS-3 collision')`);
+    let thrown: unknown;
+    try {
+      await copyHousehold(asTx(sp), extract);
+    } catch (e) {
+      thrown = e;
+    }
+    const e = thrown as (Error & { cause?: unknown; params?: unknown }) | undefined;
+    assert.ok(
+      e instanceof Error && !(e instanceof RestoreRefusal),
+      'OPS-3 3: a colliding id fails in the driver',
+    );
+    const shown = `${e.message}\n${e.stack ?? ''}`;
+    assert.ok(
+      shown.startsWith(`${RESTORE_NAME} failed`) &&
+        /23505/.test(e.message) &&
+        e.cause === undefined &&
+        e.params === undefined &&
+        !holdsUuid(shown) &&
+        fixtureTexts.every((t) => !shown.includes(t)),
+      'OPS-3 3: a driver error leaves the copy redacted: its SQLSTATE, no value, no params, no cause',
+    );
+  }, tx);
+}
