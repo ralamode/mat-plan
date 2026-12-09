@@ -4,8 +4,11 @@
   - `RESTORE_PLAN` classifies every household table as copied or skipped; memberships are skipped,
     so a restored household is unreachable until its signer is bound by hand.
   - The copy keeps every id, never moves a sequence, and refuses a household already present, a
-    seed household, a column type nobody reviewed, a jsonb `'null'`, a reference to another
-    household's row, a catalog row that names something else on the target, and an id above its
-    table's sequence. Every refusal names tables and counts only.
+    seed household or profile, a column type nobody reviewed, a jsonb `'null'`, a reference to
+    another household's row (a movement included: only a global movement is catalog), a catalog row
+    that reads differently on the target (a global movement's equipment and muscles included), and
+    an id above its table's sequence. Every refusal names tables and counts only, and a database
+    error comes out redacted.
   - `db:verify` proves the round trip (extract, erase through the erasure core, copy back, every
-    other row unchanged) and each refusal; mutation 850, a copy that skips a table, turns it red.
+    other row unchanged) and each refusal; mutations 850 to 852 (a copy that skips a table, a
+    compare that counts rows only, a target transaction left unprepared) each turn it red.

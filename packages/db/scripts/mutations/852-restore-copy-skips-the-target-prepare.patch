@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/restore/copy.ts b/packages/db/scripts/restore/copy.ts
+index 2579b63a4..4a46828c6 100644
+--- a/packages/db/scripts/restore/copy.ts
++++ b/packages/db/scripts/restore/copy.ts
+@@ -408,7 +408,7 @@ export function copyHousehold(target: Reads, extract: HouseholdExtract): Promise
+ }
+ 
+ async function copy(target: Reads, extract: HouseholdExtract): Promise<CopyReport> {
+-  await prepare(target);
++  // await prepare(target);
+ 
+   if ((await householdIdOf(target, extract.householdPublicId)) !== null) {
+     throw new RestoreRefusal('the target already holds the household (live or hidden)');

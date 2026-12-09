@@ -1,1 +1,1 @@
-OPS-3 3: the round trip copies H back and every copied table matches the source
+OPS-3 3: a jsonb 'null' the insert made: refused for that reason
