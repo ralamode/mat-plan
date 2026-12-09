@@ -24,7 +24,7 @@ put() { mkdir -p "$(dirname "$repo/$1")" && printf '%s\n' "$2" >"$repo/$1"; }
 for f in apps/web/app/pages-need-a-session.test.ts apps/web/app/tenancy-is-not-cached.test.ts \
   apps/web/test/bypass-is-contained.test.ts packages/db/src/writers/no-bare-unhide.test.ts \
   apps/web/lib/privacy/notice-content.test.ts apps/web/test/client-routes-are-zod-free.test.ts \
-  apps/web/test/copy-is-keyed.test.ts; do
+  apps/web/test/copy-is-keyed.test.ts apps/web/test/case-table/register.test.ts; do
   put "$f" "import { globSync, readFileSync } from 'node:fs';"
 done
 # The import-pins guard: a scanner, scoped by changed-scopes.mjs's importPinsInScope.
@@ -34,6 +34,7 @@ put packages/shared/src/units.test.ts "import { UNITS } from './units';"
 put apps/web/app/layout.tsx 'export default function Layout() {}'
 put docs/guide.md '# guide'
 put docs/privacy/notice.md '# notice'
+put docs/specs/beta-1-g1-first-invited-family.md '# spec'
 put pnpm-lock.yaml 'lockfileVersion: 9'
 g add -A && g commit -qm 'chore: base'
 g update-ref refs/remotes/origin/main HEAD
@@ -116,6 +117,14 @@ out="$(dry)"
 if has "$out" 'scanner: apps/web/lib/privacy/notice-content.test.ts' && ! printf '%s' "$out" | grep -q '^traced:'; then
   ok 'notice.md selects notice-content, and traces nothing'
 else bad 'notice.md' "$out"; fi
+
+reset
+put docs/specs/beta-1-g1-first-invited-family.md '# spec, a Delta adds an RG id'
+g commit -qam 'docs: spec'
+out="$(dry)"
+if has "$out" 'scanner: apps/web/test/case-table/register.test.ts' && ! printf '%s' "$out" | grep -q '^traced:'; then
+  ok 'the Beta 1 spec selects register.test.ts, and traces nothing'
+else bad 'the Beta 1 spec' "$out"; fi
 
 reset
 put docs/guide.md '# guide, revised'

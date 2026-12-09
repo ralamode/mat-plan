@@ -58,8 +58,10 @@ import { WEB_DIR } from '@/test/source-scan';
 
 import { type Case, exactlyOne, type Transport } from './case';
 import { CASES } from './cases';
+import { noHouseholdTick } from './cases/no-household-tick';
 import { PROGRAM, tickReadUntick } from './cases/tick-read-untick';
 import { WITHOUT_A_CASE } from './coverage';
+import { RG_ID } from './register';
 import type { Observed } from './gate';
 
 const OWNER = 'user_caseTableOwner';
@@ -84,10 +86,24 @@ const calls: { member: string; transactions: Observed['transactions'] }[] = [];
 function watched<A, R>(member: string, call: (input: A) => Promise<R>) {
   return async (input: A): Promise<R> => {
     gate.observe();
-    const answer = await call(input);
-    calls.push({ member, transactions: { ...gate.observed.transactions } });
-    return answer;
+    try {
+      return await call(input);
+    } finally {
+      // A call that throws was still made: a case that expects its action to refuse by throwing
+      // has called it.
+      calls.push({ member, transactions: { ...gate.observed.transactions } });
+    }
   };
+}
+
+/** Every member of an actions object, watched (P69 (3)): a case's calls are all on the record. */
+function watchedAll<T extends object>(actions: T): T {
+  return Object.fromEntries(
+    Object.entries(actions).map(([member, call]) => [
+      member,
+      watched(member, call as (input: unknown) => Promise<unknown>),
+    ]),
+  ) as T;
 }
 
 /**
@@ -108,12 +124,8 @@ function realTransport(c: Case): Transport {
   const profilePublicId = household.athletes[source.athlete];
   if (!profilePublicId) throw new Error(`the seed has no athlete ${source.athlete}`);
   return {
-    day: {
-      ...DAY_ACTIONS,
-      logRow: watched('logRow', DAY_ACTIONS.logRow),
-      untickRow: watched('untickRow', DAY_ACTIONS.untickRow),
-    },
-    programs: { ...PROGRAM_ACTIONS, putOn: watched('putOn', PROGRAM_ACTIONS.putOn) },
+    day: watchedAll(DAY_ACTIONS),
+    programs: watchedAll(PROGRAM_ACTIONS),
     programNamed(name) {
       const program = exactlyOne(
         source.world.programs.filter((p) => p.name === name),
@@ -164,11 +176,18 @@ function realTransport(c: Case): Transport {
   };
 }
 
-/** Sign in as the case says, set today to its source's, and run its steps on the real transport. */
+/**
+ * Sign in as the case says, set today to its source's, and run its steps on the real transport. A
+ * register case (an `RG` id) whose steps never call its `action` fails (P69 (3)): an empty case does
+ * not activate its entry.
+ */
 async function run(c: Case): Promise<void> {
   boundaries.signedIn.userId = LOGIN[c.as];
   boundaries.localDay.today = sourceOf(c).world.today;
+  calls.length = 0;
   await c.steps(realTransport(c));
+  if (RG_ID.test(c.id) && !calls.some((call) => call.member === c.action))
+    throw new Error(`${c.id}: its steps never called ${c.action}`);
 }
 
 beforeAll(async () => {
@@ -289,6 +308,38 @@ describe('every other case that lists the real runner', () => {
       }
     },
   );
+});
+
+describe('a register case activates only when its steps call its action (P69 (3))', () => {
+  it('control: an RG case with empty steps fails through run(), and writes nothing', async () => {
+    const before = await testDb.storedCounts(real);
+    const empty: Case = {
+      ...tickReadUntick,
+      id: 'RG02',
+      action: 'moveWorkout',
+      steps: async () => {},
+    };
+    await expect(run(empty)).rejects.toThrow('RG02: its steps never called moveWorkout');
+    expect(await testDb.storedCounts(real)).toStrictEqual(before);
+  });
+
+  it('control: a watched call that throws is still on the record, so it counts as called', async () => {
+    calls.length = 0;
+    const throwing = watched('moveWorkout', async (_input: unknown) => {
+      throw new Error('refused by throwing');
+    });
+    await expect(throwing(undefined)).rejects.toThrow('refused by throwing');
+    expect(calls.map((call) => call.member)).toEqual(['moveWorkout']);
+  });
+
+  it('control: an RG case whose steps call another member, not its action, fails', async () => {
+    // The steps call `logRow` (refused: no household) and write nothing; the action is another.
+    const before = await testDb.storedCounts(real);
+    const other: Case = { ...noHouseholdTick, id: 'RG02', action: 'moveWorkout' };
+    await expect(run(other)).rejects.toThrow('RG02: its steps never called moveWorkout');
+    expect(calls.map((call) => call.member)).toContain('logRow');
+    expect(await testDb.storedCounts(real)).toStrictEqual(before);
+  });
 });
 
 describe('coverage, by name, from the registry (E5)', () => {

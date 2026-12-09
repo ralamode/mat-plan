@@ -21,7 +21,7 @@ import {
   weekDraftSchema,
   workoutDraftSchema,
 } from '../program-shapes';
-import { isPathCovered, valuePaths } from '../../test-support/deep-keys';
+import { isPathCovered, uuidsIn, valuePaths } from '../../test-support/deep-keys';
 import { dayPlan, edit, programList, programOf, workoutDraft, workoutOf } from './build';
 import {
   adultProgramWithCopy,
@@ -69,6 +69,9 @@ import {
   yesterdayEditedAfterLogging,
   yesterdayHalfDone,
 } from './index';
+import { parseFixtureId, type FixtureKind } from './ids';
+import { lanesHolding, overlapsIn, type LaneBlock, type LaneResource } from './lanes';
+import * as NAMED_RESULTS from './results';
 import {
   G1_READ_PATHS,
   PENDING_DAY_PLAN_FIXTURE_SOURCES,
@@ -2337,5 +2340,114 @@ describe('the worst cases (P52) and the program page’s G1 keys', () => {
     // A copy's workouts are its own rows: no id is the Family program's.
     const familyIds = new Set(familyProgram.workouts.map((w) => w.workoutPublicId));
     expect(starterStandIn.workouts.filter((w) => familyIds.has(w.workoutPublicId))).toEqual([]);
+  });
+});
+
+describe("every fixture id lies in one lane's block (chunk 0 PR 10, P67 (b), (c))", () => {
+  /**
+   * How each kind of fixture id is judged. A prescription (and its client id) is `workout × 100 +
+   * item`, so it is judged by its workout and its remainder must be an item's number. Items and the
+   * catalog's movements are fixed lists every lane reads, so no lane owns one. The `Record` makes a
+   * new `KIND` a type error until it is given a rule here.
+   */
+  const RULES: Record<FixtureKind, (n: number) => string | undefined> = {
+    athlete: (n) => inOneBlock('athletes', n),
+    program: (n) => inOneBlock('ordinals', n),
+    workout: (n) => inOneBlock('ordinals', n),
+    workoutClient: (n) => inOneBlock('ordinals', n),
+    entry: (n) => inOneBlock('ordinals', n),
+    moveClient: (n) => inOneBlock('ordinals', n),
+    prescription: (n) => prescriptionFault(n),
+    prescriptionClient: (n) => prescriptionFault(n),
+    item: () => undefined,
+    catalogMovement: () => undefined,
+  };
+  function inOneBlock(resource: LaneResource, n: number, blocks?: Record<string, LaneBlock>) {
+    const lanes = lanesHolding(resource, n, blocks);
+    return lanes.length === 1 ? undefined : `${resource} ${n} is in ${lanes.length} lanes' blocks`;
+  }
+  function prescriptionFault(n: number) {
+    const item = n % 100;
+    if (item < 1 || item > FIXTURE_ITEM_KEYS.length) return `item number ${item} is no item`;
+    return inOneBlock('ordinals', Math.floor(n / 100));
+  }
+  /** What is wrong with each id in `value`: an id `fixtureId` did not make, or one out of every block. */
+  function faults(value: unknown): string[] {
+    return uuidsIn(value).flatMap((id) => {
+      const parsed = parseFixtureId(id);
+      if (!parsed) return [`${id} is not a fixture id`];
+      const fault = RULES[parsed.kind](parsed.n);
+      return fault ? [`${id} (${parsed.kind}): ${fault}`] : [];
+    });
+  }
+  // The read maps and the items. A lane's own test or seed file is not read: an id minted there is
+  // a review (P67).
+  const fixtures = { ...READ_FIXTURE_MAPS, FIXTURE_ITEMS };
+
+  it.each(Object.entries(fixtures))('%s', (_name, map) => {
+    expect(uuidsIn(map).length).toBeGreaterThan(0);
+    expect(faults(map)).toEqual([]);
+  });
+
+  it('the named results a fake answers (some carry no id at all)', () => {
+    expect(uuidsIn(NAMED_RESULTS).length).toBeGreaterThan(0);
+    expect(faults(NAMED_RESULTS)).toEqual([]);
+  });
+
+  it("each resource's blocks are disjoint across lanes (P67 (b))", () => {
+    expect(overlapsIn()).toEqual([]);
+    // Controls, on made-up tables: two lanes sharing 745, a range inside another lane's, a third
+    // lane on the same number, and a reversed range.
+    const shared = { a: { mutations: [[740, 749]] }, b: { mutations: [[745, 745]] } } as const;
+    expect(overlapsIn(shared)).toEqual(['b mutations 745', 'b mutations 745']);
+    const inside = { a: { mutations: [[740, 749]] }, b: { mutations: [[742, 744]] } } as const;
+    expect(overlapsIn(inside)).toEqual(['b mutations 742', 'b mutations 744']);
+    const three = { ...shared, c: { mutations: [[745, 746]] } } as const;
+    expect(overlapsIn(three)).toContain('c mutations 745');
+    const reversed = { a: { mutations: [[749, 740]] } } as const;
+    expect(overlapsIn(reversed)).toEqual(['a mutations 749', 'a mutations 740']);
+    // Any resource: athletes shared across two lanes fail too.
+    const athletes = {
+      a: { mutations: [[1, 1]], athletes: [[1, 9]] },
+      b: { mutations: [[2, 2]], athletes: [[9, 9]] },
+    } as const;
+    expect(overlapsIn(athletes)).toEqual(['a athletes 9', 'b athletes 9', 'b athletes 9']);
+  });
+
+  it('controls: a stray, an unknown kind, a block edge and a bad item each fail; a good id passes', () => {
+    expect(faults([fixtureIds.athlete('a1'), fixtureIds.workout('w1001')])).toEqual([]);
+    // A world athlete at a99 lies in no lane's block.
+    expect(faults([fixtureIds.athlete('a99')])).toHaveLength(1);
+    // A prescription of the contract's top workout passes; one of w19000 lands in contract-runner's.
+    expect(faults([fixtureIds.prescription('w18999', 'grip')])).toEqual([]);
+    expect(
+      lanesHolding(
+        'ordinals',
+        Math.floor(parseFixtureId(fixtureIds.prescription('w19000', 'grip'))!.n / 100),
+      ),
+    ).toEqual(['contract-runner']);
+    // A prescription whose remainder is no item (an item number of 27, past the 26 keys).
+    expect(faults([fixtureIds.workout('w1').replace(/0003(\d{8})$/, '000500000127')])).toHaveLength(
+      1,
+    );
+    // A kind `fixtureIds` has no name for, and a uuid it did not make.
+    expect(faults(['00000000-0000-7000-8000-001100000001'])).toHaveLength(1);
+    expect(faults(['01939d2e-7b3a-7c4d-8e5f-0123456789ab'])).toHaveLength(1);
+    // The ordinals between two blocks: 18999 is the contract's, 19000 contract-runner's.
+    expect(inOneBlock('ordinals', 18999)).toBeUndefined();
+    expect(lanesHolding('ordinals', 19000)).toEqual(['contract-runner']);
+  });
+
+  it('parseFixtureId inverts every fixtureIds maker', () => {
+    expect(parseFixtureId(fixtureIds.athlete('a1022'))).toEqual({ kind: 'athlete', n: 1022 });
+    expect(parseFixtureId(fixtureIds.prescriptionClient('w1001', 'hipflex'))).toEqual({
+      kind: 'prescriptionClient',
+      n: 1001 * 100 + 26,
+    });
+    expect(parseFixtureId(fixtureIds.moveClient(3))).toEqual({ kind: 'moveClient', n: 3 });
+    expect(parseFixtureId(fixtureIds.catalogMovement(587))).toEqual({
+      kind: 'catalogMovement',
+      n: 587,
+    });
   });
 });
