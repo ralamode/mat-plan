@@ -292,8 +292,10 @@ status:check` enforces the fragment.
   ([docs/milestones/](./docs/milestones/)) copies the milestone's canonical Mermaid step chart, done
   steps ✅ and this PR's step highlighted with
   `style <id> fill:#fde68a,stroke:#b45309,color:#111827`. The milestone doc owns the chart; if the order
-  changed, fix it in the same PR. Live example: [beta-1.md](./docs/milestones/beta-1.md). Not for a
-  standalone PR. ⚠️ **The template prompts for it**, inside "Where this sits" — a PR that fills that
+  changed, fix it in the same PR. Live example: [beta-1.md](./docs/milestones/beta-1.md). A Gantt
+  chart has no `style` line, so the PR instead marks its bar `active` and appends `(this PR #NNN)` to
+  that bar's label, in the description's copy only; the milestone doc's chart never carries a PR
+  number. Not for a standalone PR. ⚠️ **The template prompts for it**, inside "Where this sits" — a PR that fills that
   section is by definition one that owes a chart. It was prose here and nowhere else until
   2026-11-03, and four consecutive milestone PRs shipped without one.
 - Every PR gets a Vercel preview; CI must be green; reference the backlog id. A preview points at a
