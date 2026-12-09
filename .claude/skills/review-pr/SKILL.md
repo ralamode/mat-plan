@@ -92,9 +92,26 @@ Pending and unknown are not green, and not red either. A `head-moved-to=` line m
 pushed after the review's SHA was read, so those checks describe the new head, not the one reviewed.
 Say so rather than grading this head on them.
 
-A red CI job is automatically a P0 finding. Use `debug-ci-failure` to find the cause. Don't re-run
-`pnpm verify` unless CI didn't run: what runs locally is one list, [AGENTS.md](../../../AGENTS.md) →
-"Local hooks vs CI merge-gates".
+A red CI job is automatically a P0 finding, except CodeQL (below). Use `debug-ci-failure` to find the
+cause. Don't re-run `pnpm verify` unless CI didn't run: what runs locally is one list,
+[AGENTS.md](../../../AGENTS.md) → "Local hooks vs CI merge-gates".
+
+**CodeQL** (advisory, not required; [plan](../../../docs/plans/td-codeql-on-pull-requests.md)). Read
+the results check by its source, `app.slug` `github-advanced-security`, never by the name alone (a PR
+can add a job named `CodeQL`). Its alerts are in
+`gh api repos/{owner}/{repo}/check-runs/<id>/annotations` and the check's `output.summary`:
+
+- **The results check is red:** each alert is a finding at its own severity, verified against the code
+  like any other: a high or critical security alert, or an `error`, is P1 at least, and P0 when an
+  unauthenticated request reaches it or it touches minors' data. A false positive is rejected with the
+  reason; the maintainer dismisses it in the Security tab.
+- **`analyze` is red because the upload was refused on a fork PR**, read from the job log (a 403 on
+  upload), not assumed from the PR's origin: not a finding, and CodeQL's result is unknown, not clean.
+- **`analyze` is red for any other reason:** a red CI job, P0.
+- **Missing, pending, cancelled or skipped, or the base had no analysis:** unknown, not green. A
+  Dependabot PR is skipped by design and scanned on `main` after its merge; say so, not "a gap".
+- **Green** means no new default-suite alert over the repository's threshold against `main`'s latest
+  analysis. On a PR that edits `codeql.yml` it means nothing (the PR controls its own scan).
 
 ## 3. The rubric
 

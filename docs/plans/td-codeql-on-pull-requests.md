@@ -52,7 +52,10 @@ while it is still cheap to fix.
    `export const q = (s: string) => s.replace('"', '\\"');` (`js/incomplete-sanitization`). The PR
    records that the results check goes red and that its annotations
    (`gh api repos/{owner}/{repo}/check-runs/<id>/annotations`) or its `output.summary` name the
-   rule. The probe PR is closed unmerged and its branch deleted. If the finding is visible only in
+   rule, and whether `output.summary` names the base analysis it compared with (the only signal an
+   agent could use for the "base had no analysis" case below). The scratch file is the one line,
+   at `apps/web/lib/codeql-probe.ts` (scanned: no `paths-ignore`). The probe PR is closed unmerged
+   and its branch deleted. If the finding is visible only in
    the Security tab, Acceptance 2's rule cannot be applied by an agent, and this plan stops for the
    maintainer.
 5. Every doc that says CodeQL is not a PR check says what is true afterwards, in this PR (§ Files),
@@ -107,10 +110,13 @@ write` and `contents: read`. Two other cases:
   unauthenticated request or touches minors' data), verified against the code like any finding
   (rule: verify before fixing). A false positive is rejected with the reason; the maintainer
   dismisses it in the Security tab.
-- **`analyze` is red because the upload was refused on a fork PR:** not a finding; say so in the
-  review.
+- **`analyze` is red because the upload was refused on a fork PR,** confirmed from the job log (a
+  403 on upload), not assumed from where the PR came from: not a finding, and CodeQL's result for
+  that PR is unknown, not clean.
 - **`analyze` is red for any other reason:** a red CI job, P0, as today.
-- **Missing, pending or cancelled, or the base had no analysis:** unknown, not green.
+- **Missing, pending, cancelled or skipped, or the base had no analysis:** unknown, not green. A
+  Dependabot PR is skipped by design; the run on `main` after its merge covers it, so the review
+  says so rather than reporting a gap.
 
 ## Files
 
@@ -195,3 +201,13 @@ because a workflow's triggers and the token in reach change. No external read (C
   by this PR's run. N3, `actions: read` has a stale reason: **accepted**, dropped and proven by this
   PR's run. N4, a job named `CodeQL` can spoof a required check: **accepted** (Next).
 - Also found, stacked PRs compare against nothing: covered by the `main`-only trigger.
+
+**Re-checks of the fixes** (each lens read only the fix diff, effort medium)
+
+- Correctness: B1, S1, S2 closed; P0 0 · P1 0 · P2 2. P2-1, the "no base analysis" branch has no
+  signal an agent can see: **accepted**, the probe records whether `output.summary` names the base
+  analysis. P2-2, a Dependabot PR always reads "unknown": **accepted**, skipped by design is said so.
+  The probe file's path is named.
+- Security: S1 to S4 closed; P0 0 · P1 0 · P2 1. A fork-refused or skipped run is unknown, not
+  clean, and the cause is read from the job log: **accepted** (Severity rule).
+- All three are wording fixes, checked by the author (AGENTS.md → "One pass per finding set").

@@ -1,23 +1,48 @@
 name: CodeQL
 
-# Static analysis (SARIF -> the repo's Security > Code scanning tab).
+# Static analysis (SARIF -> the repo's Security > Code scanning tab and, on a pull
+# request, a results check on the PR). Plan: docs/plans/td-codeql-on-pull-requests.md.
 #
-# DELIBERATELY NOT A PULL-REQUEST CHECK. A CodeQL run is minutes, and this project
-# is built at ~4h/wk with a <400-line PR target — taxing every PR for a scan whose
-# value is mostly periodic is the wrong trade. AGENTS.md ("Local hooks vs CI
-# merge-gates") lists the checks that DO block a merge; this is not one of them, and
-# nothing here should be cited as a per-PR safety gate.
+# ADVISORY ON PULL REQUESTS, AND NOT A SAFETY GATE. It runs on every PR into main but
+# is not a required check (AGENTS.md, "Local hooks vs CI merge-gates"), and nothing
+# here should be cited as a per-PR safety gate. A red result is graded by what it
+# reports, under the rule in .claude/skills/review-pr/SKILL.md, not as an automatic
+# P0. Whether it becomes required is the maintainer's call after two weeks of PR
+# results; the plan's "Next" lists the traps of that change.
 #
-# Triggers instead:
-#   push to main    — every merged PR is squashed into one commit on main, so this
-#                     still sees 100% of merged code, just after the merge.
-#   schedule        — weekly. The codebase moves a few hundred lines a week and the
+# WHAT A GREEN PR RESULT PROVES: no NEW alert of the default suite, at or above the
+# repository's failure threshold (a setting, not this file), against main's latest
+# analysis, with dataflow inside one package only (no install, below). A PR that
+# edits this file controls its own scan, so its green proves nothing.
+#
+# Triggers:
+#   pull_request into main — so a finding shows on the PR while it is cheap to fix.
+#                     Into main only: a stacked PR's base branch is never analysed,
+#                     so there would be nothing to compare with; it is scanned once
+#                     it is retargeted to main.
+#                     Dependabot's PRs are skipped (the job's `if:`): GitHub honours
+#                     `permissions:` for them, so a bump of an action below would run
+#                     the new, unreviewed SHA with security-events: write, which can
+#                     dismiss main's alerts. The push to main scans the merged bump.
+#                     A fork's PR gets a read-only token; if GitHub refuses its upload
+#                     (unverified), `analyze` goes red, which review-pr grades as not
+#                     a finding once the job log shows the refused upload, and the
+#                     PR's CodeQL result as unknown, not clean.
+#                     🔴 NEVER switch this to `pull_request_target`: it would run with
+#                     the base repo's write token against the fork's code.
+#   push to main    — the merged code, every merge. Main runs are never cancelled;
+#                     GitHub keeps one pending run per group, so a burst of merges is
+#                     analysed at its first and last commit, and the last run's tree
+#                     holds every merged line.
+#   schedule       — weekly. The codebase moves a few hundred lines a week and the
 #                     push trigger already covers those, so the schedule exists to
 #                     re-run UPDATED QUERY PACKS against unchanged code (GitHub ships
 #                     CodeQL bundle releases roughly fortnightly). Weekly is already
 #                     more frequent than that cadence; daily would buy nothing.
 #   workflow_dispatch — run it by hand after a dependency bump or a security scare.
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
   schedule:
@@ -27,29 +52,37 @@ on:
     - cron: '17 6 * * 1'
   workflow_dispatch:
 
+# A PR's new push cancels its older run; a main run is never cancelled (ci.yml's shape).
 concurrency:
   group: codeql-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Minimum required set, stated explicitly rather than inherited from the repo default.
 #   security-events: write — upload the SARIF results (the whole point).
 #   contents: read         — checkout.
-#   actions: read          — the analyze step reads workflow-run metadata.
+# No `actions: read`: GitHub's starter workflow needs it only in a private repo, and
+# this one is public. This file's first PR run proved the job without it.
 permissions:
   contents: read
 
 jobs:
   analyze:
     name: analyze (javascript-typescript)
+    # Skip a Dependabot-authored PR (see Triggers). By the PR's author, not
+    # github.actor, so a human push to a Dependabot PR does not un-skip it.
+    if: github.event_name != 'pull_request' || github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       security-events: write
       contents: read
-      actions: read
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No PR code runs in this job, but the token stays out of .git/config anyway
+          # (ci.yml's convention wherever PR content sits in the workspace).
+          persist-credentials: false
 
       # WORKSPACE COVERAGE: no `paths:` filter on purpose. CodeQL's source root is
       # the whole checkout, so `apps/web` AND every `packages/*` are extracted — a
