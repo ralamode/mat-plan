@@ -5,10 +5,10 @@ import { useEffect, useRef } from 'react';
 
 import { NAME_WRAP_CLASS, NAV_LINK_CLASS } from '@/lib/constants';
 
-import { takeArrival } from './arrival';
+import { takeArrival } from '@/lib/arrival';
 import { BUILDER_COPY, usedByText } from './builder-text';
 import { ProgramHeader } from './program-header';
-import { PROGRAMS_PATH } from './routes';
+import { PROGRAMS_PATH } from '@/lib/program-routes';
 import { StatusLine, useStatusLine } from './status-line';
 import { WeekEditor } from './week-editor/week-editor';
 import { WhosOnIt } from './whos-on-it';

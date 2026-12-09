@@ -551,7 +551,7 @@ test.describe('Change on real data', () => {
 // names carry the run's stamp, so a retry builds its own world rather than finding the last one's
 // (nothing can be deleted). Each program holds one fixture workout copied onto every day of the
 // week, so the run passes whatever day it is. Spends one of the household's athlete slots a run, as
-// the builder's own journey does (`program-builder.spec.ts`).
+// the builder-to-day journey does (`program-day-journey.spec.ts`).
 
 /**
  * The workouts in the order the day page lists them: their regions, each named by the workout's

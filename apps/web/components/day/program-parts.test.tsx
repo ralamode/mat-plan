@@ -24,9 +24,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createFakeDayActions } from '@/app/design/program/fakes';
-import { lastDayText } from '@/components/program-builder/builder-text';
+import { lastDayText } from '@/lib/date';
 import { sheetStatusId } from '@/components/ui/sheet';
-import { programPath, PROGRAMS_PATH } from '@/components/program-builder/routes';
+import { programPath, PROGRAMS_PATH } from '@/lib/program-routes';
 import {
   athletePath,
   NAME_WRAP_CLASS,

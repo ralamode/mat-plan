@@ -22,7 +22,6 @@ import {
   candidateOnLabel,
   keepLabel,
   keepsText,
-  lastDayText,
   orderHintText,
   PUT_ON_COPY,
   putOnTitle,
@@ -34,6 +33,7 @@ import {
   stayOnEitherWayText,
   switchHintText,
 } from './builder-text';
+import { lastDayText } from '@/lib/date';
 import { ProgramScreen } from './program-screen';
 
 afterEach(() => {

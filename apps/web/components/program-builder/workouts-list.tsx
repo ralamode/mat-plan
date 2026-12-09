@@ -19,7 +19,7 @@ import {
 } from './builder-text';
 import { CopyWorkout } from './copy-dialog';
 import { GroupList, GroupRowLink } from './group-list';
-import { newWorkoutPath, workoutPath } from './routes';
+import { newWorkoutPath, workoutPath } from '@/lib/program-routes';
 import { BuilderLink } from './route-link';
 
 /** The section's heading: where focus lands on the program page after a workout's Save. */

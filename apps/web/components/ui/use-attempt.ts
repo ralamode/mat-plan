@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom';
 
 /**
  * One write's attempt, so an answer that arrives for an older one is dropped (FAM-1 lane B: the
- * name forms and the workout editor's Save).
+ * name forms and the workout editor's Save; shared UI since chunk 0 PR 13, for the setup form too).
  *
  * `begin()` starts an attempt and returns its number; `isCurrent(n)` says whether that attempt is
  * still the one the screen is waiting on; `cancel()` drops whatever is in flight (Cancel, Escape, a

@@ -122,6 +122,7 @@ is under 400 (AGENTS.md). A PR that is expected to reach it is flagged, with whe
 | 8   | **0d-ii**     | The new members of the actions objects, their fakes, and `decideMove` with the fake as its first caller                                            | ~585   | 5, 7, 12 | **Cut taken** (§ Refresh · PR 8): 8a the rules (~230; needs 5 and 7b), 8b the members and fakes (~355, at the target; needs 8a, 7b, 12) |
 | 9   | **0d-iii**    | The G1a copy, in the modules that hold copy today; L17's word list; the copy guard                                                                 | ~250   | 2        |                                                                                                                                         |
 | 10  | **0e-ii**     | The per-lane ranges, the pending-screen pins (and the pending fixtures in the preview), and the RG register (no board file)                        | ~195   | 6, 7, 8  | One register file, not 37 (§ Refresh · PR 10)                                                                                           |
+| 13  | **0e-iii**    | The freeze dry run's fixes: lanes stop importing each other's modules; setup and the starter join the preview; the day fake's last three states    | ~420   | 10       | Added 2026-12-09; [its own plan](./beta1-g1-chunk-0-pr-13-freeze-fixes.md). Over the target; the cut is in its plan                     |
 | 11  | **0e-i + 0f** | The guide moves, the docs fixes, the roadmap row, and the freeze (docs only)                                                                       | 0      | all      |                                                                                                                                         |
 
 **Eleven PRs, twelve if PR 8 splits: the maintainer's answer (2026-11-30), and the spec's figure
@@ -151,7 +152,7 @@ flowchart LR
   A2 --> D3["9 · 0d-iii"]
   C1 --> E2["10 · 0e-ii"]
   D2 --> E2
-  E2 --> F["11 · 0e-i + 0f"]
+  E2 --> E3["13 · 0e-iii"] --> F["11 · 0e-i + 0f"]
   A3 --> F
   D3 --> F
 ```

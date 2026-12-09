@@ -2,11 +2,8 @@ import { hasStarted, PROFILE_KIND_LABELS } from '@mat-plan/shared';
 import Link from 'next/link';
 
 import { PROGRAM_COPY } from '@/components/day/day-copy';
-import {
-  lastDayText,
-  NO_PROGRAM_YET_LINE,
-  startsText,
-} from '@/components/program-builder/builder-text';
+import { NO_PROGRAM_YET_LINE, startsText } from '@/components/program-builder/builder-text';
+import { lastDayText } from '@/lib/date';
 import { athletePath, NAME_WRAP_CLASS } from '@/lib/constants';
 import type { AthleteProgramDTO } from '@/lib/dal/program/reads';
 import type { ProfileDTO } from '@/lib/dal/profiles';

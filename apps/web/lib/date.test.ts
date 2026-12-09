@@ -1,13 +1,16 @@
+import { MONDAY_FIRST } from '@mat-plan/shared';
 import { describe, expect, it } from 'vitest';
 
 import {
   formatDayLong,
+  lastDayText,
   isIanaTimeZone,
   localDayIso,
   localMinutesSinceMidnight,
   localWeekStartIso,
   minutesToClock,
   onDayText,
+  weekdayName,
 } from './date';
 
 // V1-6c. Offsets: PDT=UTC-7, PST=UTC-8, EDT=UTC-4, MST(Arizona)=UTC-7 year-round,
@@ -190,5 +193,27 @@ describe('onDayText', () => {
     expect(onDayText('2026-11-14', '2026-11-14')).toBe('today');
     // 2026-11-10 is a Tuesday; the runtime's zone never enters (UTC-anchored).
     expect(onDayText('2026-11-10', '2026-11-14')).toBe('on Tue, Nov 10');
+  });
+});
+
+// Moved from the program builder's words in chunk 0 PR 13 (BETA1-G1): a day as words, shared.
+describe('lastDayText and weekdayName', () => {
+  it('an athlete’s last day: today, or its date unbroken', () => {
+    // The one rule: a last day that is not today (no writer makes one) is its date.
+    expect(lastDayText('2026-11-14', '2026-11-14')).toBe('last day today');
+    // No-break spaces inside the date (15 PR 3): a wrapping line never splits it.
+    expect(lastDayText('2026-11-15', '2026-11-14')).toBe('last day Sun,\u00a0Nov\u00a015');
+  });
+
+  it('the week runs Monday to Sunday', () => {
+    expect(MONDAY_FIRST.map((day) => weekdayName(day))).toEqual([
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ]);
   });
 });

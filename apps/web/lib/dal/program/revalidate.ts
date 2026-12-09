@@ -2,7 +2,7 @@ import 'server-only';
 
 import { revalidatePath } from 'next/cache';
 
-import { PROGRAMS_PATH } from '@/components/program-builder/routes';
+import { PROGRAMS_PATH } from '@/lib/program-routes';
 import { APP_HOME_PATH, athletePath } from '@/lib/constants';
 
 /**

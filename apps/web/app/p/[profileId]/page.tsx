@@ -10,7 +10,7 @@ import { DayScreen } from '@/components/day/day-screen';
 import { dayPageView, lookAheadFallsBack, offersProgramsLink } from '@/components/day/day-notices';
 import { NotOnAProgram } from '@/components/day/not-on-a-program';
 import { ProgramLine } from '@/components/day/program-line';
-import { programPath, PROGRAMS_PATH } from '@/components/program-builder/routes';
+import { programPath, PROGRAMS_PATH } from '@/lib/program-routes';
 import { ExportControl } from '@/components/profiles/export-control';
 import { AppShell } from '@/components/layout/app-shell';
 import { TimeZoneSync } from '@/components/layout/tz-sync';

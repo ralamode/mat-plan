@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { howToLoader } from './how-to-loader';
-import { howToPath } from './routes';
+import { howToPath } from '@/lib/program-routes';
 
 const HOW_TO = { name: 'Pull-up', instructions: 'Hang.\nPull.', supervision: null };
 const reply = (status: number, body: unknown) =>

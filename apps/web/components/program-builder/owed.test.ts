@@ -19,7 +19,7 @@ import { describe, it } from 'vitest';
 // `WorkoutDraft`'s lines are proved (7b-ii): the pages pass `program` (`WorkoutEditorPage` requires
 // it; `workout-editor-screen.test.tsx` holds that the editor names it), a workout added on a phone
 // (`e2e/program-builder.spec.ts`), the four pages' a11y walk (`.a11y.spec.ts`), and a page or route
-// per path (`routes.test.ts`).
+// per path (`lib/program-routes.test.ts`).
 
 // Step 15's lines are proved (15 PR 1): a parent puts a new athlete on a program and they log it,
 // then off and back on (`e2e/program-builder.spec.ts`); putOn and takeOff in `PROGRAM_ACTIONS` with
