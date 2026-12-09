@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { newId, SEED_HOUSEHOLD_PUBLIC_ID } from '@mat-plan/shared';
+import { newId, SEED_HOUSEHOLD_PUBLIC_ID, uuidSchema } from '@mat-plan/shared';
 import { eq, sql, type SQL } from 'drizzle-orm';
 
 import { schema } from '../../src/client';
@@ -44,7 +44,9 @@ export async function verifyRestore(_ctx: VerifyContext): Promise<void> {
 const GRAPH_NAMES = HOUSEHOLD_GRAPH.map((g) => graphTableName(g.table));
 const REFERENCE_NAMES = new Set(REFERENCE_TABLES.map(graphTableName));
 const sorted = (xs: Iterable<string>) => [...xs].sort();
-const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+/** Whether any word of `text` is a UUID, by the one validator (`@mat-plan/shared`'s `uuidSchema`). */
+const holdsUuid = (text: string) =>
+  text.split(/[^0-9a-fA-F-]+/).some((w) => uuidSchema.safeParse(w).success);
 
 // ── Classification ──────────────────────────────────────────────────────────────────────────────
 
@@ -157,7 +159,7 @@ async function refusalOf(p: Promise<unknown>, what: string, fixtureTexts: readon
   const message = (thrown as Error).message;
   assert.ok(
     message.endsWith('nothing restored') &&
-      !UUID.test(message) &&
+      !holdsUuid(message) &&
       fixtureTexts.every((t) => !message.includes(t)),
     `OPS-3 3: ${what}: the refusal names no value and says nothing was restored`,
   );
