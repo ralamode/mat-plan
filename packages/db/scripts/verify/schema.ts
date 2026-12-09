@@ -32,6 +32,7 @@ import {
   TRACKING_TYPE,
   TRACKING_TYPES,
   UNIT_DIMENSION,
+  VALUE_ORIGINS,
 } from '@mat-plan/shared';
 import {
   and,
@@ -138,6 +139,7 @@ export async function verifySchema(ctx: VerifyContext): Promise<void> {
   await verifyStep5(ctx);
   await verifyTechDebtChecks(ctx);
   await verifyStep1();
+  await verifyChunk1a();
 }
 
 // The marker the migration puts on the line above its typing statement.
@@ -3034,5 +3036,101 @@ async function verifyTechDebtChecks({ A_SCOPE }: VerifyContext): Promise<void> {
   );
   console.log(
     '✓ lane A tech-debt: a long or blank block name, a negative or NaN reading, a NaN quantity and a NaN ramp target are each refused by name; the bounds are accepted; and on an existing bad row a NOT VALID CHECK refuses its soft delete and VALIDATE refuses the row, which is why the production read gates each merge',
+  );
+}
+
+// ── Beta 1 G1 chunk 1 (a): the value-origin columns and the never-copy mark ──────────────────────
+
+/** The five columns (a) adds, each with its table and catalog type. All nullable, no default (K4). */
+const CHUNK_1A_COLUMNS = [
+  ['entry_sets', 'reps_origin', 'text'],
+  ['entry_sets', 'reps_origin_set', 'integer'],
+  ['entry_set_quantities', 'value_origin', 'text'],
+  ['entry_set_quantities', 'origin_set', 'integer'],
+  ['entry_set_quantities', 'no_copy', 'boolean'],
+] as const;
+
+/**
+ * Migration (a) (`docs/plans/beta1-g1-chunk-1-migrations.md` § (a)). Behaviour first, catalog last:
+ * each CHECK refuses `'unknown'` (the READ-only origin, never stored) and set `0`, and accepts every
+ * member, set `1` and NULL; then each origin CHECK's literals equal `VALUE_ORIGINS` both ways. The
+ * parity read runs last because it also sees a member ADDED to a CHECK, which no probe here reaches
+ * (mutation `760`), while a member dropped is already refused by the acceptance probe.
+ *
+ * Probes UPDATE an existing set and quantity inside {@link rolledBack}: the database holds logged
+ * rows from `verify.ts`'s fixtures, and an UPDATE is checked exactly as an insert is.
+ */
+async function verifyChunk1a(): Promise<void> {
+  for (const [table, column, type] of CHUNK_1A_COLUMNS) {
+    assert.deepEqual(
+      await columnCatalogShape(table, column),
+      { data_type: type, is_nullable: 'YES', column_default: null },
+      `chunk 1 (a): ${table}.${column} is a nullable ${type} with no default`,
+    );
+  }
+
+  await rolledBack(async (tx) => {
+    const [set] = await tx
+      .select({ id: schema.entrySets.id })
+      .from(schema.entrySets)
+      .orderBy(schema.entrySets.id)
+      .limit(1);
+    const [quantity] = await tx
+      .select({ id: schema.entrySetQuantities.id })
+      .from(schema.entrySetQuantities)
+      .orderBy(schema.entrySetQuantities.id)
+      .limit(1);
+    assert.ok(set && quantity, 'chunk 1 (a): a logged set and quantity exist to probe');
+    const setSet = (v: Partial<typeof schema.entrySets.$inferInsert>) =>
+      tx.update(schema.entrySets).set(v).where(eq(schema.entrySets.id, set.id));
+    const setQuantity = (v: Partial<typeof schema.entrySetQuantities.$inferInsert>) =>
+      tx
+        .update(schema.entrySetQuantities)
+        .set(v)
+        .where(eq(schema.entrySetQuantities.id, quantity.id));
+
+    // `unknown` reads as an origin (READ_VALUE_ORIGINS) but is a NULL column, never a stored word.
+    await expectRejectedBy(
+      'entry_sets_reps_origin_check',
+      () => setSet({ repsOrigin: 'unknown' }),
+      tx,
+    );
+    await expectRejectedBy(
+      'entry_set_quantities_value_origin_check',
+      () => setQuantity({ valueOrigin: 'unknown' }),
+      tx,
+    );
+    await expectRejectedBy(
+      'entry_sets_reps_origin_set_check',
+      () => setSet({ repsOriginSet: 0 }),
+      tx,
+    );
+    await expectRejectedBy(
+      'entry_set_quantities_origin_set_check',
+      () => setQuantity({ originSet: 0 }),
+      tx,
+    );
+    for (const origin of VALUE_ORIGINS) {
+      await assert.doesNotReject(
+        tx.transaction(async () => {
+          await setSet({ repsOrigin: origin, repsOriginSet: 1 });
+          await setQuantity({ valueOrigin: origin, originSet: 1, noCopy: true });
+        }),
+        `chunk 1 (a): a set's reps_origin and a quantity's value_origin accept '${origin}', with set 1`,
+      );
+    }
+    await assert.doesNotReject(
+      tx.transaction(async () => {
+        await setSet({ repsOrigin: null, repsOriginSet: null });
+        await setQuantity({ valueOrigin: null, originSet: null, noCopy: null });
+      }),
+      'chunk 1 (a): every new column accepts NULL (a row logged before origins reads unknown)',
+    );
+  });
+
+  await assertCheckCoversConst('entry_sets_reps_origin_check', VALUE_ORIGINS);
+  await assertCheckCoversConst('entry_set_quantities_value_origin_check', VALUE_ORIGINS);
+  console.log(
+    "✓ chunk 1 (a): the five origin columns are nullable with no default; 'unknown' and set 0 are refused by name, every VALUE_ORIGINS member, set 1 and NULL accepted; both origin CHECKs equal VALUE_ORIGINS both ways",
   );
 }

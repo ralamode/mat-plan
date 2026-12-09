@@ -583,6 +583,13 @@ export const entrySets = pgTable(
     isBodyweight: boolean('is_bodyweight').notNull().default(false),
     isBand: boolean('is_band').notNull().default(false),
     status: text('status').notNull().default('done'),
+    // Beta 1 G1 chunk 1 (a), spec K4: where the set's one number, its reps, came from, and the set a
+    // `copied` value was copied from (display only, one hop). Named for the value they describe (plan
+    // D2), so `entry_sets` says "reps". Nullable, no default: NULL reads `unknown` (a row logged before
+    // origins existed, or by code deployed before the G1 writers), and an old insert still succeeds.
+    // The server derives both; no write schema names an origin (`value-origins.ts`).
+    repsOrigin: text('reps_origin'),
+    repsOriginSet: integer('reps_origin_set'),
     ...timestamps,
   },
   (t) => [
@@ -600,6 +607,14 @@ export const entrySets = pgTable(
     // applied to the five older arbiters. `write-path.md` invariant 6.
     uniqueIndex('uq_entry_sets_client_id').on(t.clientId),
     check('entry_sets_status_check', sql`${t.status} in ('done', 'skipped', 'sub_failure')`),
+    // Literals mirroring VALUE_ORIGINS (a const renders as `$1`, which DDL cannot take), pinned both
+    // ways by db:verify's `assertCheckCoversConst`. NULL passes `IN`.
+    check(
+      'entry_sets_reps_origin_check',
+      sql`${t.repsOrigin} in ('typed', 'copied', 'prescribed', 'last')`,
+    ),
+    // 1-based, as `setNumberSchema`. Its ceiling (MAX_SETS_PER_MOVEMENT) is a write bound, not stored data.
+    check('entry_sets_reps_origin_set_check', sql`${t.repsOriginSet} >= 1`),
   ],
 );
 
@@ -648,6 +663,13 @@ export const entrySetQuantities = pgTable(
     dimension: text('dimension').notNull(), // denormalized on purpose — see the composite FKs below
     unit: text('unit').notNull(),
     valueNum: numeric('value_num', { precision: 8, scale: 3 }).notNull(),
+    // Beta 1 G1 chunk 1 (a), spec K4: where `value_num` came from, and the set a `copied` value was
+    // copied from. Nullable, no default, as `entry_sets.reps_origin` (NULL reads `unknown`).
+    valueOrigin: text('value_origin'),
+    originSet: integer('origin_set'),
+    // K4's never-copy mark: TRUE or NULL by contract (`valueOriginsSchema`'s `noCopy: true | absent`).
+    // No G1a writer sets it; the column arrives with the origins so the read shape is whole.
+    noCopy: boolean('no_copy'),
     ...timestamps,
   },
   (t) => [
@@ -685,6 +707,12 @@ export const entrySetQuantities = pgTable(
     check('entry_set_quantities_value_num_check', sql`${t.valueNum} >= 0`),
     // `'NaN' >= 0` is TRUE in Postgres, so the check above admits NaN (0029 NOT VALID, validated by 0031).
     check('entry_set_quantities_value_num_not_nan_check', sql`${t.valueNum} <> 'NaN'`),
+    // Mirrors VALUE_ORIGINS, as `entry_sets_reps_origin_check`.
+    check(
+      'entry_set_quantities_value_origin_check',
+      sql`${t.valueOrigin} in ('typed', 'copied', 'prescribed', 'last')`,
+    ),
+    check('entry_set_quantities_origin_set_check', sql`${t.originSet} >= 1`),
   ],
 );
 
