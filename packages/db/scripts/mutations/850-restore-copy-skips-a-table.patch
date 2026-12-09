@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/restore/copy.ts b/packages/db/scripts/restore/copy.ts
+index f51d866b2..82fa5e937 100644
+--- a/packages/db/scripts/restore/copy.ts
++++ b/packages/db/scripts/restore/copy.ts
+@@ -465,7 +465,7 @@ async function copy(target: Reads, extract: HouseholdExtract): Promise<CopyRepor
+   // Parent before child. `OVERRIDING SYSTEM VALUE` keeps every id; the sequence is never touched.
+   const byTable = new Map(extract.tables.map((t) => [t.table, t]));
+   const insertOrder = [...COPY_GRAPH].reverse();
+-  for (const g of insertOrder) {
++  for (const g of insertOrder.slice(0, -1)) {
+     const t = byTable.get(graphTableName(g.table));
+     if (!t || t.rows === 0) continue;
+     await target.execute(sql`

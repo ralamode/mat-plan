@@ -145,6 +145,7 @@ import {
 import { verifyDay } from './verify/day';
 import { verifySeedLeavesHouseholdsAlone, verifySeedOnAFreshDatabase } from './verify/seed';
 import { verifyErasure } from './verify/erasure';
+import { verifyRestore } from './verify/restore';
 import {
   asDb,
   asPg,
@@ -9154,6 +9155,7 @@ await verifyProgram(verifyContext);
 await verifyDay(verifyContext);
 await verifySingleValues(verifyContext);
 await verifyErasure(verifyContext);
+await verifyRestore(verifyContext);
 await verifyCatalogTables(verifyContext);
 await verifySeedLeavesHouseholdsAlone(verifyContext);
 

@@ -1,0 +1,18 @@
+diff --git a/packages/db/scripts/restore/copy.ts b/packages/db/scripts/restore/copy.ts
+index f51d866b2..d845fe411 100644
+--- a/packages/db/scripts/restore/copy.ts
++++ b/packages/db/scripts/restore/copy.ts
+@@ -143,11 +143,11 @@ function catalogKeyTexts(table: string, alias: string): SQL[] {
+     ...(CATALOG_DEPENDENTS[table] ?? []).map((dep) => {
+       // A jsonb array per row, not a joined string: codes are free text, so 'a' + 'b' must not read
+       // as the single code 'a,b'.
+-      const row = sql`jsonb_build_array(${sql.join(
++      const row = sql`concat_ws(':', ${sql.join(
+         dep.columns.map((c) => sql`${x}.${sql.identifier(c)}::text`),
+         sql`, `,
+       )})`;
+-      return sql`(SELECT coalesce(jsonb_agg(${row} ORDER BY ${row})::text, '[]')
++      return sql`(SELECT coalesce(string_agg(${row}, ',' ORDER BY ${row}), '')
+                     FROM ${sql.identifier(dep.table)} ${x} WHERE ${x}.${sql.identifier(dep.via)} = ${a}.id)`;
+     }),
+   ];
