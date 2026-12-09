@@ -1653,8 +1653,10 @@ Built as R3b-0 to R3b-8 say, with these decisions the plan left open or that the
 
 - **The error's fields.** `ErasureProgramNotInHousehold(listed, unresolved, duplicates)`, positions
   1-based. A malformed id never reaches the resolve query: it is one that does not resolve.
-- **`removable`** is `removableAfter(exec, blocks, athlete)` in `preflight.ts`, one
-  `programRefsRows` per program with the athlete as `except`.
+- **`removable`** is `removableAfter(exec, scope, blocks, athlete)` in `preflight.ts`: each id
+  resolved through `templateBlockIn(scope)` (one that does not resolve is left out), then one
+  `programRefsRows` per program with the athlete as `except`. Read on the dry run only; `null` under
+  `apply`.
 - **The household check before the resolve** now covers both narrower grains (`grain.kind !==
 'household'`), so a removal in a household that is gone refuses as the household.
 - **`ERASURE_WORDING.programs`** is "an athlete or another household".
@@ -1692,8 +1694,25 @@ gaps, each code that was right with nothing to turn red without it:
 | `blocksIn` and `blockList` both build `IN (…)`                                 | accepted          | `blocksIn` uses `blockList`                                                                                                                  |
 | `registry.ts`'s household-not-here wording branches on athlete                 | deferred to 3b-ii | the entry that reaches it there                                                                                                              |
 
-Mutations `860`–`863` are erasure's block grown by appending (`erasure-20`); `850`–`859` belong to
-another lane.
+Mutations `860`–`866` are erasure's block grown by appending (`erasure-20`: `860`–`869`; `850`–`859`
+belong to another lane).
+
+**Re-check of the fix diff** (`5979adcf..e514b89f`, Fable correctness, 2 · 1 · 3), fixed in the next
+commits:
+
+| Finding                                                                 | Verdict                  | Change                                                                                                                                                           |
+| ----------------------------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1 (P0): mutation `826` went red on the wrong assertion                 | accepted                 | its `.expect` and README row follow the renamed assertion (`3-i/3b`)                                                                                             |
+| R2 (P0): `quality` red, `860`–`863` in no lane's block on `main`        | accepted, no change here | the lane-range check is already on `main`; `main` is merged in once `[860, 869]` is appended to erasure's block                                                  |
+| R3 (P1): no refusal planted on the hidden program                       | accepted                 | a session and an entry on the hidden program's workout and prescription; mutation `864`                                                                          |
+| R4: `removableAfter` answered yes for an id that is not the household's | accepted                 | each id resolves through `templateBlockIn` first and is left out if it does not; a bare program of household B and a random id prove it; mutation `865`          |
+| R5: `removable` under `apply` unasserted                                | accepted                 | P6b asserts `null` on the athlete erasure's applied report                                                                                                       |
+| R6: a plant is tied to its key by place only                            | accepted                 | each plant must add exactly one row to its key's child table, read from `pg_constraint`                                                                          |
+| `copiesKeptOf` with a `deleted_at` filter stayed green                  | accepted                 | the kept copy is hidden; mutation `866`; a live copy in household B is planted beside the hidden one                                                             |
+| `860`'s `.expect` matched all seven cases                               | accepted                 | it names household B's hidden copy                                                                                                                               |
+| R3b-3 keys "never told to the requester" on `copies` alone              | accepted                 | any of the five checks can have another household's row behind it (V1); 3b-ii's runbook runs household pre-flights (a), (f), (g), (h) before a `no` is explained |
+| X2's id bound                                                           | already filed            | the Tech-Debt sheet's row "Internal bigint ids are read as JavaScript numbers"                                                                                   |
+| `registry.ts`'s wording                                                 | 3b-ii                    | named in 3b-ii's file row when it is built                                                                                                                       |
 
 ### Review-response log (refresh · PR 3b)
 

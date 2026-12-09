@@ -12,5 +12,5 @@
     operator's dry run.
   - `db:verify` holds every foreign key into a program's tables to the walk or a named check, so a
     new table pointing at a program fails until it is mapped; the core's grain sites switch on a
-    tagged target, so a forgotten grain does not compile. Sixteen new mutation patches, thirteen
+    tagged target, so a forgotten grain does not compile. Twenty-three new mutation patches, thirteen
     regenerated.
