@@ -5,6 +5,7 @@
 #
 #   bash .github/scripts/code-health.test.sh
 set -uo pipefail
+source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$HERE/code-health.mjs"
@@ -267,5 +268,6 @@ out="$(node --input-type=module -e "process.argv[1] = '$T/gone-away.mjs'; await 
 if [ "$out" = "imported" ]; then ok "imports silently when argv[1] no longer exists"
 else no "import with a missing argv[1]: $out"; fi
 
+scratch_git_unchanged || fail=$((fail + 1))
 [ "$fail" -eq 0 ] && echo "code-health: all checks passed" || echo "code-health: $fail failing"
 exit $((fail > 0))

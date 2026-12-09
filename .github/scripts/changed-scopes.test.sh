@@ -3,6 +3,7 @@
 # script, the mutation runner and one patch that touches a file outside the packages), changes files
 # on top of a base commit, and reads the four flags. No network. Runs in guards:test.
 set -uo pipefail
+source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
@@ -442,6 +443,7 @@ fi
 reads="$(grep -vE '^[[:space:]]*(\*|//|/\*)' "$GUARD" | grep -c 'RUN_IMPORT_PINS')"
 [ "$reads" -eq 1 ] && ok "the import-pins guard reads RUN_IMPORT_PINS once, outside comments" || no "the import-pins guard reads RUN_IMPORT_PINS $reads times outside comments (want 1)"
 
+scratch_git_unchanged || fail=$((fail + 1))
 echo
 echo "changed-scopes.test.sh: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

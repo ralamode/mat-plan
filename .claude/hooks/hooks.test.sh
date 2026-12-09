@@ -6,6 +6,7 @@
 #
 #   bash .claude/hooks/hooks.test.sh
 set -uo pipefail
+source "$(cd "$(dirname "$0")/../../.github/scripts" && pwd)/scratch-git.sh"
 
 here="$(cd "$(dirname "$0")" && pwd)"
 tmp="$(mktemp -d)"
@@ -508,5 +509,6 @@ grep -q additionalContext <<<"$(session "$tmp/session-link.mjs")" && ok "runs th
 cp "$here/session-context.mjs" "$tmp/dir with space/session.mjs"
 grep -q additionalContext <<<"$(session "$tmp/dir with space/session.mjs")" && ok "runs from a path containing a space" || bad "path with space: no output"
 
+scratch_git_unchanged || fails=$((fails + 1))
 echo "$pass passed, $fails failed"
 [ "$fails" -eq 0 ] && echo "all hook self-tests passed" || exit 1

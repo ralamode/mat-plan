@@ -3,6 +3,7 @@
 #
 #   bash .github/scripts/resolve-pr-base.test.sh
 set -uo pipefail
+source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh"
 
 here="$(cd "$(dirname "$0")" && pwd)"
 script="$here/resolve-pr-base.sh"
@@ -67,4 +68,5 @@ others="$(grep -nE '^[[:space:]]+BASE_SHA:' "$ci" | grep -vF 'steps.base.outputs
 [ -z "$others" ] && ok "every BASE_SHA reads steps.base.outputs.sha" || bad "every BASE_SHA reads steps.base.outputs.sha" "$others"
 grep -qF 'bash .github/scripts/resolve-pr-base.sh' "$ci" && ok "ci.yml runs the resolver" || bad "ci.yml runs the resolver"
 
+scratch_git_unchanged || fails=$((fails + 1))
 [ "$fails" -eq 0 ] && echo "all resolve-pr-base self-tests passed" || exit 1

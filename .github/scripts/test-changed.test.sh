@@ -6,6 +6,7 @@
 #
 #   bash .github/scripts/test-changed.test.sh
 set -uo pipefail
+source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh"
 
 here="$(cd "$(dirname "$0")" && pwd)"
 script="$here/test-changed.mjs"
@@ -189,5 +190,6 @@ done
 if grep -qxF 'pnpm typecheck && pnpm test:changed' "$real/.husky/pre-push"; then ok 'pre-push runs typecheck + test:changed'
 else bad 'pre-push is not `pnpm typecheck && pnpm test:changed`' "$(cat "$real/.husky/pre-push")"; fi
 
+scratch_git_unchanged || fails=$((fails + 1))
 if [ "$fails" -gt 0 ]; then printf '\n%s case(s) failed\n' "$fails"; exit 1; fi
 printf '\nall test-changed cases passed\n'

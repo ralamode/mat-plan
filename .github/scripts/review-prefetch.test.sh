@@ -5,6 +5,7 @@
 #
 #   bash .github/scripts/review-prefetch.test.sh
 set -uo pipefail
+source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh"
 
 here="$(cd "$(dirname "$0")" && pwd)"
 real="$(cd "$here/../.." && pwd)"
@@ -149,4 +150,5 @@ done
 want="$(jq -S -c . "$real/.claude/settings.json" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)"
 grep -qF "SETTINGS_SHA256='$want'" "$here/review-prefetch.sh" && ok "SETTINGS_SHA256 is this tree's settings.json" || bad "SETTINGS_SHA256 is not this tree's settings.json ($want)"
 
+scratch_git_unchanged || fails=$((fails + 1))
 [ "$fails" -eq 0 ] && echo "all review-prefetch self-tests passed" || exit 1

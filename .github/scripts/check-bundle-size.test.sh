@@ -6,6 +6,7 @@
 #
 #   bash .github/scripts/check-bundle-size.test.sh
 set -uo pipefail
+source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh"
 
 guard="$(cd "$(dirname "$0")" && pwd)/check-bundle-size.mjs"
 tmp="$(mktemp -d)"
@@ -272,6 +273,7 @@ out="$(node --input-type=module -e "import * as G from '$guard'; console.log(G.N
 if [ "$out" = 256 ]; then printf '✓ NOISE_BYTES is 256\n'
 else printf '✗ NOISE_BYTES: want "256", got\n%s\n' "$out"; fails=$((fails + 1)); fi
 
+scratch_git_unchanged || fails=$((fails + 1))
 [ "$fails" -eq 0 ] && printf '\ncheck-bundle-size self-test: all passed\n' && exit 0
 printf '\ncheck-bundle-size self-test: %s failed\n' "$fails"
 exit 1
