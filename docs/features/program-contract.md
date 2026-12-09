@@ -111,7 +111,7 @@ flowchart LR
 | `packages/shared/src/program/owed.test.ts`             | The `it.todo` tests still owed by lane A and the contract owner. Each lane with a guide keeps its own list in its own directory (invariant 9). Lane A has no remaining line: 4a-i and 4b proved the constants' columns in `verify/schema.ts` (a legacy prescription's `target_reps` and `sets` stay unbounded on purpose, as the file says; `program_blocks.name` is bounded on every row (0029, validated by 0031)); step 3 wrote its three (in `units.test.ts` and `verify/schema.ts`), and adjusted `shapes.test.ts`' unit pins for `mi` and `(primary, count)`. |
 | `apps/web/app/design/program/fakes.ts`                 | `createFakeProgramActions`, `createFakeDayActions`, `createFakeSetupActions`: the prototype's rules over one fixture, with a `failNext()` switch. The program fake's clock is `ProgramView.today`; the day fake's is its seed's `today`. A Beta 1 fake decides a move and a Change days from facts (invariant 45).                                                                                                                                                                                                                                                  |
 | `apps/web/app/design/program/picker-options.ts`        | The `picker-options` fixture: the test library as library rows (`catalogOptionOf` over `CATALOG_FIXTURE`) and the prototype's items as the household's own, one row a name (a name in both is the library's row under the item's id; the two always log alike, and the module throws if a pair differs); and `previewHowTo(publicId)`, the preview's "How to" read. Here because its shape is the web's `MovementOptionDTO`.                                                                                                                                        |
-| `apps/web/app/design/program/preview-registry.ts`      | Which screens exist and which fixtures each takes; the route's URL scheme. Data only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `apps/web/app/design/program/preview-registry.ts`      | Which screens exist and which fixtures each takes; the merged main-then-pending maps (`PREVIEW_PROGRAM_VIEWS`, `PREVIEW_DAY_PLANS`) and their sources; the route's URL scheme. Data only.                                                                                                                                                                                                                                                                                                                                                                           |
 | `apps/web/app/design/program/preview-harness.tsx`      | The client component that mounts a screen with a fixture and a fake, and feeds a fake's changes back as props. It hands the picker `previewHowTo` as its "How to" loader. It wraps every screen in `<BuilderLinkPrefetch value={false}>`, so no builder link prefetches a fixture id's page (a 404).                                                                                                                                                                                                                                                                |
 | `apps/web/app/design/program/page.tsx`                 | `/design/program`: the index of states, or one state. Behind `requireSession()`, `noindex`, linked from nowhere.                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `apps/web/e2e/program-preview-a11y.spec.ts`            | Walks every state of the registry: axe, 44px targets, no sideways scroll at 360px. Links are measured by the suite's one link check, `expectLinkTargets(page.getByRole('main'), context)` in `e2e/a11y-checks.ts`: every link in `<main>` is a 44px target, at least one link or it fails "found no links, so the selector is wrong", and each message carries the fixture's label as `context`.                                                                                                                                                                    |
@@ -1038,10 +1038,38 @@ under its own CAT-3 heading).
   the session's tests, `db:verify`, the smoke).
 - **The isolation contract (P19):** one database per runner file, and every case runs alone, sets
   up its own preconditions and gives the same answer in any order. E1 and its controls are the one
-  ordered scenario. PR 10 picks a strategy before a case changes shared household state.
+  ordered scenario. The first writer PR that adds a case changing shared household, assignment or
+  history state picks the strategy first (P19's three; an owed line in `owed.test.ts`).
 - **The one edge into `packages/db/scripts`** is `real-runner.test.ts` onto
   `scripts/verify/test-database.ts`, pinned in `apps/web/test/program-imports.test.ts`, with what
   that module reaches held to the bootstrap and `packages/db/src`.
+
+### The register, the lane blocks and the pending marker (Beta 1 chunk 0, PR 10)
+
+Plan: [refresh PR 10](../plans/beta1-g1-chunk-0-refresh-pr-10.md), P66–P72. Each rule lives in its
+file; this is where to find it.
+
+- **The regression register** (`apps/web/test/case-table/register.ts`): one entry per live `RG` id
+  of the spec, with its layer and, for a G1a action case, the capabilities it waits on.
+  `register.test.ts` reads the ids and gates from the spec itself and holds the cases to it: an
+  action entry is active when `CASES` holds its id, which a writer PR adds in the same diff as the
+  `CAPABILITIES` line it flips. The real runner fails an `RG` case whose steps never call its
+  action. A component or correction entry is its owner's test, titled with the id.
+- **The lane blocks** (`packages/shared/src/program/fixtures/lanes.ts`, `LANE_BLOCKS`): each lane's
+  patch numbers, fixture ordinals and test athletes. Blocks only grow, by appending a range.
+  `fixtures.test.ts` holds every fixture id in the read maps, the named results and the items to one
+  block (`parseFixtureId`; an id minted in a lane's own test or seed file is a review);
+  `packages/db/scripts/mutations-readme.test.ts` holds every patch number to one block from 640, and
+  the older numbers to their runs.
+- **The pending-screen marker:** a screen built against a pending fixture starts with
+  `// pending-screen: <the field it waits on>` above its imports, and may then be imported only from
+  the preview route or another marked file. The preview route is a sink: nothing outside
+  `app/design/program/` (but the Playwright specs) imports it, `app/design/`'s other routes
+  included. `apps/web/test/program-imports.test.ts` holds both, and fails a file that mentions
+  `pending-screen:` without the exact line above its imports. The marker is opt-in, so a lane's
+  first-screen PR names it for review, and drops it in the PR that passes the screen's Gate B.
+- **The preview lists the pending fixtures** beside each main map, and seeds each pending fake from
+  its source (`pendingDaySeed`, `pendingProgramFacts`).
 
 ## Changing it
 

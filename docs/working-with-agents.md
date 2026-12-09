@@ -24,8 +24,9 @@ engineer.**
 
 - **Rules the agent reads before it writes.** [AGENTS.md](../AGENTS.md) is the contract: the stack,
   the schema conventions, the "don't" list, and what each kind of PR owes.
-- **Plans before code.** Anything that touches CI, a migration, auth or multi-file logic gets a
-  committed plan in [docs/plans/](./plans/) first.
+- **Plans before code.** Anything above the plan threshold in
+  [AGENTS.md → Review by risk](../AGENTS.md#review-by-risk) (CI, a migration, auth, a new subsystem
+  or screen, a contract change, a large diff) gets a committed plan in [docs/plans/](./plans/) first.
 - **Adversarial panels.** Nine agents in [.claude/agents/](../.claude/agents/): eight reviewers,
   each with one lens (correctness, scope, architecture, reuse, DB safety, security, privacy, UX), plus
   a fact-sheet researcher that checks claims against the code. The reviewers are prompted to find flaws, not to approve.

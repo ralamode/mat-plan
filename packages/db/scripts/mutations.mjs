@@ -56,10 +56,10 @@ import { fileURLToPath } from 'node:url';
 
 import { takeSlot } from '../../../.github/scripts/heavy-slot.mjs';
 import { acquire, holder, release } from '../../../.github/scripts/pid-lock.mjs';
+import { allPatches, PATCH_DIR as DIR, patchNumber } from './mutation-patches.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PKG = resolve(HERE, '..');
-const DIR = join(HERE, 'mutations');
 const REPO = execFileSync('git', ['rev-parse', '--show-toplevel'], {
   cwd: HERE,
   encoding: 'utf8',
@@ -309,12 +309,7 @@ function touchedPaths(path) {
 }
 
 // ── Which patches a run takes (DX-18 D6) ──────────────────────────────────────────────────────────
-/** Every committed patch, by file name, in the one order every selection and shard is cut from. */
-export function allPatches(dir = DIR) {
-  return readdirSync(dir)
-    .filter((f) => f.endsWith('.patch'))
-    .sort();
-}
+// `allPatches` and `patchNumber` live in `mutation-patches.mjs`, which the README test imports too.
 
 /**
  * The patches `--only <spec>` names: a number (`288`) or an inclusive range (`271-278`) of the
@@ -325,7 +320,7 @@ export function selectOnly(patches, spec) {
   if (!range) return patches.filter((p) => p.includes(spec));
   const [lo, hi] = [Number(range[1]), Number(range[2] ?? range[1])];
   return patches.filter((p) => {
-    const n = Number(/^(\d+)/.exec(p)?.[1]);
+    const n = patchNumber(p);
     return n >= lo && n <= hi;
   });
 }

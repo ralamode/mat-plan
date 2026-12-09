@@ -33,25 +33,30 @@ That writes `<out>/pr.json`, `<out>/pr.diff`, `<out>/checks.txt`, `<out>/hold-th
 When done: `rm -rf .claude/worktrees/pr-<n> && git worktree prune`. (Not `git worktree remove --force`:
 the main-checkout guard denies `--force`, and the `*.pr-data` renames make a plain `remove` refuse.)
 
-**Size the effort.** ("Effort" here means fan-out breadth; each spawned agent's model and
-reasoning effort are pinned in its own frontmatter — DX-11. They run on Opus unless the diff is high-stakes per [the table](../README.md#when-a-lens-runs-on-fable), then pass `model: "fable"` to the fan-out; a re-review after fixes stays on Opus, spawned with `effort: medium`, and reads only the commits since the reviewed SHA plus the open findings.) Under ~150 changed lines, do a single
-pass, **unless the diff touches a high-stakes path: then spawn the lens that owns it, whatever the
-size** (shapes, the write path and loads: `correctness-reviewer`; schema and migrations:
-`db-safety-reviewer`; the DAL and household scope: `security-reviewer`; privacy: `privacy-reviewer`).
-Larger PRs or a baseline audit:
-fan out to the named agents in [`.claude/agents/`](../../agents/) in one message, each following the
-[reporting contract](./reporting-contract.md):
+**Pick the lenses from the risk table**, not from the diff's size:
+[AGENTS.md → "Review by risk"](../../../AGENTS.md#review-by-risk) names them for each kind of change
+(at most three) and says when an external read is owed. Each spawned agent's model and reasoning
+effort are pinned in its own frontmatter — DX-11. They run on Opus unless the diff is high-stakes per
+[the table](../README.md#when-a-lens-runs-on-fable), then pass `model: "fable"` to the fan-out. A
+change whose row names no lens gets a single pass by you. Otherwise fan out to the named agents in
+[`.claude/agents/`](../../agents/) in one message, each following the
+[reporting contract](./reporting-contract.md). A re-review covers only a fix to a P0 or P1: the lens
+that raised it, on Opus with `effort: medium`, reading only the commits since the reviewed SHA plus
+its open findings. The dimensions each agent owns, when it runs:
 
-| Rubric dimension (§3)                                                               | Agent                                                                                                                     |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 1 correctness · 6 tests                                                             | `correctness-reviewer`                                                                                                    |
-| 2 reuse / DRY                                                                       | `reuse-reviewer`                                                                                                          |
-| 3 architecture                                                                      | `architecture-reviewer` (+ `scope-reviewer` when the PR looks oversized)                                                  |
-| 4 schema / migration                                                                | `db-safety-reviewer`, when `packages/db` or a migration changed                                                           |
-| 5 a11y and responsive                                                               | `ux-reviewer`, for any `.tsx`                                                                                             |
-| 9 security                                                                          | `security-reviewer`, when anything is reachable unauthenticated, or secrets or workflows change                           |
-| 10 privacy / data protection                                                        | `privacy-reviewer`, when the diff touches the schema, the DAL, an export, logging, a new dependency or a third-party call |
-| 7 docs · 8 process · 11 perf, **and the secrets / personal-data check on every PR** | **you**, the orchestrator; no agent owns these                                                                            |
+| Rubric dimension (§3)                                                               | Agent                                          |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------- |
+| 1 correctness · 6 tests                                                             | `correctness-reviewer`                         |
+| 2 reuse / DRY                                                                       | `reuse-reviewer`                               |
+| 3 architecture                                                                      | `architecture-reviewer`                        |
+| 4 schema / migration                                                                | `db-safety-reviewer`                           |
+| 5 a11y and responsive                                                               | `ux-reviewer`                                  |
+| 9 security                                                                          | `security-reviewer`                            |
+| 10 privacy / data protection                                                        | `privacy-reviewer`                             |
+| 7 docs · 8 process · 11 perf, **and the secrets / personal-data check on every PR** | **you**, the orchestrator; no agent owns these |
+
+A dimension whose agent the risk table did not spawn is yours, read at the depth the diff needs; a
+P1 you find there is reported like any other, never a reason to add a fourth lens.
 
 The prompt only names the PR, the worktree and the base, e.g. _"Review PR #171, worktree `<path>`,
 diff `git diff <base>...HEAD`."_ Step 5 (verify before reporting) still applies to everything they
@@ -144,7 +149,7 @@ with no rule citation is taste. Mark it P2, or drop it.
    only checks that it was touched, not that it's right; read the diff against its invariants),
    `docs/plan.md` row, the plan's review-response log, lessons.md if a failure took several attempts,
    `docs/architecture.md` + a Mermaid diagram for a pivotal flow or model change.
-8. **Process obligations.** Is a plan owed (CI/migration/auth/subsystem/multi-file logic)? Did UI
+8. **Process obligations.** Is a plan owed (the plan threshold in AGENTS.md → Review by risk), and did the lenses its rows name run? Did UI
    get a UX panel log and three-width screenshots? Is the title a lowercase Conventional Commit? Does
    the description claim a gate that isn't in `.github/workflows/`? **If the diff touches identity,
    the household scope, roles, sharing or the movement catalog, does the plan's review-response log
@@ -225,7 +230,7 @@ correct list beats a long, noisy one, and a false P0 costs the author an afterno
 - **A run that did not finish is not a review.** A lens or external reviewer that timed out, hit a
   usage limit, or returned nothing parseable is listed in the report as incomplete, and the report
   cannot carry a `## shipit` until it is re-run.
-- **An external second opinion on a high-stakes diff.** Run a reviewer from another vendor against
+- **An external second opinion where the risk table says so** (its "External read" column). Run a reviewer from another vendor against
   the prefetched `<out>/head` at the pinned SHA, in a read-only sandbox, with `<out>/pr.diff` in its
   prompt. Its findings go through this step like any lens's: it proposes, you confirm. It is added to
   the lenses and never replaces one.
@@ -268,6 +273,8 @@ and list what was checked.
 The workflow runs this skill with a narrow tool set and no subagents. Everything above applies,
 except:
 
+- **No external read and no lens agents.** The report's `Models:` line says `external: not run (CI)`;
+  where the risk table owes an external read, it runs locally before the shipit.
 - **Tools:** `Read`, `Grep`, `Glob`, and `Edit` on the one output file the prompt names. No shell,
   no network, no subagents, so the review is a **single pass** (the fan-out table is local-only).
   Skip the `debug-ci-failure` hand-off, the `pnpm verify` re-run, and step 5's throwaway probe: when a
@@ -304,7 +311,7 @@ When asked to iterate until a PR is ready, post the approval as a PR comment who
 these hold:
 
 - every P0 and P1 is fixed (or explicitly declined with the reason), and the P2s are fixed or filed
-- a **fresh** second-pass review confirms it: an agent that didn't write the fixes
+- each P0 and P1 fix was re-checked by a lens that didn't write it, reading only the fix (AGENTS.md → Review by risk, "One pass per finding set"); none is owed when the review found no P0 or P1
 - CI is green on the current head, and the PR is **MERGEABLE** and up to date with `main`, checked with
   git (`git fetch origin && git merge-base --is-ancestor origin/main origin/<branch>`): with branch
   protection off, GitHub shows a behind PR as `clean`. **Behind only by unrelated commits is
@@ -312,7 +319,7 @@ these hold:
 
 The comment lists what changed since the review, the merge order if other approved PRs overlap, and
 the **`Models:` line** for every pass that led to it: high-stakes or not, and the model each lens and
-the second pass ran on ([the policy](../README.md#when-a-lens-runs-on-fable)).
+any re-check ran on ([the policy](../README.md#when-a-lens-runs-on-fable)).
 
 ### Merging a PR that is behind `main`
 
