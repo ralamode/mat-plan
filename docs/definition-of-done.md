@@ -2,7 +2,7 @@
 
 Every PR must satisfy:
 
-- [ ] Significant PR (CI / migration / auth / new subsystem / non-trivial multi-file logic): file-by-file plan at `docs/plans/<id>-<slug>.md` exists, was reviewed before coding, and was followed
+- [ ] Significant PR (above the plan threshold in [AGENTS.md → Review by risk](../AGENTS.md#review-by-risk)): file-by-file plan at `docs/plans/<id>-<slug>.md` exists, was reviewed before coding, and was followed
 - [ ] Typecheck (`tsc --noEmit`) + lint (ESLint) + `prettier --check` pass
 - [ ] Unit / integration test for new logic (see test pyramid below)
 - [ ] **A bug fix proves it.** A `fix` PR adds a test (or `db:verify` proof) that **fails on the parent

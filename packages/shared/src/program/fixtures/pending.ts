@@ -50,8 +50,9 @@ const YESTERDAY = '2026-11-13';
  * and for no main fixture. **A pending fixture moves to its main map, with its source, in the PR
  * that passes its Gate B**: the names are disjoint from the main maps', so that is one key's move.
  *
- * The preview route does not list them until chunk 0 PR 10 (P47). Readers that check every fixture
- * read them through `READ_FIXTURE_MAPS`, never a hand spread.
+ * The preview route lists them beside each main map through its registry's merged maps (chunk 0
+ * PR 10, P71). Readers that check every fixture read them through `READ_FIXTURE_MAPS`, never a hand
+ * spread.
  */
 
 /** A seeded-family world with Beta 1's facts switched on, the change applied, then stamped. */
@@ -355,7 +356,7 @@ const pendingDay = (name: keyof typeof PENDING_DAY_PLAN_FIXTURE_SOURCES): DayPla
 /**
  * **The day fake's seed for a pending day** (chunk 0 plan P59): its athlete's facts, the fixture
  * world's today, each movable occurrence's workout on that day, and the items an extra may name.
- * PR 10 passes it to the preview's fake beside the fixture; until then the fakes' tests do.
+ * The preview's fake is seeded with it beside the fixture (chunk 0 PR 10), as the fakes' tests are.
  */
 export function pendingDaySeed(name: keyof typeof PENDING_DAY_PLAN_FIXTURE_SOURCES): DayFakeSeed {
   const { world, athlete, day } = PENDING_DAY_PLAN_FIXTURE_SOURCES[name];
@@ -407,7 +408,7 @@ const FULL_WINDOW_START = '2026-11-02';
 /** The worst-case household (P52): `MAX_HOUSEHOLD_ATHLETES` athletes, all on the Family program. */
 const fullHouseholdWorld = g1World((world) => {
   const extra = Array.from({ length: MAX_HOUSEHOLD_ATHLETES - world.athletes.length }, (_, i) => ({
-    // Outside every lane's athlete block (`decisions.md`, 2026-12-01): chunk 0 PR 10 encodes it.
+    // The contract's generated athletes, a1001–a1022 in its block (`lanes.ts`).
     id: `a${1001 + i}`,
     name: `Athlete ${i + 4}`,
   }));
@@ -431,7 +432,7 @@ export const PENDING_PROGRAM_VIEW_FIXTURE_SOURCES = deepFreeze({
 
 /**
  * **The program fake's facts for a pending view** (P59): each athlete's, by public id, built with
- * the view (`factsOf`). PR 10 passes them to the preview's fake; until then the fakes' tests do.
+ * the view (`factsOf`). The preview's fake is seeded with them (chunk 0 PR 10), as the fakes' tests are.
  */
 export function pendingProgramFacts(
   name: keyof typeof PENDING_PROGRAM_VIEW_FIXTURE_SOURCES,

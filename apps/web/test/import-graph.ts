@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, extname, join, posix, relative, resolve } from 'node:path';
 
@@ -24,6 +25,13 @@ const REAL_WEB_DIR = realpathSync.native(WEB_DIR);
 
 /** A code file, by extension: what the guards scan and what the asset fallback never resolves. */
 export const CODE_EXT = /\.[cm]?[jt]sx?$/;
+/** A test file, by name: never in a guard's domain of shipped code. */
+export const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
+/** Every tracked path under `paths`, whatever its kind, repo-relative. */
+export const trackedAll = (...paths: string[]): string[] =>
+  execFileSync('git', ['ls-files', '-z', '--', ...paths], { cwd: REPO_DIR, encoding: 'utf8' })
+    .split('\0')
+    .filter(Boolean);
 /**
  * The non-code files a relative or `@/` specifier may name, by path: the extensions `apps/web`
  * tracks today. TypeScript does not resolve a stylesheet (`app/layout.tsx`'s `./globals.css`).
