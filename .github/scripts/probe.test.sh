@@ -10,6 +10,7 @@
 #
 #   bash .github/scripts/probe.test.sh
 set -uo pipefail
+source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh"
 
 probe="$(cd "$(dirname "$0")" && pwd)/probe.mjs"
 tmp="$(mktemp -d)"
@@ -121,6 +122,7 @@ else
   printf '✓ the stash stack is untouched\n'
 fi
 
+scratch_git_unchanged || fails=$((fails + 1))
 if [ "$fails" != "0" ]; then
   printf '\n%s probe self-test(s) failed\n' "$fails"
   exit 1

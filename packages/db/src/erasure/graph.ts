@@ -3,7 +3,7 @@ import { getTableConfig, type PgColumn, type PgTable } from 'drizzle-orm/pg-core
 
 import * as schema from '../schema';
 import type { HouseholdScope } from '../scope';
-import type { PreflightCheck } from './preflight';
+import type { PreflightCheck, ProgramPreflightCheck } from './preflight';
 import {
   householdMemberInHousehold,
   householdRowIs,
@@ -30,6 +30,9 @@ import {
  *   `NON_ABORTING_EDGES`;
  * - P7: the predicates partition the households — no row is matched by two of them, and a row that
  *   straddles two households is matched by neither;
+ * - P2, at program grain (`PRIV-3` PR 3b, R3b-8): `PROGRAM_GRAPH` is the graph's program tables in
+ *   graph order, and every foreign key into one of them comes from a table earlier in that walk or
+ *   is in `PROGRAM_EDGES`, exactly;
  * - P8: at athlete grain, the household form selects the same rows as `ATHLETE_GRAPH`'s scopes.
  *   ⚠️ Only on data with no straddling row: an athlete's target or assignment on another
  *   household's program is taken by the per-profile scope and left by the `AND`. "Erase one
@@ -118,6 +121,65 @@ export const ATHLETE_GRAPH_TABLES = ATHLETE_GRAPH.map((r) => r.table);
 export function isAthleteGrain(name: string): boolean {
   return (ATHLETE_GRAPH_TABLES as readonly string[]).includes(name);
 }
+
+// ── The program grain: a list of the household's template programs (`PRIV-3` PR 3b) ─────────────
+
+/** `IN (…)` over a list of internal block ids. The core never builds one from an empty list. */
+export const blockList = (blocks: readonly number[]) =>
+  sql`(${sql.join(
+    blocks.map((b) => sql`${b}`),
+    sql`, `,
+  )})`;
+
+/**
+ * 🔴 **"Remove a program" as ONE ordered list** (`PRIV-3` PR 3b, the plan's R3b-2): the rows a
+ * template program owns, child before parent, each scope selecting the rows of a list of blocks by
+ * their internal ids. A hidden row is still removed, so no `deleted_at` filter anywhere.
+ *
+ * The program's athlete-grain rows (`prescription_targets`, `program_assignment_weekdays`,
+ * `program_assignments`) are NOT walked: after the athlete erasure any row there is another
+ * athlete's, so the core refuses it (`programRefsRows`'s `assignments` and `targets`), never deletes
+ * it. P2 requires the list to be `HOUSEHOLD_GRAPH`'s order; R3b-8 holds every foreign key into it
+ * against the walk and `PROGRAM_EDGES`.
+ *
+ * ⚠️ As `ATHLETE_GRAPH`, the scopes check no household: the core resolves the blocks inside its
+ * scope through `templateBlockIn` and ANDs each scope with the table's household form.
+ */
+export const PROGRAM_GRAPH = [
+  {
+    table: 'prescription_quantities',
+    scope: (b: readonly number[]) =>
+      sql`prescription_id IN (SELECT id FROM prescriptions WHERE block_id IN ${blockList(b)})`,
+  },
+  { table: 'prescriptions', scope: (b: readonly number[]) => sql`block_id IN ${blockList(b)}` },
+  {
+    table: 'block_day_workouts',
+    scope: (b: readonly number[]) => sql`block_id IN ${blockList(b)}`,
+  },
+  { table: 'workouts', scope: (b: readonly number[]) => sql`block_id IN ${blockList(b)}` },
+  { table: 'program_blocks', scope: (b: readonly number[]) => sql`id IN ${blockList(b)}` },
+] as const;
+export const PROGRAM_GRAPH_TABLES = PROGRAM_GRAPH.map((r) => r.table);
+
+/** Whether a graph table is program grain: one of `PROGRAM_GRAPH`'s tables. Derived, never stored. */
+export function isProgramGrain(name: string): boolean {
+  return (PROGRAM_GRAPH_TABLES as readonly string[]).includes(name);
+}
+
+/**
+ * 🔴 **Every foreign key into a `PROGRAM_GRAPH` table that the walk does not delete first**, by
+ * constraint name, with the check that refuses a row of it (`PROGRAM_PREFLIGHT_CHECKS`). The other
+ * keys into the program's tables come from a `PROGRAM_GRAPH` table earlier in the walk. R3b-8
+ * (`db:verify`) holds the two sets against `pg_constraint`, exactly: a new table pointing at a
+ * program's workout (migration (c)'s `workout_moves`) turns it red until it is mapped to a check.
+ */
+export const PROGRAM_EDGES = {
+  program_assignments_block_id_program_blocks_id_fk: 'assignments',
+  prescription_targets_prescription_id_prescriptions_id_fk: 'targets',
+  sessions_workout_id_workouts_id_fk: 'sessions',
+  entries_prescription_id_prescriptions_id_fk: 'entries',
+  workouts_copied_from_workout_id_workouts_id_fk: 'copies',
+} as const satisfies Record<string, ProgramPreflightCheck>;
 
 // ── The household grain: every row of one household ──────────────────────────────────────────────
 

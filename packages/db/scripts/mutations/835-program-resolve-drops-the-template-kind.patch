@@ -1,0 +1,22 @@
+diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
+index 1ce1da7bb..c1d198c98 100644
+--- a/packages/db/src/erasure/erase.ts
++++ b/packages/db/src/erasure/erase.ts
+@@ -6,7 +6,7 @@ import { isLiveMembership } from '../queries/household-membership';
+ import * as schema from '../schema';
+ import type { OwnerScope } from '../scope';
+ import { type Executor, rowsOf, setLocalTimeouts } from '../writers/executor';
+-import { athleteInHousehold, templateBlockIn } from '../writers/ownership';
++import { athleteInHousehold, programBlockInHousehold, templateBlockIn } from '../writers/ownership';
+ import {
+   ATHLETE_GRAPH,
+   blockList,
+@@ -539,7 +539,7 @@ async function programsOf(
+       : await exec
+           .select({ id: b.id, publicId: b.publicId })
+           .from(b)
+-          .where(and(templateBlockIn(scope), inArray(b.publicId, wellFormed)));
++          .where(and(programBlockInHousehold(scope), inArray(b.publicId, wellFormed)));
+   const found = new Map(rows.map((r) => [String(r.publicId).toLowerCase(), Number(r.id)]));
+   const unresolved = folded.flatMap((id, i) => (found.has(id) ? [] : [i + 1]));
+   if (unresolved.length > 0) {

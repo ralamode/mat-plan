@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
+index 1ce1da7bb..9508cb1dd 100644
+--- a/packages/db/src/erasure/erase.ts
++++ b/packages/db/src/erasure/erase.ts
+@@ -834,7 +834,7 @@ export async function eraseHousehold(
+     // check the household, and resolve the target again: an athlete may have been erased or moved,
+     // or a program removed, between the first resolve and its lock. A household that is gone refuses
+     // as the household, in both modes, before an athlete or a program is looked for.
+-    if (grain.kind !== 'household' && !(await householdExists(tx, scope))) {
++    if (grain.kind === 'athlete' && !(await householdExists(tx, scope))) {
+       throw new ErasureTargetNotFound();
+     }
+     const target = await targetOf(tx, scope, grain);

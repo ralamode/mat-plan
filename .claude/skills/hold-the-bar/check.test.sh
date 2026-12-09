@@ -4,6 +4,7 @@
 #
 #   bash .claude/skills/hold-the-bar/check.test.sh
 set -uo pipefail
+source "$(cd "$(dirname "$0")/../../../.github/scripts" && pwd)/scratch-git.sh"
 
 guard="$(cd "$(dirname "$0")" && pwd)/check.sh"
 tmp="$(mktemp -d)"
@@ -55,4 +56,5 @@ expect "thinned assertions" 1 "Assertions were removed"
 printf '// mentions eslint-disable in prose\n' >"$tmp/notes.md"
 expect "markdown mentions are not findings" 0 ""
 
+scratch_git_unchanged || fails=$((fails + 1))
 [ "$fails" -eq 0 ] && echo "all hold-the-bar self-tests passed" || exit 1

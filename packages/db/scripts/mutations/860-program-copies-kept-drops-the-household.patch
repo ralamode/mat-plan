@@ -1,0 +1,14 @@
+diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
+index 1ce1da7bb..3909b0d63 100644
+--- a/packages/db/src/erasure/erase.ts
++++ b/packages/db/src/erasure/erase.ts
+@@ -619,8 +619,7 @@ async function copiesKeptOf(
+     await exec.execute(sql`
+       SELECT c.public_id AS id FROM workouts c
+         JOIN workouts src ON src.id = c.copied_from_workout_id
+-       WHERE ${listed(sql`src.block_id`)} AND NOT ${listed(sql`c.block_id`)}
+-         AND ${households(sql`c.block_id`)}`),
++       WHERE ${listed(sql`src.block_id`)} AND NOT ${listed(sql`c.block_id`)}`),
+   )
+     .map((r) => String(r.id))
+     .sort();

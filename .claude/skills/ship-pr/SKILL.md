@@ -68,7 +68,7 @@ A red gate: grep [docs/lessons.md](../../../docs/lessons.md) for the symptom **b
 If the diagnosis took more than one attempt, add a lessons entry (symptom → cause → fix) in this PR.
 
 Not run locally, so don't claim them: `next build`, gitleaks, the forward-only guard, Squawk, and
-CodeQL (which never runs on PRs).
+CodeQL (it runs on the PR, advisory; [review-pr](../review-pr/SKILL.md) grades it).
 
 ## 3. Status rides with the work (same PR, never a follow-up)
 

@@ -86,15 +86,43 @@ file touched without its guide). **Never run `pnpm` scripts inside the prefetche
 the PR's own code, and on a fork PR that is arbitrary code on your machine. (Fix mode is different: it
 works on a branch you checked out to change, step 7.)
 
-Reading `checks.txt`: `exit=0` is green, `exit=8` is pending, and `exit=1` **with check rows** is red.
+Reading `checks.txt`: `exit=0` is green, `exit=8` is pending, and `exit=1` **with check rows** is red
+(when the only red rows are CodeQL's, grade them by the CodeQL rule below, not as a red CI).
 `exit=1` with **no** check rows is unknown (a `gh` error, or no checks yet), as is a missing file.
 Pending and unknown are not green, and not red either. A `head-moved-to=` line means the author
 pushed after the review's SHA was read, so those checks describe the new head, not the one reviewed.
 Say so rather than grading this head on them.
 
-A red CI job is automatically a P0 finding. Use `debug-ci-failure` to find the cause. Don't re-run
-`pnpm verify` unless CI didn't run: what runs locally is one list, [AGENTS.md](../../../AGENTS.md) →
-"Local hooks vs CI merge-gates".
+A red CI job is automatically a P0 finding, except CodeQL (below). Use `debug-ci-failure` to find the
+cause. Don't re-run `pnpm verify` unless CI didn't run: what runs locally is one list,
+[AGENTS.md](../../../AGENTS.md) → "Local hooks vs CI merge-gates".
+
+**CodeQL** (advisory, not required; [plan](../../../docs/plans/td-codeql-on-pull-requests.md)). Read
+each check by its source, never by the name alone (a PR can add a job with either name): the results
+check `CodeQL` is `app.slug` `github-advanced-security`; the job `analyze (javascript-typescript)` is
+`github-actions`, from a run whose `path` is `.github/workflows/codeql.yml` (`gh run view <id> --json
+path`). Read the alerts (`gh api repos/{owner}/{repo}/check-runs/<id>/annotations` and the check's
+`output.summary`) whenever `output.annotations_count` is above 0 or the title is not "No new alerts
+in code changed by this pull request", whatever its colour: a medium security alert does not turn it
+red at the default threshold.
+
+- **The results check is red:** each alert is a finding at its own severity, verified against the code
+  like any other: a high or critical security alert, or an `error`, is P1 at least, and P0 when an
+  unauthenticated request reaches it or it touches minors' data. A false positive is rejected with the
+  reason; the maintainer dismisses it in the Security tab.
+- **A new alert on a check that is not red** (below the threshold): P2 at least, and P1 on a
+  redirect, `href`/`src`, cookie or CSP sink, or on a path an unauthenticated request reaches.
+- **`analyze` is red because the upload was refused on a fork PR**, read from the job log (a 403 on
+  upload), not assumed from the PR's origin, and only when the PR touches no CodeQL workflow, config
+  or pack file (a PR that does controls that log): not a finding, and CodeQL's result is unknown, not
+  clean. Otherwise it is the next bullet.
+- **`analyze` is red for any other reason:** a red CI job, P0.
+- **Missing, pending, cancelled or skipped, or the base had no analysis:** unknown, not green. A
+  Dependabot PR is skipped by design and scanned on `main` after its merge; say so, not "a gap".
+- **Green** means no new default-suite alert over the repository's threshold **on a line the PR
+  changed**; a new alert whose sink is on an unchanged line (a loosened guard upstream) is not covered,
+  so the diff is still read for it. On a PR that edits any CodeQL workflow, config or pack file it
+  means nothing (the PR controls its own scan).
 
 ## 3. The rubric
 
@@ -312,7 +340,10 @@ these hold:
 
 - every P0 and P1 is fixed (or explicitly declined with the reason), and the P2s are fixed or filed
 - each P0 and P1 fix was re-checked by a lens that didn't write it, reading only the fix (AGENTS.md → Review by risk, "One pass per finding set"); none is owed when the review found no P0 or P1
-- CI is green on the current head, and the PR is **MERGEABLE** and up to date with `main`, checked with
+- CI is green on the current head (CodeQL excepted: a red results check does not block once each
+  alert is graded by the CodeQL rule and resolved under the first bullet, P0 and P1 fixed or declined
+  and P2 fixed or filed; a red `analyze` other than an exempt fork refusal, or a red check with no
+  alerts, still blocks), and the PR is **MERGEABLE** and up to date with `main`, checked with
   git (`git fetch origin && git merge-base --is-ancestor origin/main origin/<branch>`): with branch
   protection off, GitHub shows a behind PR as `clean`. **Behind only by unrelated commits is
   allowed** _(maintainer, 2026-11-16)_; see "Merging a PR that is behind" below.

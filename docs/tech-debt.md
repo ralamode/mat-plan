@@ -15,6 +15,25 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### Nothing measures code health, so the maintenance work has no queue (added 2026-12-09)
+
+- **What & why it's debt:** the code grows with every feature and nothing counts it: the largest
+  product component is about 1,800 lines, a third or more of some library folders is comment
+  lines, product comments carry thousands of backlog ids and markers, and the heaviest tests mock
+  nine modules. Clean-up work is picked by whoever notices, and no check stops a change making a
+  file worse.
+- **Impact:** each file a change touches costs more to read than the last time, for people and
+  agents alike, and the maintenance work runs out of items while the debt is still there.
+- **Proposed fix, three parts:** (1) a read-only report, `pnpm health:report`, that ranks files and
+  tests by size, comment share, history markers in comments, duplicated lines, mocks per test and
+  tests that read source as text ([plan](./plans/td-code-health-measure.md)); its queue is the
+  maintenance work's next item. (2) A ratchet in CI: a changed file may not get worse than its
+  recorded baseline on those numbers, with an escape label used with a reason. Its own plan, after
+  (1) has run on `main`. (3) Standing capacity for maintenance: a workflow rule, outside the repo.
+- **Picking an item from the queue:** take the top row whose files no lane in flight owns
+  ([parallel-work.md](./parallel-work.md), gate 1), and say in the PR which measure it moves.
+- **Severity:** medium.
+
 ### Mermaid in tracked docs is not checked, and the root workspace has no minimum release age (added 2026-12-05, DX-20)
 
 - **What & why it's debt:** DX-20's `pr-mermaid` check parses diagrams in PR descriptions only.
@@ -1474,20 +1493,19 @@ success.` Harmless there — nothing referenced the files yet.
   | **Forward-only guard** (blocks `M` on `packages/db/migrations`) | ✅ wired — `ci.yml` `quality`, PRs only (#134)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
   | **Squawk** migration lint                                       | ✅ wired — `ci.yml` `quality`, added migrations only (#135)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
   | **`pnpm audit`** (fail high/critical)                           | ✅ **wired — SEC-5** ([plan](./plans/sec-5-verify-in-ci.md)): `pnpm audit:check` runs in `ci.yml`'s `quality` job on **every PR and every push to `main`**, after the install, and its self-test runs before it. The rule is stated once, in [SECURITY.md](../.github/SECURITY.md) → Supply chain. It was local-only for the two weeks after this audit, and in that window **four** advisories reached `main` with CI green — `next` RCE (GHSA-vcvr-r3jv-pc5j, #182), `source-map-js` DoS (GHSA-68fv-2mgg-jv7q, #222), `fast-uri` + a critical `proxy-addr` (#227), `sharp` → librsvg (GHSA-wq5f-xc86-pv6w, #235) — **every one found by accident** during unrelated work, never by a gate. The gap was the gate, not the advisories |
-  | **CodeQL**                                                      | ✅ wired — `codeql.yml`, but **not a PR check** (see below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+  | **CodeQL**                                                      | ✅ wired — `codeql.yml`, on PRs into `main` too, **advisory** (see below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
   | **Neon-branch apply** on PRs                                    | ❌ **still absent** — `migrate.yml` runs only on merge to `main`, and (since `OPS-2` PR 1) fails if `PROD_DATABASE_URL_UNPOOLED` is unset                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 - **What CodeQL being "wired" does and does not mean.** `codeql.yml` runs `javascript-typescript` over the
-  whole workspace on **push to `main`, weekly (Mon 06:17 UTC), and `workflow_dispatch`** — deliberately
-  **not** on pull requests, because a minutes-long scan on every <400-line PR is the wrong trade at ~4h/wk.
-  So a green PR proves nothing about CodeQL, and findings only ever appear in **Security → Code scanning**.
-  Two live caveats:
-  - **Unverified precondition: this is a PRIVATE repo on a personal account.** Code scanning needs GitHub
-    Code Security (Advanced Security) there; `GET /code-scanning/default-setup` currently returns
-    `403 Code scanning is not enabled`, which is the same response for "not licensed" and for "not
-    configured yet". If the plan does not include it, the `analyze` step will fail on the **first push to
-    `main` after merge** with "Advanced Security must be enabled" — loudly, and blocking nothing. That
-    first run is the real test; until it is green, treat CodeQL as claimed-not-proven.
+  whole workspace on **every pull request into `main`** (Dependabot's skipped), **push to `main`, weekly
+  (Mon 06:17 UTC), and `workflow_dispatch`** ([plan](./plans/td-codeql-on-pull-requests.md)). On a PR it is
+  **advisory**: not a required check, and not a safety gate. A red result is graded by what it reports
+  ([review-pr](../.claude/skills/review-pr/SKILL.md)), and a green one means only that no new default-suite
+  alert over the repository's threshold sits on a line the PR changed. It is part (a) of the Beta 1
+  tech-debt item "CodeQL never runs on a pull request, e2e and the mutation proof are not required
+  checks…"; part (b), `e2e` and `mutations-total` as required checks, is the maintainer's ruleset change,
+  and part (c), an e2e set for two devices, forced colours and 200% text, waits for the day page's Beta 1
+  screens. The repo is public, so code scanning needs no licence. One live caveat:
   - **No `pnpm install` before extraction**, so cross-package `@mat-plan/*` imports are not resolved and
     dataflow does not reach across workspace boundaries. Deliberate: it keeps a minute and a lockfile-drift
     failure mode out of a weekly job, for reach a 3-user app does not need. Revisit if a finding is ever

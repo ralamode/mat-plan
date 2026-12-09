@@ -4,6 +4,7 @@
 #
 #   bash .github/scripts/check-status-touched.test.sh
 set -uo pipefail
+source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh"
 
 guard="$(cd "$(dirname "$0")" && pwd)/check-status-touched.mjs"
 tmp="$(mktemp -d)"
@@ -262,4 +263,5 @@ merge_ref docs/mr-2 'feat(x): smuggled into a docs branch'
 mr_check "merge ref, base HEAD^1: the branch's OWN feat still owes" docs/mr-2 'HEAD^1' 1 'Status guard failed'
 git -C "$tmp" checkout -q main
 
+scratch_git_unchanged || fails=$((fails + 1))
 [ "$fails" -eq 0 ] && echo "all status-guard self-tests passed" || exit 1

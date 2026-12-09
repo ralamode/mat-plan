@@ -1,0 +1,1 @@
+PRIV-3 2a/3-i/3b: erase.ts locks each table of the grain's lock order in one statement, through rowsFor
