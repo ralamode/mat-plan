@@ -1714,6 +1714,36 @@ commits:
 | X2's id bound                                                           | already filed            | the Tech-Debt sheet's row "Internal bigint ids are read as JavaScript numbers"                                                                                   |
 | `registry.ts`'s wording                                                 | 3b-ii                    | named in 3b-ii's file row when it is built                                                                                                                       |
 
+### As built · 3b-ii (2026-12-09)
+
+Built as R3b-5 to R3b-7 say, with these decisions the plan left open or that the code settled:
+
+- **The digest's program list is the parsed list.** The resolve is all or nothing and runs again
+  under the lock, so the ids it resolved are the ids given; the copies are the report's
+  `copiesKept`, read under the lock. `removalDigest` sorts each list, lower-cases, and joins them
+  with a `--` line between.
+- **A `no` names its check in `remove-programs`' own dry run, not in `erase-athlete`'s.** R3b-3 asks
+  `erase-athlete` to print, for a `no`, the check and its count. 3b-i built `removable` as ids only,
+  so that would need a second read per program in the erasure's dry run. After the erasure, the
+  program's own dry run prints exactly those checks (`pre-flight (…) n`), since the athlete's rows are
+  gone; the runbook reads the cause there, operator only. `erase-athlete` prints `removable: yes|no`
+  on each program's own line (`REMOVABLE_MARK`), so the block cannot be pasted as the list (the
+  parse refuses it), and `removable: n of m` where ids do not print.
+- **The cross-household check before a `no` is explained** (V1) is the hand program case's STOP 1,
+  which already covers the household pre-flights (a), (e), (f), (g) and (h) for one program.
+- **NOT FOUND on the dry run.** The skeleton turns the core's `ErasureProgramNotInHousehold` with
+  positions into a note, as the athlete's NOT FOUND is; `--apply` refuses it as before.
+- **The entry also refuses a report of another grain** before the digest, beside `grainIssue`
+  (which compares with the grain the entry asked for). `840`'s first red is still the survivor proof.
+- **The not-here wording** in the skeleton's `--apply` branches on the household grain, so the
+  program grain says "the household is not here" (the item deferred from 3b-i).
+- `personalLines`' option is `countsOnly`, set from `!idsPrintable(url)`.
+- **An ordinary request for a program nothing refers to** runs step 5a's procedure in a sitting of
+  its own, with the hand case's 3-day branch (R3b-6), rather than a second runbook block.
+- Mutations `839`, `840`, `847` and `848`, each red on its named assertion; `540` regenerated (the
+  not-here line is its context).
+- Q12's rename, the one-workout and the typed-item removals: the runbook now points them at 3c.
+
 ### Review-response log (refresh · PR 3b)
 
 > Panel 2026-12-08 at `40770890e`, all Fable plus Codex: db-safety 0·3·5, correctness 0·5·3,

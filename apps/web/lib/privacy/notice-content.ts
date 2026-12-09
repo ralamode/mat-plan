@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-07. This is a beta."
+            "text": "Last updated: 2026-12-09. This is a beta."
           }
         ]
       }
@@ -2154,26 +2154,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Removing a program alongside an athlete is not built yet"
+            "text": "Nothing you answer holds up the athlete's erasure."
           }
         ]
       },
       {
         "k": "text",
-        "text": ", and\nthere is no date for it. When the household owner asked for the erasure (as for every child), and you\nask for a program to be removed, the athlete is not erased until it can be, and we will tell you so.\nYou can choose instead to keep it for now and ask afterwards for it to be removed (below), so the\nathlete's data goes at once. "
-      },
-      {
-        "k": "strong",
-        "children": [
-          {
-            "k": "text",
-            "text": "When an adult athlete asked about their own profile, nothing you answer\nholds it up:"
-          }
-        ]
-      },
-      {
-        "k": "text",
-        "text": " they are erased, and a program you ask to have removed is removed afterwards, as its\nown request (below). A copied workout or a movement you ask to have removed never holds anything up:\nthe athlete is erased, and it is removed afterwards, as its own request (below). For an athlete, the record of the deletion holds the athlete's internal identifier,\nthe internal identifier of the household the request came from, whether the owner or the adult\nathlete asked, and the internal identifier of each program we asked you about with your answer (keep\nor remove; never its name), and no login ids unless their account went too. While an erasure waits,\nthat record is kept until it has run and the restore windows after it have passed; if you withdraw\nthe request, it is deleted then. Any athlete can be erased on request: every athlete in the app was\nadded through it."
+        "text": " A program you\nask to have removed is removed right after it. If, in between, another athlete starts on that\nprogram or logs against it, it is not removed, and we ask you again; if you don't reply within 30\ndays, it is kept. A copied workout or a movement you ask to have removed is removed afterwards too, as\nits own request (below). For an athlete, the record of the deletion holds the athlete's internal identifier,\nthe internal identifier of the household the request came from, whether the owner or the adult\nathlete asked, and the internal identifier of each program we asked you about with your answer (keep\nor remove; never its name), and no login ids unless their account went too. If you withdraw the\nrequest, it is deleted then. Removing a program keeps a record of its own: the internal identifier\nof the household and of each program removed, and of each copied workout we kept with your answer,\nand whether it was removed. It is kept until the restore window after the athlete's erasure has\npassed; when we have asked you again, until you answer or the 30 days are up. Any athlete can be erased on request: every athlete in the app was\nadded through it."
       }
     ]
   },
@@ -2538,6 +2525,60 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             {
               "k": "text",
               "text": ". A data correction\nfrom the same period also keeps a few record identifiers, and the times some weigh-ins were saved. That is being worked on, and it is a permanent\nlimitation of having built this in the open."
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "k": "h2",
+    "children": [
+      {
+        "k": "text",
+        "text": "What changed on 9 December 2026"
+      }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Removing a program alongside an athlete is built, so nothing holds up an athlete's erasure."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " A\nprogram you ask to have removed when an athlete is erased is removed right after the erasure, in\nthe same sitting. If, in between, another athlete starts on it or logs against it, it is not removed\nand we ask you again; with no reply within 30 days, it is kept."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Removing a program keeps a short record of its own,"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " with the internal identifiers of your\nhousehold, the programs removed and any copied workout we kept with your answer. No names. It is\nkept until the restore window after the erasure has passed."
             }
           ]
         }

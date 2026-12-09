@@ -1,6 +1,6 @@
 # Privacy notice — mat-plan
 
-**Last updated: 2026-12-07. This is a beta.**
+**Last updated: 2026-12-09. This is a beta.**
 
 mat-plan is a training log for young athletes. It records what a child did in a session — the
 movements, the sets and reps, the weight lifted, and their bodyweight when they weigh in. That is
@@ -322,19 +322,18 @@ a workout copied out of such a program into another of your programs, which keep
 instructions and targets and the name of the program it came from, so you can keep it or have the
 program it was copied into removed too; and a movement your household typed that only that athlete's
 log, or a program you chose to remove, used. A program another athlete has trained on is not
-removed, and we will tell you. **Removing a program alongside an athlete is not built yet**, and
-there is no date for it. When the household owner asked for the erasure (as for every child), and you
-ask for a program to be removed, the athlete is not erased until it can be, and we will tell you so.
-You can choose instead to keep it for now and ask afterwards for it to be removed (below), so the
-athlete's data goes at once. **When an adult athlete asked about their own profile, nothing you answer
-holds it up:** they are erased, and a program you ask to have removed is removed afterwards, as its
-own request (below). A copied workout or a movement you ask to have removed never holds anything up:
-the athlete is erased, and it is removed afterwards, as its own request (below). For an athlete, the record of the deletion holds the athlete's internal identifier,
+removed, and we will tell you. **Nothing you answer holds up the athlete's erasure.** A program you
+ask to have removed is removed right after it. If, in between, another athlete starts on that
+program or logs against it, it is not removed, and we ask you again; if you don't reply within 30
+days, it is kept. A copied workout or a movement you ask to have removed is removed afterwards too, as
+its own request (below). For an athlete, the record of the deletion holds the athlete's internal identifier,
 the internal identifier of the household the request came from, whether the owner or the adult
 athlete asked, and the internal identifier of each program we asked you about with your answer (keep
-or remove; never its name), and no login ids unless their account went too. While an erasure waits,
-that record is kept until it has run and the restore windows after it have passed; if you withdraw
-the request, it is deleted then. Any athlete can be erased on request: every athlete in the app was
+or remove; never its name), and no login ids unless their account went too. If you withdraw the
+request, it is deleted then. Removing a program keeps a record of its own: the internal identifier
+of the household and of each program removed, and of each copied workout we kept with your answer,
+and whether it was removed. It is kept until the restore window after the athlete's erasure has
+passed; when we have asked you again, until you answer or the 30 days are up. Any athlete can be erased on request: every athlete in the app was
 added through it.
 
 **A program, a workout or a movement you typed can't be deleted in the app, but the household owner
@@ -393,6 +392,16 @@ Because this cannot be undone, both of the steps below stay in place:
   children's first names — was committed to it before this review, and **removing a name from the current code does not remove it from the history**. A data correction
   from the same period also keeps a few record identifiers, and the times some weigh-ins were saved. That is being worked on, and it is a permanent
   limitation of having built this in the open.
+
+## What changed on 9 December 2026
+
+- **Removing a program alongside an athlete is built, so nothing holds up an athlete's erasure.** A
+  program you ask to have removed when an athlete is erased is removed right after the erasure, in
+  the same sitting. If, in between, another athlete starts on it or logs against it, it is not removed
+  and we ask you again; with no reply within 30 days, it is kept.
+- **Removing a program keeps a short record of its own,** with the internal identifiers of your
+  household, the programs removed and any copied workout we kept with your answer. No names. It is
+  kept until the restore window after the erasure has passed.
 
 ## What changed on 7 December 2026
 
