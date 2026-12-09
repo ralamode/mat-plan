@@ -429,6 +429,18 @@ describe('parseLedger, round 2', () => {
     );
   });
 
+  it('refuses an indented entry heading: it does not open an entry', () => {
+    // Correctness round 3, P2: an indented heading once opened a second entry.
+    const heading = `    ${LEDGER_ENTRY_HEADING}`;
+    const text = ledger(H_ENTRY, heading, `target: athlete ${ATHLETE} removed`);
+    refusal(
+      () => parseLedger(text),
+      new RegExp(
+        `^ledger: line ${lineOf(text, heading)} is written like the entry heading but is not it$`,
+      ),
+    );
+  });
+
   it('refuses a comment opened and not closed on its line', () => {
     const text = `${H_ENTRY}<!-- revoked:\n${entry(`target: athlete ${ATHLETE} removed`)}-->\n`;
     refusal(() => parseLedger(text), /^ledger: line \d+ opens a comment it does not close$/);

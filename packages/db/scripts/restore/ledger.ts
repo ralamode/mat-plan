@@ -254,7 +254,7 @@ export function parseLedger(text: string): Ledger {
       }
     }
 
-    if (trimmed === LEDGER_ENTRY_HEADING || trimmed.startsWith(`${LEDGER_ENTRY_HEADING} `)) {
+    if (raw.trimEnd() === LEDGER_ENTRY_HEADING || raw.startsWith(`${LEDGER_ENTRY_HEADING} `)) {
       entries.push({
         number: entries.length + 1,
         line,
