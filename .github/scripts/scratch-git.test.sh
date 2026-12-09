@@ -290,9 +290,10 @@ git init -q "$tmp"
 scratch_git_unchanged || junk=$((junk + 1))
 [ "$fails" -eq 0 ]
 EOF
-printf '%s\n' 'source "$here/scratch-git.sh" || exit 1' 'git init -q "$tmp"' 'exit 0' \
-  'scratch_git_unchanged || fails=$((fails + 1))' '[ "$fails" -eq 0 ]' |
-  plant "a check after the script exits is refused" 1 "after the script exits"
+# Process substitution, not a pipe: a piped plant runs in a subshell and its failure would not count.
+plant "a check after the script exits is refused" 1 "after the script exits" < <(printf '%s\n' \
+  'source "$here/scratch-git.sh" || exit 1' 'git init -q "$tmp"' 'exit 0' \
+  'scratch_git_unchanged || fails=$((fails + 1))' '[ "$fails" -eq 0 ]')
 plant "a source line continued onto a second line is read" 0 "" <<'EOF'
 source \
   "$here/scratch-git.sh" || exit 1
