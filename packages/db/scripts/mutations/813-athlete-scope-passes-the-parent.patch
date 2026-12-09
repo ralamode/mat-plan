@@ -1,8 +1,8 @@
 diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
-index fd5ce5fa2..6f80c190f 100644
+index 1ce1da7bb..3b79ce4bb 100644
 --- a/packages/db/src/erasure/erase.ts
 +++ b/packages/db/src/erasure/erase.ts
-@@ -450,7 +450,7 @@ function rowsFor(t: GraphTable, scope: OwnerScope, target: Target): SQL {
+@@ -458,7 +458,7 @@ function rowsFor(t: GraphTable, scope: OwnerScope, target: Target): SQL {
      case 'household':
        return household;
      case 'athlete':
@@ -11,7 +11,7 @@ index fd5ce5fa2..6f80c190f 100644
      case 'programs':
        return sql`(${household}) AND (${programScopeOf(t)(target.blockIds)})`;
      default:
-@@ -859,7 +859,7 @@ export async function eraseHousehold(
+@@ -877,7 +877,7 @@ export async function eraseHousehold(
        if (owner && gone.some((r) => r.hh === null || Number(r.hh) !== Number(householdId))) {
          throw new ErasureForeignRow(m.counts[i].table);
        }

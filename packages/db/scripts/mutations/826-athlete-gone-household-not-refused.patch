@@ -1,8 +1,8 @@
 diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
-index fd5ce5fa2..e972a8e2a 100644
+index 1ce1da7bb..dae50610b 100644
 --- a/packages/db/src/erasure/erase.ts
 +++ b/packages/db/src/erasure/erase.ts
-@@ -816,9 +816,6 @@ export async function eraseHousehold(
+@@ -834,9 +834,6 @@ export async function eraseHousehold(
      // check the household, and resolve the target again: an athlete may have been erased or moved,
      // or a program removed, between the first resolve and its lock. A household that is gone refuses
      // as the household, in both modes, before an athlete or a program is looked for.

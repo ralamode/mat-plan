@@ -1,8 +1,8 @@
 diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
-index fd5ce5fa2..eabeb9dd2 100644
+index 1ce1da7bb..30be54caa 100644
 --- a/packages/db/src/erasure/erase.ts
 +++ b/packages/db/src/erasure/erase.ts
-@@ -826,9 +826,6 @@ export async function eraseHousehold(
+@@ -844,9 +844,6 @@ export async function eraseHousehold(
        );
      }
      if (!(await householdExists(tx, scope))) throw new ErasureTargetNotFound();

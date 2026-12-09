@@ -1,5 +1,5 @@
 diff --git a/packages/db/src/erasure/preflight.ts b/packages/db/src/erasure/preflight.ts
-index 4da56dcba..094de1f6b 100644
+index f8a83e5d5..0e9bcdb02 100644
 --- a/packages/db/src/erasure/preflight.ts
 +++ b/packages/db/src/erasure/preflight.ts
 @@ -283,7 +283,14 @@ export async function programRefsRows(

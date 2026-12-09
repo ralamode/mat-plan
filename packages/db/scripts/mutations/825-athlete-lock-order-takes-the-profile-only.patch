@@ -1,8 +1,8 @@
 diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
-index fd5ce5fa2..3b770168d 100644
+index 1ce1da7bb..a77c61756 100644
 --- a/packages/db/src/erasure/erase.ts
 +++ b/packages/db/src/erasure/erase.ts
-@@ -349,7 +349,7 @@ export const LOCK_ORDER: readonly GraphTable[] = [
+@@ -357,7 +357,7 @@ export const LOCK_ORDER: readonly GraphTable[] = [
   */
  export const ATHLETE_LOCK_ORDER: readonly GraphTable[] = LOCK_ORDER.filter(
    (t, i) => isAthleteGrain(graphTableName(t)) && LOCK_ORDER.indexOf(t) === i,

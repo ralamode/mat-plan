@@ -1,8 +1,8 @@
 diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
-index fd5ce5fa2..086fd6617 100644
+index 1ce1da7bb..e9cb2a64e 100644
 --- a/packages/db/src/erasure/erase.ts
 +++ b/packages/db/src/erasure/erase.ts
-@@ -450,7 +450,7 @@ function rowsFor(t: GraphTable, scope: OwnerScope, target: Target): SQL {
+@@ -458,7 +458,7 @@ function rowsFor(t: GraphTable, scope: OwnerScope, target: Target): SQL {
      case 'household':
        return household;
      case 'athlete':

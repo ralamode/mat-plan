@@ -1,8 +1,8 @@
 diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
-index fd5ce5fa2..75f131af6 100644
+index 1ce1da7bb..da9f322e7 100644
 --- a/packages/db/src/erasure/erase.ts
 +++ b/packages/db/src/erasure/erase.ts
-@@ -822,7 +822,7 @@ export async function eraseHousehold(
+@@ -840,7 +840,7 @@ export async function eraseHousehold(
      const target = await targetOf(tx, scope, grain);
      for (const t of lockOrderOf(target)) {
        await tx.execute(

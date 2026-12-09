@@ -1,8 +1,8 @@
 diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
-index fd5ce5fa2..b3663ef83 100644
+index 1ce1da7bb..820095b69 100644
 --- a/packages/db/src/erasure/erase.ts
 +++ b/packages/db/src/erasure/erase.ts
-@@ -520,7 +520,6 @@ async function programsOf(
+@@ -525,7 +525,6 @@ async function programsOf(
    scope: OwnerScope,
    listed: readonly string[],
  ): Promise<Target> {

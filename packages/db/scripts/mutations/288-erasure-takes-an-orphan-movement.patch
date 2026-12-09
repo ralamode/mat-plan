@@ -1,16 +1,16 @@
 diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
-index fd5ce5fa2..fd40390e3 100644
+index 1ce1da7bb..6c5fc3e7a 100644
 --- a/packages/db/src/erasure/erase.ts
 +++ b/packages/db/src/erasure/erase.ts
-@@ -838,6 +838,7 @@ export async function eraseHousehold(
+@@ -856,6 +856,7 @@ export async function eraseHousehold(
      // 2 · The pre-flights, under the locks, and the counts the deletes must match. The loop walks
      // the grain's list, so a check the report lacks refuses (-1) instead of passing.
-     const m = await measure(tx, scope, target);
+     const m = await measure(tx, scope, target, true);
 +    m.counts[HOUSEHOLD_GRAPH.findIndex((g) => g.table === schema.movements)].rows += 1;
      const preflights: Readonly<Partial<Record<string, number>>> = m.part.preflights;
      for (const check of checksOf(target)) {
        if (preflights[check] !== 0)
-@@ -853,7 +854,7 @@ export async function eraseHousehold(
+@@ -871,7 +872,7 @@ export async function eraseHousehold(
        const owner = householdColumn(g.table);
        const gone = rowsOf<{ id: number; hh: number | string | null; p: number | string | null }>(
          await tx.execute(

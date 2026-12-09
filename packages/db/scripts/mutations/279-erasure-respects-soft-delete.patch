@@ -1,8 +1,8 @@
 diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
-index fd5ce5fa2..94d08f65f 100644
+index 1ce1da7bb..dae730702 100644
 --- a/packages/db/src/erasure/erase.ts
 +++ b/packages/db/src/erasure/erase.ts
-@@ -853,7 +853,7 @@ export async function eraseHousehold(
+@@ -871,7 +871,7 @@ export async function eraseHousehold(
        const owner = householdColumn(g.table);
        const gone = rowsOf<{ id: number; hh: number | string | null; p: number | string | null }>(
          await tx.execute(

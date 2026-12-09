@@ -1,8 +1,8 @@
 diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
-index fd5ce5fa2..ee97f421a 100644
+index 1ce1da7bb..0ffa811fe 100644
 --- a/packages/db/src/erasure/erase.ts
 +++ b/packages/db/src/erasure/erase.ts
-@@ -861,9 +861,6 @@ export async function eraseHousehold(
+@@ -879,9 +879,6 @@ export async function eraseHousehold(
        }
        const foreign = foreignOwner(target, gone);
        if (foreign) throw new ErasureForeignRow(m.counts[i].table, foreign);

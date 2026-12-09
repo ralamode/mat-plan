@@ -1,8 +1,8 @@
 diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
-index fd5ce5fa2..c5b4b99eb 100644
+index 1ce1da7bb..1f522cda3 100644
 --- a/packages/db/src/erasure/erase.ts
 +++ b/packages/db/src/erasure/erase.ts
-@@ -357,7 +357,8 @@ export const ATHLETE_LOCK_ORDER: readonly GraphTable[] = LOCK_ORDER.filter(
+@@ -365,7 +365,8 @@ export const ATHLETE_LOCK_ORDER: readonly GraphTable[] = LOCK_ORDER.filter(
   * profile and no household row. `db:verify` holds it to the parents R3b-8 derives from the catalog.
   */
  export const PROGRAM_LOCK_ORDER: readonly GraphTable[] = LOCK_ORDER.filter(

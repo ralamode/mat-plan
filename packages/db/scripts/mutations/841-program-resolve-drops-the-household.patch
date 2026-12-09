@@ -1,8 +1,8 @@
 diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
-index fd5ce5fa2..29926f74c 100644
+index 1ce1da7bb..6f84ee987 100644
 --- a/packages/db/src/erasure/erase.ts
 +++ b/packages/db/src/erasure/erase.ts
-@@ -534,7 +534,7 @@ async function programsOf(
+@@ -539,7 +539,7 @@ async function programsOf(
        : await exec
            .select({ id: b.id, publicId: b.publicId })
            .from(b)

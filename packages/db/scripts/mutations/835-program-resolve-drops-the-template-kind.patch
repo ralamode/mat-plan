@@ -1,5 +1,5 @@
 diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
-index fd5ce5fa2..3d0e92280 100644
+index 1ce1da7bb..c1d198c98 100644
 --- a/packages/db/src/erasure/erase.ts
 +++ b/packages/db/src/erasure/erase.ts
 @@ -6,7 +6,7 @@ import { isLiveMembership } from '../queries/household-membership';
@@ -10,8 +10,8 @@ index fd5ce5fa2..3d0e92280 100644
 +import { athleteInHousehold, programBlockInHousehold, templateBlockIn } from '../writers/ownership';
  import {
    ATHLETE_GRAPH,
-   type IdIn,
-@@ -534,7 +534,7 @@ async function programsOf(
+   blockList,
+@@ -539,7 +539,7 @@ async function programsOf(
        : await exec
            .select({ id: b.id, publicId: b.publicId })
            .from(b)

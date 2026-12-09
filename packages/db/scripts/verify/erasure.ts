@@ -2218,6 +2218,15 @@ async function verifyProgramRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
       PROGRAM_GRAPH_TABLES.map((t) => [t, f.removed.get(t)?.length]),
     );
 
+    // `onlyP2` is hidden, with every row in it: it resolves like a live program (mutation 861).
+    const unresolved = await thrownBy(() =>
+      eraseHousehold(asTx(tx), h, { apply: false, grain: programs(list) }),
+    );
+    assert.equal(
+      unresolved,
+      undefined,
+      `PRIV-3 3b: P6b both listed programs resolve, the hidden one too (threw: ${messageOf(unresolved)})`,
+    );
     const dry = await eraseHousehold(asTx(tx), h, { apply: false, grain: programs(list) });
     assert.deepEqual(
       dry.preflights,
