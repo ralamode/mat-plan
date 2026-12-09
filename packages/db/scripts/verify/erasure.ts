@@ -76,14 +76,19 @@ import {
   HOUSEHOLD_GRAIN,
   LOCK_ORDER,
   PARENT_TABLES,
+  PROGRAM_LOCK_ORDER,
 } from '../../src/erasure/erase';
 import {
   ATHLETE_GRAPH,
   ATHLETE_GRAPH_TABLES,
   graphTableName,
   HOUSEHOLD_GRAPH,
+  type IdIn,
   isAthleteGrain,
+  isProgramGrain,
   NON_ABORTING_EDGES,
+  PROGRAM_EDGES,
+  PROGRAM_GRAPH_TABLES,
   REFERENCE_TABLES,
 } from '../../src/erasure/graph';
 import {
@@ -92,6 +97,8 @@ import {
   athletePreflightRows,
   PREFLIGHT_CHECKS,
   type PreflightCheck,
+  PROGRAM_PREFLIGHT_CHECKS,
+  programRefsRows,
 } from '../../src/erasure/preflight';
 import { type HouseholdScope } from '../../src/scope';
 import { setLocalTimeouts, type Executor } from '../../src/writers/executor';
@@ -115,13 +122,7 @@ import {
   type VerifyContext,
   type VerifyTx,
 } from './harness';
-import {
-  mkAssignment,
-  mkKid,
-  mkTemplateBlock,
-  othersOnTheseBlocks,
-  probeEntryBase,
-} from './schema';
+import { mkAssignment, mkKid, mkTemplateBlock, probeEntryBase } from './schema';
 
 /**
  * `db:verify` proofs for the household graph (`PRIV-3` PR 1, `docs/plans/priv-3-guarded-deletion.md`
@@ -263,8 +264,31 @@ async function verifyCatalog(): Promise<void> {
     [...ATHLETE_GRAPH_TABLES],
     "PRIV-3 1: P2 HOUSEHOLD_GRAPH's athlete-grain tables are ATHLETE_GRAPH's, in its order",
   );
+  // PRIV-3 3b (R3b-8): the program grain. Its tables are the graph's, in graph order; every FK into
+  // one of them comes from one EARLIER in its walk, or is in PROGRAM_EDGES, exactly, and each check
+  // guards at least one edge. A new table pointing at a program's rows (migration (c)'s
+  // `workout_moves`) turns this red until it is mapped to a check.
+  assert.deepEqual(
+    GRAPH_NAMES.filter(isProgramGrain),
+    [...PROGRAM_GRAPH_TABLES],
+    "PRIV-3 3b: R3b-8 HOUSEHOLD_GRAPH's program-grain tables are PROGRAM_GRAPH's, in its order",
+  );
+  const walkIndex = (t: string) => (PROGRAM_GRAPH_TABLES as readonly string[]).indexOf(t);
+  const unwalked = fks
+    .filter((f) => isProgramGrain(f.parent))
+    .filter((f) => !(walkIndex(f.child) >= 0 && walkIndex(f.child) < walkIndex(f.parent)));
+  assert.deepEqual(
+    sorted(unwalked.map((f) => f.fk)),
+    sorted(Object.keys(PROGRAM_EDGES)),
+    'PRIV-3 3b: R3b-8 every FK into a program that the walk does not delete first is in PROGRAM_EDGES, and only those',
+  );
+  assert.deepEqual(
+    sorted([...new Set(Object.values(PROGRAM_EDGES))]),
+    sorted(PROGRAM_PREFLIGHT_CHECKS),
+    'PRIV-3 3b: R3b-8 every program check guards at least one edge',
+  );
   console.log(
-    `✓ PRIV-3 1: P2 every FK into the graph runs child before parent; the ${NON_ABORTING_EDGES.length} non-aborting FKs are the allowlist; the athlete-grain tables are ATHLETE_GRAPH, in order`,
+    `✓ PRIV-3 1: P2 every FK into the graph runs child before parent; the ${NON_ABORTING_EDGES.length} non-aborting FKs are the allowlist; the athlete-grain tables are ATHLETE_GRAPH, in order; PRIV-3 3b: R3b-8 the ${unwalked.length} FKs into a program the walk leaves are PROGRAM_EDGES`,
   );
 }
 
@@ -804,14 +828,33 @@ async function verifyLocks(): Promise<void> {
     athleteLocks[0] === 'profiles' && athleteLocks.every(isAthleteGrain),
     "PRIV-3 3-i: the athlete grain locks P's profile first and no household-grain table",
   );
+  // PRIV-3 3b (R3b-4, R3b-8): at program grain, LOCK_ORDER's program-grain tables once each, the
+  // listed blocks first, no profile and no household row; and exactly the program tables some FK
+  // points into (the parents R3b-8's walk and PROGRAM_EDGES reach), so a new child of a program's
+  // table cannot be added without its parent joining the lock list.
+  const programLocks = PROGRAM_LOCK_ORDER.map(graphTableName);
+  assert.deepEqual(
+    programLocks,
+    [...new Set(expected.filter(isProgramGrain))],
+    "PRIV-3 3b: the program grain locks LOCK_ORDER's program-grain tables, once each, in its order",
+  );
+  assert.deepEqual(
+    sorted(programLocks),
+    sorted(parents.filter(isProgramGrain)),
+    'PRIV-3 3b: the program grain locks exactly the program tables a foreign key points into',
+  );
+  assert.ok(
+    programLocks[0] === 'program_blocks' && programLocks.every(isProgramGrain),
+    'PRIV-3 3b: the program grain locks the listed blocks first, and no profile or household row',
+  );
   // The mode and the place, from the source: PGlite has one connection, so no proof can show a wait.
   const src = readFileSync(new URL('../../src/erasure/erase.ts', import.meta.url), 'utf8');
   const lock = src.match(
-    /for \(const t of lockOrderOf\(athlete\)\) \{\s*await tx\.execute\(\s*sql`SELECT \$\{t\.id\} FROM \$\{t\} WHERE \$\{rowsFor\(t, scope, athlete\)\} ORDER BY \$\{t\.id\} (FOR [A-Z ]+)`/,
+    /for \(const t of lockOrderOf\(target\)\) \{\s*await tx\.execute\(\s*sql`SELECT \$\{t\.id\} FROM \$\{t\} WHERE \$\{rowsFor\(t, scope, target\)\} ORDER BY \$\{t\.id\} (FOR [A-Z ]+)`/,
   );
   assert.ok(
     lock,
-    "PRIV-3 2a/3-i: erase.ts locks each table of the grain's lock order in one statement, through rowsFor, in id order",
+    "PRIV-3 2a/3-i/3b: erase.ts locks each table of the grain's lock order in one statement, through rowsFor, in id order",
   );
   assert.equal(
     lock[1],
@@ -819,8 +862,10 @@ async function verifyLocks(): Promise<void> {
     'PRIV-3 2a: the core locks the parents FOR UPDATE (FOR NO KEY UPDATE lets a child insert through)',
   );
   assert.ok(
-    /return athlete === null \? LOCK_ORDER : ATHLETE_LOCK_ORDER;/.test(src),
-    'PRIV-3 3-i: the household grain locks LOCK_ORDER and the athlete grain ATHLETE_LOCK_ORDER',
+    /function lockOrderOf\(target: Target\): readonly GraphTable\[\] \{\s*switch \(target\.kind\) \{\s*case 'household':\s*return LOCK_ORDER;\s*case 'athlete':\s*return ATHLETE_LOCK_ORDER;\s*case 'programs':\s*return PROGRAM_LOCK_ORDER;/.test(
+      src,
+    ),
+    'PRIV-3 3-i/3b: the household grain locks LOCK_ORDER, the athlete grain ATHLETE_LOCK_ORDER and the program grain PROGRAM_LOCK_ORDER',
   );
   // Every row-lock clause in the CODE (comments stripped): exactly the one statement above.
   const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
@@ -829,22 +874,23 @@ async function verifyLocks(): Promise<void> {
       (code.match(/\bFOR\s+(?:NO\s+KEY\s+UPDATE|UPDATE|KEY\s+SHARE|SHARE)\b/gi) ?? []).length === 1,
     'PRIV-3 2a: erase.ts takes no other row lock',
   );
-  const measured = src.indexOf('const m = await measure(tx, scope, athlete)');
+  const measured = src.indexOf('const m = await measure(tx, scope, target)');
   assert.ok(
     measured > 0 && src.indexOf(lock[0]) < measured,
     'PRIV-3 2a: the core locks before it re-runs the pre-flights',
   );
-  // The athlete is resolved before the lock (its rows are what the lock takes) and AGAIN after it:
-  // between the two it may have been erased or moved to another household (the plan's DF2).
+  // The target is resolved before the lock (its rows are what the lock takes) and AGAIN after it:
+  // between the two an athlete may have been erased or moved to another household (the plan's DF2),
+  // or a listed program removed.
   const reResolve = src.indexOf(
-    'if (!sameAthlete(await athleteOf(tx, scope, grain), athlete)) {\n      throw new ErasureAthleteNotInHousehold();',
+    'if (!sameTarget(await targetOf(tx, scope, grain), target)) {\n      throw targetMoved(grain);',
   );
   assert.ok(
     reResolve > src.indexOf(lock[0]) && reResolve < measured,
-    'PRIV-3 3-i: the core resolves the athlete again after the lock and before the pre-flights',
+    'PRIV-3 3-i/3b: the core resolves the target again after the lock and before the pre-flights',
   );
   console.log(
-    `✓ PRIV-3 2a/3-i: the core locks the ${PARENT_TABLES.length} parent tables FOR UPDATE, program_blocks then profiles first and again after the household row, before its pre-flights; at athlete grain ${athleteLocks.length} tables, P's profile first, and P is resolved again after the lock`,
+    `✓ PRIV-3 2a/3-i/3b: the core locks the ${PARENT_TABLES.length} parent tables FOR UPDATE, program_blocks then profiles first and again after the household row, before its pre-flights; at athlete grain ${athleteLocks.length} tables, P's profile first; at program grain ${programLocks.join(', ')}; the target is resolved again after the lock`,
   );
 }
 
@@ -1341,6 +1387,14 @@ async function athleteRowTexts(tx: VerifyTx, p: number): Promise<Record<string, 
   return out;
 }
 
+/** The program check's answer when nothing refers to the programs: every check empty. */
+const NO_PROGRAM_REFS = Object.fromEntries(PROGRAM_PREFLIGHT_CHECKS.map((c) => [c, []]));
+/** The condition "this profile id is `p`" (the `except` of `programRefsRows`, the athlete of the checks). */
+const isProfile =
+  (p: number): IdIn =>
+  (id) =>
+    sql`${id} = ${p}`;
+
 const countsOf = (ids: Record<string, number[]>) =>
   Object.fromEntries(Object.entries(ids).map(([t, xs]) => [t, xs.length]));
 
@@ -1582,12 +1636,15 @@ async function verifyAthleteErasure({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
       [await f.publicIdOf(f.onlyP)],
       'PRIV-3 3-i: P6 an applied run reports the program only P was on, read before the walk',
     );
-    // Step 4b's pre-flight, positive control (PRIV-3 PR 3b uses it): a sibling who did a workout of
-    // the program only P was on (no assignment) is caught, because removing the block would SET NULL
-    // their session's workout silently.
+    // The program grain's check (PRIV-3 PR 3b, `programRefsRows`), positive control: a sibling who
+    // did a workout of the program only P was on (no assignment) is caught, because removing the
+    // block would SET NULL their session's workout silently. Run after P's erasure, so its `except`
+    // (P) is vacuous here; the `removable` proofs in P6b exercise it over P's live rows.
+    const onlyPRefs = () =>
+      programRefsRows(asTx(tx), (id) => sql`${id} = ${f.onlyP}`, isProfile(P.id));
     assert.deepEqual(
-      await othersOnTheseBlocks(tx, P.id, [f.onlyP]),
-      [],
+      await onlyPRefs(),
+      NO_PROGRAM_REFS,
       'PRIV-3 3-i: P6 nobody else logged against the program only P was on',
     );
     const w = (await insertWorkoutOwnedBy(f.exec, A_SCOPE, {
@@ -1609,8 +1666,8 @@ async function verifyAthleteErasure({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
       })
       .returning({ id: schema.sessions.id });
     assert.deepEqual(
-      await othersOnTheseBlocks(tx, P.id, [f.onlyP]),
-      [borrowed.id],
+      await onlyPRefs(),
+      { ...NO_PROGRAM_REFS, sessions: [borrowed.id] },
       "PRIV-3 3-i: P6 a sibling's session on a workout of a program only P was on is caught before its removal",
     );
   });

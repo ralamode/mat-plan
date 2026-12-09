@@ -51,6 +51,20 @@ export const ATHLETE_PREFLIGHT_CHECKS = [
 ] as const satisfies readonly PreflightCheck[];
 export type AthletePreflightCheck = (typeof ATHLETE_PREFLIGHT_CHECKS)[number];
 
+/**
+ * The checks the program grain runs (`PRIV-3` PR 3b, R3b-3), named for the rows they find rather than
+ * lettered: they are not the runbook's household pre-flights. `PROGRAM_EDGES` (`graph.ts`) maps each
+ * foreign key into a program that the walk does not delete to one of them.
+ */
+export const PROGRAM_PREFLIGHT_CHECKS = [
+  'assignments',
+  'targets',
+  'sessions',
+  'entries',
+  'copies',
+] as const;
+export type ProgramPreflightCheck = (typeof PROGRAM_PREFLIGHT_CHECKS)[number];
+
 export type { IdIn, Reads };
 
 /** "Every row": the census view of a shape. */
@@ -216,4 +230,80 @@ export async function blocksOnlyThisAthleteWasOn(
   )
     .map((r) => String(r.id))
     .sort();
+}
+
+// ── The program check (`PRIV-3` PR 3b) ───────────────────────────────────────────────────────────
+
+/**
+ * **The rows that stop a program's removal**, by check, ids ascending (R3b-3). `blocks` is the
+ * condition "this block id is one of the programs"; `except` is "this profile's rows do not count"
+ * (the athlete report's `removable`, read before the athlete's own rows are erased), or `null` (the
+ * core, after the erasure: every row counts).
+ *
+ * - `assignments`: any assignment to a listed program, hidden or closed (`NO ACTION`: names the cause
+ *   of the `23503` the delete would hit);
+ * - `targets`: any athlete's own target on a listed program's prescription (`NO ACTION`, as above);
+ * - `sessions`: any session of a listed program's workout (`SET NULL`: the only guard against
+ *   unlinking another athlete's log silently);
+ * - `entries`: any entry on a listed program's prescription (`SET NULL`, as above);
+ * - `copies`: a copy of a listed program's workout in ANOTHER household (`SET NULL`: another family's
+ *   row would change). A copy inside the household is kept, its link cleared: not a refusal.
+ *
+ * One join per shape, so a mutation on a shape reaches the core and `db:verify`'s P6 alike. 🔴 **No
+ * arm filters `deleted_at`**: a hidden row still holds its foreign key.
+ */
+export async function programRefsRows(
+  exec: Reads,
+  blocks: IdIn,
+  except: IdIn | null,
+): Promise<Record<ProgramPreflightCheck, number[]>> {
+  const counted = (profile: SQL) => (except === null ? sql`true` : sql`NOT ${except(profile)}`);
+  return {
+    assignments: await ids(
+      exec,
+      sql`SELECT a.id FROM program_assignments a
+           WHERE ${blocks(sql`a.block_id`)} AND ${counted(sql`a.profile_id`)}`,
+    ),
+    targets: await ids(
+      exec,
+      sql`SELECT t.id FROM prescription_targets t JOIN prescriptions x ON x.id = t.prescription_id
+           WHERE ${blocks(sql`x.block_id`)} AND ${counted(sql`t.profile_id`)}`,
+    ),
+    sessions: await ids(
+      exec,
+      sql`SELECT s.id FROM sessions s JOIN workouts w ON w.id = s.workout_id
+           WHERE ${blocks(sql`w.block_id`)} AND ${counted(sql`s.profile_id`)}`,
+    ),
+    entries: await ids(
+      exec,
+      sql`SELECT e.id FROM entries e JOIN prescriptions x ON x.id = e.prescription_id
+           WHERE ${blocks(sql`x.block_id`)} AND ${counted(sql`e.profile_id`)}`,
+    ),
+    copies: await ids(exec, workoutCopiesAcross(blocks)),
+  };
+}
+
+/** The condition "this block id is the program with this `public_id`". */
+const blockNamed =
+  (publicId: string): IdIn =>
+  (id) =>
+    sql`${id} IN (SELECT b.id FROM program_blocks b WHERE b.public_id = ${publicId})`;
+
+/**
+ * **Which of the athlete's programs the program grain could remove** (R3b-2, R3b-3): the `public_id`s
+ * among `blocks` (`blocksOnlyThisAthleteWasOn`'s) on which `programRefsRows(…, except = athlete)`
+ * finds nothing, so the athlete's own sessions, entries and targets do not count and anyone else's
+ * row, or a copy in another household, does. Sorted, ids only.
+ */
+export async function removableAfter(
+  exec: Reads,
+  blocks: readonly string[],
+  athlete: IdIn,
+): Promise<string[]> {
+  const out: string[] = [];
+  for (const publicId of blocks) {
+    const refs = await programRefsRows(exec, blockNamed(publicId), athlete);
+    if (PROGRAM_PREFLIGHT_CHECKS.every((c) => refs[c].length === 0)) out.push(publicId);
+  }
+  return out.sort();
 }
