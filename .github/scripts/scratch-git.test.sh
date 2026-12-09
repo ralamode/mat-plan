@@ -105,6 +105,17 @@ code=$?
 if [ "$code" -eq 1 ] && grep -q '^✗ the inherited git directory changed' <<<"$out"; then ok "the end check sees a change to an inherited index"
 else no "the end check missed a change to an inherited index (exit $code)"$'\n'"$out"; fi
 
+# An inherited GIT_DIR that is another repository than this checkout is watched in its own right.
+fresh_w
+w2="$tmp/w2"
+rm -rf "$w2" && must git init -q "$w2" && printf 'a\n' >"$w2/a" && must git -C "$w2" add a && must git "${id[@]}" -C "$w2" commit -qm w2
+out="$(child "git --git-dir='$w2/.git' config user.email x@x; scratch_git_unchanged" \
+  SCRATCH_GIT_WATCH="$w" GIT_DIR="$w2/.git" 2>&1)"
+code=$?
+if [ "$code" -eq 1 ] && grep -q '^✗ the inherited git directory changed' <<<"$out" && ! grep -q '^✗ this checkout changed' <<<"$out"; then
+  ok "the end check sees a change to an inherited GIT_DIR that is another repository"
+else no "the end check missed a change to an inherited GIT_DIR (exit $code)"$'\n'"$out"; fi
+
 # No repository to watch: a plain folder passes with its own line, and fails under CI.
 mkdir -p "$tmp/plain"
 if git -C "$tmp/plain" rev-parse --git-dir >/dev/null 2>&1; then

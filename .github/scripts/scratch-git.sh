@@ -9,9 +9,11 @@
 # repository", #531): git exports GIT_DIR and its kin to a hook, and a child `git` obeys those over the
 # folder it starts in. A self-test run from a hook then initialises, stages and commits into the real
 # repository. This removes every inherited GIT_* variable, ignores global and system config, and
-# watches both this checkout and any inherited git directory and index, so the end check says whether
-# anything the run could reach changed. Plan: docs/plans/td-selftest-git-env.md. Self-test:
-# scratch-git.test.sh, which also fails a guards:test entry that starts git without this file.
+# watches both this checkout and any inherited git directory and index: the end check compares their
+# HEAD, branch, local core.*/user.* config and staged entries. It is a backstop: other refs, the stash
+# and work-tree files are not watched; removing every GIT_* is what protects the repository. Plan: docs/plans/td-selftest-git-env.md. Self-test:
+# scratch-git.test.sh, which also fails a guards:test entry whose own text has a `git` token but does
+# not source this file first and call the check last (a git started by a script it runs is not seen).
 #
 # Bash 3.2 (macOS's /bin/bash): no arrays, since an empty one fails under `set -u` there. Every name
 # here starts with _scratch_git_, so a caller's own `repo`, `v` or `head_before` is never read or

@@ -1256,8 +1256,8 @@ EXISTS pg_stat_statements` raises _"extension … is not available"_ and `pg_ava
     `GIT_CONFIG_NOSYSTEM=1`, and asserts afterwards that this repository's `core.bare`, `HEAD` and
     index are unchanged (`packages/shared/src/catalog/approvals.test.ts` is the pattern). A shell
     self-test meets it by sourcing `.github/scripts/scratch-git.sh` before its first `git` and calling
-    `scratch_git_unchanged` after its last; `scratch-git.test.sh` fails a `guards:test` entry that
-    starts git without both ([plan](./plans/td-selftest-git-env.md)).
+    `scratch_git_unchanged` after its last; `scratch-git.test.sh` fails a `guards:test` entry whose
+    own text names `git` without both (a git started by a script the test runs is not seen) ([plan](./plans/td-selftest-git-env.md)).
   - **Check before pushing:** run the test once with `GIT_DIR` set to a throwaway repository's
     **linked-worktree** git directory (`.git/worktrees/<name>`), never this repository's. `git init`
     there writes `core.bare = true` into the shared config, as #531 did; a `GIT_DIR` ending in
