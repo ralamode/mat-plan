@@ -39,19 +39,28 @@ import { fileURLToPath } from 'node:url';
  * Files that cannot change what the app builds or what the smoke sees. Formerly the e2e job's
  * `INERT` list (ci-e2e-auto-skip.md); defined here, once. An image is inert only under `docs/` or
  * `.github/`: one under `apps/web/` is app content.
+ *
+ * ⚠️ A `.github/` entry here also exempts its files from the mutation proof (`MUTATION_TRIGGERS`
+ * lists no `.github/` path), except a `package.json` or `tsconfig*.json`, which trigger at any
+ * depth. Nothing the mutation runner imports or runs may match one.
  */
 export const INERT = [
   /^docs\//, // all docs (plans, lessons, ADRs)
   /^[^/]+\.md$/, // root-level markdown (README, AGENTS, …)
   /^\.claude\//, // agent tooling: skills, settings
-  /^\.github\/(ISSUE_TEMPLATE|PULL_REQUEST_TEMPLATE)/,
+  /^\.github\/(?:ISSUE_TEMPLATE|PULL_REQUEST_TEMPLATE)(?:\/|\.md$)/, // the folder, or the one file
   /^\.github\/SECURITY\.md$/,
   /^\.github\/mermaid-check\//, // DX-20's PR-description parser: its own package; the app never imports it
   /^LICENSE$/,
   /^\.github\/.*\.(png|jpe?g|gif|svg|webp|ico)$/i, // images in docs/ are covered by docs/ above
 ];
 
-/** A change here can alter what a mutation patch applies to, or what runs the gate. */
+/**
+ * A change here can alter what a mutation patch applies to, or what runs the gate. `.github/` is not
+ * listed: a workflow or script there runs every flag (`touchesWorkflowsOrScriptsIn`), and an `INERT`
+ * file there (a template, SECURITY.md, the Mermaid parser, an image) is neither what a patch applies
+ * to nor what runs the gate. A `package.json` or `tsconfig` under `.github/` still triggers below.
+ */
 const MUTATION_TRIGGERS = [
   /^packages\/db\//,
   /^packages\/shared\//,
@@ -59,7 +68,7 @@ const MUTATION_TRIGGERS = [
   /^pnpm-workspace\.yaml$/,
   /(^|\/)package\.json$/,
   /(^|\/)tsconfig[^/]*\.json$/,
-  /^\.github\//,
+  /^\.npmrc$/, // every shard runs `pnpm install`, which reads it
 ];
 
 const ALL_RUN = { run_mutations: true, run_build: true, run_e2e: true, run_import_pins: true };
