@@ -1,13 +1,13 @@
 diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
-index 30e5d848..85d04476 100644
+index 1ce1da7bb..30be54caa 100644
 --- a/packages/db/src/erasure/erase.ts
 +++ b/packages/db/src/erasure/erase.ts
-@@ -477,9 +477,6 @@ export async function eraseHousehold(
+@@ -844,9 +844,6 @@ export async function eraseHousehold(
        );
      }
      if (!(await householdExists(tx, scope))) throw new ErasureTargetNotFound();
--    if (!sameAthlete(await athleteOf(tx, scope, grain), athlete)) {
--      throw new ErasureAthleteNotInHousehold();
+-    if (!sameTarget(await targetOf(tx, scope, grain), target)) {
+-      throw targetMoved(grain);
 -    }
      const [{ id: householdId }] = rowsOf<{ id: number }>(
        await tx.execute(

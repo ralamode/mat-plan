@@ -9,6 +9,7 @@
 #
 #   bash .github/scripts/check-feature-guides.test.sh
 set -uo pipefail
+source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh"
 
 guard="$(cd "$(dirname "$0")" && pwd)/check-feature-guides.mjs"
 tmp="$(mktemp -d)"
@@ -284,4 +285,5 @@ lane-c-today-ui:
   - apps/web/app/p/[profileId]/day/' '  - packages/db/src/writers/strength-session.ts' 0 '3 lane(s) in 1 document(s)'
 git -C "$tmp" checkout -q main && rm -rf "$tmp/docs/milestones" "$tmp/docs/specs"
 
+scratch_git_unchanged || fails=$((fails + 1))
 [ "$fails" -eq 0 ] && echo 'all feature-guide guard self-tests passed' || { echo "$fails failing"; exit 1; }

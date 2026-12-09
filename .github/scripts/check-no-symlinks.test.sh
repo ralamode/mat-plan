@@ -1,18 +1,14 @@
 #!/usr/bin/env bash
 # Self-test for check-no-symlinks.mjs: throwaway git repos, one per case. Offline only.
-# Every inherited GIT_* variable is removed first (a hook exports GIT_DIR: docs/lessons.md), global
-# and system config are ignored, and this repository is checked unchanged at the end.
+# scratch-git.sh removes every inherited GIT_* variable first (a hook exports GIT_DIR: docs/lessons.md),
+# ignores global and system config, and checks this repository unchanged at the end.
 #
 #   bash .github/scripts/check-no-symlinks.test.sh
 set -uo pipefail
+source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh"
 
 here="$(cd "$(dirname "$0")" && pwd)"
 guard="$here/check-no-symlinks.mjs"
-repo="$(cd "$here/../.." && pwd)"
-for v in $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; done
-export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-bare_before="$(git -C "$repo" config --get core.bare)"
-head_before="$(git -C "$repo" rev-parse HEAD)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 fails=0
@@ -137,11 +133,7 @@ code=$?
 if [ "$code" -eq 2 ]; then printf '✓ outside a repo exits 2, never 0\n'
 else printf '✗ outside a repo: want exit 2, got %s\n%s\n' "$code" "$out"; fails=$((fails + 1)); fi
 
-if [ "$(git -C "$repo" config --get core.bare)" != "$bare_before" ] ||
-  [ "$(git -C "$repo" rev-parse HEAD)" != "$head_before" ]; then
-  printf '✗ this repository changed during the test (core.bare or HEAD)\n'
-  fails=$((fails + 1))
-fi
+scratch_git_unchanged || fails=$((fails + 1))
 
 if [ "$fails" -ne 0 ]; then echo "check-no-symlinks self-test: $fails failure(s)"; exit 1; fi
 echo "check-no-symlinks self-test: all passed"

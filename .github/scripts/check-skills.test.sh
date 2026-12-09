@@ -3,6 +3,7 @@
 #
 #   bash .github/scripts/check-skills.test.sh
 set -uo pipefail
+source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh"
 
 guard="$(cd "$(dirname "$0")" && pwd)/check-skills.mjs"
 tmp="$(mktemp -d)"
@@ -220,4 +221,5 @@ agent "agent models: a QUOTED fable pin is refused" 'pins `model: fable`' '[{"fi
 agent "agent models: CRLF frontmatter is read" 'pins `model: fable`' '[{"file":".claude/agents/c.md","text":"---\r\nmodel: fable\r\n---\r\nb"}]'
 agent "agent models: the word fable in the BODY is not a pin" ok '[{"file":".claude/agents/x.md","text":"---\nmodel: opus\n---\nmodel: fable is for plans"}]'
 
+scratch_git_unchanged || fails=$((fails + 1))
 [ "$fails" -eq 0 ] && echo "all skills-guard self-tests passed" || exit 1
