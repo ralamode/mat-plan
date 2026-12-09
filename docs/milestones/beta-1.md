@@ -617,7 +617,9 @@ revisited against the actual mix, which is a separate exercise.
 
 _Started 2026-12-01 (maintainer)._ **This chart is Beta 1's canonical progress chart.** A Beta 1 PR
 embeds it in its description per AGENTS.md → "Milestone PRs also embed a progress chart", with its
-own bar marked `active`. **Dates are forecasts, not commitments.** They come from measured pace:
+own bar marked `active` and `(this PR #NNN)` appended to that bar's label, in the description's copy
+only: a Gantt chart has no `style` line, so the label is the only highlight a reader sees, and this
+file's chart never carries a PR number. **Dates are forecasts, not commitments.** They come from measured pace:
 
 - the contract owner alone ships about 3–5 PRs a day;
 - several lanes together have shipped 25–60 a day;
