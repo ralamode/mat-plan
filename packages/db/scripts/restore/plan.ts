@@ -84,7 +84,8 @@ export const RESTORE_COLUMN_TYPES = [
  *
  * A graph table other than `movements` has no entry on purpose: an extracted row that references
  * another household's workout, prescription, session or profile straddles two households, and the
- * restore refuses it rather than re-create the link.
+ * restore refuses it rather than re-create the link. `movements` is catalog only where
+ * {@link CATALOG_GLOBAL_ONLY} says: another household's movement refuses the same way.
  */
 export const CATALOG_KEYS = {
   activity_types: ['key'],
@@ -93,7 +94,33 @@ export const CATALOG_KEYS = {
   muscles: ['code'],
   quantity_slots: ['code', 'dimension'],
   units: ['code', 'dimension'],
-  // A global movement (household_id NULL), by its slug; `household_id` too, so a movement that
+  // A global movement, by its slug; `household_id` too (NULL on both sides), so a movement that
   // changed owner inside the hold reads as different.
   movements: ['household_id', 'slug'],
 } as const satisfies Record<string, readonly string[]>;
+
+/**
+ * A graph table whose rows outside the household are catalog rows only when this column is `NULL`.
+ * H's entry or prescription on household K's movement is a cross-household link (TEN-2c removed the
+ * writer that made one; `src/erasure/preflight.ts` (d) lets H be erased with it), and re-creating it
+ * would block K's own erasure, so the restore refuses it.
+ */
+export const CATALOG_GLOBAL_ONLY: Readonly<Record<string, string>> = { movements: 'household_id' };
+
+/**
+ * Rows that belong to a catalog row and must read the same on both sides, by the catalog table: a
+ * global movement's equipment and muscles (`CAT-3` A1), which no household's `householdRows` match,
+ * so an extract never carries them and the target must already hold them (docs/features/erasure.md).
+ * Each `via` column references the catalog row's `id`.
+ */
+export const CATALOG_DEPENDENTS: Readonly<
+  Record<string, readonly { table: string; via: string; columns: readonly string[] }[]>
+> = {
+  movements: [
+    { table: 'movement_equipment', via: 'movement_id', columns: ['equipment_code'] },
+    { table: 'movement_muscles', via: 'movement_id', columns: ['muscle_code', 'role'] },
+  ],
+};
+
+/** The name a failure of the restore carries through `redactedFailure` (the 4b runner's command). */
+export const RESTORE_NAME = 'restore-household';

@@ -1,13 +1,22 @@
-import { SEED_PUBLIC_IDS, uuidSchema } from '@mat-plan/shared';
-import { sql } from 'drizzle-orm';
+import { uuidSchema } from '@mat-plan/shared';
+import { type SQL, sql } from 'drizzle-orm';
 
 import { graphTableName, HOUSEHOLD_GRAPH, type HouseholdGraphTable } from '../../src/erasure/graph';
 import { schema } from '../../src/client';
 import { type HouseholdScope } from '../../src/scope';
 import { type Reads, rowsOf, setLocalTimeouts } from '../../src/writers/executor';
 import { householdScopeForScript } from '../../src/writers/household-scope-script';
-import { CorrectionRefusal } from '../corrections/redact';
-import { CATALOG_KEYS, COPIED_TABLES, RESTORE_COLUMN_TYPES, RESTORE_PLAN } from './plan';
+import { seedTargetIssue } from '../corrections/erasure-gates';
+import { CorrectionRefusal, redactedFailure } from '../corrections/redact';
+import {
+  CATALOG_DEPENDENTS,
+  CATALOG_GLOBAL_ONLY,
+  CATALOG_KEYS,
+  COPIED_TABLES,
+  RESTORE_COLUMN_TYPES,
+  RESTORE_NAME,
+  RESTORE_PLAN,
+} from './plan';
 
 /**
  * The copy core of `OPS-3`'s restore (`docs/plans/ops-3-restore-drill.md` §3, PR 3): one household,
@@ -31,8 +40,13 @@ import { CATALOG_KEYS, COPIED_TABLES, RESTORE_COLUMN_TYPES, RESTORE_PLAN } from 
  * against SQL `NULL`, is refused, since a text compare cannot see it.
  *
  * **No value in any message.** A refusal names tables, columns and counts only, so it passes through
- * `redactedFailure` unchanged (`RestoreRefusal` is a `CorrectionRefusal`). A database error is the
- * caller's to redact.
+ * `redactedFailure` unchanged (`RestoreRefusal` is a `CorrectionRefusal`). Anything else either
+ * exported function throws goes through `redactedFailure` here, because the inserts bind a whole
+ * table's rows and drizzle puts bound parameters in its error message, `params` and `cause`.
+ *
+ * ⚠️ **The source's isolation is the caller's.** The extract is about 30 statements; on a source with
+ * writers, READ COMMITTED could see a child row its parent read missed. The held branch has no
+ * writers; PR 4b's runner opens the source read-only (and should open it `REPEATABLE READ`).
  *
  * ⚠️ **Restored rows keep their old `updated_at`.** A v1.5 sync keyed on it would not see them as
  * changed; that is a constraint on sync's design, not something this module fixes.
@@ -60,9 +74,8 @@ export type OutsideRows = {
   readonly table: string;
   readonly foreignKey: string;
   readonly refColumns: readonly string[];
-  readonly keyColumns: readonly string[];
   readonly rows: number;
-  /** `[[...refColumns, ...keyColumns]]`, each value as text. */
+  /** `[[...refColumns, ...catalogKeyTexts]]`, each value as text. */
   readonly json: string;
 };
 
@@ -73,7 +86,10 @@ export type HouseholdExtract = {
   /** The `copy` tables, in `HOUSEHOLD_GRAPH` order. */
   readonly tables: readonly ExtractedTable[];
   readonly outside: readonly OutsideRows[];
-  /** Foreign keys that reach a row outside the household in a table with no `CATALOG_KEYS` entry. */
+  /**
+   * Foreign keys that reach a row outside the household that is not catalog: a table with no
+   * `CATALOG_KEYS` entry, or another household's row of a `CATALOG_GLOBAL_ONLY` table.
+   */
   readonly unkeyed: readonly { readonly table: string; readonly foreignKey: string }[];
   readonly untypedColumns: readonly { readonly table: string; readonly column: string }[];
   readonly jsonbNulls: readonly { readonly table: string; readonly column: string }[];
@@ -113,6 +129,36 @@ const columnList = (alias: string, cols: readonly string[]) =>
     cols.map((c) => sql`${sql.identifier(alias)}.${sql.identifier(c)}`),
     sql`, `,
   );
+
+/**
+ * The text expressions that identify catalog row `alias` of `table`, the same on either side: its
+ * `CATALOG_KEYS` columns, then each `CATALOG_DEPENDENTS` table's rows of it, sorted and joined.
+ */
+function catalogKeyTexts(table: string, alias: string): SQL[] {
+  const a = sql.identifier(alias);
+  const x = sql.identifier('x');
+  const columns: readonly string[] = (CATALOG_KEYS as Record<string, readonly string[]>)[table];
+  return [
+    ...columns.map((c) => sql`${a}.${sql.identifier(c)}::text`),
+    ...(CATALOG_DEPENDENTS[table] ?? []).map((dep) => {
+      const row = sql`concat_ws(':', ${sql.join(
+        dep.columns.map((c) => sql`${x}.${sql.identifier(c)}::text`),
+        sql`, `,
+      )})`;
+      return sql`(SELECT coalesce(string_agg(${row}, ',' ORDER BY ${row}), '')
+                    FROM ${sql.identifier(dep.table)} ${x} WHERE ${x}.${sql.identifier(dep.via)} = ${a}.id)`;
+    }),
+  ];
+}
+
+/** `fn`, with anything but a `RestoreRefusal` replaced by a value-free error (module docblock). */
+async function redacted<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    throw redactedFailure(RESTORE_NAME, err);
+  }
+}
 
 /** Every column of every `copy` table, with its `pg_type.typname`, from the catalog. */
 export async function copiedColumns(
@@ -198,7 +244,11 @@ async function householdIdOf(exec: Reads, publicId: string): Promise<number | nu
       sql`SELECT ${schema.households.id}::text AS id FROM ${schema.households} WHERE ${schema.households.publicId} = ${publicId}`,
     ),
   );
-  return rows.length === 1 ? Number(rows[0].id) : null;
+  if (rows.length !== 1) return null;
+  const id = Number(rows[0].id);
+  // The scope carries a JS number, which rounds above 2^53 (and the constructor would print it).
+  if (!Number.isSafeInteger(id)) throw new RestoreRefusal("the household's id is beyond 2^53");
+  return id;
 }
 
 /**
@@ -206,10 +256,14 @@ async function householdIdOf(exec: Reads, publicId: string): Promise<number | nu
  * reference, the memberships the restore skips (as counts), and the facts the refusals need. Reads
  * only; refuses only a household the source does not hold.
  */
-export async function extractHousehold(
+export function extractHousehold(
   source: Reads,
   householdPublicId: string,
 ): Promise<HouseholdExtract> {
+  return redacted(() => extract(source, householdPublicId));
+}
+
+async function extract(source: Reads, householdPublicId: string): Promise<HouseholdExtract> {
   if (!uuidSchema.safeParse(householdPublicId).success) {
     throw new RestoreRefusal('the household id is not a UUID');
   }
@@ -226,34 +280,49 @@ export async function extractHousehold(
   for (const fk of await outwardForeignKeys(source)) {
     const from = graphByName.get(fk.from)!;
     const to = graphByName.get(fk.to);
-    const keyColumns: readonly string[] | undefined =
-      CATALOG_KEYS[fk.to as keyof typeof CATALOG_KEYS];
+    const keyed = fk.to in CATALOG_KEYS;
+    const d = sql.identifier('d');
     // The referenced rows that are not the household's own: every one, for a reference table.
+    // NOT EXISTS, not NOT IN, so a NULL in a referenced column cannot hide every row.
     const notOurs = to
-      ? sql`AND (${columnList('d', fk.refColumns)}) NOT IN (SELECT ${sql.join(
-          fk.refColumns.map((c) => sql`${to.table}.${sql.identifier(c)}`),
-          sql`, `,
-        )} FROM ${to.table} WHERE ${to.householdRows(scope)})`
+      ? sql`AND NOT EXISTS (SELECT 1 FROM ${to.table} WHERE ${to.householdRows(scope)}
+              AND (${sql.join(
+                fk.refColumns.map((c) => sql`${to.table}.${sql.identifier(c)}`),
+                sql`, `,
+              )}) = (${columnList('d', fk.refColumns)}))`
       : sql``;
-    const texts = sql.join(
-      [...fk.refColumns, ...(keyColumns ?? [])].map(
-        (c) => sql`${sql.identifier('d')}.${sql.identifier(c)}::text`,
-      ),
-      sql`, `,
-    );
-    const [r] = rowsOf<{ n: number; json: string }>(
-      await source.execute(sql`
-        SELECT count(*)::int AS n, coalesce(json_agg(json_build_array(${texts})), '[]')::text AS json
-          FROM ${sql.identifier(fk.to)} ${sql.identifier('d')}
+    const referenced = sql`FROM ${sql.identifier(fk.to)} ${d}
          WHERE (${columnList('d', fk.refColumns)}) IN (
                  SELECT ${sql.join(
                    fk.columns.map((c) => sql`${from.table}.${sql.identifier(c)}`),
                    sql`, `,
                  )} FROM ${from.table} WHERE ${from.householdRows(scope)})
-           ${notOurs}`),
+           ${notOurs}`;
+    const globalColumn = CATALOG_GLOBAL_ONLY[fk.to];
+    if (keyed && globalColumn) {
+      const [others] = rowsOf<{ n: number }>(
+        await source.execute(
+          sql`SELECT count(*)::int AS n ${referenced} AND ${d}.${sql.identifier(globalColumn)} IS NOT NULL`,
+        ),
+      );
+      if (others.n > 0) unkeyed.push({ table: fk.to, foreignKey: fk.name });
+    }
+    const onlyGlobal =
+      keyed && globalColumn ? sql`AND ${d}.${sql.identifier(globalColumn)} IS NULL` : sql``;
+    const texts = sql.join(
+      [
+        ...fk.refColumns.map((c) => sql`${d}.${sql.identifier(c)}::text`),
+        ...(keyed ? catalogKeyTexts(fk.to, 'd') : []),
+      ],
+      sql`, `,
+    );
+    const [r] = rowsOf<{ n: number; json: string }>(
+      await source.execute(sql`
+        SELECT count(*)::int AS n, coalesce(json_agg(json_build_array(${texts})), '[]')::text AS json
+          ${referenced} ${onlyGlobal}`),
     );
     if (r.n === 0) continue;
-    if (!keyColumns) {
+    if (!keyed) {
       unkeyed.push({ table: fk.to, foreignKey: fk.name });
       continue;
     }
@@ -261,7 +330,6 @@ export async function extractHousehold(
       table: fk.to,
       foreignKey: fk.name,
       refColumns: fk.refColumns,
-      keyColumns,
       rows: r.n,
       json: r.json,
     });
@@ -272,16 +340,7 @@ export async function extractHousehold(
   const untypedColumns = columns
     .filter((c) => !allowed.includes(c.type))
     .map(({ table, column }) => ({ table, column }));
-  const jsonbNulls: { table: string; column: string }[] = [];
-  for (const c of columns.filter((x) => x.type === 'jsonb')) {
-    const g = graphByName.get(c.table)!;
-    const [r] = rowsOf<{ n: number }>(
-      await source.execute(sql`
-        SELECT count(*)::int AS n FROM ${g.table}
-         WHERE ${g.householdRows(scope)} AND jsonb_typeof(${g.table}.${sql.identifier(c.column)}) = 'null'`),
-    );
-    if (r.n > 0) jsonbNulls.push({ table: c.table, column: c.column });
-  }
+  const jsonbNulls = await jsonbNullColumns(source, scope);
 
   const ids = rowsOf<{ id: string }>(
     await source.execute(sql`
@@ -308,7 +367,8 @@ export async function extractHousehold(
     unkeyed,
     untypedColumns,
     jsonbNulls,
-    holdsSeedId: ids.some((r) => SEED_PUBLIC_IDS.has(r.id)),
+    // The erasure's own seed test; its message ("nothing erased") is not this module's.
+    holdsSeedId: seedTargetIssue(ids.map((r) => r.id)) !== null,
     members,
   };
 }
@@ -331,7 +391,7 @@ export function extractIssue(extract: HouseholdExtract): string | null {
     return `a jsonb 'null' would come back as SQL NULL in: ${extract.jsonbNulls.map((c) => `${c.table}.${c.column}`).join(', ')}; normalise it on a child branch`;
   }
   if (extract.unkeyed.length > 0) {
-    return `the household's rows reference rows outside it with no CATALOG_KEYS entry: ${extract.unkeyed.map((u) => `${u.table} (${u.foreignKey})`).join(', ')}`;
+    return `the household's rows reference another household's rows, or rows with no CATALOG_KEYS entry: ${extract.unkeyed.map((u) => `${u.table} (${u.foreignKey})`).join(', ')}`;
   }
   return null;
 }
@@ -343,7 +403,11 @@ export function extractIssue(extract: HouseholdExtract): string | null {
  * table's sequence. Then the inserts, graph reversed, ids kept, and the compare. Any failure throws,
  * and the caller rolls back.
  */
-export async function copyHousehold(target: Reads, extract: HouseholdExtract): Promise<CopyReport> {
+export function copyHousehold(target: Reads, extract: HouseholdExtract): Promise<CopyReport> {
+  return redacted(() => copy(target, extract));
+}
+
+async function copy(target: Reads, extract: HouseholdExtract): Promise<CopyReport> {
   await prepare(target);
 
   if ((await householdIdOf(target, extract.householdPublicId)) !== null) {
@@ -353,18 +417,25 @@ export async function copyHousehold(target: Reads, extract: HouseholdExtract): P
   if (issue) throw new RestoreRefusal(issue);
 
   for (const o of extract.outside) {
-    const n = o.refColumns.length;
-    const same = sql.join(
-      [...o.refColumns, ...o.keyColumns].map(
-        (c, i) =>
-          sql`${sql.identifier('d')}.${sql.identifier(c)}::text ${i < n ? sql`=` : sql`IS NOT DISTINCT FROM`} (e ->> ${i}::int)`,
+    const d = sql.identifier('d');
+    const ref = sql.join(
+      o.refColumns.map((c, i) => sql`${d}.${sql.identifier(c)}::text = (e ->> ${i}::int)`),
+      sql` AND `,
+    );
+    const key = sql.join(
+      catalogKeyTexts(o.table, 'd').map(
+        (text, i) => sql`${text} IS NOT DISTINCT FROM (e ->> ${o.refColumns.length + i}::int)`,
       ),
       sql` AND `,
     );
+    // Held until COMMIT, so a rename or owner change of a row checked here cannot slip in after it.
+    await target.execute(sql`
+      SELECT 1 FROM ${sql.identifier(o.table)} ${d}
+        JOIN jsonb_array_elements(${o.json}::jsonb) e ON ${ref} FOR SHARE OF ${d}`);
     const [r] = rowsOf<{ n: number }>(
       await target.execute(sql`
         SELECT count(*)::int AS n FROM jsonb_array_elements(${o.json}::jsonb) e
-         WHERE NOT EXISTS (SELECT 1 FROM ${sql.identifier(o.table)} ${sql.identifier('d')} WHERE ${same})`),
+         WHERE NOT EXISTS (SELECT 1 FROM ${sql.identifier(o.table)} ${d} WHERE ${ref} AND ${key})`),
     );
     if (r.n > 0) {
       throw new RestoreRefusal(
@@ -428,12 +499,31 @@ async function compareWithSource(target: Reads, extract: HouseholdExtract): Prom
   if (mismatched.length > 0) {
     throw new RestoreRefusal(`the copy does not match the source in: ${mismatched.join(', ')}`);
   }
+  // The text compare cannot tell jsonb 'null' from SQL NULL (both print `null`). The source held no
+  // jsonb 'null' (extractIssue), so one on the target is an insert that turned NULL into it.
+  const appeared = await jsonbNullColumns(target, scope);
+  if (appeared.length > 0) {
+    throw new RestoreRefusal(
+      `a jsonb 'null' appeared on the target in: ${appeared.map((c) => `${c.table}.${c.column}`).join(', ')}`,
+    );
+  }
   return { tables };
 }
 
-/** For the proofs: a `copy` table's graph entry by SQL name. Throws for any other name. */
-export function copiedGraphTable(name: string): HouseholdGraphTable {
-  const g = graphByName.get(name);
-  if (!g || !COPIED_TABLES.has(name)) throw new Error(`OPS-3: ${name} is not a copied table`);
-  return g;
+/** The copied jsonb columns in which `scope`'s rows hold a jsonb `'null'`. */
+async function jsonbNullColumns(
+  exec: Reads,
+  scope: HouseholdScope,
+): Promise<{ table: string; column: string }[]> {
+  const found: { table: string; column: string }[] = [];
+  for (const c of (await copiedColumns(exec)).filter((x) => x.type === 'jsonb')) {
+    const g = graphByName.get(c.table)!;
+    const [r] = rowsOf<{ n: number }>(
+      await exec.execute(sql`
+        SELECT count(*)::int AS n FROM ${g.table}
+         WHERE ${g.householdRows(scope)} AND jsonb_typeof(${g.table}.${sql.identifier(c.column)}) = 'null'`),
+    );
+    if (r.n > 0) found.push({ table: c.table, column: c.column });
+  }
+  return found;
 }
