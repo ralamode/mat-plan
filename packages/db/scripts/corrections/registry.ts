@@ -1457,8 +1457,9 @@ export const REMOVE_PROGRAMS_NAME = 'remove-programs';
  * - **`--apply` restates the dry run's digest** over the programs and the copies the removal keeps
  *   (`removalDigest`), required before connecting and compared with what the core read under its
  *   lock, before the commit: a copy made since the dry run refuses.
- * - **Output:** counts and the digest in both modes; the ids, under `REMOVAL_HEADING`, only on a dry
- *   run `idsPrintable` passes. Standing: never dated.
+ * - **Output:** counts in both modes; the ids, under `REMOVAL_HEADING`, and the digest only on a
+ *   dry run `idsPrintable` passes (round 1: a run that prints no id gives nothing `--apply` can
+ *   restate), and the digest under `--apply`. Standing: never dated.
  */
 const removeProgramsEntry: Correction = {
   name: REMOVE_PROGRAMS_NAME,
@@ -1495,7 +1496,10 @@ const removeProgramsEntry: Correction = {
           apply: at.apply,
           printIds: idsPrintable(at.url),
         }),
-      applyHint: (report) => removalApplyHint(report.total, programs, copiesOf(report)),
+      applyHint: (report, at) =>
+        removalApplyHint(report.total, programs, copiesOf(report), {
+          printIds: idsPrintable(at.url),
+        }),
       pointer: { dry: note(REMOVAL_RUNBOOK_BEFORE), apply: note(REMOVAL_RUNBOOK_AFTER) },
     });
   },
@@ -1634,7 +1638,7 @@ type HouseholdErasure = {
    * The dry run's summary after "To apply, re-run with": what `--apply` must restate (correctness 4).
    * Absent: `EXPECT_ERASED_ROWS=<total> and --apply`.
    */
-  applyHint?: (report: ErasureReport) => string;
+  applyHint?: (report: ErasureReport, at: { url: string }) => string;
   /** The dry run's note for whichever id missed (R3-3: two texts, no id). */
   notFound: { household: string; athlete?: string };
   /** The account lines (R0: a count; 2b: the `PERSONAL` block). */
@@ -1738,7 +1742,7 @@ async function runHouseholdErasure(
           ...(await entry.accounts(txDb, scope, report, { apply: false, url })),
           summaryLine(
             `${tablesWithRows(report)} table(s), ${report.total} row(s) would be erased. To apply, ` +
-              `re-run with ${entry.applyHint?.(report) ?? `${EXPECT_ERASED_ROWS}=${report.total} and --apply`}.`,
+              `re-run with ${entry.applyHint?.(report, { url }) ?? `${EXPECT_ERASED_ROWS}=${report.total} and --apply`}.`,
           ),
           ...(entry.pointer ? [entry.pointer.dry] : []),
           pin,

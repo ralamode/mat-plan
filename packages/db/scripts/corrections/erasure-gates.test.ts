@@ -1045,14 +1045,25 @@ describe("remove-programs' output and restatement (R3b-5)", () => {
       expect(text).not.toMatch(/[0-9a-f]{8}-/);
       expect(text).not.toContain(REMOVAL_HEADING);
       expect(text).toContain('programs: 2; copies kept: 1');
-      expect(text).toContain(`${REMOVAL_DIGEST_PREFIX}${removalDigest(programs, copies)}`);
     }
   });
 
-  it("the dry run's summary names the total and the digest by value", () => {
-    const hint = removalApplyHint(17, programs, copies);
+  it('the digest prints under --apply and on a dry run that prints the ids, never on a counts-only one', () => {
+    const digest = `${REMOVAL_DIGEST_PREFIX}${removalDigest(programs, copies)}`;
+    const text = (at: { apply: boolean; printIds: boolean }) =>
+      removalLines(programs, copies, at).map(lineText).join('\n');
+    expect(text({ apply: false, printIds: true })).toContain(digest);
+    expect(text({ apply: true, printIds: true })).toContain(digest);
+    expect(text({ apply: false, printIds: false })).not.toContain(REMOVAL_DIGEST_PREFIX);
+  });
+
+  it("the dry run's summary names the total and the digest by value, only where the ids print", () => {
+    const hint = removalApplyHint(17, programs, copies, { printIds: true });
     expect(hint).toContain(`${EXPECT_ERASED_ROWS}=17`);
     expect(hint).toContain(`${EXPECT_REMOVE_PROGRAMS}=${removalDigest(programs, copies)}`);
+    const countsOnly = removalApplyHint(17, programs, copies, { printIds: false });
+    expect(countsOnly).not.toContain('=');
+    expect(countsOnly).toMatch(/from a dry run against production/);
   });
 
   it('NOT FOUND names positions, never an id', () => {

@@ -4464,7 +4464,7 @@ async function verifyRemoveProgramsEntry({ A_SCOPE, B_SCOPE }: VerifyContext): P
           () => correctionNamed(name).run(tx as unknown as Database, false),
         ),
         new RegExp(`^${L} is set beside .*one target per sitting`),
-        `${name} refuses while ${L} is set`,
+        `${name} refuses while ${L} is set${name === ERASE_HOUSEHOLD_NAME ? ' (mutation 869)' : ''}`,
       );
     }
     assert.deepEqual(
@@ -4496,6 +4496,13 @@ async function verifyRemoveProgramsEntry({ A_SCOPE, B_SCOPE }: VerifyContext): P
         lines.includes('programs: 2; copies kept: 1; ids are printed against production only') &&
           removalOutputParts(lines).programs === null,
         `PRIV-3 3b-ii: a dry run against ${what} prints counts only, no id`,
+      );
+      // Round 1 (Codex, db-safety): nothing --apply could restate without the ids read back.
+      assert.ok(
+        !lines.some(
+          (l) => l.startsWith(REMOVAL_DIGEST_PREFIX) || l.includes(`${EXPECT_REMOVE_PROGRAMS}=`),
+        ),
+        `PRIV-3 3b-ii: a dry run against ${what} prints no removal digest (mutation 867)`,
       );
     }
     const values = restated(await run({}, false));
@@ -4541,8 +4548,33 @@ async function verifyRemoveProgramsEntry({ A_SCOPE, B_SCOPE }: VerifyContext): P
 
   // ── 4 · --apply restates the dry run: a copy made since refuses, the total unchanged (847) ──────
   await rolledBack(async (tx) => {
-    const { f, run, restated } = await family(tx);
+    const { f, list, run, restated } = await family(tx);
     const values = restated(await run({}, false));
+    const L = ERASURE_TARGET_ENV.programs;
+    // Round 1 (db-safety P2-2): a list changed since the dry run, typed back with its own total and
+    // the old digest. Only the digest's program half can refuse it.
+    const single = restated(await run({ [L]: list[0] }, false));
+    await refuses(
+      run(
+        {
+          [L]: list[0],
+          [EXPECT_ERASED_ROWS]: single[EXPECT_ERASED_ROWS],
+          [EXPECT_REMOVE_PROGRAMS]: values[EXPECT_REMOVE_PROGRAMS],
+        },
+        true,
+      ),
+      /^EXPECT_REMOVE_PROGRAMS does not match these programs/,
+      "remove-programs --apply refuses the two-program digest on a one-program list, with that list's own total (mutation 868)",
+    );
+    // Round 1 (Codex P2): the right digest with a stale total.
+    await refuses(
+      run(
+        { ...values, [EXPECT_ERASED_ROWS]: String(Number(values[EXPECT_ERASED_ROWS]) + 1) },
+        true,
+      ),
+      new RegExp(`but ${EXPECT_ERASED_ROWS} is `),
+      'remove-programs --apply refuses a total unlike the dry run, with the right digest',
+    );
     // A second copy of the listed workout, into the shared program: a row no count of the walk sees.
     await f.workout(A_SCOPE, f.sharedBlock, 'Copied since the dry run', false, f.day.workoutId);
     const aBefore = await graphRowTexts(tx, A_SCOPE);

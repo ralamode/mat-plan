@@ -2883,7 +2883,10 @@ steps 5 and 5a are the verification steps that section runs up to.
 
 **5a. Remove the programs the household answered "remove" for.** One run per household, every
 "remove" in one list. At the hidden prompt, give the ledger's "remove" answers: the programs'
-`public_id`s on one line, separated by spaces, never the dry run's `removable` lines.
+`public_id`s on one line, separated by spaces, never the dry run's `removable` lines. **Join them
+on one line before pasting:** `read` takes the first line only, and the shell runs every later line
+as a command, so the rest of the ids land in its history. If that happens, delete those history
+lines, and give the list again.
 
 ```sh
 read -rs ERASE_REMOVE_PROGRAMS
@@ -2929,7 +2932,7 @@ Its refusals rolled back:
 - A `40P01` (a deadlock) or a `55P03` (the lock timeout): it rolled back; re-run from the dry run.
 
 No `✓ erased` line and no refusal: the outcome is `unknown`. Dry run again in the same shell: it
-counts as committed only when the `target:` is the same, it prints `production pin: yes`, and it says
+counts as committed only when the `target:` is the same, it prints `production pin: yes` and no migration note, and it says
 `NOT FOUND` for every position (`M of M`). Found: nothing committed; start again at the dry run.
 
 Then `unset ERASE_HOUSEHOLD_PUBLIC_ID ERASE_REMOVE_PROGRAMS PROD_DB PROD_DB_PASSWORD`, close the
@@ -3160,14 +3163,17 @@ SELECT m.id, m.public_id FROM movements m
    AND NOT EXISTS (SELECT 1 FROM entries e WHERE e.movement_id = m.id);
 ```
 
-**When report (1) and (2) are empty and STOP 1 reads 0, run the script, not the transaction below.**
+**When report (1) and (2) are empty, STOP 1 reads 0, and no athlete of the household has a target on
+its prescriptions, run the script, not the transaction below.** (Check the last with STOP 1's
+`target` arm, `p.household_id = :H`.)
 Nothing then refers to the program but its own rows and copies of its workouts, which is exactly what
 `remove-programs` removes, with its checks, its locks and its digest. Run ["Erase one
 athlete"](#erase-one-athlete-fam-1-step-5) → step 5a in a sitting of its own: step 2's sitting rules
 (one shell, each value by hidden prompt, merges to `main` frozen) with only the household id, the
 list and the direct string, and this section's restore branch (held 3 days) cut first. Report (3)'s
-copies are the ones its dry run lists. A program someone is or was on, or has logged against, is
-refused by the script: that one is this section's hand transaction, told who and accepted.
+copies are the ones its dry run lists. A program someone is or was on, has a target on, or has logged
+against, is refused by the script (a `pre-flight (…)` line): that one is this section's hand
+transaction, told who and accepted.
 
 **Apply.** Lock first: `SELECT id FROM program_blocks WHERE id = :B AND household_id = :H AND kind =
 'template' FOR UPDATE;` (one row, or `ROLLBACK`), then `SELECT id FROM workouts WHERE block_id = :B FOR UPDATE;` and `SELECT id FROM prescriptions WHERE block_id = :B FOR UPDATE;`. The first stops an assignment or a program edit; the other two stop a session or entry being logged against it (the row writer locks no program row, but each insert's FK check waits on these). A write that waited fails `23503` once this commits. Then, in the household delete's order (rows 8–10),
@@ -3411,7 +3417,8 @@ outcome (`committed`; `unknown`, then step 5a's read-back; `refused: asked again
 the dry run or a `pre-flight` line; or `withdrawn`), the target host, and the dates. Never the
 `removable` marks, and never which check refused or whose row it was. **Kept:** after an athlete
 erasure, until that erasure's restore window has passed (7 days; no second branch is cut, and
-`OPS-3`'s replay runs `remove-programs` again from this entry), or, when it ran more than 4 days
+`OPS-3`'s replay re-applies it from this entry; the restore guard's target lines for it are `OPS-3`
+PR 2's to define, as for every entry), or, when it ran more than 4 days
 after that erasure, until 3 days after the removal, with its own branch; a `refused: asked again`
 entry until the household answers (asked once more; with no answer after 30 days it counts as keep,
 and the entry is deleted), then as this section's program case; a `withdrawn` one is deleted then.

@@ -1066,7 +1066,10 @@ export function removalLines(
       (apply || printIds ? '' : '; ids are printed against production only'),
   );
   const digest = note(`${REMOVAL_DIGEST_PREFIX}${removalDigest(programs, copiesKept)}`);
-  if (apply || !printIds) return [counts, digest];
+  // Round 1 (Codex, db-safety): a dry run that prints no id prints no digest either, so `--apply`
+  // cannot be restated from a run whose ids were never read back.
+  if (!apply && !printIds) return [counts];
+  if (apply) return [counts, digest];
   return [
     counts,
     note(REMOVAL_HEADING),
@@ -1077,12 +1080,22 @@ export function removalLines(
   ];
 }
 
-/** The dry run's summary for `remove-programs`: the total and the digest, both by value. */
+/**
+ * The dry run's summary for `remove-programs`: the total and the digest, both by value, where the
+ * ids print; elsewhere neither, and where to get them.
+ */
 export function removalApplyHint(
   total: number,
   programs: readonly string[],
   copiesKept: readonly string[],
+  { printIds }: { printIds: boolean },
 ): string {
+  if (!printIds) {
+    return (
+      `${EXPECT_ERASED_ROWS} and ${EXPECT_REMOVE_PROGRAMS} from a dry run against production, where ` +
+      'the ids and the digest print, and --apply'
+    );
+  }
   return (
     `${EXPECT_ERASED_ROWS}=${total}, ${EXPECT_REMOVE_PROGRAMS}=${removalDigest(programs, copiesKept)} ` +
     'and --apply, once each id above is read back'

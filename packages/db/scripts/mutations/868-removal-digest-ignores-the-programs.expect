@@ -1,0 +1,1 @@
+PRIV-3 3b-ii: remove-programs --apply refuses the two-program digest on a one-program list, with that list's own total (mutation 868)

@@ -1286,7 +1286,7 @@ unless the household says that removal still stands. **A program removal run by 
 answer (keep, clear the name, or remove), the outcome (`committed`; `unknown` and its read-back;
 `refused: asked again`; `withdrawn`), the target host and the dates; never which check refused or
 whose row it was. After an athlete erasure it is kept until that erasure's restore window has passed
-(7 days), since no second branch is cut and a replay runs the removal again from it; when it ran
+(7 days), since no second branch is cut and a replay after a restore re-applies the removal from it; when it ran
 more than 4 days after the erasure, until 3 days after the removal, with its own branch; on an
 ordinary request, as an item entry (3 days). `refused: asked again` is kept until the household
 answers: asked once more, with no answer after 30 days it counts as keep and the entry is deleted

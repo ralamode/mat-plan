@@ -333,7 +333,8 @@ or remove; never its name), and no login ids unless their account went too. If y
 request, it is deleted then. Removing a program keeps a record of its own: the internal identifier
 of the household and of each program removed, and of each copied workout we kept with your answer,
 and whether it was removed. It is kept until the restore window after the athlete's erasure has
-passed; when we have asked you again, until you answer or the 30 days are up. Any athlete can be erased on request: every athlete in the app was
+passed, or, if the program is removed more than four days after the erasure, until three days after
+it; when we have asked you again, until you answer or the 30 days are up. Any athlete can be erased on request: every athlete in the app was
 added through it.
 
 **A program, a workout or a movement you typed can't be deleted in the app, but the household owner
