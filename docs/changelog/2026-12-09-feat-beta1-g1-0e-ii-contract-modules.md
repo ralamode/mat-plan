@@ -10,3 +10,7 @@ tests, test fakes and the preview route only; nothing a person sees on a live pa
   preview route until onboarding builds them. The day fake answers value origins through the
   shared rule 2w's writer will call, keeps un-ticked sets, and answers a replay after an amend as
   not applied.
+- **Bundle baseline** moved with this PR (CI run 48374999846): the day page `/p/[profileId]` loads
+  13.1 KiB less, since the day's copy no longer reaches the program builder's modules; the dev-only
+  preview `/design/program` loads 11.4 KiB more (the two onboarding stubs, their seeds and the
+  starter fake); every other route moves by at most 219 B.
