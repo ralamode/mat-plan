@@ -1,8 +1,8 @@
 diff --git a/packages/db/scripts/restore/copy.ts b/packages/db/scripts/restore/copy.ts
-index 2579b63a4..75b4334e2 100644
+index f51d866b2..82fa5e937 100644
 --- a/packages/db/scripts/restore/copy.ts
 +++ b/packages/db/scripts/restore/copy.ts
-@@ -462,7 +462,7 @@ async function copy(target: Reads, extract: HouseholdExtract): Promise<CopyRepor
+@@ -465,7 +465,7 @@ async function copy(target: Reads, extract: HouseholdExtract): Promise<CopyRepor
    // Parent before child. `OVERRIDING SYSTEM VALUE` keeps every id; the sequence is never touched.
    const byTable = new Map(extract.tables.map((t) => [t.table, t]));
    const insertOrder = [...COPY_GRAPH].reverse();

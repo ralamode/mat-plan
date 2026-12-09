@@ -1,8 +1,8 @@
 diff --git a/packages/db/scripts/restore/copy.ts b/packages/db/scripts/restore/copy.ts
-index 2579b63a4..318bc5603 100644
+index f51d866b2..ebad34d7d 100644
 --- a/packages/db/scripts/restore/copy.ts
 +++ b/packages/db/scripts/restore/copy.ts
-@@ -492,7 +492,7 @@ async function compareWithSource(target: Reads, extract: HouseholdExtract): Prom
+@@ -495,7 +495,7 @@ async function compareWithSource(target: Reads, extract: HouseholdExtract): Prom
      tables.push({
        table: name,
        rows: copied.rows,
