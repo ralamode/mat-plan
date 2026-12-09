@@ -132,7 +132,7 @@ const columnList = (alias: string, cols: readonly string[]) =>
 
 /**
  * The text expressions that identify catalog row `alias` of `table`, the same on either side: its
- * `CATALOG_KEYS` columns, then each `CATALOG_DEPENDENTS` table's rows of it, sorted and joined.
+ * `CATALOG_KEYS` columns, then each `CATALOG_DEPENDENTS` table's rows of it, as a sorted jsonb array.
  */
 function catalogKeyTexts(table: string, alias: string): SQL[] {
   const a = sql.identifier(alias);
@@ -141,11 +141,13 @@ function catalogKeyTexts(table: string, alias: string): SQL[] {
   return [
     ...columns.map((c) => sql`${a}.${sql.identifier(c)}::text`),
     ...(CATALOG_DEPENDENTS[table] ?? []).map((dep) => {
-      const row = sql`concat_ws(':', ${sql.join(
+      // A jsonb array per row, not a joined string: codes are free text, so 'a' + 'b' must not read
+      // as the single code 'a,b'.
+      const row = sql`jsonb_build_array(${sql.join(
         dep.columns.map((c) => sql`${x}.${sql.identifier(c)}::text`),
         sql`, `,
       )})`;
-      return sql`(SELECT coalesce(string_agg(${row}, ',' ORDER BY ${row}), '')
+      return sql`(SELECT coalesce(jsonb_agg(${row} ORDER BY ${row})::text, '[]')
                     FROM ${sql.identifier(dep.table)} ${x} WHERE ${x}.${sql.identifier(dep.via)} = ${a}.id)`;
     }),
   ];
@@ -428,18 +430,19 @@ async function copy(target: Reads, extract: HouseholdExtract): Promise<CopyRepor
       ),
       sql` AND `,
     );
-    // Held until COMMIT, so a rename or owner change of a row checked here cannot slip in after it.
-    await target.execute(sql`
-      SELECT 1 FROM ${sql.identifier(o.table)} ${d}
-        JOIN jsonb_array_elements(${o.json}::jsonb) e ON ${ref} FOR SHARE OF ${d}`);
+    // One statement checks and locks: a row counts only if it matches its key AND is locked (held
+    // until COMMIT), so a row that appears or changes between a lock and a separate check cannot
+    // pass. Each element names one distinct row, so a full count means every reference matched.
     const [r] = rowsOf<{ n: number }>(
       await target.execute(sql`
-        SELECT count(*)::int AS n FROM jsonb_array_elements(${o.json}::jsonb) e
-         WHERE NOT EXISTS (SELECT 1 FROM ${sql.identifier(o.table)} ${d} WHERE ${ref} AND ${key})`),
+        SELECT count(*)::int AS n FROM (
+          SELECT 1 FROM ${sql.identifier(o.table)} ${d}
+            JOIN jsonb_array_elements(${o.json}::jsonb) e ON ${ref} AND ${key}
+             FOR SHARE OF ${d}) locked`),
     );
-    if (r.n > 0) {
+    if (r.n !== o.rows) {
       throw new RestoreRefusal(
-        `${r.n} of the ${o.rows} ${o.table} rows the household references (${o.foreignKey}) are missing on the target or name a different row`,
+        `${o.rows - r.n} of the ${o.rows} ${o.table} rows the household references (${o.foreignKey}) are missing on the target or name a different row`,
       );
     }
   }

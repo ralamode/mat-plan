@@ -211,7 +211,9 @@ async function refusalOf(
   }
   assert.ok(thrown instanceof RestoreRefusal, `OPS-3 3: ${what} refuses with a RestoreRefusal`);
   const message = (thrown as Error).message;
-  assert.match(message, pattern, `OPS-3 3: ${what}: refused for that reason`);
+  // The reason is printed (it is value-free, asserted below), so a mutation's .expect can name the
+  // reason it must be replaced by, not only the assertion that fails.
+  assert.match(message, pattern, `OPS-3 3: ${what}: refused for that reason (got: ${message})`);
   assert.ok(
     message.endsWith('nothing restored') &&
       !holdsUuid(message) &&
@@ -458,6 +460,20 @@ async function verifyExtractRefusals(
     fixtureTexts,
     /not a UUID/,
   );
+  await rolledBack(async (sp) => {
+    // A real row whose bigint id a JS number would round (2^53 + 1): refused, and the id not printed.
+    const big = newId();
+    await sp.execute(sql`
+      INSERT INTO ${schema.households} (id, public_id, name) OVERRIDING SYSTEM VALUE
+      VALUES (${'9007199254740993'}::bigint, ${big}, 'verify OPS-3 big id')`);
+    const message = await refusalOf(
+      extractHousehold(asTx(sp), big),
+      'a household id beyond 2^53',
+      fixtureTexts,
+      /beyond 2\^53/,
+    );
+    assert.ok(!/9007199254740\d{3}/.test(message), 'OPS-3 3: the beyond-2^53 refusal prints no id');
+  }, tx);
 
   assert.match(
     extractIssue(await extractHousehold(asTx(tx), SEED_HOUSEHOLD_PUBLIC_ID)) ?? '',
@@ -588,6 +604,13 @@ async function verifyCopyRefusals(
   await refuses('a global movement missing a muscle row on the target', differs, async (sp) => {
     await sp.execute(
       sql`DELETE FROM ${schema.movementMuscles} WHERE id = (SELECT min(id) FROM ${schema.movementMuscles} WHERE movement_id = ${globalId})`,
+    );
+    return extract;
+  });
+  // Each CATALOG_DEPENDENTS entry on its own: dropping either from the map turns one of these green.
+  await refuses('a global movement missing an equipment row on the target', differs, async (sp) => {
+    await sp.execute(
+      sql`DELETE FROM ${schema.movementEquipment} WHERE id = (SELECT min(id) FROM ${schema.movementEquipment} WHERE movement_id = ${globalId})`,
     );
     return extract;
   });
