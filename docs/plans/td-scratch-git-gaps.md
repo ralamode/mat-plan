@@ -28,36 +28,54 @@ gaps, each held at P2 because no caller hits one today:
 
 1. **Coverage, wider spellings (gap 1).** A non-comment line is a git line when it holds a bare `git`
    word (today's rule), **or** a word whose last path segment is `git` (`/usr/bin/git`,
-   `"$SHIM/git"`), **or** a `${NAME:-git}` / `${NAME-git}` expansion. A planted test using each of the
-   three, without the helper, is refused. The real tree still passes: the three real lines this newly
-   reads as git (`hooks.test.sh:256`/`:596`, `changed-scopes.test.sh:238`) are in files that already
-   source the helper.
-2. **Coverage, a call that counts (gap 2).** The call is a line of the form
-   `scratch_git_unchanged || <name>=$((` (its result goes into a counter). It must come after the last
-   git line **and before the first top-level `exit`** (a line starting `exit` in column 0). Planted
-   `scratch_git_unchanged || true`, a bare `scratch_git_unchanged`, and a counted call after a
-   column-0 `exit` are each refused.
+   `"$SHIM/git"`), **or** a `${NAME:-git}`, `${NAME-git}`, `${NAME:=git}` or `${NAME=git}` expansion.
+   A planted test using each of `/usr/bin/git`, `"$SHIM/git"`, `${G:-git}` and `${G-git}`, without the
+   helper, is refused. The real tree still passes: the lines this newly reads as git
+   (`hooks.test.sh:256`, `changed-scopes.test.sh:238`, `scratch-git.test.sh:60`) are in files that
+   source the helper before them.
+2. **Coverage, a call that counts (gap 2).** The call is a line that starts in column 0 with
+   `scratch_git_unchanged || <name>=$((` (its result goes into a counter), and `<name>` appears as a
+   word on a later non-comment line (the counter is read). It must come after the last git line **and
+   before the first top-level `exit`** (a line starting `exit` in column 0). Planted
+   `scratch_git_unchanged || true`, a bare `scratch_git_unchanged`, an indented counted call inside a
+   function, a counter nobody reads, and a counted call after a column-0 `exit` are each refused.
+   **Plant bodies are built so the scanned self-test itself never holds a column-0 `exit`** (the
+   after-`exit` plant is written with `printf`, not a heredoc), since the real-tree case scans
+   `scratch-git.test.sh` too.
 3. **Coverage, the source line (gaps 3 and 7).** Lines ending in `\` are joined before matching, so a
    two-line `source \` is recognised. The source line must end in `|| exit 1`. A planted source line
-   without it is refused; all sixteen real source lines gain it.
-4. **End check from any folder (gap 4).** Every read in the helper's fingerprint runs as
-   `git -C / --git-dir=<absolute>`. A case that sources the helper, makes a folder, `cd`s into it,
-   deletes it and then calls the check passes (exit 0, ✓).
-5. **CI captured at source time (gap 5).** The helper records `CI` when it is sourced and the check
+   without it is refused; all sixteen real source lines, and the plants, gain it. The five existing
+   plants move to the counted form (`|| fails=$((fails + 1))`, read on a later line) and a guarded
+   source line, so each still fails for the one reason it names.
+4. **`source` returns 0 (made load-bearing by 3).** The helper ends with an explicit `:` and a comment
+   that callers rely on it. The test's `child()` runs `source "$0" || exit 97`, and every child case
+   asserts the exit is not 97, so a helper whose `source` fails cannot pass a case.
+5. **End check from any folder (gap 4).** Every git call in the fingerprint goes through one function,
+   `git -C / --git-dir=<absolute> …` (six calls today, the inherited-index read included). A case that
+   sources the helper, makes a folder, `cd`s into it, deletes it and then calls the check passes (exit
+   0, ✓); the same case with a planted `GIT_INDEX_FILE` passes too.
+6. **CI captured at source time (gap 5).** The helper records `CI` when it is sourced and the check
    reads the recorded value. A case that sources under `CI=true` with no repository, then
-   `unset CI`, then calls the check, fails.
-6. **Relative paths (gap 6).** A case plants `GIT_DIR` and `GIT_INDEX_FILE` as paths relative to the
+   `unset CI`, then calls the check, fails. (Evidence of the gap: `mutations.test.sh:19` unsets `CI`;
+   `check-bundle-size.test.sh:105` and `:223-224` set it to empty and to `1`.)
+7. **Relative paths (gap 6).** A case plants `GIT_DIR` and `GIT_INDEX_FILE` as paths relative to the
    sourcing folder (an inherited repository and its alternate index), `cd`s elsewhere, changes the
    inherited index, and the check reports the inherited git directory changed. The same case with no
    change passes.
-7. `pnpm guards:test` passes. Each new case kills the helper or coverage mutant it names (Test plan).
+8. **An inherited index file that does not exist** (found by the lens outside the plan, from #965)
+   reads as an empty index today, so the index is not watched. The fingerprint records whether the
+   inherited index file exists; a case plants a missing `GIT_INDEX_FILE`, creates it during the run,
+   and the check fails.
+9. `pnpm guards:test` passes. Each new case kills the helper or coverage mutant it names (Test plan).
 
 ## File-by-file changes
 
 - **`.github/scripts/scratch-git.sh`**:
-  - `_scratch_git_print` reads through `git -C / --git-dir="$gd"` (five calls); the resolution of
-    `SCRATCH_GIT_WATCH` and this checkout already uses `-C`.
+  - `_scratch_git_print` starts git only through `_scratch_git_g() { git -C / --git-dir="$gd" "$@"; }`
+    (six calls); the resolution of `SCRATCH_GIT_WATCH` and this checkout already uses `-C`. With an
+    inherited index, the fingerprint adds `present`/`absent` for the file.
   - `_scratch_git_ci="${CI:-}"` at source time; `scratch_git_unchanged` tests it instead of `CI`.
+  - Ends with `:` and a comment: callers' `|| exit 1` relies on `source` returning 0.
   - Header: the usage lines show `|| exit 1` on the `source` line, and the coverage sentence names the
     three spellings and the counted-call rule. It still says that a git started by a script the test
     runs is not seen.
@@ -65,8 +83,9 @@ gaps, each held at P2 because no caller hits one today:
   - The coverage function's git test: the three patterns in criterion 1; the source test joins
     backslash continuations and requires `|| exit 1`; the call test is criterion 2's form, before the
     first column-0 `exit`.
-  - New cases: the planted coverage offenders of criteria 1–3, the deleted-folder case (4), the
-    CI-unset case (5) and the relative-path case (6).
+  - New cases: the planted coverage offenders of criteria 1–3, the deleted-folder cases (5), the
+    CI-unset case (6), the relative-path case (7) and the missing-index case (8). `child()` guards its
+    `source` (4). The five existing plants are updated per criterion 3.
   - Its own `source` line gains `|| exit 1`.
 - **The sixteen sourcing self-tests** (`hooks.test.sh`, `hold-the-bar/check.test.sh`,
   `mutations.test.sh` and thirteen in `.github/scripts/`): `|| exit 1` appended to the `source` line.
@@ -81,17 +100,24 @@ points at the helper and needs no edit.
 - `bash .github/scripts/scratch-git.test.sh`, plus these mutants, each killed by the case named (run
   from a `git archive` copy, so the working tree is never patched):
 
-  | Mutant                                   | Killed by                                   |
-  | ---------------------------------------- | ------------------------------------------- |
-  | path-ending-`/git` pattern removed       | coverage: `/usr/bin/git` planted            |
-  | `${NAME:-git}` pattern removed           | coverage: `"${G:-git}"` planted             |
-  | call accepted without `\|\| <name>=$((`  | coverage: `\|\| true` and bare call planted |
-  | column-0 `exit` ignored                  | coverage: call after `exit` planted         |
-  | `\|\| exit 1` not required               | coverage: unguarded source planted          |
-  | continuation not joined                  | coverage: two-line `source \` passes        |
-  | `-C /` dropped from `_scratch_git_print` | end check: deleted final folder             |
-  | `CI` read at check time                  | end check: CI unset after sourcing          |
-  | relative `GIT_INDEX_FILE` kept relative  | end check: relative paths                   |
+  | Mutant                                                | Killed by                                               |
+  | ----------------------------------------------------- | ------------------------------------------------------- |
+  | path-ending-`/git` pattern only accepts a leading `/` | coverage: `"$SHIM/git"` planted                         |
+  | path-ending-`/git` pattern removed                    | coverage: `/usr/bin/git` planted                        |
+  | `${NAME:-git}` pattern requires the colon             | coverage: `${G-git}` planted                            |
+  | `${NAME:-git}` pattern removed                        | coverage: `"${G:-git}"` planted                         |
+  | call accepted without `\|\| <name>=$((`               | coverage: `\|\| true` and bare call planted             |
+  | call accepted when indented                           | coverage: counted call inside a function planted        |
+  | counter not required to be read later                 | coverage: unread counter planted                        |
+  | column-0 `exit` ignored                               | coverage: call after `exit` planted                     |
+  | `\|\| exit 1` not required                            | coverage: unguarded source planted                      |
+  | continuation not joined                               | coverage: two-line `source \` passes                    |
+  | `-C /` dropped from `_scratch_git_g`                  | end check: deleted final folder                         |
+  | `-C /` dropped from the inherited-index read only     | end check: deleted final folder with an inherited index |
+  | `CI` read at check time                               | end check: CI unset after sourcing                      |
+  | relative `GIT_INDEX_FILE` kept relative               | end check: relative paths                               |
+  | inherited index's presence not recorded               | end check: missing inherited index created              |
+  | helper's last top-level command returns 1             | every child case (exit 97)                              |
 
 - `pnpm guards:test` once locally, under the heavy-run lock; CI's `quality` runs it again.
 
@@ -103,6 +129,11 @@ points at the helper and needs no edit.
 - **A column-0 `exit` inside an unindented `if` block** counts as top-level. No guard self-test has
   one before its call today (checked: the two column-0 `exit`s, `check-bundle-size.test.sh:279` and
   `code-health.test.sh:273`, follow the call). If one appears, the refusal names the line.
+- **Known limits of a text check:** a column-0 call inside an unindented `if false` block, or a
+  counter that is read but does not reach the exit status, still pass. The check stops the mistakes
+  that are easy to make (a discarded result, an indented or unreachable call), not deliberate ones.
+- A test that exports its own `GIT_INDEX_FILE` after sourcing leaks it into this checkout's index read
+  (with or without `-C /`). No caller does; the header says so.
 - Rollback: revert the PR.
 
 ## Out-of-scope / declined
@@ -125,3 +156,25 @@ points at the helper and needs no edit.
 > workflow permission, secret or action changes, so no security lens; no external read for this kind.
 > Roadmap alignment (2026-12-09): advances no roadmap item; a tech-debt row from #965's review, owned
 > by the ci-savings lane; checked against the private roadmap, nothing to add here.
+
+> Plan round 1 (2026-12-09): correctness, Opus, about 88k tokens · 4 min. `BLOCKING 1 · SHOULD 4 · NIT 3`.
+
+- **BLOCKING 1: the after-`exit` plant, written as a heredoc, puts a column-0 `exit` in
+  `scratch-git.test.sh` itself, so the real-tree case refuses the file.** Accepted: that plant is
+  built with `printf`; criterion 2 says plant bodies never hold a column-0 `exit`.
+- **SHOULD 1: the five existing plants fail under the new rules for the wrong reason.** Accepted:
+  criterion 3 moves them to the counted form and a guarded source line.
+- **SHOULD 2: six git calls, not five; dropping `-C /` from the inherited-index read alone survives.**
+  Accepted: one `_scratch_git_g` function for every call, a deleted-folder case with an inherited
+  index, and its mutant row.
+- **SHOULD 3: `|| exit 1` makes `source`'s status load-bearing, and nothing tests it.** Accepted:
+  criterion 4 (a final `:`, `child()` exits 97 on a failed source, each case asserts not 97).
+- **SHOULD 4: an indented call in a function that never runs, or an unread counter, still passes.**
+  Accepted: the call starts in column 0 and its counter is read on a later line, each with a plant
+  and a mutant; `if false` at column 0 is recorded under Risks as a known limit.
+- **NIT 1: the list of newly read lines.** Accepted: `hooks.test.sh:596` already matched;
+  `scratch-git.test.sh:60` added.
+- **NIT 2: `check-bundle-size.test.sh` also changes `CI`.** Accepted: named in criterion 6.
+- **NIT 3: plant `"$SHIM/git"` and `${G-git}`; widen to `:?[-=]`.** Accepted.
+- **Also found: an inherited index file that does not exist reads as an empty index** (from #965).
+  Accepted as criterion 8: the fingerprint records the file's presence, with a case and a mutant.
