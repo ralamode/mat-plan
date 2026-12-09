@@ -76,7 +76,7 @@ export type Case = {
   id: string;
   /** The member the case is about. A setup call (Put on before a ✓) does not count. */
   action: keyof DayActions | keyof ProgramActions;
-  /** PR 10 widens this for RG06. */
+  /** Only an action entry has a case (P70); a component or correction entry is its owner's test. */
   layer: 'action';
   /** Who is signed in: a login, never a profile. Anything but `owner` is real only. */
   as: 'owner' | 'no-household';

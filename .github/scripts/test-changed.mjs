@@ -70,17 +70,23 @@ export const REQUIRED_SCANNERS = [
   'apps/web/test/copy-is-keyed.test.ts',
   'packages/db/src/writers/no-bare-unhide.test.ts',
   'apps/web/lib/privacy/notice-content.test.ts',
+  'apps/web/test/case-table/register.test.ts',
   IMPORT_PINS_GUARD,
 ];
 
 /** Where vitest's tests and their imports live; a change outside these reaches no import graph. */
 const TRACED = /^(apps\/web|packages)\//;
 
+/** The Beta 1 spec, whose register `register.test.ts` reads (Beta 1 chunk 0 PR 10, F89). */
+export const REGISTER_SPEC = 'docs/specs/beta-1-g1-first-invited-family.md';
+
 /**
  * A change made only of these reaches no scanner. Markdown, except the privacy notice and inventory,
- * which `notice-content` and `generate-privacy-notice` read.
+ * which `notice-content` and `generate-privacy-notice` read, and the spec whose register
+ * `register.test.ts` reads.
  */
-const inert = (f) => /\.md$/.test(f) && !TRACED.test(f) && !f.startsWith('docs/privacy/');
+const inert = (f) =>
+  /\.md$/.test(f) && !TRACED.test(f) && !f.startsWith('docs/privacy/') && f !== REGISTER_SPEC;
 
 const git = (root, args) =>
   execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
