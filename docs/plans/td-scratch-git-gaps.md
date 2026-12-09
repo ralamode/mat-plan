@@ -62,18 +62,13 @@ gaps, each held at P2 because no caller hits one today:
    sourcing folder (an inherited repository and its alternate index), `cd`s elsewhere, changes the
    inherited index, and the check reports the inherited git directory changed. The same case with no
    change passes.
-8. **An inherited index file that does not exist** (found by the lens outside the plan, from #965)
-   reads as an empty index today, so the index is not watched. The fingerprint records whether the
-   inherited index file exists; a case plants a missing `GIT_INDEX_FILE`, creates it during the run,
-   and the check fails.
-9. `pnpm guards:test` passes. Each new case kills the helper or coverage mutant it names (Test plan).
+8. `pnpm guards:test` passes. Each new case kills the helper or coverage mutant it names (Test plan).
 
 ## File-by-file changes
 
 - **`.github/scripts/scratch-git.sh`**:
   - `_scratch_git_print` starts git only through `_scratch_git_g() { git -C / --git-dir="$gd" "$@"; }`
-    (six calls); the resolution of `SCRATCH_GIT_WATCH` and this checkout already uses `-C`. With an
-    inherited index, the fingerprint adds `present`/`absent` for the file.
+    (six calls); the resolution of `SCRATCH_GIT_WATCH` and this checkout already uses `-C`.
   - `_scratch_git_ci="${CI:-}"` at source time; `scratch_git_unchanged` tests it instead of `CI`.
   - Ends with `:` and a comment: callers' `|| exit 1` relies on `source` returning 0.
   - Header: the usage lines show `|| exit 1` on the `source` line, and the coverage sentence names the
@@ -84,7 +79,7 @@ gaps, each held at P2 because no caller hits one today:
     backslash continuations and requires `|| exit 1`; the call test is criterion 2's form, before the
     first column-0 `exit`.
   - New cases: the planted coverage offenders of criteria 1–3, the deleted-folder cases (5), the
-    CI-unset case (6), the relative-path case (7) and the missing-index case (8). `child()` guards its
+    CI-unset case (6), and the relative-path case (7). `child()` guards its
     `source` (4). The five existing plants are updated per criterion 3.
   - Its own `source` line gains `|| exit 1`.
 - **The sixteen sourcing self-tests** (`hooks.test.sh`, `hold-the-bar/check.test.sh`,
@@ -116,7 +111,6 @@ points at the helper and needs no edit.
   | `-C /` dropped from the inherited-index read only     | end check: deleted final folder with an inherited index |
   | `CI` read at check time                               | end check: CI unset after sourcing                      |
   | relative `GIT_INDEX_FILE` kept relative               | end check: relative paths                               |
-  | inherited index's presence not recorded               | end check: missing inherited index created              |
   | helper's last top-level command returns 1             | every child case (exit 97)                              |
 
 - `pnpm guards:test` once locally, under the heavy-run lock; CI's `quality` runs it again.
@@ -178,3 +172,11 @@ points at the helper and needs no edit.
 - **NIT 3: plant `"$SHIM/git"` and `${G-git}`; widen to `:?[-=]`.** Accepted.
 - **Also found: an inherited index file that does not exist reads as an empty index** (from #965).
   Accepted as criterion 8: the fingerprint records the file's presence, with a case and a mutant.
+
+> Plan round 2 (re-check of the fixes only, effort medium): correctness, Opus, about 13k tokens · 1 min.
+> `BLOCKING 0 · SHOULD 1 · NIT 0`. Round-1 findings: all eight closed.
+
+- **SHOULD 1: criterion 8's case cannot fail on its mutant.** An index file that is missing at the start
+  and then gains entries already changes the fingerprint; only a file created with no entries is
+  missed, and that change is harmless. The lens withdrew its round-1 "also found" item. Accepted:
+  criterion 8, its case, its mutant row and the `present`/`absent` field are dropped.
