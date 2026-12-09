@@ -16,21 +16,25 @@
  * - any other target line naming an id the restore would bring back refuses, unless it is `reversed`;
  * - the source the restore reads names an endpoint label written on the household's own entry.
  *
- * **Fail closed on the text.** A line that looks like a `target:` or `source:` line but does not
- * parse exactly refuses, so a typo never turns a deletion into a non-target. An entry with no target
- * line, or with two, refuses: entries are found by their heading, not by their prose, so an entry
- * whose target line was lost is still seen. A UUID-shaped token that is not canonical (upper case,
- * no dashes, dashes misplaced) refuses wherever it is.
+ * **Fail closed on the text.** Lines end at `\r\n`, `\r` or `\n`, as Markdown reads them. A line
+ * holding an invisible or control character, or a code fence, refuses. A line that claims to be a
+ * target or source line (`claimKey`) but does not parse exactly refuses, so a typo never turns a
+ * deletion into a non-target. An entry with no target line, or with two, refuses: entries are found
+ * by their heading, not by their prose, so an entry whose target line was lost is still seen. A
+ * UUID-shaped token that is not canonical refuses wherever it is.
  *
  * 🔴 **No value leaves through a refusal.** `LedgerRefusal` is a `CorrectionRefusal`, so its message
  * passes `redactedFailure` unchanged and is printed as it is. Every message names line numbers,
- * entry numbers, grains and states only: never an id, a label or a line's text. The ledger is
- * personal data (runbooks.md → "The deletion ledger"), and the runner's output is pasted into PRs.
+ * entry numbers, grains and states only: never an id, a label or a line's text. ⚠️ **That is not
+ * fact-free**: "an athlete line in the extract is pending" says that someone in the household has an
+ * open deletion request, and an entry number approximates how many requests the ledger holds. A real
+ * sitting's output stays in the operator's terminal and the ledger; only the drill's, on a household
+ * holding nobody's data, goes to a PR.
  *
  * ⚠️ **The entry heading is erasure's to fix** (`OPS-3` PR 2, which writes the ledger's format into
- * runbooks.md). `LEDGER_ENTRY_HEADING` holds this module's working form until PR 2 lands; this PR
- * does not merge before it, and takes PR 2's exact heading, grains and source-label shape when it
- * does.
+ * runbooks.md). `LEDGER_ENTRY_HEADING`, `LEDGER_GRAINS`, `LEDGER_PROSE_FIELDS` and `ENDPOINT_LABEL`
+ * hold this module's working forms until PR 2 lands; this PR does not merge before it, and takes PR
+ * 2's exact forms when it does.
  */
 import { uuidSchema } from '@mat-plan/shared';
 
@@ -50,6 +54,13 @@ export type LedgerGrain = (typeof LEDGER_GRAINS)[number];
 export const LEDGER_STATES = ['removed', 'renamed', 'pending', 'reversing', 'reversed'] as const;
 export type LedgerState = (typeof LEDGER_STATES)[number];
 
+/**
+ * The ledger fields whose names start with `target` or `source` and are NOT target or source lines
+ * (runbooks.md → "The deletion ledger": "Target host (step 3)"). Every other line whose words start
+ * that way claims to be one and must parse exactly (`claimKey`). Written as `claimKey` leaves them.
+ */
+export const LEDGER_PROSE_FIELDS = ['target host'] as const;
+
 /** A refusal raised on the ledger. Its message names positions, grains and states only (module docblock). */
 export class LedgerRefusal extends CorrectionRefusal {
   constructor(message: string) {
@@ -58,6 +69,7 @@ export class LedgerRefusal extends CorrectionRefusal {
   }
 }
 
+/** 🔴 Holds a public id from the ledger: never print it. */
 export type LedgerTarget = {
   grain: LedgerGrain;
   /** The target's public id, canonical (lower case, dashed). */
@@ -67,6 +79,7 @@ export type LedgerTarget = {
   line: number;
 };
 
+/** 🔴 Holds public ids and endpoint labels from the ledger, other families' included: never print it. */
 export type LedgerEntry = {
   /** 1-based, in file order. */
   number: number;
@@ -75,15 +88,16 @@ export type LedgerEntry = {
   target: LedgerTarget;
   /** Endpoint labels from this entry's `source:` lines, in order. */
   sources: string[];
-  /** Every other canonical UUID the entry mentions, with its line: reported, never refused. */
+  /** Every other canonical UUID the entry mentions (its heading included), with its line: reported, never refused. */
   mentions: { id: string; line: number }[];
 };
 
+/** 🔴 The whole ledger, parsed: never print it. */
 export type Ledger = { entries: LedgerEntry[] };
 
 /**
  * Canonical: the repo's one uuid validator (`@mat-plan/shared`'s `uuidSchema`, which folds case)
- * accepts it and hands back the same text, so it is lower case and dashed.
+ * accepts it and hands back the same text, so it is a valid UUID, lower case and dashed.
  */
 function isCanonicalId(token: string): boolean {
   const parsed = uuidSchema.safeParse(token);
@@ -101,78 +115,123 @@ function isUuidShaped(token: string): boolean {
   return /^[0-9a-fA-F]{32}$/.test(token.replaceAll('-', ''));
 }
 
+/** A line ends where Markdown ends it: a lone `\r` is a line break too, not a character inside one. */
+const LINE_BREAK = /\r\n|\r|\n/;
+
+/**
+ * Characters a reader cannot see: format characters (zero-width spaces and joiners, bidi marks),
+ * the Unicode line and paragraph separators, and every control character but the tab. A line holding
+ * one refuses, so an invisible character can never split a word the claim check reads.
+ */
+const HIDDEN = /[\p{Cf}\u2028\u2029\u0000-\u0008\u000B-\u001F\u007F-\u009F]/u;
+
+/** A Markdown code fence. The ledger holds none: text inside one would be read as live lines. */
+const FENCE = /^(?:```|~~~)/;
+
 const GRAIN_ALT = LEDGER_GRAINS.join('|');
 const STATE_ALT = LEDGER_STATES.join('|');
 /** The id field is any one word here, and must then be a canonical id (`isCanonicalId`). */
 const TARGET_LINE = new RegExp(`^target: (${GRAIN_ALT}) (\\S+) (${STATE_ALT})$`);
 
 /**
- * A Neon endpoint label as the console shows it (`ep-<words>-<digits>`), lower case. ⚠️ Working form
- * until `OPS-3` PR 2 writes the `source:` line's shape; the runner's own source URL is checked against
- * the same shape.
+ * A Neon endpoint label as the console shows it (`ep-<words>-<digits>`), lower case, and never a
+ * pooled host's (`-pooler`). ⚠️ Working form until `OPS-3` PR 2 writes the `source:` line's shape;
+ * the runner derives its source's label from the URL it connects with and passes that here.
  */
 const ENDPOINT_LABEL = /^ep-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const POOLER_LABEL = /-pooler$/;
 const SOURCE_LINE = /^source: (\S+)$/;
 
-/**
- * The line's text with markdown furniture removed (emphasis and backticks anywhere, leading list
- * bullets and quote marks), lower-cased. Used only to decide whether a line claims to be a `target:` or `source:`
- * line; the parse itself is exact, so `- target: …` or `**target**: …` claims and refuses.
- */
-function claimKey(trimmed: string): string {
-  return trimmed
-    .replace(/[*_`]/g, '')
-    .replace(/^[\s\-+>]+/, '')
-    .toLowerCase();
+function isEndpointLabel(label: string): boolean {
+  return ENDPOINT_LABEL.test(label) && !POOLER_LABEL.test(label);
 }
 
 /**
- * Which lines claim to be a target or source line, and so must parse exactly or refuse.
+ * The words a line starts with, for deciding whether it claims to be a target or source line: the
+ * text NFKC-normalised (a full-width colon becomes `:`), emphasis and backticks removed anywhere,
+ * everything before the first letter removed (bullets, `1.`, `|`, `>`, `<!--`), lower-cased.
  *
- * ⚠️ **Narrower than the plan's wording** ("starts with `target`"): the runbook's ledger already has
- * a "Target host" field, which that wording would refuse in every entry. A line claims to be a target
- * line when `target` (or `targets`) is followed by a colon, or by a grain: `Target :`, `target:x`,
- * `- target: …` and `target household …` all claim and refuse; `Target host: …` does not claim.
+ * ⚠️ **Claimed by exclusion, not by shape** (round 1, which found typos the shape list missed). The
+ * plan says a line "whose trimmed, lower-cased text starts with `target`" claims; this module reads
+ * that through the furniture above, as a whole word (`targets` too, not `targeted`), and excludes only
+ * the ledger's own prose fields (`LEDGER_PROSE_FIELDS`), which the plan's wording would refuse in
+ * every entry. `source` claims the same way.
  */
-const TARGET_CLAIM = new RegExp(`^targets?\\s*(?::|(?:${LEDGER_GRAINS.join('|')})\\b)`);
-const SOURCE_CLAIM = /^sources?\s*(?::|ep-)/;
+function claimKey(trimmed: string): string {
+  return trimmed
+    .normalize('NFKC')
+    .replace(/[*_`]/g, '')
+    .replace(/^[^\p{L}]+/u, '')
+    .toLowerCase();
+}
+
+const TARGET_CLAIM = /^targets?\b/;
+const SOURCE_CLAIM = /^sources?\b/;
+
+function claimsTarget(key: string): boolean {
+  return TARGET_CLAIM.test(key) && !LEDGER_PROSE_FIELDS.some((field) => key.startsWith(field));
+}
+
+/** The entry heading's own level (`### `): any other heading at that level refuses. */
+const HEADING_LEVEL = /^#+ /.exec(LEDGER_ENTRY_HEADING)![0];
 
 /** A heading that names a ledger entry, at any level or case: it must be `LEDGER_ENTRY_HEADING` exactly. */
 const HEADING_CLAIM = /^#+\s*ledger\s+entry\b/i;
 
+function mentionsOn(text: string, line: number): { id: string; line: number }[] {
+  return (text.match(TOKEN) ?? [])
+    .filter((token) => isUuidShaped(token) && isCanonicalId(token))
+    .map((id) => ({ id, line }));
+}
+
 /**
- * Split the ledger's text into entries and parse each. Refuses, by line or entry number:
- * a non-canonical UUID-shaped token anywhere; a `target`/`source` line outside an entry; a line that
- * claims to be one and does not parse exactly; an entry heading in the wrong case; an entry with no
- * target line or with two; an empty ledger.
+ * Split the ledger's text into entries and parse each. Refuses, by line or entry number: a line
+ * holding an invisible or control character, or a code fence; a UUID-shaped token anywhere that is
+ * not a canonical UUID; a `target`/`source` line outside an entry; a line that claims to be one and
+ * does not parse exactly; a heading at the entry's level, or naming an entry, that is not the entry
+ * heading; an entry with no target line or with two; an empty ledger.
  */
 export function parseLedger(text: string): Ledger {
-  const lines = text.split(/\r?\n/);
+  const lines = text.replace(/^\uFEFF/, '').split(LINE_BREAK);
   const entries: (Omit<LedgerEntry, 'target'> & { targets: LedgerTarget[] })[] = [];
 
   lines.forEach((raw, index) => {
     const line = index + 1;
+    if (HIDDEN.test(raw)) {
+      throw new LedgerRefusal(`line ${line} holds an invisible or control character`);
+    }
     const trimmed = raw.trim();
+    if (FENCE.test(trimmed)) {
+      throw new LedgerRefusal(`line ${line} opens or closes a code block; the ledger holds none`);
+    }
 
     for (const token of trimmed.match(TOKEN) ?? []) {
       if (isUuidShaped(token) && !isCanonicalId(token)) {
         throw new LedgerRefusal(
-          `line ${line} holds an id that is not canonical (lower case, dashed)`,
+          `line ${line} holds an id that is not a canonical UUID (lower case, dashed, a valid version)`,
         );
       }
     }
 
     if (trimmed === LEDGER_ENTRY_HEADING || trimmed.startsWith(`${LEDGER_ENTRY_HEADING} `)) {
-      entries.push({ number: entries.length + 1, line, targets: [], sources: [], mentions: [] });
+      entries.push({
+        number: entries.length + 1,
+        line,
+        targets: [],
+        sources: [],
+        mentions: mentionsOn(trimmed.slice(LEDGER_ENTRY_HEADING.length), line),
+      });
       return;
     }
-    if (HEADING_CLAIM.test(trimmed)) {
-      throw new LedgerRefusal(`line ${line} is an entry heading not written exactly`);
+    if (trimmed.startsWith(HEADING_LEVEL) || HEADING_CLAIM.test(trimmed.normalize('NFKC'))) {
+      throw new LedgerRefusal(
+        `line ${line} is a heading at the entry's level that is not the entry heading`,
+      );
     }
 
     const key = claimKey(trimmed);
     const current = entries.at(-1);
-    if (TARGET_CLAIM.test(key)) {
+    if (claimsTarget(key)) {
       const m = TARGET_LINE.exec(trimmed);
       if (!m || !isCanonicalId(m[2]!))
         throw new LedgerRefusal(`line ${line} starts like a target line but does not parse`);
@@ -187,17 +246,14 @@ export function parseLedger(text: string): Ledger {
     }
     if (SOURCE_CLAIM.test(key)) {
       const m = SOURCE_LINE.exec(trimmed);
-      if (!m || !ENDPOINT_LABEL.test(m[1]!)) {
+      if (!m || !isEndpointLabel(m[1]!)) {
         throw new LedgerRefusal(`line ${line} starts like a source line but does not parse`);
       }
       if (!current) throw new LedgerRefusal(`line ${line} is a source line before the first entry`);
       current.sources.push(m[1]!);
       return;
     }
-    if (!current) return;
-    for (const token of trimmed.match(TOKEN) ?? []) {
-      if (isUuidShaped(token) && isCanonicalId(token)) current.mentions.push({ id: token, line });
-    }
+    if (current) current.mentions.push(...mentionsOn(trimmed, line));
   });
 
   if (entries.length === 0) throw new LedgerRefusal('it holds no entry');
@@ -213,63 +269,111 @@ export function parseLedger(text: string): Ledger {
   };
 }
 
-/**
- * Lower-case hex with no dashes: how ids are compared (plan § 4, "matching is by hex"). The id is
- * parsed by `uuidSchema` first, so any case is the same id and anything else refuses.
- */
-export function idHex(id: string): string {
+/** A public id parsed by `uuidSchema`: canonical, whatever case it was given in. Refuses anything else. */
+function canonicalId(id: string): string {
   const parsed = uuidSchema.safeParse(id);
   if (!parsed.success) throw new LedgerRefusal('an id given to the check is not a UUID');
-  return parsed.data.replaceAll('-', '');
+  return parsed.data;
 }
 
-declare const CLEARED: unique symbol;
-
 /**
- * The ledger's consent to one restore. **Only `clearRestore` constructs one**: the brand is a type-only
- * symbol, so outside a deliberate cast a function that takes it cannot be called on a household the
- * ledger has not cleared: the copy core takes it once this PR and `OPS-3` PR 3 are both on `main`
- * (Tech-Debt (Beta 1), "The restore's copy runs with no ledger evidence…", item 1).
+ * Every public id the extract would bring back, **by grain**: all five are required, so a caller that
+ * forgets programs or workouts fails to compile rather than clearing a restore that a `removed`
+ * program line forbids. `household` must be exactly the household being restored.
  */
-export type LedgerClearance = {
-  readonly [CLEARED]: true;
-  /** The household's canonical public id. */
-  readonly household: string;
-  /** The endpoint label the restore reads, as written on the household's entry. */
-  readonly source: string;
-  /** The household's `reversing` entry. */
-  readonly entry: number;
-  /** Mentions of an extract id outside any target line: entry and line, for the dry run's report. */
-  readonly mentions: readonly { entry: number; line: number }[];
-};
+export type RestoreExtractIds = { readonly [G in LedgerGrain]: Iterable<string> };
 
 export type RestoreRequest = {
   /** The household's public id, as the operator gave it. */
   household: string;
-  /** Every public id the extract would bring back, the household's own included. */
-  extractIds: Iterable<string>;
-  /** The endpoint label of the branch the restore reads. */
+  extract: RestoreExtractIds;
+  /** The endpoint label of the branch the restore reads, derived from the URL it connects with. */
   source: string;
 };
 
+/** Only this module holds it, so only `clearRestore` can construct a `LedgerClearance`. */
+const ISSUE = Symbol('ledger clearance');
+
 /**
- * Whether the ledger allows restoring this household from this source (plan § 4). In order, it
- * refuses:
+ * 🔴 **The ledger's consent to one restore; holds public ids and a label: never print it.**
  *
- * 1. the household has no target line; a target line names it at another grain; none of its lines
- *    is `reversing`, or more than one is; a line of its own in any other state than `reversed`
- *    (an earlier deletion and restore, both settled, leave a `reversed` line and are allowed);
- * 2. any other target line naming an extract id, unless `reversed`. A `reversing` one is another,
- *    unfinished reversal, and this restore is not its read-back. `pending` and `renamed` have no
- *    override here: the runbook sends those to the maintainer;
+ * A frozen instance of a class with an ES private brand: a spread or a `JSON.parse` result is not
+ * one (the brand makes the type nominal, and `assertCleared` checks it at run time), and its
+ * constructor refuses any caller without this module's private symbol. It records **what was
+ * checked** — the household, the source and every extract id by grain — so the copy core can refuse
+ * an extract that differs from the one cleared (Tech-Debt (Beta 1), "The restore's copy runs with no
+ * ledger evidence…", item 1: the copy core takes it once this PR and `OPS-3` PR 3 are both on `main`).
+ */
+export class LedgerClearance {
+  readonly #brand = true;
+  readonly household: string;
+  readonly source: string;
+  /** The household's `reversing` entry. */
+  readonly entry: number;
+  /** The extract ids the check ran against, canonical, by grain. */
+  readonly extract: Readonly<Record<LedgerGrain, readonly string[]>>;
+  /** Mentions of an extract id outside any target line: entry and line, for the dry run's report. */
+  readonly mentions: readonly { readonly entry: number; readonly line: number }[];
+
+  constructor(
+    issue: symbol,
+    fields: Pick<LedgerClearance, 'household' | 'source' | 'entry' | 'extract' | 'mentions'>,
+  ) {
+    if (issue !== ISSUE) throw new LedgerRefusal('a clearance was not issued by the ledger check');
+    this.household = fields.household;
+    this.source = fields.source;
+    this.entry = fields.entry;
+    this.extract = fields.extract;
+    this.mentions = fields.mentions;
+    Object.freeze(this);
+  }
+
+  static isCleared(value: unknown): value is LedgerClearance {
+    return typeof value === 'object' && value !== null && #brand in value;
+  }
+}
+
+/** For the copy core: refuses anything `clearRestore` did not return. */
+export function assertCleared(value: unknown): asserts value is LedgerClearance {
+  if (!LedgerClearance.isCleared(value)) {
+    throw new LedgerRefusal('no clearance from the ledger check was given');
+  }
+}
+
+function hex(id: string): string {
+  return id.replaceAll('-', '');
+}
+
+/**
+ * Whether the ledger allows restoring this household from this source (plan § 4). Parses the text
+ * itself, so a hand-built `Ledger` cannot stand in for the file. In order, it refuses:
+ *
+ * 0. the extract's household ids are not exactly the household;
+ * 1. the household has no target line; a target line names it at another grain; a line of its own
+ *    in a state other than `reversing` or `reversed`; none `reversing`, or more than one; a
+ *    `reversed` line after the `reversing` one (an earlier deletion and restore, both settled, come
+ *    first);
+ * 2. any other target line naming an extract id, at any grain, unless `reversed`. A `reversing` one
+ *    is another, unfinished reversal, and this restore is not its read-back. `pending` and `renamed`
+ *    have no override here: the runbook sends those to the maintainer;
  * 3. the source is not an endpoint label, or is not on the household's `reversing` entry.
  */
-export function clearRestore(ledger: Ledger, request: RestoreRequest): LedgerClearance {
-  const household = idHex(request.household);
-  const extract = new Set<string>([household]);
-  for (const id of request.extractIds) extract.add(idHex(id));
+export function clearRestore(ledgerText: string, request: RestoreRequest): LedgerClearance {
+  const ledger = parseLedger(ledgerText);
+  const household = canonicalId(request.household);
 
-  const own = ledger.entries.filter((e) => idHex(e.target.id) === household);
+  const extract = Object.fromEntries(
+    LEDGER_GRAINS.map((grain) => [
+      grain,
+      Object.freeze(Array.from(request.extract[grain], canonicalId)),
+    ]),
+  ) as Record<LedgerGrain, readonly string[]>;
+  if (extract.household.length !== 1 || extract.household[0] !== household) {
+    throw new LedgerRefusal("the extract's household ids are not exactly the household");
+  }
+  const inExtract = new Set(LEDGER_GRAINS.flatMap((grain) => extract[grain].map(hex)));
+
+  const own = ledger.entries.filter((e) => hex(e.target.id) === hex(household));
   if (own.length === 0) throw new LedgerRefusal('the household has no target line');
   const wrongGrain = own.find((e) => e.target.grain !== 'household');
   if (wrongGrain) {
@@ -295,10 +399,15 @@ export function clearRestore(ledger: Ledger, request: RestoreRequest): LedgerCle
     throw new LedgerRefusal(`the household has ${reversing.length} reversing lines, not 1`);
   }
   const entry = reversing[0]!;
+  if (own.at(-1) !== entry) {
+    throw new LedgerRefusal(
+      `entry ${own.at(-1)!.number}: the household's reversed line comes after its reversing one`,
+    );
+  }
 
   for (const other of ledger.entries) {
-    if (idHex(other.target.id) === household) continue;
-    if (!extract.has(idHex(other.target.id)) || other.target.state === 'reversed') continue;
+    if (hex(other.target.id) === hex(household)) continue;
+    if (!inExtract.has(hex(other.target.id)) || other.target.state === 'reversed') continue;
     throw new LedgerRefusal(
       other.target.state === 'reversing'
         ? `entry ${other.number}: a ${other.target.grain} line in the extract is reversing; only the household's may be`
@@ -306,7 +415,7 @@ export function clearRestore(ledger: Ledger, request: RestoreRequest): LedgerCle
     );
   }
 
-  if (!ENDPOINT_LABEL.test(request.source)) {
+  if (!isEndpointLabel(request.source)) {
     throw new LedgerRefusal('the source is not an endpoint label');
   }
   if (!entry.sources.includes(request.source)) {
@@ -315,13 +424,14 @@ export function clearRestore(ledger: Ledger, request: RestoreRequest): LedgerCle
 
   const mentions = ledger.entries.flatMap((e) =>
     e.mentions
-      .filter((m) => extract.has(idHex(m.id)))
-      .map((m) => ({ entry: e.number, line: m.line })),
+      .filter((m) => inExtract.has(hex(m.id)))
+      .map((m) => Object.freeze({ entry: e.number, line: m.line })),
   );
-  return {
+  return new LedgerClearance(ISSUE, {
     household: entry.target.id,
     source: request.source,
     entry: entry.number,
-    mentions,
-  } as unknown as LedgerClearance;
+    extract: Object.freeze(extract),
+    mentions: Object.freeze(mentions),
+  });
 }
