@@ -94,8 +94,6 @@ function latest(of?: (typeof DAY_PARTS)[number]): Mounted & { actions: Record<st
   return { ...last, actions: last.props.actions as Record<string, Action> };
 }
 
-/** Each screen's fixtures, main and pending, as the registry lists them (chunk 0 PR 10, P71). */
-
 /** The data props each screen must be handed for a fixture, read from the contract's own lists. */
 function expectedData({ screen: name, fixture }: PreviewSelection): Record<string, unknown> {
   const of = <T,>(fixtures: Record<string, T>) => fixtures[fixture];

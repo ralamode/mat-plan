@@ -101,7 +101,8 @@ const SCHEDULE_RULES = [
  * and may then be imported only from the route or from another marked file, so no live route reaches
  * it before its Gate B. The screen drops the line in the PR that passes that gate. The marker is
  * opt-in: an unmarked pending screen is not caught, so each lane's first-screen PR names its marker.
- * A mistyped marker is caught: a file that mentions `pending-screen:` carries the exact line.
+ * A mistyped marker is caught: a file that mentions a pending screen in any spelling carries the
+ * exact line.
  */
 const DESIGN_DIR = 'apps/web/app/design/';
 const PREVIEW_DIR = 'apps/web/app/design/program/';
@@ -302,8 +303,12 @@ function isPendingScreen(text: string): boolean {
   return PENDING_SCREEN.test(firstImport === -1 ? text : text.slice(0, firstImport));
 }
 
-/** A file that mentions the marker but does not carry it as `isPendingScreen` reads it: a typo. */
-const mistypedMarker = (text: string) => /pending-screen:/.test(text) && !isPendingScreen(text);
+/**
+ * A file that mentions the marker in any spelling (a space, an underscore, a capital, a plural, no
+ * colon) but does not carry it as `isPendingScreen` reads it: a typo.
+ */
+const mistypedMarker = (text: string) =>
+  /pending[\s_-]?screens?\b/i.test(text) && !isPendingScreen(text);
 
 /**
  * The marked files as one module rule (P68): importable only from the preview route or another
@@ -1571,6 +1576,9 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
           `//pending-screen: x\n${imports}`,
           `/* pending-screen: x */\n${imports}`,
           `${imports}// pending-screen: x\n`,
+          `// pending-screen x\n${imports}`,
+          `// Pending_Screens: x\n${imports}`,
+          `// pending screen: x\n${imports}`,
         ])
           expect(mistypedMarker(typo), typo).toBe(true);
         expect(mistypedMarker(`// pending-screen: x\n${imports}`)).toBe(false);
@@ -1578,6 +1586,10 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
         // `violations`' default rules, the ones the tree's scan uses, carry the marker rule: plant a
         // marked screen in them and the route's import is refused with no rules passed.
         const saved = modulesCache;
+        // Built from scratch: `MODULES` and one rule more, the tree's marked files.
+        modulesCache = undefined;
+        expect(modules()).toHaveLength(MODULES.length + 1);
+        expect(modules().at(-1)!.files).toEqual(pendingScreens().files);
         modulesCache = [
           ...MODULES,
           pendingScreens({ [SCREEN]: `// pending-screen: movedAway\n${screenText()}` }),

@@ -11,6 +11,6 @@ helpers and the preview route only; nothing a person sees on a live page changes
   layer and the writer capabilities each waits on; its test reads the ids and gates from the spec
   and holds the cases to them, and the real runner now fails a register case whose steps never call
   its action. A screen built against a pending fixture marks itself and may be imported only from
-  the preview route, which nothing outside `app/design/` imports. The preview lists the pending
+  the preview route, which nothing outside its own folder (`app/design/program/`) imports. The preview lists the pending
   fixtures and seeds their fakes from their sources, and a spec-only change now runs the register's
   test before a push.

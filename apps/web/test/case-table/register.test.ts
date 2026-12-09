@@ -21,8 +21,10 @@ import {
 /**
  * 🔴 **The register's guard** (Beta 1 chunk 0 PR 10, P69, P70). The spec is the source of the ids
  * and the gates; `register.ts` holds the layer and the capabilities; `CASES` holds what is active.
- * Each rule is a function over its inputs, so every control runs on a made-up table, never on the
- * real one.
+ * Each rule is a function over its inputs, so every control runs on made-up input: the case
+ * controls on a made-up register and capability states, so a capability flip changes none of them;
+ * the id and release controls on edited copies of the spec's rows and the register, so a spec Delta
+ * that retires an id they edit rewrites them.
  */
 
 const GATES = ['G1a', 'G1b', 'v1.5', '—'] as const;
@@ -109,8 +111,12 @@ function caseFaults(
   ];
 }
 
-/** A call that vitest never runs the body of: `.skip`, `.todo` or `.skipIf(…)` on any test API. */
-const SKIPPED = /^(?:describe|suite|it|test)\.(?:skip|todo|skipIf\([\s\S]*\))$/;
+/**
+ * A call whose body vitest may not run: `.skip`, `.todo`, `.skipIf(…)` or `.runIf(…)` anywhere in a
+ * test API's chain (`describe.skip.each(…)`, `describe.concurrent.skip`). A conditional one counts
+ * as skipped: the release check then reports the entry inactive, never active when it is not.
+ */
+const SKIPPED = /^(?:describe|suite|it|test)\b[\s\S]*\.(?:skip|todo|skipIf|runIf)\b/;
 
 /**
  * P70: a component or correction entry's test is a test title that starts with its id (never
@@ -349,7 +355,14 @@ describe('component and correction entries: their owner’s test (P70)', () => {
       const inside = (suite: string) =>
         file(`${suite}('day', () => { it('RG06: x', () => { expect(1).toBe(1); }); });`);
       expect(ownerTestFound('RG06', owner, inside('describe'))).toBe(true);
-      for (const skipped of ['describe.skip', 'describe.todo', 'describe.skipIf(true)'])
+      for (const skipped of [
+        'describe.skip',
+        'describe.todo',
+        'describe.skipIf(true)',
+        'describe.runIf(false)',
+        'describe.skip.each([1])',
+        'describe.concurrent.skip',
+      ])
         expect(ownerTestFound('RG06', owner, inside(skipped)), skipped).toBe(false);
       expect(
         ownerTestFound(

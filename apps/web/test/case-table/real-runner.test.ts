@@ -323,6 +323,15 @@ describe('a register case activates only when its steps call its action (P69 (3)
     expect(await testDb.storedCounts(real)).toStrictEqual(before);
   });
 
+  it('control: a watched call that throws is still on the record, so it counts as called', async () => {
+    calls.length = 0;
+    const throwing = watched('moveWorkout', async (_input: unknown) => {
+      throw new Error('refused by throwing');
+    });
+    await expect(throwing(undefined)).rejects.toThrow('refused by throwing');
+    expect(calls.map((call) => call.member)).toEqual(['moveWorkout']);
+  });
+
   it('control: an RG case whose steps call another member, not its action, fails', async () => {
     // The steps call `logRow` (refused: no household) and write nothing; the action is another.
     const before = await testDb.storedCounts(real);
