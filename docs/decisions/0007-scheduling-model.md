@@ -425,10 +425,12 @@ the states.
 - **A second move,** to a day that is not home, supersedes the active row (`superseded_at`,
   `superseded_by_change_id`) and inserts a new active one, whose `from_day` is the old destination.
   Each row keeps its own reason, and the source day shows the active row's.
-- **A move home** marks every row of the occurrence that carries no marker yet: `cleared_at`, and
-  the move home's `clientId` as `cleared_by_client_id`. It clears each one's reason and `moved_by`.
-  It never overwrites a marker a row already has, so an earlier move home is still recognised by
-  its own id. The occurrence is due at home again.
+- **A move home** marks every row of the occurrence that has no `cleared_at` yet, superseded rows
+  included: `cleared_at`, and the move home's `clientId` as `cleared_by_client_id`. It clears each
+  one's reason and `moved_by`. It never overwrites a `cleared_at` a row already has, so an earlier
+  move home is still recognised by its own id. The occurrence is due at home again. _(Reworded 2026-12-09, Beta 1 chunk 0 PR 11: a
+  superseded row can be cleared too, so the test is the column, not "a marker"; chunk 1's migration
+  (c) drops `workout_moves_one_marker_check`, which forbade a superseded row to carry `cleared_at`.)_
 - **A cleared row counts for nothing.** It takes no occurrence away from its source day, no day
   reads "Moved to …" from it, and the cap does not count it.
 - **A move to the day the occurrence is already on** writes nothing and answers success.

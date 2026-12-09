@@ -7,6 +7,7 @@
 # `packages/shared/src/values.ts`,
 # `packages/db/src/schema.ts`, `packages/db/src/writers/`,
 # `packages/db/src/queries/`, `packages/db/src/erasure/`, `packages/db/scripts/`, `apps/web/lib/dal/`,
+# `apps/web/lib/constants.ts` (integration-only after Gate A, § Delta 6),
 # `apps/web/app/design/program/`, `apps/web/components/movements/` (both lanes L and P need the picker),
 # `docs/privacy/` (each PR that stores something new updates it, AGENTS.md),
 # the four `apps/web/app/programs/actions*` files (`actions.ts`, `actions.contract.ts`,
@@ -48,7 +49,7 @@ lane-o-onboarding-and-ops:
 
 # Beta 1, gate 1 — the first invited family
 
-> **Status: signed off by the maintainer, 2026-11-30; two Deltas the same day (§ Delta 2, then § Delta 1), a third that changes only the lanes' file lists (§ Delta 3), a fourth on 2026-12-01 for admission (§ Delta 4), and a fifth the same day for chunk 1's merged letters and five launch answers (§ Delta 5).** Panelled by eight lenses, with a
+> **Status: signed off by the maintainer, 2026-11-30; two Deltas the same day (§ Delta 2, then § Delta 1), a third that changes only the lanes' file lists (§ Delta 3), a fourth on 2026-12-01 for admission (§ Delta 4), and a fifth the same day for chunk 1's merged letters and five launch answers (§ Delta 5); a sixth on 2026-12-09 for the contract freeze (§ Delta 6).** Panelled by eight lenses, with a
 > second pass by the four whose findings reshaped it. The maintainer answered the three questions the
 > panel raised, and every finding is reconciled (§ Review-response log). This is the
 > engineering spec for the first household outside the maintainer's own. It executes a product scope
@@ -60,6 +61,117 @@ lane-o-onboarding-and-ops:
 > items: no profile is tied to a login, no age rule is added, and no athlete is pinned to a household
 > (the setup screen binds a login, as AUTH-1 does). `IMPORT-1` and `MCP-1` come after Beta 1.
 > Streaks (`MOT-1`) are gate 2, and read this spec's move facts._
+
+## Delta 2026-12-09 (6) — the contract freeze: chunk 0's rulings, and Gate A without a board file
+
+**Source.** Chunk 0's PR 11, the freeze ([chunk 0 plan § PR 11](../plans/beta1-g1-chunk-0-contract.md#pr-11--0e-i-and-0f--ownership-the-docs-fixes-and-the-freeze-docs-only)),
+which carries the rulings its refresh plans owed to this spec, each answered by the maintainer
+through the board between 2026-12-03 and 2026-12-07, and the freeze's own checks. "§ Delta 6" is
+this block. Its changes are edited in place, and each changed body line is marked ⚠️ _Changed
+2026-12-09, see § Delta 6._
+
+_Roadmap alignment (2026-12-09): advances Beta 1's first gate to Gate A. It adds no shape and stores
+nothing: every item below states what chunk 0 built or what the maintainer ruled. ADR 0010 was
+re-read against the frozen shapes (§ ADR 0010's lines, below). `ID-1`'s keep-open items are untouched._
+
+**Decisions**, each already taken; this block is where the spec says them.
+
+1. **The board is not a repo file** (chunk 0 plan § Refresh · PR 10, P65). Gate A's "the board file
+   in place" becomes: the order book, the questions and the dry run's working lists are kept on the
+   project's board, outside the repo; **what code reads is in the repo**: the per-lane number blocks
+   in `packages/shared/src/program/fixtures/lanes.ts` (nine blocks, not lanes L, P and O alone), the
+   regression register (`apps/web/test/case-table/register.ts`) and the pending-screen marker. The
+   freeze itself is recorded in [program-contract.md](../features/program-contract.md).
+2. **A pending screen marks itself** (P68). The guard refuses an import of any file carrying a
+   `// pending-screen:` line from outside the preview route; there is no list of pending screens.
+   A screen drops its marker in the PR that passes its Gate B.
+3. **The register names every live RG id; a case exists only once its capability is real** (P69).
+   § Chunks' "registered as a case, pending and with no steps" becomes "registered in
+   `register.ts` against the capability it needs; its case lands with the writer PR that flips that
+   capability".
+4. **A move is answered in eight steps** (chunk 0 plan P23, as #913 built it and #918 amended it):
+   (1) a transport's `not_found` or `retry`; (2) `invalid` for the input's shape; (3) `not_found` for
+   an athlete or workout the caller's household does not hold (ownership only); (4) the replay
+   lookup by `clientId`; (5) `invalid` past the horizon, today + `MOVE_AHEAD_DAYS`, **after** the
+   replay lookup so a retry from a device a day behind still gets its receipt; (6) `not_found` when
+   no occurrence exists on `firstDueDay`; (7) a move to the day the occurrence is already on: a
+   success that writes nothing; (8) P2's words in P2's order. `PROGRAM_REFUSALS`' docblock
+   (`packages/shared/src/program/actions.ts`) is the one copy; P2 points at it.
+5. **A move to a day outside the athlete's assignment answers `not_scheduled`**, checked where P2's
+   order has it, and Move back follows the same rule (maintainer, 2026-12-05; P56).
+6. **For Change days' effective day, a live or an un-ticked set counts as "logged today"**, as a
+   move's `started` counts it (maintainer, 2026-12-05; P57). Counted live only, a ✓ then an un-tick
+   would move `from` back to today after a weekday was added from tomorrow.
+7. **Change days' replay, four bounds** (maintainer, 2026-12-03 and 2026-12-04; pinned beside RG22):
+   (a) the replay lookup reads soft-deleted weekday rows for both stamps, so a replay of an add
+   dropped the same day never re-adds it; (b) **a change recognised by a surviving stamp never
+   writes again.** Where its `from` cannot be rebuilt (every row it touched was soft-deleted), it
+   answers the replay's own effective day as `from`; (c) `added` and `dropped` hold what the
+   surviving stamps show, so a replay after the 48-hour purge may answer a smaller success; (d) one
+   `already_on_day` refuses the whole Change days, and no weekday row is written.
+   `changeDaysResultSchema.from` stays required. No column is added to migration (b).
+8. **An unchanged Change days from a device a day behind is a no-op** (#941's accepted difference 4;
+   P57): a save of the set in effect on its `from` writes nothing and answers success, even when
+   another device dropped a weekday from a later day. It never undoes that change.
+9. **#941's other accepted differences** (maintainer, 2026-12-07), which the lanes build to:
+   "Moved to …" entries follow the day's home order; a retried move home answers its original
+   receipt; Change days answers `not_found` for an archived athlete, a hidden program, or an athlete
+   not on it; a moved occurrence is listed once. And #938's: a workout moved onto a day shows that
+   day's slot label when it has a slot on that weekday, and none otherwise.
+10. **Move day reads one per-athlete list** (maintainer, 2026-12-04; #923): `occurrencesSchema`, as
+    `occurrences` on `DayPlan` (the days Move day opens from) and on each `ProgramView` athlete, from
+    seven days back to six ahead, each entry with its first due day, the day it sits on and whether
+    it is started, and an optional `fromDay` from its active move. It is the read for P3's
+    missed-workout sheet and for Move day on the program page, and **the program page's toast checks
+    a move the same way the day's toast does** (the entry with the request's workout and first due
+    day, whose `fromDay` and day are the receipt's).
+11. **A move's wire key cannot tell two assignments apart** (#941's re-check). `(workout,
+firstDueDay)` names a moved occurrence of an ended assignment and a new assignment's occurrence
+    of the same day the same way. The read lists only the one a request names, so a day's `moved`
+    entry can still carry the ended one's key; the resolver alone could list both, which
+    `occurrencesSchema` refuses. A stated limit at G1: an athlete taken off a program and put back
+    on it the same week, with a move standing across the gap.
+12. **The copy** (maintainer, 2026-12-04; chunk 0 plan § Refresh · PR 9): chunk 0 keys only this
+    spec's quotes and L17's lines; each screen PR moves its own prototype strings into its lane's
+    copy module; `apps/web/lib/constants.ts` is integration-only after Gate A. **`isChildProfile`
+    waits** for the first string that differs by profile kind: G1a's weigh-in lines are the same for
+    every profile, and L17 holds through `CHILD_WEIGH_IN_EXCLUDED_WORDS` and its `kid`-fixture test.
+    P4's old-day line is "{workout} moved to {day}", the reason only when given. L15's unit is "s".
+13. **"Not linked yet" names O1's outcome only.** The screen keeps "Nothing is linked to this
+    account." (no "yet": the wrong-account case never resolves by waiting), and its last line points
+    at the privacy notice's address, never at replying to the invitation.
+14. **Setup answers `not_found` for a `clientId` another household's setup used**, from an adult who
+    is not a member and holds a valid create admission: nothing written, the admission still unused
+    (chunk 0 plan § Amendment 2026-12-03; ADR 0010 §6). The screen never resends that `clientId`.
+15. **A replayed ✓ whose row was amended since answers `{ ok: true, applied: false }` with the
+    current row in `values`**, the frozen `rowResultSchema`'s key (chunk 0 plan P11). The replay
+    table's `current` and RG37's said otherwise; a stripping schema would drop `current`.
+16. **Chunk 0 merged as sixteen PRs**, PR 11 included: twelve numbered PRs, with PR 6 cut in two
+    (#902, #903), PR 7 (#931, #938), PR 8 (#941, #946) and PR 9 (#915, #917), and PR 12 (#923) the
+    movable-occurrences read.
+
+**ADR 0010's lines** (the freeze's item 5; the ADR's own Delta records them): `not_linked` is a word
+about the caller, answered on the web only (§1), whose native counterpart is `GET /api/v1/me`'s
+membership state (§3); the ADR's setup table becomes a pointer to K13; a generated contract
+document publishes `reason` as an open string, so a client meeting a new word treats it as a
+generic failure (§2); and the contract accepts any UUID version, while clients mint v7 (§6).
+
+**What changed, and where:**
+
+- **Lanes, Gate A:** its fourth line, and the old-items table's rows 5 and 7 (decision 1); the
+  pending guard's last line (decision 2).
+- **Chunks:** 0e's "the board file" and its register line (decisions 1 and 3); chunk 0's PR count
+  (decision 16).
+- **Replay contract:** the ✓ row (decision 15); the `changeDays` row and the stated limits
+  (decisions 7 and 8).
+- **Changed shapes, K13:** the outcome table's `not_found` row (decision 14).
+- **The register:** RG22 gains bounds (a)–(d) (decision 7); RG37's answer (decision 15).
+- **The body:** P2's order and its outside-the-assignment rule (decisions 4 and 5) and its toast
+  (decision 10); the Change days rule's "logged today" (decision 6); P4's line and L15's unit
+  (decision 12); L17's "How it is keyed" and § Delta 2's item 5 (decision 12); O1's copy (decision
+  13).
+- **The frontmatter:** `apps/web/lib/constants.ts` joins the files no lane owns (decision 12).
+- **Unchanged:** every shape, refusal word and constant, and the migration letters.
 
 ## Delta 2026-12-01 (5) — chunk 1's merged letters, and five launch answers
 
@@ -311,7 +423,7 @@ waiting on G1b, and gates nothing new. Checked against the private roadmap; noth
    The starter's first run also says "No set ever goes to failure" (O2).
 4. **G1b does not gate G2.** G2 may start once G1a has passed with the invited family.
 5. **Weigh-in wording on a child's profile:** no cut wording, no goal and no rate of descent. It is
-   keyed on the existing `kind` (`kid`), and no age is asked (L17).
+   tested on the existing `kind` (`kid`), and no age is asked (L17). ⚠️ _Changed 2026-12-09, see § Delta 6._
 6. **Moves reach as far as the day page does.** `MOVE_AHEAD_DAYS` equals the day page's six-day
    look-ahead (`LOOK_AHEAD_DAYS`), and is derived from that one constant, never typed twice. This
    replaces the signed-off "moves reach 13 days ahead": a workout moved 7 to 13 days ahead would
@@ -670,7 +782,7 @@ L11's extra) are not schedule changes. L10's is unchanged, and L11's restores th
 - **Put on and Take off** keep their existing inverses, which already ship: Take off undoes a same-day
   Put on with nothing logged, and Put on undoes today's Take off. They add no new state.
 - **Change days applies from today,** unless a set of that program is already logged today for that
-  athlete, when it applies from tomorrow. That is the prototype's "today already logged (starts
+  athlete, live or un-ticked, as a move's `started` counts it, when it applies from tomorrow. ⚠️ _Changed 2026-12-09, see § Delta 6._ That is the prototype's "today already logged (starts
   tomorrow)", and it fixes #846's K7.
 
 **Change ids.** Each schedule write carries a client UUIDv7 `change_id`, its `clientId`, stamped on
@@ -706,7 +818,7 @@ after. Each case runs on the real runner once its writer exists (Gate B).
 
 | Action                  | Recognised by                                                                                                                                                                                                                                                                                                                                   | A replay answers                                                                                                                                                                                                                                                                                                                                | Case             |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| ✓ (`logRow`)            | The entry's `client_id` (UNIQUE), read before any program check, as today                                                                                                                                                                                                                                                                       | Unchanged since: the stored row as first written. Amended since: `{ ok: true, applied: false, current }` with the current row (ADR 0010 §5's shape). **Nothing is refilled** from a set or target that changed since                                                                                                                            | RG20             |
+| ✓ (`logRow`)            | The entry's `client_id` (UNIQUE), read before any program check, as today                                                                                                                                                                                                                                                                       | Unchanged since: the stored row as first written. Amended since: `{ ok: true, applied: false }` with the current row in `values` ⚠️ _Changed 2026-12-09, see § Delta 6._ (ADR 0010 §5's shape). **Nothing is refilled** from a set or target that changed since                                                                                 | RG20             |
 | Un-tick, re-tick        | State, as today (`hide.ts`): an entry already hidden answers its token; one already live answers its row                                                                                                                                                                                                                                        | The same result                                                                                                                                                                                                                                                                                                                                 | Today's          |
 | Change (amend)          | State: a field equal to what is stored is not a change                                                                                                                                                                                                                                                                                          | The stored row. The field keeps the origin and mark the first call gave it                                                                                                                                                                                                                                                                      | Today's          |
 | `addExtra`              | Its entry's `client_id` (UNIQUE)                                                                                                                                                                                                                                                                                                                | The stored entry                                                                                                                                                                                                                                                                                                                                | L11's            |
@@ -714,7 +826,7 @@ after. Each case runs on the real runner once its writer exists (Gate B).
 | `restoreExtra`          | State, as re-tick: an extra that is live again answers as it is                                                                                                                                                                                                                                                                                 | The same result                                                                                                                                                                                                                                                                                                                                 | L11's            |
 | Put on, Take off        | State, as today (`assignDraftSchema`, `takeOffSchema`; contract invariants 19 and 21)                                                                                                                                                                                                                                                           | The same result                                                                                                                                                                                                                                                                                                                                 | Today's          |
 | `moveWorkout`           | Its `change_id` on a move row of that athlete and program, live, superseded or cleared. A move home: **first** its own `clientId` in `cleared_by_client_id` on that occurrence's rows (the identical success, whatever has happened since, so a replay never clears a newer move: RG43); only then, the occurrence already on the day asked for | Live or superseded: the same success, and no second row. **Cleared by a move home since: `{ ok: false, reason: 'moved_home' }`, and nothing is written**                                                                                                                                                                                        | RG22, RG23, RG40 |
-| `changeDays`            | Its `change_id` on a weekday row of that assignment, as `opened_by_change_id` or `closed_by_change_id`. A later change never erases it (K7)                                                                                                                                                                                                     | The same success, and no second write                                                                                                                                                                                                                                                                                                           | RG22             |
+| `changeDays`            | Its `change_id` on a weekday row of that assignment, as `opened_by_change_id` or `closed_by_change_id`, soft-deleted rows included. A later change never erases it (K7). ⚠️ _Changed 2026-12-09, see § Delta 6._                                                                                                                                | The same success, and no second write. A change recognised by a surviving stamp never writes again; bounds (b) and (c), § Delta 6 decision 7                                                                                                                                                                                                    | RG22             |
 | `copyStarter`           | The program's `client_id` (unique per household, as a new program's). With another `clientId`, the household's live `starter_slug`                                                                                                                                                                                                              | The first result. Another `clientId` answers `{ ok: true, existed: true }` with the copy the household has, as today's `existed` answers do. It is not a refusal and not a new word                                                                                                                                                             | O2's             |
 | `setupHousehold`        | `admissions.used_client_id`, written with `used_at`, on a **consumed** admission (`used_at` set) whose household is among the caller's memberships. A preset `household_id` on an unused admission is not replay evidence (§ Delta 4)                                                                                                           | The identical first result (`existed: false`), and one household. A member calling again with another `clientId` answers `{ ok: true, existed: true }` (K13's table). ⚠️ § Delta 4: only a create admission is ever used at G1, so a join admission carries no `used_client_id`, and a call that finds only one answers "not linked yet" (RG48) | RG10, RG48       |
 | A future out-of-order ✓ | Not built at G1                                                                                                                                                                                                                                                                                                                                 | § ADR 0010: the confirmed value, never the source's newer one                                                                                                                                                                                                                                                                                   | RG34             |
@@ -723,14 +835,16 @@ after. Each case runs on the real runner once its writer exists (Gate B).
   setup's by the caller's memberships. `db:verify` proves each.
 - **Stated limits:**
   - **A replay arriving after its rows were purged** (48 h: a cleared move, or a soft-deleted weekday
-    row) is a new write. A client replays only a request that got no answer, within minutes, so this
+    row) is a new write **when no stamp of it survives.** A Change days recognised by a surviving
+    stamp answers what the surviving stamps show (§ Delta 6, decision 7). ⚠️ _Changed 2026-12-09, see § Delta 6._ A client replays only a request that got no answer, within minutes, so this
     is a stated bound, not an expected path.
   - **A schedule write that changes nothing stores nothing,** so it leaves no stamp for a replay to
     find. Logging writes are unaffected: their replays are state-based, as the table says. There are
     three:
     - a move home that found the occurrence already home;
     - a plain move to the occurrence's current destination;
-    - an unchanged Change days.
+    - an unchanged Change days, including one from a device a day behind, which is a no-op even when
+      another device dropped a weekday from a later day (§ Delta 6, decision 8). ⚠️ _Changed 2026-12-09, see § Delta 6._
 
     A retry of one after an intervening change is therefore a new request: the move can supersede
     or clear the newer move, and the Change days can apply its old selection again. A client retries
@@ -854,14 +968,15 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
 - **K13:** adds `used_client_id` (a UUID, nullable, set with `used_at`): the `clientId` of the setup
   that used the admission (§ Replay contract). **Setup's outcomes:**
 
-  | Request                                                                            | Answer                                                                                                                                                        |
-  | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | The first setup that commits                                                       | `{ ok: true, existed: false }`, one household made                                                                                                            |
-  | A retry with the same `clientId`                                                   | The identical first result (`existed: false`), found by `used_client_id`; nothing is made                                                                     |
-  | A member calling again with another `clientId`                                     | `{ ok: true, existed: true }`; nothing is made                                                                                                                |
-  | Two concurrent submits                                                             | One household. Each answers by the rows above once the first has committed, so the same `clientId` gets the identical result and another gets `existed: true` |
-  | The caller holds only a join admission (§ Delta 4)                                 | "Not linked yet" (`not_linked`), and nothing is written (RG48)                                                                                                |
-  | **Reserved, not built at G1:** a join admission is used, once in-app invites exist | `{ ok: true, existed: false, joined: true }`: one membership, as a member, in the admission's household. No household is made                                 |
+  | Request                                                                                | Answer                                                                                                                                                        |
+  | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | The first setup that commits                                                           | `{ ok: true, existed: false }`, one household made                                                                                                            |
+  | A retry with the same `clientId`                                                       | The identical first result (`existed: false`), found by `used_client_id`; nothing is made                                                                     |
+  | A member calling again with another `clientId`                                         | `{ ok: true, existed: true }`; nothing is made                                                                                                                |
+  | Two concurrent submits                                                                 | One household. Each answers by the rows above once the first has committed, so the same `clientId` gets the identical result and another gets `existed: true` |
+  | The caller holds only a join admission (§ Delta 4)                                     | "Not linked yet" (`not_linked`), and nothing is written (RG48)                                                                                                |
+  | A `clientId` another household's setup used, from a non-member with a create admission | `not_found`; nothing written, the admission still unused (ADR 0010 §6). The screen never resends that `clientId` ⚠️ _Changed 2026-12-09, see § Delta 6._      |
+  | **Reserved, not built at G1:** a join admission is used, once in-app invites exist     | `{ ok: true, existed: false, joined: true }`: one membership, as a member, in the admission's household. No household is made                                 |
 
   The same-id check runs first, so a retry never turns into `existed: true`. That, and "one household per person", are G1
   rules and not the model: `ID-1` keeps a second membership open (keep-open item 3), which is why a
@@ -1031,8 +1146,9 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
     weigh-in (L12).
   - **G1b's strings:** the named weigh-ins' change lines, and the Practice and Overnight lines.
   - Each stays a plain difference.
-  - **How it is keyed:** on the existing `kind`, in the copy deck. No age is asked (O3), and nothing
-    new is stored.
+  - **How it is keyed:** G1a's lines are one wording for every profile, held to the word list for a
+    `kid` fixture; a selector on `kind` (`isChildProfile`) waits for the first line that differs by
+    kind. No age is asked (O3), and nothing new is stored. ⚠️ _Changed 2026-12-09, see § Delta 6._
   - **The test:** it renders each of those lines for a `kid` fixture, with a loss in each. It fails
     on any word from one exported list (cut, lose, lost, drop, shed, goal, target, "to go", pace,
     "per day" and "per week", as placeholders the copy deck settles), and on any figure that is a
@@ -1104,7 +1220,7 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
   | RG19 | G1a  | Move W from Monday onto Wednesday, a day it isn't otherwise due; log a set there; on Thursday take W off Monday in the week, and Change days to drop Wednesday                                                                                                                                                                                                                                                                               | Wednesday still lists W with its set; Change and un-tick there are accepted; a further move answers `started`                                                                                                                                                                                                                                                                                                                                 |
   | RG20 | G1a  | ✓ set 2 untouched, copying set 1's reps; amend set 1; replay set 2's ✓ with its `clientId`                                                                                                                                                                                                                                                                                                                                                   | The stored row comes back: the copied value, `copied`. Nothing is refilled from the amended set                                                                                                                                                                                                                                                                                                                                               |
   | RG21 | —    | Retired (Delta 2): Undo left G1                                                                                                                                                                                                                                                                                                                                                                                                              | —                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-  | RG22 | G1a  | Move a workout, and separately Change days. Replay each request with its `change_id`. Then move the workout again and replay the first move, now superseded. Then drop a weekday, add it back, and replay the drop. Do the same where the dropped row began that day, so it was soft-deleted                                                                                                                                                 | The same success each time, with no second row and no second write. The superseded move's replay leaves the active destination unchanged. The drop's replay leaves the re-added weekday open                                                                                                                                                                                                                                                  |
+  | RG22 | G1a  | Move a workout, and separately Change days. Replay each request with its `change_id`. Then move the workout again and replay the first move, now superseded. Then drop a weekday, add it back, and replay the drop. Do the same where the dropped row began that day, so it was soft-deleted                                                                                                                                                 | The same success each time, with no second row and no second write. The superseded move's replay leaves the active destination unchanged. The drop's replay leaves the re-added weekday open. Change days' four bounds (§ Delta 6, decision 7) are its stated limits                                                                                                                                                                          |
   | RG23 | G1a  | Move one occurrence twice, then move it home. Replay the move home, then replay the second move                                                                                                                                                                                                                                                                                                                                              | Every row of the occurrence is cleared, and home lists W as due. The move home's replay answers the same success. The second move's replay answers `moved_home` and writes nothing                                                                                                                                                                                                                                                            |
   | RG24 | —    | Retired (Delta 2): Undo left G1                                                                                                                                                                                                                                                                                                                                                                                                              | —                                                                                                                                                                                                                                                                                                                                                                                                                                             |
   | RG25 | —    | Retired (Delta 2): Undo left G1                                                                                                                                                                                                                                                                                                                                                                                                              | —                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -1119,7 +1235,7 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
   | RG34 | v1.5 | A tap confirms a copy of 10; the source set is amended to 15 before the write is delivered                                                                                                                                                                                                                                                                                                                                                   | The stored value is 10, `typed`. Never 15. A contract example at G1: the rule is in ADR 0010's Delta, and no G1 code runs it                                                                                                                                                                                                                                                                                                                  |
   | RG35 | —    | Retired (Delta 2): Undo left G1                                                                                                                                                                                                                                                                                                                                                                                                              | —                                                                                                                                                                                                                                                                                                                                                                                                                                             |
   | RG36 | —    | Retired (Delta 2): Undo left G1                                                                                                                                                                                                                                                                                                                                                                                                              | —                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-  | RG37 | G1a  | ✓ a set; amend it; the first ✓ is retried                                                                                                                                                                                                                                                                                                                                                                                                    | `{ ok: true, applied: false, current }` with the amended row; no refill                                                                                                                                                                                                                                                                                                                                                                       |
+  | RG37 | G1a  | ✓ a set; amend it; the first ✓ is retried                                                                                                                                                                                                                                                                                                                                                                                                    | `{ ok: true, applied: false }` with the amended row in `values`; no refill ⚠️ _Changed 2026-12-09, see § Delta 6._                                                                                                                                                                                                                                                                                                                            |
   | RG38 | G1a  | Move W off a day still ahead, and ✓ a set on its destination. Send Move back, then a move to another day. Un-tick the set, and send both again                                                                                                                                                                                                                                                                                               | `started` all four times. No row is superseded and none is cleared, with the set live or hidden                                                                                                                                                                                                                                                                                                                                               |
   | RG39 | —    | Retired (Delta 2): Undo left G1                                                                                                                                                                                                                                                                                                                                                                                                              | —                                                                                                                                                                                                                                                                                                                                                                                                                                             |
   | RG40 | G1a  | Device A moves W; its response is lost; device B moves W home; A retries the move                                                                                                                                                                                                                                                                                                                                                            | `moved_home`; W stays home; no move is recreated                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -1145,8 +1261,8 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
 - **Gate A, a lane starts building UI against fixtures:**
   - chunk 0 merged, with its shapes, named fixtures and consumer proofs;
   - the cold dry run done;
-  - the id, athlete and mutation ranges assigned;
-  - the board file in place.
+  - the id, athlete and mutation ranges assigned, as the nine blocks of `lanes.ts`;
+  - the board kept outside the repo; the register and the pending-screen marker in it. ⚠️ _Changed 2026-12-09, see § Delta 6._
 
   **It needs no applied migration and no thin slice,** so lanes build alongside chunks 1, 2 and 2w.
   The thin slice still proves the contract on one real path (`parallel-work.md` → Once lanes run, 5).
@@ -1170,9 +1286,9 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
   | 2. The cold first-PR dry run                                         | Whole                                                                                                                             | —                                                                                                                                             |
   | 3. The thin slice green on both runners                              | **Not in Gate A**                                                                                                                 | Whole                                                                                                                                         |
   | 4. `parallel-work.md` gates 1–6                                      | Gates 1, 2, 4, 5 and 6. Gate 2 is met by fixtures and consumer proofs                                                             | Gate 3, "observed landed": that shape's migration and writer are seen on `origin/main`                                                        |
-  | 5. Per-lane ranges                                                   | Whole                                                                                                                             | —                                                                                                                                             |
+  | 5. Per-lane ranges                                                   | Whole: `lanes.ts`, nine blocks, not lanes L, P and O alone. ⚠️ _Changed 2026-12-09, see § Delta 6._                               | —                                                                                                                                             |
   | 6. The migration queue is written down                               | Whole: it is § Chunks → chunk 1. A lane builds against a pending fixture field                                                    | That shape's entry in the queue is applied                                                                                                    |
-  | 7. The question queue and the order book                             | Whole                                                                                                                             | —                                                                                                                                             |
+  | 7. The question queue and the order book                             | Whole, on the project's board, outside the repo. ⚠️ _Changed 2026-12-09, see § Delta 6._                                          | —                                                                                                                                             |
   | 8. #845 merged, or L6 moved to G1b                                   | **Not in Gate A**                                                                                                                 | For L6 only                                                                                                                                   |
 
 - **A pending screen is unreachable from the app until its Gate B.**
@@ -1183,8 +1299,8 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
   - **Where it is not:** no route under `app/p/`, `app/programs/`, `app/settings/` or `app/sign-in/`
     imports a pending screen or its action.
   - **Shown by a test, not by convention:** chunk 0e adds a guard, shaped like the import-pins test,
-    that fails when a file outside the preview route imports a screen the board lists as pending. A
-    screen leaves that list in the PR that passes its Gate B. No env flag is added.
+    that fails when a file outside the preview route imports a screen that marks itself pending (a
+    `// pending-screen:` line). A screen drops its marker in the PR that passes its Gate B. ⚠️ _Changed 2026-12-09, see § Delta 6._ No env flag is added.
 
 - **No writer moves into a lane in G1a;** chunk 2w stays the contract owner's. A future move is its
   own Delta, with a frontmatter change.
@@ -1195,7 +1311,7 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
 
 ### Chunks
 
-- **Chunk 0 becomes 0a–0f: 11 PRs, 12 if its largest splits,** as chunk 0's plan sizes it (its
+- **Chunk 0 becomes 0a–0f: 11 PRs, 12 if its largest splits,** (⚠️ _Changed 2026-12-09, see § Delta 6._ It merged as sixteen.) as chunk 0's plan sizes it (its
   § The PRs). Every item of the in-place chunk 0 row has one home here, except the four that left
   chunk 0, listed last:
   - **0a** vocabulary: the shapes K4, K5, K9 and K11–K13 with their results (the extras' three
@@ -1214,9 +1330,9 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
   - **0d** fixtures and copy: each G1a K-shape's named fixture with its consumer proof, and the copy
     deck;
   - **0e** ownership and the board: the guide moves (the four `app/programs/actions*` files go to
-    `program-writers.md`), the six docs fixes, the per-lane ranges, the board file, the
-    pending-screen guard, and every live RG id registered as a case, pending and with no steps (the
-    ten retired ids are not cases);
+    `program-writers.md`), the six docs fixes, the per-lane ranges (`lanes.ts`), the pending-screen
+    guard, and every live RG id registered in `register.ts` against the capability it needs, its case
+    landing with the writer PR that flips that capability (the ten retired ids are not registered) ⚠️ _Changed 2026-12-09, see § Delta 6._;
   - **0f** the freeze: the cold dry run, every replay row answered from a stored fact, and ADR 0010
     re-read against the frozen shapes;
   - **left chunk 0** (§ Delta 2, from its plan's panel):
@@ -1582,7 +1698,7 @@ A test can fail each one; the ones marked **checklist** are launch gates instead
 - **L14** **While** a day other than today is shown, a "Today" control **shall** sit on its own row,
   and the day arrows **shall** keep their positions.
 - **L15** Previous **shall** never show a bare number beside a weight column. A row with no stored
-  weight under a column reads "— × 20 sec".
+  weight under a column reads "— × 20 s". ⚠️ _Changed 2026-12-09, see § Delta 6._
 - **L16** **After each action, focus shall land where the [accepted prototype](../prototypes/beta-1/index.html) puts it**, and the live
   region **shall** say what it says:
   - a refusal focuses its own field;
@@ -1610,12 +1726,16 @@ A test can fail each one; the ones marked **checklist** are launch gates instead
     occurrence of W on the target.
 
   A move's refusals are checked in this order, so the fake and real runners agree: `started`,
-  `out_of_window`, `past_day`, `not_scheduled`, `already_on_day`, then `limit_reached` (P3).
+  `out_of_window`, `past_day`, `not_scheduled`, `already_on_day`, then `limit_reached` (P3). They are
+  the last of eight steps, after ownership, the replay lookup and the horizon (§ Delta 6, decision 4;
+  `PROGRAM_REFUSALS`' docblock is the one copy). A move to a day outside the athlete's assignment
+  answers `not_scheduled`, and Move back follows the same rule. ⚠️ _Changed 2026-12-09, see § Delta 6._
 
   Change days **shall** name what it adds and drops. **There shall be no Undo of a move or of
   Change days.** The toast **shall** offer Move back after a move whose `from_day` is today or
   later, and after a missed workout's move whose `from_day` is its first due day and still inside
-  `MISSED_MOVE_WINDOW_DAYS`. Move back **shall** send a plain `moveWorkout` to that day. Otherwise
+  `MISSED_MOVE_WINDOW_DAYS`. Move back **shall** send a plain `moveWorkout` to that day. The program page's toast **shall** decide
+  it from `occurrences` as the day's toast does (§ Delta 6, decision 10). ⚠️ _Changed 2026-12-09, see § Delta 6._ Otherwise
   the toast **shall** offer none, and it **shall** offer none when that day is home and W is no
   longer regularly due there. Change days' way back **shall** be Change days again, opened on the
   weekdays effective on its proposed effective day.
@@ -1630,7 +1750,7 @@ A test can fail each one; the ones marked **checklist** are launch gates instead
 
   A reason **shall** be optional on every move, and a move with none **shall** be stored.
 
-- **P4** ⚠️ _Changed 2026-11-30, see § Delta 1 and § Delta 2._ The old day **shall** read "Moved to <day> · <reason>" (the reason only when one was given). The new
+- **P4** ⚠️ _Changed 2026-11-30, see § Delta 1 and § Delta 2._ The old day **shall** read "{workout} moved to {day}", with the reason only when one was given. ⚠️ _Changed 2026-12-09, see § Delta 6._ The new
   day **shall** list the workout, and ✓ on it **shall** be accepted as on any due day, inside the
   writable window (`WRITABLE_DAY_RADIUS`). A past home restored by a move home **shall** list the
   workout again, and a ✓ there **shall** face the same window.
@@ -1683,7 +1803,8 @@ A test can fail each one; the ones marked **checklist** are launch gates instead
   - ~~a double submit~~ (⚠️ § Delta 2: no longer a refusal. A double submit makes one household and
     answers by K13's outcome table).
 
-  An adult with no admission **shall** see "not linked yet". That copy **shall** also be true of an
+  An adult with no admission **shall** land on the "not linked yet" outcome: the screen says "Nothing
+  is linked to this account.", and its last line points at the privacy notice's address. ⚠️ _Changed 2026-12-09, see § Delta 6._ That copy **shall** also be true of an
   adult who holds only a join admission: it **shall** not say that nobody has invited them, and
   it **shall** show nothing about the household that admission names (RG48).
 
