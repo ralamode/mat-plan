@@ -1667,6 +1667,31 @@ Built as R3b-0 to R3b-8 say, with these decisions the plan left open or that the
   another household, so no writer makes the row the `copies` check exists for.
 - R3b-8's catalog proof lives in `verifyCatalog` beside P2; the derived lock order in `verifyLocks`.
 
+**Implementation review, round 1 (2026-12-09, #957).** Fable correctness 0 · 2 · 4, db-safety
+0 · 0 · 3, privacy 0 · 0 · 4, security 0 · 1 · 2, and Codex. No P0. The three P1s were two proof
+gaps, each code that was right with nothing to turn red without it:
+
+| Finding                                                              | Verdict           | Change                                                                                                                |
+| -------------------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------- |
+| S1 = C1 (P1): `copiesKept`'s household conjunct unproven             | accepted          | every planted refusal asserts `copiesKept` is the household's kept copy only; mutation `860`                          |
+| C2 = D1 (P1): no listed program holds a hidden row                   | accepted          | `onlyP2` is hidden with every row in it; section 3 asserts both resolve; mutation `861`                               |
+| C3: the malformed-id filter and the trim unproven                    | accepted          | a malformed id and a padded, upper-case repeat in the resolve cases; mutation `862`                                   |
+| C4: the household-gone refusal proved at athlete grain only          | accepted          | the gone-household loop runs at program grain too; mutation `863`                                                     |
+| C5 = D2: a key in `PROGRAM_EDGES` is tied to its check by label only | accepted          | P6b's plants are keyed by foreign key (`Record<keyof typeof PROGRAM_EDGES, …>`), each refusing under its mapped check |
+| C6: `targetMoved` is a ternary                                       | accepted          | an exhaustive switch                                                                                                  |
+| S2: `removableAfter` resolves by `public_id` with no household       | accepted          | it takes the scope; each program resolves inside the household                                                        |
+| S3: an FK inside the walk is exempt by order alone                   | accepted          | R3b-8 also requires every key inside the walk to abort (NO ACTION or RESTRICT)                                        |
+| V1: four checks can have another household's row behind them         | accepted, docs    | the guide's trap says so; 3b-ii's runbook runs (a), (f), (g), (h) before a `no` is explained                          |
+| V2: `assertNever` printed the target                                 | accepted          | it names the grain's kind only                                                                                        |
+| V3: `removable` read inside the erasure's transaction                | accepted          | the dry run only; `null` under `apply`                                                                                |
+| V4: the PR said nothing new is read                                  | accepted          | the description names `erase-athlete`'s new read                                                                      |
+| D3: two README rows quoted old assertions                            | accepted          | `816` and `818` updated                                                                                               |
+| `blocksIn` and `blockList` both build `IN (…)`                       | accepted          | `blocksIn` uses `blockList`                                                                                           |
+| `registry.ts`'s household-not-here wording branches on athlete       | deferred to 3b-ii | the entry that reaches it there                                                                                       |
+
+Mutations `860`–`863` are erasure's block grown by appending (`erasure-20`); `850`–`859` belong to
+another lane.
+
 ### Review-response log (refresh · PR 3b)
 
 > Panel 2026-12-08 at `40770890e`, all Fable plus Codex: db-safety 0·3·5, correctness 0·5·3,

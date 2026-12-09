@@ -2082,6 +2082,10 @@ async function programFamily(tx: VerifyTx, A_SCOPE: HouseholdScope, B_SCOPE: Hou
   await workout(A_SCOPE, f.onlyP, 'Only P copy inside', true, day.workoutId);
   await workout(A_SCOPE, onlyP2, 'Only P copy into P2', true, day.workoutId);
   const kept = await workout(A_SCOPE, f.sharedBlock, 'Only P copy kept', false, day.workoutId);
+  await tx
+    .update(schema.workouts)
+    .set({ description: 'Kept copy notes' })
+    .where(eq(schema.workouts.id, kept.id));
   await programDay(A_SCOPE, f.sharedBlock, 'Shared', false);
   // P's own rows on `onlyP`: the athlete erasure deletes them, and `removable` does not count them.
   const pSession = await sessionOn(P.id, day.workoutId);
@@ -2146,13 +2150,43 @@ async function verifyProgramRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
       [...list].sort(),
       "PRIV-3 3b: P6b before the erasure the athlete report's removable holds both programs only P was on (P's own session, entry and target do not count)",
     );
-    await f.sessionOn(f.S.id, f.day.workoutId);
-    assert.deepEqual(
-      (await eraseHousehold(asTx(tx), h, { apply: false, grain })).removable,
-      [list[1]],
-      "PRIV-3 3b: P6b a sibling's session on a workout of a program only P was on drops it from removable",
-    );
   });
+  const blockers: [
+    string,
+    (f: Awaited<ReturnType<typeof programFamily>>, tx: VerifyTx) => Promise<unknown>,
+  ][] = [
+    [
+      "a sibling's session on a workout of a program only P was on",
+      (f) => f.sessionOn(f.S.id, f.day.workoutId),
+    ],
+    [
+      "a sibling's target on a prescription of a program only P was on",
+      (f, tx) =>
+        tx.insert(schema.prescriptionTargets).values({
+          publicId: newId(),
+          prescriptionId: f.day.prescriptionId,
+          profileId: f.S.id,
+          load: '30',
+        }),
+    ],
+    [
+      "a sibling's entry on a prescription of a program only P was on, in a session of no listed workout",
+      (f) => f.entryOn(f.S.id, f.S.sessionId, f.day.prescriptionId),
+    ],
+  ];
+  for (const [what, plant] of blockers) {
+    await rolledBack(async (tx) => {
+      const f = await programFamily(tx, A_SCOPE, B_SCOPE);
+      const grain = await grainOf(tx, f.P.id);
+      const list = await f.list();
+      await plant(f, tx);
+      assert.deepEqual(
+        (await eraseHousehold(asTx(tx), h, { apply: false, grain })).removable,
+        [list[1]],
+        `PRIV-3 3b: P6b ${what} drops it from removable, and only it`,
+      );
+    });
+  }
 
   // ── 2 · The resolve: all or nothing, by position, in both modes (first: 835, 836, 841, 842) ──────
   await rolledBack(async (tx) => {
@@ -2214,6 +2248,14 @@ async function verifyProgramRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
     const list = await f.list();
     const aBefore = await graphRowTexts(tx, A_SCOPE);
     const bBefore = await graphRowTexts(tx, B_SCOPE);
+    // The kept copy, every column but the link the removal clears.
+    const keptRow = async () =>
+      rowsOf<{ r: unknown }>(
+        await tx.execute(
+          sql`SELECT to_jsonb(x) - 'copied_from_workout_id' AS r FROM workouts x WHERE x.id = ${f.kept.id}`,
+        ),
+      )[0]?.r;
+    const keptBefore = await keptRow();
     const known = Object.fromEntries(
       PROGRAM_GRAPH_TABLES.map((t) => [t, f.removed.get(t)?.length]),
     );
@@ -2300,6 +2342,11 @@ async function verifyProgramRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
       copy,
       { copiedFrom: null, programName: 'Only P', name: 'Only P copy kept' },
       'PRIV-3 3b: P6b the copy in the shared program survives, its link cleared and its program name kept',
+    );
+    assert.deepEqual(
+      await keptRow(),
+      keptBefore,
+      'PRIV-3 3b: P6b the kept copy is otherwise exactly as it was (description, deleted_at, every column but its link)',
     );
     assert.deepEqual(
       report?.grain === 'programs' ? report.copiesKept : null,
