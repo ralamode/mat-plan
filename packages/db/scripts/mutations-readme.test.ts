@@ -1,8 +1,10 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
+import { lanesHolding } from '@mat-plan/shared/program/fixtures';
 import { describe, expect, it } from 'vitest';
+
+import { allPatches, PATCH_DIR as DIR, patchNumber } from './mutation-patches.mjs';
 
 /**
  * The mutation gate's README is the one place that says what each patch breaks and which assertion
@@ -10,8 +12,7 @@ import { describe, expect, it } from 'vitest';
  * nothing noticed: a patch without a row is a proof nobody can read. This pins the two lists to each
  * other in both directions.
  */
-const DIR = join(dirname(fileURLToPath(import.meta.url)), 'mutations');
-const patches = readdirSync(DIR).filter((f) => f.endsWith('.patch'));
+const patches = allPatches();
 const readme = readFileSync(join(DIR, 'README.md'), 'utf8');
 const rows = [...readme.matchAll(/^\|\s*`([^`]+\.patch)`[^|]*\|([^|]*)\|([^|]*)\|/gm)];
 const listed = rows.map((m) => m[1]!);
@@ -37,5 +38,84 @@ describe('mutations/README.md lists every patch, and only real ones', () => {
 
   it('no patch has two rows', () => {
     expect(listed.filter((p, i) => listed.indexOf(p) !== i)).toEqual([]);
+  });
+});
+
+/**
+ * **Every patch number is unique and in a lane's block** (Beta 1 chunk 0 PR 10, P67 (a)). From 640
+ * up a number must lie in exactly one block of `LANE_BLOCKS` (`packages/shared`), so two lanes
+ * working at once cannot take the same one. The numbers below 640 predate the blocks: they are
+ * pinned as the runs they form, so a new patch in a gap (613–629, say) fails whatever the count.
+ */
+const BLOCKS_FROM = 640;
+const LEGACY_RUNS = [
+  [1, 33],
+  [35, 36],
+  [39, 55],
+  [57, 73],
+  [80, 119],
+  [121, 147],
+  [149, 168],
+  [170, 186],
+  [201, 207],
+  [209, 219],
+  [230, 409],
+  [411, 417],
+  [420, 433],
+  [444, 448],
+  [470, 505],
+  [507, 516],
+  [518, 518],
+  [520, 561],
+  [570, 591],
+  [593, 594],
+  [596, 612],
+  [630, 639],
+] as const;
+
+/** What is wrong with a list of patch names: a shared number, a stray below 640, one in no block. */
+function numberFaults(names: readonly string[]): string[] {
+  const numbers = names.map(patchNumber);
+  const runs = (ns: number[]) =>
+    [...new Set(ns)]
+      .sort((a, b) => a - b)
+      .reduce<[number, number][]>((acc, n) => {
+        const last = acc.at(-1);
+        if (last && n === last[1] + 1) last[1] = n;
+        else acc.push([n, n]);
+        return acc;
+      }, []);
+  return [
+    ...names.filter((name) => Number.isNaN(patchNumber(name))).map((name) => `${name}: no number`),
+    ...numbers.filter((n, i) => numbers.indexOf(n) !== i).map((n) => `${n}: two patches`),
+    ...(JSON.stringify(runs(numbers.filter((n) => n < BLOCKS_FROM))) === JSON.stringify(LEGACY_RUNS)
+      ? []
+      : ['the numbers below 640 are not the legacy runs']),
+    ...numbers
+      .filter((n) => n >= BLOCKS_FROM && lanesHolding('mutations', n).length !== 1)
+      .map((n) => `${n}: in ${lanesHolding('mutations', n).length} lanes' blocks`),
+  ];
+}
+
+describe("every patch number is unique and inside one lane's block (P67 (a))", () => {
+  it('the committed patches', () => {
+    expect(numberFaults(patches)).toEqual([]);
+  });
+
+  describe('controls, on made-up lists', () => {
+    const legacy = LEGACY_RUNS.flatMap(([a, b]) =>
+      Array.from({ length: b - a + 1 }, (_, i) => `${a + i}-x.patch`),
+    );
+    it('the legacy list alone passes', () => expect(numberFaults(legacy)).toEqual([]));
+    it('a patch at 745 (lane P) passes', () =>
+      expect(numberFaults([...legacy, '745-x.patch'])).toEqual([]));
+    it('a patch at 670, past upkeep, fails', () =>
+      expect(numberFaults([...legacy, '670-x.patch'])).toEqual(["670: in 0 lanes' blocks"]));
+    it('a new patch at 620, in a legacy gap, fails', () =>
+      expect(numberFaults([...legacy, '620-x.patch'])).toHaveLength(1));
+    it('two patches at 742 fail', () =>
+      expect(numberFaults([...legacy, '742-a.patch', '742-b.patch'])).toEqual([
+        '742: two patches',
+      ]));
   });
 });

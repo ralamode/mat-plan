@@ -41,6 +41,7 @@ setup() {
   R="$T/repo"
   mkdir -p "$R/packages/db/scripts/mutations" "$R/packages/db/src" "$R/.github/scripts" "$T/bin"
   cp "$RUNNER_SRC" "$R/packages/db/scripts/mutations.mjs"
+  cp "$(dirname "$RUNNER_SRC")/mutation-patches.mjs" "$R/packages/db/scripts/"
   cp "$SCRIPTS_SRC/heavy-slot.mjs" "$SCRIPTS_SRC/pid-lock.mjs" "$R/.github/scripts/"
   export MAT_PLAN_HEAVY_SLOT_PATH="$T/heavy-slot.json"
   printf '%s' "$BASE" >"$R/packages/db/src/a.ts"

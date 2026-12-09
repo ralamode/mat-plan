@@ -21,8 +21,23 @@ const KIND = {
   moveClient: 10,
 } as const;
 
+export type FixtureKind = keyof typeof KIND;
+
+const FIXTURE_ID_PREFIX = '00000000-0000-7000-8000-';
+
 function fixtureId(kind: number, n: number): string {
-  return `00000000-0000-7000-8000-${String(kind).padStart(4, '0')}${String(n).padStart(8, '0')}`;
+  return `${FIXTURE_ID_PREFIX}${String(kind).padStart(4, '0')}${String(n).padStart(8, '0')}`;
+}
+
+/**
+ * `fixtureId`'s inverse (chunk 0 PR 10, P67 (c)): the kind and number a fixture id encodes, or
+ * `undefined` for an id it did not make (an unknown kind included), so the lane-block check can fail
+ * a stray instead of skipping it.
+ */
+export function parseFixtureId(id: string): { kind: FixtureKind; n: number } | undefined {
+  const m = new RegExp(`^${FIXTURE_ID_PREFIX}(\\d{4})(\\d{8})$`).exec(id);
+  const kind = (Object.keys(KIND) as FixtureKind[]).find((k) => KIND[k] === Number(m?.[1]));
+  return m && kind ? { kind, n: Number(m[2]) } : undefined;
 }
 
 /** The trailing number of a prototype id: `w2` → 2, `p1001` → 1001. */

@@ -43,7 +43,14 @@ import {
  */
 
 export { FIXTURE_SWITCH_DAY, FIXTURE_TODAY } from './world';
-export { FIXTURE_ITEM_KEYS, fixtureIds, type FixtureItemKey } from './ids';
+export {
+  FIXTURE_ITEM_KEYS,
+  fixtureIds,
+  parseFixtureId,
+  type FixtureItemKey,
+  type FixtureKind,
+} from './ids';
+export { LANE_BLOCKS, lanesHolding, type Lane, type LaneBlock, type LaneRange } from './lanes';
 // For a data lane's proof that seeds a fixture's world (C17): the world's types and the helpers
 // that read it. `workoutDraft` gives a workout in the contract's own shape, ready for the writer;
 // `programView` gives a program's page, whose `week` is ready for `saveWeek` (C27).
