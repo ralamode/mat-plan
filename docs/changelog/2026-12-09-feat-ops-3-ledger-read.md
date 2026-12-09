@@ -6,11 +6,15 @@ Scripts only; the app does not change, and nothing runs the reader yet.
   household may be restored** ([plan](../plans/ops-3-restore-drill.md) → § 4 and PR 4a). It reads
   text and touches no database, environment or file.
   - The ledger is split into entries by a fixed heading. Each entry must hold exactly one
-    `target: <grain> <public id> <state>` line. A line that claims to be a target or source line and
-    does not parse refuses, as do an entry with no target or two, and an id that is not canonical,
-    wherever it is. Each refusal names a line or entry number and never a value.
-  - The household being restored must have its own line in state `reversing`. Any other target line
-    naming an id the restore would bring back refuses unless it is `reversed`, and the source the
-    restore reads must be an endpoint label written on the household's entry. Matching is by hex.
+    `target: <grain> <public id> <state>` line. A line whose words start with "target" or "source"
+    (other than the ledger's "Target host" field) must parse exactly, or it refuses. So do an entry
+    with no target or two, a heading at the entry's level that is not the entry heading, an id that
+    is not canonical, a code block, and a line holding an invisible or control character. A lone
+    carriage return ends a line. Each refusal names a line or entry number and never a value.
+  - The household being restored must have its own line in state `reversing`. Any other target
+    line naming an id the restore would bring back refuses unless it is `reversed`; the caller
+    gives those ids by grain, all five required. The source the restore reads must be an endpoint
+    label written on the household's entry. The result is a frozen record of what was checked,
+    which only the check can make, for the copy to verify.
   - The entry heading, the grains and the source-label shape are working forms until the ledger
     format is written into the runbook; this change merges after that one.
