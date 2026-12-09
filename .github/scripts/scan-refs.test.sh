@@ -275,6 +275,15 @@ check "the private temporary folder is gone after a scan, and a stale one was sw
 (cd "$W" && node "$SCAN" --remote "$RURL" --repo o/r --api "http://127.0.0.1:9" >"$T/out" 2>&1); code=$?
 check "an unreachable API is 'could not scan' (exit 2)" '[ "$code" -eq 2 ]'
 check "the temporary folder is gone after the failure" '[ -z "$(ls -A "$TMPDIR")" ]'
+# Run through a symlinked directory, a bad argument must reach main() and exit 2: a run that does not
+# reach main() exits 0 silently, and the pre-push hook would pass unscanned.
+ln -s "$HERE" "$T/link"
+node "$T/link/scan-refs.mjs" --remote >"$T/out" 2>&1
+code=$?
+check "run through a symlinked path, the scan still runs (exit 2 on a bad argument, not a silent 0)" '[ "$code" -eq 2 ]'
+NODE_OPTIONS=--preserve-symlinks-main node "$T/link/scan-refs.mjs" --remote >"$T/out" 2>&1
+code=$?
+check "under --preserve-symlinks-main too" '[ "$code" -eq 2 ]'
 (cd "$W" && exec node "$SCAN" --remote "$RURL" --repo o/r --api "$API/hang" >"$T/out" 2>&1) &
 HUNG=$!
 for _ in $(seq 1 200); do [ -n "$(ls -d "$TMPDIR"/scan-refs-*/mirror.git 2>/dev/null)" ] && break; sleep 0.05; done

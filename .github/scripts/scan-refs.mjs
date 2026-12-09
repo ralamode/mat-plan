@@ -1325,7 +1325,15 @@ async function main() {
   }
 }
 
-// Both sides with symlinks resolved: through a linked path (macOS /var → /private/var) main() must still run.
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.exitCode = await main();
+// Both sides with symlinks resolved, so main() runs through a linked path (macOS /var → /private/var)
+// and under --preserve-symlinks-main. Any error resolving them means "not run directly": an importer's
+// argv[1] may be no path at all, and resolving it must not throw (or print it) at import.
+let isMain = false;
+try {
+  isMain =
+    !!process.argv[1] &&
+    realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+} catch {
+  isMain = false;
 }
+if (isMain) process.exitCode = await main();

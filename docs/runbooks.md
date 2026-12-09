@@ -1710,7 +1710,7 @@ pass.** It also lists the third-party terms that matched nowhere: check their sp
 
 **It cannot see** numbers (ages, bodyweights), images and other binary files (it counts them by
 extension), encoded or compressed text, a term split across path parts, a term joined by `-`, `_`, `.` or
-nothing (a branch or file name cannot hold a space: list that form as its own term), or one broken by
+nothing (a branch name cannot hold a space: list that form as its own term), or one broken by
 a `+` diff marker, a `>` quote mark or a comment marker at the start of the next line (a wrapped or
 double-spaced name is found), the edit history of titles, or workflow logs, check output and deployments (step 4.3 deals with those by pull request).
 A signature block is not text: base64 matches short names at random. **It proves the list, not the repo:** a name not on the list is not found.
