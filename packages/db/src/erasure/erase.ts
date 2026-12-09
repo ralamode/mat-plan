@@ -9,6 +9,7 @@ import { type Executor, rowsOf, setLocalTimeouts } from '../writers/executor';
 import { athleteInHousehold, templateBlockIn } from '../writers/ownership';
 import {
   ATHLETE_GRAPH,
+  blockList,
   type IdIn,
   graphTableName,
   HOUSEHOLD_GRAPH,
@@ -100,10 +101,12 @@ import {
  * `public_id`s only, never a name.
  *
  * 🔴 **Errors: only the core's own are safe to print.** Its six typed errors carry fixed text, a
- * check's name, a table name, positions in a list and counts, never an id. Anything else is a database error, a `DrizzleQueryError`
- * whose MESSAGE holds the bound parameters: the household's id and, at athlete grain, the athlete's
- * `public_id` and internal id, or at program grain the programs' `public_id`s and internal ids. So every caller catches
- * and redacts (`scripts/corrections/redact.ts`) and prints only `cause.code` and `cause.constraint`.
+ * check's name, a table name, positions in a list and counts, never an id; its one internal error
+ * (an unhandled grain, unreachable under the types) names the grain's kind only. Anything else is a
+ * database error, a `DrizzleQueryError` whose MESSAGE holds the bound parameters: the household's id
+ * and, at athlete grain, the athlete's `public_id` and internal id, or at program grain the
+ * programs' `public_id`s and internal ids. So every caller catches and redacts
+ * (`scripts/corrections/redact.ts`) and prints only `cause.code` and `cause.constraint`.
  *
  * 🔴 **The lock order: never against the program writers.** `LOCK_ORDER` takes H's `program_blocks`
  * rows FIRST, then H's `profiles`, the order of the assignment writers (`writers/program/assign.ts`
@@ -163,9 +166,12 @@ export type ProgramsGrain = {
 };
 export type ErasureGrain = HouseholdGrain | AthleteGrain | ProgramsGrain;
 
-/** A grain the code forgot: a compile error at the call, and a throw if one reaches it anyway. */
+/**
+ * A grain the code forgot: a compile error at the call, and a throw if one reaches it anyway. The
+ * message names the kind only: the value holds the target's ids.
+ */
 function assertNever(x: never): never {
-  throw new Error(`PRIV-3: unhandled erasure target ${JSON.stringify(x)}`);
+  throw new Error(`PRIV-3: unhandled erasure grain ${String((x as { kind?: unknown }).kind)}`);
 }
 
 /** A pre-flight read non-zero inside the transaction: nothing was erased. Fixed text, no id. */
@@ -297,9 +303,11 @@ export type AthleteErasureReport = ReportBase & {
   /**
    * The `public_id`s among `blocks` the program grain could remove (`removableAfter`, R3b-2): no row
    * of anyone but this athlete, and no copy in another household, refers to them. Read in the same
-   * place as `blocks`, before the walk. For the operator's dry run (`PRIV-3` 3b-ii); never ledgered.
+   * place as `blocks`, before the walk, **on the dry run only**: `null` under `apply`, so the
+   * erasure's transaction makes no read it has no use for. For the operator (`PRIV-3` 3b-ii); never
+   * ledgered, and never the removal's list (the household's "remove" answers are).
    */
-  readonly removable: readonly string[];
+  readonly removable: readonly string[] | null;
 };
 
 export type ProgramErasureReport = ReportBase & {
@@ -504,10 +512,7 @@ function checksOf(target: Target): readonly (PreflightCheck | ProgramPreflightCh
 const blocksIn =
   (blockIds: readonly number[]): IdIn =>
   (id) =>
-    sql`${id} IN (${sql.join(
-      blockIds.map((b) => sql`${b}`),
-      sql`, `,
-    )})`;
+    sql`${id} IN ${blockList(blockIds)}`;
 
 /**
  * The listed programs, inside the scope (`templateBlockIn`: this household's, `kind = template`,
@@ -583,12 +588,20 @@ function sameTarget(x: Target, y: Target): boolean {
 
 /** The refusal for a target that resolved to other rows after the lock than before it. */
 function targetMoved(grain: ErasureGrain): Error {
-  return grain.kind === 'programs'
-    ? new ErasureProgramNotInHousehold(
+  switch (grain.kind) {
+    case 'household':
+      // The household target is fixed: `sameTarget` never fails for it.
+      return new ErasureTargetNotFound();
+    case 'athlete':
+      return new ErasureAthleteNotInHousehold();
+    case 'programs':
+      return new ErasureProgramNotInHousehold(
         grain.blockPublicIds.length,
         grain.blockPublicIds.map((_, i) => i + 1),
-      )
-    : new ErasureAthleteNotInHousehold();
+      );
+    default:
+      return assertNever(grain);
+  }
 }
 
 /**
@@ -620,7 +633,7 @@ type GrainPart =
   | Omit<ProgramErasureReport, keyof ReportBase>;
 
 /** The counts of the grain's walk, then its checks and the reads its report carries. */
-async function measure(exec: Executor, scope: OwnerScope, target: Target) {
+async function measure(exec: Executor, scope: OwnerScope, target: Target, apply: boolean) {
   const counts: { table: string; rows: number }[] = [];
   for (const g of walkOf(target)) {
     counts.push({
@@ -628,10 +641,15 @@ async function measure(exec: Executor, scope: OwnerScope, target: Target) {
       rows: await countRows(exec, g.table, rowsFor(g.table, scope, target)),
     });
   }
-  return { counts, part: await grainPartOf(exec, scope, target) };
+  return { counts, part: await grainPartOf(exec, scope, target, apply) };
 }
 
-async function grainPartOf(exec: Executor, scope: OwnerScope, target: Target): Promise<GrainPart> {
+async function grainPartOf(
+  exec: Executor,
+  scope: OwnerScope,
+  target: Target,
+  apply: boolean,
+): Promise<GrainPart> {
   switch (target.kind) {
     case 'household':
       return {
@@ -650,7 +668,7 @@ async function grainPartOf(exec: Executor, scope: OwnerScope, target: Target): P
         ) as Record<AthletePreflightCheck, number>,
         members: [],
         blocks,
-        removable: await removableAfter(exec, blocks, athlete),
+        removable: apply ? null : await removableAfter(exec, scope, blocks, athlete),
       };
     }
     case 'programs': {
@@ -802,7 +820,7 @@ export async function eraseHousehold(
   if (!apply) {
     if (!(await householdExists(exec, scope))) throw new ErasureTargetNotFound();
     const target = await targetOf(exec, scope, grain);
-    const m = await measure(exec, scope, target);
+    const m = await measure(exec, scope, target, false);
     return reportOf(false, m, m.counts, null);
   }
 
@@ -837,7 +855,7 @@ export async function eraseHousehold(
 
     // 2 · The pre-flights, under the locks, and the counts the deletes must match. The loop walks
     // the grain's list, so a check the report lacks refuses (-1) instead of passing.
-    const m = await measure(tx, scope, target);
+    const m = await measure(tx, scope, target, true);
     const preflights: Readonly<Partial<Record<string, number>>> = m.part.preflights;
     for (const check of checksOf(target)) {
       if (preflights[check] !== 0)

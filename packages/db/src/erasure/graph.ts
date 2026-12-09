@@ -125,7 +125,7 @@ export function isAthleteGrain(name: string): boolean {
 // ── The program grain: a list of the household's template programs (`PRIV-3` PR 3b) ─────────────
 
 /** `IN (…)` over a list of internal block ids. The core never builds one from an empty list. */
-const blockList = (blocks: readonly number[]) =>
+export const blockList = (blocks: readonly number[]) =>
   sql`(${sql.join(
     blocks.map((b) => sql`${b}`),
     sql`, `,

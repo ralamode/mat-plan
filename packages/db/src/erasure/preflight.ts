@@ -287,11 +287,11 @@ export async function programRefsRows(
   };
 }
 
-/** The condition "this block id is the program with this `public_id`". */
+/** The condition "this block id is this household's program with this `public_id`". */
 const blockNamed =
-  (publicId: string): IdIn =>
+  (scope: HouseholdScope, publicId: string): IdIn =>
   (id) =>
-    sql`${id} IN (SELECT b.id FROM program_blocks b WHERE b.public_id = ${publicId})`;
+    sql`${householdIdsOf(schema.programBlocks, scope)(id)} AND ${id} IN (SELECT b.id FROM program_blocks b WHERE b.public_id = ${publicId})`;
 
 /**
  * **Which of the athlete's programs the program grain could remove** (R3b-2, R3b-3): the `public_id`s
@@ -301,12 +301,13 @@ const blockNamed =
  */
 export async function removableAfter(
   exec: Reads,
+  scope: HouseholdScope,
   blocks: readonly string[],
   athlete: IdIn,
 ): Promise<string[]> {
   const out: string[] = [];
   for (const publicId of blocks) {
-    const refs = await programRefsRows(exec, blockNamed(publicId), athlete);
+    const refs = await programRefsRows(exec, blockNamed(scope, publicId), athlete);
     if (PROGRAM_PREFLIGHT_CHECKS.every((c) => refs[c].length === 0)) out.push(publicId);
   }
   return out.sort();
