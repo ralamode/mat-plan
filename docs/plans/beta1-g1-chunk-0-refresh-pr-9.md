@@ -71,7 +71,8 @@ review. X11's limit, a new string in an existing file, no longer applies to JSX 
 ### The strings
 
 The spec's wording where it quotes one; otherwise the prototype's, with P35 applied. A `day` is
-`formatDayShort`'s; a weight is `formatValueUnit`'s, as `BODYWEIGHT_COPY.lastTime` takes them.
+`formatDayShort`'s (⚠️ _corrected 2026-12-09, PR 11: a weigh-in's last-time day is `lastTimeWhen`'s,
+"Tue", "Nov 3"; a move's is `formatDayShort`'s; spec § Delta 6, decision 12_); a weight is `formatValueUnit`'s, as `BODYWEIGHT_COPY.lastTime` takes them.
 
 | Key                                                                                                           | Text                                                                                                                                                                                                                                                                                                                                                                                                                            | From                                                                                        |
 | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |

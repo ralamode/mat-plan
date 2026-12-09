@@ -21,6 +21,13 @@
 > anything below disagrees with that section on workouts, scheduling or what an item tracks, **that
 > section wins**.
 
+## Delta 2026-12-09 — criterion 31's preview is seven days
+
+Criterion 31 says the assignment sheet previews "the next six sessions". What Beta 1 builds previews
+**the next 7 days** for that athlete ([BETA1-G1's spec](./beta-1-g1-first-invited-family.md), P5),
+because the chosen weekdays now decide which of those days hold a session. Read criterion 31 as
+seven days; its text is kept as signed. _(Beta 1 chunk 0 PR 11, one of the spec's six docs fixes.)_
+
 ## PROG-1 re-scope (2026-11-13)
 
 **Why.** The maintainer's household runs a real program that PROG-1, as specified, cannot hold: six

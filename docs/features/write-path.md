@@ -137,8 +137,8 @@ lane guide says which.
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
 | `packages/db/src/writers/program/` (`seed-fixtures.ts` above), `queries/program/`                                                                                                    | [program-writers.md](./program-writers.md)   |
 | `packages/db/src/writers/day/`, `queries/day/`                                                                                                                                       | [day-writers.md](./day-writers.md)           |
-| `apps/web/lib/dal/program/`, `apps/web/app/programs/` (its actions)                                                                                                                  | [program-builder.md](./program-builder.md)   |
-| `apps/web/lib/dal/day/`                                                                                                                                                              | [day-page.md](./day-page.md)                 |
+| `apps/web/lib/dal/program/`, `apps/web/app/programs/` (its actions)                                                                                                                  | [program-writers.md](./program-writers.md)   |
+| `apps/web/lib/dal/day/`, `apps/web/app/p/[profileId]/row-actions*`                                                                                                                   | [day-writers.md](./day-writers.md)           |
 | `seed.ts`'s `equipment` and `muscles` inserts, `seedCatalog` and `SeedCounts`/`reportSeed` (`CAT-3` A2-i), `ownership.ts`'s `movementIsCatalog()`, the library's tables (`CAT-3` A1) | [movement-catalog.md](./movement-catalog.md) |
 
 The shapes those lanes agree on, the fakes and the preview route are

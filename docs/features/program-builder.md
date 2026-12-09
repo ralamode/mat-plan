@@ -2,8 +2,14 @@
 feature: The program builder (FAM-1 lane B)
 owns:
   - apps/web/components/program-builder/
-  - apps/web/app/programs/
-  - apps/web/lib/dal/program/
+  # Lane P's pages, enumerated as the spec's lane list has them (Beta 1 chunk 0 PR 11): the four
+  # `actions*` files and `lib/dal/program/` are program-writers.md's.
+  - apps/web/app/programs/[programId]/
+  - apps/web/app/programs/how-to/
+  - apps/web/app/programs/layout.tsx
+  - apps/web/app/programs/loading.tsx
+  - apps/web/app/programs/not-found.tsx
+  - apps/web/app/programs/page.tsx
   - apps/web/e2e/program-builder.spec.ts
   - apps/web/e2e/program-builder.a11y.spec.ts
 ---
@@ -96,17 +102,10 @@ flowchart LR
 | `apps/web/components/program-builder/supersets.ts`                      | `normalizeSupersets`, after every move, remove, link and unlink. The letters are the contract's `supersetLabels`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `apps/web/components/program-builder/*.test.ts(x)`                      | Each screen's and module's tests, beside it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `apps/web/components/program-builder/owed.test.ts`                      | The lane's `it.todo` list: the tests its steps still owe the contract. Delete a line in the PR that writes its test.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `apps/web/app/programs/actions.ts`                                      | The builder's Server Actions (7a-i: create, rename, save a workout; 7a-ii: week, copy, new item; 15: Put on, Take off); each one's steps are in the module's header. Only a page under `app/programs/` imports it (since 7b-i).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `apps/web/app/programs/actions.registry.ts`                             | Each action's refusal set and scope, read by the boundary matrices ([write-path.md](./write-path.md) invariant 1).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `apps/web/lib/dal/program/writes.ts`                                    | One function per write: the caller's scope, then lane P's writer inside `quietDbErrors`. A `not_found` for an id the input carries goes through its `report-miss.ts` report. Put on and Take off take `today` from their action, and so does `reorderHouseholdPrograms` (15c PR 2, called by the day page's `reorderProgramsAction`).                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `apps/web/lib/dal/program/new-item-lock.test.ts`                        | Through the recording pool, the order `newItem` emits: `begin`, then the transaction-local `lock_timeout` (`set_config(…, true)`, bound to `LOCK_TIMEOUT`), then the household-items lock, whose statement reads the household row `FOR KEY SHARE` (an erasure mid-call is `not_found`). `db:verify` proves the setting is set and the lock mode; only the emitted SQL shows the order.                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `apps/web/app/programs/page.tsx`                                        | The Programs list (7b-i): `requireSession`, `getProgramList(today)`, `ProgramsListScreen` with `PROGRAM_ACTIONS`; no household goes Home.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `apps/web/app/programs/[programId]/page.tsx`                            | A program's page (7b-i): `getProgramView(id, today, tz)`, `ProgramScreen`; a miss is `notFound()`. Title "Program", never its name.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `apps/web/app/programs/not-found.tsx` · `loading.tsx` · `layout.tsx`    | The builder's 404 ("← Programs", its own `AppShell`, since `notFound()` replaces the page) its busy frame (`current="programs"`, so the rail it draws from tab memory marks Programs; `components/layout/nav-rail-memory.tsx`), and its `ClerkRoot` (#626: Clerk loads per segment, never in the root layout).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `apps/web/e2e/program-builder.spec.ts` · `program-builder.a11y.spec.ts` | From `/p`: create, rename, copy a seeded workout, Copy at 360px, a random id's 404; a new workout with two items, Save, then Back (7b-ii); one Back after making an item in the open picker and closing it leaves the editor (the Sheet's history entry survives a Server Action's rewrite); another program's workout is a 404; a new athlete's day page linking to Programs, then put on this run's program, a ✓ logged, Take off and back on (15); the four routes' a11y walk at 360px, the Copy and Put-on dialogs (in-sheet overflow, `expectNoOverflowWithin`), and one desktop axe pass each. Opening Programs, creating a program, copying a workout onto every weekday and Put on from today are `e2e/steps.ts` helpers since 15c PR 3, shared with the day page's Program order journey. |
-| `apps/web/lib/dal/program/reads.ts`                                     | `getProgramList`, `getProgramView` (7b-i, primitive arguments for `cache()`), `getProgramEntry` (7b-ii: one entry of the list, by the id lower-cased), `getProgramsByAthlete` (15 PR 3: Home's tiles, `null` with no household) and `getWorkoutDraft`: the editor's read. A non-uuid id is `null` with no query; a miss is reported; the read goes through `quietDbErrors`, as the writes do.                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `apps/web/lib/dal/program/report-miss.ts`                               | `reportProgramMiss`, `reportWeekMiss`, `reportCopyMiss`, `reportAssignMiss` (15), `reportAthleteMiss` (15c, the athlete alone; the same athlete probe as Put on's), `reportOrderProgramMiss` (15c, an `invalid` order's first foreign program; `programIdsIn`, one query for every id): on a miss only, which id missed the household, reported once through `reportScopeMiss`.                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `apps/web/lib/dal/program/revalidate.ts`                                | `refreshPrograms` and `refreshAssignment`: what a program write revalidates (15c PR 2 moved them out of `app/programs/actions.ts`, unchanged). The builder's actions and the day page's Program order both call them, after a success only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ## Invariants
 
@@ -126,13 +125,10 @@ flowchart LR
 5. **The rules every screen step carries** are the plan's (§5, end): keyed components and no full
    redraw; a counter outside its label, linked by `aria-describedby`; week days as headings; 44px
    targets; the layout at 360px.
-6. **The DAL resolves the household scope itself.** Every function under `lib/dal/program/` that
-   reaches the database calls `getHouseholdScope()`, or takes the `HouseholdScope` its caller
-   resolved (`reportProgramMiss`); the shared `lib/dal/quiet-db-errors.ts` (moved there at FAM-1 12b, for the day page's writes too) touches no data. The tenancy scan (`lib/dal/scoped.test.ts`)
-   reaches sub-directories, so it holds this directory to that. [write-path.md](./write-path.md) invariants 1, 2 and 8 still apply to the actions
-   and the DAL, though the guide gate no longer sends a PR there.
-7. **A new Server Action module brings its own registry and test files**, so the lane edits no
-   shared table ([write-path.md](./write-path.md) invariant 1 names the three files).
+6. **The DAL is [program-writers.md](./program-writers.md) invariant 24** (moved there with
+   `lib/dal/program/`, Beta 1 chunk 0 PR 11).
+7. **A new Server Action module: [program-writers.md](./program-writers.md) invariant 25** (moved
+   there with the four `actions*` files, Beta 1 chunk 0 PR 11).
 8. **A screen links by `routes.ts`, and 7b's pages live at those paths** _(maintainer, 2026-11-15)_.
    The props carry only data and actions, so the screens build their own links; on the preview
    route they lead nowhere. Since 7b-ii every path has its page (`routes.test.ts` holds a
@@ -369,84 +365,10 @@ flowchart LR
       the hints shown only when they apply; Start's count; "last day …", tickable, in place of "on it";
       the Name field.
 
-19. 🔴 **The actions and the program DAL** (step 7a-i; engineering panel, 2026-11-16):
-    - Only `lib/dal/program/` imports lane P's writers and reads; everything else reaches them
-      through it (`apps/web/test/program-imports.test.ts`, its `ALLOWED_IN`). The one exception is
-      `workoutInHousehold`, which the day DAL (`lib/dal/day/`, 12b) may import as well, for its
-      scope-miss report.
-    - A miss is reported only after a writer or read has said "not here", never on a success, and
-      once per request: the program first, then the workout; an item's miss reports nothing. A
-      failed check reports nothing and never changes the answer.
-    - **Only a page under `app/programs/` imports `actions.ts` or `actions.contract.ts`** (since
-      7b-i, when the stay-dark pin lifted with the privacy list it owed). A component gets the
-      actions as props; no client component imports lane P's reads or `lib/dal/program/`. The same
-      test holds the notice and inventory to the sentences 7b-i rewrote.
-    - **The page reads** (`getProgramList`, `getProgramView`, 7b-i) take primitives, because
-      `cache()` compares by identity. The view keeps `getWorkoutDraft`'s order: a non-uuid id is
-      `null` with no report; no scope or a miss is reported once. The list names no id, so a missing
-      scope reports nothing and the page sends the caller Home.
-    - **Home's programs lines are ONE read for the page** (`getProgramsByAthlete(today)`, 15 PR 3),
-      never one per tile; Home skips it with no household or no athletes. A tile with no entry
-      shows no line rather than "No program yet". The line uses the day page's words
-      (`PROGRAM_COPY.line`), `startsText` for a program that has not begun (`hasStarted`, the
-      program page's rule), `lastDayText` for one taken off today (dates with no-break spaces,
-      `unbrokenDay`) and `NO_PROGRAM_YET_LINE` for none. The tile's link is named by
-      `aria-labelledby` (name and kind) and described by the line, so a program named after an
-      athlete never changes what the link is called.
-    - **The real `ProgramActions` is `PROGRAM_ACTIONS`** (`actions.contract.ts`, 7a-ii), the six
-      required members, and `putOn` and `takeOff` since step 15. Not in `actions.ts`: a
-      `'use server'` module exports only async functions.
-    - **Put on and Take off** (15 PR 1) read today in the action (`getActiveLocalDay`) and hand it
-      to the DAL and lane P's writer, which is the one check of `from` (today or tomorrow); the
-      action does not check it again. ⚠️ **Until chunk 2w, Put on takes only all seven weekdays**
-      (`putOnAction`'s docblock says why); the dialog sends all seven and offers no choice of days. A success revalidates the builder, Home and the day page of
-      each athlete named. Take off answers the writer's `lastDay`, never its own. A `not_found`
-      reports the program, then the first athlete id (input order) not among the household's
-      athletes, archived ones included (`reportAssignMiss`, one `listHouseholdAthletes` read): an
-      archived athlete of this household names nothing outside it, so it is not reported.
-    - **Program order** (15c PR 2) is the one action outside `app/programs/` that reaches
-      `lib/dal/program/`: the day page's `reorderProgramsAction` (`app/p/[profileId]/row-actions.ts`,
-      lane C's module) calls `reorderHouseholdPrograms` and, on success, `refreshAssignment`
-      (`lib/dal/program/revalidate.ts`, shared with Put on and Take off). Today comes from the action,
-      as for Put on. A `not_found` reports the athlete alone (`reportAthleteMiss`, the same athlete
-      probe); an `invalid` reports the first program id that is not the household's
-      (`reportOrderProgramMiss`: one `programIdsIn` query for every id, on a refusal only), and a stale list of its own programs
-      reports nothing. The answer is the writer's either way.
-    - **A week that names a workout twice on a day is `once_per_day`**, not `invalid`, before the
-      DAL (`weekRepeatsAWorkout`), as the preview's fake and lane P's writer answer (C25); the
-      editor reads it as a stale page.
-    - **The caps stop at their entry points, and `limit_reached` has words per screen** (contract
-      C35; 7b plan §Caps). On the program page (7b-i): "+ New workout" at `MAX_PROGRAM_WORKOUTS` is
-      an `aria-disabled` button with `programFullText` under it; a day's "+ Add" at
-      `MAX_DAY_SLOTS` is `aria-disabled` + `PENDING_CLASS`, a tap says `dayFullText` and opens no
-      form, the hint sits under the header row (`aria-describedby` only while full), and focus stays
-      on it after the 30th add; a full day's checkbox in the add form and in Copy (this program
-      only) is inactive, "Tuesday, full". `weekRefusal(reason, sent)` names the full days and does
-      not refresh; `copyRefusal` names both causes (D13), or only the program's into this program
-      with no day picked, on To (`aria-invalid`, focused). The words come from the shared consts and
-      say "is full … holds at most N". In the editor (7b-ii): `saveRefusal(limit_reached)` says the
-      program is full and the workout wasn't saved; `newItemRefusal(limit_reached)` and the
-      "+ New item" stop are invariant 16's. `saveWeekAction`
-      answers a day past `MAX_DAY_SLOTS` as `limit_reached`, after `once_per_day` and before
-      `invalid`, as the preview's fake does.
-    - **Each miss report walks its ids in the writer's order** (`report-miss.ts`, one first-miss
-      helper): a week's program, then each workout it names (distinct, every one, looked up in
-      one read of the program's live workout ids, lane P's `programWorkoutIds`, 6c-ii); a copy's
-      TARGET program, then its source workout by id alone
-      (`workoutInHousehold`).
-    - **"How to"** (`getHowTo`, `lib/dal/program/picker.ts`, 7b): one option's steps, resolved
-      among the caller's own options (one cached `householdMovementRows` read, shared with the
-      picker's data), or `null`; served by `app/programs/how-to/[optionId]/route.ts`.
-    - **The item picker's data** (`lib/dal/program/picker.ts`, CAT-3 P11-i): the household's own
-      items and every library row (since CAT-3 PR 2 the catalog arm is `movementIsCatalog()` alone;
-      production holds no old built-in since the
-      fresh start, and the persistent preview none once it is reset). Lane P's read builds each one
-      (`catalogArmOption`): the taxonomy from `movement_equipment` and `movement_muscles`, on the
-      DATABASE ROW's name, tracking type, unit and bodyweight flag, since the row is what a save and
-      a log use (board, 2026-11-17), and the library entry's aliases, so `newItem` matches over
-      exactly the aliases the picker shows. `pickerOptionOf` only copies the option field by field
-      and returns a `ListedOption`, so the read cannot send an `UnreadLibraryRow`. The slug never
-      leaves the DAL (a keys test).
+19. **The actions and the program DAL**: moved to [program-writers.md](./program-writers.md)
+    invariant 26 at Beta 1 chunk 0 PR 11, with `lib/dal/program/` and the action modules. What a
+    page of this guide keeps from it: only a page under `app/programs/` imports `actions.ts` or
+    `actions.contract.ts`, and a component gets the actions as props.
 
 ## Traps
 

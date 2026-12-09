@@ -1,7 +1,7 @@
 # MOV-1 — a household renames its own mis-typed movement
 
-> Backlog: none yet. MOV-1 is **unfiled** (spec → Unowned work 3); the row is filed in this work's PR
-> (`docs/plan.md` is off-limits to the spec branch) · Spec:
+> Backlog: [MOV-1](../plan.md) (filed since this plan was written; it said "unfiled" until
+> 2026-12-09) · Spec:
 > [crud-1-fix-it-yourself.md](../specs/crud-1-fix-it-yourself.md) chunk C4r · Milestone:
 > [CRUD-1](../milestones/crud-1-fix-it-yourself.md) step 7 · Branch: `feat/mov-1-rename-movement`
 > (staged as four PRs, below).
