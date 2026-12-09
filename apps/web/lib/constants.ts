@@ -224,8 +224,8 @@ export const LANDING_COPY = {
   lead: 'Strength-and-conditioning logging for a parent coaching their own kids.',
   origin: 'I built it to replace the trainer I was paying to write my kids’ programming.',
   sourceCta: 'See how it’s built on GitHub',
-  /** The README's own curated section, so a phone reader skips GitHub's file tree. */
-  sourceAnchor: '#whats-interesting-here',
+  /** The README's tour of one write through the code, so a phone reader skips GitHub's file tree. */
+  sourceAnchor: '#how-a-write-travels',
   /** Points at `SIGN_IN_PATH`. Was `gateCta` and pointed at `/gate` until AUTH-1 1d. */
   signInCta: 'Household sign-in',
 } as const;

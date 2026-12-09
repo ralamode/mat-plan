@@ -317,7 +317,9 @@ movement picker.
 
 - **pre-commit (husky + lint-staged):** the conflict-marker guard on the index (DX-17), then ESLint +
   Prettier on **staged files only**. Never put whole-project checks here.
-- **pre-push:** `pnpm typecheck && pnpm test:changed`. Typecheck is **four** `tsc --noEmit` projects:
+- **pre-push:** the personal-data term scan over the commits being pushed (`OSS-1`; it passes with one
+  line on a machine without the term list: [runbooks.md](./docs/runbooks.md) → "Scan every ref for
+  personal data"), then `pnpm typecheck && pnpm test:changed`. Typecheck is **four** `tsc --noEmit` projects:
   `apps/web`, `packages/db` (`src/**` + `scripts/**`), `packages/evals` and `packages/shared` (`src/**`,
   its `*.test.ts` included). ⚠️ **Not the whole repo:** `packages/engine` has no tsconfig and is checked
   only _transitively_, through the app's imports. `test:changed` runs the tests the branch reaches

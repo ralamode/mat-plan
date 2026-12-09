@@ -52,6 +52,13 @@ scopes() {
 case_() {
   local name="$1" want="$2" event="${3:-pull_request}"
   g add -A && g commit -qm "$name" --allow-empty
+  # Only the empty-diff case may commit nothing: elsewhere a fixture that failed to write would
+  # fall back to running everything and pass any case that expects that.
+  if [ "$name" != "an empty diff runs everything" ] && g diff --quiet "$BASE" HEAD; then
+    no "$name: the fixture changed nothing"
+    g reset -q --hard "$BASE"
+    return
+  fi
   local got
   got="$(scopes "$event" "$BASE" | sed 's/^[a-z0-9_]*=//' | tr '\n' ' ' | sed 's/ $//')"
   if [ "$got" = "$want" ]; then ok "$name → $want"; else no "$name: want '$want', got '$got'"; fi
@@ -79,17 +86,38 @@ case_ "a packages/shared change runs the mutations" "true true true true"
 mkdir -p "$R/.github/workflows" && printf 'name: x\n' >"$R/.github/workflows/x.yml"
 case_ "a workflow change runs everything" "true true true true"
 
+mkdir -p "$R/.github/scripts" && printf '// x\n' >"$R/.github/scripts/x.mjs"
+case_ "a CI script change runs everything" "true true true true"
+
+printf 'x\n' >"$R/.github/SECURITY.md"
+case_ "SECURITY.md is inert, the mutations included" "false false false false"
+
+printf 'png' >"$R/.github/shot.png"
+case_ "an image under .github/ is inert, the mutations included" "false false false false"
+
 mkdir -p "$R/.github/PULL_REQUEST_TEMPLATE" && printf 'x\n' >"$R/.github/PULL_REQUEST_TEMPLATE/a.md"
-case_ "a PR template is inert for build, e2e and the import pins, but runs the mutations (.github/)" "true false false false"
+case_ "a PR template is inert, the mutations included" "false false false false"
 
 mkdir -p "$R/.github/mermaid-check" && printf '// x\n' >"$R/.github/mermaid-check/check-mermaid.mjs"
-case_ "DX-20's Mermaid parser is inert for build, e2e and the import pins, but runs the mutations (.github/)" "true false false false"
+case_ "DX-20's Mermaid parser is inert, the mutations included" "false false false false"
 
 mkdir -p "$R/.github/mermaid-check" && printf '{}\n' >"$R/.github/mermaid-check/package.json"
 case_ "a package.json under .github/mermaid-check/ still runs the import pins (any-depth package.json)" "true false false true"
 
+mkdir -p "$R/.github/mermaid-check" && printf '{}\n' >"$R/.github/mermaid-check/tsconfig.json"
+case_ "a tsconfig under .github/mermaid-check/ still runs the mutations (any-depth tsconfig)" "true false false true"
+
+printf '// x\n' >"$R/.github/PULL_REQUEST_TEMPLATE.mjs"
+case_ "a code file named like a template is not inert" "true true true true"
+
+printf 'x\n' >"$R/.github/PULL_REQUEST_TEMPLATE.md"
+case_ "the single-file PR template is inert" "false false false false"
+
+printf 'x\n' >"$R/.npmrc"
+case_ "the root .npmrc runs the mutations and the import pins" "true true true true"
+
 mkdir -p "$R/.github/mermaid-check" && printf 'x\n' >"$R/.github/mermaid-check/pnpm-lock.yaml"
-case_ "its own lockfile is not the root lockfile (a transitive Dependabot bump)" "true false false false"
+case_ "its own lockfile is not the root lockfile (a transitive Dependabot bump)" "false false false false"
 
 printf 'png' >"$R/docs/shot.png"
 case_ "an image under docs/ is inert" "false false false false"

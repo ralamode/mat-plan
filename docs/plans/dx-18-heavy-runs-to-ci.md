@@ -257,6 +257,8 @@ busyMessage)` and `release()`. #554's per-worktree lock in `mutations.mjs` moves
   - `run_mutations` is false only when no changed file is under `packages/db/**` or
     `packages/shared/**`, matches the `--list-paths` union, or is `pnpm-lock.yaml`,
     `pnpm-workspace.yaml`, any `package.json`, any `tsconfig*.json`, or anything under `.github/`.
+    _Narrowed 2026-12-08 (#951): a `.github/` file in `INERT` no longer triggers; a workflow or
+    script still sets every flag, and a root `.npmrc` now triggers._
   - `run_build` and `run_e2e` are false only when every file is inert. The inert list is e2e's
     `INERT`, which moves here so there is one definition. Its image rule is narrowed to `docs/**` and
     `.github/**`: an image under `apps/web/` is app content. The `.github/` templates stay inert.
