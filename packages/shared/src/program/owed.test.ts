@@ -127,7 +127,7 @@ describe('The pending fixtures and the named results: owed by the contract owner
   // The contract owner's line (the day fake answers `ROW_RESULTS.replayed`) is a test since chunk 0
   // PR 13 (P81): `apps/web/app/design/program/fakes.test.ts`, "P81 `ROW_RESULTS.replayed`".
   it.todo(
-    '2w: the day writer answers a replay of a ✓ as the fake does (PR 13, P79): `own_hidden` while the entry is hidden, `{ applied: false }` with the stored values once `entries.amended_at` is set and later than that ✓’s write (`created_at`, or the revive’s time), else the identical first answer',
+    '2w: the day writer answers a replay of a ✓ as the fake does (PR 13, P79): `own_hidden` while the entry is hidden, `{ applied: false }` with the stored values while `entries.amended_at` is not null, else the identical first answer; the amend sets `amended_at`, the revive clears it to NULL in its own `.set` in `log-row.ts`, never in the shared `UNHIDE` (`hide.ts`) a re-tick also uses, so ✓ → amend → un-tick → re-tick → replay still answers `applied: false` (board#21)',
   );
   it.todo(
     '2w: the day writers derive origins with `fillRowWithOrigins` (✓, over the row’s `unticked`) and `rowOrigins` (amend, over the row as logged), never a copy of the rule; `copied` (L4) is a further fill source added there, with its own case (PR 13, P80)',
@@ -143,6 +143,12 @@ describe('The pending fixtures and the named results: owed by the contract owner
   );
   it.todo(
     'PR 11’s Delta: a move’s wire key (workout, firstDueDay) cannot tell an ended assignment’s moved occurrence from a new assignment’s one of the same day; `scheduleKeys`’ `occurrences` lists only the one a request names (its day `moved` entry can still carry the ended one’s key), and `dueness.ts`’ `movableOccurrences` alone can list both, which `occurrencesSchema` refuses (#941 re-check)',
+  );
+  it.todo(
+    'PR 11’s Delta: L5 excepts a held quantity whose unit the item no longer has: the ✓ leaves it out and stores the prescription’s, origin `prescribed` (`rowWriteSchema`; #962 E2)',
+  );
+  it.todo(
+    'lane L: the ✓ over an un-ticked row omits a held quantity whose unit the item no longer has, and its field does not show the held number as if it will be stored (#962 E2, E13)',
   );
   it.todo(
     '2w: the move writer’s facts hold the athlete’s move rows whatever their assignment, a removed start’s included, so a retry after Take off removed the start answers its receipt (schedule-rules.ts’ replay; #941 review)',

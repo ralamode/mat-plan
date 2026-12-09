@@ -206,7 +206,11 @@ sets the flag: the contract's "amended", not a value comparison. **The writer's 
 `contract-shapes-6` and answered the same day (maintainer, through the board, 2026-12-09): a
 nullable `entries.amended_at`, set only by the amend writer; a ✓ replay is "amended since" when it
 is set and later than that ✓'s write (`created_at`, or the revive's time). PR 11's Delta names it;
-the column lands in chunk 1, after Gate A. The fake's flag is that column's stand-in.
+the column lands in chunk 1, after Gate A. The fake's flag is that column's stand-in. _Amended by
+board#21 (Fable-approved under the maintainer's delegation, 2026-12-09), after the contract lens
+found no column records a revive's time:_ the revive sets `amended_at` to NULL in its own `.set`
+in `log-row.ts`, never in the shared `UNHIDE` a re-tick also uses, and a replay is "amended since"
+while it is not null.
 
 **P80, amended (C3, K4).** The origin rule lives in **one shared helper beside `fillRowValues`**
 (`packages/shared/src/program/pieces.ts`), which the fake calls now and 2w's writer calls later, so

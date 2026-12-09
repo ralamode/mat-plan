@@ -298,8 +298,9 @@ same way, except:
     place in the workout's item order as the fake was made.
   - **A ✓ replay after an amend** answers `{ ok: true, applied: false }` with the current values in
     the fake, which keeps a per-entry "amended" flag set by its amend and cleared by a revive. The
-    writer today answers the identical first result; 2w reads `entries.amended_at` (a chunk 1
-    column) for it. A replay while the entry is hidden answers `own_hidden` first in both.
+    writer today answers `ok` with the values as stored now and no `applied`; from 2w it answers `applied: false` while
+    `entries.amended_at` (a chunk 1 column) is not null: the amend sets it, the revive clears it in
+    its own `.set`, never in the shared `UNHIDE` a re-tick also uses. A replay while the entry is hidden answers `own_hidden` first in both.
 - **A replay is matched by `clientId` alone in the fake.** The writer first checks that the held
   entry is on the write's own workout, prescription and set, and answers `not_found` when it is not
   (`classifyRowHolder`'s pin); the fake answers the held entry's result whatever the coordinates.
