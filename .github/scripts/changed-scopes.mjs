@@ -43,6 +43,13 @@ import { fileURLToPath } from 'node:url';
  * ⚠️ A `.github/` entry here also exempts its files from the mutation proof (`MUTATION_TRIGGERS`
  * lists no `.github/` path), except a `package.json` or `tsconfig*.json`, which trigger at any
  * depth. Nothing the mutation runner imports or runs may match one.
+ *
+ * The list is sound only while a path here is not code by another route. Two conditions:
+ * - no tracked symbolic links, which `check-no-symlinks.mjs` enforces (in `format:check`);
+ * - nothing that `next build`, the smoke or the mutation proof runs imports or reads a path here (a
+ *   relative import, a tsconfig `paths` alias, a read by path). Only review enforces this one; the
+ *   privacy notice's generator reads `docs/`, but in CI only its drift test runs it, in the Test step, which
+ *   never skips.
  */
 export const INERT = [
   /^docs\//, // all docs (plans, lessons, ADRs)
