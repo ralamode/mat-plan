@@ -4,6 +4,7 @@
 #
 #   bash .github/scripts/default-base.test.sh
 set -uo pipefail
+source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh"
 
 here="$(cd "$(dirname "$0")" && pwd)"
 helper="$here/default-base.mjs"
@@ -68,4 +69,5 @@ for s in check-feature-guides.mjs check-status-touched.mjs; do
   else printf '✗ %s does not use defaultBase\n' "$s"; fails=$((fails + 1)); fi
 done
 
+scratch_git_unchanged || fails=$((fails + 1))
 [ "$fails" -eq 0 ] && echo 'all default-base self-tests passed' || { echo "$fails failing"; exit 1; }

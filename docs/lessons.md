@@ -1254,9 +1254,14 @@ EXISTS pg_stat_statements` raises _"extension … is not available"_ and `pg_ava
     `GIT_*` variable removed. One that writes (`init`, `add`, `commit`) also sets `GIT_DIR` and
     `GIT_WORK_TREE` to its own scratch paths, an empty `GIT_CONFIG_GLOBAL` and
     `GIT_CONFIG_NOSYSTEM=1`, and asserts afterwards that this repository's `core.bare`, `HEAD` and
-    index are unchanged (`packages/shared/src/catalog/approvals.test.ts` is the pattern).
-  - **Check before pushing:** run the test once with `GIT_DIR` set to a throwaway clone's git
-    directory, never this repository's.
+    index are unchanged (`packages/shared/src/catalog/approvals.test.ts` is the pattern). A shell
+    self-test meets it by sourcing `.github/scripts/scratch-git.sh` before its first `git` and calling
+    `scratch_git_unchanged` after its last; `scratch-git.test.sh` fails a `guards:test` entry whose
+    own text runs a bare `git` without both (a git started by a script the test runs is not seen) ([plan](./plans/td-selftest-git-env.md)).
+  - **Check before pushing:** run the test once with `GIT_DIR` set to a throwaway repository's
+    **linked-worktree** git directory (`.git/worktrees/<name>`), never this repository's. `git init`
+    there writes `core.bare = true` into the shared config, as #531 did; a `GIT_DIR` ending in
+    `/.git` does not, so it cannot reproduce the incident.
   - **The repair, if it happens:** `git config --file <main checkout>/.git/config core.bare false`,
     then in the affected worktree `git reflog` to find the last real commit and `git reset <it>`
     (mixed: the working files were never touched; anything you had staged is unstaged, not lost,
