@@ -3457,18 +3457,26 @@ describe('the fake DayActions: un-ticked sets, replays and origins (P78–P81)',
   });
 
   it('a ✓ over the un-ticked set sending the held number keeps its origin; an empty one is the prescription’s', async () => {
-    const held: ValueOrigins = { quantities: [{ slot: primary, origin: typed }] };
-    const cases: Array<[RowWrite['values'], ValueOrigins]> = [
-      [{ quantities: [sec(30)] }, held],
+    // The held origin is one a fresh derive cannot make (`copied`, from set 1, never-copy), so a
+    // fake that ignored the held row would answer `typed` and fail (K1).
+    const held: ValueOrigins = {
+      quantities: [{ slot: primary, origin: VALUE_ORIGIN.copied, set: 1, noCopy: true }],
+    };
+    const cases: Array<[RowWrite['values'], ValueOrigins, number]> = [
+      [{ quantities: [sec(30)] }, held, 30],
       // Control: nothing sent fills from the prescription, which is also 30 sec, but `prescribed`.
-      [{ quantities: [] }, { quantities: [{ slot: primary, origin: prescribed }] }],
+      [{ quantities: [] }, { quantities: [{ slot: primary, origin: prescribed }] }, 30],
+      // Control: a number other than the held one is the client's own: `typed`, the mark gone.
+      [{ quantities: [sec(35)] }, { quantities: [{ slot: primary, origin: typed }] }, 35],
     ];
-    for (const [values, origins] of cases) {
-      const fake = g1Day('unticked-set');
+    for (const [values, origins, seconds] of cases) {
+      const fake = g1Day('unticked-set', (p) => {
+        rowOf(p, NECK, 1).unticked!.origins = structuredClone(held);
+      });
       const start = PENDING_DAY_PLAN_FIXTURES['unticked-set'];
       succeeded(await fake.actions.logRow(tickSet(start, NECK, 1, values)));
       const row = rowOf(fake.plan(), NECK, 1);
-      expect(row.logged?.values).toEqual({ quantities: [sec(30)] });
+      expect(row.logged?.values).toEqual({ quantities: [sec(seconds)] });
       expect(row.logged?.origins).toEqual(origins);
       expect(row.unticked).toBeUndefined();
       parses(fake.plan());
@@ -3609,8 +3617,9 @@ describe('the fake DayActions: un-ticked sets, replays and origins (P78–P81)',
     const revive = { ...write, clientId: newId(), values: { reps: 7, quantities: [lb(25)] } };
     const revived = succeeded(await actions.logRow(revive));
     expect(revived.entryPublicId).toBe(entryPublicId);
-    expect(await actions.logRow(revive)).toEqual(revived);
-    expect(revived).not.toHaveProperty('applied');
+    const again = await actions.logRow(revive);
+    expect(again).toEqual(revived);
+    expect(again).not.toHaveProperty('applied');
   });
 
   it('P81 `ROW_RESULTS.replayed`: the seeded hidden 1101 revived under C, amended to 45, then C replayed', async () => {

@@ -284,18 +284,26 @@ same way, except:
   first, else the slot's prescribed unit. `DayItem.unit` calls it through `prescriptionTerms` for a
   live prescription (a removed one takes the unit its entry was stored in), so a row's placeholder
   and its ✓ agree.
-- **Value origins** come from one rule, `rowOrigins` / `fillRowWithOrigins`
-  (`packages/shared/src/program/value-origins.ts`): a number the client sent is `typed`, one filled
-  from the prescription `prescribed`; an amend makes each changed number `typed` and keeps the rest.
-  The fake calls it; 2w's writer calls the same helper, never a copy. `copied` and `last` come only
-  from a fixture in the fake, which has no history to copy from (chunk 0 PR 13, P80).
-- **An un-tick** answers `unticked` on a prescribed set in both. The fake drops the row of an added
-  or removed-prescription set, and the item with its last row; a re-tick puts the item back at its
-  former index (P78).
-- **A ✓ replay after an amend** answers `{ ok: true, applied: false }` with the current values. The
-  writer reads `entries.amended_at` (later than the ✓ that holds the `clientId`); the fake keeps a
-  per-entry "amended" flag set by its amend and cleared by a revive. A replay while the entry is
-  hidden answers `own_hidden` first in both (P79).
+- ⚠️ **Three rules the fake keeps that the writer does not have yet** (chunk 0 PR 13, P78–P80;
+  2w's writer takes each, and `packages/shared/src/program/owed.test.ts` names it):
+  - **Value origins** come from one rule, `rowOrigins` / `fillRowWithOrigins`
+    (`packages/shared/src/program/value-origins.ts`): a number the client sent is `typed`, one
+    filled from the prescription `prescribed`, except that over an un-ticked set a number sent
+    unchanged keeps the origin and never-copy mark it held (L5). An amend makes each changed number
+    `typed` and keeps the rest. The fake calls it; 2w's writer calls the same helper, never a copy.
+    `copied` and `last` come only from a fixture in the fake, which has no history to copy from.
+  - **An un-tick** leaves the day plan's row for a prescribed set with `unticked` set (the row
+    DTO's field; the action itself answers `hiddenAt`). The fake drops the row of an added or
+    removed-prescription set, and the item with its last row; a re-tick puts the item back at its
+    former index.
+  - **A ✓ replay after an amend** answers `{ ok: true, applied: false }` with the current values in
+    the fake, which keeps a per-entry "amended" flag set by its amend and cleared by a revive. The
+    writer today answers the identical first result; 2w reads `entries.amended_at` (a chunk 1
+    column) for it. A replay while the entry is hidden answers `own_hidden` first in both.
+- **A replay is matched by `clientId` alone in the fake.** The writer first checks that the held
+  entry is on the write's own workout, prescription and set, and answers `not_found` when it is not
+  (`classifyRowHolder`'s pin); the fake answers the held entry's result whatever the coordinates.
+  The day screen never re-sends a `clientId` for another set.
 
 ## Changing it
 

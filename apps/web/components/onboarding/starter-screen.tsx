@@ -18,8 +18,8 @@ export type StarterScreenProps = {
 
 /**
  * **A stand-in for lane O's starter screen (O-8), with its props fixed now** (chunk 0 PR 13, P77).
- * O-8 replaces this body, and may split it into a server screen and a client part inside this file;
- * the export, the props and the file stay.
+ * O-8 replaces this body, and may add its client island in a file of its own (lane O's
+ * `starter-copy.tsx`); the export, the props and the file stay, synchronous, with no `'use client'`.
  *
  * Synchronous, with no server-only import: the preview's harness, a client component, imports it.
  * It shows the program's name as the page's heading and its workouts' names, so the preview's a11y

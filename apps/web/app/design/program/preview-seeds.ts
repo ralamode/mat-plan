@@ -8,8 +8,11 @@ import type { FakeSetupState, FakeStarterState } from './fakes';
  * answer. One seed per public result, prefixed so every link name on the index stays unique. A
  * `retry` is not a seed: it is the route's "the next write fails" (`FAILING`).
  *
- * **Result-seeded:** loading one shows the screen's form; its result shows after a tap, which lane
- * O's own spec drives. Each seed carries a fixed `clientId`, so the server-rendered page and the
+ * **Result-seeded:** once lane O builds the screens, loading one shows the form and a starter
+ * seed's result shows after a tap. Every setup result leaves the preview on a tap (`created` for
+ * the new household's page, the rest for `/p`), so setup's not-linked and not-found outcomes are
+ * checked in O-6's component test and `fakes.test.ts`, not here; setup's on-screen states are a
+ * typed `invalid` and `FAILING`. Each seed carries a fixed `clientId`, so the server-rendered page and the
  * client agree, and the used-elsewhere seed can name it.
  *
  * Data only, like `preview-registry.ts`, which reads these names: types from the fakes, nothing else.

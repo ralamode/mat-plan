@@ -150,13 +150,16 @@ function moveOn(facts: ScheduleFacts | undefined, input: MoveWorkout, today: str
   return { result, facts: write ? applyMove(facts, write) : facts, wrote: write !== undefined };
 }
 
-/** What the starter's copy finds (P77): a copy made before, or a household at its program cap. */
+/**
+ * What the starter's copy finds (P77): a copy made before, or `atCap`, the contract's
+ * `limit_reached`. Which cap `copyStarter` checks is 2w's to name (`owed.test.ts`).
+ */
 export type FakeStarterState = { copiedBefore?: boolean; atCap?: boolean };
 
 /**
  * The stand-in starter's copy (7b): the first `clientId` copies it, any later one finds it. A
- * household whose seeded list already holds the copy has one: every call finds it. A household at
- * its program cap with no copy yet answers `limit_reached` and claims nothing (P77).
+ * household whose seeded list already holds the copy has one: every call finds it. A household
+ * `atCap` with no copy yet answers `limit_reached` and claims nothing (P77).
  */
 function copyStarterOnce({ copiedBefore = false, atCap = false }: FakeStarterState = {}) {
   const copied = firstClientWins(copiedBefore);
@@ -233,8 +236,8 @@ export type FakeDay = {
  *   `clientId` from then on. A `clientId` an earlier revive replaced is forgotten, as the real
  *   writer forgets it (the entry stores one): see `rowWriteSchema` for what a replay of one does.
  *   So a re-tick that arrives afterwards finds its entry live and answers with it. (`slot_taken` on
- *   a re-tick is the real writer's answer for a slot another entry holds, which the fake, starting
- *   from a fixture with no hidden entries, cannot reach.)
+ *   a re-tick is the real writer's answer for a slot another entry holds, which the fake cannot
+ *   reach: a seeded hidden entry's attempt token is internal, so no write can replay it.)
  * - Change replaces a logged row's numbers; a blank or a non-number keeps the old ones (`bad_value`).
  * - A day that is not writable refuses every row write (`closed_day`), and so does a workout that
  *   has left the week (`not_scheduled`): both show their logged rows, read-only.

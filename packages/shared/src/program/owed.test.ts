@@ -133,6 +133,9 @@ describe('The pending fixtures and the named results: owed by the contract owner
     '2w: the day writers derive origins with `fillRowWithOrigins` (✓, over the row’s `unticked`) and `rowOrigins` (amend, over the row as logged), never a copy of the rule; `copied` (L4) is a further fill source added there, with its own case (PR 13, P80)',
   );
   it.todo(
+    '2w: `copyStarter` names the cap behind its `limit_reached` in `copyStarterResultSchema`’s docblock; the preview’s starter fake answers it from an `atCap` seed with no cap named (PR 13, K3)',
+  );
+  it.todo(
     '2w: the day read lists `unticked` on a prescribed set whose entry is hidden on a writable day, and a removed prescription’s or an added set’s hidden row on no list (PR 13, P78; the fake’s rule)',
   );
   it.todo(

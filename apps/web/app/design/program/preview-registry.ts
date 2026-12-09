@@ -76,8 +76,8 @@ export const PREVIEW_SCREENS = {
     fixtures: Object.keys(PREVIEW_DAY_PLANS),
   },
   // Lane O's two screens (chunk 0 PR 13, P77): their states are the fakes' seeds, not read
-  // fixtures. Setup's success leaves for a live route (the new household's page), accepted on a
-  // dev route.
+  // fixtures. Every setup result leaves for a live route on a tap (`preview-seeds.ts`), accepted
+  // on a dev route.
   setup: {
     title: 'Household setup',
     lane: 'O',
