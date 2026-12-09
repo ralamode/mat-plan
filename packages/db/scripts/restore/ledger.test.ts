@@ -1,3 +1,5 @@
+import { inspect } from 'node:util';
+
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { redactedFailure } from '../corrections/redact';
@@ -231,6 +233,26 @@ describe('parseLedger', () => {
     );
   });
 
+  // The keyword claim on its own: each line's state is misspelled, so the id-then-state claim
+  // (round 2) cannot see it, and only the first word decides.
+  it.each([
+    ['no colon', `target household ${H} remvoed`],
+    ['a dash for the colon', `target- household ${H} remvoed`],
+    ['a semicolon for the colon', `target; household ${H} remvoed`],
+    ['an ordered-list marker', `1. target: household ${H} remvoed`],
+    ['a table pipe', `| target: household ${H} remvoed |`],
+    ['an HTML comment', `<!-- target: household ${H} remvoed -->`],
+    ['full-width letters', `ｔａｒｇｅｔ: household ${H} remvoed`],
+  ])('refuses a target line by its first word alone, with %s', (_, line) => {
+    const text = ledger(entry(`target: household ${H} reversing`), entry(line));
+    refusal(
+      () => parseLedger(text),
+      new RegExp(
+        `^ledger: line ${lineOf(text, line)} starts like a target line but does not parse$`,
+      ),
+    );
+  });
+
   it.each([
     ['a capital', `Source: ${SOURCE}`],
     ['a value that is not an endpoint label', 'source: main'],
@@ -264,12 +286,14 @@ describe('parseLedger', () => {
     ['a suffix with no space', `${LEDGER_ENTRY_HEADING}:`],
     ['a misspelling at the entry level', `${LEDGER_ENTRY_HEADING.replace(/entry$/, 'entyr')}`],
     ['another word at the entry level', `${LEDGER_ENTRY_HEADING.replace(/ .*$/, '')} Notes`],
+    ['no heading marks', LEDGER_ENTRY_HEADING.replace(/^#+ /, '')],
+    ['emphasis instead of heading marks', `**${LEDGER_ENTRY_HEADING.replace(/^#+ /, '')}**`],
   ])('refuses a heading with %s', (_, heading) => {
     const text = `${H_ENTRY}\n${heading}\ntarget: athlete ${ATHLETE} removed\n`;
     refusal(
       () => parseLedger(text),
       new RegExp(
-        `^ledger: line ${lineOf(text, heading)} is a heading at the entry's level that is not the entry heading$`,
+        `^ledger: line ${lineOf(text, heading)} is written like the entry heading but is not it$`,
       ),
     );
   });
@@ -305,6 +329,13 @@ describe('parseLedger', () => {
     ['a line separator', '\u2028'],
     ['a paragraph separator', '\u2029'],
     ['a NUL', '\u0000'],
+    ['a soft hyphen', '\u00AD'],
+    ['a combining grapheme joiner', '\u034F'],
+    ['a variation selector', '\uFE0F'],
+    ['a supplementary variation selector', '\u{E0100}'],
+    ['a Hangul filler', '\u3164'],
+    ['a Hangul choseong filler', '\u115F'],
+    ['a halfwidth Hangul filler', '\uFFA0'],
     ['a vertical tab', '\u000B'],
   ])('refuses a line holding %s, by its line number', (_, char) => {
     const line = `tar${char}get: athlete ${ATHLETE} removed`;
@@ -343,7 +374,7 @@ describe('parseLedger', () => {
             `target- athlete ${ATHLETE} removed`,
           ),
         ),
-      /is a heading at the entry's level that is not the entry heading$/,
+      /is written like the entry heading but is not it$/,
     );
     refusal(
       () =>
@@ -352,6 +383,57 @@ describe('parseLedger', () => {
         ),
       /starts like a target line but does not parse$/,
     );
+  });
+});
+
+describe('parseLedger, round 2', () => {
+  it.each([
+    ['a misspelled keyword', `traget: athlete ${ATHLETE} removed`],
+    ['a transposed keyword', `tagret: athlete ${ATHLETE} removed`],
+    ['no keyword at all', `- ${ATHLETE} removed`],
+    ['prose around the id and state', `the athlete ${ATHLETE} (removed) on request`],
+  ])('refuses %s: an id followed by a state is a target line', (_, line) => {
+    // Correctness round 2, P1: with a lost heading, this line once read as a mention of entry 1.
+    const text = ledger(H_ENTRY, `## Ledgr entry`, line);
+    refusal(
+      () => parseLedger(text),
+      new RegExp(
+        `^ledger: line ${lineOf(text, line)} starts like a target line but does not parse$`,
+      ),
+    );
+  });
+
+  it('still reads a mention with no state after its id as prose', () => {
+    const parsed = parseLedger(
+      entry(
+        `target: household ${H} reversing`,
+        `- Requesting household: ${OUTSIDE}`,
+        `- Kept: ${OUTSIDE}, kept`,
+      ),
+    );
+    expect(parsed.entries[0]!.mentions.map((m) => m.id)).toEqual([OUTSIDE, OUTSIDE]);
+  });
+
+  it.each([
+    ['an indented target line', `    target: athlete ${ATHLETE} removed`, 'target'],
+    ['an indented source line', `    source: ${SOURCE}`, 'source'],
+    ['a tab-indented source line', `\tsource: ${SOURCE}`, 'source'],
+  ])('refuses %s: a claimed line is read from column 0', (_, line, kind) => {
+    // Correctness round 2, P2: an indented code block once counted as live lines.
+    const text = `${entry(`target: household ${H} reversing`)}\n${line}\n`;
+    refusal(
+      () => parseLedger(text),
+      new RegExp(
+        `^ledger: line ${lineOf(text, line)} starts like a ${kind} line but does not parse$`,
+      ),
+    );
+  });
+
+  it('refuses a comment opened and not closed on its line', () => {
+    const text = `${H_ENTRY}<!-- revoked:\n${entry(`target: athlete ${ATHLETE} removed`)}-->\n`;
+    refusal(() => parseLedger(text), /^ledger: line \d+ opens a comment it does not close$/);
+    // A comment closed on its own line is prose.
+    expect(parseLedger(`${H_ENTRY}<!-- a note -->\n`).entries).toHaveLength(1);
   });
 });
 
@@ -405,6 +487,45 @@ describe('clearRestore', () => {
     );
     // The type is nominal: a spread of a real one does not type as one.
     expectTypeOf({ ...clearance }).not.toEqualTypeOf<LedgerClearance>();
+  });
+
+  it('prints counts only: no id or label through JSON or inspect', () => {
+    // Privacy round 2, P2: the clearance holds the household's whole id set.
+    const clearance = clearRestore(ledger(H_ENTRY), request());
+    for (const printed of [
+      JSON.stringify(clearance),
+      inspect(clearance),
+      `${inspect({ clearance })}`,
+    ]) {
+      expect(printed).not.toMatch(/[0-9a-f]{8}-?[0-9a-f]{4}/i);
+      expect(printed).not.toContain(SOURCE);
+    }
+    expect(JSON.parse(JSON.stringify(clearance))).toEqual({
+      entry: 1,
+      ids: { household: 1, athlete: 1, program: 1, workout: 1, item: 0 },
+      mentions: 0,
+    });
+  });
+
+  it('keeps its brand check private: there is no static to overwrite', () => {
+    // Security round 2, P2: a writable static once let any importer turn the check off.
+    expect(Object.getOwnPropertyNames(LedgerClearance)).not.toContain('isCleared');
+    refusal(() => assertCleared({}), /^ledger: no clearance from the ledger check was given$/);
+  });
+
+  it('reads the source once, so the record holds the label that was checked', () => {
+    // Security round 2, P2: a getter once answered one label to the checks and another to the record.
+    let reads = 0;
+    const answers = [SOURCE, OLDER_SOURCE];
+    const tricky = {
+      household: H,
+      extract: EXTRACT,
+      get source() {
+        return answers[Math.min(reads++, 1)]!;
+      },
+    };
+    expect(clearRestore(ledger(H_ENTRY), tricky).source).toBe(SOURCE);
+    expect(reads).toBe(1);
   });
 
   it('reads the extract once per grain, so a generator is not consumed twice', () => {

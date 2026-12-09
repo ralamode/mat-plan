@@ -119,14 +119,24 @@ function isUuidShaped(token: string): boolean {
 const LINE_BREAK = /\r\n|\r|\n/;
 
 /**
- * Characters a reader cannot see: format characters (zero-width spaces and joiners, bidi marks),
- * the Unicode line and paragraph separators, and every control character but the tab. A line holding
- * one refuses, so an invisible character can never split a word the claim check reads.
+ * Characters a reader cannot see: format characters (zero-width spaces and joiners, bidi marks, the
+ * soft hyphen) and every other default-ignorable code point (variation selectors, the combining
+ * grapheme joiner, the Hangul fillers, which are letters), the Unicode line and paragraph
+ * separators, and every control character but the tab. A line holding one refuses, so an invisible
+ * character can never split or hide a word the claim check reads (round 2: `\p{Cf}` alone missed the
+ * selectors and the fillers).
  */
-const HIDDEN = /[\p{Cf}\u2028\u2029\u0000-\u0008\u000B-\u001F\u007F-\u009F]/u;
+const HIDDEN =
+  /[\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029\u0000-\u0008\u000B-\u001F\u007F-\u009F]/u;
 
 /** A Markdown code fence. The ledger holds none: text inside one would be read as live lines. */
 const FENCE = /^(?:```|~~~)/;
+
+/** An HTML comment opened and not closed on its line: the lines after it would be read as live. */
+function opensComment(trimmed: string): boolean {
+  const open = trimmed.lastIndexOf('<!--');
+  return open >= 0 && !trimmed.includes('-->', open + 4);
+}
 
 const GRAIN_ALT = LEDGER_GRAINS.join('|');
 const STATE_ALT = LEDGER_STATES.join('|');
@@ -168,15 +178,43 @@ function claimKey(trimmed: string): string {
 const TARGET_CLAIM = /^targets?\b/;
 const SOURCE_CLAIM = /^sources?\b/;
 
-function claimsTarget(key: string): boolean {
+/**
+ * A canonical id followed by a state word, wherever it is on the line: `<id> removed`. Round 2 found
+ * that a misspelled keyword (`traget: athlete <id> removed`) beside a lost heading still read as
+ * prose, so a target line is also recognised by what it holds, not only by how its first word is
+ * spelled. A mention (`Requesting household: <id>`) holds no state word after its id.
+ */
+const STATE_WORDS: ReadonlySet<string> = new Set(LEDGER_STATES);
+
+/**
+ * Whether a canonical id on the line is followed, past punctuation, by a state word. Reads the whole
+ * line (NFKC, lower case), not `claimKey`'s, which drops everything before the first letter and so
+ * the digits an id may start with.
+ */
+function holdsIdThenState(trimmed: string): boolean {
+  const words = trimmed
+    .normalize('NFKC')
+    .toLowerCase()
+    .split(/[^0-9a-z-]+/)
+    .filter(Boolean);
+  return words.some(
+    (word, i) => isUuidShaped(word) && isCanonicalId(word) && STATE_WORDS.has(words[i + 1] ?? ''),
+  );
+}
+
+function claimsTarget(key: string, trimmed: string): boolean {
+  if (holdsIdThenState(trimmed)) return true;
   return TARGET_CLAIM.test(key) && !LEDGER_PROSE_FIELDS.some((field) => key.startsWith(field));
 }
 
 /** The entry heading's own level (`### `): any other heading at that level refuses. */
 const HEADING_LEVEL = /^#+ /.exec(LEDGER_ENTRY_HEADING)![0];
 
-/** A heading that names a ledger entry, at any level or case: it must be `LEDGER_ENTRY_HEADING` exactly. */
-const HEADING_CLAIM = /^#+\s*ledger\s+entry\b/i;
+/**
+ * A line that names a ledger entry, read through `claimKey` (so at any heading level, or with none,
+ * in any case): it must be `LEDGER_ENTRY_HEADING` exactly.
+ */
+const HEADING_CLAIM = /^ledger\s*entry\b/;
 
 function mentionsOn(text: string, line: number): { id: string; line: number }[] {
   return (text.match(TOKEN) ?? [])
@@ -204,6 +242,9 @@ export function parseLedger(text: string): Ledger {
     if (FENCE.test(trimmed)) {
       throw new LedgerRefusal(`line ${line} opens or closes a code block; the ledger holds none`);
     }
+    if (opensComment(trimmed)) {
+      throw new LedgerRefusal(`line ${line} opens a comment it does not close`);
+    }
 
     for (const token of trimmed.match(TOKEN) ?? []) {
       if (isUuidShaped(token) && !isCanonicalId(token)) {
@@ -223,16 +264,16 @@ export function parseLedger(text: string): Ledger {
       });
       return;
     }
-    if (trimmed.startsWith(HEADING_LEVEL) || HEADING_CLAIM.test(trimmed.normalize('NFKC'))) {
-      throw new LedgerRefusal(
-        `line ${line} is a heading at the entry's level that is not the entry heading`,
-      );
+    const key = claimKey(trimmed);
+    if (trimmed.startsWith(HEADING_LEVEL) || HEADING_CLAIM.test(key)) {
+      throw new LedgerRefusal(`line ${line} is written like the entry heading but is not it`);
     }
 
-    const key = claimKey(trimmed);
+    // A claimed line is parsed from column 0, so an indented copy (a code block) refuses.
+    const unindented = raw.trimEnd();
     const current = entries.at(-1);
-    if (claimsTarget(key)) {
-      const m = TARGET_LINE.exec(trimmed);
+    if (claimsTarget(key, trimmed)) {
+      const m = TARGET_LINE.exec(unindented);
       if (!m || !isCanonicalId(m[2]!))
         throw new LedgerRefusal(`line ${line} starts like a target line but does not parse`);
       if (!current) throw new LedgerRefusal(`line ${line} is a target line before the first entry`);
@@ -245,7 +286,7 @@ export function parseLedger(text: string): Ledger {
       return;
     }
     if (SOURCE_CLAIM.test(key)) {
-      const m = SOURCE_LINE.exec(trimmed);
+      const m = SOURCE_LINE.exec(unindented);
       if (!m || !isEndpointLabel(m[1]!)) {
         throw new LedgerRefusal(`line ${line} starts like a source line but does not parse`);
       }
@@ -283,6 +324,7 @@ function canonicalId(id: string): string {
  */
 export type RestoreExtractIds = { readonly [G in LedgerGrain]: Iterable<string> };
 
+/** 🔴 Holds the household's public ids and a label: never print it. */
 export type RestoreRequest = {
   /** The household's public id, as the operator gave it. */
   household: string;
@@ -293,6 +335,14 @@ export type RestoreRequest = {
 
 /** Only this module holds it, so only `clearRestore` can construct a `LedgerClearance`. */
 const ISSUE = Symbol('ledger clearance');
+
+/**
+ * The brand check, module-private: set once from the class's static block. Round 2 found that a
+ * public static could be overwritten by any importer, turning `assertCleared` off for the process.
+ */
+let isCleared: (value: unknown) => value is LedgerClearance;
+
+const INSPECT = Symbol.for('nodejs.util.inspect.custom');
 
 /**
  * 🔴 **The ledger's consent to one restore; holds public ids and a label: never print it.**
@@ -328,14 +378,33 @@ export class LedgerClearance {
     Object.freeze(this);
   }
 
-  static isCleared(value: unknown): value is LedgerClearance {
-    return typeof value === 'object' && value !== null && #brand in value;
+  static {
+    isCleared = (value: unknown): value is LedgerClearance =>
+      typeof value === 'object' && value !== null && #brand in value;
+  }
+
+  /**
+   * What `JSON.stringify` and `console.log` show: the entry and a count per grain, never an id or the
+   * label (round 2: the fields hold the household's whole id set).
+   */
+  toJSON(): { entry: number; ids: Record<LedgerGrain, number>; mentions: number } {
+    return {
+      entry: this.entry,
+      ids: Object.fromEntries(
+        LEDGER_GRAINS.map((grain) => [grain, this.extract[grain].length]),
+      ) as Record<LedgerGrain, number>,
+      mentions: this.mentions.length,
+    };
+  }
+
+  [INSPECT](): string {
+    return `LedgerClearance ${JSON.stringify(this.toJSON())}`;
   }
 }
 
 /** For the copy core: refuses anything `clearRestore` did not return. */
 export function assertCleared(value: unknown): asserts value is LedgerClearance {
-  if (!LedgerClearance.isCleared(value)) {
+  if (!isCleared(value)) {
     throw new LedgerRefusal('no clearance from the ledger check was given');
   }
 }
@@ -361,6 +430,8 @@ function hex(id: string): string {
 export function clearRestore(ledgerText: string, request: RestoreRequest): LedgerClearance {
   const ledger = parseLedger(ledgerText);
   const household = canonicalId(request.household);
+  // Read once: a getter could otherwise answer one value to the checks and another to the record.
+  const source = request.source;
 
   const extract = Object.fromEntries(
     LEDGER_GRAINS.map((grain) => [
@@ -415,10 +486,10 @@ export function clearRestore(ledgerText: string, request: RestoreRequest): Ledge
     );
   }
 
-  if (!isEndpointLabel(request.source)) {
+  if (!isEndpointLabel(source)) {
     throw new LedgerRefusal('the source is not an endpoint label');
   }
-  if (!entry.sources.includes(request.source)) {
+  if (!entry.sources.includes(source)) {
     throw new LedgerRefusal(`the source is not on the household's entry (entry ${entry.number})`);
   }
 
@@ -429,7 +500,7 @@ export function clearRestore(ledgerText: string, request: RestoreRequest): Ledge
   );
   return new LedgerClearance(ISSUE, {
     household: entry.target.id,
-    source: request.source,
+    source,
     entry: entry.number,
     extract: Object.freeze(extract),
     mentions: Object.freeze(mentions),
