@@ -17,7 +17,7 @@ explains, drafts or classifies; a deterministic rule or a human decides.**
 
 - **In a PR:** no code path lets generated text become a live prescription. Progressions are never
   presented as readiness.
-- **Enforced by:** EVAL-0's write-path invariant; the correctness lens on every change to loads or the write path ([AGENTS.md → Review by risk](../AGENTS.md#review-by-risk)).
+- **Enforced by:** EVAL-0's write-path invariant; the correctness lens on every change to loads or the write path ([AGENTS.md → Review by risk](../AGENTS.md#review-by-risk); a PR past the lens cap names the lens it dropped).
 
 ## 2 · Private by default
 
@@ -56,7 +56,7 @@ scope (AGENTS.md: scope discipline is a first-class constraint).
   client can call the same contracts through a versioned Route Handler.
 - **In a plan:** name the one-way doors and what a 10× and a 100× version of this would change. If
   the answer is "a rewrite", redesign; if it is "add an index / a queue / a cache", note it and move on.
-- **Enforced by:** the architecture lens on a new subsystem's plan ([AGENTS.md → Review by risk](../AGENTS.md#review-by-risk)); the database PR rules.
+- **Enforced by:** the architecture lens on a new subsystem's plan ([AGENTS.md → Review by risk](../AGENTS.md#review-by-risk); a PR past the lens cap names the lens it dropped); the database PR rules.
 - ⚠️ **Not yet true of the code (`SCALE-4`, 2026-11-16):** no list is cursor-paginated, and the zip
   export is built in memory, every month at once, on the request path
   (`apps/web/lib/dal/export.ts`). No backlog row owns that yet; a plan that grows the export names it.
