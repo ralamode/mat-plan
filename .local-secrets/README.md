@@ -10,9 +10,15 @@ vars live in `apps/web/.env.local`, which is separately gitignored).
 
 ## What lives here (local only)
 
-| File                        | Contents                                   |
-| --------------------------- | ------------------------------------------ |
-| `vercel-recovery-codes.txt` | Vercel account 2FA recovery / backup codes |
+| File                        | Contents                                                                                                  |
+| --------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `vercel-recovery-codes.txt` | Vercel account 2FA recovery / backup codes                                                                |
+| `pii-terms.txt`             | The term list `pnpm scan:refs` and the pre-push hook search for: personal data itself (data inventory §9) |
+| `pii-scan-ids-<time>.json`  | Each scan's commit and blob ids of every match, kept until the removal is proved                          |
+| `pii-signoff.json`          | The refs and commit ids at the maintainer's sign-off of the household's residuals                         |
+
+The last three belong to [runbooks.md](../docs/runbooks.md) → "Scan every ref for personal data". The scan
+reads the term list from the **main checkout's** `.local-secrets/`, so a worktree has no copy of its own.
 
 ## Related local secrets (elsewhere)
 

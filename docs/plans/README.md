@@ -3,9 +3,10 @@
 One file-by-file plan per **significant** PR, written and reviewed **before** any implementation code
 is committed. The plan is the reviewable contract for the change; the PR then executes it.
 
-- **When a plan is required, and what is exempt:** AGENTS.md → "Implementation plans for significant
-  PRs" is the source (in short: CI, a migration, auth, a new subsystem/runner, non-trivial multi-file
-  logic; docs, copy, config one-liners and single-file mechanical changes are exempt).
+- **When a plan is required, and which lenses review it:** AGENTS.md → "Review by risk" is the source
+  (in short: a migration, auth, CI or hooks, a new subsystem, runner or package, a new screen or flow,
+  a contract or writer change across files, or more than about 200 changed lines across files; docs,
+  copy, config one-liners and single-file mechanical changes are exempt).
 - **Naming:** `<id>-<slug>.md`, matching the backlog id — e.g. `v0-11-ci-postgres-playwright.md`.
 - **Lifecycle:** drafted (usually by the Plan agent) → **adversarial review** (below) → reviewed by a
   human → committed on the feature branch in the **same PR** as the code it plans. The row in
@@ -40,8 +41,9 @@ panel** before any code is written. The loop:
 1. **Author (Staff SWE).** The Plan agent drafts the file-by-file plan with a senior engineer's rigor:
    explicit risks, edge cases, alternatives considered (and rejected, with why), rollback, and how it
    sets up the _next_ PRs — not just a happy path.
-2. **Adversarial panel — ≥3 independent reviewers, each a distinct skeptical lens, prompted to find
-   flaws (not to praise).** Each returns concrete, **severity-ranked** critiques with a suggested fix:
+2. **Adversarial panel — the lenses AGENTS.md → "Review by risk" names for the change (at most
+   three), each a distinct skeptical lens, prompted to find flaws (not to praise).** Each returns
+   concrete, **severity-ranked** critiques with a suggested fix. The lenses:
    - **Correctness & data integrity** — edge cases, races, migration/backfill hazards, boundary &
      security gaps, "what breaks in prod".
    - **Simplicity & scope** — over-engineering, YAGNI, a smaller/faster path; does it fit the ~4h/wk
@@ -51,8 +53,8 @@ panel** before any code is written. The loop:
    - **Code reuse / DRY** — what does this duplicate (a constant, type, helper, query, validation)
      that already exists and should be imported or extracted? Checked against the constants
      single-source rule and existing `packages/shared` + `lib/` helpers.
-     (These four lenses are standing panel members. Add further lenses for the PR's nature — a
-     migration plan additionally gets a dedicated DB-safety reviewer, etc.)
+     (Scope and reuse are not standing lenses: the table names when they run. The others — DB
+     safety, security, privacy — are in the table's rows.)
    - **UI work additionally gets a UX / interaction-design panel, and it is REQUIRED, not optional** —
      see [AGENTS.md](../../AGENTS.md) → "UI PR rules" for the lenses and the reconcile loop. It runs
      alongside the engineering panel and answers a different question: not "is this correct?" but "is
@@ -61,15 +63,17 @@ panel** before any code is written. The loop:
 3. **Reconcile (author responds).** The author agent reviews each critique and either **incorporates**
    it (revises the plan) or **pushes back with justification**. It records a short **review-response
    log** in the plan doc: each material critique → accepted (what changed) or rejected (why).
-4. **Re-review.** A light second pass (or the human) confirms the material critiques were addressed;
-   iterate if a reviewer's blocking concern survives. Then implementation proceeds.
+4. **Re-review, only of a BLOCKING or SHOULD fix.** The lens that raised it reads only the revised
+   passages and its open findings; iterate if its blocking concern survives. A NIT is the author's
+   own check.
+   Then implementation proceeds.
 
 The **review-response log stays in the committed plan** so the reasoning (and the pushbacks) survive.
 A decision made **during** implementation that the panel never saw gets a
 [`doubt-check`](../../.claude/skills/doubt-check/SKILL.md), recorded in the same log under
 **Mid-build checks**.
-Scale the panel to the risk: a schema/migration or auth plan gets the full panel + re-review; a small
-feature plan can run a single-pass panel.
+The table in AGENTS.md is the whole scaling rule: the kind of change picks the lenses, and nothing
+adds a lens because the change feels important, except at the maintainer's ask.
 
 ## Template
 

@@ -1648,6 +1648,147 @@ CI failure ever mentions either, something has been added to GitHub Actions secr
 
 ---
 
+## Scan every ref for personal data (`OSS-1`)
+
+**When:** once to prove the Beta 0 exit criterion (no third party's data on any public surface of
+the repo), again after GitHub Support answers, and again **before each new family is invited**.
+**Why manual:** the scan needs the term list, which is personal data, and Actions logs on this public
+repo are public, so it never runs in CI. Plan: [oss-1-scan-every-ref.md](./plans/oss-1-scan-every-ref.md).
+What the files hold and how long they're kept: [data inventory](./privacy/data-inventory.md) §9.
+
+🔴 **Nothing the scan finds is pasted anywhere**: not a term, a name, a count or a matching line, in a
+PR, an issue, a message or a log. It prints terms only as `[#<line>]`; keep it that way when you write
+anything about a run. A run is recorded as a dated **pass or fail per class**, nothing more. Run it
+in your own terminal, **not inside an agent session**: a transcript is another copy.
+
+### 1. The term list (the maintainer)
+
+Write `.local-secrets/pii-terms.txt` in the **main checkout** (worktrees find it there), or point
+`MAT_PLAN_PII_TERMS` at it, and `chmod 600` it (the scan refuses a list other users can read). It
+never leaves that machine.
+
+```text
+[third-party]
+# each GIVEN name and each FAMILY name on its own line (a full name never matches "Last, First"),
+# and every coach, parent, other child, club or tournament that identifies someone
+<term>
+[household]
+# the household's given names
+<term>
+<the maintainer's name as a commit author> | author-ok
+<a name that is also a common word> | allow=<blob id>,<blob id>
+```
+
+Matching is case-insensitive, after Unicode NFKC on both sides, and a term's words match with any
+run of whitespace between them (a wrapped or double-spaced name); a term under four
+characters matches on word boundaries only. `allow=` sets aside the blobs a term may match (read each
+blob first); the report counts what it set aside. `author-ok` is Q1's "the maintainer's commit author
+and email": no other household term is accepted in an author line. Errors name a term by its line.
+
+### 2. Run it
+
+```bash
+pnpm scan:refs          # from the main checkout; needs `gh auth login` for the public text
+```
+
+It mirrors the remote into a private temporary folder (removed on exit, failure and every catchable
+signal; a folder a killed run left is removed by the next scan or push that uses the same temp
+directory) and reads every object the branches,
+pull-request refs and tags reach, one walk per class: each text file, each **file and directory
+name** (per tree, so a renamed or duplicated file is still seen under its old name), each commit
+message and author line, each annotated tag. Through the API (~1,000+ calls, no term sent) it reads
+every pull request's and issue's title, description, comments and branch names, every review and
+review comment with the lines it quotes, every commit comment, the labels, milestones and repository
+description, each comment's edit history, and the branch names in the activity log (deleted branches
+included). It also finds **the heads a force-push replaced and the
+tips of deleted branches**, which are on no ref but still served by id, fetches each by id, and walks
+them as their own class.
+
+**Exit 0** both classes hold · **1** a term matched where it may not · **2** could not scan ·
+**3** clean but incomplete (`--no-api`, or a text or replaced head it could not read). **Only 0 is a
+pass.** It also lists the third-party terms that matched nowhere: check their spelling and form.
+
+**It cannot see** numbers (ages, bodyweights), images and other binary files (it counts them by
+extension), encoded or compressed text, a term split across path parts, a term joined by `-`, `_`, `.` or
+nothing (a branch name cannot hold a space: list that form as its own term), or one broken by
+a `+` diff marker, a `>` quote mark or a comment marker at the start of the next line (a wrapped or
+double-spaced name is found), the edit history of titles, or workflow logs, check output and deployments (step 4.3 deals with those by pull request).
+A signature block is not text: base64 matches short names at random. **It proves the list, not the repo:** a name not on the list is not found.
+
+Each run writes `.local-secrets/pii-scan-ids-<time>.json` with the ids of every **failing** match:
+blob, tree, commit or tag, the commits that introduced it, the refs that still reach them, and the
+public-text addresses. **Keep the one from before any removal**: it is what the Support request and
+the proof use. A file from a passing run holds nothing; delete it.
+
+### 3. Check the household class (the maintainer)
+
+- Nothing the household class matches may name a person outside the household. The report counts
+  accepted matches by place and ref class and lists the pull requests whose text it accepted; if one
+  names someone outside the household, move that term to `[third-party]`.
+- **Look at the `screenshots` branch's images** from the weeks of pull requests #152–#167, locally.
+  If one shows a third party, the branch is deleted, its last commit id goes into the Support request
+  (step 4), and it gets the same proof.
+- **The sign-off.** Once the maintainer has signed the household's acceptance (the plan's Q1),
+  `pnpm scan:refs --sign-off` records, for this remote, a digest of each of today's ref names with its
+  commit id and a digest of each household term with its options to `.local-secrets/pii-signoff.json` (once; it refuses a second). After that a
+  household term passes only where it was public before the sign-off: in objects reachable from
+  those refs or from a head **replaced or deleted** before it (by GitHub's event time, not the
+  commit's date), in pull-request text and activity-log branch names dated before it (a title by
+  its item's last update, so later activity on an old pull request can fail one: read it, and fix
+  it if it names someone), and, for a
+  signed `author-ok` term, in author lines (the hook too). A household term, or an option such as
+  `allow=`, added later is not accepted until a new sign-off; re-signing moves the snapshot to that
+  day, so everything published since is accepted with it: run the scan first and fix what it lists. The scan lists every accepted match **still present after the
+  2026-10-08 rename**: each is **fixed**, except the applied migration's comment.
+
+### 4. Remove the third party's data
+
+1. **Before filing:** in the ids file, each failing match lists the refs that still reach it. A
+   commit a surviving ref reaches cannot be cleared, so each of those refs is named too (a ref whose
+   name holds a term is recorded as `[#<line>]`: name it by its commit id).
+2. **The Support request** (GitHub Support, "remove sensitive data"): the pull-request refs, the
+   recorded commit ids, the replaced heads and deleted-branch tips, the cached commit views, and the
+   pull requests' own conversations where they quote the data. **Its text carries no personal data**:
+   ids, numbers and addresses only.
+3. **What the owner removes without Support:** a comment or review that quotes the data is
+   **deleted**, with its edit revisions, not edited (the old text stays in the history). The workflow
+   runs of the affected pull requests (their logs are public for 90 days):
+   `gh run list --branch <head branch> --limit 1000 --json databaseId -q '.[].databaseId'`, then
+   `gh run delete <id>` for each. Their preview deployments: `pnpm preview:purge` (OPS-1 step 7).
+   A label or milestone that names someone: renamed or deleted (Issues → Labels, Milestones).
+4. **What only Support removes:** a branch name in the activity log (the ids file records its entry
+   ids): name those entry ids in the Support request too.
+
+### 5. The proof, signed out (after Support answers)
+
+Signed out means no token. Ask for the **status code only**, so a commit that is still served is not
+printed to your terminal: `curl -s -o /dev/null -w '%{http_code}\n' <address>`. Anonymous API calls
+are limited to 60 an hour, and a **403 is not "not found"**: wait and ask again.
+
+- each recorded commit id: `https://api.github.com/repos/<owner>/<repo>/commits/<id>` and
+  `https://github.com/<owner>/<repo>/commit/<id>` (plus `.patch` and `.diff`) answer **404**;
+- each recorded blob id: `https://api.github.com/repos/<owner>/<repo>/git/blobs/<id>`, and each tree
+  id: `…/git/trees/<id>`, and each tag id: `…/git/tags/<id>`, answer **404**;
+- each affected pull request's `.patch` and `.diff` answer **404**, and its "Files changed" shows no
+  changed lines;
+- `pnpm scan:refs` again exits **0**.
+
+Then record the outcome in the data inventory §9 as a dated pass or fail per class (no counts), and
+delete the ids files the inventory says are done with.
+
+### Standing: the pre-push hook
+
+`.husky/pre-push` runs `scan-refs.mjs --push` over the objects the remote does not have yet (it asks
+the remote with `ls-remote`, so a stale tracking ref cannot hide one), on the machine that has the
+term list, worktrees included; elsewhere it prints `no term list here` and passes. It refuses a push
+that carries a term anywhere the full scan looks in git: a file, a file or directory name (a rename
+too), a message, a tag, an author line (household terms only with a signed `author-ok`), a ref name. Offline,
+it cannot ask the remote, so the push is refused; a push needs the network anyway. It covers `git
+push` only. Screenshots published through the API, edits on the site and pull-request text are
+covered by step 2, before each invite.
+
+---
+
 ## Delete a household and everyone in it (PRIV-1)
 
 **When:** a household asks to be deleted, or the beta ends and you are clearing up.
