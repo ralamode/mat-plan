@@ -157,7 +157,6 @@ guard "export GIT_EXTERNAL_DIFF; git diff" "$repo" "export GIT_EXTERNAL_DIFF=/tm
 guard "symbolic-ref write (two names)" "$repo" "git symbolic-ref HEAD refs/heads/feat/x" deny
 guard "symbolic-ref -d" "$repo" "git symbolic-ref -d HEAD" deny
 guard "abbreviated --update-h (fetch into main)" "$repo" "git fetch --update-h . +feat/x:main" deny
-guard "abbreviated worktree remove --forc" "$repo" "git worktree remove --forc .claude/worktrees/wt" deny
 guard "abbreviated worktree add --fo" "$repo" "git worktree add --fo .claude/worktrees/z feat/x" deny
 guard "abbreviated reset --har" "$repo" "git reset --har HEAD" deny
 guard "abbreviated reset --so" "$repo" "git reset --so HEAD" deny
@@ -188,8 +187,10 @@ guard "reset --hard" "$repo" "git reset --hard origin/main" deny
 guard "stash (push)" "$repo" "git stash" deny
 guard "stash pop" "$repo" "git stash pop" deny
 guard "cherry-pick" "$repo" "git cherry-pick abc123" deny
-guard "worktree remove --force" "$repo" "git worktree remove --force .claude/worktrees/wt" deny
-guard "worktree remove -f" "$repo" "git worktree remove -f .claude/worktrees/wt" deny
+guard "worktree remove -f -f (also removes a locked worktree)" "$repo" "git worktree remove -f -f .claude/worktrees/wt" deny
+guard "worktree remove -ff" "$repo" "git worktree remove -ff .claude/worktrees/wt" deny
+guard "worktree remove --force --force" "$repo" "git worktree remove --force --force .claude/worktrees/wt" deny
+guard "worktree remove --forc -f" "$repo" "git worktree remove --forc -f .claude/worktrees/wt" deny
 guard "config write" "$repo" "git config user.name evil" deny
 guard "remote add" "$repo" "git remote add evil https://example.com/x" deny
 guard "unknown alias git co" "$repo" "git co feat/x" deny
@@ -281,6 +282,75 @@ PROJECT="$wt" guard "session launched in a worktree still guards its main checko
 PROJECT="$wt" guard "session launched in a worktree: the worktree itself is free" "$wt" "git checkout -b y" allow
 guard "a subdirectory of the main checkout is the main checkout" "$repo/.claude" "git checkout -b y" deny
 
+echo "── guard: loops, variables and scratch repositories (DX-4)"
+# Read with the main checkout as the working directory unless named; nothing here is executed. The
+# hook skips a command with no "git", "gh" or "sh" in its text, so each case below names git.
+guard "a polling loop: do s=\$(gh …)" "$repo" 'for i in 1 2; do s=$(gh pr checks 1); [ -n "$s" ] && break; sleep 1; done' allow
+guard "a polling loop: until s=\$(gh …)" "$repo" 'until s=$(gh pr view 1 --json state -q .state) && [ "$s" = MERGED ]; do sleep 5; done' allow
+guard "a loop still reads the substitution it assigns" "$repo" 'for i in 1; do s=$(git checkout -b y); done' deny
+guard "GIT_DIR after then is still read" "$wt" "if true; then GIT_DIR=$repo/.git git checkout -b y; fi" deny
+guard "\$B set earlier to a literal command" "$repo" 'B="python3 -I /x/board.py"; $B pr 1 next' allow
+guard "\$G set earlier to git" "$repo" 'G=git; $G checkout -b y' deny
+guard "\$C set earlier to two words" "$repo" 'C="git checkout"; $C -b y' deny
+guard "git -C \$W, a linked worktree" "$repo" "W=$wt; git -C \$W checkout -b y" allow
+guard "git -C \$R, the main checkout" "$wt" "R=$repo; git -C \$R checkout -b y" deny
+guard "cd \${R}, the main checkout" "$wt" "R=$repo; cd \${R} && git checkout -b y" deny
+guard "a scratch path in a variable" "$repo" "S=$tmp/scratch-a; mkdir -p \$S && cd \$S && git init -q && git add -A && git commit -qm x" allow
+guard "assigned twice: unknown" "$repo" 'G=git; G=echo; $G checkout -b y' deny
+guard "a loop variable: unknown" "$repo" 'G=echo; for G in git; do $G checkout -b y; done' deny
+guard "an empty value drops the word: unknown" "$repo" 'RUN=; $RUN git checkout -b y' deny
+guard "an empty quoted value: unknown" "$repo" 'RUN=""; sudo $RUN git checkout -b y' deny
+guard "assigned after &&: unknown" "$repo" '[ "$DRY" = 1 ] && RUN=echo; $RUN git checkout -b y' deny
+guard "assigned after ||: unknown" "$repo" 'false || RUN=echo; $RUN git checkout -b y' deny
+guard "assigned inside if: unknown" "$repo" 'if [ -n "$DRY" ]; then RUN=echo; fi; $RUN git checkout -b y' deny
+guard "assigned inside a function body: unknown" "$repo" 'f() { G=echo; }; $G git checkout -b y' deny
+guard "assigned inside { }: unknown" "$repo" '{ G=echo; }; $G git checkout -b y' deny
+guard "assigned beside a pipe (a subshell): unknown" "$repo" 'G=echo | true; $G git checkout -b y' deny
+guard "assigned in a background job: unknown" "$repo" 'G=echo & $G git checkout -b y' deny
+guard "a worktree path only on one branch" "$repo" "[ -d x ] && W=$wt; git -C \$W checkout -b y" deny
+guard "assigned in a loop body after a nested if" "$repo" 'for f in x; do if [ -d $f ]; then :; fi; RUN=echo; done; $RUN git checkout -b y' deny
+guard "assigned in an if body after a nested if" "$repo" 'if a; then if b; then :; fi; RUN=echo; fi; $RUN git checkout -b y' deny
+guard "assigned in a while body after a nested while" "$repo" 'while a; do while b; do :; done; RUN=echo; done; $RUN git checkout -b y' deny
+guard "assigned in else after a nested if" "$repo" 'if a; then :; else if b; then :; fi; RUN=echo; fi; $RUN git checkout -b y' deny
+guard "eval behind &&: unknown" "$repo" '[ "$DRY" ] && eval RUN=echo; $RUN git checkout -b y' deny
+guard "coproc { … } runs in a subshell" "$repo" 'coproc { RUN=echo; }; $RUN git checkout -b y' deny
+guard "a case pattern named fi|done is not a closer" "$repo" 'case $s in fi|done) RUN=echo;; esac; $RUN git checkout -b y' deny
+guard "a later case pattern named done is not a closer" "$repo" 'case $s in a) :;; done) :;; *) RUN=echo;; esac; $RUN git checkout -b y' deny
+guard "after a finished if, a top-level assignment counts" "$repo" 'if true; then :; fi; RUN=echo; $RUN git checkout -b y' allow
+guard "assigned after the loop that used it" "$repo" 'G=echo; while true; do $G checkout -b y; G=git; done' deny
+guard "read: unknown" "$repo" 'G=echo; read G <<< git; $G checkout -b y' deny
+guard "a subshell's assignment stays inside it" "$repo" 'G=git; (G=echo); $G checkout -b y' deny
+guard "inside the subshell it counts" "$repo" '(G=echo; $G checkout -b y)' allow
+guard "an assignment inside \$(…) stays inside it" "$repo" 'G=git; x=$(G=echo); $G checkout -b y' deny
+guard "a prefix assignment is the command's env only" "$repo" 'G=echo true; $G checkout -b y; git status' deny
+guard "export sets the variable" "$repo" 'export G=git; $G checkout -b y' deny
+guard "an unset variable as the command" "$repo" '"$UNSET" checkout -b y; git status' deny
+guard "\$(x)bar is not \$bar" "$repo" 'bar=echo; "$(true)bar" checkout -b y; git status' deny
+guard "a scratch dir from mktemp -d" "$repo" 'T=$(mktemp -d); cd $T && git init -q && git add -A && git commit -qm x' allow
+guard "git -C \$T/r, mktemp -d -t" "$repo" 'T=$(mktemp -d -t scratch); git -C $T/r init -q && git -C $T/r commit -qm x' allow
+guard "mktemp -d ./x.XXXX is inside the main checkout" "$repo" 'T=$(mktemp -d ./x.XXXX); cd $T && git checkout -b y' deny
+guard "TMPDIR exported by the command: mktemp unknown" "$repo" 'export TMPDIR=$PWD; T=$(mktemp -d); cd $T && git checkout -b y' deny
+guard "TMPDIR assigned by the command: mktemp unknown" "$repo" 'TMPDIR=.; T=$(mktemp -d); cd $T && git checkout -b y' deny
+guard "a find -exec assignment does not crash the walk (fail open)" "$repo" 'find . -exec A=$(true) \; ; git checkout -b y' deny
+rel="$(node -e 'console.log(require("path").relative(process.env.TMPDIR || "/tmp", process.argv[1]))' "$repo")"
+guard "\$T/.. is \$TMPDIR exactly" "$wt" "T=\$(mktemp -d); cd \$T/../$rel && git checkout -b y" deny
+guard "git init <dir outside>, from the main checkout" "$repo" "git init -q $tmp/new-a && git init -q -b main --bare $tmp/new-b.git && git init -- $tmp/new-c" allow
+guard "git init (re-initialises the main checkout)" "$repo" "git init -q" deny
+guard "git init ." "$repo" "git init ." deny
+guard "git init <dir inside the main checkout>" "$repo" "git init -q sub" deny
+guard "GIT_DIR=… git init <dir outside>" "$repo" "GIT_DIR=$repo/.git git init -q $tmp/new-d" deny
+guard "git init --separate-git-dir" "$repo" "git init --separate-git-dir=$tmp/sep $tmp/new-e" deny
+guard "git init --templ (abbreviated: not read)" "$repo" "git init --templ $tmp/new-f" deny
+guard "git -c core.hooksPath=… init" "$repo" "git -c core.hooksPath=x init -q $tmp/new-g" deny
+guard "git archive to stdout, merge-tree, count-objects" "$repo" "git archive HEAD | tar -x -C $tmp/copy && git archive --format=tar HEAD f >/dev/null && git merge-tree --write-tree main feat/x && git count-objects -v" allow
+guard "git archive -o" "$repo" "git archive -o x.tar HEAD" deny
+guard "git archive -vo (a cluster)" "$repo" "git archive -vo x.tar HEAD" deny
+guard "git archive --output" "$repo" "git archive --output=x.tar HEAD" deny
+guard "git archive --remote" "$repo" "git archive --remote=origin HEAD" deny
+guard "git archive --exec" "$repo" "git archive --exec=x --remote=origin HEAD" deny
+guard "worktree remove --force (review-pr's cleanup)" "$repo" "git worktree remove --force .claude/worktrees/wt" allow
+guard "worktree remove -f, --forc" "$repo" "git worktree remove -f .claude/worktrees/wt && git worktree remove --forc .claude/worktrees/wt" allow
+
 echo "── guard: CI and entry points"
 out="$(hook_input "$repo" "git checkout -b y" | CI=true node "$here/guard-main-checkout.mjs")"
 [ -z "$out" ] && ok "CI=true: no output at all" || bad "CI=true: produced output" "$out"
@@ -332,6 +402,7 @@ kill_guard "find -exec" "find . -name '*.pid' -exec pkill -F {} ';'" deny
 kill_guard "env -S" "env -S 'pkill -f x'" deny
 kill_guard "a heredoc fed to bash" "$(printf 'bash <<EOF\npkill -f x\nEOF')" deny
 kill_guard "if/then" "if true; then pkill x; fi" deny
+kill_guard "an assignment after do" "while true; do X=1 pkill node; done" deny
 
 echo "── kill guard: your own pid, a captured pid, a job, a mention"
 kill_guard "kill <literal pid>" "kill 4242" allow
@@ -415,6 +486,7 @@ hook_guard "after cd && in a later segment" "cd /tmp && git commit --no-verify -
 hook_guard "through sh -c" "sh -c 'git commit --no-verify -m x'" deny
 hook_guard "through git -C" "git -C /tmp commit --no-verify -m x" deny
 hook_guard "inside \$(…)" 'echo "$(git push --no-verify)"' deny
+hook_guard "HUSKY=0 after then" "if true; then HUSKY=0 git commit -m x; fi" deny
 hook_guard "HUSKY_SKIP_HOOKS=1" "HUSKY_SKIP_HOOKS=1 git commit -m x" deny
 hook_guard "GIT_CONFIG_PARAMETERS with core.hooksPath" "GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='/x'\" git push" deny
 hook_guard "declare -x HUSKY=0" "declare -x HUSKY=0" deny

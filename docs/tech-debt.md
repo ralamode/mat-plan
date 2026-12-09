@@ -637,9 +637,11 @@ client is already executing a query is deprecated and will be removed in pg@9.0`
 -exec` and the rest. `.claude/hooks/shell-commands.mjs` serves the guards that apply in every
   directory (`guard-process-kill.mjs`, `guard-hook-skip.mjs`, since 2026-11-21); the main-checkout
   guard keeps its own loop in `analyzeSegment`, fused with git-specific state (the directory, `GIT_*`
-  env, `-C`), so lifting it is a refactor of a 962-line guard with 221 cases.
+  env, `-C`, and since 2026-12-09 shell variables), so lifting it is a refactor of a ~1,100-line guard.
 - **Impact:** a wrapper added to one walk (a new `pnpm` form, `parallel`) is missed by the other, so
-  the main-checkout guard and the other two can disagree about a command.
+  the main-checkout guard and the other two can disagree about a command. Seen once: both walks read
+  an assignment after a keyword (`then HUSKY=0 git commit`) as the command name, and the fix had to
+  be made twice ([plan](./plans/td-narrow-main-checkout-guard.md)).
 - **The fix:** have `guard-main-checkout.mjs` consume `shell-commands.mjs`, with a callback for its
   per-segment git state, and run `hooks.test.sh`'s wrapper cases against all three guards.
 - **Severity:** low. All three guards are best-effort and say so; each wrapper has a case in

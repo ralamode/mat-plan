@@ -60,10 +60,14 @@ function analyze(tokens, found, inheritedEscape, lex, escapeName) {
   let i = 0;
   let escape = inheritedEscape;
   const assignments = []; // `VAR=value` words that set the command's environment
-  for (; i < words.length && ASSIGNMENT.test(text(i)); i++) {
-    if (text(i) === escapeName) escape = true;
-    assignments.push(text(i));
-  }
+  // Leading, and again after a keyword (`then HUSKY=0 git commit`).
+  const takeAssignments = () => {
+    for (; i < words.length && ASSIGNMENT.test(text(i)); i++) {
+      if (text(i) === escapeName) escape = true;
+      assignments.push(text(i));
+    }
+  };
+  takeAssignments();
   if (escape) return;
 
   let viaXargs = false; // the command's arguments arrive on stdin
@@ -74,7 +78,11 @@ function analyze(tokens, found, inheritedEscape, lex, escapeName) {
     const opts = (withValue) => {
       for (i++; text(i)?.startsWith('-'); i++) if (withValue?.(text(i))) i++;
     };
-    if (KEYWORDS.has(w) || base === 'builtin' || base === 'coproc') i++;
+    if (KEYWORDS.has(w)) {
+      i++;
+      takeAssignments();
+      if (escape) return;
+    } else if (base === 'builtin' || base === 'coproc') i++;
     else if (w === 'function') i += 2;
     else if (base === 'time' || base === 'nohup') opts();
     else if (base === 'stdbuf') opts((a) => /^-[ioe]$/.test(a));

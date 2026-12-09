@@ -3,7 +3,7 @@
 _Tech debt: "Lanes coordinate by messages and acknowledgements, and the main-checkout guard blocks
 mostly harmless commands" (the Beta 1 tech-debt list), repo side only. Also closes `DX-4` in
 [plan.md](../plan.md) ("the main-checkout guard blocks harmless variable-named commands"). Status:
-**draft**, for the correctness lens (§ Review-response log)._
+**reviewed** (correctness lens, 2026-12-09; § Review-response log)._
 
 ## Where this sits
 
@@ -30,10 +30,12 @@ was fixed since). Of the other 307, most are not writes to the main checkout at 
 | `git archive` / `git merge-tree`             |       33 | Read-only: an archive to stdout (the isolated copies lenses patch in), a trial merge (`merge-tree --write-tree` writes objects, never a ref).                                     |
 | the same, through `git -C $W` / `cd $S`      |       36 | A worktree or scratch path held in a variable assigned a literal earlier in the same command.                                                                                     |
 
-After this change, **84** of the 412 are still refused. They are real writes or forms outside the
-row: `git push` from the main checkout (24), `git branch -D ${w#*:}` and other names the guard cannot
-read (10), `git add` / `merge` / `init` in a directory from an unset variable such as
-`$CLAUDE_JOB_DIR` (24), `git config` writes, `git clone` into the checkout, `git checkout`.
+After this change, **88** of the 412 are still refused (219 of today's 307 pass). They are real writes or forms outside the
+row: `git push` from the main checkout (25), `git branch -D ${w#*:}` and other names the guard cannot
+read (10), `git add` / `merge` / `init` / `apply` in a directory from an unset variable such as
+`$CLAUDE_JOB_DIR`, or from a variable assigned conditionally (about 30), `git config` writes,
+`git clone` into the checkout, `git checkout`. None is refused as "a command whose name comes from a
+variable".
 
 Each false positive costs a retry, and teaches the escape hatch (`MAT_PLAN_ALLOW_MAIN_CHECKOUT=1`),
 which is the opposite of what the guard is for.
@@ -45,19 +47,27 @@ Each is a `hooks.test.sh` case (allow or deny), run by `pnpm guards:test` locall
 
 1. **Assignments after a keyword.** `for i in 1 2; do s=$(gh pr checks 1); [ -n "$s" ] && break; done`
    and `until s=$(gh …); do sleep 5; done` are allowed in the main checkout. `if x; then GIT_DIR=… git
-checkout -b y; fi` is still refused (the env after `then` is read).
+checkout -b y; fi` is refused: today it is ALLOWED (a false negative: `GIT_DIR=…` was read as the
+   command name), so this change also closes a hole. The sibling walk in `shell-commands.mjs` has the
+   same bug, a false negative in the kill and hook-skip guards (`if true; then HUSKY=0 git commit -m
+x; fi`, `while true; do X=1 pkill node; done`, both allowed today): fixed the same way, a case each.
 2. **Variables assigned earlier in the same command are expanded.** Allowed in the main checkout:
    `B="python3 -I /x/board.py"; $B pr 1 next`; `W=<linked worktree>; git -C $W checkout -b y`;
    `S=<path outside the repo>; mkdir -p $S && cd $S && git init -q && git add -A`. Still refused:
    `G=git; $G checkout -b y`; `R=<main checkout>; git -C $R checkout -b y`; `G=git; G=echo; $G
-checkout -b y` (two values: unknown); `for G in git echo; do $G checkout -b y; done` (a loop
-   variable: unknown); `(G=echo); $G checkout -b y` (a subshell's assignment does not leak out);
-   `"$UNSET" checkout -b y`.
+checkout -b y` (assigned twice: unknown); `G=echo; for G in git; do $G checkout -b y; done` (a
+   loop variable); `G=git; (G=echo); $G checkout -b y` (a subshell's assignment does not leak out);
+   `"$UNSET" checkout -b y`. **A value is known only when the string assigns that name once,
+   unconditionally:** refused are `RUN=; $RUN git checkout -b y` (empty: the word drops and git
+   runs), `[ "$DRY" = 1 ] && RUN=echo; $RUN git checkout -b y`, the same after `||`, inside `if`,
+   `{ … }` or a function body, beside a pipe or `&`, and `G=echo; while …; do $G checkout -b y; G=git;
+done` (reassigned after its use in a loop).
 3. **A `mktemp -d` directory is outside the checkout.** `T=$(mktemp -d); cd $T && git init -q && git
 commit …` and `git -C $T/r init` are allowed. Still refused: `T=$(mktemp -d ./x.XXXX)` used from
    the main checkout (the template puts it inside the checkout: `cd $T && git checkout -b y`), and
    `T=$(mktemp -d); cd $T/../../<main checkout>` resolves exactly (the sentinel sits in `$TMPDIR`, so
-   `..` lands where the real directory's `..` would).
+   `..` lands where the real directory's `..` would). A string that sets `TMPDIR` itself (`export
+TMPDIR=$PWD`, `TMPDIR=.`) makes `mktemp` unknown.
 4. **`git init <directory>` from the main checkout** is allowed when `<directory>`, or its nearest
    existing ancestor, is outside the main checkout. Refused: `git init` and `git init .` there;
    `git init sub` (inside it); `GIT_DIR=… git init /tmp/x`; `git init --separate-git-dir=… /tmp/x`; an
@@ -71,8 +81,8 @@ core.hooksPath=x init /tmp/x`.
 --force` / `-f` / `--forc` cases this change allows on purpose (each becomes an allow case, and a
    twice-forced deny case is added beside them). The kill and hook-skip guards, which import this
    file's `lex()`, keep every case.
-8. **The recorded denials, replayed:** the 412 commands, re-checked by the new guard, leave 84
-   refused (this table), and none of the 84 is a form named in 1 to 6.
+8. **Every new rule has a case that fails without it:** each rule is mutated in a scratch copy and
+   the self-test must go red (Test plan).
 
 ## How it works
 
@@ -83,10 +93,14 @@ All in `.claude/hooks/guard-main-checkout.mjs`; the guard stays one file.
   assignment, not a command named `s=$`.
 - **Shell variables.** The walk state gains `vars`, a map from name to value (or `null`, unknown).
   An assignment-only segment (`B=x`, `export B=x`, `local`, `readonly`) sets a variable; an assignment
-  before a command is only that command's environment, as in the shell. A value is known when it is
-  a literal after expanding known variables (`R=$T/repo`); a substitution, `~`, or an unknown
-  variable makes it unknown. A second assignment with a different value, a `for`/`select` loop
-  variable, `read` and `unset` make it unknown. The map is replaced, never mutated, so a subshell's
+  before a command is only that command's environment, as in the shell. Text order is not control
+  flow, so a value is known only when (a) the whole string, substitutions included, assigns that name
+  exactly once (counted before the walk), and (b) that segment always runs in this shell: not after
+  `&&`, `||` or `|`, not before `|` or `&`, and not inside a body (a segment opening with `if`,
+  `while`, `until`, `for`, `select`, `case`, `{` or `function` raises a depth that `fi`, `done`,
+  `esac` or `}` lowers). The value must be a non-empty literal after expanding known variables
+  (`R=$T/repo`); a substitution, `~`, an empty value or an unknown variable makes it unknown, as do a
+  `for`/`select` loop variable, `read` and `unset`. The map is replaced, never mutated, so a subshell's
   or a substitution's assignments stay inside it, the way the directory state already does.
 - **Expansion.** Before a segment is read, each word's `$NAME` / `${NAME}` is replaced when every
   reference in it is known and no value holds whitespace (unquoted, the shell would split it; the
@@ -99,8 +113,8 @@ All in `.claude/hooks/guard-main-checkout.mjs`; the guard stays one file.
   variable as unreadable, so its cases keep their verdicts (acceptance 7).
 - **`mktemp -d`.** `T=$(mktemp -d)` (also `-t prefix`, `-dt`, a template with a `/`) records
   `$TMPDIR/.mktemp-unborn`, or the template's parent, so the parent is exact and only the leaf is
-  invented. Any other option, a template with a variable, or a bare template from an unresolvable
-  directory: unknown. A path at or below the invented leaf is judged by the leaf's parent (a fresh,
+  invented. Any other option, a template with a variable, a bare template from an unresolvable
+  directory, or a string that assigns `TMPDIR` anywhere: unknown. A path at or below the invented leaf is judged by the leaf's parent (a fresh,
   empty directory is in whatever repository its parent is in), so `mktemp -d ./x.XXXX` from the main
   checkout is still the main checkout, and the branch and clean-tree probes run in a directory that
   exists.
@@ -120,6 +134,7 @@ All in `.claude/hooks/guard-main-checkout.mjs`; the guard stays one file.
 | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `.claude/hooks/guard-main-checkout.mjs`       | the above (~+130 lines)                                                                                     |
 | `.claude/hooks/hooks.test.sh`                 | an allow and a deny case per form (acceptance 1–6); three `--force` cases flipped, twice-forced cases added |
+| `.claude/hooks/shell-commands.mjs`            | assignments re-read after a keyword (acceptance 1), for the kill and hook-skip guards                       |
 | `.claude/skills/review-pr/SKILL.md`           | none: its `git worktree remove --force` (step 6) now passes the guard as written                            |
 | `docs/plan.md`                                | `DX-4` marked done by this PR                                                                               |
 | `docs/tech-debt.md`                           | none expected; checked for an entry on the guard's false positives                                          |
@@ -129,17 +144,20 @@ All in `.claude/hooks/guard-main-checkout.mjs`; the guard stays one file.
 ## Test plan
 
 - `bash .claude/hooks/hooks.test.sh` (inside `pnpm guards:test`): every new case, every old case.
-- The replay (acceptance 8) is run once, by hand, from a script outside the repo (the transcripts are
-  personal data and never enter the tree); its counts go in the PR description.
+- **Mutation check:** each new rule is broken in a scratch copy of `.claude/hooks/` and the self-test
+  must go red; the list of mutations and the case each one fails goes in the PR description.
+- **Replay, as evidence (not acceptance):** the 412 recorded commands, re-checked once by hand from a
+  script outside the repo (the transcripts are personal data and never enter the tree); the counts
+  in § Goal come from it.
 
 ## Risks / rollback
 
-- **A variable read wrongly makes a write look safe.** The rule only ever replaces a variable with a
-  value the same command gave it, in text order, and treats every other case as unknown, which stays
-  refused as before. The known way to fool it: a variable set in one branch of an `if` and used after
-  it, when the other branch does not assign it (`if c; then G=echo; fi; $G checkout`, where the shell
-  would run `checkout` from an unset `G`). That needs a command written to evade the guard, which is
-  outside its stated scope (best-effort against well-meaning agents). Listed in KNOWN GAPS.
+- **A variable read wrongly makes a write look safe.** The ordinary dry-run toggle shows how: `[ "$DRY"
+= 1 ] && RUN=echo; $RUN git checkout -b y` runs git when `DRY` is unset. So a value counts only
+  when the string assigns it once and unconditionally (How it works); everything else stays refused,
+  as today. What remains: `eval`, `source` of a file, `printf -v`, `declare -n` and arithmetic can
+  set a variable without an assignment word; `eval` and the rest are read as unknown commands or
+  leave the variable unknown, and a sourced file is already a known gap (a script run by name).
 - **`worktree remove --force` deletes uncommitted work in that worktree.** It cannot touch the main
   checkout (git refuses to remove the main worktree), and `rm -rf <worktree> && git worktree prune`,
   which the guard already allows and `review-pr` once used instead, does the same. A LOCKED worktree
@@ -162,9 +180,9 @@ All in `.claude/hooks/guard-main-checkout.mjs`; the guard stays one file.
 ## Out of scope
 
 - Part (1) of the row (messages versus status files), which lives outside this repository.
-- `git push` from the main checkout, and the duplicate shell walk in `shell-commands.mjs`
-  (tech-debt.md → "Two shell-wrapper walks"); the assignment-after-keyword bug exists there too, but
-  it causes no false positive in the kill or hook-skip guard.
+- `git push` from the main checkout, and merging the duplicate shell walk in `shell-commands.mjs`
+  into this one (tech-debt.md → "Two shell-wrapper walks"); only its keyword bug is fixed here.
+- Resolving environment variables the string does not set (`$CLAUDE_JOB_DIR`, `$HOME`).
 
 ## Open questions
 
@@ -172,4 +190,34 @@ None.
 
 ## Review-response log
 
-_Correctness lens, pending._
+**Correctness lens (Opus), round 1 on the plan and its working-tree draft, 2026-12-09: BLOCKING 2 ·
+SHOULD 2 · NIT 3.** Each finding re-run against the draft before a verdict.
+
+| #   | Finding                                                                                                                                                       | Verdict                 | Change                                                                                                                                                             |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| B1  | An empty value (`RUN=; $RUN git checkout -b y`) expanded to an empty command word, so the walk saw no git; the shell drops the word and runs git.             | holds (BLOCKING), fixed | An empty value is unknown. Deny cases: `RUN=`, and `RUN=""` with `sudo`.                                                                                           |
+| B2  | Text order is not control flow: `[ "$DRY" = 1 ] && RUN=echo; $RUN git …`, `if …; then RUN=echo; fi`, a function body and a pipe side were read as always set. | holds (BLOCKING), fixed | Known only when assigned once in the whole string, unconditionally (How it works). Nine deny cases, the loop that reassigns after use among them. Risks rewritten. |
+| S1  | `mktemp` read `$TMPDIR` from the hook's environment; `export TMPDIR=$PWD; T=$(mktemp -d); cd $T && git checkout -b y` passed.                                 | holds (SHOULD), fixed   | A string that assigns `TMPDIR` anywhere makes `mktemp` unknown. Two deny cases.                                                                                    |
+| S2  | The same keyword bug in `shell-commands.mjs` is a false NEGATIVE in the kill and hook-skip guards (`then HUSKY=0 git commit`, `do X=1 pkill node`).           | holds (SHOULD), fixed   | Fixed in this PR (a few lines); a case in each guard. Acceptance 1 and Out of scope corrected.                                                                     |
+| N1  | `assignedValue` read `token.subs.length`; `find -exec` builds tokens without `subs`, and the throw failed the whole command open.                             | holds (NIT), fixed      | `subs?.length`; a deny case through `find -exec`.                                                                                                                  |
+| N2  | Acceptance 1 called a newly closed false negative "still refused"; acceptance 8 (a replay of private data) is not falsifiable by a reviewer.                  | holds (NIT), fixed      | Acceptance 1 says it closes a hole; the replay moved to Test plan as evidence; acceptance 8 is now the mutation check.                                             |
+| N3  | KNOWN GAPS lacked a directory created before use (now reachable through a variable); "the shell would split it" is bash-only (zsh does not split).            | holds (NIT), fixed      | Both in the header's KNOWN GAPS; splitting can only refuse more under zsh, never less.                                                                             |
+
+**Re-check of the fixes (same lens), 2026-12-09: BLOCKING 1 · SHOULD 0 · NIT 1.** B1, S1, S2 and
+N1 closed. B2 held in part: the depth rose only when an opener was a segment's first word, so a
+nested `if` or loop after `do` / `then` / `else` (`for f in x; do if …; fi; RUN=echo; done; $RUN git
+checkout -b y`) dropped it to 0 inside the outer body. **Holds (BLOCKING), fixed:** every opener and
+closer among a segment's leading keywords counts. The NIT, held and fixed: an `eval` behind `&&` and
+a `coproc { … }` body kept their values; a conditional `eval` now walks one level deeper, and
+`coproc {` raises the depth through the same scan. Seven cases added (four nested bodies, `eval`,
+`coproc`, and an allow case for a top-level assignment after a finished `if`). The header now says
+the escape hatch also counts after a keyword.
+
+**Re-check 2 (same lens), 2026-12-09: BLOCKING 0 · SHOULD 1 · NIT 0.** The nested-body residual
+closed. New, **holds (SHOULD), fixed:** a later `case` pattern named after a closer (`case $s in
+a) :;; done) :;; *) RUN=echo;; esac`) lowered the depth inside the `case`. A word just before `)` is
+now never a closer (a real one there is undone by the `)` anyway). Two deny cases.
+
+The author's own mutation pass found two cases that could not fail (a second assignment and a loop
+variable, tested with values that were refused either way); both were rewritten so the rule they
+name is the only thing between them and an allow.

@@ -15,12 +15,16 @@
  *
  *   read-only   status log diff show rev-parse merge-base ls-files ls-tree grep blame describe
  *               shortlog cat-file for-each-ref rev-list show-ref check-ignore name-rev diff-tree help
- *               ls-remote cherry range-diff · reflog (no expire/delete)
+ *               ls-remote cherry range-diff count-objects merge-tree · reflog (no expire/delete)
+ *               archive (to stdout: no -o / --output / --remote / --exec)
  *               fetch: no --update-head-ok, no glob refspec, no destination that could be main
  *               remote (list/show/get-url) · config get/list/--get/--list/<key> · symbolic-ref (read)
  *               branch (list flags only) · tag (listing flags only, -n included) · stash list/show
- *   worktrees   worktree list / add (not -B) / remove / prune / repair; never with --force
+ *   worktrees   worktree list / add (not -B, no --force) / remove (one --force at most: two also
+ *               remove a locked worktree) / prune / repair
  *               branch -d|-D [--force] <names> (never `main`): the post-merge cleanup
+ *   scratch     init <directory> whose nearest existing part is outside the main checkout, with no
+ *               GIT_DIR / --git-dir / --separate-git-dir and only options read whole
  *   syncing     pull --ff-only [--prune] [origin [main]] and merge --ff-only origin/main, only on main
  *               checkout main / switch main (no flags), only when `git status --porcelain` is empty
  *               reset [-q] [HEAD] [-- <paths>] (unstage only)
@@ -42,7 +46,10 @@
  * `eval`, `watch`, `find -exec`, `env -S`, `script -c`, `sh|bash|zsh|fish -c '…'` and a heredoc /
  * here-string fed to a bare shell; stripping `env`/`command`/`builtin`/`time`/`nohup`/`xargs`/
  * `sudo`/`doas`/`stdbuf`/`caffeinate`/`arch`/`script`/`pnpm exec`/`coproc`/`function NAME` prefixes;
- * following `cd`/`pushd` and `git -C`. A directory it can't resolve (`~`, `$VAR`, `popd`,
+ * following `cd`/`pushd` and `git -C`; reading assignments after a keyword too (`do s=$(gh …)`).
+ * A variable the string assigns exactly once, unconditionally, to a literal (or to `$(mktemp -d)`)
+ * is expanded where it is used, the command word included (`B="python3 x"; $B`); the rule is under
+ * "Shell variables" below. A directory it can't resolve (`~`, an unknown `$VAR`, `popd`,
  * `--git-dir`, `GIT_DIR=`, `find -execdir`) counts as possibly the main checkout. A heredoc fed to
  * any other command is data.
  *
@@ -51,14 +58,18 @@
  *   - config already set in ~/.gitconfig or .git/config (an alias, core.pager, hooks, …);
  *   - git launched from another program (`node -e`, `python -c`, an editor, a test runner);
  *   - wrappers and shells not listed above;
- *   - any git option not yet known to run a command or write a file.
+ *   - any git option not yet known to run a command or write a file;
+ *   - a directory the command creates before using it (`mkdir x && cd x && git …`, directly or
+ *     through a variable) is outside every repository when the hook reads it, so it is not guarded;
+ *   - bash word-splits an unquoted variable and zsh does not; the guard splits, so under zsh it can
+ *     only refuse more than the shell would run, never less.
  * Lookalike names (a Cyrillic U+0430 for the `a` in main) are a different branch to git: no action.
  *
  * "Main checkout" = the primary (not linked) worktree whose git common dir is the same as that of
  * `$CLAUDE_PROJECT_DIR`. Without that variable, any primary worktree counts.
  *
  * Escape hatch, visible in the command itself: a LEADING `MAT_PLAN_ALLOW_MAIN_CHECKOUT=1` on the
- * segment (not in a comment, not elsewhere in the string). Under CI (`CI`/`GITHUB_ACTIONS` set) the hook
+ * segment, after any keyword (not in a comment, not elsewhere in the string). Under CI (`CI`/`GITHUB_ACTIONS` set) the hook
  * does nothing at all (.github/SECURITY.md → "Supply chain").
  *
  * Input: the hook JSON on stdin ({ cwd, tool_input: { command } }). Output: a PreToolUse
@@ -67,8 +78,8 @@
  * not fixed.
  */
 import { execFileSync } from 'node:child_process';
-import { basename, isAbsolute, resolve } from 'node:path';
-import { realpathSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { existsSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const MAIN = 'main';
@@ -85,6 +96,11 @@ const noteGitEnv = (a, flags) => {
 };
 /** The word a process substitution `<(…)` leaves behind: unresolvable (`$`), and recognisable. */
 const PROCSUB = '$<(…)';
+/**
+ * What a command substitution `$(…)` / backticks leaves in a word: unresolvable (`$`), and never
+ * read as a variable name (`"$(x)bar"` is not `$bar`).
+ */
+const CMDSUB = '$(…)';
 /**
  * `git -c <key>[=<value>]` is an ALLOWLIST in the main checkout: display settings only. Any other key
  * may run a command (alias.*, core.pager, core.fsmonitor, protocol.ext.allow, credential.helper, …).
@@ -244,7 +260,7 @@ function lexWord(p) {
       p.i += 2; // $(
       subs.push(lexList(p, true));
     }
-    text += '$';
+    text += CMDSUB;
   };
   while (p.i < s.length) {
     const c = s[p.i];
@@ -316,19 +332,136 @@ const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish']);
 const XARGS_WITH_VALUE = new Set(['-I', '-n', '-P', '-L', '-d', '-E', '-s', '-a', '--arg-file']);
 const SUDO_WITH_VALUE = new Set(['-u', '-g', '-C', '-D', '-h', '-p', '-U', '-r', '-t', '-T']);
 
+// ─── Shell variables ──────────────────────────────────────────────────────────────────────────────
+// A variable assigned earlier in the same command string is expanded where it is used, so
+// `B="python3 x.py"; $B pr 1` reads as python3, and `S=/tmp/s; cd $S && git init` as a directory
+// outside the checkout. Text order is not control flow, so a value is known only when the string
+// assigns that name exactly once (`state.counts`), unconditionally: not after `&&`, `||` or `|`, not
+// before `|` or `&`, not inside an `if`, loop, `case`, `{ … }` or function body. Anything else, an
+// empty value, a substitution, a loop variable or a `read`, is unknown (null). `state.vars` is
+// replaced, never mutated, so a subshell's or a substitution's assignments stay inside it.
+
+/** How many times each name is assigned anywhere in `tokens`, substitutions included. */
+function assignmentCounts(tokens, counts = Object.create(null)) {
+  for (const t of tokens) {
+    if (t.text !== undefined && ASSIGNMENT.test(t.text)) {
+      const name = t.text.slice(0, t.text.indexOf('='));
+      counts[name] = (counts[name] ?? 0) + 1;
+    }
+    for (const sub of t.subs ?? []) assignmentCounts(sub, counts);
+  }
+  return counts;
+}
+
+/** Among a segment's leading keywords, each of these opens a body; each closer ends one. */
+const OPENERS = new Set(['if', 'while', 'until', 'for', 'select', 'case', '{', 'function']);
+const CLOSERS = new Set(['fi', 'done', 'esac', '}']);
+
+/** The leaf standing in for the directory `mktemp -d` makes: it does not exist yet. */
+const MKTEMP_LEAF = '.mktemp-unborn';
+
+/**
+ * The directory whose repository `dir` is in, for a path inside a fresh `mktemp -d` directory: its
+ * parent (a new, empty directory is in whatever repository its parent is in). Otherwise `dir`.
+ */
+const judgedDir = (dir) => {
+  const k = dir.split('/').indexOf(MKTEMP_LEAF);
+  return k < 0 ? dir : dir.split('/').slice(0, k).join('/') || '/';
+};
+
+const VAR_REF = /\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g;
+
+/**
+ * `text` with each `$NAME` / `${NAME}` replaced by its known value, or null when any is unknown.
+ * A value holding whitespace counts as unknown unless `split` (the caller word-splits it): unquoted,
+ * the shell would split it, and the quotes are gone by now.
+ */
+export function expandVars(text, vars, split = false) {
+  let known = true;
+  const out = text.replace(VAR_REF, (ref, braced, bare) => {
+    const v = Object.hasOwn(vars, braced ?? bare) ? vars[braced ?? bare] : null;
+    if (typeof v !== 'string' || (!split && /\s/.test(v))) known = false;
+    return known ? v : ref;
+  });
+  return known ? out : null;
+}
+
+/** Record `name`'s new value: known only for the string's one, unconditional assignment of it. */
+function setVar(state, name, value, conditional = false) {
+  const once = state.counts[name] === 1 && !conditional;
+  state.vars = { ...state.vars, [name]: once ? value : null };
+}
+
+/**
+ * The directory `$(mktemp -d …)` makes, as a path that names its parent exactly (a leaf that does not
+ * exist), or null for a form it can't place. In $TMPDIR unless a template names another parent.
+ */
+function mktempDir(tokens, state) {
+  if (!tokens.every((t) => t.text !== undefined && !t.subs?.length)) return null;
+  if (state.counts.TMPDIR) return null; // the string sets TMPDIR itself: can't place the directory
+  const [cmd, ...args] = tokens.map((t) => t.text);
+  if (cmd !== 'mktemp') return null;
+  let directory = false;
+  let inTmpdir = false; // -t: the prefix / template is placed in $TMPDIR
+  const templates = [];
+  for (const a of args) {
+    if (/^-[dqut]+$/.test(a)) {
+      directory ||= a.includes('d');
+      inTmpdir ||= a.includes('t');
+    } else if (a === '--directory') directory = true;
+    else if (a.startsWith('-') || a.includes('$')) return null;
+    else templates.push(a);
+  }
+  if (!directory || templates.length > 1) return null;
+  const t = templates[0];
+  let parent = process.env.TMPDIR || '/tmp';
+  if (inTmpdir) {
+    if (templates.some((x) => x.includes('/'))) return null;
+  } else if (t !== undefined) {
+    if (state.unsure && !isAbsolute(t)) return null; // relative to a directory we can't place
+    parent = dirname(resolve(state.dir, t)); // a bare template: the current directory
+  }
+  return join(parent, MKTEMP_LEAF);
+}
+
+/** The value an assignment word gives its variable, or null when it can't be known. */
+function assignedValue(token, state) {
+  const value = token.text.slice(token.text.indexOf('=') + 1);
+  if (value === CMDSUB && token.subs?.length === 1) return mktempDir(token.subs[0], state);
+  // Empty: unquoted, `$X git …` drops the word and runs git. Unknown, like `~`.
+  if (value === '' || value.startsWith('~')) return null;
+  const v = expandVars(value, state.vars, true);
+  return v === null || v.includes('$') ? null : v;
+}
+
 /** Every git / gh invocation in `command`, with the directory it acts on. */
 export function invocations(command, cwd) {
   const out = [];
-  walk(lex(command), { dir: cwd, unsure: false, gitEnv: false, execEnv: false }, out, false);
+  const tokens = lex(command);
+  const state = { dir: cwd, unsure: false, gitEnv: false, execEnv: false, vars: {}, depth: 0 };
+  walk(tokens, { ...state, counts: assignmentCounts(tokens) }, out, false);
   return out;
 }
 
 function walk(tokens, state, out, inheritedEscape) {
   const saved = [];
   let segment = [];
-  let piped = false; // the segment being collected reads a pipe on stdin
-  const flush = () => {
-    if (segment.length) analyzeSegment(segment, state, out, inheritedEscape, piped);
+  let prev = null; // the operator before the segment being collected
+  const flush = (next) => {
+    // Every opener or closer among the leading keywords counts (`do if …`, `coproc {`, `else while`).
+    // A word just before `)` is a case pattern (`done) …`), never a closer; a real one there is
+    // undone by the `)` anyway.
+    for (const { text: w } of segment) {
+      if (CLOSERS.has(w)) {
+        if (next !== ')') state.depth = Math.max(0, state.depth - 1);
+      } else if (OPENERS.has(w)) state.depth++;
+      else if (!KEYWORDS.has(w)) break;
+    }
+    // Its assignments may not run, or run in a subshell (each side of a pipe, a background job).
+    const conditional =
+      state.depth > 0 || ['&&', '||', '|'].includes(prev) || next === '|' || next === '&';
+    if (segment.length)
+      analyzeSegment(segment, state, out, inheritedEscape, prev === '|', conditional);
     segment = [];
   };
   for (const t of tokens) {
@@ -336,20 +469,20 @@ function walk(tokens, state, out, inheritedEscape) {
       segment.push(t);
       continue;
     }
-    flush();
-    piped = t.op === '|';
+    flush(t.op);
+    prev = t.op;
     if (t.op === '(') saved.push({ ...state });
     else if (t.op === ')' && saved.length) Object.assign(state, saved.pop());
   }
-  flush();
+  flush(null);
 }
 
-function analyzeSegment(tokens, state, out, inheritedEscape, piped = false) {
+function analyzeSegment(tokens, state, out, inheritedEscape, piped = false, conditional = false) {
   // Substitutions run first, in the current shell's directory and without this segment's prefix.
   for (const t of tokens)
     for (const sub of t.subs ?? []) walk(sub, { ...state }, out, inheritedEscape);
 
-  const words = [];
+  const toks = []; // the word tokens, for an assignment's `$(…)`
   const stdin = []; // heredoc / here-string bodies: commands only if they feed a bare shell
   for (let k = 0; k < tokens.length; k++) {
     if (tokens[k].stdin) stdin.push(tokens[k].stdin);
@@ -357,26 +490,48 @@ function analyzeSegment(tokens, state, out, inheritedEscape, piped = false) {
       if (tokens[k].herestring && tokens[k + 1]?.text !== undefined)
         stdin.push({ body: tokens[k + 1].text });
       k++; // drop the redirection and its target
-    } else words.push(tokens[k].text);
+    } else toks.push(tokens[k]);
   }
+  // Variables assigned earlier in the string, expanded (`cd $S`, `git -C $W`, `$B pr 1`).
+  const words = toks.map((t) => expandVars(t.text, state.vars) ?? t.text);
 
   let i = 0;
   let escape = inheritedEscape;
   const env = { gitEnv: state.gitEnv, execEnv: state.execEnv };
   let dirUnsure = state.unsure;
   let viaXargs = false; // the command's arguments arrive on stdin
-  // Leading assignments: the only place the escape hatch counts.
-  for (; i < words.length && ASSIGNMENT.test(words[i]); i++) {
-    if (words[i] === ESCAPE) escape = true;
-    noteGitEnv(words[i], env);
-  }
+  // Leading assignments (also after a keyword: `do s=$(gh …)`): the only place the escape hatch
+  // counts. With no command after them they set shell variables; before a command, only its env.
+  const assigned = [];
+  const takeAssignments = () => {
+    for (; i < words.length && ASSIGNMENT.test(words[i]); i++) {
+      if (words[i] === ESCAPE) escape = true;
+      noteGitEnv(words[i], env);
+      const name = words[i].slice(0, words[i].indexOf('='));
+      assigned.push([name, assignedValue({ ...toks[i], text: words[i] }, state)]);
+    }
+  };
+  takeAssignments();
   // Wrappers that run the rest of the words as a command.
   for (;;) {
     const w = words[i];
-    if (w === undefined) return;
+    if (w === undefined) {
+      for (const [name, value] of assigned) setVar(state, name, value, conditional);
+      return;
+    }
+    // A command named by a variable assigned earlier: read what it runs (`$B pr 1`).
+    const named = w.includes('$') ? expandVars(w, state.vars, true) : null;
+    if (named !== null && !named.includes('$')) {
+      const parts = named.split(/\s+/).filter(Boolean);
+      words.splice(i, 1, ...parts);
+      toks.splice(i, 1, ...parts.map((text) => ({ text, subs: [] })));
+      continue;
+    }
     const base = w.includes('/') ? basename(w) : w;
-    if (KEYWORDS.has(w)) i++;
-    else if (w === 'function')
+    if (KEYWORDS.has(w)) {
+      i++;
+      takeAssignments();
+    } else if (w === 'function')
       i += 2; // `function NAME { …; }`: the body follows
     else if (base === 'builtin') i++;
     else if (base === 'stdbuf') {
@@ -479,14 +634,35 @@ function analyzeSegment(tokens, state, out, inheritedEscape, piped = false) {
     state.unsure = true;
     return;
   }
-  if (['export', 'declare', 'typeset'].includes(base)) {
+  if (['export', 'declare', 'typeset', 'local', 'readonly'].includes(base)) {
     const exported = { gitEnv: state.gitEnv, execEnv: state.execEnv };
-    for (const a of rest) noteGitEnv(a, exported);
+    rest.forEach((a, k) => {
+      noteGitEnv(a, exported);
+      if (ASSIGNMENT.test(a))
+        setVar(
+          state,
+          a.slice(0, a.indexOf('=')),
+          assignedValue({ ...toks[i + 1 + k], text: a }, state),
+          conditional,
+        );
+    });
     Object.assign(state, exported);
     return;
   }
+  // A loop variable or a read takes values we don't follow: unknown from here on.
+  if (base === 'for' || base === 'select') {
+    if (rest[0] !== undefined) setVar(state, rest[0], null);
+    return;
+  }
+  if (base === 'read' || base === 'unset') {
+    for (const a of rest) if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(a)) setVar(state, a, null);
+    return;
+  }
   if (base === 'eval') {
+    // Runs in this shell; behind `&&` (or the like) its assignments may not run.
+    if (conditional) state.depth++;
     walk(lex(rest.join(' ')), state, out, escape);
+    if (conditional) state.depth--;
     return;
   }
   if (SHELLS.has(base)) {
@@ -582,6 +758,7 @@ function analyzeSegment(tokens, state, out, inheritedEscape, piped = false) {
     sub: rest[k],
     args: rest.slice(k + 1),
     execConfig,
+    gitEnv: env.gitEnv,
     escape,
   });
 }
@@ -613,6 +790,7 @@ const READ_ONLY = new Set([
   'ls-remote',
   'cherry',
   'range-diff',
+  'count-objects',
 ]);
 const BRANCH_LIST_FLAGS =
   /^(-[arvl]+|--all|--remotes|--verbose|--list|--show-current|--no-color|--color(=.*)?|--column(=.*)?|--no-column|--ignore-case|--omit-empty|(--sort|--format|--merged|--no-merged|--contains|--no-contains|--points-at)(=.*)?)$/;
@@ -792,9 +970,24 @@ function allowedBySubcommand(sub, args, ctx) {
       return tagListOnly(args);
     case 'stash':
       return args[0] === 'list' || args[0] === 'show';
+    case 'archive':
+      // To stdout only: -o writes a file; --remote / --exec run an upload program.
+      return !args.some(
+        (a) => /^-[^-]*o/.test(a) || isLongOpt(a, '--remote') || isLongOpt(a, '--exec'),
+      );
+    case 'merge-tree':
+      return true; // writes objects at most (--write-tree), never a ref or the work tree
     case 'worktree': {
-      const force = flags.some((a) => isLongOpt(a, '--force') || /^-[a-zA-Z]*f/.test(a));
+      // Each -f / --force counts: a second one also removes a LOCKED worktree.
+      const forces = flags.reduce(
+        (n, a) =>
+          n + (isLongOpt(a, '--force') ? 1 : /^-[a-zA-Z]+$/.test(a) ? a.split('f').length - 1 : 0),
+        0,
+      );
       if (['list', 'prune', 'repair'].includes(args[0])) return true;
+      // remove --force: the documented cleanup of a worktree with changes (review-pr), never twice.
+      if (args[0] === 'remove') return forces <= 1;
+      const force = forces > 0;
       // add -B resets an existing branch (the workflow only uses -b / --detach).
       if (args[0] === 'add' && flags.some((a) => /^--?[a-zA-Z]*B/.test(a))) return false;
       // add -b <name>: the new branch must not land on main.
@@ -900,17 +1093,54 @@ function denyReason(inv) {
   );
 }
 
+const INIT_VALUE_OPTS = new Set([
+  '-b',
+  '--initial-branch',
+  '--template',
+  '--object-format',
+  '--ref-format',
+]);
+const INIT_FLAGS =
+  /^(-q|--quiet|--bare|--shared(=.*)?|(--initial-branch|--template|--object-format|--ref-format)=.*)$/;
+
+/**
+ * `git init [<options>] <directory>` makes a new repository at <directory>, wherever it is run from.
+ * True when <directory> resolves outside the main checkout and nothing redirects git there: no
+ * GIT_DIR / GIT_WORK_TREE / --git-dir (a scratch `git init` under an inherited GIT_DIR re-initialised
+ * this repository: docs/lessons.md), no --separate-git-dir, no -c key off the allowlist, and only
+ * options read whole (an abbreviation could hide `--separate-git-dir`).
+ */
+export function initsElsewhere(inv, projectDir) {
+  if (inv.kind !== 'git' || inv.sub !== 'init' || inv.gitEnv || inv.execConfig) return false;
+  const dirs = [];
+  for (let k = 0; k < inv.args.length; k++) {
+    const a = inv.args[k];
+    if (a === '--') dirs.push(...inv.args.slice(k + 1));
+    if (a === '--') break;
+    if (!a.startsWith('-')) dirs.push(a);
+    else if (INIT_VALUE_OPTS.has(a)) k++;
+    else if (!INIT_FLAGS.test(a)) return false;
+  }
+  const [target] = dirs;
+  if (dirs.length !== 1 || /[~$]/.test(target) || (inv.unsure && !isAbsolute(target))) return false;
+  // init creates <directory>: judge the nearest part of it that exists.
+  let dir = judgedDir(resolve(inv.dir, target));
+  while (!existsSync(dir) && dirname(dir) !== dir) dir = dirname(dir);
+  return !isProjectMainCheckout(dir, projectDir);
+}
+
 /** The reason to deny `command` run from `cwd`, or null to allow. */
 export function check(command, cwd, projectDir) {
   for (const inv of invocations(command, cwd)) {
-    if (inv.escape) continue;
+    if (inv.escape || initsElsewhere(inv, projectDir)) continue;
     let ctx = null;
     if (!inv.unsure) {
-      if (!isProjectMainCheckout(inv.dir, projectDir)) continue;
+      const dir = judgedDir(inv.dir);
+      if (!isProjectMainCheckout(dir, projectDir)) continue;
       let branch, clean;
       ctx = {
-        branch: () => (branch ??= git(inv.dir, 'branch', '--show-current')),
-        clean: () => (clean ??= git(inv.dir, 'status', '--porcelain') === ''),
+        branch: () => (branch ??= git(dir, 'branch', '--show-current')),
+        clean: () => (clean ??= git(dir, 'status', '--porcelain') === ''),
       };
     }
     if (inv.kind !== 'git' || inv.execConfig || !allowedInMain(inv.sub, inv.args, ctx))

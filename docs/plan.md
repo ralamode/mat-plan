@@ -1713,6 +1713,9 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   **Fix:** resolve the name when the loop's values are literal, or allow variable-named commands when no
   git/gh mutation can result. Self-tests for both loops. The guard is ~1,000 lines, so check the file-size
   rule first.
+  ✅ **Done 2026-12-09** ([plan](./plans/td-narrow-main-checkout-guard.md)): the polling loop was an
+  assignment after `do` read as the command name; a variable the command assigns once, unconditionally,
+  to a literal is now expanded where it is used. Self-tests for both loops.
 - **DX-5 — nothing enforces the merge gates.** Verified via the API (2026-09-30): classic branch
   protection is **off**, and the only ruleset ("Protect Main") blocks deletion and force-push. So there are
   **no required checks** (a red PR can merge), no "require branches up to date" (a behind PR shows
