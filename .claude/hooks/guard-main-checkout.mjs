@@ -46,10 +46,10 @@
  * `eval`, `watch`, `find -exec`, `env -S`, `script -c`, `sh|bash|zsh|fish -c '…'` and a heredoc /
  * here-string fed to a bare shell; stripping `env`/`command`/`builtin`/`time`/`nohup`/`xargs`/
  * `sudo`/`doas`/`stdbuf`/`caffeinate`/`arch`/`script`/`pnpm exec`/`coproc`/`function NAME` prefixes;
- * following `cd`/`pushd` and `git -C`; reading assignments after a keyword too (`do s=$(gh …)`).
- * A variable the string assigns exactly once, unconditionally, to a literal (or to `$(mktemp -d)`)
- * is expanded where it is used, the command word included (`B="python3 x"; $B`); the rule is under
- * "Shell variables" below. A directory it can't resolve (`~`, an unknown `$VAR`, `popd`,
+ * following `cd`/`pushd` and `git -C`; reading assignments after a keyword or `time` too
+ * (`do s=$(gh …)`). A variable set in the string's opening run of plain assignments, and mentioned
+ * nowhere else but as `$NAME`, is expanded where it is used, the command word included
+ * (`B="python3 x"; $B`); the rule is under "Shell variables" below. A directory it can't resolve (`~`, an unknown `$VAR`, `popd`,
  * `--git-dir`, `GIT_DIR=`, `find -execdir`) counts as possibly the main checkout. A heredoc fed to
  * any other command is data.
  *
@@ -333,29 +333,24 @@ const XARGS_WITH_VALUE = new Set(['-I', '-n', '-P', '-L', '-d', '-E', '-s', '-a'
 const SUDO_WITH_VALUE = new Set(['-u', '-g', '-C', '-D', '-h', '-p', '-U', '-r', '-t', '-T']);
 
 // ─── Shell variables ──────────────────────────────────────────────────────────────────────────────
-// A variable assigned earlier in the same command string is expanded where it is used, so
-// `B="python3 x.py"; $B pr 1` reads as python3, and `S=/tmp/s; cd $S && git init` as a directory
-// outside the checkout. Text order is not control flow, so a value is known only when the string
-// assigns that name exactly once (`state.counts`), unconditionally: not after `&&`, `||` or `|`, not
-// before `|` or `&`, not inside an `if`, loop, `case`, `{ … }` or function body. Anything else, an
-// empty value, a substitution, a loop variable or a `read`, is unknown (null). `state.vars` is
-// replaced, never mutated, so a subshell's or a substitution's assignments stay inside it.
+// A variable the command sets up front is expanded where it is used, so `B="python3 x.py"; $B pr 1`
+// reads as python3, and `S=/tmp/s; cd $S && git init` as a directory outside the checkout. Control
+// flow is never followed; a value is known only when all of this holds:
+//   - its assignment is in the OPENING RUN of the string: plain assignments (`export` allowed) before
+//     any other command, separated by `;`, `&&` or newlines, never beside `|`, `&` or `(`. Those run
+//     first, always, in this shell;
+//   - the name is assigned once there, and appears NOWHERE else in the raw text as a bare word (a
+//     second assignment, `read`, `for`, `export`, `unset`, inside a loop, an `eval` or `sh -c`
+//     string, a heredoc): `$NAME` and `${NAME}` are the only other mentions allowed;
+//   - the value is a non-empty literal after expanding earlier ones, or `$(mktemp -d …)`.
+// A new process (`sh -c`, a heredoc fed to a shell, `watch`, `script -c`, `env -S`) gets no
+// variables: an assignment that was not exported is empty there.
 
-/** How many times each name is assigned anywhere in `tokens`, substitutions included. */
-function assignmentCounts(tokens, counts = Object.create(null)) {
-  for (const t of tokens) {
-    if (t.text !== undefined && ASSIGNMENT.test(t.text)) {
-      const name = t.text.slice(0, t.text.indexOf('='));
-      counts[name] = (counts[name] ?? 0) + 1;
-    }
-    for (const sub of t.subs ?? []) assignmentCounts(sub, counts);
-  }
-  return counts;
-}
-
-/** Among a segment's leading keywords, each of these opens a body; each closer ends one. */
-const OPENERS = new Set(['if', 'while', 'until', 'for', 'select', 'case', '{', 'function']);
-const CLOSERS = new Set(['fi', 'done', 'esac', '}']);
+/** `name` as a bare word in `text`: not after `$` or `${`, not inside a longer name. */
+const bareMentions = (text, name) =>
+  text.match(
+    new RegExp(`(?<![^\\s;&|(){}'"\`])(?<!\\$\\{)${name}(?=\\+?=|[[\\s;&|(){}'"\`]|$)`, 'g'),
+  )?.length ?? 0;
 
 /** The leaf standing in for the directory `mktemp -d` makes: it does not exist yet. */
 const MKTEMP_LEAF = '.mktemp-unborn';
@@ -374,7 +369,7 @@ const VAR_REF = /\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g;
 /**
  * `text` with each `$NAME` / `${NAME}` replaced by its known value, or null when any is unknown.
  * A value holding whitespace counts as unknown unless `split` (the caller word-splits it): unquoted,
- * the shell would split it, and the quotes are gone by now.
+ * bash would split it, and the quotes are gone by now.
  */
 export function expandVars(text, vars, split = false) {
   let known = true;
@@ -386,19 +381,13 @@ export function expandVars(text, vars, split = false) {
   return known ? out : null;
 }
 
-/** Record `name`'s new value: known only for the string's one, unconditional assignment of it. */
-function setVar(state, name, value, conditional = false) {
-  const once = state.counts[name] === 1 && !conditional;
-  state.vars = { ...state.vars, [name]: once ? value : null };
-}
-
 /**
  * The directory `$(mktemp -d …)` makes, as a path that names its parent exactly (a leaf that does not
  * exist), or null for a form it can't place. In $TMPDIR unless a template names another parent.
  */
-function mktempDir(tokens, state) {
+function mktempDir(tokens, ctx) {
   if (!tokens.every((t) => t.text !== undefined && !t.subs?.length)) return null;
-  if (state.counts.TMPDIR) return null; // the string sets TMPDIR itself: can't place the directory
+  if (bareMentions(ctx.command, 'TMPDIR')) return null; // the string sets TMPDIR itself
   const [cmd, ...args] = tokens.map((t) => t.text);
   if (cmd !== 'mktemp') return null;
   let directory = false;
@@ -417,51 +406,65 @@ function mktempDir(tokens, state) {
   let parent = process.env.TMPDIR || '/tmp';
   if (inTmpdir) {
     if (templates.some((x) => x.includes('/'))) return null;
-  } else if (t !== undefined) {
-    if (state.unsure && !isAbsolute(t)) return null; // relative to a directory we can't place
-    parent = dirname(resolve(state.dir, t)); // a bare template: the current directory
-  }
+  } else if (t !== undefined) parent = dirname(resolve(ctx.dir, t)); // a bare template: the cwd
   return join(parent, MKTEMP_LEAF);
 }
 
 /** The value an assignment word gives its variable, or null when it can't be known. */
-function assignedValue(token, state) {
+function assignedValue(token, vars, ctx) {
   const value = token.text.slice(token.text.indexOf('=') + 1);
-  if (value === CMDSUB && token.subs?.length === 1) return mktempDir(token.subs[0], state);
+  if (value === CMDSUB && token.subs?.length === 1) return mktempDir(token.subs[0], ctx);
   // Empty: unquoted, `$X git …` drops the word and runs git. Unknown, like `~`.
   if (value === '' || value.startsWith('~')) return null;
-  const v = expandVars(value, state.vars, true);
+  const v = expandVars(value, vars, true);
   return v === null || v.includes('$') ? null : v;
+}
+
+/** The variables the opening run of plain assignments sets (rule above). */
+function openingVars(tokens, command, cwd) {
+  const vars = {};
+  const ctx = { command, dir: cwd };
+  let segment = [];
+  for (const t of [...tokens, { op: 'end' }]) {
+    if (!t.op) {
+      segment.push(t);
+      continue;
+    }
+    if (!['\n', ';', '&&', 'end'].includes(t.op)) break; // `|`, `&`, `(`: a subshell
+    if (!segment.length) continue; // a blank line or a comment
+    const words = segment[0].text === 'export' ? segment.slice(1) : segment;
+    if (!words.length || !words.every((w) => w.text !== undefined && ASSIGNMENT.test(w.text)))
+      break; // the first command: the run is over
+    for (const w of words) {
+      const name = w.text.slice(0, w.text.indexOf('='));
+      const once = bareMentions(command, name) === 1; // set twice is two mentions
+      vars[name] = once ? assignedValue(w, vars, ctx) : null;
+    }
+    // `X=$(cmd) && …`: the assignment fails when cmd does, so what follows may not run.
+    if (t.op === '&&' && segment.some((w) => w.subs?.length)) break;
+    segment = [];
+  }
+  return vars;
 }
 
 /** Every git / gh invocation in `command`, with the directory it acts on. */
 export function invocations(command, cwd) {
   const out = [];
   const tokens = lex(command);
-  const state = { dir: cwd, unsure: false, gitEnv: false, execEnv: false, vars: {}, depth: 0 };
-  walk(tokens, { ...state, counts: assignmentCounts(tokens) }, out, false);
+  const vars = openingVars(tokens, command, cwd);
+  walk(tokens, { dir: cwd, unsure: false, gitEnv: false, execEnv: false, vars }, out, false);
   return out;
 }
+
+/** The state a new process starts from: same directory and env, no unexported variables. */
+const newProcess = (state) => ({ ...state, vars: {} });
 
 function walk(tokens, state, out, inheritedEscape) {
   const saved = [];
   let segment = [];
-  let prev = null; // the operator before the segment being collected
-  const flush = (next) => {
-    // Every opener or closer among the leading keywords counts (`do if …`, `coproc {`, `else while`).
-    // A word just before `)` is a case pattern (`done) …`), never a closer; a real one there is
-    // undone by the `)` anyway.
-    for (const { text: w } of segment) {
-      if (CLOSERS.has(w)) {
-        if (next !== ')') state.depth = Math.max(0, state.depth - 1);
-      } else if (OPENERS.has(w)) state.depth++;
-      else if (!KEYWORDS.has(w)) break;
-    }
-    // Its assignments may not run, or run in a subshell (each side of a pipe, a background job).
-    const conditional =
-      state.depth > 0 || ['&&', '||', '|'].includes(prev) || next === '|' || next === '&';
-    if (segment.length)
-      analyzeSegment(segment, state, out, inheritedEscape, prev === '|', conditional);
+  let piped = false; // the segment being collected reads a pipe on stdin
+  const flush = () => {
+    if (segment.length) analyzeSegment(segment, state, out, inheritedEscape, piped);
     segment = [];
   };
   for (const t of tokens) {
@@ -469,15 +472,15 @@ function walk(tokens, state, out, inheritedEscape) {
       segment.push(t);
       continue;
     }
-    flush(t.op);
-    prev = t.op;
+    flush();
+    piped = t.op === '|';
     if (t.op === '(') saved.push({ ...state });
     else if (t.op === ')' && saved.length) Object.assign(state, saved.pop());
   }
-  flush(null);
+  flush();
 }
 
-function analyzeSegment(tokens, state, out, inheritedEscape, piped = false, conditional = false) {
+function analyzeSegment(tokens, state, out, inheritedEscape, piped = false) {
   // Substitutions run first, in the current shell's directory and without this segment's prefix.
   for (const t of tokens)
     for (const sub of t.subs ?? []) walk(sub, { ...state }, out, inheritedEscape);
@@ -492,7 +495,7 @@ function analyzeSegment(tokens, state, out, inheritedEscape, piped = false, cond
       k++; // drop the redirection and its target
     } else toks.push(tokens[k]);
   }
-  // Variables assigned earlier in the string, expanded (`cd $S`, `git -C $W`, `$B pr 1`).
+  // Variables the string sets up front, expanded (`cd $S`, `git -C $W`, `$B pr 1`).
   const words = toks.map((t) => expandVars(t.text, state.vars) ?? t.text);
 
   let i = 0;
@@ -500,25 +503,19 @@ function analyzeSegment(tokens, state, out, inheritedEscape, piped = false, cond
   const env = { gitEnv: state.gitEnv, execEnv: state.execEnv };
   let dirUnsure = state.unsure;
   let viaXargs = false; // the command's arguments arrive on stdin
-  // Leading assignments (also after a keyword: `do s=$(gh …)`): the only place the escape hatch
-  // counts. With no command after them they set shell variables; before a command, only its env.
-  const assigned = [];
+  // Leading assignments (also after a keyword, `do s=$(gh …)`, or `time`): the only place the
+  // escape hatch counts.
   const takeAssignments = () => {
     for (; i < words.length && ASSIGNMENT.test(words[i]); i++) {
       if (words[i] === ESCAPE) escape = true;
       noteGitEnv(words[i], env);
-      const name = words[i].slice(0, words[i].indexOf('='));
-      assigned.push([name, assignedValue({ ...toks[i], text: words[i] }, state)]);
     }
   };
   takeAssignments();
   // Wrappers that run the rest of the words as a command.
   for (;;) {
     const w = words[i];
-    if (w === undefined) {
-      for (const [name, value] of assigned) setVar(state, name, value, conditional);
-      return;
-    }
+    if (w === undefined) return;
     // A command named by a variable assigned earlier: read what it runs (`$B pr 1`).
     const named = w.includes('$') ? expandVars(w, state.vars, true) : null;
     if (named !== null && !named.includes('$')) {
@@ -558,8 +555,10 @@ function analyzeSegment(tokens, state, out, inheritedEscape, piped = false, cond
         const a = words[i];
         if (a === '-S' || a === '--split-string' || a.startsWith('--split-string=')) {
           // env -S 'git checkout …': the string is split into the command.
-          const str = a.includes('=') ? a.slice(a.indexOf('=') + 1) : words[++i];
-          walk(lex([str, ...words.slice(i + 1)].join(' ')), { ...state }, out, escape);
+          const raw = (k) => toks[k]?.text ?? '';
+          const str = a.includes('=') ? raw(i).slice(raw(i).indexOf('=') + 1) : raw(++i);
+          const after = toks.slice(i + 1).map((t) => t.text);
+          walk(lex([str, ...after].join(' ')), newProcess(state), out, escape);
           return;
         }
         if (a === '-u' || a === '--unset') i++;
@@ -573,6 +572,7 @@ function analyzeSegment(tokens, state, out, inheritedEscape, piped = false, cond
       for (i++; words[i]?.startsWith('-'); i++) if (/^-[a-zA-Z]*[vV]/.test(words[i])) return; // lookup only
     } else if (base === 'time' || base === 'nohup') {
       for (i++; words[i]?.startsWith('-'); i++);
+      if (base === 'time') takeAssignments(); // a reserved word: `time X=1 git …` sets X for git
     } else if (base === 'exec' || base === 'nice') {
       for (i++; words[i]?.startsWith('-'); i++) if (['-a', '-n'].includes(words[i])) i++;
     } else if (base === 'timeout') {
@@ -587,11 +587,11 @@ function analyzeSegment(tokens, state, out, inheritedEscape, piped = false, cond
       // BSD `script [-q…] [file [command …]]`; util-linux `script -c 'command' [file]`.
       let command = null;
       for (i++; words[i]?.startsWith('-'); i++) {
-        if (words[i] === '-c' || words[i] === '--command') command = words[++i] ?? '';
+        if (words[i] === '-c' || words[i] === '--command') command = toks[++i]?.text ?? '';
         else if (/^-[tTFI]$/.test(words[i])) i++;
       }
       if (command !== null) {
-        walk(lex(command), { ...state }, out, escape);
+        walk(lex(command), newProcess(state), out, escape);
         return;
       }
       i++; // the typescript file
@@ -608,6 +608,9 @@ function analyzeSegment(tokens, state, out, inheritedEscape, piped = false, cond
   const cmd = words[i];
   const base = cmd.includes('/') ? basename(cmd) : cmd;
   const rest = words.slice(i + 1);
+  // The same words as typed: a string a NEW process reads (`sh -c '…$W…'`) is walked unexpanded,
+  // since the lexer has dropped the quotes that say whether this shell expanded it first.
+  const rawRest = toks.slice(i + 1).map((t) => t.text);
 
   // `git${IFS}checkout`, `$(which git) …`, `"$GIT" …`: the command itself can't be read.
   if (cmd.includes('$')) {
@@ -636,39 +639,18 @@ function analyzeSegment(tokens, state, out, inheritedEscape, piped = false, cond
   }
   if (['export', 'declare', 'typeset', 'local', 'readonly'].includes(base)) {
     const exported = { gitEnv: state.gitEnv, execEnv: state.execEnv };
-    rest.forEach((a, k) => {
-      noteGitEnv(a, exported);
-      if (ASSIGNMENT.test(a))
-        setVar(
-          state,
-          a.slice(0, a.indexOf('=')),
-          assignedValue({ ...toks[i + 1 + k], text: a }, state),
-          conditional,
-        );
-    });
+    for (const a of rest) noteGitEnv(a, exported);
     Object.assign(state, exported);
     return;
   }
-  // A loop variable or a read takes values we don't follow: unknown from here on.
-  if (base === 'for' || base === 'select') {
-    if (rest[0] !== undefined) setVar(state, rest[0], null);
-    return;
-  }
-  if (base === 'read' || base === 'unset') {
-    for (const a of rest) if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(a)) setVar(state, a, null);
-    return;
-  }
   if (base === 'eval') {
-    // Runs in this shell; behind `&&` (or the like) its assignments may not run.
-    if (conditional) state.depth++;
     walk(lex(rest.join(' ')), state, out, escape);
-    if (conditional) state.depth--;
     return;
   }
   if (SHELLS.has(base)) {
     let sawC = false;
     let script;
-    for (const a of rest) {
+    for (const a of rawRest) {
       if (/^-[a-zA-Z]*c[a-zA-Z]*$/.test(a)) sawC = true;
       else if (!/^[-+]/.test(a)) {
         script = a;
@@ -678,11 +660,11 @@ function analyzeSegment(tokens, state, out, inheritedEscape, piped = false, cond
     if (viaXargs || script === PROCSUB)
       // `xargs sh -c '{}'` / `bash <(…)`: the commands arrive from somewhere we can't read.
       out.push({ kind: 'shell', dir: state.dir, unsure: dirUnsure || env.gitEnv, escape });
-    else if (sawC && script !== undefined) walk(lex(script), { ...state }, out, escape);
+    else if (sawC && script !== undefined) walk(lex(script), newProcess(state), out, escape);
     else if (script === undefined) {
       // A bare shell reads its commands from stdin: a heredoc / here-string body is readable; a
       // pipe is not, so it counts as an unknown command.
-      for (const h of stdin) walk(lex(h.body), { ...state }, out, escape);
+      for (const h of stdin) walk(lex(h.body), newProcess(state), out, escape);
       if (!stdin.length && piped)
         out.push({ kind: 'shell', dir: state.dir, unsure: dirUnsure || env.gitEnv, escape });
     }
@@ -691,8 +673,8 @@ function analyzeSegment(tokens, state, out, inheritedEscape, piped = false, cond
   if (base === 'watch') {
     // watch runs its arguments as one `sh -c` string.
     let j = 0;
-    for (; rest[j]?.startsWith('-'); j++) if (/^(-n|--interval)$/.test(rest[j])) j++;
-    walk(lex(rest.slice(j).join(' ')), { ...state }, out, escape);
+    for (; rawRest[j]?.startsWith('-'); j++) if (/^(-n|--interval)$/.test(rawRest[j])) j++;
+    walk(lex(rawRest.slice(j).join(' ')), newProcess(state), out, escape);
     return;
   }
   if (base === 'find') {

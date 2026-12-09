@@ -289,7 +289,7 @@ guard "a polling loop: do s=\$(gh …)" "$repo" 'for i in 1 2; do s=$(gh pr chec
 guard "a polling loop: until s=\$(gh …)" "$repo" 'until s=$(gh pr view 1 --json state -q .state) && [ "$s" = MERGED ]; do sleep 5; done' allow
 guard "a loop still reads the substitution it assigns" "$repo" 'for i in 1; do s=$(git checkout -b y); done' deny
 guard "GIT_DIR after then is still read" "$wt" "if true; then GIT_DIR=$repo/.git git checkout -b y; fi" deny
-guard "\$B set earlier to a literal command" "$repo" 'B="python3 -I /x/board.py"; $B pr 1 next' allow
+guard "\$B set earlier to a literal command" "$repo" 'B="python3 -I /x/board.py"; $B pr 1 next; git status' allow
 guard "\$G set earlier to git" "$repo" 'G=git; $G checkout -b y' deny
 guard "\$C set earlier to two words" "$repo" 'C="git checkout"; $C -b y' deny
 guard "git -C \$W, a linked worktree" "$repo" "W=$wt; git -C \$W checkout -b y" allow
@@ -316,11 +316,27 @@ guard "eval behind &&: unknown" "$repo" '[ "$DRY" ] && eval RUN=echo; $RUN git c
 guard "coproc { … } runs in a subshell" "$repo" 'coproc { RUN=echo; }; $RUN git checkout -b y' deny
 guard "a case pattern named fi|done is not a closer" "$repo" 'case $s in fi|done) RUN=echo;; esac; $RUN git checkout -b y' deny
 guard "a later case pattern named done is not a closer" "$repo" 'case $s in a) :;; done) :;; *) RUN=echo;; esac; $RUN git checkout -b y' deny
-guard "after a finished if, a top-level assignment counts" "$repo" 'if true; then :; fi; RUN=echo; $RUN git checkout -b y' allow
+guard "after the opening run, an assignment is unknown" "$repo" 'if true; then :; fi; RUN=echo; $RUN git checkout -b y' deny
+guard "a failed substitution before && skips the next assignment" "$repo" 'X=$(false) && RUN=echo; $RUN git checkout -b y' deny
+guard "the substitution's own variable still counts" "$repo" 'T=$(mktemp -d) && cd $T && git init -q && git commit -q --allow-empty -m x' allow
+guard "an array element reassigns the scalar" "$repo" 'RUN=echo; [ -n "$X" ] && RUN[0]=git; $RUN checkout -b y' deny
+guard "a braced reference is not a mention" "$repo" "W=$wt; git -C \${W} checkout -b y" allow
+guard "export in the opening run counts" "$repo" "export W=$wt; S=/x; git -C \$W checkout -b y" allow
+guard "&& at the end of a line" "$repo" $'[ -n "$DRY" ] &&\n  RUN=echo\n$RUN git checkout -b y' deny
+guard "|| at the end of a line, then a comment" "$repo" $'false || # retry\n  RUN=echo\n$RUN git checkout -b y' deny
+guard "bash -c does not see an unexported variable" "$repo" "W=$wt; bash -c 'git -C \"\$W\" checkout -b y'" deny
+guard "sh -c cd \$W, unexported" "$repo" "W=$wt; sh -c 'cd \"\$W\" && git checkout -b y'" deny
+guard "a heredoc fed to bash does not see it either" "$repo" $'W='"$wt"$'; bash <<\'EOF\'\ngit -C "$W" checkout -b y\nEOF' deny
+guard "watch does not see it" "$repo" "W=$wt; watch -n 5 'git -C \"\$W\" checkout -b y'" deny
+guard "a case pattern done|… after ;;" "$repo" 'case $s in a) :;; done|merged) RUN=echo;; esac; $RUN git checkout -b y' deny
+guard "a polling loop with a done|MERGED pattern" "$repo" 'while :; do s=$(gh pr view 1 --json state -q .state); case $s in OPEN) :;; done|MERGED) break;; esac; RUN=echo; done; $RUN git checkout -b y' deny
+guard "reassigned inside an eval string" "$repo" "G=echo; eval 'while true; do \$G checkout -b y; G=git; done'" deny
+guard "reassigned inside an sh -c string" "$repo" "G=echo; sh -c 'G=echo; while true; do \$G checkout -b y; G=git; done'" deny
+guard "time GIT_DIR=… git (time is a reserved word)" "$wt" "time GIT_DIR=$repo/.git git checkout -b y" deny
 guard "assigned after the loop that used it" "$repo" 'G=echo; while true; do $G checkout -b y; G=git; done' deny
 guard "read: unknown" "$repo" 'G=echo; read G <<< git; $G checkout -b y' deny
 guard "a subshell's assignment stays inside it" "$repo" 'G=git; (G=echo); $G checkout -b y' deny
-guard "inside the subshell it counts" "$repo" '(G=echo; $G checkout -b y)' allow
+guard "an assignment inside a subshell is not in the opening run" "$repo" '(G=echo; $G checkout -b y); git status' deny
 guard "an assignment inside \$(…) stays inside it" "$repo" 'G=git; x=$(G=echo); $G checkout -b y' deny
 guard "a prefix assignment is the command's env only" "$repo" 'G=echo true; $G checkout -b y; git status' deny
 guard "export sets the variable" "$repo" 'export G=git; $G checkout -b y' deny
@@ -402,6 +418,7 @@ kill_guard "find -exec" "find . -name '*.pid' -exec pkill -F {} ';'" deny
 kill_guard "env -S" "env -S 'pkill -f x'" deny
 kill_guard "a heredoc fed to bash" "$(printf 'bash <<EOF\npkill -f x\nEOF')" deny
 kill_guard "if/then" "if true; then pkill x; fi" deny
+kill_guard "time X=1 pkill" "time X=1 pkill node" deny
 kill_guard "an assignment after do" "while true; do X=1 pkill node; done" deny
 
 echo "── kill guard: your own pid, a captured pid, a job, a mention"
@@ -486,6 +503,7 @@ hook_guard "after cd && in a later segment" "cd /tmp && git commit --no-verify -
 hook_guard "through sh -c" "sh -c 'git commit --no-verify -m x'" deny
 hook_guard "through git -C" "git -C /tmp commit --no-verify -m x" deny
 hook_guard "inside \$(…)" 'echo "$(git push --no-verify)"' deny
+hook_guard "time HUSKY=0 git commit" "time HUSKY=0 git commit -m x" deny
 hook_guard "HUSKY=0 after then" "if true; then HUSKY=0 git commit -m x; fi" deny
 hook_guard "HUSKY_SKIP_HOOKS=1" "HUSKY_SKIP_HOOKS=1 git commit -m x" deny
 hook_guard "GIT_CONFIG_PARAMETERS with core.hooksPath" "GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='/x'\" git push" deny

@@ -84,8 +84,13 @@ function analyze(tokens, found, inheritedEscape, lex, escapeName) {
       if (escape) return;
     } else if (base === 'builtin' || base === 'coproc') i++;
     else if (w === 'function') i += 2;
-    else if (base === 'time' || base === 'nohup') opts();
-    else if (base === 'stdbuf') opts((a) => /^-[ioe]$/.test(a));
+    else if (base === 'time' || base === 'nohup') {
+      opts();
+      if (base === 'time') {
+        takeAssignments(); // a reserved word: `time HUSKY=0 git commit` sets HUSKY for git
+        if (escape) return;
+      }
+    } else if (base === 'stdbuf') opts((a) => /^-[ioe]$/.test(a));
     else if (base === 'caffeinate') opts((a) => /^-[tw]$/.test(a));
     else if (base === 'doas') opts((a) => /^-[uC]$/.test(a));
     else if (base === 'arch') opts((a) => /^-(arch|e|d)$/.test(a));
