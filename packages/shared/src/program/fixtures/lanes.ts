@@ -45,12 +45,11 @@ export const LANE_BLOCKS = {
   'lane-p': { mutations: [[740, 749]], ordinals: [[21000, 21999]], athletes: [[30, 39]] },
   /** Lane O (onboarding). */
   'lane-o': { mutations: [[750, 754]], ordinals: [[22000, 22499]], athletes: [[40, 44]] },
-  /** PRIV-3 (erasure), whose block grew by appending a range at a time (the third, 860–869: #957's round-1 proofs). */
+  /** PRIV-3 (erasure), whose block grew twice by appending. */
   erasure: {
     mutations: [
       [755, 759],
       [800, 849],
-      [860, 869],
     ],
     ordinals: [[22500, 22999]],
     athletes: [[45, 49]],
