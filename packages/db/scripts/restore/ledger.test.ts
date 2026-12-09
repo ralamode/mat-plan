@@ -186,6 +186,7 @@ describe('parseLedger', () => {
     ['two spaces', `target:  household ${H} removed`],
     ['the plural', `targets: household ${H} removed`],
     ['a missing id', 'target: household removed'],
+    ['an id that is not a uuid', 'target: household h-1 removed'],
   ])('refuses a target line with %s, by its line number', (_, line) => {
     const text = ledger(entry(`target: household ${H} reversing`), entry(line));
     refusal(
@@ -273,11 +274,11 @@ describe('clearRestore', () => {
     });
   });
 
-  it('matches by hex, so an id given in upper case or without dashes is the same id', () => {
+  it('matches by hex, so an id given to the check in upper case is the same id', () => {
     const parsed = parseLedger(ledger(H_ENTRY, entry(`target: athlete ${ATHLETE} removed`)));
-    for (const form of [H.toUpperCase(), H.replaceAll('-', '')]) {
-      expect(clearRestore(parsed, request({ household: form, extractIds: [] })).household).toBe(H);
-    }
+    expect(
+      clearRestore(parsed, request({ household: H.toUpperCase(), extractIds: [] })).household,
+    ).toBe(H);
     refusal(
       () => clearRestore(parsed, request({ extractIds: [ATHLETE.toUpperCase()] })),
       /^ledger: entry 2: a athlete line in the extract is removed$/,
@@ -396,6 +397,11 @@ describe('clearRestore', () => {
     );
     refusal(
       () => clearRestore(parsed, request({ extractIds: [H, `${ATHLETE}x`] })),
+      /^ledger: an id given to the check is not a UUID$/,
+    );
+    // No dashes is not the repo's uuid shape, so the check refuses it rather than guess.
+    refusal(
+      () => clearRestore(parsed, request({ household: H.replaceAll('-', '') })),
       /^ledger: an id given to the check is not a UUID$/,
     );
   });

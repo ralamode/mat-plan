@@ -32,6 +32,8 @@
  * does not merge before it, and takes PR 2's exact heading, grains and source-label shape when it
  * does.
  */
+import { uuidSchema } from '@mat-plan/shared';
+
 import { CorrectionRefusal } from '../corrections/redact';
 
 /** The line that opens one ledger entry. Working form until `OPS-3` PR 2 defines it (module docblock). */
@@ -79,7 +81,14 @@ export type LedgerEntry = {
 
 export type Ledger = { entries: LedgerEntry[] };
 
-const CANONICAL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/**
+ * Canonical: the repo's one uuid validator (`@mat-plan/shared`'s `uuidSchema`, which folds case)
+ * accepts it and hands back the same text, so it is lower case and dashed.
+ */
+function isCanonicalId(token: string): boolean {
+  const parsed = uuidSchema.safeParse(token);
+  return parsed.success && parsed.data === token;
+}
 
 /**
  * A maximal run of letters, digits and dashes. A token is UUID-shaped when, without its dashes, it
@@ -94,9 +103,8 @@ function isUuidShaped(token: string): boolean {
 
 const GRAIN_ALT = LEDGER_GRAINS.join('|');
 const STATE_ALT = LEDGER_STATES.join('|');
-const TARGET_LINE = new RegExp(
-  `^target: (${GRAIN_ALT}) ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}) (${STATE_ALT})$`,
-);
+/** The id field is any one word here, and must then be a canonical id (`isCanonicalId`). */
+const TARGET_LINE = new RegExp(`^target: (${GRAIN_ALT}) (\\S+) (${STATE_ALT})$`);
 
 /**
  * A Neon endpoint label as the console shows it (`ep-<words>-<digits>`), lower case. ⚠️ Working form
@@ -147,7 +155,7 @@ export function parseLedger(text: string): Ledger {
     const trimmed = raw.trim();
 
     for (const token of trimmed.match(TOKEN) ?? []) {
-      if (isUuidShaped(token) && !CANONICAL_UUID.test(token)) {
+      if (isUuidShaped(token) && !isCanonicalId(token)) {
         throw new LedgerRefusal(
           `line ${line} holds an id that is not canonical (lower case, dashed)`,
         );
@@ -166,7 +174,8 @@ export function parseLedger(text: string): Ledger {
     const current = entries.at(-1);
     if (TARGET_CLAIM.test(key)) {
       const m = TARGET_LINE.exec(trimmed);
-      if (!m) throw new LedgerRefusal(`line ${line} starts like a target line but does not parse`);
+      if (!m || !isCanonicalId(m[2]!))
+        throw new LedgerRefusal(`line ${line} starts like a target line but does not parse`);
       if (!current) throw new LedgerRefusal(`line ${line} is a target line before the first entry`);
       current.targets.push({
         grain: m[1] as LedgerGrain,
@@ -187,7 +196,7 @@ export function parseLedger(text: string): Ledger {
     }
     if (!current) return;
     for (const token of trimmed.match(TOKEN) ?? []) {
-      if (CANONICAL_UUID.test(token)) current.mentions.push({ id: token, line });
+      if (isUuidShaped(token) && isCanonicalId(token)) current.mentions.push({ id: token, line });
     }
   });
 
@@ -204,10 +213,14 @@ export function parseLedger(text: string): Ledger {
   };
 }
 
-/** Lower-case hex with no dashes: how ids are compared (plan § 4, "matching is by hex"). */
+/**
+ * Lower-case hex with no dashes: how ids are compared (plan § 4, "matching is by hex"). The id is
+ * parsed by `uuidSchema` first, so any case is the same id and anything else refuses.
+ */
 export function idHex(id: string): string {
-  if (!isUuidShaped(id)) throw new LedgerRefusal('an id given to the check is not a UUID');
-  return id.replaceAll('-', '').toLowerCase();
+  const parsed = uuidSchema.safeParse(id);
+  if (!parsed.success) throw new LedgerRefusal('an id given to the check is not a UUID');
+  return parsed.data.replaceAll('-', '');
 }
 
 declare const CLEARED: unique symbol;
