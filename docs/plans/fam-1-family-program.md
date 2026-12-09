@@ -6,7 +6,7 @@
 > Beta 0 prototype, [v12](../prototypes/beta-0/index.html) (v11 of #412 brought in line with this plan; §8), and its
 > [d3 round notes](../prototypes/beta-0/d3-round-1.md).
 > **Roadmap alignment:** Beta 0's last milestone; it ends Beta 0 by moving the household onto a
-> program it builds itself ([beta-1 → Beta 0](../milestones/beta-1.md#beta-0--one-invited-family)).
+> program it builds itself ([beta-1 → Beta 0](../milestones/beta-1.md#beta-0--the-maintainers-household)).
 
 ## Goal
 

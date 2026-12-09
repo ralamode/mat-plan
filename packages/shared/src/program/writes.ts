@@ -141,7 +141,7 @@ export type SetupHousehold = z.infer<typeof setupHouseholdSchema>;
  * | A member calling again with another `clientId` | `{ ok: true, existed: true }`; nothing is made                      |
  * | Two concurrent submits                         | One household; each answers by the rows above once the first commits |
  * | The caller holds only a join admission         | `{ ok: false, reason: 'not_linked' }`; nothing is written (RG48)    |
- * | A `clientId` another household's setup used    | By the caller's own state: a member `existed: true`; no usable admission `not_linked`; a valid create admission `not_found`. Nothing is written. _(Chunk 0 plan § Amendment, 2026-12-03; K13 is silent, so this row is not the spec's)_ |
+ * | A `clientId` another household's setup used    | By the caller's own state: a member `existed: true`; no usable admission `not_linked`; a valid create admission `not_found`. Nothing is written. _(Chunk 0 plan § Amendment, 2026-12-03; K13 carries it since the spec's § Delta 6)_ |
  * | Reserved, not built at G1: a join admission is used | `{ ok: true, existed: false, joined: true }`                   |
  *
  * **At G1, `existed: true` means only one thing: a member called again with another `clientId`,**
@@ -229,7 +229,7 @@ export type ChangeDays = z.infer<typeof changeDaysSchema>;
  * **All or nothing** (chunk 0 plan P24): when an added weekday would make a workout regularly due
  * on a day a move already lands it on, the whole change is refused `already_on_day`, and nothing is
  * written. What a replay answers once its rows have been soft-deleted or purged is a stated bound
- * in the spec, beside RG22 (chunk 0 plan § PR 11, item 4).
+ * in the spec, beside RG22 (spec § Delta 6, decision 7).
  */
 export const changeDaysResultSchema = z.discriminatedUnion('ok', [
   z

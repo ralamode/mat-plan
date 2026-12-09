@@ -3,7 +3,7 @@
 Living progress tracker toward the **MVP = end of v1** (kids log a full day online + CSV export keeps
 the Claude workflow alive). Updated as each PR merges. Roadmap detail in [plan.md](./plan.md).
 
-**Last updated:** 2026-11-26
+**Last updated:** 2026-12-09
 
 > Looking **forward** — what's in flight, what's next, by pillar? That's
 > [roadmap.md](./roadmap.md). This file looks **backwards**: where we are, and the merged changelog.
@@ -18,6 +18,11 @@ household. The maintainer's family now uses the app for a week (`FAM-1` step 16)
 the same day (`PRIV-1`), and the phone run-through follows. The PRs left before the first invite each have an
 approved plan, except `OPS-3`'s restore drill. The forward view is [roadmap.md](./roadmap.md) →
 "Active milestone".
+
+**Beta 1's first gate (2026-12-09):** its contract, chunk 0, is merged through PR 10, and PR 11
+records the freeze checks. Gate A passes when the two still open (the cold dry run and lane L's
+inventory) close; after it, the migrations and the three screen lanes start
+([spec](./specs/beta-1-g1-first-invited-family.md), [milestone](./milestones/beta-1.md)).
 
 ### Earlier — the picture before `FAM-1` (kept as written, 2026-11-13)
 

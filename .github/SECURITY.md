@@ -387,6 +387,12 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   system** — Neon, Vercel, GitHub Actions, Sentry and Upstash each receive a slice today, and Clerk
   and Google join at AUTH-1. So the trigger had fired, and the review is what discharges it rather
   than the sentence. (2025 FTC COPPA amendments: compliance by 2026-04-22.)
+- **An invited family's consent, as it is done** (Beta 1 gate 1; the spec's D18 and Delta 5). One
+  consent form per household, signed by the parent, comes back **before any child is added**. It is
+  held off-app (D18 names where), never in the database. Withdrawing it goes to the address in
+  `notice.md`'s "Asking for anything" section, and is carried out by runbook. These are the facts of
+  the process. **Nothing here says it is legally sufficient**; that is `notice.md` → About this
+  notice's one copy.
 - **Data minimisation and a defined retention/delete path remain the rule.** The path now exists:
   [runbooks.md](../docs/runbooks.md) → "Delete a household and everyone in it".
 - **Pointers, not copies** — one owner each, because this list had already drifted:

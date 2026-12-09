@@ -7,6 +7,30 @@ plan. **Backlog id:** `API-1`. **Relates:** [ADR 0006](./0006-household-addressi
 403), [plan.md → SCALE-1](../plan.md#scale-1), [plan.md → v1.5](../plan.md) (the sync route),
 [SECURITY.md](../../.github/SECURITY.md) → "API shape" and "Tokens / secrets" (amended with this ADR).
 
+## Delta 2026-12-09
+
+**Source.** [BETA1-G1](../plan.md#beta1-g1)'s contract freeze (chunk 0 PR 11, item 5): this ADR re-read
+section by section against the frozen shapes. Nothing in them forecloses a second transport. Five
+lines are recorded here; the spec carries the same in its § Delta 6.
+
+- **§1 and "Keeping this current": `not_linked` is a word about the caller, not the resource.** It
+  is answered by the web's setup only (§1 keeps setup on the web). A native client's counterpart is
+  `GET /api/v1/me`'s membership state (§3), never a setup call.
+- **§2: a client meets a new `reason` as a generic failure.** The shared result schemas close
+  `reason` as an enum, which is right for the web, deployed in lockstep. A generated contract
+  document publishes `reason` as an open string, and the v1.5 outbox does not parse a response
+  with the closed enums.
+- **§6: the contract accepts any UUID version; clients mint v7.** `uuidSchema` does not check the
+  version, so a published contract says "a UUID" and the rule for clients stays v7.
+- **Setup's outcomes have one copy: the spec's K13 table.** The table below (§ Delta 2026-11-30,
+  "Setup's four outcomes") had already lost two rows (`not_linked` for a join admission, and
+  `not_found` for a `clientId` another household's setup used); it is replaced by a pointer.
+- **§5's replay table, `changeDays`: a surviving stamp is a replay, not a new write.** The lookup
+  reads soft-deleted weekday rows too; a change found by any surviving stamp never writes again and
+  answers what those stamps show, so after the 48-hour purge it may answer a smaller success, with
+  the replay's own effective day as `from` where none can be rebuilt. Only a replay whose every
+  stamp was purged is a new write (spec § Delta 6, decision 7).
+
 ## Delta 2026-11-30
 
 **Source.** [BETA1-G1](../plan.md#beta1-g1) finalizes a contract, so it is checked against §1 to §6
@@ -54,20 +78,12 @@ answered from a stored fact changes the contract before it is frozen, not after.
 | `restoreExtra`          | State, as re-tick: an extra that is live again answers as it is                                                                                                                                                                                                                                                                                 | The same result                                                                                                                                                                                                                                 | L11's            |
 | Put on, Take off        | State, as today                                                                                                                                                                                                                                                                                                                                 | The same result                                                                                                                                                                                                                                 | Today's          |
 | `moveWorkout`           | Its `change_id` on a move row of that athlete and program, live, superseded or cleared. A move home: **first** its own `clientId` in `cleared_by_client_id` on that occurrence's rows (the identical success, whatever has happened since, so a replay never clears a newer move: RG43); only then, the occurrence already on the day asked for | Live or superseded: the same success, and no second row. **Cleared by a move home since: `{ ok: false, reason: 'moved_home' }`, and nothing is written**                                                                                        | RG22, RG23, RG40 |
-| `changeDays`            | Its `change_id` on a weekday row of that assignment, as `opened_by_change_id` or `closed_by_change_id`. A later change never erases it                                                                                                                                                                                                          | The same success, and no second write                                                                                                                                                                                                           | RG22             |
+| `changeDays`            | Its `change_id` on a weekday row of that assignment, as `opened_by_change_id` or `closed_by_change_id`, soft-deleted rows included. A later change never erases it                                                                                                                                                                              | No second write. A surviving stamp answers what the stamps show: the same success, or after the purge a smaller one (§ Delta 2026-12-09)                                                                                                        | RG22             |
 | `copyStarter`           | The program's `client_id` (unique per household, as a new program's). With another `clientId`, the household's live `starter_slug`                                                                                                                                                                                                              | The first result. Another `clientId` answers `{ ok: true, existed: true }` with the copy the household has. It is not a refusal and not a new word                                                                                              | O2's             |
-| `setupHousehold`        | `admissions.used_client_id`, written with `used_at`, on an admission whose household is among the caller's memberships                                                                                                                                                                                                                          | The four outcomes below                                                                                                                                                                                                                         | RG10             |
+| `setupHousehold`        | `admissions.used_client_id`, written with `used_at`, on an admission whose household is among the caller's memberships                                                                                                                                                                                                                          | K13's outcomes (the spec's § Changed shapes)                                                                                                                                                                                                    | RG10             |
 | A future out-of-order ✓ | Not built at G1                                                                                                                                                                                                                                                                                                                                 | The confirmed value, never the source's newer one (§5's first rule, below)                                                                                                                                                                      | RG34             |
 
-**Setup's four outcomes.** The same-id check runs first, so a retry never turns into
-`existed: true`.
-
-| Request                                        | Answer                                                                                                                                                        |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The first setup that commits                   | `{ ok: true, existed: false }`, one household made                                                                                                            |
-| A retry with the same `clientId`               | The identical first result (`existed: false`), found by `used_client_id`; nothing is made                                                                     |
-| A member calling again with another `clientId` | `{ ok: true, existed: true }`; nothing is made                                                                                                                |
-| Two concurrent submits                         | One household. Each answers by the rows above once the first has committed, so the same `clientId` gets the identical result and another gets `existed: true` |
+**Setup's outcomes** are the spec's K13 table ([§ Changed shapes](../specs/beta-1-g1-first-invited-family.md), one copy; replaced here 2026-12-09, § Delta 2026-12-09). The same-id check runs first, so a retry never turns into `existed: true`.
 
 - **A state-based success for setup and for the starter is a G1 rule of that action, not the
   model.** `ID-1` keeps a second membership open, which is why the lookup is worded "an admission
@@ -98,7 +114,8 @@ no answer, within minutes.
   because their replays are state-based. RG46 holds a case for each of the three, with an
   intervening write.
 
-- **A replay that arrives after its rows were purged is a new write.** The purge takes cleared
+- **A replay whose every stamp was purged is a new write;** one with a surviving stamp is not
+  (§ Delta 2026-12-09). The purge takes cleared
   moves and soft-deleted weekday rows older than 48 hours
   ([ADR 0007](./0007-scheduling-model.md), Amendment 6).
 - **A `clientId` that a revive replaced is not remembered.** Unchanged at G1; §5 owns it, with the

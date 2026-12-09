@@ -84,10 +84,10 @@ describe('Household setup: owed by the setup writer (chunk 2w)', () => {
 // and the resolver).
 describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w', () => {
   it.todo(
-    '2w: the dated Put on deletes putOnAction’s all-seven guard, its test, and every pointer to it (assignDraftSchema, program-contract 39, program-builder, program-writers 23) (plan P27)',
+    '2w: the dated Put on deletes putOnAction’s all-seven guard, its test, and every pointer to it (assignDraftSchema, program-contract 39, program-writers 23 and 26) (plan P27)',
   );
   it.todo(
-    '2w: one `already_on_day` refuses the whole Change days, and no weekday row is written (P24, bound (d); its wording goes to PR 11’s Delta with the replay bounds)',
+    '2w: one `already_on_day` refuses the whole Change days, and no weekday row is written (P24; spec § Delta 6, decision 7, bound (d))',
   );
   it.todo(
     '2w: a Change days replay looks up both stamps on soft-deleted weekday rows too, so a replay of an add dropped the same day never re-adds it (bound (a))',
@@ -123,15 +123,12 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
 
 // Chunk 0 PR 7b (`docs/plans/beta1-g1-chunk-0-refresh-pr-7.md`, P47–P52): the pending fixtures
 // and the named results are written; what reads them is owed here.
-describe('The pending fixtures and the named results: owed by the contract owner, PR 11, 2w and each Gate B', () => {
+describe('The pending fixtures and the named results: owed by the contract owner, 2w and each Gate B', () => {
   it.todo(
     'contract owner: the day fake answers `ROW_RESULTS.replayed` (a replay of a row changed since answers it as stored, `applied: false`); PR 8b reached every other named value in `fakes.test.ts` (P49)',
   );
   it.todo(
     '2w: the resolver’s three `canMoveBack`s and `days`, and the schedule writers’ answers and writes, agree with `schedule-rules.ts` on the case table',
-  );
-  it.todo(
-    'PR 11’s Delta: a move’s wire key (workout, firstDueDay) cannot tell an ended assignment’s moved occurrence from a new assignment’s one of the same day; `scheduleKeys`’ `occurrences` lists only the one a request names (its day `moved` entry can still carry the ended one’s key), and `dueness.ts`’ `movableOccurrences` alone can list both, which `occurrencesSchema` refuses (#941 re-check)',
   );
   it.todo(
     '2w: the move writer’s facts hold the athlete’s move rows whatever their assignment, a removed start’s included, so a retry after Take off removed the start answers its receipt (schedule-rules.ts’ replay; #941 review)',
