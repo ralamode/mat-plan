@@ -287,17 +287,13 @@ export async function programRefsRows(
   };
 }
 
-/** The condition "this block id is this household's program with this `public_id`". */
-const blockNamed =
-  (scope: HouseholdScope, publicId: string): IdIn =>
-  (id) =>
-    sql`${householdIdsOf(schema.programBlocks, scope)(id)} AND ${id} IN (SELECT b.id FROM program_blocks b WHERE b.public_id = ${publicId})`;
-
 /**
  * **Which of the athlete's programs the program grain could remove** (R3b-2, R3b-3): the `public_id`s
  * among `blocks` (`blocksOnlyThisAthleteWasOn`'s) on which `programRefsRows(…, except = athlete)`
  * finds nothing, so the athlete's own sessions, entries and targets do not count and anyone else's
- * row, or a copy in another household, does. Sorted, ids only.
+ * row, or a copy in another household, does. Each id is resolved first through `templateBlockIn`,
+ * the core's own resolve: one that is not this household's template program is left out, never
+ * answered "removable" because nothing refers to a program that is not there. Sorted, ids only.
  */
 export async function removableAfter(
   exec: Reads,
@@ -305,9 +301,15 @@ export async function removableAfter(
   blocks: readonly string[],
   athlete: IdIn,
 ): Promise<string[]> {
+  const b = schema.programBlocks;
   const out: string[] = [];
   for (const publicId of blocks) {
-    const refs = await programRefsRows(exec, blockNamed(scope, publicId), athlete);
+    const [blockId] = await ids(
+      exec,
+      sql`SELECT ${b.id} FROM ${b} WHERE ${templateBlockIn(scope)} AND ${b.publicId} = ${publicId}`,
+    );
+    if (blockId === undefined) continue;
+    const refs = await programRefsRows(exec, (id) => sql`${id} = ${blockId}`, athlete);
     if (PROGRAM_PREFLIGHT_CHECKS.every((c) => refs[c].length === 0)) out.push(publicId);
   }
   return out.sort();
