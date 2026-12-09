@@ -423,7 +423,7 @@ flowchart TD
       with no day picked, on To (`aria-invalid`, focused). The words come from the shared consts and
       say "is full … holds at most N". In the editor (7b-ii): `saveRefusal(limit_reached)` says the
       program is full and the workout wasn't saved; `newItemRefusal(limit_reached)` and the
-      "+ New item" stop are invariant 16's. `saveWeekAction`
+      "+ New item" stop are [program-builder.md](./program-builder.md) invariant 16's. `saveWeekAction`
       answers a day past `MAX_DAY_SLOTS` as `limit_reached`, after `once_per_day` and before
       `invalid`, as the preview's fake does.
     - **Each miss report walks its ids in the writer's order** (`report-miss.ts`, one first-miss

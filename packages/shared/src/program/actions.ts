@@ -58,7 +58,7 @@ import type {
  *
  * - `not_scheduled`: a move home, when the workout is no longer regularly due on its home day (its
  *   assignment, its weekday or the workout itself is gone from that day), so a move home never
- *   leaves it due on no day (RG45); and any move to a day outside the occurrence's assignment
+ *   leaves it due on no day (RG45); and any move to a day outside the athlete's assignment
  *   (P56; spec § Delta 6, decision 5). A program word here; the row word of the same name is
  *   `ROW_REFUSALS`' and has its own rules (a ✓ on a day the workout is not due; `addExtra` on a day
  *   with no program).

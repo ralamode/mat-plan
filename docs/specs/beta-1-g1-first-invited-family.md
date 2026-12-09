@@ -968,7 +968,7 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
   a copy" (O2). One live starter copy per household is a G1 rule, not the model.
 - **K12:**
   - `not_scheduled` joins `PROGRAM_REFUSALS` too. It is already a row word, a move home answers it
-    (RG45), and so does any move to a day outside the athlete's assignment (§ Delta 6, decision 5) ⚠️ _Changed 2026-12-09, see § Delta 6._, and RG45 parses that result. No new word;
+    (RG45), and so does any move to a day outside the athlete's assignment (§ Delta 6, decision 5), and RG45 parses that result. No new word; ⚠️ _Changed 2026-12-09, see § Delta 6._
   - `already_member` leaves `SETUP_REFUSALS`: a member who calls setup again gets a success (K13);
   - adds `moved_home` to `PROGRAM_REFUSALS`: `{ ok: false, reason: 'moved_home' }` answers a
     replay of a move whose occurrence was moved home since;

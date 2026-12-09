@@ -1071,7 +1071,7 @@ file; this is where to find it.
 - **The preview lists the pending fixtures** beside each main map, and seeds each pending fake from
   its source (`pendingDaySeed`, `pendingProgramFacts`).
 
-### The freeze (Beta 1 chunk 0, PR 11): Gate A
+### The freeze (Beta 1 chunk 0, PR 11): Gate A's checks
 
 **The contract is frozen at the commit row 6 records, once rows 1 and 3 are ✅;** until then Gate A
 has not passed, whatever has merged. From that commit, any change to a shape, a refusal word, a named fixture or result, a fake's answer or this
