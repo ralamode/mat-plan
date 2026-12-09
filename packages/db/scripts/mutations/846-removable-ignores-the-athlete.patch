@@ -1,13 +1,13 @@
 diff --git a/packages/db/src/erasure/preflight.ts b/packages/db/src/erasure/preflight.ts
-index f8a83e5d5..2adc13267 100644
+index e8c376c88..529837d37 100644
 --- a/packages/db/src/erasure/preflight.ts
 +++ b/packages/db/src/erasure/preflight.ts
-@@ -307,7 +307,7 @@ export async function removableAfter(
- ): Promise<string[]> {
-   const out: string[] = [];
-   for (const publicId of blocks) {
--    const refs = await programRefsRows(exec, blockNamed(scope, publicId), athlete);
-+    const refs = await programRefsRows(exec, blockNamed(scope, publicId), null);
+@@ -309,7 +309,7 @@ export async function removableAfter(
+       sql`SELECT ${b.id} FROM ${b} WHERE ${templateBlockIn(scope)} AND ${b.publicId} = ${publicId}`,
+     );
+     if (blockId === undefined) continue;
+-    const refs = await programRefsRows(exec, (id) => sql`${id} = ${blockId}`, athlete);
++    const refs = await programRefsRows(exec, (id) => sql`${id} = ${blockId}`, null);
      if (PROGRAM_PREFLIGHT_CHECKS.every((c) => refs[c].length === 0)) out.push(publicId);
    }
    return out.sort();
