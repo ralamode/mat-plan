@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/restore/copy.ts b/packages/db/scripts/restore/copy.ts
+index f51d866b2..ebad34d7d 100644
+--- a/packages/db/scripts/restore/copy.ts
++++ b/packages/db/scripts/restore/copy.ts
+@@ -495,7 +495,7 @@ async function compareWithSource(target: Reads, extract: HouseholdExtract): Prom
+     tables.push({
+       table: name,
+       rows: copied.rows,
+-      match: source !== undefined && source.rows === copied.rows && source.json === copied.json,
++      match: source !== undefined && source.rows === copied.rows,
+     });
+   }
+   const mismatched = tables.filter((t) => !t.match).map((t) => t.table);

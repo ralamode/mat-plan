@@ -3,10 +3,10 @@ name: Metrics
 # Unit-test coverage, measured and published. DX-13
 # (docs/plans/dx-13-coverage-and-e2e-budget.md).
 #
-# DELIBERATELY NOT A PULL-REQUEST CHECK — and, unlike CodeQL, not even a skipped
-# row: this workflow has no `pull_request` trigger at all, so it cannot appear in
-# a PR's check list in any state. That is the point. AGENTS.md ("Local hooks vs CI
-# merge-gates") lists the checks that DO block a merge; coverage is not one of
+# DELIBERATELY NOT A PULL-REQUEST CHECK, not even a skipped row: this workflow
+# has no `pull_request` trigger at all (unlike codeql.yml, which runs on PRs as
+# an advisory check), so it cannot appear in a PR's check list in any state.
+# That is the point. AGENTS.md ("Local hooks vs CI merge-gates") lists the checks that DO block a merge; coverage is not one of
 # them, no per-PR delta is computed, and nothing here may be cited as a per-PR
 # safety gate. A reviewer judges a diff by reading it (.claude/skills/review-pr).
 #

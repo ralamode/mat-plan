@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
+index 1ce1da7bb..6f84ee987 100644
+--- a/packages/db/src/erasure/erase.ts
++++ b/packages/db/src/erasure/erase.ts
+@@ -539,7 +539,7 @@ async function programsOf(
+       : await exec
+           .select({ id: b.id, publicId: b.publicId })
+           .from(b)
+-          .where(and(templateBlockIn(scope), inArray(b.publicId, wellFormed)));
++          .where(and(sql`${b.kind} = 'template'`, inArray(b.publicId, wellFormed)));
+   const found = new Map(rows.map((r) => [String(r.publicId).toLowerCase(), Number(r.id)]));
+   const unresolved = folded.flatMap((id, i) => (found.has(id) ? [] : [i + 1]));
+   if (unresolved.length > 0) {

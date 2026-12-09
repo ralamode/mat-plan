@@ -1,0 +1,12 @@
+diff --git a/packages/db/scripts/restore/plan.ts b/packages/db/scripts/restore/plan.ts
+index 88104d9b7..6906f8b0a 100644
+--- a/packages/db/scripts/restore/plan.ts
++++ b/packages/db/scripts/restore/plan.ts
+@@ -117,7 +117,6 @@ export const CATALOG_DEPENDENTS: Readonly<
+   Record<string, readonly { table: string; via: string; columns: readonly string[] }[]>
+ > = {
+   movements: [
+-    { table: 'movement_equipment', via: 'movement_id', columns: ['equipment_code'] },
+     { table: 'movement_muscles', via: 'movement_id', columns: ['muscle_code', 'role'] },
+   ],
+ };

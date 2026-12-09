@@ -1647,6 +1647,73 @@ _Roadmap alignment (2026-12-08): advances `PRIV-3` PR 3b, which Beta 1 chunk 1's
 on; ends the owner's "remove" wait (erasure-9 Q1, erasure-16); checked against the private roadmap;
 nothing to add here._
 
+### As built · 3b-i (2026-12-09)
+
+Built as R3b-0 to R3b-8 say, with these decisions the plan left open or that the code settled:
+
+- **The error's fields.** `ErasureProgramNotInHousehold(listed, unresolved, duplicates)`, positions
+  1-based. A malformed id never reaches the resolve query: it is one that does not resolve.
+- **`removable`** is `removableAfter(exec, scope, blocks, athlete)` in `preflight.ts`: each id
+  resolved through `templateBlockIn(scope)` (one that does not resolve is left out), then one
+  `programRefsRows` per program with the athlete as `except`. Read on the dry run only; `null` under
+  `apply`.
+- **The household check before the resolve** now covers both narrower grains (`grain.kind !==
+'household'`), so a removal in a household that is gone refuses as the household.
+- **`ERASURE_WORDING.programs`** is "an athlete or another household".
+- **P6b's order:** `removable` first, then the resolve cases, then the removal, then the seven
+  planted refusals, so each mutation's named proof is its first red. Two firsts differ from the
+  table: `834` reddens `removable` (the household's own copies stop a program being removable)
+  before the kept copy refuses, and `830` widens `prescription_quantities`, the one program table
+  whose extra rows have no children, so the delete reaches the owner check instead of a `23503`.
+- **Household B's copy** in P6b is planted with an insert: the copy writer refuses a source in
+  another household, so no writer makes the row the `copies` check exists for.
+- R3b-8's catalog proof lives in `verifyCatalog` beside P2; the derived lock order in `verifyLocks`.
+
+**Implementation review, round 1 (2026-12-09, #957).** Fable correctness 0 · 2 · 4, db-safety
+0 · 0 · 3, privacy 0 · 0 · 4, security 0 · 1 · 2, Codex 0 · 1 · 3. No P0. The four P1s were three proof
+gaps, each code that was right with nothing to turn red without it:
+
+| Finding                                                                        | Verdict           | Change                                                                                                                                       |
+| ------------------------------------------------------------------------------ | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 = C1 (P1): `copiesKept`'s household conjunct unproven                       | accepted          | every planted refusal asserts `copiesKept` is the household's kept copy only; mutation `860`                                                 |
+| C2 = D1 (P1): no listed program holds a hidden row                             | accepted          | `onlyP2` is hidden with every row in it; section 3 asserts both resolve; mutation `861`                                                      |
+| C3: the malformed-id filter and the trim unproven                              | accepted          | a malformed id and a padded, upper-case repeat in the resolve cases; mutation `862`                                                          |
+| C4: the household-gone refusal proved at athlete grain only                    | accepted          | the gone-household loop runs at program grain too; mutation `863`                                                                            |
+| C5 = D2 = X1 (P1): a key in `PROGRAM_EDGES` is tied to its check by label only | accepted          | P6b's plants are keyed by foreign key (`Record<keyof typeof PROGRAM_EDGES, …>`), each refusing under its mapped check                        |
+| C6: `targetMoved` is a ternary                                                 | accepted          | an exhaustive switch                                                                                                                         |
+| S2: `removableAfter` resolves by `public_id` with no household                 | accepted          | it takes the scope; each program resolves inside the household                                                                               |
+| S3: an FK inside the walk is exempt by order alone                             | accepted          | R3b-8 also requires every key inside the walk to abort (NO ACTION or RESTRICT)                                                               |
+| V1: four checks can have another household's row behind them                   | accepted, docs    | the guide's trap says so; 3b-ii's runbook runs (a), (f), (g), (h) before a `no` is explained                                                 |
+| V2: `assertNever` printed the target                                           | accepted          | it names the grain's kind only                                                                                                               |
+| V3: `removable` read inside the erasure's transaction                          | accepted          | the dry run only; `null` under `apply`                                                                                                       |
+| V4: the PR said nothing new is read                                            | accepted          | the description names `erase-athlete`'s new read                                                                                             |
+| D3: two README rows quoted old assertions                                      | accepted          | `816` and `818` updated                                                                                                                      |
+| X3: the kept copy is compared on three columns                                 | accepted          | it carries a description, and its whole row but the link is compared before and after                                                        |
+| X4: `removable` proved against a sibling's session only                        | accepted          | a sibling's session, target and entry, each planted alone; `833`'s first red moves to the entry case                                         |
+| X2: a block id past 2^53 rounds to another block                               | pushed back       | ids are identity columns from 1 and a restore keeps them; every grain carries ids as numbers, so a bound belongs to all of them, not this PR |
+| `blocksIn` and `blockList` both build `IN (…)`                                 | accepted          | `blocksIn` uses `blockList`                                                                                                                  |
+| `registry.ts`'s household-not-here wording branches on athlete                 | deferred to 3b-ii | the entry that reaches it there                                                                                                              |
+
+Mutations `860`–`866` are erasure's block grown by appending (`erasure-20`: `860`–`869`; `850`–`859`
+belong to another lane).
+
+**Re-check of the fix diff** (`5979adcf..e514b89f`, Fable correctness, 2 · 1 · 3), fixed in the next
+commits:
+
+| Finding                                                                 | Verdict                  | Change                                                                                                                                                           |
+| ----------------------------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1 (P0): mutation `826` went red on the wrong assertion                 | accepted                 | its `.expect` and README row follow the renamed assertion (`3-i/3b`)                                                                                             |
+| R2 (P0): `quality` red, `860`–`863` in no lane's block on `main`        | accepted, no change here | the lane-range check is already on `main`; `main` is merged in once `[860, 869]` is appended to erasure's block                                                  |
+| R3 (P1): no refusal planted on the hidden program                       | accepted                 | a session and an entry on the hidden program's workout and prescription; mutation `864`                                                                          |
+| R4: `removableAfter` answered yes for an id that is not the household's | accepted                 | each id resolves through `templateBlockIn` first and is left out if it does not; a bare program of household B and a random id prove it; mutation `865`          |
+| R5: `removable` under `apply` unasserted                                | accepted                 | P6b asserts `null` on the athlete erasure's applied report                                                                                                       |
+| R6: a plant is tied to its key by place only                            | accepted                 | each plant must add exactly one row to its key's child table, read from `pg_constraint`                                                                          |
+| `copiesKeptOf` with a `deleted_at` filter stayed green                  | accepted                 | the kept copy is hidden; mutation `866`; a live copy in household B is planted beside the hidden one                                                             |
+| `860`'s `.expect` matched all seven cases                               | accepted                 | it names household B's hidden copy                                                                                                                               |
+| R3b-3 keys "never told to the requester" on `copies` alone              | accepted                 | any of the five checks can have another household's row behind it (V1); 3b-ii's runbook runs household pre-flights (a), (f), (g), (h) before a `no` is explained |
+| X2's id bound                                                           | already filed            | the Tech-Debt sheet's row "Internal bigint ids are read as JavaScript numbers"                                                                                   |
+| `registry.ts`'s wording                                                 | 3b-ii                    | named in 3b-ii's file row when it is built                                                                                                                       |
+
 ### Review-response log (refresh · PR 3b)
 
 > Panel 2026-12-08 at `40770890e`, all Fable plus Codex: db-safety 0·3·5, correctness 0·5·3,

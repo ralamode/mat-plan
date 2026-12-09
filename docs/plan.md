@@ -182,7 +182,8 @@ and panelled; the milestones order them.
 <a id="assign-1"></a>
 
 - **ASSIGN-1 (with ASSIGN-READ) — put an athlete on a program on chosen weekdays; move, change days,
-  take off, with Undo.** ([plan](./plans/assign-1-assignments.md), [PROG-1](./milestones/prog-1-programs-and-scheduling.md) steps 4–5.) ASSIGN-READ makes
+  take off.** ⚠️ _2026-12-09:_ no Undo of a move or of Change days; the way back is Move back or
+  another change ([BETA1-G1](#beta1-g1)'s spec, § Delta 2). ([plan](./plans/assign-1-assignments.md), [PROG-1](./milestones/prog-1-programs-and-scheduling.md) steps 4–5.) ASSIGN-READ makes
   Today and the export read the athlete's assignments instead of the newest block, which changes CSV
   bytes and needs Insight's sign-off. ⚠️ _2026-11-13:_ re-scoped — an ordered list of workouts per day
   from the program's week template, beside rotation ([re-scope](./specs/crud-1-fix-it-yourself.md#prog-1-re-scope-2026-11-13) R2–R5); the CSV sign-off is moot
@@ -2076,7 +2077,7 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   it is seeded; the seed PR cites the sign-off.** Full definition, movement table, catalog additions
   and how-to copy: [programs/daily-five-default.md](./programs/daily-five-default.md). _(Beta 0.)_
   ⚠️ _Re-stated 2026-11-14 (maintainer): **Beta 1**, with the first invite — see
-  [beta-1 → Beta 0](./milestones/beta-1.md#beta-0--one-invited-family). Was "(Beta 0.)"._
+  [beta-1 → Beta 0](./milestones/beta-1.md#beta-0--the-maintainers-household). Was "(Beta 0.)"._
   ⚠️ _Re-stated 2026-11-30, from the [BETA1-G1 spec](./specs/beta-1-g1-first-invited-family.md)
   (D16, K11, O2, O5): at Beta 1's first gate The Daily Five is **a starter a household copies and
   can edit**, and there is no default program. **Still not confirmed.** The confirmation is the

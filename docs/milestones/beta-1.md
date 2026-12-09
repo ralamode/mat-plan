@@ -22,7 +22,8 @@ convention — and a bad write can be restored without rolling back everyone els
 It ships in two steps, because the full feature set is months away at ~4h/week and a real family's
 feedback is worth more than another month of guessing:
 
-- **Beta 0 — one invited family.** The thinnest slice that is _safe_: isolation, identity, privacy, and
+- **Beta 0 — the maintainer's household** (re-scoped 2026-11-14: nobody is invited until Beta 1).
+  The thinnest slice that is _safe_: isolation, identity, privacy, and
   just enough self-serve to start. **≈ 20–25 PRs.**
 - **Beta 1 — 3–5 families, all the major features.** Program editing, schedules, streaks, invites,
   in-place correction. **≈ 20–30 more.**
@@ -54,14 +55,19 @@ Everything after that is post-beta (offline, the engine, the MCP, NL logging).
 Confirmed against the backlog. Most of the logging core already ships; the gaps are everything a
 stranger needs _around_ it.
 
-| Feature                    | Today                                             | Beta 0                                                                                                      | Beta 1                                               |
+⚠️ **A snapshot of 2026-09-30, kept as written** (corrected 2026-12-09). Its "Today" column is that
+day's: what has shipped since is in [status.md](../status.md) and [roadmap.md](../roadmap.md), and
+Beta 1's first gate is scoped by [its spec](../specs/beta-1-g1-first-invited-family.md), not by
+this table.
+
+| Feature                    | Today (2026-09-30)                                | Beta 0                                                                                                      | Beta 1                                               |
 | -------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | Bodyweight log + correct   | ✅ V1-24 1a/1b                                    | —                                                                                                           | 1c/1d (duplicate cleanup + index)                    |
 | Strength logging           | ✅, with **P0s V1-27, V1-30** open                | both P0s                                                                                                    | V1-24 3a/3b (correct a set)                          |
 | Check-ins, life activities | ✅                                                | —                                                                                                           | V1-24 2 (correct a check-in)                         |
 | Daily routine + editor     | ✅ (`/p/<id>/routine`)                            | —                                                                                                           | moot with one item (tech-debt: routine editor)       |
 | History / day paging       | ✅ V1-15                                          | —                                                                                                           | —                                                    |
-| **Delete / clear a day**   | ❌ only `db:correct`, which only Ray can run      | **V1-9b** — the only way a stranger undoes a mis-tap                                                        | —                                                    |
+| **Delete / clear a day**   | ❌ only `db:correct`, run by the maintainer       | **V1-9b** — the only way a stranger undoes a mis-tap                                                        | —                                                    |
 | **Athletes**               | ❌ created by the seed only                       | ~~**ONB-0** empty state~~ ✅ 2026-10-07; **PROF-1** create                                                  | PROF-1 rename + archive                              |
 | **Programs**               | ❌ seed-only (`PROGRAM_SEED`)                     | **ONB-2** — a new household starts on The Daily Five (seeded under both A/B days, so no SCHED-1 dependency) | **V1-22** edit, **SCHED-1** which days               |
 | **Sign-in + households**   | ❌ one shared access code, existence-only scoping | **TEN-1**, **AUTH-1**                                                                                       | invites, roles, step-up                              |
@@ -72,7 +78,7 @@ stranger needs _around_ it.
 and LLM adapter (v3), NL logging (AI-1), the dashboard and charts (V1-16), DUALS, i18n, Facebook
 login, child accounts, kid PINs.
 
-## Beta 0 — one invited family
+## Beta 0 — the maintainer's household
 
 ⚠️ **Re-scoped 2026-11-14 (maintainer): Beta 0 is the maintainer's family only; nobody is invited
 until Beta 1.** _"No one will use the app in this stage, until we can program our own workouts."_ So:
@@ -653,8 +659,8 @@ gantt
   PR 8a 0d-ii decideMove and the schedule rules        :done,   c08a, after c07, 1d
   PR 8b 0d-ii members and their fakes                  :done,   c08, after c08a, 1d
   PR 9 0d-iii copy and the copy guard                  :done,   c09, after c02, 1d
-  PR 10 0e-ii board, ranges, RG register               :active, c10, after c06 c07 c08, 1d
-  PR 11 0e-i and 0f - the freeze                       :crit,   c11, after c03 c09 c10, 1d
+  PR 10 0e-ii board, ranges, RG register               :done,   c10, after c06 c07 c08, 1d
+  PR 11 0e-i and 0f - the freeze                       :active, c11, after c03 c09 c10, 1d
   Contract frozen (Gate A)                             :milestone, ga, after c11, 0d
 
   section Ops and performance
@@ -945,7 +951,7 @@ against its fixture until the answer lands.
 | `docs/privacy/` (the inventory and the notice)                                                                                       | Contract owner, the migration queue                      | Each line rides with the migration that adds its column. O4's lines that have no column (the signed form as a processor, an invitee's email at the sign-in provider, the waitlist's retention) ride with migration (d)                                                                                            |
 | O4's test                                                                                                                            | Lane O builds it; then the migration queue owns the file | It is a file of its own, merged before migration (a) opens, because every later migration PR edits its list. If it has to sit in `verify/erasure.ts`, the migration queue builds it instead                                                                                                                       |
 | `docs/runbooks.md`                                                                                                                   | Contract owner, the migration queue                      | One open PR at a time. Lane O's O5 sections merge first, in one PR, before migration (c) opens. After that only the migration queue edits it. A lane O section that misses that slot waits for (c) to merge. The admission correction's weekly-purge line is the contract owner's own edit, ordered with the rest |
-| `day-page.reads.test.ts`                                                                                                             | Contract owner                                           | It pins the resolver's round trips, so a writer PR changes it. The plan's PR 11 leaves it in `day-page.md`; its refresh moves it to `day-writers.md` with the rest                                                                                                                                                |
+| `day-page.reads.test.ts`                                                                                                             | Contract owner                                           | It pins the resolver's round trips, so a writer PR changes it. The plan's PR 11 moved it to `day-writers.md` with the rest (2026-12-09)                                                                                                                                                                           |
 | e2e: `day-page.spec.ts`; the two `program-builder*` specs                                                                            | Lane L; lane P (spec § Delta 3)                          | The contract owner's real-only cases go in spec files of their own                                                                                                                                                                                                                                                |
 | Shared UI: `components/ui/`, `components/movements/`, `components/undo-line.tsx`, `lib/constants.ts`, `lib/a11y/`                    | Contract owner, integration                              | Also `lib/program-routes.ts`, `lib/arrival.ts` (client state, never a Server Component's import) and `lib/date.ts`, moved out of lane P (chunk 0 PR 13). New G1a strings go to the three lane modules (the plan's PR 9). A change to one of these files is asked for                                              |
 | This file's chart                                                                                                                    | Contract owner                                           | The chart's own rule, above                                                                                                                                                                                                                                                                                       |

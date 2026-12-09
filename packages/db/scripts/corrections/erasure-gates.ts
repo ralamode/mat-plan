@@ -16,11 +16,12 @@ import {
   ErasureCountMismatch,
   ErasureForeignRow,
   ErasurePreflightRefused,
+  ErasureProgramNotInHousehold,
   ErasureTargetNotFound,
   type ErasureGrain,
   type ErasureReport,
 } from '../../src/erasure/erase';
-import { isAthleteGrain } from '../../src/erasure/graph';
+import { isAthleteGrain, isProgramGrain } from '../../src/erasure/graph';
 import { CorrectionRefusal, redactedFailure } from './redact';
 import { note, type CorrectionLine } from './summary';
 
@@ -489,6 +490,7 @@ export function catalogLossIssue(before: CatalogIds, after: CatalogIds): string 
 export const ERASURE_WORDING = {
   household: { dependent: 'another household' },
   athlete: { dependent: 'another athlete or household' },
+  programs: { dependent: 'an athlete or another household' },
 } as const satisfies Record<ErasureGrain['kind'], { dependent: string }>;
 
 /** The pre-flights that would refuse `--apply`: letters and counts only. */
@@ -816,20 +818,32 @@ export function athleteApplyHint(total: number, blocks: readonly string[]): stri
 /**
  * Why the core's report is not the grain the entry asked for, or `null` (R3-3, D1; correctness 1,
  * security 2): a report of another grain refuses, and so does an athlete report that counts a row
- * of a table outside `ATHLETE_GRAPH`. Run on both modes' reports, before any line is printed and
- * before the commit. ⚠️ It compares with the entry's own `grain`, so an entry that ASKS for the
- * household grain passes it: the survivor proof in `db:verify` is the guard for that (mutation 819).
+ * of a table outside `ATHLETE_GRAPH`, or a program report (`PRIV-3` PR 3b) one outside
+ * `PROGRAM_GRAPH`. Run on both modes' reports, before any line is printed and before the commit.
+ * ⚠️ It compares with the entry's own `grain`, so an entry that ASKS for the household grain passes
+ * it: the survivor proofs in `db:verify` are the guard for that (mutations 819, 840).
  */
 export function grainIssue(asked: ErasureGrain['kind'], report: ErasureReport): string | null {
   if (report.grain !== asked) {
     return `aborted: the erasure was asked for ${asked} grain and reported ${report.grain} grain; rolled back, nothing erased`;
   }
-  if (report.grain !== 'athlete') return null;
-  const outside = report.counts.filter((c) => c.rows > 0 && !isAthleteGrain(c.table));
+  const [inGrain, whose] = GRAIN_TABLES[report.grain];
+  if (inGrain === null) return null;
+  const outside = report.counts.filter((c) => c.rows > 0 && !inGrain(c.table));
   return outside.length === 0
     ? null
-    : `aborted: the athlete erasure counted rows outside the athlete's tables (${outside.map((c) => c.table).join(', ')}); rolled back, nothing erased`;
+    : `aborted: the ${whose} erasure counted rows outside the ${whose}'s tables (${outside.map((c) => c.table).join(', ')}); rolled back, nothing erased`;
 }
+
+/** Each grain's tables, as `grainIssue` holds a report to them (`null`: every graph table). */
+const GRAIN_TABLES = {
+  household: [null, 'household'],
+  athlete: [isAthleteGrain, 'athlete'],
+  programs: [isProgramGrain, 'program'],
+} as const satisfies Record<
+  ErasureGrain['kind'],
+  readonly [((t: string) => boolean) | null, string]
+>;
 
 /**
  * `--apply`'s restated id tail against the resolved athlete (CX1), checked before the core runs.
@@ -886,6 +900,16 @@ export function erasureRefusal(
       'athlete not in this household (erased or moved since the dry run); rolled back, nothing erased; reconcile with a dry run',
     );
   }
+  if (err instanceof ErasureProgramNotInHousehold) {
+    // The core's resolve (R3b-2), before or after its locks: positions only, never an id.
+    return new CorrectionRefusal(
+      err.listed === 0
+        ? 'no program listed; nothing erased'
+        : err.duplicates.length > 0
+          ? `the program list repeats position(s) ${err.duplicates.join(', ')}; nothing erased`
+          : `${err.unresolved.length} of ${err.listed} program(s) not found in this household (position(s) ${err.unresolved.join(', ')}; another household's, not a program, or removed since the dry run); rolled back, nothing erased`,
+    );
+  }
   if (err instanceof ErasureCountMismatch) {
     return new CorrectionRefusal(
       `aborted: ${err.table} expected ${err.expected} row(s), got ${err.actual} (rows changed ` +
@@ -900,7 +924,7 @@ export function erasureRefusal(
   if (err instanceof ErasureTargetNotFound) {
     // The core throws it for a missing household row, at athlete grain too (correctness 3).
     return new CorrectionRefusal(
-      `${grain === 'athlete' ? 'the household' : subject} is not here; nothing erased`,
+      `${grain === 'household' ? subject : 'the household'} is not here; nothing erased`,
     );
   }
   return redactedFailure(name, err);

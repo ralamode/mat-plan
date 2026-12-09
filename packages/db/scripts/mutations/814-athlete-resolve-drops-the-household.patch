@@ -1,19 +1,20 @@
 diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
-index 30e5d848..b5dc5dc5 100644
+index 1ce1da7bb..840eb50e3 100644
 --- a/packages/db/src/erasure/erase.ts
 +++ b/packages/db/src/erasure/erase.ts
-@@ -1,4 +1,4 @@
+@@ -1,5 +1,5 @@
+ import { uuidSchema } from '@mat-plan/shared';
 -import { and, inArray, not, type SQL, sql } from 'drizzle-orm';
 +import { and, eq, inArray, not, type SQL, sql } from 'drizzle-orm';
  import { getTableConfig, type PgColumn, type PgTable } from 'drizzle-orm/pg-core';
  
  import { isLiveMembership } from '../queries/household-membership';
-@@ -357,7 +357,7 @@ async function athleteOf(exec: Executor, scope: OwnerScope, grain: ErasureGrain)
-   const [row] = await exec
-     .select({ id: schema.profiles.id })
-     .from(schema.profiles)
--    .where(athleteInHousehold(grain.profilePublicId, scope));
-+    .where(eq(schema.profiles.publicId, grain.profilePublicId));
-   if (!row) throw new ErasureAthleteNotInHousehold();
-   return { id: Number(row.id) };
- }
+@@ -561,7 +561,7 @@ async function targetOf(exec: Executor, scope: OwnerScope, grain: ErasureGrain):
+       const [row] = await exec
+         .select({ id: schema.profiles.id })
+         .from(schema.profiles)
+-        .where(athleteInHousehold(grain.profilePublicId, scope));
++        .where(eq(schema.profiles.publicId, grain.profilePublicId));
+       if (!row) throw new ErasureAthleteNotInHousehold();
+       return { kind: 'athlete', id: Number(row.id) };
+     }

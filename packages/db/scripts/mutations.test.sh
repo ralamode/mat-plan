@@ -10,6 +10,7 @@
 # processes deep (pnpm → tsx → esbuild → node): a test whose gate is a direct child would pass even
 # if the runner killed only its child, not the group.
 set -uo pipefail
+source "$(cd "$(dirname "$0")/../../../.github/scripts" && pwd)/scratch-git.sh"
 
 RUNNER_SRC="$(cd "$(dirname "$0")" && pwd)/mutations.mjs"
 SCRIPTS_SRC="$(cd "$(dirname "$0")/../../../.github/scripts" && pwd)"
@@ -280,6 +281,7 @@ MAT_PLAN_HEAVY_SLOT=off node "$R/packages/db/scripts/mutations.mjs" >"$T/out" 2>
 check "an older runner's live lock is held, not stolen: exit 1" '[ "$c" = 1 ] && out_has "in flight in this worktree" && both_original'
 rm -f "$GITDIR/mat-plan-mutations.lock"
 
+scratch_git_unchanged || fail=$((fail + 1))
 echo
 echo "mutations.test.sh: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

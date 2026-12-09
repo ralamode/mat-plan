@@ -4,6 +4,7 @@
 #
 #   bash .github/scripts/check-conflict-markers.test.sh
 set -uo pipefail
+source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh"
 
 guard="$(cd "$(dirname "$0")" && pwd)/check-conflict-markers.mjs"
 tmp="$(mktemp -d)"
@@ -64,5 +65,6 @@ code=$?
 if [ "$code" -eq 2 ]; then printf '✓ outside a repo exits 2, never 0\n'
 else printf '✗ outside a repo: want exit 2, got %s\n%s\n' "$code" "$out"; fails=$((fails + 1)); fi
 
+scratch_git_unchanged || fails=$((fails + 1))
 if [ "$fails" -ne 0 ]; then echo "check-conflict-markers self-test: $fails failure(s)"; exit 1; fi
 echo "check-conflict-markers self-test: all passed"

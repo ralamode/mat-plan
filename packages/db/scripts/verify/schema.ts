@@ -2274,39 +2274,6 @@ export async function tablesReachableFromProfiles(): Promise<string[]> {
   ).map((r) => r.t);
 }
 
-/**
- * Pre-flight for the optional "remove a program only P was on": another athlete's rows that point at
- * those blocks without an assignment (A2 §7: doing someone else's workout creates none). The block's
- * delete would SET NULL a sibling's `sessions.workout_id` and `entries.prescription_id` silently, or
- * abort on their target or a copy in another program. Must be 0, or the household is told first.
- */
-export async function othersOnTheseBlocks(
-  tx: VerifyTx,
-  p: number,
-  blocks: number[],
-): Promise<number[]> {
-  if (blocks.length === 0) return [];
-  const ids = sql.join(
-    blocks.map((b) => sql`${b}`),
-    sql`, `,
-  );
-  return idsOf(
-    await tx.execute(sql`
-      SELECT s.id FROM sessions s JOIN workouts w ON w.id = s.workout_id
-       WHERE w.block_id IN (${ids}) AND s.profile_id <> ${p}
-      UNION ALL
-      SELECT e.id FROM entries e JOIN prescriptions x ON x.id = e.prescription_id
-       WHERE x.block_id IN (${ids}) AND e.profile_id <> ${p}
-      UNION ALL
-      SELECT t.id FROM prescription_targets t JOIN prescriptions x ON x.id = t.prescription_id
-       WHERE x.block_id IN (${ids}) AND t.profile_id <> ${p}
-      UNION ALL
-      SELECT c.id FROM workouts c JOIN workouts src ON src.id = c.copied_from_workout_id
-       WHERE src.block_id IN (${ids}) AND c.block_id NOT IN (${ids})
-       ORDER BY 1`),
-  );
-}
-
 /** A household of a template block just made (verify reads the household through the block). */
 async function householdOfBlock(tx: VerifyTx, blockId: number): Promise<number> {
   const [{ householdId }] = await tx
