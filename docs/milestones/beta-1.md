@@ -659,8 +659,8 @@ gantt
   PR 8a 0d-ii decideMove and the schedule rules        :done,   c08a, after c07, 1d
   PR 8b 0d-ii members and their fakes                  :done,   c08, after c08a, 1d
   PR 9 0d-iii copy and the copy guard                  :done,   c09, after c02, 1d
-  PR 10 0e-ii board, ranges, RG register               :active, c10, after c06 c07 c08, 1d
-  PR 11 0e-i and 0f - the freeze                       :crit,   c11, after c03 c09 c10, 1d
+  PR 10 0e-ii board, ranges, RG register               :done,   c10, after c06 c07 c08, 1d
+  PR 11 0e-i and 0f - the freeze                       :active, c11, after c03 c09 c10, 1d
   Contract frozen (Gate A)                             :milestone, ga, after c11, 0d
 
   section Ops and performance
