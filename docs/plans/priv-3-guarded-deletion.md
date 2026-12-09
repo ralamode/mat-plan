@@ -1767,6 +1767,13 @@ itself and the copies kept. No mutation for `erase-athlete` refusing the list, n
 own `printIds` call site (security NIT, privacy P2-5): erasure's mutation block is full; both are
 Tech-Debt rows, and their `db:verify` assertions can fail.
 
+**Re-check of the fixes (privacy, db-safety):** every round-1 item closed. Its new P2s, taken by the
+author: `--apply`'s pre-flight refusal follows STOP 1 as the dry run's does; a `held: maintainer`
+removal is asked about again, neutrally, after 7 days, and the consent close-out lists it as pending;
+a run's kept copies are recorded once, on its first entry; the sweep refuses every planted name.
+Left for `OPS-3` PR 2: a held or refused entry's target line (a `pending` target refuses a restore of
+that household while it lasts).
+
 ### Review-response log (refresh · PR 3b)
 
 > Panel 2026-12-08 at `40770890e`, all Fable plus Codex: db-safety 0·3·5, correctness 0·5·3,
