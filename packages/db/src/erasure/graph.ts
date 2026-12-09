@@ -30,6 +30,9 @@ import {
  *   `NON_ABORTING_EDGES`;
  * - P7: the predicates partition the households — no row is matched by two of them, and a row that
  *   straddles two households is matched by neither;
+ * - P2, at program grain (`PRIV-3` PR 3b, R3b-8): `PROGRAM_GRAPH` is the graph's program tables in
+ *   graph order, and every foreign key into one of them comes from a table earlier in that walk or
+ *   is in `PROGRAM_EDGES`, exactly;
  * - P8: at athlete grain, the household form selects the same rows as `ATHLETE_GRAPH`'s scopes.
  *   ⚠️ Only on data with no straddling row: an athlete's target or assignment on another
  *   household's program is taken by the per-profile scope and left by the `AND`. "Erase one

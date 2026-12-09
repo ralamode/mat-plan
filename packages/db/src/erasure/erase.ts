@@ -39,33 +39,43 @@ import {
  * included, in `HOUSEHOLD_GRAPH` order, or refuses and changes nothing. **At athlete grain**
  * (`PRIV-3` PR 3-i, the plan's R3-1) it removes one athlete's rows of that household instead, in
  * `ATHLETE_GRAPH` order, and leaves the household, its programs and every other athlete as they were.
+ * **At program grain** (`PRIV-3` PR 3b, R3b-2) it removes a list of the household's template
+ * programs, in `PROGRAM_GRAPH` order, once nothing of anyone's refers to them; it runs as its own
+ * step after an athlete erasure commits (the household's "remove" answers), never inside it.
  *
  * ```text
  * eraseHousehold(exec, scope, { apply, grain })
- *   grain: HOUSEHOLD_GRAIN, or { kind: 'athlete', profilePublicId } (required: no default)
- *   dry run (apply: false): resolve the athlete (athlete grain), count every table of the walk, run
- *                           the grain's pre-flights, read the memberships (household grain) or the
- *                           programs only the athlete was on (athlete grain).
+ *   grain: HOUSEHOLD_GRAIN, { kind: 'athlete', profilePublicId }, or
+ *          { kind: 'programs', blockPublicIds } (required: no default)
+ *   dry run (apply: false): resolve the target (athlete or programs), count every table of the walk,
+ *                           run the grain's checks, read the memberships (household grain), the
+ *                           programs only the athlete was on and which of them are removable
+ *                           (athlete grain), or the copies the removal keeps (program grain).
  *                           Writes nothing, takes no lock, opens no transaction.
  *   apply:  exec.transaction(tx =>
  *             setLocalTimeouts(tx, '60s')                       (lock 5s, statement 60s)
  *             now(), pg_current_wal_lsn()                       (the restore point, reported)
- *             resolve the athlete P (athlete grain), or ErasureAthleteNotInHousehold
+ *             resolve the target: P, or ErasureAthleteNotInHousehold; every listed program, or
+ *               ErasureProgramNotInHousehold (by position)
  *             SELECT … FOR UPDATE on the grain's rows of every parent table, in the grain's lock
- *               order, id order (household: LOCK_ORDER; athlete: ATHLETE_LOCK_ORDER, P's row first)
+ *               order, id order (household: LOCK_ORDER; athlete: ATHLETE_LOCK_ORDER, P's row first;
+ *               programs: PROGRAM_LOCK_ORDER, the listed blocks first)
  *             the household row exists, or ErasureTargetNotFound
- *             P resolves again, to the same row, or ErasureAthleteNotInHousehold
- *             the grain's pre-flights, each zero, or ErasurePreflightRefused { check }
+ *             the target resolves again, to the same rows, or the grain's not-found error
+ *             the grain's checks, each zero, or ErasurePreflightRefused { check }
  *             count every table of the walk (count()::int)
  *             DELETE … RETURNING in walk order: each length = its count (ErasureCountMismatch),
- *             every returned household_id is H's and, at athlete grain, every returned row's
- *             owner is P (ErasureForeignRow))
+ *             every returned household_id is H's and, at the narrower grains, every returned
+ *             row's owner is P, or a listed block (ErasureForeignRow))
  * ```
  *
- * **One row predicate for both grains** (`rowsFor`): the household's rows of a table AND, at athlete
- * grain, that table's `ATHLETE_GRAPH` scope for P. The lock, the counts and the deletes all call it.
- * The household conjunct keeps a broken athlete scope inside H; the athlete scope keeps the walk off
- * H's other athletes; the owner check catches a scope widened inside H.
+ * **One row predicate for every grain** (`rowsFor`): the household's rows of a table AND, at athlete
+ * grain, that table's `ATHLETE_GRAPH` scope for P, or at program grain its `PROGRAM_GRAPH` scope for
+ * the listed blocks. The lock, the counts and the deletes all call it. The household conjunct keeps a
+ * broken narrower scope inside H; the narrower scope keeps the walk off H's other athletes or
+ * programs; the owner check catches a scope widened inside H. The resolved target is a tagged union
+ * every grain-dependent site switches on with an `assertNever` default, so a site that forgets a
+ * grain does not compile.
  *
  * **It runs inside a caller's transaction, and never commits one.** It opens its work with
  * `exec.transaction(…)`. Given a database handle that is a transaction of its own, committed when the
@@ -86,12 +96,13 @@ import {
  * `erasure-account-recheck` re-reads the memberships immediately before the deletion.
  * 🔴 The report holds Clerk ids; a caller that prints it decides what is safe to print (R0 prints
  * counts only; `erase-household` prints them under its `PERSONAL` heading, never against the
- * preview).
+ * preview). The athlete report's `blocks` and `removable` and the program report's `copiesKept` are
+ * `public_id`s only, never a name.
  *
- * 🔴 **Errors: only the core's own are safe to print.** Its five typed errors carry fixed text, a
- * check letter, a table name and counts. Anything else is a database error, a `DrizzleQueryError`
+ * 🔴 **Errors: only the core's own are safe to print.** Its six typed errors carry fixed text, a
+ * check's name, a table name, positions in a list and counts, never an id. Anything else is a database error, a `DrizzleQueryError`
  * whose MESSAGE holds the bound parameters: the household's id and, at athlete grain, the athlete's
- * `public_id` and internal id. So every caller catches
+ * `public_id` and internal id, or at program grain the programs' `public_id`s and internal ids. So every caller catches
  * and redacts (`scripts/corrections/redact.ts`) and prints only `cause.code` and `cause.constraint`.
  *
  * 🔴 **The lock order: never against the program writers.** `LOCK_ORDER` takes H's `program_blocks`
@@ -118,7 +129,18 @@ import {
  * and no household-grain row. ⚠️ It can deadlock with a program writer or a log write as the
  * household grain can; Postgres aborts one side (`40P01`) and the whole transaction rolls back.
  * P's locks close P's own rows, not another athlete's on the same program, which matters only to a
- * removal of that program (`PRIV-3` PR 3b locks the programs itself).
+ * removal of that program: the program grain locks the programs itself, in its own transaction.
+ *
+ * **At program grain** (R3b-4) the lock list is `PROGRAM_LOCK_ORDER`: the listed `program_blocks`
+ * rows, then their `workouts`, then their `prescriptions`, each `FOR UPDATE` in id order; then the
+ * re-resolve; then the checks, the counts, the walk. No profile and no household row. It is the
+ * order every program writer takes (block before workout before prescription), so it cannot
+ * deadlock with them; the workout and prescription locks stop a session, entry or copy being
+ * written against them, since the insert's FK check takes `KEY SHARE`. ⚠️ **The one write outside
+ * the list:** deleting a listed workout `SET NULL`s each copy of it kept in the household, a row
+ * lock on a workout of an unlisted program, taken last. It can wait behind `saveWorkout` on that
+ * program (`55P03`), and two removals of programs copied from each other can deadlock (`40P01`);
+ * both roll back whole, so one removal per household, every id in one list.
  *
  * **Never a `deleted_at` filter**, here or in the graph: a hidden household, profile or row is erased
  * like a live one (`scripts/corrections/README.md`, the deletion rules).

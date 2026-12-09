@@ -1,13 +1,13 @@
 diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
-index 03d41c9d..68ad3f15 100644
+index fd5ce5fa2..3b770168d 100644
 --- a/packages/db/src/erasure/erase.ts
 +++ b/packages/db/src/erasure/erase.ts
-@@ -262,7 +262,7 @@ export const LOCK_ORDER: readonly GraphTable[] = [
+@@ -349,7 +349,7 @@ export const LOCK_ORDER: readonly GraphTable[] = [
   */
  export const ATHLETE_LOCK_ORDER: readonly GraphTable[] = LOCK_ORDER.filter(
    (t, i) => isAthleteGrain(graphTableName(t)) && LOCK_ORDER.indexOf(t) === i,
 -);
 +).slice(0, 1);
  
- async function countRows(exec: Executor, t: GraphTable, where: SQL): Promise<number> {
-   return countOf(exec, sql`SELECT 1 FROM ${t} WHERE ${where}`);
+ /**
+  * 🔴 The order the core locks in at program grain (R3b-4): `LOCK_ORDER`'s program-grain tables, once

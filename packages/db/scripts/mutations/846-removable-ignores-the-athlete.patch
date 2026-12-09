@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/erasure/preflight.ts b/packages/db/src/erasure/preflight.ts
+index 4da56dcba..1fa3004cb 100644
+--- a/packages/db/src/erasure/preflight.ts
++++ b/packages/db/src/erasure/preflight.ts
+@@ -306,7 +306,7 @@ export async function removableAfter(
+ ): Promise<string[]> {
+   const out: string[] = [];
+   for (const publicId of blocks) {
+-    const refs = await programRefsRows(exec, blockNamed(publicId), athlete);
++    const refs = await programRefsRows(exec, blockNamed(publicId), null);
+     if (PROGRAM_PREFLIGHT_CHECKS.every((c) => refs[c].length === 0)) out.push(publicId);
+   }
+   return out.sort();

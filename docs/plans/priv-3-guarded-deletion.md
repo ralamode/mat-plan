@@ -1647,6 +1647,26 @@ _Roadmap alignment (2026-12-08): advances `PRIV-3` PR 3b, which Beta 1 chunk 1's
 on; ends the owner's "remove" wait (erasure-9 Q1, erasure-16); checked against the private roadmap;
 nothing to add here._
 
+### As built · 3b-i (2026-12-09)
+
+Built as R3b-0 to R3b-8 say, with these decisions the plan left open or that the code settled:
+
+- **The error's fields.** `ErasureProgramNotInHousehold(listed, unresolved, duplicates)`, positions
+  1-based. A malformed id never reaches the resolve query: it is one that does not resolve.
+- **`removable`** is `removableAfter(exec, blocks, athlete)` in `preflight.ts`, one
+  `programRefsRows` per program with the athlete as `except`.
+- **The household check before the resolve** now covers both narrower grains (`grain.kind !==
+'household'`), so a removal in a household that is gone refuses as the household.
+- **`ERASURE_WORDING.programs`** is "an athlete or another household".
+- **P6b's order:** `removable` first, then the resolve cases, then the removal, then the seven
+  planted refusals, so each mutation's named proof is its first red. Two firsts differ from the
+  table: `834` reddens `removable` (the household's own copies stop a program being removable)
+  before the kept copy refuses, and `830` widens `prescription_quantities`, the one program table
+  whose extra rows have no children, so the delete reaches the owner check instead of a `23503`.
+- **Household B's copy** in P6b is planted with an insert: the copy writer refuses a source in
+  another household, so no writer makes the row the `copies` check exists for.
+- R3b-8's catalog proof lives in `verifyCatalog` beside P2; the derived lock order in `verifyLocks`.
+
 ### Review-response log (refresh · PR 3b)
 
 > Panel 2026-12-08 at `40770890e`, all Fable plus Codex: db-safety 0·3·5, correctness 0·5·3,

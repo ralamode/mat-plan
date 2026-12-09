@@ -1,13 +1,13 @@
 diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
-index 30e5d848..a123cbb8 100644
+index fd5ce5fa2..a625eb266 100644
 --- a/packages/db/src/erasure/erase.ts
 +++ b/packages/db/src/erasure/erase.ts
-@@ -473,7 +473,7 @@ export async function eraseHousehold(
-     const athlete = await athleteOf(tx, scope, grain);
-     for (const t of lockOrderOf(athlete)) {
+@@ -822,7 +822,7 @@ export async function eraseHousehold(
+     const target = await targetOf(tx, scope, grain);
+     for (const t of lockOrderOf(target)) {
        await tx.execute(
--        sql`SELECT ${t.id} FROM ${t} WHERE ${rowsFor(t, scope, athlete)} ORDER BY ${t.id} FOR UPDATE`,
-+        sql`SELECT ${t.id} FROM ${t} WHERE ${rowsFor(t, scope, athlete)} ORDER BY ${t.id} FOR NO KEY UPDATE`,
+-        sql`SELECT ${t.id} FROM ${t} WHERE ${rowsFor(t, scope, target)} ORDER BY ${t.id} FOR UPDATE`,
++        sql`SELECT ${t.id} FROM ${t} WHERE ${rowsFor(t, scope, target)} ORDER BY ${t.id} FOR NO KEY UPDATE`,
        );
      }
      if (!(await householdExists(tx, scope))) throw new ErasureTargetNotFound();

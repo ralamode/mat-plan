@@ -1,0 +1,14 @@
+diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
+index fd5ce5fa2..c5b4b99eb 100644
+--- a/packages/db/src/erasure/erase.ts
++++ b/packages/db/src/erasure/erase.ts
+@@ -357,7 +357,8 @@ export const ATHLETE_LOCK_ORDER: readonly GraphTable[] = LOCK_ORDER.filter(
+  * profile and no household row. `db:verify` holds it to the parents R3b-8 derives from the catalog.
+  */
+ export const PROGRAM_LOCK_ORDER: readonly GraphTable[] = LOCK_ORDER.filter(
+-  (t, i) => isProgramGrain(graphTableName(t)) && LOCK_ORDER.indexOf(t) === i,
++  (t, i) =>
++    isProgramGrain(graphTableName(t)) && t !== schema.prescriptions && LOCK_ORDER.indexOf(t) === i,
+ );
+ 
+ async function countRows(exec: Executor, t: GraphTable, where: SQL): Promise<number> {

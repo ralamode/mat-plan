@@ -1,0 +1,26 @@
+diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
+index fd5ce5fa2..ff7e9ba7b 100644
+--- a/packages/db/src/erasure/erase.ts
++++ b/packages/db/src/erasure/erase.ts
+@@ -859,7 +859,7 @@ export async function eraseHousehold(
+       if (owner && gone.some((r) => r.hh === null || Number(r.hh) !== Number(householdId))) {
+         throw new ErasureForeignRow(m.counts[i].table);
+       }
+-      const foreign = foreignOwner(target, gone);
++      const foreign = g.table === schema.prescriptionQuantities ? null : foreignOwner(target, gone);
+       if (foreign) throw new ErasureForeignRow(m.counts[i].table, foreign);
+       if (gone.length !== m.counts[i].rows) {
+         throw new ErasureCountMismatch(m.counts[i].table, m.counts[i].rows, gone.length);
+diff --git a/packages/db/src/erasure/graph.ts b/packages/db/src/erasure/graph.ts
+index ec05e6a4a..771103d95 100644
+--- a/packages/db/src/erasure/graph.ts
++++ b/packages/db/src/erasure/graph.ts
+@@ -149,7 +149,7 @@ export const PROGRAM_GRAPH = [
+   {
+     table: 'prescription_quantities',
+     scope: (b: readonly number[]) =>
+-      sql`prescription_id IN (SELECT id FROM prescriptions WHERE block_id IN ${blockList(b)})`,
++      sql`prescription_id IN (SELECT id FROM prescriptions)`,
+   },
+   { table: 'prescriptions', scope: (b: readonly number[]) => sql`block_id IN ${blockList(b)}` },
+   {

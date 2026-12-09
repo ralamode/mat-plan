@@ -26,6 +26,10 @@ import { householdIdsOf, type IdIn } from './graph';
  *   guards the delete of a household-grain row (a movement, a workout, a prescription), which the
  *   athlete grain never deletes.
  *
+ * And the **program check**, `programRefsRows(exec, blocks, except)` (`PRIV-3` PR 3b): every row of
+ * anyone's that refers to a list of programs, by check (`PROGRAM_PREFLIGHT_CHECKS`), read by the core
+ * at program grain and, with the athlete excepted, by the athlete report's `removable`.
+ *
  * **Which checks are the only guard.** (a), (b), (c), (d) and (h) find a row the delete would abort
  * on (`23503`) and name it first. **(e), (f) and (g) are the only thing that stops a silent loss**:
  * each guards an `ON DELETE SET NULL` key (`graph.ts` → `NON_ABORTING_EDGES`), so without the check

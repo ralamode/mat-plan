@@ -1,0 +1,14 @@
+diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
+index fd5ce5fa2..4a08293c1 100644
+--- a/packages/db/src/erasure/erase.ts
++++ b/packages/db/src/erasure/erase.ts
+@@ -537,9 +537,6 @@ async function programsOf(
+           .where(and(templateBlockIn(scope), inArray(b.publicId, wellFormed)));
+   const found = new Map(rows.map((r) => [String(r.publicId).toLowerCase(), Number(r.id)]));
+   const unresolved = folded.flatMap((id, i) => (found.has(id) ? [] : [i + 1]));
+-  if (unresolved.length > 0) {
+-    throw new ErasureProgramNotInHousehold(listed.length, unresolved);
+-  }
+   return { kind: 'programs', blockIds: [...found.values()].sort((x, y) => x - y) };
+ }
+ 

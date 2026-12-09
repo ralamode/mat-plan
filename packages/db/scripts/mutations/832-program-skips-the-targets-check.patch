@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
+index fd5ce5fa2..590bf6c65 100644
+--- a/packages/db/src/erasure/erase.ts
++++ b/packages/db/src/erasure/erase.ts
+@@ -494,7 +494,7 @@ function checksOf(target: Target): readonly (PreflightCheck | ProgramPreflightCh
+     case 'athlete':
+       return ATHLETE_PREFLIGHT_CHECKS;
+     case 'programs':
+-      return PROGRAM_PREFLIGHT_CHECKS;
++      return PROGRAM_PREFLIGHT_CHECKS.filter((c) => c !== 'targets');
+     default:
+       return assertNever(target);
+   }
