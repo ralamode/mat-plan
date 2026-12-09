@@ -124,8 +124,16 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
 // Chunk 0 PR 7b (`docs/plans/beta1-g1-chunk-0-refresh-pr-7.md`, P47–P52): the pending fixtures
 // and the named results are written; what reads them is owed here.
 describe('The pending fixtures and the named results: owed by the contract owner, PR 11, 2w and each Gate B', () => {
+  // The contract owner's line (the day fake answers `ROW_RESULTS.replayed`) is a test since chunk 0
+  // PR 13 (P81): `apps/web/app/design/program/fakes.test.ts`, "P81 `ROW_RESULTS.replayed`".
   it.todo(
-    'contract owner: the day fake answers `ROW_RESULTS.replayed` (a replay of a row changed since answers it as stored, `applied: false`); PR 8b reached every other named value in `fakes.test.ts` (P49)',
+    '2w: the day writer answers a replay of a ✓ as the fake does (PR 13, P79): `own_hidden` while the entry is hidden, `{ applied: false }` with the stored values once `entries.amended_at` is set and later than that ✓’s write (`created_at`, or the revive’s time), else the identical first answer',
+  );
+  it.todo(
+    '2w: the day writers derive origins with `fillRowWithOrigins` (✓, over the row’s `unticked`) and `rowOrigins` (amend, over the row as logged), never a copy of the rule; `copied` (L4) is a further fill source added there, with its own case (PR 13, P80)',
+  );
+  it.todo(
+    '2w: the day read lists `unticked` on a prescribed set whose entry is hidden on a writable day, and a removed prescription’s or an added set’s hidden row on no list (PR 13, P78; the fake’s rule)',
   );
   it.todo(
     '2w: the resolver’s three `canMoveBack`s and `days`, and the schedule writers’ answers and writes, agree with `schedule-rules.ts` on the case table',

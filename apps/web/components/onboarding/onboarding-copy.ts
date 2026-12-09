@@ -21,6 +21,8 @@ export const ONBOARDING_COPY = {
   /** O2: the starter's action, and what it says once the household has a copy (a link to it). */
   makeCopy: 'Make an editable copy',
   alreadyHave: 'You already have a copy',
+  /** O-6: the setup screen. Its heading is the one key chunk 0 PR 13 adds (P77); O-6 adds the rest. */
+  setup: { heading: 'Set up your household' },
 } as const;
 
 /**

@@ -1,0 +1,41 @@
+import { SETUP_REFUSAL } from '@mat-plan/shared';
+
+import type { FakeSetupState, FakeStarterState } from './fakes';
+
+/**
+ * **The onboarding screens' preview states** (chunk 0 PR 13, P77): fake seeds, not read fixtures,
+ * because setup and the starter read nothing a fixture holds; each state is what the fake will
+ * answer. One seed per public result, prefixed so every link name on the index stays unique. A
+ * `retry` is not a seed: it is the route's "the next write fails" (`FAILING`).
+ *
+ * **Result-seeded:** loading one shows the screen's form; its result shows after a tap, which lane
+ * O's own spec drives. Each seed carries a fixed `clientId`, so the server-rendered page and the
+ * client agree, and the used-elsewhere seed can name it.
+ *
+ * Data only, like `preview-registry.ts`, which reads these names: types from the fakes, nothing else.
+ */
+
+/** A fixed, made-up id per seed: never a fixture id (`fixtureIds`), never a row's. */
+const seedClientId = (n: number) => `0193a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
+
+export const SETUP_SEEDS = {
+  'setup-created': { clientId: seedClientId(1), state: { member: false, admission: 'create' } },
+  'setup-existed': {
+    clientId: seedClientId(2),
+    state: { member: true, admission: SETUP_REFUSAL.admission_used },
+  },
+  'setup-not-linked': {
+    clientId: seedClientId(3),
+    state: { member: false, admission: SETUP_REFUSAL.no_admission },
+  },
+  'setup-not-found': {
+    clientId: seedClientId(4),
+    state: { member: false, admission: 'create', usedElsewhere: [seedClientId(4)] },
+  },
+} as const satisfies Record<string, { clientId: string; state: FakeSetupState }>;
+
+export const STARTER_SEEDS = {
+  'starter-first-copy': { clientId: seedClientId(11), state: { copiedBefore: false } },
+  'starter-existed': { clientId: seedClientId(12), state: { copiedBefore: true } },
+  'starter-limit-reached': { clientId: seedClientId(13), state: { atCap: true } },
+} as const satisfies Record<string, { clientId: string; state: FakeStarterState }>;

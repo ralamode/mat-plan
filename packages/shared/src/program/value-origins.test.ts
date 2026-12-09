@@ -5,12 +5,14 @@ import { QUANTITY_SLOT } from '../quantity-slots';
 
 import { dayPlanSchema, type DayPlan, rowAmendSchema, rowWriteSchema } from './day-shapes';
 import { fixtureIds, yesterdayHalfDone } from './fixtures';
-import { rowValuesSchema } from './pieces';
+import { type PrescribedTarget, rowValuesSchema } from './pieces';
 import {
+  fillRowWithOrigins,
   originOf,
   READ_VALUE_ORIGIN,
   READ_VALUE_ORIGINS,
   readValueOriginSchema,
+  rowOrigins,
   VALUE_ORIGIN,
   VALUE_ORIGINS,
   valueOriginsSchema,
@@ -250,5 +252,72 @@ describe('a row is logged or un-ticked, never both (test 9)', () => {
     });
     expect(dayPlanSchema.parse(untickedOnly)).toEqual(untickedOnly);
     expect(dayPlanSchema.parse(yesterdayHalfDone)).toEqual(yesterdayHalfDone);
+  });
+});
+
+/**
+ * The one origin rule a ✓ and an amend share (chunk 0 PR 13, P80): the day fake calls it now and
+ * 2w's writer later. Each case has its control beside it.
+ */
+describe('rowOrigins and fillRowWithOrigins (P80)', () => {
+  const { typed, prescribed, copied } = VALUE_ORIGIN;
+  const slot = QUANTITY_SLOT.primary;
+  const bench = { trackingType: 'weight_reps', unit: 'lb' } as const;
+  const target: PrescribedTarget = { reps: 8, quantities: [{ slot, unit: 'lb', value: 25 }] };
+  const lb = (value: number) => ({ quantities: [{ slot, unit: 'lb' as const, value }] });
+  const marked: ValueOrigins = {
+    reps: { origin: copied, set: 1 },
+    quantities: [{ slot, origin: copied, set: 1, noCopy: true }],
+  };
+
+  it('a ✓: a number sent is typed, one filled from the prescription is prescribed', () => {
+    expect(fillRowWithOrigins(bench, lb(30), target)).toEqual({
+      values: { reps: 8, ...lb(30) },
+      origins: { reps: { origin: prescribed }, quantities: [{ slot, origin: typed }] },
+    });
+    // Control: everything sent, nothing prescribed.
+    expect(fillRowWithOrigins(bench, { reps: 5, ...lb(30) }, target)?.origins).toEqual({
+      reps: { origin: typed },
+      quantities: [{ slot, origin: typed }],
+    });
+  });
+
+  it('a Check stores no origins block; a refused fill is null', () => {
+    expect(fillRowWithOrigins({ trackingType: 'check', unit: null }, lb(0), null)).toBeNull();
+    expect(
+      fillRowWithOrigins({ trackingType: 'check', unit: null }, { quantities: [] }, null),
+    ).toEqual({ values: { quantities: [] } });
+  });
+
+  it('a ✓ over an un-ticked set: a number sent equal to the held one keeps its origin and mark', () => {
+    const held = { values: { reps: 8, ...lb(30) }, origins: marked };
+    expect(fillRowWithOrigins(bench, { reps: 8, ...lb(30) }, target, held)?.origins).toEqual(
+      marked,
+    );
+    // Control: a changed weight is typed and loses the mark; the unchanged reps keep theirs.
+    expect(fillRowWithOrigins(bench, { reps: 8, ...lb(35) }, target, held)?.origins).toEqual({
+      reps: marked.reps,
+      quantities: [{ slot, origin: typed }],
+    });
+    // An absent number is the prescription's, held or not (plan D13).
+    expect(fillRowWithOrigins(bench, lb(30), target, held)?.origins?.reps).toEqual({
+      origin: prescribed,
+    });
+  });
+
+  it('an amend: a changed number becomes typed and loses noCopy; the rest keep theirs', () => {
+    const logged = { values: { reps: 8, ...lb(30) }, origins: marked };
+    expect(
+      rowOrigins('weight_reps', { reps: 6, ...lb(30) }, { reps: 6, ...lb(30) }, logged),
+    ).toEqual({
+      reps: { origin: typed },
+      quantities: marked.quantities,
+    });
+    // An amend back to the same numbers changes nothing.
+    expect(rowOrigins('weight_reps', logged.values, logged.values, logged)).toEqual(marked);
+    // A held number with no origin keeps none: it still reads `unknown`.
+    const bare = rowOrigins('weight_reps', logged.values, logged.values, { values: logged.values });
+    expect(bare).toEqual({ quantities: [] });
+    expect(originOf(bare, 'reps')).toBe(READ_VALUE_ORIGIN.unknown);
   });
 });

@@ -13,6 +13,8 @@ import {
   PENDING_PROGRAM_VIEW_FIXTURES,
 } from '@mat-plan/shared/program/fixtures/pending';
 
+import { SETUP_SEEDS, STARTER_SEEDS } from './preview-seeds';
+
 /**
  * What the program preview route can show: every screen, with every named fixture of the shape that
  * screen takes (FAM-1 plan §4, §8).
@@ -73,6 +75,19 @@ export const PREVIEW_SCREENS = {
     lane: 'C',
     fixtures: Object.keys(PREVIEW_DAY_PLANS),
   },
+  // Lane O's two screens (chunk 0 PR 13, P77): their states are the fakes' seeds, not read
+  // fixtures. Setup's success leaves for a live route (the new household's page), accepted on a
+  // dev route.
+  setup: {
+    title: 'Household setup',
+    lane: 'O',
+    fixtures: Object.keys(SETUP_SEEDS),
+  },
+  starter: {
+    title: 'Starter',
+    lane: 'O',
+    fixtures: Object.keys(STARTER_SEEDS),
+  },
 } as const satisfies Record<string, { title: string; lane: string; fixtures: readonly string[] }>;
 
 export type PreviewScreen = keyof typeof PREVIEW_SCREENS;
@@ -87,6 +102,9 @@ export type PreviewSelection = { screen: PreviewScreen; fixture: string; failNex
  */
 const FAILING: readonly PreviewSelection[] = [
   { screen: 'day', fixture: 'today-two-programs', failNext: true },
+  // Each onboarding write's `retry` (P77).
+  { screen: 'setup', fixture: 'setup-created', failNext: true },
+  { screen: 'starter', fixture: 'starter-first-copy', failNext: true },
 ];
 
 export function previewHref({ screen, fixture, failNext }: PreviewSelection): string {

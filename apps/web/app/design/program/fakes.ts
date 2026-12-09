@@ -14,6 +14,7 @@ import {
   emptyWeek,
   existingItem,
   fillRowValues,
+  fillRowWithOrigins,
   loggedRowUnit,
   newId,
   newItemSchema,
@@ -23,6 +24,7 @@ import {
   renameProgramSchema,
   ROW_REFUSAL,
   rowAmendSchema,
+  rowOrigins,
   rowRetickSchema,
   rowUntickSchema,
   rowWriteSchema,
@@ -148,18 +150,39 @@ function moveOn(facts: ScheduleFacts | undefined, input: MoveWorkout, today: str
   return { result, facts: write ? applyMove(facts, write) : facts, wrote: write !== undefined };
 }
 
+/** What the starter's copy finds (P77): a copy made before, or a household at its program cap. */
+export type FakeStarterState = { copiedBefore?: boolean; atCap?: boolean };
+
 /**
  * The stand-in starter's copy (7b): the first `clientId` copies it, any later one finds it. A
- * household whose seeded list already holds the copy has one: every call finds it.
+ * household whose seeded list already holds the copy has one: every call finds it. A household at
+ * its program cap with no copy yet answers `limit_reached` and claims nothing (P77).
  */
-function copyStarterOnce(copiedBefore = false) {
+function copyStarterOnce({ copiedBefore = false, atCap = false }: FakeStarterState = {}) {
   const copied = firstClientWins(copiedBefore);
   return (input: unknown): CopyStarterResult => {
     const parsed = copyStarterSchema.safeParse(input);
     if (!parsed.success) return { ok: false, reason: PROGRAM_REFUSAL.invalid };
     const seen = copied.of(parsed.data.clientId);
+    if (seen === 'none' && atCap) return { ok: false, reason: PROGRAM_REFUSAL.limit_reached };
     if (seen === 'none') copied.claim(parsed.data.clientId);
     return { ok: true, programPublicId: starterStandIn.programPublicId, existed: seen === 'other' };
+  };
+}
+
+export type FakeStarter = {
+  copyStarter: NonNullable<ProgramActions['copyStarter']>;
+  failNext(): void;
+};
+
+/** The starter screen's one write over a seed (P77), with the switch every fake has. */
+export function createFakeStarterCopy(seed: FakeStarterState): FakeStarter {
+  const { failNext, failed } = failSwitch();
+  const copy = copyStarterOnce(seed);
+  return {
+    failNext,
+    copyStarter: async (input) =>
+      failed() ? { ok: false, reason: PROGRAM_REFUSAL.retry } : copy(input),
   };
 }
 
@@ -193,8 +216,18 @@ export type FakeDay = {
  *   supply. A set past the prescribed ones is "+ Add set".
  * - A retry under the same `clientId` answers as the first call did; once its row is un-ticked that
  *   `clientId` answers `own_hidden`.
- * - Un-tick leaves no tomb: the row is simply not logged, and the answer carries the `hiddenAt`
- *   token. Re-tick under that token puts the same entry back.
+ * - Un-tick hides the entry and answers with its `hiddenAt` token; re-tick under that token puts
+ *   the same entry back. A prescribed set keeps its row, not logged, with what it held in
+ *   `unticked` (K5, L5); an added set, and a set whose prescription was removed, leave the list
+ *   (invariant 13), the latter's item with it once it has no rows. Re-tick puts each back where it
+ *   was: the row in set order, the item at its place in the workout's original item order.
+ * - **A replay of a ✓** (P79, chunk 0 PR 13): while its entry is hidden, `own_hidden`; once the
+ *   entry was amended since its current ✓, the row as stored with `applied: false`; otherwise the
+ *   identical first answer. The "amended" flag is set by an amend and cleared by a revive, the
+ *   stand-in for the writer's `entries.amended_at`.
+ * - **Origins** (P80) are `rowOrigins`', the rule 2w's writer shares: a ✓ derives them over the
+ *   row's `unticked`, an amend over the row as logged. `copied` and `last` come only from a
+ *   fixture: the fake has no history to copy from.
  * - **A slot holds at most one entry** (plan D35): a new ✓ on a set whose entry was un-ticked brings
  *   THAT entry back, as a new ✓ would have made it but for its id, and the entry answers to the new
  *   `clientId` from then on. A `clientId` an earlier revive replaced is forgotten, as the real
@@ -239,6 +272,36 @@ export function createFakeDayActions(
     string,
     { hiddenAt: string; logged: Logged; workout: DayWorkout; item: DayItem; row: DayRow }
   >();
+  /** Entries amended since their current ✓ (P79): the stand-in for the writer's `amended_at`. */
+  const amended = new Set<string>();
+  /** Each item's place in its workout's item order as the fake was made, so a dropped one returns there. */
+  const itemPlace = new Map<DayItem, number>();
+  for (const workout of [...plan.workouts, ...away.values()]) {
+    workout.items.forEach((item, at) => itemPlace.set(item, at));
+  }
+  // The seed's un-ticked sets have entries behind them (P81): registered as hidden, holding this
+  // plan's own item and row, so a ✓ on the set revives that entry as the writer does.
+  for (const entry of seed?.hidden ?? []) {
+    const workout = plan.workouts.find((w) => w.workoutPublicId === entry.workoutPublicId);
+    const item = workout?.items.find((i) => i.prescriptionPublicId === entry.prescriptionPublicId);
+    const row = item?.rows.find((r) => r.set === entry.set);
+    if (!workout || !item || !row?.unticked) {
+      throw new Error(`day fake: the seed's hidden ${entry.entryPublicId} has no un-ticked row`);
+    }
+    const { values, origins } = row.unticked;
+    hidden.set(entry.entryPublicId, {
+      hiddenAt: hideToken(),
+      logged: {
+        entryPublicId: entry.entryPublicId,
+        values,
+        prescribedText: item.prescribedText,
+        ...(origins && { origins }),
+      },
+      workout,
+      item,
+      row,
+    });
+  }
 
   /**
    * A set past the prescribed ones (`DayItem.prescribedSets`, PERF-3 1b): one "+ Add set" made, or
@@ -339,10 +402,14 @@ export function createFakeDayActions(
         if (!mine(write)) return refuse(ROW_REFUSAL.not_found);
         if (!plan.writable) return refuse(ROW_REFUSAL.closed_day);
 
+        // A replay (P79): hidden first, then amended since its ✓, then the identical first answer.
         const earlier = attempts.get(write.clientId);
         if (earlier) {
-          const found = live(earlier);
-          return found ? done(found.logged) : refuse(ROW_REFUSAL.own_hidden);
+          const found = hidden.has(earlier) ? null : live(earlier);
+          if (!found) return refuse(ROW_REFUSAL.own_hidden);
+          if (!amended.has(earlier)) return done(found.logged);
+          const { entryPublicId, values } = found.logged;
+          return { ok: true, entryPublicId, values, applied: false };
         }
 
         const workout = plan.workouts.find((w) => w.workoutPublicId === write.workoutPublicId);
@@ -356,10 +423,17 @@ export function createFakeDayActions(
         // The values before the slot, as the real writer has it (plan step 11b): it has no slot
         // pre-check, and learns a set is taken from the database's arbiter at the insert. So a bad
         // number on a set that is already logged answers `bad_value`, not `slot_taken`.
-        const values = fillRowValues(item, write.values, item.target);
-        if (!values) return refuse(ROW_REFUSAL.bad_value);
         let row = item.rows.find((r) => r.set === write.set);
+        // Over an un-ticked set, a number sent unchanged keeps what it held (P80, L5).
+        const filled = fillRowWithOrigins(
+          item,
+          write.values,
+          item.target,
+          row?.logged ? undefined : row?.unticked,
+        );
+        if (!filled) return refuse(ROW_REFUSAL.bad_value);
         if (row?.logged) return refuse(ROW_REFUSAL.slot_taken);
+        const { values, origins } = filled;
 
         if (!row) {
           // "+ Add set": only a type logged set by set has a second row. Any set number the schema
@@ -381,6 +455,8 @@ export function createFakeDayActions(
           for (const [clientId, entry] of attempts) {
             if (entry === revived.logged.entryPublicId) attempts.delete(clientId);
           }
+          // A revive is the entry's new ✓: an amend before it is not "since" it (P79).
+          amended.delete(revived.logged.entryPublicId);
         }
         // A revived entry is what a new ✓ would have made, numbers and the text it is frozen
         // against, with one difference: it keeps its id.
@@ -388,7 +464,9 @@ export function createFakeDayActions(
           entryPublicId: revived ? revived.logged.entryPublicId : newId(),
           values,
           prescribedText: item.prescribedText,
+          ...(origins && { origins }),
         };
+        delete row.unticked;
         count(workout, item, 1);
         attempts.set(write.clientId, row.logged.entryPublicId);
         // A ✓ in the session counts as `started` (P59); an un-tick keeps it there, as RG38 does.
@@ -422,10 +500,20 @@ export function createFakeDayActions(
         hidden.set(entryPublicId, { hiddenAt, ...found });
         found.row.logged = null;
         count(found.workout, found.item, -1);
-        if (isExtra(found.item, found.row)) {
-          // An added set that is no longer logged is no longer a row.
+        const removed = found.item.prescriptionPublicId === null;
+        if (isExtra(found.item, found.row) || removed) {
+          // An added set, or a set whose prescription was removed, that is no longer logged is no
+          // longer a row (invariant 13); a removed prescription's item goes with its last row. Such
+          // rows are in neither progress number, so only an added set changes the total.
           found.item.rows.splice(found.item.rows.indexOf(found.row), 1);
-          found.workout.progress.total -= 1;
+          if (isExtra(found.item, found.row)) found.workout.progress.total -= 1;
+          if (removed && found.item.rows.length === 0) {
+            found.workout.items.splice(found.workout.items.indexOf(found.item), 1);
+          }
+        } else {
+          // A prescribed set keeps its row, with what it held (K5, L5).
+          const { values, origins } = found.logged;
+          found.row.unticked = { values, ...(origins && { origins }) };
         }
         changed();
         return done(found.logged, hiddenAt);
@@ -449,13 +537,20 @@ export function createFakeDayActions(
         if (gone.hiddenAt !== hiddenAt) return refuse(ROW_REFUSAL.not_found);
         // A ✓ on this set since the un-tick would have brought this very entry back (`logRow`), so
         // an entry still hidden here has an un-logged set: its own row, or none (an added set).
+        if (!gone.workout.items.includes(gone.item)) {
+          // Its item left with its last row: back at its place in the original item order.
+          const place = itemPlace.get(gone.item) ?? 0;
+          const at = gone.workout.items.findIndex((i) => (itemPlace.get(i) ?? 0) > place);
+          gone.workout.items.splice(at === -1 ? gone.workout.items.length : at, 0, gone.item);
+        }
         const holder = gone.item.rows.find((r) => r.set === gone.row.set);
 
         if (!holder) {
-          // An added set comes back as a row, in set order.
+          // An added set, or a removed prescription's, comes back as a row, in set order.
           insertBySet(gone.item.rows, gone.row);
-          gone.workout.progress.total += 1;
+          if (isExtra(gone.item, gone.row)) gone.workout.progress.total += 1;
         }
+        delete gone.row.unticked;
         gone.row.logged = gone.logged;
         hidden.delete(entryPublicId);
         count(gone.workout, gone.item, 1);
@@ -482,7 +577,12 @@ export function createFakeDayActions(
         const values = fillRowValues(stored, parsed.data.values, null);
         if (!values) return refuse(ROW_REFUSAL.bad_value);
 
+        // A changed number is typed and loses its mark; the rest keep theirs (P80, L9).
+        const origins = rowOrigins(trackingType, values, parsed.data.values, found.logged);
         found.logged.values = values;
+        if (origins) found.logged.origins = origins;
+        else delete found.logged.origins;
+        amended.add(found.logged.entryPublicId);
         changed();
         return done(found.logged);
       },
@@ -729,9 +829,9 @@ export function createFakeProgramActions(
   const endedPlaces = new Map<string, string[]>();
   /** A Change days' athlete, program and `clientId` → its answer, recorded only when it wrote (RG46 (b)). */
   const changedDays = new Map<string, Extract<ChangeDaysResult, { ok: true }>>();
-  const copyStarter = copyStarterOnce(
-    seed.programs.some((p) => p.programPublicId === starterStandIn.programPublicId),
-  );
+  const copyStarter = copyStarterOnce({
+    copiedBefore: seed.programs.some((p) => p.programPublicId === starterStandIn.programPublicId),
+  });
 
   const refuse = (reason: ProgramRefusal) => ({ ok: false, reason }) as const;
   /** A refusal that keeps its word's literal type, for a member whose result takes a subset. */
