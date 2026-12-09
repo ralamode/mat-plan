@@ -701,6 +701,21 @@ describe("the athlete's output (R3-3, PF5, PV1, PV2)", () => {
     expect(text).toMatch(/programs only this athlete was on: 2 \(removable: 1 of 2\)/);
   });
 
+  it('a dry run with no removable list drops only the marks: the compare block still prints', () => {
+    const lines = athleteLines(athlete, blocks, { ...production, removable: null }).map(lineText);
+    expect(lines).toContain(COMPARE_HEADING);
+    expect(lines).toContain(`  id ends: ${AA.slice(-ATHLETE_ID_TAIL_LENGTH)}`);
+    expect(lines.join('\n')).not.toContain('removable:');
+    const counts = athleteLines(athlete, blocks, {
+      ...production,
+      removable: null,
+      countsOnly: true,
+    }).map(lineText);
+    expect(counts).toContain(
+      'programs only this athlete was on: 2; ids are printed against production only',
+    );
+  });
+
   it('--apply prints the kind, the requester and the digest, never the name or the tail', () => {
     const text = athleteLines(athlete, blocks, { ...production, apply: true, requester: 'adult' })
       .map(lineText)

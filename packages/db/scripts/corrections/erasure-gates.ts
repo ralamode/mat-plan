@@ -877,22 +877,31 @@ export function athleteLines(
     apply: boolean;
     countsOnly: boolean;
     requester: string;
-    /** The report's `removable`: `null` under `--apply`, which reads it not. */
+    /**
+     * The report's `removable`: `null` under `--apply`, which reads it not. On a dry run, `null`
+     * (a report of another grain, which `db:verify`'s survivor proofs refuse) drops only the marks:
+     * the compare block still prints, so a wrong grain still reaches those proofs (mutation 819).
+     */
     removable: readonly string[] | null;
   },
 ): CorrectionLine[] {
   const kind = note(`kind: ${athlete.kind}`);
   const asked = note(`${REQUESTER_PREFIX}${requester}`);
   const digest = note(`programs digest: ${blocksDigest(blocks)}`);
-  if (apply || removable === null) return [kind, asked, digest];
-  const canRemove = new Set(removable);
+  if (apply) return [kind, asked, digest];
+  const canRemove = new Set(removable ?? []);
+  const mark = (id: string) =>
+    removable === null ? '' : `${REMOVABLE_MARK}${canRemove.has(id) ? 'yes' : 'no'}`;
   if (countsOnly) {
+    const marked =
+      removable === null
+        ? ''
+        : ` (removable: ${blocks.filter((b) => canRemove.has(b)).length} of ${blocks.length})`;
     return [
       kind,
       asked,
       note(
-        `programs only this athlete was on: ${blocks.length} (removable: ` +
-          `${blocks.filter((b) => canRemove.has(b)).length} of ${blocks.length}); ids are printed ` +
+        `programs only this athlete was on: ${blocks.length}${marked}; ids are printed ` +
           'against production only',
       ),
       digest,
@@ -907,9 +916,7 @@ export function athleteLines(
     note(BLOCKS_HEADING),
     ...(blocks.length === 0
       ? [note('  none')]
-      : [...blocks]
-          .sort()
-          .map((id) => note(`  ${id}${REMOVABLE_MARK}${canRemove.has(id) ? 'yes' : 'no'}`))),
+      : [...blocks].sort().map((id) => note(`  ${id}${mark(id)}`))),
     digest,
   ];
 }
