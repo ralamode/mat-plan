@@ -40,8 +40,9 @@ effort are pinned in its own frontmatter — DX-11. They run on Opus unless the 
 [the table](../README.md#when-a-lens-runs-on-fable), then pass `model: "fable"` to the fan-out. A
 change whose row names no lens gets a single pass by you. Otherwise fan out to the named agents in
 [`.claude/agents/`](../../agents/) in one message, each following the
-[reporting contract](./reporting-contract.md). A re-review covers only a fix to a P0 or P1: the lens
-that raised it, on Opus with `effort: medium`, reading only the commits since the reviewed SHA plus
+[reporting contract](./reporting-contract.md). The author records a verdict on each P0 and P1
+before fixing any (AGENTS.md → Review by risk, "A verdict on every P0 and P1 before any fix"). A
+re-review covers only the fix to a finding that holds at P0 or P1: the lens that raised it, on Opus with `effort: medium`, reading only the commits since the reviewed SHA plus
 its open findings. The dimensions each agent owns, when it runs:
 
 | Rubric dimension (§3)                                                               | Agent                                          |
@@ -261,7 +262,8 @@ correct list beats a long, noisy one, and a false P0 costs the author an afterno
 - **An external second opinion where the risk table says so** (its "External read" column). Run a reviewer from another vendor against
   the prefetched `<out>/head` at the pinned SHA, in a read-only sandbox, with `<out>/pr.diff` in its
   prompt. Its findings go through this step like any lens's: it proposes, you confirm. It is added to
-  the lenses and never replaces one.
+  the lenses and never replaces one. **One read per PR**, in the first round: a second read checks
+  only the fix to a P0 that read raised, never a new head because the PR changed.
 
 ## 6. Report
 
@@ -338,7 +340,11 @@ When asked to iterate until a PR is ready, post the approval as a PR comment who
 `## shipit`** (the `keep-mergeable` sweep finds PRs by that heading). Post it only when **all** of
 these hold:
 
-- every P0 and P1 is fixed (or explicitly declined with the reason), and the P2s are fixed or filed
+- every P0 and P1 has a recorded verdict (holds, held at P2, or rejected with the reason), and each
+  that holds at P0 or P1 is fixed
+- every P2, rejected finding and finding outside the diff is fixed by a one-line change or filed as
+  a tech-debt row, and the shipit names each row's title (AGENTS.md → Review by risk, "P2s are filed,
+  not fixed")
 - each P0 and P1 fix was re-checked by a lens that didn't write it, reading only the fix (AGENTS.md → Review by risk, "One pass per finding set"); none is owed when the review found no P0 or P1
 - CI is green on the current head (CodeQL excepted: a red results check does not block once each
   alert is graded by the CodeQL rule and resolved under the first bullet, P0 and P1 fixed or declined

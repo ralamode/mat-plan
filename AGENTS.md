@@ -454,10 +454,23 @@ and take every row the change matches.
   there is no plan: the lenses review the diff (the UX lens still reviews the proposed change before
   it is built), and the PR description's `## Review` section records the lenses that ran, the
   `Models:` line and each finding's verdict.
-- **One pass per finding set.** A fix to a P0 or P1 on a diff (BLOCKING or SHOULD on a plan) is
-  re-reviewed by the lens that raised it, reading only the fix and the open findings
-  (`effort: medium`); a finding from the author, the orchestrator's own pass or the external read is re-checked by a lens that did not write the fix, which the orchestrator spawns for it. A fix to a P2 or NIT gets the author's own check. A second full pass needs
+- **A verdict on every P0 and P1 before any fix.** The author checks each P0 and P1 (BLOCKING or
+  SHOULD on a plan) against the code, the spec and the tests, and records one verdict per finding
+  in a PR comment: **holds** at its severity, **held at P2**, or **rejected**, with the reason. A
+  reviewer's severity, the external read's included, is a claim until then. Only a finding that
+  holds at P0 or P1 is fixed in the PR.
+- **One pass per finding set.** A fix to a finding that holds at P0 or P1 is re-reviewed by the
+  lens that raised it, reading only the fix and the open findings
+  (`effort: medium`); a finding from the author, the orchestrator's own pass or the external read is re-checked by a lens that did not write the fix, which the orchestrator spawns for it. A second full pass needs
   the maintainer's ask.
+- **P2s are filed, not fixed,** unless the fix is a one-line change that needs no re-check (the
+  author's own check covers it). Every other P2 or NIT, and every finding rejected for the PR or
+  found outside its diff and left unfixed, becomes a tech-debt row ([tech-debt.md](./docs/tech-debt.md),
+  or the milestone's tracker while one runs) before the shipit, and the shipit names each row's
+  title.
+- **One external read per PR.** Where the table owes one, it runs once, in the first round beside
+  the lenses, on the diff at its pinned head. A second read is owed only to check the fix to a P0
+  that read raised, and reads only that fix; a new head is not a reason to read again.
 - **A spec keeps its own panel:** [write-spec](./.claude/skills/write-spec/SKILL.md) → step 4. This
   table governs plans and PRs.
 
