@@ -92,19 +92,19 @@ does not fit (the guard refuses a marked file's import from the unmarked `day-sc
 behind it** (milestone: "a control inside a shipped file shows only once its optional member is
 wired"), and the UI never offers a write its endpoint refuses:
 
-| What                                  | Shown only when                                                                                             | Live from                        |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| L5's held numbers after a reload      | the row carries `unticked`                                                                                  | 2w's day read (owed line `:145`) |
-| L4's copy                             | the shared fill (R1) returns a copy for that field: before 2w adds `copied` as a fill source, it never does | the writer PR that adds it (P80) |
-| P4's old-day line                     | the day carries `movedAway`                                                                                 | `moveWorkout`'s integration PR   |
-| P4's new-day tag                      | a workout carries `moved`                                                                                   | the same                         |
-| The toast's Move back                 | `dayActions.moveWorkout` is passed, and the receipt or re-read allows it (owed line `:102`)                 | the same                         |
-| The card's Move day slot, missed link | the page hands a slot in (crossing 1)                                                                       | the same                         |
-| "Add an extra"                        | `addExtra` is passed, the day is today, and the athlete is on a program today (`writes.ts:33-35`)           | the extras' integration PR       |
-| Remove; Undo                          | `removeExtra` is passed; `restoreExtra` is passed                                                           | the same                         |
-| L6, L7, L15, the 320 px layout        | always: no new shape                                                                                        | their own merge                  |
-| L12's change line                     | the page passes a read reference (R4)                                                                       | R4's merge                       |
-| L13's note on ✓                       | always: a soft note is the screen's alone (Q1)                                                              | its own merge, with R6           |
+| What                                  | Shown only when                                                                                                       | Live from                                  |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| L5's held numbers after a reload      | the row carries `unticked`                                                                                            | 2w's day read (owed line `:145`)           |
+| L4's copy                             | the day writer fills an absent field from the set before (P80): no runtime gate can see that, so L1-2 merges after it | the 2w writer PR that wires `copied` (P80) |
+| P4's old-day line                     | the day carries `movedAway`                                                                                           | `moveWorkout`'s integration PR             |
+| P4's new-day tag                      | a workout carries `moved`                                                                                             | the same                                   |
+| The toast's Move back                 | `dayActions.moveWorkout` is passed, and the receipt or re-read allows it (owed line `:102`)                           | the same                                   |
+| The card's Move day slot, missed link | the page hands a slot in (crossing 1)                                                                                 | the same                                   |
+| "Add an extra"                        | `addExtra` is passed, the day is today, and the athlete is on a program today (`writes.ts:33-35`)                     | the extras' integration PR                 |
+| Remove; Undo                          | `removeExtra` is passed; `restoreExtra` is passed                                                                     | the same                                   |
+| L6, L7, L15, the 320 px layout        | always: no new shape                                                                                                  | their own merge                            |
+| L12's change line                     | the page passes a read reference (R4)                                                                                 | R4's merge                                 |
+| L13's note on ✓                       | always: a soft note is the screen's alone (Q1)                                                                        | its own merge, with R6                     |
 
 Each PR's tests render both sides: present with the pending fixture or fake member, absent with a
 main fixture and the live `dayActions` shape.
@@ -121,10 +121,10 @@ across all of them. Sizes exclude tests and docs.
 | L-0  | 1    | This plan                                                 | —                             | —                                           | docs     |
 | L1-w | 1    | The weigh-in's announcement joiner, for seat 2            | L12 (A-05)                    | L-0                                         | ~20      |
 | L1-1 | 1    | An un-ticked set keeps its numbers after a reload         | L5                            | L-0                                         | ~150     |
-| L1-2 | 1    | Where a set's numbers came from                           | L4                            | L1-1 (`use-row.ts`); R1                     | ~200     |
+| L1-2 | 1    | Where a set's numbers came from                           | L4                            | L1-5 (`use-row.ts`); R1; 2w's P80 writer    | ~200     |
 | L1-3 | 1    | A moved workout on the day page, and Move back            | P4; slice 3's lane L cell     | L-0                                         | ~250     |
 | L1-4 | 1    | Extras: add, remove, Undo                                 | L11                           | L-0; R2, R3                                 | ~350     |
-| L1-5 | 1    | The set table's last rules                                | L6, L7, L15                   | L1-2 (`use-row.ts`)                         | ~200     |
+| L1-5 | 1    | The set table's last rules                                | L6, L7, L15                   | L1-1 (`use-row.ts`)                         | ~200     |
 | L1-6 | 1    | The day page fits 320 px at 200% text                     | L16 (layout)                  | L1-3, L1-4 (their controls sit in the rows) | ~250     |
 | L1-7 | 1    | The browser run for L16                                   | L16                           | L1-5, L1-6                                  | ~150     |
 | L1-e | 1    | Lane L's e2e over each live screen, one PR per slice      | L4–L5; P4; L11                | each slice's integration PR                 | ~80 each |
@@ -140,8 +140,8 @@ milestone's slice rule, which the spec's count predates. The board's order book 
 count.
 
 **Order.** In seat 1, L1-w first, so seat 2 never waits on seat 1's queue; then L1-1: slice 1 closes
-first, and L1-1, L1-2 and L1-5 edit `use-row.ts` in
-that order, never at once. L1-3 before L1-4, as slice 3's writers come before slice 4's. L1-6 and L1-7
+first, and L1-1, L1-5 and L1-2 edit `use-row.ts` in that order, never at once. L1-2 is last of
+the three because it merges only after 2w's P80 writer (§ L1-2), and L1-5 must not queue behind it. L1-3 before L1-4, as slice 3's writers come before slice 4's. L1-6 and L1-7
 last, because they lay out and test what the others add. Seat 2 waits on R4 for its first PR, so it
 starts with L2-2's client logic in a branch only if R4 is slow; the order is L2-1, L2-2, L2-3.
 
@@ -169,6 +169,11 @@ in L2-1. A `weigh-in-copy.test.ts` case, and the L17 word check over its output.
   fill source added to the shared fill). R1 asks for it in a form the screen can call. The screen uses
   it for three things only: the muted placeholder, the predicted shown value after ✓, and whether an
   empty field can be ticked (`readTyped`, `row-values.ts:149,169`).
+- **L1-2 merges only after 2w's writer PR wires `copied` (P80).** Until then the day writer fills an
+  absent field from the prescription alone (`log-row.ts:282`): a screen that showed "12, as set 2"
+  and sent the field absent would store the prescription's number, and an empty field the screen
+  let through would be refused `bad_value`. R1 lets the PR be built and tested against the fake; it
+  stays a draft until the writer is on `main`, and its e2e (L1-e, slice 1) proves the pair.
 - **A muted field is sent as absent.** The client never sends the copied number, or the server stores
   it `typed` for good (`value-origins.ts:123`). Tested with an exact `toEqual` on the `logRow` input:
   no `reps` key.
@@ -212,7 +217,9 @@ in L2-1. A `weigh-in-copy.test.ts` case, and the L17 word check over its output.
   `h4`), today's extras in logged order. **Offered** as the gate table says; otherwise one why-line:
   `extra.why.yesterday`, `future` or `noProgram` (`index.html:2957-2960`).
 - `add-extra-sheet.tsx` (NEW): the shared picker (crossing 3), then **sets and amount, both optional,
-  both or neither**; a `check` item takes no fields (`index.html:12000-12050`). "Add to today". One
+  both or neither** (hint `extra.done.hint`; one filled alone shows `extra.err.both` on the empty
+  field, `index.html:2969, 2978`); a `check` item takes no fields (`index.html:12000-12050`). "Add to
+  today". One
   `clientId` per attempt. The picker's "Use as typed" cannot be stored (K9 takes a movement id) and
   the day page loads no picker data: R2 and R3.
 - `use-extras.ts` (NEW): the three writes; each K9 refusal shown in place. **Undo** sits in the list
@@ -227,12 +234,14 @@ in L2-1. A `weigh-in-copy.test.ts` case, and the L17 word check over its output.
   | Cancel                       | the opener                                                        | —                                                 |
   | Remove                       | Undo; Remove is `aria-disabled` during the round trip             | —                                                 |
   | Undo                         | the restored extra                                                | —                                                 |
-  | Undo withdrawn while focused | the Extras heading                                                | —                                                 |
+  | Undo withdrawn while focused | the Extras heading (`tabindex=-1`, `index.html:9105`)             | —                                                 |
 
 - **A stated limit:** Remove is offered on any writable day (spec L11, Q8). Undo lasts until the next
   extras write on that day or the page is left; after that, a removed extra of yesterday's cannot be
   added back (extras are today-only). The screen already says so: yesterday's why-line,
-  `extra.why.yesterday`, is the limit, and no new copy is added.
+  `extra.why.yesterday`, is the limit, and no new copy is added. **It is tied to each Remove:** on a
+  day where adding is not offered, the why-line renders above the cards (`index.html:9110`) and each
+  Remove carries `aria-describedby` to it, so a screen reader hears the limit at the button.
 
 ### L1-5 · The set table's last rules (L6, L7, L15)
 
@@ -241,8 +250,8 @@ in L2-1. A `weigh-in-copy.test.ts` case, and the L17 word check over its output.
   `lastTap`, so a tap 100 ms later is a double tap, not an un-tick. **One clock:** the landing time is
   `performance.now()`, compared with `event.timeStamp`; the component test fakes both. Tests titled
   `RG06: …` (the register counts it only so, `register.test.ts:187-195`): inside the grace, beyond it,
-  the grace−10 ms / +100 ms pair, and a refused Change opens no grace; one Playwright check in a real
-  browser that a ✓ 700 ms after a Change un-ticks.
+  the grace−10 ms / +100 ms pair, and a refused Change opens no grace; in a real browser, Playwright
+  checks both sides: a ✓ about 300 ms after a Change stays ticked, and one well past 700 ms un-ticks.
 - **L7:** an added set makes the item stop looking done until it is ticked; the progress count
   follows contract invariant 13 (`shown-progress.ts`). **"Remove set n" shows only on a never-ticked
   added row**, in place of "+ Add set" and on the last set only, and focus returns to "+ Add set"
@@ -261,7 +270,18 @@ about 206 px, and the card header's count and Collapse do not wrap (lens 2's mat
 the prototype does there (`index.html:1258-1275, 2103-2145`): automatic table layout, Previous on its
 own line under each set, narrower fields below 20rem, a header row that wraps. **Enlarged text is
 detected with rem-based media queries**, which follow the browser's text-size setting; the decision
-goes in `day-page.md`. Files: `set-table.tsx`, `row-parts.tsx`, `workout-card.tsx`.
+goes in `day-page.md`. Files: `set-table.tsx`, `row-parts.tsx`, `workout-card.tsx`, and the page's
+padding where the day screen sets it.
+
+**The arithmetic, written into `day-page.md` with the rules.** L1-6 takes the prototype's whole
+enlarged-text rule set at 20rem (`index.html:2125-2145`), not the fields alone: fields at 2.25em,
+the page's side padding to 0.5rem, the item's to 6 px, a superset's rule to 0, and the ✓ column down
+to the 44 px button (today `w-14`, 112 px at 200%, `set-table.tsx:204`). At 320 px with 200% text
+the card's content box is then about 270 px, against Set (~40) + two fields (2 × 72) + ✓ (44) =
+228 px. A third field (two weights) is G1b's and chunk 9's to fit. **Each rule names the width and
+text-size pairs it hits:** a `max-width: 20rem` query fires at 320 px with normal text and at every
+phone width with 200% text; Previous moves to its own line only under the enlarged-text rule, never
+at 390 px with normal text.
 
 ### L1-7 · The browser run for L16
 
@@ -272,7 +292,11 @@ font-size override (it leaves breakpoints at 16 px) nor page zoom. At 390, 820 a
 open; a refusal through `fail=next`; Remove then Undo; Move back's toast. Per state:
 `expectNoHorizontalOverflow`, with the width in its `label` argument (R9, lane-side: no change to
 `contexts.ts`); `expectNoOverflowWithin` on each open
-sheet; a width check (not only height) on every control; each `td`'s `scrollWidth <= clientWidth`.
+sheet; a width check (not only height) on every control; each `td`'s `scrollWidth <= clientWidth`;
+**each set table's right edge at or inside its card's content box** (automatic layout grows a cell
+rather than overflow it, so a table can spill into the padding unseen by the other checks); and
+**`input.scrollWidth <= clientWidth`** after typing the widest value each field takes (`1012.5` in
+a load, `1000` in reps), which a cell check cannot see (WCAG 1.4.4).
 Superset Previous already spills at 320 px on `main`; L1-6 owns that.
 
 ### L2-1 · The weigh-in's change since last time (L12, L17)
@@ -300,8 +324,9 @@ Superset Previous already spills at 320 px on `main`; L1-6 owns that.
 - **The note is tied to its number:** typing clears it, and a new value is judged again (the
   prototype keys it on value and unit, `index.html:13745-13750`).
 - **The grace:** a ✓ inside `SURE_GRACE_MS` is ignored; "Save N lb" stores at once, as the frozen
-  wording says (Q6: spec L9 and L13, `soft-notes.ts`; the grace is the ✓'s only). One clock, as in
-  L1-5. The form has no double-tap window today; none is added.
+  wording says (Q6: spec L9 and L13, `soft-notes.ts`; the grace is the ✓'s only). A ✓ on the same
+  value after the grace stores too (`bodyweight.ts:49`), and has its own test beside the one inside
+  the grace. One clock, as in L1-5. The form has no double-tap window today; none is added.
 - **Elements:** the note is a `div role="group" tabindex=-1` labelled by its text, no `role="alert"`,
   and the live region stays quiet. "Fix the number" is `type="button"` (inside `<form action>`, a
   default button would submit the far number) and comes first; "Save N lb" is the primary. Both are
@@ -321,7 +346,9 @@ The prototype runs the check on Change too, on the screen, skipping the row bein
 (`index.html:13727-13785`); it is G1a (Q7). Change goes through `single-value-amend.tsx`, shared with
 practice and outside seat 2: R7 gives it an optional pre-submit prop, paired with R4's reference.
 `otherUnit` is left out there, because Change's unit is text, not a picker
-(`single-value-amend.tsx:43`). L2-3 stays seat 2's last build PR.
+(`single-value-amend.tsx:43`). The note is L2-2's own element and rules, passed in through R7's prop,
+never a second copy: typing clears it, the ✓'s grace, Fix as `type="button"`, the stacked buttons.
+After Save on Change, focus returns to Change, as after any amend. L2-3 stays seat 2's last build PR.
 
 ### The e2e PRs (L1-e, L2-e)
 
@@ -337,17 +364,17 @@ Filed with the desk as one batch (`day-page-2`) and answered before this plan's 
 record `lane/day-page/3a-panel-answers`). The six marked **contract owner** go to it as one batch PR;
 the three marked **lane** need no request and are built in the PR named. Each blocks only that PR.
 
-| #   | As answered                                                                                                                      | Who            | Blocks |
-| --- | -------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------ |
-| R1  | The pure, shared half of the fill with `copied` as a source, its case and the fake (owed line `:133`); the DB writer stays in 2w | contract owner | L1-2   |
-| R2  | An optional picker prop that hides its new-item entry ("Use as typed", `movement-picker.tsx:183-186`) for extras                 | contract owner | L1-4   |
-| R3  | The preview harness hands the picker's options to the day screen; the live read is crossing 3 step 4, at `addExtra`'s Gate B     | contract owner | L1-4   |
-| R4  | `page.tsx` reads the weigh-in before a logged day into a page prop; `lastBodyweight` unchanged; the page's read count held       | contract owner | L2-1   |
-| R5  | The prototype's `bw.announce` joiner in `weigh-in-copy.ts` (seat 1, L1-w), composed in `bodyweight-form.tsx` (seat 2, L2-1)      | lane           | L2-1   |
-| R6  | `e2e/steps.ts` confirms the weigh-in note when it shows                                                                          | contract owner | L2-2   |
-| R7  | An optional pre-submit prop on `single-value-amend.tsx`, paired with R4                                                          | contract owner | L2-3   |
-| R8  | `UndoLine` wrapped in the lane's own `<li>` while an undo is possible; `UndoLine` unchanged                                      | lane           | L1-4   |
-| R9  | The width rides `expectNoHorizontalOverflow`'s `label` argument (`e2e/contexts.ts:77`); no change to `contexts.ts`               | lane           | L1-7   |
+| #   | As answered                                                                                                                                                                      | Who            | Blocks |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------ |
+| R1  | The pure, shared half of the fill with `copied` as a source, its case and the fake (owed line `:133`); the DB writer stays in 2w                                                 | contract owner | L1-2   |
+| R2  | An optional picker prop that hides its new-item entry ("Use as typed", `movement-picker.tsx:183-186`) for extras                                                                 | contract owner | L1-4   |
+| R3  | The preview harness hands the picker's options to the day screen; the live read is crossing 3 step 4, at `addExtra`'s Gate B                                                     | contract owner | L1-4   |
+| R4  | `page.tsx` reads the weigh-in before a logged day into a page prop; `lastBodyweight` unchanged; the read count held, with a logged-weight case added to `day-page.reads.test.ts` | contract owner | L2-1   |
+| R5  | The prototype's `bw.announce` joiner in `weigh-in-copy.ts` (seat 1, L1-w), composed in `bodyweight-form.tsx` (seat 2, L2-1)                                                      | lane           | L2-1   |
+| R6  | `e2e/steps.ts` confirms the weigh-in note when it shows                                                                                                                          | contract owner | L2-2   |
+| R7  | An optional pre-submit prop on `single-value-amend.tsx`, paired with R4                                                                                                          | contract owner | L2-3   |
+| R8  | `UndoLine` wrapped in the lane's own `<li>` while an undo is possible; `UndoLine` unchanged                                                                                      | lane           | L1-4   |
+| R9  | The width rides `expectNoHorizontalOverflow`'s `label` argument (`e2e/contexts.ts:77`); no change to `contexts.ts`                                                               | lane           | L1-7   |
 
 ## Test plan
 
@@ -378,7 +405,7 @@ L's e2e runs against the live page once a slice is live. Locally, one file at a 
   a screen stores nothing.
 - **A fixture disagrees with the writer that arrives later.** The integration PR's producer proof,
   then lane L's e2e.
-- **`use-row.ts` is edited by L1-1, L1-2 and L1-5.** Ordered, never at once.
+- **`use-row.ts` is edited by L1-1, L1-5 and L1-2.** Ordered, never at once.
 - **The weigh-in note changes a live flow on merge, and stalls e2e that log far weights.** R6 lands
   with or before it; its tests cover far, near, the grace, retyping, and Save storing at once.
 - **L1-6 changes the table's layout for every reader.** Screenshots at the three widths and at 320 px
@@ -460,3 +487,37 @@ Every BLOCKING and SHOULD finding was checked against the code before its verdic
 | U3-S5   | UX 3        | Undo's placement; yesterday's removed extra cannot come back                                        | **accepted**                    | L1-4; the limit stated; Q8                                                                               |
 | U3-S6   | UX 3        | Remove set n on a stored set                                                                        | **accepted**                    | = U1-S1                                                                                                  |
 | U3-also | UX 3        | `refDay`'s day; the announcement; the fold                                                          | **accepted**                    | L2-1, L2-2                                                                                               |
+
+### Round 2
+
+The four lenses that raised a BLOCKING re-read only the revised passages (`effort: medium`, Opus),
+after the desk's answers to Q5–Q8 and R1–R9 were folded in. Every P0 and P1 was checked against the
+code before its verdict.
+
+> Round 2 cost: correctness 68k · 1m18s, ux lens 1 60k · 0m57s, ux lens 2 68k · 1m42s, ux lens 3 56k
+> · 0m40s.
+
+| Lens        | Round-1 findings                                                                       | Count              |
+| ----------- | -------------------------------------------------------------------------------------- | ------------------ |
+| Correctness | C-B1, C-B2, C-B3, C-S5 closed; C-B4 reopened as C2-B1                                  | P0 1 · P1 0 · P2 2 |
+| UX 1        | U1-B1, U1-B2, U1-B3, U1-S2, U1-S3 closed                                               | P0 0 · P1 0 · P2 3 |
+| UX 2        | U2-B1, U2-B2, U2-B3, U2-S5, R8 closed                                                  | P0 0 · P1 2 · P2 2 |
+| UX 3        | U3-B1, U3-B2, U3-S2 closed; U3-S3 pushed back, implemented coherently; U3-S5 half open | P0 0 · P1 1 · P2 1 |
+
+| #      | Lens        | Critique (short)                                                                                                                                            | Verdict          | Resolution                                                                                      |
+| ------ | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------- |
+| C2-B1  | Correctness | R1 ships the shared fill's copy before the writer uses it (`log-row.ts:282` fills from the target only): the screen would show one number and store another | **holds (P0)**   | L1-2 merges after 2w's P80 writer; gate row corrected; L1-5 moved ahead of L1-2 in `use-row.ts` |
+| C2-P2a | Correctness | The Playwright grace check passes with no grace                                                                                                             | fixed (one line) | L1-5 checks both sides in a real browser                                                        |
+| C2-P2b | Correctness | R4's "read count held" is not tested on a logged day                                                                                                        | fixed (one line) | R4's row adds the case                                                                          |
+| U2-S1' | UX 2        | L1-6's parts do not add up at 320 px with 200% text; breakpoints unnamed                                                                                    | **holds (P1)**   | L1-6 takes the prototype's whole rule set and writes the arithmetic and each rule's pairs       |
+| U2-S2' | UX 2        | L1-7 misses a table spilling into its card's padding, and a field clipping its value                                                                        | **holds (P1)**   | L1-7 adds both checks                                                                           |
+| U2-N1  | UX 2        | `expectNoHorizontalOverflow`'s message still says 360 px (`contexts.ts:72`)                                                                                 | held at P2       | Outside the lane (R9 changes no `contexts.ts`): a tech-debt row                                 |
+| U2-N2  | UX 2        | The Extras heading that takes focus needs `tabindex=-1`                                                                                                     | fixed (one line) | L1-4's focus table                                                                              |
+| U3-S1' | UX 3        | Yesterday's why-line is about adding and tied to no Remove; a screen reader never hears it at the button                                                    | **holds (P1)**   | L1-4: the why-line above the cards, each Remove `aria-describedby` to it; no new copy (Q8)      |
+| U3-P2  | UX 3        | The note on Change cannot offer the other unit                                                                                                              | held at P2       | A tech-debt row, tied to Change's unit becoming a picker                                        |
+| U1-P2a | UX 1        | L2-3 does not say which of L2-2's rules carry over                                                                                                          | fixed (one line) | L2-3: L2-2's own element through R7; focus to Change after Save                                 |
+| U1-P2b | UX 1        | A ✓ on the same value after the grace stores, untested                                                                                                      | fixed (one line) | L2-2 states it and tests it                                                                     |
+| U1-P2c | UX 1        | "Both or neither" names no error                                                                                                                            | fixed (one line) | L1-4 cites `extra.done.hint` and `extra.err.both`                                               |
+
+A further copy line on yesterday's removal ("It can't be added back"), which lens 3 offered as a
+later step, is new copy that Q8 ruled out for G1a: a tech-debt row, not this plan.
