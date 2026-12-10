@@ -11,9 +11,9 @@ Tech debt. Nothing on the screen changes, and no code changes. The 8 KiB toleran
   skipped the build (docs only); #976 and #968 measured 0 on every row; #984 adds nothing on top of
   #978 and #981; #989 adds 45 B on `/design/program` only.
 - While this PR waited, #987 pasted a full baseline from its own run, which carried the drift below
-  along with its own growth. #988, #992, #986 and #1000 then merged on top of it, so the baseline
-  here is this PR's run on `main` at `60437257` (48656013415), pasted verbatim. Steps 2 and 3 are
-  attributed below the first.
+  along with its own growth. #988, #992, #986, #1000 and #999 then merged on top of it, so the
+  baseline here is this PR's run on `main` at `b9ee9df2` (48660464528), pasted verbatim. Steps 2 to
+  4 are attributed below the first.
 
 ## Step 1: #962's paste to `main` at `c2de20dc` (bytes, first-load uncompressed JS)
 
@@ -95,6 +95,24 @@ two rows moved; every other row is byte-identical to step 2.
   `9241aa76`, which holds #986 and #994) minus #986's run gives these figures.
 - #994 (the privacy notice's text, rendered on the server; its run 48632796031 equals step 1's
   `main` on every row) and #995 (the restore tool, outside the app) do not reach the bundle.
+
+## Step 4: `60437257` to `main` at `b9ee9df2`
+
+`b9ee9df2` is this PR's run 48660464528, pasted verbatim. Every moved row is #999's alone, and it
+matches #999's own run 48653235293 (base `9241aa76`, which holds #986) to the byte.
+
+| Route                                                                                                       | Drift, by PR |
+| ----------------------------------------------------------------------------------------------------------- | ------------ |
+| `/p` · `/p/new` · `/p/[profileId]` and its `edit` and `routine` · `/programs` and every `/programs/…` route | +1,402: #999 |
+| `/design/program` · `/settings` · `/sign-in/[[...rest]]`                                                    | +701: #999   |
+| `/` · `/_not-found` · `/privacy` · `/design/tokens` · `(lazy client chunks)`                                | 0            |
+
+- **#999, +701 to +1,402 B.** The athlete side list keeps its scroll position when you switch
+  athlete (`nav-rail-memory.tsx`, `nav-rail.tsx`), on the routes that load it.
+- After this run, `main` took #1001 (the privacy notice's server-rendered text, and one onboarding
+  copy string 22 characters longer) and #1002 (e2e only). The string is far inside the guard's
+  256 B noise allowance, so the paste is not re-measured for it; this PR's run on its final head
+  confirms the paste within that allowance.
 
 ## Why each step 1 move over 256 B happened
 
