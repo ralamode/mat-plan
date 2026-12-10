@@ -342,17 +342,6 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
   skeleton of the page's header, and a row in `app/pages-need-a-session.test.ts`'s `LOADING` list.
 - **Severity:** low. Pre-existing; found by the plan's UX lens.
 
-### The nav rail's athlete list scrolls back to the top when the rail mounts (added 2026-11-30, td-nav-rail-memory)
-
-- **What & why it's debt:** the athlete `<ul>` scrolls on its own once a household has about nine or
-  more athletes (`nav-rail.tsx`). Every page renders its own rail, so landing on a page resets that
-  scroll, and since the rail's memory the fallback's rail resets it too. A parent who scrolled to
-  athlete 12 and clicked sees the list jump back to the top, with the clicked row out of view.
-- **Impact:** large households only (today's has three). The marked row is still in the list.
-- **Proposed fix:** scroll the `aria-current` row into view (`block: 'nearest'`) when a rail mounts,
-  from the memory module's existing mount effects, or carry the list's `scrollTop` in the memory.
-- **Severity:** low. Pre-existing on landing; found by the plan's UX lens.
-
 ### Ten Server Actions resolve the household two to four times per call (added 2026-11-30, PERF-3 2a)
 
 - **What & why it's debt:** React's `cache()` does not share inside a Server Action
