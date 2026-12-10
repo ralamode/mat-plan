@@ -162,6 +162,9 @@ erasure graph".
   `householdRows`, so a new graph table turns its `RESTORE_PLAN` proof red until it is classified,
   and its round trip (`verify/restore.ts`) builds its fixture with this module's exported
   `populateEveryGraphTable`.
+  The runner (`scripts/restore-household.ts`, core `scripts/restore/run.ts`, `OPS-3` PR 4b) gates
+  production with this module's `erasureTargetIssue` and pin, and checks the migration journal with
+  `corrections/registry.ts`'s `appliedMigrations` and `checkoutMigrations`.
 - A library movement's join rows are matched by no household (`CAT-3` A1's S2 proof in
   `verify/catalog.ts`, mutations `318` and `319`). P7 cannot see that case: none of its fixture rows is
   on a global movement.
