@@ -3990,6 +3990,45 @@ async function verifyCopyWorkoutLocksTheSource(): Promise<void> {
       [".for('no key update')", ".for('key share', { of: schema.workouts })"],
       'FAM-1 copyWorkout: it locks the target block FOR NO KEY UPDATE, then the source workout row FOR KEY SHARE, and nothing else',
     );
+    // That list reads query-builder `.for(` calls only. Two other ways to take a lock stay out of the
+    // file, or the list above could pass with a lock on the source's block: raw SQL (`FOR SHARE` in a
+    // `tx.execute(sql…)`, mutation 674) and a first-party helper that locks (`lockProgram` on the
+    // source's program, mutation 675). The helpers below were each read for locks:
+    // `insertWorkoutOwnedBy` reads the TARGET block `FOR SHARE`, which this transaction already
+    // holds `FOR NO KEY UPDATE`, so it adds no wait; `setLocalLockTimeout` runs raw SQL in
+    // executor.ts, a `set_config`, not a lock. A new import here is judged for its locks first.
+    assert.ok(
+      !/\.execute\(|\bsql\s*`|\bsql\.raw\(/.test(copySrc),
+      'FAM-1 copyWorkout: it runs no raw SQL, so every lock it takes is a .for( the pin above reads',
+    );
+    assert.ok(
+      !/\bimport\s*\(|\brequire\s*\(/.test(copySrc),
+      'FAM-1 copyWorkout: it loads no module at run time, so its static imports are all it can call',
+    );
+    // Every binding a relative import brings in: named, `type`, default or `* as` (that one keeps
+    // its `* as`, so it can never match the list).
+    assert.deepEqual(
+      [...copySrc.matchAll(/^import\s+([^;]*?)\s+from\s+'\.[^']*';/gm)]
+        .flatMap((m) =>
+          m[1]!
+            .replace(/^type\s+/, '')
+            .replace(/[{}]/g, '')
+            .split(','),
+        )
+        .map((name) => name.replace(/^\s*type\s+/, '').trim())
+        .filter(Boolean)
+        .sort(),
+      [
+        'Executor',
+        'HouseholdScope',
+        'insertWorkoutOwnedBy',
+        'liveTemplateBlockIn',
+        'refuse',
+        'schema',
+        'setLocalLockTimeout',
+      ],
+      'FAM-1 copyWorkout: it calls no first-party helper but the ones read for locks (a lock helper such as lockProgram could lock the source block unseen)',
+    );
   });
   console.log(
     '✓ FAM-1 copyWorkout: the source workout is read FOR KEY SHARE under lock_timeout (a removal mid-call is not_found)',
