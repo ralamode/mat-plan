@@ -116,22 +116,22 @@ the Beta 1 Gantt (`l3` marked `active`, with `(this PR #NNN)`). **Each PR tests 
 focus and announcements** (L16) and turns its owed lines into tests; L1-7 adds only the browser run
 across all of them. Sizes exclude tests and docs.
 
-| #    | Seat | PR                                                        | Criteria                      | Waits for                                            | Size     |
-| ---- | ---- | --------------------------------------------------------- | ----------------------------- | ---------------------------------------------------- | -------- |
-| L-0  | 1    | This plan                                                 | —                             | —                                                    | docs     |
-| L1-w | 1    | The weigh-in's announcement joiner, for seat 2            | L12 (A-05)                    | L-0                                                  | ~20      |
-| L1-1 | 1    | An un-ticked set keeps its numbers after a reload         | L5                            | L-0                                                  | ~150     |
-| L1-2 | 1    | Where a set's numbers came from                           | L4                            | L1-5 (`use-row.ts`); R1; 2w's P80 writer             | ~200     |
-| L1-3 | 1    | A moved workout on the day page, and Move back            | P4; slice 3's lane L cell     | L-0                                                  | ~250     |
-| L1-4 | 1    | Extras: add, remove, Undo                                 | L11                           | L-0; R2, R3                                          | ~350     |
-| L1-5 | 1    | The set table's last rules                                | L6, L7, L15                   | L1-1 (`use-row.ts`)                                  | ~200     |
-| L1-6 | 1    | The day page fits 320 px at 200% text                     | L16 (layout)                  | L1-3, L1-4 (their controls sit in the rows); Q9; R10 | ~250     |
-| L1-7 | 1    | The browser run for L16                                   | L16                           | L1-5, L1-6                                           | ~150     |
-| L1-e | 1    | Lane L's e2e over each live screen, one PR per slice      | L4–L5; P4; L11                | each slice's integration PR                          | ~80 each |
-| L2-1 | 2    | The weigh-in's change since last time                     | L12 (Simple), L17             | R4; L1-w                                             | ~150     |
-| L2-2 | 2    | The note before a far weigh-in is saved                   | L13, L17, L16 on the weigh-in | L2-1; R6                                             | ~220     |
-| L2-3 | 2    | The same note on a weigh-in's Change                      | L13                           | L2-2; R7                                             | ~80      |
-| L2-e | 2    | The weigh-in's e2e, with 320 px at 200% and the note open | L12, L13, L16                 | L2-2                                                 | ~100     |
+| #    | Seat | PR                                                        | Criteria                      | Waits for                                        | Size     |
+| ---- | ---- | --------------------------------------------------------- | ----------------------------- | ------------------------------------------------ | -------- |
+| L-0  | 1    | This plan                                                 | —                             | —                                                | docs     |
+| L1-w | 1    | The weigh-in's announcement joiner, for seat 2            | L12 (A-05)                    | L-0                                              | ~20      |
+| L1-1 | 1    | An un-ticked set keeps its numbers after a reload         | L5                            | L-0                                              | ~150     |
+| L1-2 | 1    | Where a set's numbers came from                           | L4                            | L1-5 (`use-row.ts`); R1; 2w's P80 writer         | ~200     |
+| L1-3 | 1    | A moved workout on the day page, and Move back            | P4; slice 3's lane L cell     | L-0                                              | ~250     |
+| L1-4 | 1    | Extras: add, remove, Undo                                 | L11                           | L-0; R2, R3                                      | ~350     |
+| L1-5 | 1    | The set table's last rules                                | L6, L7, L15                   | L1-1 (`use-row.ts`)                              | ~200     |
+| L1-6 | 1    | The day page fits 320 px at 200% text                     | L16 (layout)                  | L1-3, L1-4 (their controls sit in the rows); R10 | ~250     |
+| L1-7 | 1    | The browser run for L16                                   | L16                           | L1-5, L1-6                                       | ~150     |
+| L1-e | 1    | Lane L's e2e over each live screen, one PR per slice      | L4–L5; P4; L11                | each slice's integration PR                      | ~80 each |
+| L2-1 | 2    | The weigh-in's change since last time                     | L12 (Simple), L17             | R4; L1-w                                         | ~150     |
+| L2-2 | 2    | The note before a far weigh-in is saved                   | L13, L17, L16 on the weigh-in | L2-1; R6                                         | ~220     |
+| L2-3 | 2    | The same note on a weigh-in's Change                      | L13                           | L2-2; R7                                         | ~80      |
+| L2-e | 2    | The weigh-in's e2e, with 320 px at 200% and the note open | L12, L13, L16                 | L2-2                                             | ~100     |
 
 Twelve build PRs (one of them a ~20-line copy addition) plus three slice e2e PRs, against the spec's
 5–7. Two causes: the panel found three pieces of lane L's that the spec's row leaves out (L5's
@@ -268,22 +268,26 @@ in L2-1. A `weigh-in-copy.test.ts` case, and the L17 word check over its output.
 The set table is `table-fixed` with rem columns that sum to 280–408 px at 200% text against a card of
 about 206 px, and the card header's count and Collapse do not wrap (lens 2's math). L1-6 builds what
 the prototype does there (`index.html:1258-1275, 2103-2145`): automatic table layout, Previous on its
-own line under each set, narrower fields below 20rem, a header row that wraps. **Enlarged text is
+own line under each set, a set's fields on their own line below 20rem (Q9), a header row that wraps. **Enlarged text is
 detected with rem-based media queries**, which follow the browser's text-size setting; the decision
-goes in `day-page.md`. Files: `set-table.tsx`, `row-parts.tsx`, `workout-card.tsx`, and the page's
-padding where the day screen sets it.
+goes in `day-page.md`. Files: `set-table.tsx`, `row-parts.tsx`, `workout-card.tsx`. The page's
+gutter is not the day screen's: it is `PAGE_COLUMN_BOX_CLASS` (`lib/constants.ts`), applied in
+`components/layout/app-shell.tsx`, so narrowing it changes every page, as the prototype does (R10).
 
 **The arithmetic, written into `day-page.md` with the rules.** L1-6 takes the prototype's whole
 enlarged-text rule set at 20rem (`index.html:2125-2145`), not the fields alone: the page's side
-padding to 0.5rem, the item's to 6 px, a superset's rule to 0, and the ✓ column down to the 44 px
-button (today `w-14`, 112 px at 200%, `set-table.tsx:204`). The workout band's `-mx-4 px-4`
-(`WORKOUT_BAND_CLASS`, `lib/constants.ts:626`, tied to the page's padding by `band-tokens.test.ts`)
-narrows with it, which is outside the seat: R10. At 320 px with 200% text the card's content box is
+padding to 0.5rem and the workout band's `-mx-4 px-4` with it (`PAGE_COLUMN_BOX_CLASS` and
+`WORKOUT_BAND_CLASS`, `lib/constants.ts:626`, tied by `band-tokens.test.ts`; outside the seat, R10),
+the item's to 6 px, a superset's rule to 0, and the ✓ column down to the 44 px button (today `w-14`,
+112 px at 200%, `set-table.tsx:204`). At 320 px with 200% text the card's content box is
 then 320 − 2 × 16 − 2 × 6 − 2 = 274 px (272 inside a superset). **The prototype's 2.25em fields do
 not hold the values**: 72 px wide, about 66 px inside, against `1012.5` (about 102 px at 32 px text)
 and `1000` (about 76 px). Fields sized for their widest value need Set (~40) + load (~108) + reps
-(~82) + ✓ (44) + cell padding (~16) = about 290 px, more than 272. **So a two-field set cannot sit on
-one line at that size, and how it breaks is Q9**, answered before L1-6 starts; L1-7's field check
+(~82) + ✓ (44) + cell padding (~16) = about 290 px, more than 272. **So at that size a two-field set
+takes two lines (Q9):** "Set N" on line one; both fields and the ✓ on line two, about 108 + 82 + 44 +
+16 = 250 px of 272, so the ✓ sits beside the values it records and the focus order matches the
+screen. Still one `tr` per set; fields keep their width (no 72 px field). A `tr` laid out as grid or
+flex keeps explicit table roles, or the PR shows an accessibility-tree check. L1-7's field check
 stays as written. A third field (two weights) is G1b's and chunk 9's to fit. **Each rule names the width and
 text-size pairs it hits:** a `max-width: 20rem` query fires at 320 px with normal text and at every
 phone width with 200% text; Previous moves to its own line only under the enlarged-text rule, never
@@ -369,20 +373,20 @@ from its seat's block in `lanes.ts` (seat 1: athletes a20–a24, ordinals 20000�
 Filed with the desk as one batch (`day-page-2`) and answered before this plan's PR opened (board
 record `lane/day-page/3a-panel-answers`). The six marked **contract owner** go to it as one batch PR;
 the three marked **lane** need no request and are built in the PR named. R10 came from round 2's fix
-re-check and is filed with Q9. Each blocks only the PR named.
+re-check; the desk put it in the same batch (`lane/day-page/narrow-set-row`). Each blocks only the PR named.
 
-| #   | As answered                                                                                                                                                                      | Who            | Blocks |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------ |
-| R1  | The pure, shared half of the fill with `copied` as a source, its case and the fake (owed line `:133`); the DB writer stays in 2w                                                 | contract owner | L1-2   |
-| R2  | An optional picker prop that hides its new-item entry ("Use as typed", `movement-picker.tsx:183-186`) for extras                                                                 | contract owner | L1-4   |
-| R3  | The preview harness hands the picker's options to the day screen; the live read is crossing 3 step 4, at `addExtra`'s Gate B                                                     | contract owner | L1-4   |
-| R4  | `page.tsx` reads the weigh-in before a logged day into a page prop; `lastBodyweight` unchanged; the read count held, with a logged-weight case added to `day-page.reads.test.ts` | contract owner | L2-1   |
-| R5  | The prototype's `bw.announce` joiner in `weigh-in-copy.ts` (seat 1, L1-w), composed in `bodyweight-form.tsx` (seat 2, L2-1)                                                      | lane           | L2-1   |
-| R6  | `e2e/steps.ts` confirms the weigh-in note when it shows                                                                                                                          | contract owner | L2-2   |
-| R7  | An optional pre-submit prop on `single-value-amend.tsx`, paired with R4                                                                                                          | contract owner | L2-3   |
-| R8  | `UndoLine` wrapped in the lane's own `<li>` while an undo is possible; `UndoLine` unchanged                                                                                      | lane           | L1-4   |
-| R9  | The width rides `expectNoHorizontalOverflow`'s `label` argument (`e2e/contexts.ts:77`); no change to `contexts.ts`                                                               | lane           | L1-7   |
-| R10 | `WORKOUT_BAND_CLASS`'s `-mx-4 px-4` narrows with the page's padding under L1-6's enlarged-text rule (`band-tokens.test.ts` ties them)                                            | contract owner | L1-6   |
+| #   | As answered                                                                                                                                                                                                                      | Who                      | Blocks |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------ |
+| R1  | The pure, shared half of the fill with `copied` as a source, its case and the fake (owed line `:133`); the DB writer stays in 2w                                                                                                 | contract owner           | L1-2   |
+| R2  | An optional picker prop that hides its new-item entry ("Use as typed", `movement-picker.tsx:183-186`) for extras                                                                                                                 | contract owner           | L1-4   |
+| R3  | The preview harness hands the picker's options to the day screen; the live read is crossing 3 step 4, at `addExtra`'s Gate B                                                                                                     | contract owner           | L1-4   |
+| R4  | `page.tsx` reads the weigh-in before a logged day into a page prop; `lastBodyweight` unchanged; the read count held, with a logged-weight case added to `day-page.reads.test.ts`                                                 | contract owner           | L2-1   |
+| R5  | The prototype's `bw.announce` joiner in `weigh-in-copy.ts` (seat 1, L1-w), composed in `bodyweight-form.tsx` (seat 2, L2-1)                                                                                                      | lane                     | L2-1   |
+| R6  | `e2e/steps.ts` confirms the weigh-in note when it shows                                                                                                                                                                          | contract owner           | L2-2   |
+| R7  | An optional pre-submit prop on `single-value-amend.tsx`, paired with R4                                                                                                                                                          | contract owner           | L2-3   |
+| R8  | `UndoLine` wrapped in the lane's own `<li>` while an undo is possible; `UndoLine` unchanged                                                                                                                                      | lane                     | L1-4   |
+| R9  | The width rides `expectNoHorizontalOverflow`'s `label` argument (`e2e/contexts.ts:77`); no change to `contexts.ts`                                                                                                               | lane                     | L1-7   |
+| R10 | The page gutter (`PAGE_COLUMN_BOX_CLASS`, applied in `app-shell.tsx`) and `WORKOUT_BAND_CLASS`'s `-mx-4 px-4` narrow together at small widths, with `band-tokens.test.ts`; one UX reviewer at 360 px across the pages it changes | contract owner (R-batch) | L1-6   |
 
 ## Test plan
 
@@ -428,9 +432,10 @@ action; the Move, Change days and missed-workout sheets (lane P); "Try the start
 
 ## Answered questions
 
-Asked of the desk as `day-page-1` and `day-page-2` (2026-12-10), answered the same day, reviewed on
-Fable, favouring the prototype and the contract (board records `lane/day-page/3a-plan-answers` and
-`lane/day-page/3a-panel-answers`). None needs a Delta.
+Asked of the desk as `day-page-1`, `day-page-2` and `day-page-3` (2026-12-10), answered the same day,
+reviewed on Fable, favouring the prototype and the contract (board records
+`lane/day-page/3a-plan-answers`, `lane/day-page/3a-panel-answers` and `lane/day-page/narrow-set-row`).
+None needs a Delta.
 
 | #   | Question                                                    | Answer                                                                                                                                                      |
 | --- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -443,15 +448,9 @@ Fable, favouring the prototype and the contract (board records `lane/day-page/3a
 | Q7  | Does L13's note run on a weigh-in's Change in G1a?          | **Yes**, on the screen, skipping the edited row, as the prototype does (L2-3, R7)                                                                           |
 | Q8  | May yesterday's extra be removed, when it cannot come back? | **Yes**, on any writable day; `extra.why.yesterday` already states the limit                                                                                |
 
-## Open questions
+| Q9 | How does a two-field set break at 320 px with 200% text? | **"Set N" on line one; both fields and the ✓ on line two**, one `tr` per set, fields at full width, table roles kept (the prototype's own weigh-in rule). The lane proposed the ✓ on line one; the desk put it beside its values. No Delta |
 
-- **Q9 · How a two-field set breaks at 320 px with 200% text** (filed with the desk; blocks L1-6
-  only). Fields that show their widest value need about 290 px against 274 (§ L1-6). **Proposed:**
-  under the enlarged-text rule only, a set's fields wrap to a second line inside the row, under the
-  set number, with the ✓ staying on the first line at the row's end, where the thumb expects it; the
-  table stays a table (one `tr` per set). Rejected: the prototype's 2.25em fields, which hide the
-  end of `1012.5` and `1000` (WCAG 1.4.4); and a field that scrolls its value, which a person on a
-  gym floor will not think to do.
+There are no open questions.
 
 ## Review-response log (adversarial panel)
 
@@ -549,3 +548,8 @@ lens's P2, outside the seat). Three P2s went to the `Tech-Debt (Beta 1)` sheet: 
 failure message always says 360px, whatever width the test ran at", "The far-weigh-in note on a
 weigh-in's Change cannot suggest the other unit", "Removing yesterday's extra does not say that it
 cannot be added back".
+
+**Q9 answered** (`lane/day-page/narrow-set-row`): "Set N" on line one, both fields and the ✓ on line
+two, at about 250 px of 272; R10 joins the contract owner's batch and covers the page gutter, which
+`app-shell.tsx` applies, not the day screen (the revision had said otherwise; corrected). U2-S1'
+re-checked on that fix alone.
