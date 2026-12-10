@@ -246,7 +246,8 @@ ALTER TABLE entry_set_quantities ADD COLUMN no_copy boolean;
   clears the mark with NULL only.** Added now because every row is NULL; once a writer stores the
   column it would cost a NOT VALID PR and a VALIDATE PR. Proof: a refusal of `false`; mutation `789`.
 - **Amendment (2026-12-10, board `lane/migrations/a-amended-at`, spec § Delta 7 decision 1):** (a) also
-  adds a nullable `entries.amended_at timestamptz`, no default, no backfill: the amend sets it, the
+  adds a nullable `entries.amended_at timestamptz` (superseded below: it is `entries.amended`, a
+  boolean, and M10 reads that name), no default, no backfill: the amend sets it, the
   revive clears it, and a ✓ replay answers `applied: false` while it is set. Still one file and one PR,
   behind the same promotion gate. The lock becomes `LOCK TABLE entries, entry_sets,
 entry_set_quantities`, the writers' order (`log-row.ts` inserts the entry first; `amendRow` takes
