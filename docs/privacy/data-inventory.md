@@ -42,11 +42,15 @@ only way a notice about minors' health data is worth anything.
 > script. Its ledger entry gains what the script prints (grain, outcome, restore point, target host,
 > the production pin line) and, by decision _(maintainer, 2026-12-05, erasure-9 Q2)_, the requesting
 > household's `public_id` and the program list with each keep-or-remove answer (ids and answers
-> only). Removing a program with an athlete waits for 3b on the owner's request, so a waiting entry is
-> held until the erasure runs, or deleted when the request is withdrawn; §8 says what it holds and how
-> long. An adult's own request never waits, and a copy or a typed item to remove never does
+> only). An adult's own request never waits, and a copy or a typed item to remove never does
 > _(maintainer, 2026-12-07)_: each is its own request, recorded when the household answers and run
-> after the erasure. The entry also records who asked (`owner` or `adult`), and its household id comes from the requester's own
+> after the erasure. 🔴 **§8 re-read 2026-12-09 for `PRIV-3` 3b-ii**: a program's "remove" no longer
+> waits either. `remove-programs` removes it right after the erasure, so the `waiting` entry is gone,
+> and the removal's own entry (household `public_id`, program ids, each kept copy's id with its answer,
+> outcome, target host) is kept to the erasure's restore window; a `refused: asked again` one until the
+> household answers, at most 30 days _(maintainer, 2026-12-08, erasure-19)_; a `held: maintainer` one
+> until the removal runs, asked again after 7 days. §8 says what it holds and
+> how long. Nothing is received or sent anywhere new. The entry also records who asked (`owner` or `adult`), and its household id comes from the requester's own
 > sign-in. The athlete's name and id tail are printed to the
 > operator to compare with the request and recorded nowhere. Nothing is received or sent anywhere new.
 > 🔴 **§7 re-read 2026-12-04 for Sentry's build telemetry** (#909): `withSentryConfig` now sets
@@ -602,8 +606,9 @@ tables are `HOUSEHOLD_GRAPH` in `packages/db/src/erasure/graph.ts` and §1b's se
 and when a table with a `household_id` or `profile_id` column is not in the graph. It proves the set
 of tables. **Every column of those tables is now named** (`BETA1-G1`, 2026-12-01): each is in its
 row's "Personal columns" cell below, or is one of two kinds held not personal (below the table).
-Lane O's O4 test (`BETA1-G1` chunk 5a) will check that mechanically once it lands; until then, and
-for the descriptions themselves always, a reviewer does.
+`packages/db/src/privacy-inventory.test.ts` (`BETA1-G1` O4, #889) checks that mechanically: a column
+of a graph table that is neither named in its row nor one of those two kinds fails it. The
+descriptions themselves a reviewer checks.
 
 ### 1a. Household-reachable (personal data)
 
@@ -1206,14 +1211,12 @@ Both are kept until the athlete is erased, the household deleted, or the program
 They have no profile column: an instruction or a target written for one child survives that child's
 erasure, as `workouts.name` and `description` and a week slot's `label` already do. The runbook's "Erase one athlete" asks the
 household, before the cooling-off, about each program only that athlete was ever on (the dry run's
-programs list), and removes it too if they say so; ⚠️ since `PRIV-3` 3-ii that removal waits for 3b,
-so, on the owner's request, an athlete whose household says "remove" is not erased until then (the
-notice says so), or the household keeps the program now and asks for it through "Remove one
-program". An adult's own request never waits: the athlete is erased and the program removed
-afterwards through "Remove one program" _(maintainer, 2026-12-07)_. They
-go with the household (runbook steps 8a, 9).
+programs list), and removes it too if they say so: since `PRIV-3` 3b-ii, by `remove-programs`, right
+after the athlete's erasure (step 5a), whoever asked. If another athlete starts on it or logs against
+it in between, it is not removed and the household is asked again. They go with the household
+(runbook steps 8a, 9).
 
-**A copied workout (`copyWorkout`, FAM-1 6a-iii-b) is another place a child's instructions and loads live.** A copy is an independent, household-owned set of rows: the source's name and description, every live item's notes, rest note, superset label and reps, and every prescribed quantity (a load, once the program is assigned to one athlete), plus the source program's name frozen in `copied_from_program_name` (which can be "<child>'s program"). Erasing one athlete does not remove a copy: it belongs to the program it was copied into. ✅ **Since PRIV-3 (#561)** the "Erase one athlete" REPORT lists, for each program only that athlete was on, its workouts copied into other programs (part 2), and the household chooses: keep, remove the source and keep the copy, or remove both (which removes the whole program the copy is in, under the same other-athlete check). ⚠️ Since `PRIV-3` 3-ii the runbook's hand step 4b is gone: a "remove" answer for the source program waits for 3b, which scripts it, and on the owner's request the athlete waits with it (an adult's own request never does: the program is removed afterwards); a "remove" for a copy does not wait: the athlete is erased, and the copy is removed afterwards through "Remove one program, workout or typed item on request". Part 2 stays a read-only hand query, and lists only copies in the same household's programs (a copy in another household's is counted, never identified). Since 7a-ii a Server Action calls `copyWorkout`, and since 7b-i the program page's Copy reaches it. ✅ **Since 7a-ii the notice says so** (`notice.md`, "Before anything is removed we ask you about three things"): a copied workout is asked about too, a kept copy keeps the instructions, the targets and the source program's name, and removing it removes the program it was copied into, only when no other athlete trained on that program. The same sentence now names the household's typed movements, which PRIV-3's report part 3 asks about.
+**A copied workout (`copyWorkout`, FAM-1 6a-iii-b) is another place a child's instructions and loads live.** A copy is an independent, household-owned set of rows: the source's name and description, every live item's notes, rest note, superset label and reps, and every prescribed quantity (a load, once the program is assigned to one athlete), plus the source program's name frozen in `copied_from_program_name` (which can be "<child>'s program"). Erasing one athlete does not remove a copy: it belongs to the program it was copied into. ✅ **Since PRIV-3 (#561)** the "Erase one athlete" REPORT lists, for each program only that athlete was on, its workouts copied into other programs (part 2), and the household chooses: keep, remove the source and keep the copy, or remove both (which removes the whole program the copy is in, under the same other-athlete check). Since `PRIV-3` 3b-ii a "remove" answer for the source program is run by `remove-programs` right after the erasure, which keeps a copy in the household's other programs (its link cleared, `copied_from_program_name` left) and lists it, so the household chooses keep, clear the name, or remove for each; a "remove" for a copy does not wait: the athlete is erased, and the copy is removed afterwards through "Remove one program, workout or typed item on request". Part 2 stays a read-only hand query, and lists only copies in the same household's programs (a copy in another household's is counted, never identified). Since 7a-ii a Server Action calls `copyWorkout`, and since 7b-i the program page's Copy reaches it. ✅ **Since 7a-ii the notice says so** (`notice.md`, "Before anything is removed we ask you about three things"): a copied workout is asked about too, a kept copy keeps the instructions, the targets and the source program's name, and removing it removes the program it was copied into, only when no other athlete trained on that program. The same sentence now names the household's typed movements, which PRIV-3's report part 3 asks about.
 
 **A household's own item (`movements` with `household_id`, written by the strength form and by "+ New item", a Server Action since 7a-ii, registered since 7b-i, on a screen since 7b-ii) is NOT removed with one athlete either.** It has no profile column. Erasing an athlete hard-deletes their entries, and the item stays: since 6a-iii-a the picker lists it whether or not anything uses it, so a label written about one child ("<child>'s knee band") is still listed after that child's erasure. It goes with the household (runbook step 11, a hard delete). ✅ **Since PRIV-3 (#561)** the "Erase one athlete" REPORT lists them (part 3): the household's own items nothing would reference once the athlete is gone, to keep or remove. The app cannot remove an item, so a removal is a correction; since `PRIV-3` 3-ii it does not hold the athlete's erasure, and is its own request ("Remove one program, workout or typed item on request") after it. An in-place edit overwrites with no history. **What a save hides instead, and keeps until the household is deleted** (since 6a-ii; nothing purges): under plan D19 a **removed** card's row and a **swapped** item's replaced row keep their instructions, rest note, superset label, reps, `client_id` and quantities (a prescribed load among them); a target **cleared** from a kept card is hidden with its value, and re-adding one writes a new row, so hidden targets accumulate; a workout saved **empty** hides every card. A hidden card's id is refused by the next save, so nothing in the app can show, restore, export or erase these rows. ✅ Since 7b-i the notice names them, in "Programs you build yourself": a removed or swapped exercise, a cleared target and a workout saved empty, hidden, not erased.
 
@@ -1291,17 +1294,12 @@ household's `public_id`, read from the requester's own sign-in membership and ne
 row _(maintainer, 2026-12-05, erasure-9 Q2)_; who asked (`owner` or `adult`); grain `athlete`; the
 programs the dry run listed as only that athlete's, each with the household's keep-or-remove answer
 (program `public_id`s and answers only, never a name or an internal id, never a copy's or an item's
-answer; erasure-9 Q2); the outcome (`committed`, `unknown` and its reconciliation, `waiting`, or
+answer; erasure-9 Q2); the outcome (`committed`, `unknown` and its reconciliation, or
 `cancelled`); the apply's restore point; the target host; the apply's `production pin: yes` line and
 the checkout's commit; the verifying channel and the dates; and no Clerk ids unless the adult athlete
 also asked for their sign-in account to go. Never the athlete's name or the id tail the dry run
 prints to compare with the request, and never the requester's Clerk id, which is read at a hidden
-prompt to check the household and not kept. **A waiting athlete entry**: on the owner's request only,
-the household answered "remove" for a program, which waits for `PRIV-3` 3b, so the athlete is not
-erased yet; an adult's own request never waits _(maintainer, 2026-12-07)_. It holds the
-profile `public_id`, the requesting household's `public_id`, who asked, the program list and its
-answers, the verifying channel and the request date, and it is kept until the erasure runs and then
-its restore window has passed, however long that wait is. **A withdrawn request** (`cancelled`, at
+prompt to check the household and not kept, and never the dry run's `removable` marks. **A withdrawn request** (`cancelled`, at
 any point before the apply) has its entry deleted then. **An item entry** ("Remove one program, workout or typed item on request") holds the removed
 program's, workout's or item's `public_id`, the household's keep-or-remove answers by the `public_id` of
 each copy or item they were asked about, whether the alternative was offered and the removal accepted,
@@ -1311,8 +1309,22 @@ entry is kept, with its new, neutral name so a restore can be replayed, and neve
 on it, and no Clerk ids. One that follows an athlete's erasure (a copy's or an item's "remove", or a
 program's on an adult's own request) is opened when the household gives that answer, marked `follows
 an athlete erasure` with that request's date, holds nothing of the athlete's (never the profile's
-`public_id`), and is held until the erasure has run (its pause, or its wait for `PRIV-3` 3b); if the
-erasure is withdrawn, it is deleted then unless the household says that removal still stands. It exists only because `OPS-3` cannot
+`public_id`), and is held until the erasure has run; if the erasure is withdrawn, it is deleted then
+unless the household says that removal still stands. **A program removal run by `remove-programs`**
+("Erase one athlete" step 5a, or a program nothing refers to, `PRIV-3` 3b-ii) is one entry per
+program removed, each holding the household's `public_id` and the program's `public_id`, the run's
+first entry also its kept copies' `public_id`s with the household's answer (keep, clear the name, or
+remove), the outcome
+(`committed`; `unknown` and its read-back; `refused: asked again`; `held: maintainer`, when another
+household's row blocks it, told to no one; `withdrawn`), the target host and the dates; never which check refused or
+whose row it was. After an athlete erasure it is kept until that erasure's restore window has passed
+(7 days), since no second branch is cut and a replay after a restore re-applies the removal from it; when it ran
+more than 4 days after the erasure, until 3 days after the removal, with its own branch; on an
+ordinary request, as an item entry (3 days). `refused: asked again` is kept until the household
+answers: asked once more, with no answer 30 days after that question it counts as keep and the
+entry is deleted _(maintainer, 2026-12-08, erasure-19)_; `held: maintainer` until the removal runs,
+then as `committed`, or, after 7 days, asked again as `refused: asked again`; `withdrawn` is deleted then. A `waiting` athlete entry left from before 3b-ii is
+kept as it was until step 5a runs for its programs, then as an athlete entry. It exists only because `OPS-3` cannot
 make a deletion survive a database restore without it, it lives **outside git and outside the restorable database**,
 and it is deleted once the restore windows have passed.
 

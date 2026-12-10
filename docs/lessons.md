@@ -688,6 +688,15 @@ same-origin` (`REFERRER_POLICY`); never `serverActions.allowedOrigins: ['null']`
   re-rendered to day B's row, and Save amended B. → Key every stateful island on what it edits
   (`key={`amend-${entryId}`}`), as the create form is keyed on the day. (V1-24 PR 1b)
 
+- **Focusing in `requestAnimationFrame` after an `await` can run before React renders the element.**
+  The setup screen called `setFailed(true)` then `requestAnimationFrame(() => ref.current?.focus())`.
+  An update after an `await` is not a discrete event, so React commits it on its own schedule, and
+  under CI load the frame came first: the ref was `null`, focus went nowhere, and the retry test
+  failed in CI three times while passing locally. Waiting longer in the test cannot help. → Focus a node
+  that the same update mounts **from an effect** keyed on that update (a counter if it can repeat),
+  and prove it with a test that stubs `requestAnimationFrame` to call back at once, which fails on the
+  frame version. A target that is already on screen is not at risk. (#989)
+
 ## Vitest / RTL (component tests)
 
 - **A `fetch` stub installed after importing Clerk's backend SDK is never called, and the request
