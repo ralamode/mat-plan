@@ -126,7 +126,8 @@ name: string; pendingLabel: string; pendingName: string; run(): Promise<void> }`
   recorded** (so never on its first callback), runs the "never under the bar" step that ends
   `holdUnderThumb` (`ui/use-attempt.ts:59-64`) on the focused element: if its bottom is below the
   bar's top, scroll by the difference plus 8px. **It returns early** unless the focused element is
-  an `HTMLElement` other than `document.body` and outside the bar (`barRef.current.contains(el)`):
+  an `HTMLElement` other than `document.body`, outside the bar (`barRef.current.contains(el)`) and
+  outside any dialog (`el.closest('[role="dialog"]')`, a fixed overlay the page's scroll does not move):
   `<body>`'s bottom is the document's, and Move back sits in the bar, so either would scroll the page
   for nothing (UX2 round-3 P1). `components/ui/**` is the contract owner's, so
   that step is a four-line `keepAboveBar` in `program-screen.tsx`, and a Tech-Debt row asks to share
@@ -380,6 +381,9 @@ UX2-R1 fixed (the class compiles under tailwindcss 4.3.5), `P0 0 · P1 1 · P2 1
 | ------ | --------- | ---------------------------------------------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------- |
 | UX2-R3 | UX 2 (P1) | `keepAboveBar` on `<body>`, or on Move back inside the bar, scrolls the page for nothing | **holds (P1)** | Early return for `<body>` and the bar's own controls; only on a rise in height; two unit tests |
 | UX2-R4 | UX 2 (P2) | Write the variable with `setProperty`, never in server markup (CSP)                      | **accepted**   | Written into § The bar                                                                         |
+
+Round 3's re-check of UX2-R3: fixed, `P0 0 · P1 0 · P2 1` (skip the step while focus is in a dialog:
+a one-condition fix, written into § The bar). **No P0 or P1 is open; the panel is closed.**
 
 Found outside the diff, filed as a Tech-Debt row before the shipit: the sheet's "moved from
 {fromDay}" radio hint against its "the workout from {firstDueDay}" line for one chained entry (#987).
