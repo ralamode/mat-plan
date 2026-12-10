@@ -13,6 +13,12 @@ import { BODYWEIGHT_COPY, INPUT_CLASS } from '@/lib/constants';
 
 import { type ActionState, INITIAL_ACTION_STATE } from './action-state';
 import { logBodyweightAction } from './actions';
+import {
+  FAR_SAVE_ATTR,
+  FarWeighInNote,
+  useFarWeighIn,
+  type WeighInReference,
+} from './bodyweight-far-note';
 import { DayField } from './day-field';
 import { LogTick, TickedCopy } from './log-tick';
 import { useSingleValueLive } from './single-value-live';
@@ -26,12 +32,21 @@ import { useSingleValueLive } from './single-value-live';
  * and a 44px ✓. Measured at 328px of content: field 200, select 60, ✓ 44. Without the min-width the
  * input's intrinsic width (~256px) pushes the ✓ onto a second line, which no gate sees, so the row has
  * no `flex-wrap`: a regression is horizontal overflow instead, which `e2e/a11y.spec.ts` catches.
+ *
+ * **Except below 20rem** (BETA1-G1 3a, L2-2; L16): a rem media query follows the browser's text
+ * size, so it fires at 320px with normal text and at every phone width with 200% text, where the
+ * three cannot share one line. There the row wraps; at 360px and up with normal text it never does.
+ *
+ * ## The far weigh-in's note (L13, `bodyweight-far-note.tsx`)
+ *
+ * A ✓ on a weight more than 8% from `reference` stores nothing and asks first; the screen's alone.
  */
 export function BodyweightForm({
   profileId,
   day,
   lastTime,
   initialUnit,
+  reference = null,
 }: {
   profileId: string;
   day: string;
@@ -39,6 +54,8 @@ export function BodyweightForm({
   lastTime: string | null;
   /** The last weigh-in's unit, so a kg athlete is not shown `Last time 38 kg` over an `lb` select. */
   initialUnit?: BodyweightUnit;
+  /** The last weigh-in, which L13's note measures a new one from; `null` for none. */
+  reference?: WeighInReference | null;
 }) {
   const live = useSingleValueLive();
   const [state, formAction, pending] = useActionState(
@@ -83,14 +100,16 @@ export function BodyweightForm({
   });
   const inputRef = useRef<HTMLInputElement | null>(null);
   const takeFocus = live.focusRef('field');
+  const far = useFarWeighIn(reference);
 
-  const ids = { value: useId(), unit: useId(), hint: useId(), error: useId() };
+  const ids = { value: useId(), unit: useId(), hint: useId(), error: useId(), note: useId() };
   const valueErr = blank ? BODYWEIGHT_COPY.blankLog : state.fieldErrors?.value?.[0];
   // The island's status is in it too: after a clear, focus lands here, and arriving focus reads
   // "Bodyweight cleared. It was 84.5 lb." even if it pre-empted the live region's announcement.
   const describedBy = [
     lastTime ? ids.hint : null,
     valueErr ? ids.error : null,
+    far.note ? ids.note : null,
     live.alertId,
     live.statusId,
   ]
@@ -107,7 +126,11 @@ export function BodyweightForm({
           e.preventDefault();
           setBlank(true);
           inputRef.current?.focus();
+          return;
         }
+        // The note's "Save N lb" stores at once (Q6); any other submit is a ✓ the note may hold.
+        if ((e.nativeEvent as SubmitEvent).submitter?.hasAttribute(FAR_SAVE_ATTR)) far.clear();
+        else if (far.holds(value, unit)) e.preventDefault();
       }}
       className="flex flex-col gap-2"
     >
@@ -119,7 +142,7 @@ export function BodyweightForm({
           {lastTime}
         </p>
       ) : null}
-      <div className="flex items-end gap-3">
+      <div className="flex items-end gap-3 [@media(max-width:20rem)]:flex-wrap">
         <div className="flex min-w-[72px] flex-1 flex-col gap-1.5">
           <label htmlFor={ids.value} className="text-sm font-medium">
             {BODYWEIGHT_COPY.weightLabel}
@@ -140,6 +163,7 @@ export function BodyweightForm({
             onChange={(e) => {
               setValue(e.target.value);
               setBlank(false);
+              far.clear();
             }}
             aria-invalid={valueErr ? true : undefined}
             aria-describedby={describedBy}
@@ -155,7 +179,10 @@ export function BodyweightForm({
             name="unit"
             ref={unitRef}
             value={unit}
-            onChange={(e) => setUnit(e.target.value as BodyweightUnit)}
+            onChange={(e) => {
+              setUnit(e.target.value as BodyweightUnit);
+              far.clear();
+            }}
             className={INPUT_CLASS}
           >
             {BODYWEIGHT_UNITS.map((u) => (
@@ -179,6 +206,22 @@ export function BodyweightForm({
             valueErr
           )}
         </p>
+      ) : null}
+
+      {far.note ? (
+        <FarWeighInNote
+          key={far.note.key}
+          note={far.note}
+          textId={ids.note}
+          tickLabel={BODYWEIGHT_COPY.logLabel}
+          onFix={() => {
+            // Back to the field, the caret after the number, and nothing saved.
+            const input = inputRef.current;
+            input?.focus();
+            input?.setSelectionRange(input.value.length, input.value.length);
+            far.clear();
+          }}
+        />
       ) : null}
     </form>
   );

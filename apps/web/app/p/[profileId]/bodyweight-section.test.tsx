@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
-import { DEFAULT_BODYWEIGHT_UNIT, IMPLAUSIBLE_BODYWEIGHT_MESSAGE } from '@mat-plan/shared';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  DEFAULT_BODYWEIGHT_UNIT,
+  excludedWordsIn,
+  IMPLAUSIBLE_BODYWEIGHT_MESSAGE,
+  SURE_GRACE_MS,
+} from '@mat-plan/shared';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,11 +25,14 @@ import {
   CLOSED_DAY_NOTICE,
   LAST_TIME_PREFIX,
 } from '@/lib/constants';
+import type { LastBodyweightDTO } from '@/lib/dal/entries';
 import type { LoggedBodyweight } from '@/lib/entries/activity-totals';
 import { formatValueUnit } from '@/lib/entries/format-value-unit';
+import { noteWhen } from '@/lib/entries/last-time';
 
 import { DAY_COPY } from '@/components/day/day-copy';
 import { openFolded } from '@/components/day/day-test-utils';
+import { WEIGH_IN_COPY } from '@/components/day/weigh-in-copy';
 
 import { editBodyweightAction, logBodyweightAction } from './actions';
 import { BodyweightSection } from './bodyweight-section';
@@ -253,6 +261,213 @@ describe('BodyweightSection — the ✓ (plan W3, W6)', () => {
     expect(clientId(), 'a re-render of the SAME day must keep its key (idempotency)').toBe(first);
     rerender(section({ day: NEXT_DAY }));
     expect(clientId(), 'a new day must not inherit the previous day’s key').not.toBe(first);
+  });
+});
+
+describe('BodyweightSection — the note before a far weigh-in (BETA1-G1 3a L2-2; L13, L16)', () => {
+  /** The last weigh-in, the day before. */
+  const LAST: LastBodyweightDTO = { value: 70.9, unit: 'lb', day: '2026-09-29' };
+  const refLine = WEIGH_IN_COPY.refDay(noteWhen(DAY, LAST.day), formatValueUnit(70.9, 'lb'));
+  const FAR = { typed: '77.9', shown: formatValueUnit(77.9, 'lb'), gap: formatValueUnit(7, 'lb') };
+  const note = () => screen.queryByRole('group', { name: /^Check the number/ });
+  const saveButton = () => screen.getByRole('button', { name: WEIGH_IN_COPY.saveValue(FAR.shown) });
+  const fixButton = () => screen.getByRole('button', { name: WEIGH_IN_COPY.fixNumber });
+  const unitSelect = () => screen.getByLabelText(BODYWEIGHT_COPY.unitLabel) as HTMLSelectElement;
+  /** The clock the grace reads: set per tap, so the test says how far apart two taps are. */
+  let now = 1_000_000;
+  beforeEach(() => {
+    now = 1_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const tick = async (value?: string) => {
+    if (value !== undefined) fireEvent.change(field(), { target: { value } });
+    await act(async () => {
+      fireEvent.click(logButton());
+    });
+  };
+  const sentValue = () =>
+    (vi.mocked(logBodyweightAction).mock.calls[0]![1] as FormData).get('value');
+
+  it('a far ✓ stores nothing and asks, naming the number, the difference and the reference', async () => {
+    render(section({ last: LAST }));
+    await tick(FAR.typed);
+    expect(logBodyweightAction).not.toHaveBeenCalled();
+    const group = note()!;
+    expect(group.textContent).toContain(WEIGH_IN_COPY.checkNumber(FAR.shown, FAR.gap, refLine));
+    // A question, not an error: no alert, no aria-invalid, and the field is described by it.
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(field().getAttribute('aria-invalid')).toBeNull();
+    const textId = group.getAttribute('aria-labelledby')!;
+    expect(field().getAttribute('aria-describedby')!.split(' ')).toContain(textId);
+  });
+
+  it('the note takes focus and the live region stays quiet (L16)', async () => {
+    render(section({ last: LAST }));
+    await tick(FAR.typed);
+    expect(document.activeElement).toBe(note());
+    expect(note()!.getAttribute('tabindex')).toBe('-1');
+    expect(statusText()).toBe('');
+  });
+
+  it('"Fix the number" comes first and cannot submit; "Save N lb" is the primary', async () => {
+    render(section({ last: LAST }));
+    await tick(FAR.typed);
+    const [fix, save] = within(note()!).getAllByRole('button');
+    expect(fix).toBe(fixButton());
+    expect(save).toBe(saveButton());
+    expect(fix!.getAttribute('type')).toBe('button');
+    expect(save!.getAttribute('type')).toBe('submit');
+  });
+
+  it('a ✓ within the grace is ignored; a ✓ on the same value after it stores (K8)', async () => {
+    render(section({ last: LAST }));
+    await tick(FAR.typed);
+    now += SURE_GRACE_MS - 1;
+    await tick();
+    expect(logBodyweightAction).not.toHaveBeenCalled();
+    expect(note()).not.toBeNull();
+    now += 1;
+    await tick();
+    expect(logBodyweightAction).toHaveBeenCalledOnce();
+    expect(sentValue()).toBe(FAR.typed);
+  });
+
+  it('"Save N lb" stores at once, inside the grace too (Q6), and focus goes to Change after', async () => {
+    const { rerender } = render(section({ last: LAST }));
+    await tick(FAR.typed);
+    await act(async () => {
+      fireEvent.click(saveButton());
+    });
+    expect(logBodyweightAction).toHaveBeenCalledOnce();
+    expect(sentValue()).toBe(FAR.typed);
+    expect(note()).toBeNull();
+    const w = weight(77.9);
+    rerender(section({ last: LAST, logged: [w] }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: changeLabel(BODYWEIGHT_COPY.changeSubject, shown(w)) }),
+    );
+  });
+
+  it('"Fix the number" saves nothing and puts the caret at the end of the field', async () => {
+    render(section({ last: LAST }));
+    await tick(FAR.typed);
+    fireEvent.click(fixButton());
+    expect(logBodyweightAction).not.toHaveBeenCalled();
+    expect(note()).toBeNull();
+    expect(document.activeElement).toBe(field());
+    expect(field().selectionStart).toBe(FAR.typed.length);
+    expect(field().selectionEnd).toBe(FAR.typed.length);
+    // Asked again on the next ✓: Fix is not an answer.
+    now += SURE_GRACE_MS;
+    await tick();
+    expect(logBodyweightAction).not.toHaveBeenCalled();
+    expect(note()).not.toBeNull();
+  });
+
+  it('is tied to its number: typing clears it, a near value stores at once, a far one asks again', async () => {
+    render(section({ last: LAST }));
+    await tick(FAR.typed);
+    const textId = note()!.getAttribute('aria-labelledby')!;
+    fireEvent.change(field(), { target: { value: '78' } });
+    expect(note()).toBeNull();
+    expect(field().getAttribute('aria-describedby')!.split(' ')).not.toContain(textId);
+    await tick();
+    expect(logBodyweightAction).not.toHaveBeenCalled();
+    expect(note()!.textContent).toContain(formatValueUnit(78, 'lb'));
+    now += SURE_GRACE_MS;
+    await tick('72');
+    expect(logBodyweightAction).toHaveBeenCalledOnce();
+    expect(sentValue()).toBe('72');
+  });
+
+  it('a unit change clears it, and the ✓ judges the value in the new unit', async () => {
+    render(section({ last: LAST }));
+    await tick('32.2');
+    expect(note()).not.toBeNull();
+    fireEvent.change(unitSelect(), { target: { value: 'kg' } });
+    expect(note()).toBeNull();
+    // 70.9 lb is about 32.16 kg: near, so it stores.
+    await tick();
+    expect(logBodyweightAction).toHaveBeenCalledOnce();
+  });
+
+  it('a number that fits the other unit adds "Did you mean kg?", naming the ✓ by its label', async () => {
+    render(section({ last: LAST }));
+    await tick('32.2');
+    expect(note()!.textContent).toContain(
+      WEIGH_IN_COPY.otherUnit('kg').replace('✓', `✓${BODYWEIGHT_COPY.logLabel}`),
+    );
+    // A far number that fits no unit says no such thing.
+    cleanup();
+    render(section({ last: LAST }));
+    await tick(FAR.typed);
+    expect(note()!.textContent).not.toContain(WEIGH_IN_COPY.otherUnit('kg').slice(0, 12));
+  });
+
+  it('8% exactly is not far; with no last weigh-in, or a value the server refuses, nothing asks', async () => {
+    // 54 is exactly 8% from 50: "more than" is strict, so it stores at once.
+    render(section({ last: { ...LAST, value: 50 } }));
+    await tick('54');
+    expect(logBodyweightAction).toHaveBeenCalledOnce();
+    expect(note()).toBeNull();
+    cleanup();
+    vi.mocked(logBodyweightAction).mockClear();
+    render(section({ last: null }));
+    await tick(FAR.typed);
+    expect(logBodyweightAction).toHaveBeenCalledOnce();
+    cleanup();
+    vi.mocked(logBodyweightAction).mockClear();
+    // Out of bounds: the server's own refusal answers it, never a note in front of it.
+    render(section({ last: LAST }));
+    await tick('845');
+    expect(logBodyweightAction).toHaveBeenCalledOnce();
+    expect(note()).toBeNull();
+  });
+
+  it('a reference in kg is measured in the unit typed, and named as it was logged', async () => {
+    const inKg: LastBodyweightDTO = { value: 32.2, unit: 'kg', day: LAST.day };
+    render(section({ last: inKg }));
+    fireEvent.change(unitSelect(), { target: { value: 'lb' } });
+    // 32.2 kg is about 70.99 lb: 78 lb is 7 lb from it.
+    await tick('78');
+    expect(note()!.textContent).toContain(
+      WEIGH_IN_COPY.checkNumber(
+        formatValueUnit(78, 'lb'),
+        formatValueUnit(7, 'lb'),
+        WEIGH_IN_COPY.refDay(noteWhen(DAY, LAST.day), formatValueUnit(32.2, 'kg')),
+      ),
+    );
+    fireEvent.change(field(), { target: { value: '71' } });
+    await tick();
+    expect(logBodyweightAction).toHaveBeenCalledOnce();
+  });
+
+  // The note has one wording for every profile kind (spec L17, § Delta 6: a selector on `kind` waits
+  // for the first line that differs), so the section takes no kind: what renders here is what a
+  // child's profile shows.
+  describe('L17: the rendered note stays a plain difference, for a child', () => {
+    /** Every figure in a line: a weight, a difference, or a date's day. */
+    const figures = (line: string) => line.match(/\d+(?:[.,]\d+)?/g) ?? [];
+    for (const [label, typed, unit, allowed] of [
+      ['a loss', '64.9', 'lb', ['64.9', '6', '70.9']],
+      ['a gain', FAR.typed, 'lb', ['77.9', '7', '70.9']],
+      ['the other unit', '32.2', 'lb', ['32.2', '38.7', '70.9']],
+    ] as const) {
+      it(`${label}: no excluded word, no percentage, no figure but the weight, its reference and their difference`, async () => {
+        render(section({ last: LAST }));
+        if (unit !== DEFAULT_BODYWEIGHT_UNIT)
+          fireEvent.change(unitSelect(), { target: { value: unit } });
+        await tick(typed);
+        const text = note()!.textContent!;
+        expect(excludedWordsIn(text)).toEqual([]);
+        expect(text).not.toMatch(/%|percent/i);
+        expect(figures(text).filter((f) => !(allowed as readonly string[]).includes(f))).toEqual(
+          [],
+        );
+      });
+    }
   });
 });
 
