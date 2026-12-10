@@ -27,6 +27,7 @@ lane-l-logging-ui:
   - apps/web/app/p/[profileId]/day-arrow.ts
   - apps/web/e2e/day-page.spec.ts # the lanes' own e2e files, named so they have one owner (§ Delta 3)
   - apps/web/e2e/day-navigation.spec.ts # L14 extended it (#887); on lane L's list from 2026-12-03
+  - apps/web/e2e/bodyweight-receipt.spec.ts # seat 2's weigh-in e2e extends it (§ Delta 7)
   - docs/features/day-page.md
 lane-p-programs-ui:
   - apps/web/components/program-builder/
@@ -66,7 +67,8 @@ lane-o-onboarding-and-ops:
 
 **Source.** Two rulings the freeze (§ Delta 6) was sequenced to carry, which reached `main` only
 after it: chunk 0 PR 13 (#962) merged after PR 11 (#960), so its review's findings that were owed
-to "PR 11's Delta" land here instead, with three ownership lines from the same review. "§ Delta 7"
+to "PR 11's Delta" land here instead, with three ownership lines from the same review, and the
+answers to the chunk 3a plan's questions that the spec owes (the desk, 2026-12-10). "§ Delta 7"
 is this block; each changed body line is marked ⚠️ _Changed 2026-12-10, see § Delta 7._
 
 _Roadmap alignment (2026-12-10): advances Beta 1's first gate after Gate A. It adds no shape, no
@@ -115,11 +117,25 @@ gains its line with that migration, as every column's does. `ID-1`'s keep-open i
 6. **The freeze is at `3deb7854`, #962's merge.** The freeze table's checks 1 (the cold dry run)
    and 3 (lane L's inventory) closed with #962, which merged after #960; Gate A passed there
    ([program-contract.md → The freeze](../features/program-contract.md)).
+7. **L13's 8% note has no server action** (desk, 2026-12-10, under the maintainer's delegation;
+   the chunk 3a plan's question). It is a soft note, which never becomes a late refusal (§ Delta 2;
+   ADR 0010's § Delta 2026-11-30, §5's rule 2), so the screen shows it against the existing
+   weigh-in write and no writer re-checks it. Chunk 2w's "the 8% note's action (L13)" is retired.
+   Showing it on a Change of today's weigh-in, if wanted, is an integration request to the contract
+   owner, not a shape.
+8. **Two stale lines in the body are corrected.** L6's #845 merged on 2026-11-30 (`b3f7bb4c`), so
+   L6 is no longer a stated gap and § Before lanes start's item 8 is met; L14 shipped in #887
+   (2026-12-03) and leaves chunk 3a's list.
+9. **Lane L's list gains `apps/web/e2e/bodyweight-receipt.spec.ts`:** seat 2's weigh-in e2e
+   extends it rather than adding a file.
 
 **What changed, and where:**
 
 - **Replay contract:** the ✓ row names `entries.amended_at` (decision 1).
-- **The body:** L5 (decision 2).
+- **The body:** L5 (decision 2); L6, § Delta 1's L6 line and § Before lanes start's item 8
+  (decision 8).
+- **Chunks:** 2w's writers lose L13's action (decision 7); 3a's list loses L14 (decision 8).
+- **The frontmatter:** lane L's list (decision 9).
 - **Outside this file:** ADR 0010's § Delta 2026-12-10 and its §5 ✓ row (decision 1);
   `rowWriteSchema`'s docblock (decision 3); the milestone's shared-files table (decision 5) and
   its schedule chart; the freeze table's rows 1, 3 and 6 (decision 6); `owed.test.ts` loses the
@@ -1166,7 +1182,7 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
 - **L6:** adds a **post-save grace:** a ✓ less than `LATE_GRACE_MS` after a logged set's field
   finishes saving confirms it and doesn't untick. It is tested once inside the grace and once beyond
   it, with fake timers and a save the test holds open. The in-place "No timer" is superseded. #845
-  (open) covers only the in-flight half.
+  (merged 2026-11-30) ⚠️ _Changed 2026-12-10, see § Delta 7._ covers only the in-flight half.
 - **L8 (G1b):** two columns never share a kind. A kind the other column holds, including either half
   of ankle + wrist, isn't offered. The builder and the day use the same rule.
 - **L9 (G1b):**
@@ -1686,7 +1702,8 @@ file is kept outside the repo (decision 1)._
 7. **The question queue and the order book exist**, in
    `docs/milestones/beta-1-g1-board.md`: one table of questions (asked, answered, recommendation
    first, five open at most) and one of chunks with their builder and second builder.
-8. **Open PR #845 (the per-row write queue) has merged**, or L6 is moved to G1b in a Delta.
+8. **Open PR #845 (the per-row write queue) has merged**, or L6 is moved to G1b in a Delta. ✅ Merged
+   2026-11-30 (`b3f7bb4c`). ⚠️ _Changed 2026-12-10, see § Delta 7._
 
 After this spec merges, a change to a criterion is a dated **Delta** block at the top, never an
 in-place edit (`write-spec`).
@@ -1746,10 +1763,10 @@ A test can fail each one; the ones marked **checklist** are launch gates instead
   unit the item no longer has is the one exception: the ✓ leaves it out and stores the
   prescription's, origin `prescribed` (§ Delta 7, decision 2). ⚠️ _Changed 2026-12-10, see § Delta 7._
 - **L6** ⚠️ _Changed 2026-11-30, see § Delta 1._ **If** ✓ is pressed while that set's own field holds an unsaved or in-flight change,
-  **then** the system **shall** commit the change and keep the set logged. **This depends on open
-  PR #845**, a per-row client write queue; today a press while a write is pending is dropped
-  (`use-row.ts`). The component test holds the field's save open, presses ✓, then releases it. No
-  timer. Until #845 merges, L6 is a stated gap (§ Before lanes start, 8).
+  **then** the system **shall** commit the change and keep the set logged. **It rests on #845**, a
+  per-row client write queue, merged 2026-11-30 (`b3f7bb4c`), so a press while a write is pending is
+  kept and sent when the save lands. ⚠️ _Changed 2026-12-10, see § Delta 7._ The component test holds the field's save open, presses ✓,
+  then releases it. No timer.
 - **L7** **When** every set of an item is ticked, its ⋯ More **shall** offer only the hint to untick
   a set (and the note, at G2). **When** "+ Add set" adds a set, the item **shall** stop looking done
   until that set is ticked, and an unticked added set **shall** offer "Remove set n". The workout's
@@ -1977,8 +1994,8 @@ VALIDATE go in separate PRs (AGENTS.md).
 | 0   | ⚠️ _Changed 2026-11-30, see § Delta 1 and § Delta 2 (four items left it)._ **The contract:** K4–K7, K9, K11–K13 as shapes and fixtures; the copy deck; the case-table groundwork and its first case; the ADR 0007 amendment (dated weekdays, moves as facts); moving `lib/dal/day/`, the row actions and `lib/dal/program/` into `day-writers.md` and `program-writers.md`, so the contract owner's writer PRs don't edit a lane's guide; the six docs fixes in § Out of scope; the constants with their values (K8, K12); The Daily Five as a `World` constant, after the maintainer confirms its definition; the case-table spike (the real runner on PGlite, as `db:verify` uses, with a test seam on the DAL's client, which `lib/dal/recording-db.ts` says no test has today) | 11    | Every lane reads it. Beta 0's contract changed 36 times after its freeze                                                                                               |
 | 1   | ⚠️ _Changed 2026-11-30, see § Deltas 1 and 5._ **G1a migrations, one at a time:** (a) value origin columns, nullable only; (b) weekday `effective_from` and `effective_to`, with the new unique key; (c) `workout_moves`; (d) `admissions`; (e) `program_blocks.starter_slug`; then, after the G1 writers deploy, (f) the dated origin CHECK NOT VALID and (g) its VALIDATE; (h) dropping the old weekday unique key (contract)                                                                                                                                                                                                                                                                                                                                                    | 10–11 | Expand, then contract. (a) precedes the thin slice; (b) P1; (c) P3; (d) O1; (e) O2; (f) only once every writer sets an origin; (h) only once nothing reads the old key |
 | 2   | **The thin slice:** a reps item end to end, from fixture to fake to real action to the day page, with origin (L3), copy forward (L4) and untick across a reload (L5). Both runners green                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 2–3   | The contract is proved on one real path before anything widens it                                                                                                      |
-| 2w  | ⚠️ _Changed 2026-11-30, see § Delta 2._ **G1a writers and actions, the contract owner:** weekdays in the resolver and the ✓ check (P1); `moveWorkout` and `changeDays`, with no Undo (P2, P3); `addExtra`, `removeExtra`, `restoreExtra` (L11); origins recomputed (L3); `setupHousehold` and the admission correction with its purge and, from § Delta 4, its Clerk invitation step (O1, K13); `copyStarter`, with the starter constant and O2's tests (O2); the 8% note's action (L13). Each writer writes its RG case's steps when it takes the case off pending                                                                                                                                                                                                                | 7–11  | The serial path: each lane's screen waits for its writer. The order within it follows the lanes' order book                                                            |
-| 3a  | **Logging G1a, lane L (screens):** L4–L7, L11, L12 (Simple), L13, L14, L15, L16, L17 for G1a's two weigh-in strings, and P4's two lines on the day page                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | 5–7   | ⚠️ _Changed 2026-11-30, see § Delta 1._ After chunk 2                                                                                                                  |
+| 2w  | ⚠️ _Changed 2026-11-30, see § Delta 2._ **G1a writers and actions, the contract owner:** weekdays in the resolver and the ✓ check (P1); `moveWorkout` and `changeDays`, with no Undo (P2, P3); `addExtra`, `removeExtra`, `restoreExtra` (L11); origins recomputed (L3); `setupHousehold` and the admission correction with its purge and, from § Delta 4, its Clerk invitation step (O1, K13); `copyStarter`, with the starter constant and O2's tests (O2). ⚠️ _Changed 2026-12-10, see § Delta 7._ Each writer writes its RG case's steps when it takes the case off pending                                                                                                                                                                                                    | 7–11  | The serial path: each lane's screen waits for its writer. The order within it follows the lanes' order book                                                            |
+| 3a  | **Logging G1a, lane L (screens):** L4–L7, L11, L12 (Simple), L13, L15, L16, L17 for G1a's two weigh-in strings, and P4's two lines on the day page (L14 shipped in #887) ⚠️ _Changed 2026-12-10, see § Delta 7._                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | 5–7   | ⚠️ _Changed 2026-11-30, see § Delta 1._ After chunk 2                                                                                                                  |
 | 4a  | ⚠️ _Changed 2026-11-30, see § Delta 2._ **Programs G1a, lane P (screens):** Put on with days (P1), the Move day and Change days sheets, and the move toast's Move back (P2), the missed-workout sheet (P3), the picker's View (P8)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | 3–5   | ⚠️ _Changed 2026-11-30, see § Delta 1._ After 2w's writers for each sheet                                                                                              |
 | 5a  | ⚠️ _Changed 2026-11-30, see § Delta 1._ **Onboarding and ops, lane O (screens and docs):** the setup and not-linked-yet screens (O1), the starter screen (O2), O3's and O4's tests, O5's runbooks, tester guide and incident page                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 4–6   | O5's restore drill is the maintainer's and can start now. O1 needs migration 1d                                                                                        |
 | 6   | **The invite week:** the maintainer's household runs the G1a build for a week; the real-only cases; the launch checklist. **The invite**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 1     | The G1a gate                                                                                                                                                           |
