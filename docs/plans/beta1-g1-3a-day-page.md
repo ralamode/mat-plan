@@ -268,7 +268,7 @@ in L2-1. A `weigh-in-copy.test.ts` case, and the L17 word check over its output.
 The set table is `table-fixed` with rem columns that sum to 280–408 px at 200% text against a card of
 about 206 px, and the card header's count and Collapse do not wrap (lens 2's math). L1-6 builds what
 the prototype does there (`index.html:1258-1275, 2103-2145`): automatic table layout, Previous on its
-own line under each set, a set's fields on their own line below 20rem (Q9), a header row that wraps. **Enlarged text is
+own line under each set, a set's fields on their own line only where one line cannot fit (Q9), a header row that wraps. **Enlarged text is
 detected with rem-based media queries**, which follow the browser's text-size setting; the decision
 goes in `day-page.md`. Files: `set-table.tsx`, `row-parts.tsx`, `workout-card.tsx`. The page's
 gutter is not the day screen's: it is `PAGE_COLUMN_BOX_CLASS` (`lib/constants.ts`), applied in
@@ -287,7 +287,9 @@ and `1000` (about 76 px). Fields sized for their widest value need Set (~40) + l
 takes two lines (Q9):** "Set N" on line one; both fields and the ✓ on line two, about 108 + 82 + 44 +
 16 = 250 px of 272, so the ✓ sits beside the values it records and the focus order matches the
 screen. Still one `tr` per set; fields keep their width (no 72 px field). A `tr` laid out as grid or
-flex keeps explicit table roles, or the PR shows an accessibility-tree check. L1-7's field check
+flex keeps explicit table roles, or the PR shows an accessibility-tree check. **Its query is sized
+from this arithmetic, not the 20rem rule:** two lines below about 10.5rem (336 px at 200% text; 168 px at
+normal text, so never on a phone), since at 390 px with 200% text one line fits (344 px against 290). L1-7's field check
 stays as written. A third field (two weights) is G1b's and chunk 9's to fit. **Each rule names the width and
 text-size pairs it hits:** a `max-width: 20rem` query fires at 320 px with normal text and at every
 phone width with 200% text; Previous moves to its own line only under the enlarged-text rule, never
@@ -553,3 +555,8 @@ cannot be added back".
 two, at about 250 px of 272; R10 joins the contract owner's batch and covers the page gutter, which
 `app-shell.tsx` applies, not the day screen (the revision had said otherwise; corrected). U2-S1'
 re-checked on that fix alone.
+
+**Q9's fix re-check** (lens 2, the fix alone): U2-S1' **closed** (line two is 108 + 82 + 44 + 16 =
+250 px of 272; R10 covers the gutter and the band). Its P2, that the two-line rule fired at every
+phone width with 200% text where one line fits at 390 px, is fixed in one line: the rule's query is
+sized from the arithmetic (§ L1-6).
