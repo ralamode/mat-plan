@@ -5,14 +5,19 @@ import {
   type BodyweightUnit,
   DEFAULT_BODYWEIGHT_UNIT,
   isBlankEntry,
+  isBodyweightUnit,
   newId,
+  parseTypedWeight,
 } from '@mat-plan/shared';
 import { useActionState, useId, useLayoutEffect, useRef, useState } from 'react';
 
+import { WEIGH_IN_COPY } from '@/components/day/weigh-in-copy';
 import { BODYWEIGHT_COPY, INPUT_CLASS } from '@/lib/constants';
+import { formatValueUnit } from '@/lib/entries/format-value-unit';
 
 import { type ActionState, INITIAL_ACTION_STATE } from './action-state';
 import { logBodyweightAction } from './actions';
+import { weighInChange } from './bodyweight-change';
 import {
   FAR_SAVE_ATTR,
   FarWeighInNote,
@@ -40,6 +45,12 @@ import { useSingleValueLive } from './single-value-live';
  * ## The far weigh-in's note (L13, `bodyweight-far-note.tsx`)
  *
  * A ✓ on a weight more than 8% from `reference` stores nothing and asks first; the screen's alone.
+ *
+ * ## The ✓'s announcement names the weight and its change (A-05; L12, BETA1-G1 3a L2-1)
+ *
+ * "Bodyweight logged: 72 lb. Since Wed: +1.5 lb (1.5 lb more)", so a typo is heard, from the number
+ * the form SENT and `reference`, the weigh-in the logged row then measures it from (`weighInChange`,
+ * one helper for both).
  */
 export function BodyweightForm({
   profileId,
@@ -67,7 +78,11 @@ export function BodyweightForm({
       // Reported from the RESULT, never from a value appearing (another phone's save makes one too).
       // A field error stays in this form's own alert: the form is still mounted to show it.
       if (result.ok) {
-        live.report({ message: BODYWEIGHT_COPY.announcedLogged, tone: 'sr', focus: ['change'] });
+        live.report({
+          message: loggedAnnouncement(formData, reference, day),
+          tone: 'sr',
+          focus: ['change'],
+        });
       } else if (!result.fieldErrors && result.error) {
         live.report({ message: result.error, tone: 'alert', focus: ['field', 'change'] });
       }
@@ -246,4 +261,23 @@ export function BodyweightForm({
       ) : null}
     </form>
   );
+}
+
+/**
+ * What a ✓ that stored says (A-05): the weight as sent, then its change since `reference` ("First
+ * weigh-in" with none), joined as the prototype's `bw.announce` joins them. The server parses the
+ * same text with the same `parseTypedWeight`, so the number heard is the number stored; a form the
+ * server accepted always parses, and the bare announcement covers anything else.
+ */
+function loggedAnnouncement(
+  formData: FormData,
+  reference: WeighInReference | null,
+  day: string,
+): string {
+  const value = parseTypedWeight(String(formData.get('value') ?? ''));
+  const unit = String(formData.get('unit') ?? '');
+  if (value === null || !isBodyweightUnit(unit)) return BODYWEIGHT_COPY.announcedLogged;
+  return WEIGH_IN_COPY.announce(WEIGH_IN_COPY.logged(formatValueUnit(value, unit)), [
+    weighInChange({ value, unit }, reference, day),
+  ]);
 }

@@ -29,6 +29,8 @@ export function formatLoggedWeights(logged: readonly LoggedBodyweight[]): string
  * - **Several values** (a pre-1d day, or V1-32's slots): `2 weights logged: 84.5 lb, 845 lb`, never
  *   silently one of them, then ONE line from `BODYWEIGHT_COPY.duplicates`, and no Change control.
  * - **None, on a read-only day:** `Nothing logged.` (None on a writable day is the form, not this.)
+ * - **Its change since the weigh-in before** (L12, BETA1-G1 3a L2-1), under one value, on every
+ *   day the page read that weigh-in: "Since Tue: +0.4 lb (0.4 lb more)", or "First weigh-in".
  *
  * ## ⚠️ A SERVER component, and that is load-bearing
  *
@@ -39,10 +41,16 @@ export function formatLoggedWeights(logged: readonly LoggedBodyweight[]): string
 export function BodyweightReceipt({
   logged,
   control,
+  change = null,
 }: {
   logged: readonly LoggedBodyweight[];
   /** The amend affordance (PR 1b), beside the value. Absent on a read-only day. */
   control?: ReactNode;
+  /**
+   * L12's change since the weigh-in before (BETA1-G1 3a, L2-1), under ONE logged weight; its `id`
+   * describes Change. `null` when the page did not read the weigh-in before, or with two or more.
+   */
+  change?: { id: string; text: string } | null;
 }) {
   if (logged.length === 0) {
     return <p className="text-muted-foreground text-base">{BODYWEIGHT_COPY.noneOnClosedDay}</p>;
@@ -50,11 +58,22 @@ export function BodyweightReceipt({
 
   const values = formatLoggedWeights(logged);
   if (values.length === 1) {
-    return (
+    const row = (
       <LoggedValueRow control={control}>
         {/* Its own element, so the value is findable on its own (`e2e/steps.ts`). */}
         <span>{values[0]}</span>
       </LoggedValueRow>
+    );
+    if (!change) return row;
+    return (
+      <div className="flex flex-col gap-1.5">
+        {row}
+        {/* One colour whichever way it went (the prototype's A-03): a change is a fact, not a
+            verdict. Muted, as "Last time" over the empty row. */}
+        <p id={change.id} className="text-muted-foreground text-sm tabular-nums">
+          {change.text}
+        </p>
+      </div>
     );
   }
   // Duplicates are a problem to resolve, not a done row: no tint, no Change.

@@ -4,7 +4,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { WEIGH_IN_COPY } from '../components/day/weigh-in-copy';
 import { AMEND_COPY, BODYWEIGHT_COPY, LAST_TIME_PREFIX, MIN_TAP_TARGET_PX } from '../lib/constants';
 import { formatValueUnit } from '../lib/entries/format-value-unit';
-import { noteWhen } from '../lib/entries/last-time';
+import { noteWhen, sinceWhen } from '../lib/entries/last-time';
 
 import { expectNoAxeViolations, expectNoOverflowWithin } from './a11y-checks';
 import {
@@ -28,6 +28,10 @@ import {
  * instead of reading what the first attempt left. (`MAX_HOUSEHOLD_ATHLETES` bounds the household; the
  * e2e database is fresh per run, so one athlete per run is this file's cost per test.)
  *
+ * With L12's change line on each logged weight (BETA1-G1 3a, L2-1): "First weigh-in" with none before,
+ * else the change since yesterday's, on the row, in the ✓'s announcement, describing Change, and in
+ * the folded line.
+ *
  * Covered elsewhere: every copy state, the archived refusal and the island's focus rules
  * (`bodyweight-section.test.tsx`, `single-value-live.test.tsx`); 360px and axe (`a11y.spec.ts`).
  */
@@ -46,7 +50,9 @@ test('log with ✓, change, clear with a blank ✓, then re-enter, with focus at
   await page.goto(`${route}?d=${isoDaysAgo(1)}`, { waitUntil: 'networkidle' });
   await expect(section.getByText(new RegExp(`^${LAST_TIME_PREFIX}`))).toHaveCount(0); // nothing before it
   await logBodyweight(page, YESTERDAY);
-  await expect(status).toHaveText(BODYWEIGHT_COPY.announcedLogged);
+  // L12 with none before: "First weigh-in", under the row and after the weight it announces.
+  await expect(status).toHaveText(announcedLog(YESTERDAY, WEIGH_IN_COPY.first));
+  await expect(section.getByText(WEIGH_IN_COPY.first, { exact: true })).toBeVisible();
 
   // ── Today: "Last time" with no day suffix, then ✓ ──────────────────────────────────────────
   await page.goto(route, { waitUntil: 'networkidle' });
@@ -55,7 +61,11 @@ test('log with ✓, change, clear with a blank ✓, then re-enter, with focus at
   ).toBeVisible();
   const FIRST = '71.2';
   await logBodyweight(page, FIRST); // asserts the logged row and focus on Change
-  await expect(status).toHaveText(BODYWEIGHT_COPY.announcedLogged);
+  // L12 with one before: the change since yesterday's, announced with the weight and describing
+  // the Change that now holds focus.
+  const sinceFirst = gainSince(FIRST, YESTERDAY, isoDaysAgo(1));
+  await expect(status).toHaveText(announcedLog(FIRST, sinceFirst));
+  await expectDescribesChange(page, FIRST, sinceFirst);
 
   // ── Change: opens selected, so one digit replaces the value; ✕ and Escape hand focus back ────
   await changeWeight(page, FIRST).click();
@@ -84,6 +94,8 @@ test('log with ✓, change, clear with a blank ✓, then re-enter, with focus at
   await expect(loggedWeight(page, CORRECTED)).toBeVisible({ timeout: 15_000 });
   await expect(status).toHaveText(BODYWEIGHT_COPY.announcedChanged(shownWeight(CORRECTED)));
   await expect(changeWeight(page, CORRECTED)).toBeFocused();
+  // The line follows the corrected weight: it is read from the row, not kept from the ✓.
+  await expectDescribesChange(page, CORRECTED, gainSince(CORRECTED, YESTERDAY, isoDaysAgo(1)));
 
   // ── Clear: the ✓ is named Clear while the field is empty, and the line says what happened ───────
   await changeWeight(page, CORRECTED).click();
@@ -102,13 +114,14 @@ test('log with ✓, change, clear with a blank ✓, then re-enter, with focus at
   // ── Re-enter: a fresh client id, so the cleared row's is never replayed ─────────────────────
   const AGAIN = '72';
   await logBodyweight(page, AGAIN);
-  await expect(status).toHaveText(BODYWEIGHT_COPY.announcedLogged);
+  const sinceAgain = gainSince(AGAIN, YESTERDAY, isoDaysAgo(1));
+  await expect(status).toHaveText(announcedLog(AGAIN, sinceAgain));
   // A fresh server render agrees: the writes reached the rows, not only the client. Coming back to
-  // a logged day, the weight is one line that shows it (FAM-1 12c-iii).
+  // a logged day, the weight is one line that shows it, with its change (FAM-1 12c-iii; L12).
   await page.reload({ waitUntil: 'networkidle' });
   await expect(
     section.getByRole('heading').getByRole('button', { expanded: false }),
-  ).toHaveAccessibleName(`${BODYWEIGHT_COPY.heading}, ${shownWeight(AGAIN)}`);
+  ).toHaveAccessibleName(`${BODYWEIGHT_COPY.heading}, ${sinceAgain}, ${shownWeight(AGAIN)}`);
 
   // ── Yesterday: clear it, and its re-entry shows no hint (nothing before it) ────────────────
   await page.goto(`${route}?d=${isoDaysAgo(1)}`, { waitUntil: 'networkidle' });
@@ -143,7 +156,7 @@ async function clearFrom(page: Page, value: string): Promise<void> {
  * cannot pass as a fit. Chromium only: the suite's only browser.
  *
  * On an athlete it creates, as the test above: the reference must be the one weigh-in it logged.
- * Not covered here: L12's change line, which is not on the page yet (L2-1).
+ * Once saved, L12's change line (L2-1) is measured at the same width and text size.
  */
 test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   page,
@@ -228,15 +241,7 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   await expect(loggedWeight(page, FAR)).toHaveCount(0);
 
   // L16's layout, with the note open: nothing in the section spills past its box or the screen.
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
-  await expectNoOverflowWithin(section, 'the weigh-in with its note at 320px, 200% text');
-  const spills = await section.evaluate((root) => {
-    const right = Math.min(root.getBoundingClientRect().right, window.innerWidth);
-    return [...root.querySelectorAll('*')]
-      .filter((el) => el.getBoundingClientRect().right > right + 1)
-      .map((el) => `<${el.tagName.toLowerCase()}> "${(el.textContent ?? '').trim().slice(0, 40)}"`);
-  });
-  expect(spills, 'the weigh-in at 320px, 200% text: past the right edge').toEqual([]);
+  await expectSectionFits(page, 'the weigh-in with its note at 320px, 200% text');
   expect(
     await field.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth),
     'the typed weight fits its field',
@@ -272,10 +277,62 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   // ── "Save 77.9 lb" stores at once, says so, and hands focus to Change ─────────────────────
   await save.click();
   await expect(loggedWeight(page, FAR)).toBeVisible({ timeout: 15_000 });
-  await expect(status).toHaveText(BODYWEIGHT_COPY.announcedLogged);
+  const sinceFar = gainSince(FAR, REFERENCE, yesterday);
+  await expect(status).toHaveText(announcedLog(FAR, sinceFar));
   await expect(changeWeight(page, FAR)).toBeFocused();
   await expect(note).toHaveCount(0);
+
+  // ── L12's change line, at 320px with 200% text: on the row, describing Change, and fitting ──
+  await expectDescribesChange(page, FAR, sinceFar);
+  await expectSectionFits(page, 'the logged weigh-in and its change line at 320px, 200% text');
+  await expectNoAxeViolations(page, 'the logged weigh-in and its change line at 320px, 200% text');
 });
+
+/**
+ * The change line L12 shows for a gain (each one this file logs): "Since Wed: +0.7 lb (0.7 lb
+ * more)". Built from the copy and the numbers, never from the app's own helper, so a wrong sign,
+ * rounding or day fails here.
+ */
+function gainSince(value: string, before: string, beforeDay: string): string {
+  const diff = Math.round((Number(value) - Number(before)) * 10) / 10;
+  expect(diff, 'this helper only spells a gain').toBeGreaterThan(0);
+  const amount = formatValueUnit(diff, DEFAULT_BODYWEIGHT_UNIT);
+  return WEIGH_IN_COPY.since(
+    sinceWhen(isoDaysAgo(0), beforeDay),
+    `+${amount}`,
+    WEIGH_IN_COPY.more(amount),
+  );
+}
+
+/** The ✓'s announcement (A-05): the weight logged, then its change line. */
+const announcedLog = (value: string, line: string) =>
+  WEIGH_IN_COPY.announce(WEIGH_IN_COPY.logged(shownWeight(value)), [line]);
+
+/** The change line is on the row, visible, and it is what describes `value`'s Change. */
+async function expectDescribesChange(page: Page, value: string, line: string): Promise<void> {
+  const shownLine = bodyweightSection(page).getByText(line, { exact: true });
+  await expect(shownLine).toBeVisible();
+  const lineId = await shownLine.getAttribute('id');
+  expect(lineId, 'the change line has an id to be described by').toBeTruthy();
+  expect(
+    (await changeWeight(page, value).getAttribute('aria-describedby'))?.split(' '),
+    'Change is described by the change line',
+  ).toContain(lineId);
+}
+
+/** L16: nothing in the weigh-in section spills past its box or the screen's right edge. */
+async function expectSectionFits(page: Page, label: string): Promise<void> {
+  const section = bodyweightSection(page);
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  await expectNoOverflowWithin(section, label);
+  const spills = await section.evaluate((root) => {
+    const right = Math.min(root.getBoundingClientRect().right, window.innerWidth);
+    return [...root.querySelectorAll('*')]
+      .filter((el) => el.getBoundingClientRect().right > right + 1)
+      .map((el) => `<${el.tagName.toLowerCase()}> "${(el.textContent ?? '').trim().slice(0, 40)}"`);
+  });
+  expect(spills, `${label}: past the right edge`).toEqual([]);
+}
 
 /** The narrowest width L16 measures (the spec's 320px; the app's contract is 360). */
 const SMALLEST_VIEWPORT = { width: 320, height: 780 };
