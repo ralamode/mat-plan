@@ -15,4 +15,6 @@
   through it.
 - **Tests:** the region renders empty on the server; a fast load and a full page load are never
   announced; a slow one is, and the region empties when the page arrives, so the next slow load is
-  announced again; and each of the three loading screens reaches the region.
+  announced again; and each of the three loading screens reaches the region. In the browser, a held
+  navigation to an athlete's day hears "Loading…" from the root layout's region, which empties when
+  the page lands. With the region taken out of the layout, that test fails.

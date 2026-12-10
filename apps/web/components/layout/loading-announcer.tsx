@@ -40,7 +40,9 @@ import { LOADING_LABEL } from '@/lib/constants';
  *
  * There the region and the fallback arrive in one document, and the screen reader reads the new
  * page itself (Next's announcer skips the first load for the same reason). A fallback that mounts
- * while the document is still being parsed is that case, and registers nothing.
+ * while the document is still being parsed is that case, and registers nothing. ⚠️ Mostly a
+ * backstop: a streamed fallback is a pending boundary React leaves dehydrated, so its effect seldom
+ * runs on a full load at all. The check holds the line if that ever changes.
  *
  * ⚠️ **The region goes back to `''` when the last fallback leaves.** An empty region is not read,
  * and it must be empty before the next slow load, or "Loading…" → "Loading…" is no change and is
