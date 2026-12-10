@@ -14,6 +14,7 @@ Operator tooling only: nothing changes in the app. No restore has run: the runne
     mere mention;
   - above the first `### Ledger entry`, any line that is not blank or an unindented `#`/`##`
     heading with no id in it. An entry written before the format there had its ids dropped.
-  - Refusal messages name the state, not the grain, of a line from another family's entry, and say
-    "an athlete" rather than "a athlete". The reader's docblock names the runbook section as the
-    format's home.
+
+  Also: refusal messages name the state, not the grain, of a line from another family's entry, and say
+  "an athlete" rather than "a athlete". The reader's docblock names the runbook section as the
+  format's home.

@@ -10,10 +10,11 @@
  *
  * - every entry carries exactly one `target: <grain> <public_id> <state>` line, the one id the entry
  *   deleted (or renamed, or is about to reverse). Every other id an entry mentions (the requesting
- *   household, a kept copy) is not a target and never refuses;
+ *   household, a kept copy) is not a target and never refuses (an id on the entry heading refuses:
+ *   ids go on their own lines);
  * - the household being restored has its own target line, in state `reversing` (authorised, not yet
  *   done); the operator marks it `reversed` only after the restore's commit is read back;
- * - any other target line naming an id the restore would bring back refuses, unless it is `reversed`;
+ * - any other target line naming an id the restore would bring back refuses, in any state;
  * - the source the restore reads names an endpoint label written on the household's own entry.
  *
  * **Fail closed on the text.** Lines end at `\r\n`, `\r` or `\n`, as Markdown reads them. A line
@@ -246,7 +247,8 @@ function mentionsOn(text: string, line: number): { id: string; line: number }[] 
  * Split the ledger's text into entries and parse each. Refuses, by line or entry number: a line
  * holding an invisible or control character, or a code fence; a UUID-shaped token anywhere that is
  * not a canonical UUID; a `target`/`source` line outside an entry; a line that claims to be one and
- * does not parse exactly; a `reversing` or `reversed` line at a grain other than `household`; above
+ * does not parse exactly; an entry heading holding an id; a `reversing` or `reversed` line at a grain
+ * other than `household`; above
  * the first entry, any line but a blank one or a `#`/`##` heading holding no id; a heading at the
  * entry's level, or naming an entry, that is not the entry heading; an entry with no target line or
  * with two; an empty ledger.
