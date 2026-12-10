@@ -1,0 +1,57 @@
+# The bundle-size baseline is reset from main, with every route's growth since the last reset attributed
+
+Tech debt. Nothing on the screen changes, and no code changes. The 8 KiB tolerance is unchanged.
+
+- Since #962's paste, `main` grew +6,647 B on `/design/program`, +3,270 B on
+  `/programs/[programId]` and +867 to +909 B on every other route. The starter screen's own growth (#983) on `/design/program` (about 2.8 KiB) would take that row past the 8 KiB tolerance,
+  so the baseline is reset from main first, per `check-bundle-size.mjs` § Refreshing the baseline.
+- Every PR merged since #962 is accounted for: each one's CI "Bundle size" measurement against the
+  baseline at its base, summed per route, comes to main's drift exactly. #975, #977, #979 and
+  #982 skipped the build (docs only); #976 and #968 measured 0 on every row; #984 adds nothing
+  on top of #978 and #981.
+
+## The reset, attributed (bytes, first-load uncompressed JS)
+
+`Baseline` is #962's file. `main` is #984's last PR run (48613586623), built on `0e2c5ea1` plus
+#984, which is `main` at `b68c788b`. Every row adds up: baseline + drift = main.
+
+| Route                                                                               | Baseline (#962) |      main | Drift since #962, by PR          |
+| ----------------------------------------------------------------------------------- | --------------: | --------: | -------------------------------- |
+| `(lazy client chunks)`                                                              |          24,460 |    24,460 | 0                                |
+| `/` · `/_not-found` · `/privacy`                                                    |         530,497 |   531,364 | +867: #978 +867                  |
+| `/design/program`                                                                   |       1,160,828 | 1,167,475 | +6,647: #978 +4,244, #981 +2,403 |
+| `/design/tokens`                                                                    |         769,334 |   770,201 | +867: #978 +867                  |
+| `/p`                                                                                |         747,406 |   748,273 | +867: #978 +867                  |
+| `/p/[profileId]`                                                                    |       1,017,035 | 1,017,902 | +867: #978 +867                  |
+| `/p/[profileId]/edit`                                                               |         865,907 |   866,774 | +867: #978 +867                  |
+| `/p/[profileId]/routine`                                                            |         863,610 |   864,477 | +867: #978 +867                  |
+| `/p/new`                                                                            |         908,919 |   909,828 | +909: #978 +867, #981 +42        |
+| `/programs`                                                                         |         906,969 |   907,878 | +909: #978 +867, #981 +42        |
+| `/programs/[programId]`                                                             |         978,841 |   982,111 | +3,270: #981 +2,403, #978 +867   |
+| `/programs/[programId]/workouts/[workoutId]` · `/programs/[programId]/workouts/new` |       1,007,999 | 1,008,908 | +909: #978 +867, #981 +42        |
+| `/settings`                                                                         |         737,079 |   737,946 | +867: #978 +867                  |
+| `/sign-in/[[...rest]]`                                                              |         724,559 |   725,426 | +867: #978 +867                  |
+
+## Why each move over 256 B happened
+
+- **#978, +867 B on every route.** 838 B of it is the sign-in page's copy object, `SIGN_IN_COPY`
+  in `lib/constants.ts`. The setup screen is the first client component to read it, for one link
+  label (`privacyLink`), so the bundler kept the whole object in that module's client copy, and
+  that module rides in the chunk every route loads (the root layout's `ThemeProvider` imports
+  `THEME_STORAGE_KEY` from it). Measured: a local production build of `main`, byte-identical to
+  CI's, and the same build with the setup screen using the label's literal instead, which shrank
+  every route by 838 B (`/design/program` by 833 B). The other 29 B are small `lib/constants.ts`
+  values the setup screen also reads. Fifteen of the sixteen routes never show this copy.
+- **#978, +3,377 B more on `/design/program`.** The household setup screen itself (its form,
+  results and privacy lines), which the design preview renders.
+- **#981, +2,403 B on `/design/program` and `/programs/[programId]`.** The Put-on dialog's weekday
+  choice (`put-on-dialog.tsx`, `days-label-fields.tsx`) and its copy (`move-copy.ts`), on the
+  program page that opens it.
+
+## Runs cited
+
+- PR runs: #978 48605755658, #981 48605046597, #984 48613586623, #968 48600326827, #976
+  48436769531 (0 on every row); #975 48418836361, #977 48599940691, #979 48601936230 and #982
+  48608918217 skipped the build.
+- #978 and #981 ran on the same base (`aee14b47`) and touch disjoint rows except the shared
+  +867 B, which only #978 carries; #984's run, on a base holding both, equals their sum on every row.
