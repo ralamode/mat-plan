@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 
-import { COPY_COPY } from '@/components/program-builder/builder-text';
 import { Announcer } from '@/components/ui/announcer';
 import { Button } from '@/components/ui/button';
 import { useAttempt } from '@/components/ui/use-attempt';
@@ -37,7 +36,7 @@ export type StarterOutcome =
  * - `existed: true` is not a refusal (K11): the household has its copy already, made by another
  *   tap or device, and `programPublicId` is that copy.
  * - `limit_reached` names the household's programs; every other word, a lost response included,
- *   is the builder's "Couldn't copy it". The result is typed, not parsed, so no zod reaches here.
+ *   is "Couldn't copy it". The result is typed, not parsed, so no zod reaches here.
  */
 export function starterOutcome(result: CopyStarterResult): StarterOutcome {
   if (result.ok) {
@@ -46,7 +45,7 @@ export function starterOutcome(result: CopyStarterResult): StarterOutcome {
   }
   return {
     kind: 'refused',
-    text: result.reason === PROGRAM_REFUSAL.limit_reached ? COPY.full : COPY_COPY.failed,
+    text: result.reason === PROGRAM_REFUSAL.limit_reached ? COPY.full : COPY.failed,
   };
 }
 
@@ -144,7 +143,7 @@ export function StarterCopy({ clientId, copyStarter, copyHref, programName }: St
           aria-describedby={refusal ? `${hintId} ${refusalId}` : hintId}
           className={CTA_CLASS}
         >
-          {pending ? COPY_COPY.copying : ONBOARDING_COPY.makeCopy}
+          {pending ? COPY.copying : ONBOARDING_COPY.makeCopy}
         </Button>
       )}
       <p id={refusalId} role="alert" className="text-destructive text-sm">

@@ -2,7 +2,6 @@
 import type { ProgramActions, ProgramView } from '@mat-plan/shared';
 import { useId } from 'react';
 
-import { workoutSummary } from '@/components/program-builder/builder-text';
 import { NAME_WRAP_CLASS, NOTICE_CLASS } from '@/lib/constants';
 
 import { ONBOARDING_COPY } from './onboarding-copy';
@@ -38,15 +37,15 @@ export type StarterScreenProps = {
  * - **Both O2 lines, always** (`aiLine`, `noFailure`): the starter is confirmed (#873), and K11
  *   commits its constant only after confirmation, so there is no unconfirmed state to hide them in.
  * - **What a workout shows is what `ProgramView` holds:** its name, its item count and the weekdays
- *   it is on, in the program page's own words (`workoutSummary`). The plan's per-item lines (name,
+ *   it is on, in the program page's own words (`starter.workoutLine`). The plan's per-item lines (name,
  *   sets × reps) need the items, which the frozen read shape does not carry; this screen does not
  *   widen the contract to get them.
  *
  * Synchronous, with no `'use client'` and no server-only import: the preview's harness, a client
  * component, imports it, and a Server Component can compose it.
  *
- * ⚠️ **Its client part loads the `@mat-plan/shared` barrel, and so zod**, directly (`PROGRAM_REFUSAL`)
- * and through the builder's words (`builder-text.ts`), as every program route does. The route that mounts it is not one of
+ * ⚠️ **Its client part loads the `@mat-plan/shared` barrel, and so zod** (`PROGRAM_REFUSAL`), as
+ * every program route does. The route that mounts it must not be one of
  * `client-routes-are-zod-free.test.ts`'s roots (`/p` is), which that guard would say.
  */
 export function StarterScreen({ program, clientId, copyStarter, copyHref }: StarterScreenProps) {
@@ -76,7 +75,7 @@ export function StarterScreen({ program, clientId, copyStarter, copyHref }: Star
               {workout.name}
             </h2>
             <p className="text-muted-foreground">
-              {workoutSummary(workout.itemCount, workout.usedOn)}
+              {ONBOARDING_COPY.starter.workoutLine(workout.itemCount, workout.usedOn)}
             </p>
           </section>
         );

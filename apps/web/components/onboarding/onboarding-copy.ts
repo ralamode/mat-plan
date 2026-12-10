@@ -1,4 +1,7 @@
-import { APP_NAME } from '@/lib/constants';
+import { APP_NAME, itemCountText } from '@/lib/constants';
+import { weekdayName } from '@/lib/date';
+import { APP_LOCALE } from '@/lib/i18n/locale';
+import { formatList } from '@/lib/i18n/plural';
 
 /**
  * **The onboarding screens' words** (BETA1-G1 chunk 0 PR 9, P36): lane O's module. The setup and
@@ -26,9 +29,26 @@ export const ONBOARDING_COPY = {
    * it was true. ⚠️ **Never "Nobody is put on it"** (the prototype's `starter.copyHint` and
    * `starter.copied`): the plan ships that line only once the contract owner confirms the starter's
    * writer assigns nobody, and chunk 2w's `copyStarter` has not been written.
+   *
+   * ⚠️ **Three lines here say what the programs lane's words say** (`workoutLine` is
+   * `workoutSummary`, `copying` and `failed` are `COPY_COPY`'s, in
+   * `components/program-builder/builder-text.ts`). A lane may not import another lane's file
+   * (`test/lane-imports.test.ts`), so they are written again until a shared home holds them (a
+   * Tech-Debt (Beta 1) row); a change to one is a change to both.
    */
   starter: {
     readOnly: 'Read-only: make a copy to change anything.',
+    /** "6 items · Used Mon, Wed", or "… · Not on any day yet": the program page's line. */
+    workoutLine: (itemCount: number, usedOn: readonly number[]) =>
+      `${itemCountText(itemCount)} · ${
+        usedOn.length
+          ? `Used ${formatList(
+              usedOn.map((k) => weekdayName(k, 'short')),
+              APP_LOCALE,
+              'unit',
+            )}`
+          : 'Not on any day yet'
+      }`,
     /** True of any copy: its workouts are new rows of the household's own program. */
     copyHint: 'The copy is an ordinary program of yours, and it never changes if the starter does.',
     /** The program page's arrival message after a first copy. */
@@ -44,8 +64,9 @@ export const ONBOARDING_COPY = {
      * the words name the household's programs without a number; re-read when 2w names it.
      */
     full: 'The household can’t take another program, so nothing was copied.',
-    // Every other refusal, a lost response and an unknown word say the builder's
-    // `COPY_COPY.failed` (`components/program-builder/builder-text.ts`), not a second copy of it.
+    copying: 'Copying…',
+    /** Every other refusal, a lost response and an unknown word. */
+    failed: 'Couldn’t copy it. Try again.',
   },
   /**
    * O-6: the setup screen (lane O's plan, `beta1-g1-5a-onboarding-and-ops.md` § O-6), from the

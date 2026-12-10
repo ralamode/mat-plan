@@ -9,7 +9,6 @@ const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
 import { programPreviewHref } from '@/app/design/program/preview-registry';
-import { COPY_COPY, workoutSummary } from '@/components/program-builder/builder-text';
 import { takeArrival } from '@/lib/arrival';
 import { programPath } from '@/lib/program-routes';
 
@@ -83,7 +82,7 @@ describe('StarterScreen: the starter, read-only', () => {
     for (const workout of starterStandIn.workouts) {
       const section = screen.getByRole('region', { name: workout.name });
       expect(section.querySelector('h2')?.textContent).toBe(workout.name);
-      expect(section.textContent).toContain(workoutSummary(workout.itemCount, workout.usedOn));
+      expect(section.textContent).toContain(COPY.workoutLine(workout.itemCount, workout.usedOn));
     }
   });
 
@@ -111,7 +110,7 @@ describe('StarterScreen: each CopyStarterResult and its next step', () => {
     expect(takeArrival(COPY_ID)).toBe(COPY.copied(starterStandIn.name));
     // Pending until the page changes: no second-tap window.
     expect(button().getAttribute('aria-disabled')).toBe('true');
-    expect(button().textContent).toBe(COPY_COPY.copying);
+    expect(button().textContent).toBe(COPY.copying);
   });
 
   it('with no href from the caller, a first copy opens the program page the result names', async () => {
@@ -155,14 +154,14 @@ describe('StarterScreen: each CopyStarterResult and its next step', () => {
   it('retry: an alert with the builder’s copy words, and the button back', async () => {
     mount(answering(COPY_STARTER_RESULTS.refused));
     fireEvent.click(button());
-    await waitFor(() => expect(alert().textContent).toBe(COPY_COPY.failed));
+    await waitFor(() => expect(alert().textContent).toBe(COPY.failed));
     expect(button().textContent).toBe(ONBOARDING_COPY.makeCopy);
   });
 
   it('a lost response behaves as retry, and the next tap sends the same clientId', async () => {
     const { copyStarter } = mount(() => Promise.reject(new Error('network')));
     fireEvent.click(button());
-    await waitFor(() => expect(alert().textContent).toBe(COPY_COPY.failed));
+    await waitFor(() => expect(alert().textContent).toBe(COPY.failed));
     fireEvent.click(button());
     await waitFor(() => expect(copyStarter).toHaveBeenCalledTimes(2));
     expect(copyStarter.mock.calls.map(([input]) => input)).toEqual([
@@ -183,6 +182,6 @@ describe('StarterScreen: each CopyStarterResult and its next step', () => {
 
   it('an unknown reason word is retry (the result is typed, not parsed)', () => {
     const unknown = { ok: false, reason: 'something_new' } as unknown as CopyStarterResult;
-    expect(starterOutcome(unknown)).toEqual({ kind: 'refused', text: COPY_COPY.failed });
+    expect(starterOutcome(unknown)).toEqual({ kind: 'refused', text: COPY.failed });
   });
 });

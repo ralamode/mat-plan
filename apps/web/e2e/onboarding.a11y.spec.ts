@@ -2,7 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { previewHref, type PreviewSelection } from '../app/design/program/preview-registry';
 import { ONBOARDING_COPY } from '../components/onboarding/onboarding-copy';
-import { COPY_COPY } from '../components/program-builder/builder-text';
 import {
   expectActuallyDark,
   expectLinkTargets,
@@ -144,7 +143,10 @@ async function starterStates(page: Page, label: string, after?: () => Promise<un
   await expect(
     page.getByRole('status').filter({ hasText: ONBOARDING_COPY.alreadyHave }),
   ).toBeVisible(RENDERED);
-  await expect(page.getByRole('link', { name: STARTER.openCopy, exact: true })).toBeVisible();
+  const open = page.getByRole('link', { name: STARTER.openCopy, exact: true });
+  // Review round 1's P1: the way to the copy takes the button's place, focused and on screen.
+  await expect(open).toBeFocused();
+  await expect(open).toBeInViewport();
   await check(page, `${label} · already have a copy`, { linkOnly: true });
 
   await openStarter(page, STARTER_FULL);
@@ -157,7 +159,7 @@ async function starterStates(page: Page, label: string, after?: () => Promise<un
   await openStarter(page, STARTER_FAILING);
   await after?.();
   await copyTap(page);
-  await expect(page.getByRole('alert').filter({ hasText: COPY_COPY.failed })).toBeVisible(RENDERED);
+  await expect(page.getByRole('alert').filter({ hasText: STARTER.failed })).toBeVisible(RENDERED);
   await check(page, `${label} · retry`);
 }
 
