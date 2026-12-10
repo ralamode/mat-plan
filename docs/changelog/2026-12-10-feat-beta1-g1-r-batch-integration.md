@@ -6,7 +6,7 @@ changes: the other three pieces are hooks the day-page and program-page lanes bu
 
 - **2026-12-10** — BETA1-G1 3a's contract requests R4, R7, R10 and R11 (board `day-page-2`,
   `lane/contract-shapes/move-reason-labels`):
-  - **R10:** `PAGE_GUTTER_CLASS` (`apps/web/lib/constants.ts`), `px-4 [@media(max-width:20rem)]:px-2`,
+  - **R10:** `PAGE_GUTTER_CLASS` (`apps/web/lib/constants.ts`), `px-4 narrow:px-2` (`narrow:` is `@media (max-width: 20rem)`, one named variant in `app/globals.css`),
     is the one side gutter: the shell's column, the footer, the error page and the privacy notice take
     it, and `WORKOUT_BAND_CLASS` bleeds through it at both sizes (`band-tokens.test.ts`). A departure
     from the prototype, recorded in `docs/design.md`: the query is width-only, so it also fires at
