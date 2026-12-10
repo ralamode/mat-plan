@@ -128,16 +128,22 @@ across all of them. Sizes exclude tests and docs.
 | L1-6 | 1    | The day page fits 320 px at 200% text                     | L16 (layout)                  | L1-3, L1-4 (their controls sit in the rows); R10 | ~250     |
 | L1-7 | 1    | The browser run for L16                                   | L16                           | L1-5, L1-6                                       | ~150     |
 | L1-e | 1    | Lane L's e2e over each live screen, one PR per slice      | L4–L5; P4; L11                | each slice's integration PR                      | ~80 each |
-| L2-1 | 2    | The weigh-in's change since last time                     | L12 (Simple), L17             | R4; L1-w                                         | ~150     |
+| L2-1 | 2    | The weigh-in's change since last time                     | L12 (Simple), L17; live e2e   | R4; L1-w                                         | ~150     |
 | L2-2 | 2    | The note before a far weigh-in is saved                   | L13, L17, L16 on the weigh-in | L2-1; R6                                         | ~220     |
 | L2-3 | 2    | The same note on a weigh-in's Change                      | L13                           | L2-2; R7                                         | ~80      |
-| L2-e | 2    | The weigh-in's e2e, with 320 px at 200% and the note open | L12, L13, L16                 | L2-2                                             | ~100     |
+| L2-e | 2    | The weigh-in's e2e, with 320 px at 200% and the note open | L13, L16 (L12 moved to L2-1)  | L2-2                                             | ~100     |
 
 Twelve build PRs (one of them a ~20-line copy addition) plus three slice e2e PRs, against the spec's
 5–7. Two causes: the panel found three pieces of lane L's that the spec's row leaves out (L5's
 after-reload half, Move back, and a layout that fits L16's 320 px), and the e2e PRs are the
 milestone's slice rule, which the spec's count predates. The board's order book records the new
 count.
+
+_Amended 2026-12-10 (board `lane/day-page-2/l12-proof-to-l2-1`): L2-e shipped before L2-1, whose
+change line waits on R4, so L12's live proof (C-B1) moves to L2-1, which merges only with its
+change-line assertions in `e2e/bodyweight-receipt.spec.ts` (a prior weigh-in, none, and 320 px at
+200% text) and a green `e2e`. L2-e makes its athlete through the add-athlete form, not from seat 2's
+`lanes.ts` block, so a retry starts on a fresh athlete with no weigh-in from the first attempt._
 
 **Order.** In seat 1, L1-w first, so seat 2 never waits on seat 1's queue; then L1-1: slice 1 closes
 first, and L1-1, L1-5 and L1-2 edit `use-row.ts` in that order, never at once. L1-2 is last of
@@ -470,7 +476,7 @@ Every BLOCKING and SHOULD finding was checked against the code before its verdic
 
 | #       | Lens        | Critique (short)                                                                                    | Verdict                         | Resolution                                                                                               |
 | ------- | ----------- | --------------------------------------------------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| C-B1    | Correctness | L12's reference is never read once a weight is logged (`page.tsx:79-80`); the test could not fail   | **accepted**                    | R4; L2-1 waits on it; gate row moved; L2-e is the live proof                                             |
+| C-B1    | Correctness | L12's reference is never read once a weight is logged (`page.tsx:79-80`); the test could not fail   | **accepted**                    | R4; L2-1 waits on it; gate row moved; L2-1 is the live proof (amended 2026-12-10)                        |
 | C-B2    | Correctness | L5's after-reload half is not built: nothing reads `unticked`                                       | **accepted**                    | Today row corrected; new L1-1; owed line `:148`                                                          |
 | C-B3    | Correctness | Move back on a day is lane L's and was dropped                                                      | **accepted**                    | L1-3 builds the toast, gated on `moveWorkout`; owed line `:102`                                          |
 | C-B4    | Correctness | The screen could send the copy, stored `typed` for good; `copySourceOf` re-writes the writer's rule | **accepted**                    | L1-2: muted field sent absent, exact `toEqual`; R1; gate on the shared fill                              |
