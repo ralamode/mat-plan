@@ -2511,20 +2511,19 @@ item's) is written this way:
 A cancelled or withdrawn request's entry is deleted when its grain says so; one that is kept for
 its restore branch (`cancelled after the (d) repoint`) stays `pending`, since nothing it names was
 removed. A `pending` or `renamed` line naming something in the household refuses the restore, for
-as long as it lasts. No edit to that line clears it: the request is finished or withdrawn by its own
+as long as it lasts. No edit to that line may clear it (the reader does not yet refuse `reversed` on a non-household line): the request is finished or withdrawn by its own
 procedure first, or the household is not restored. `reversing` and `reversed` are never written on
 an athlete, program, workout or item line.
 
 - **`source:` lines** are written only at a restore sitting (`OPS-3`), on the household's own entry:
-  `source: <endpoint label>`, the `ep-…` endpoint id alone (not the host name, which
-  the `Target host` field holds), read from the held branch's own console page once compute is
+  `source: <endpoint label>`, the `ep-…` endpoint id alone (the held branch's host name is written nowhere), read from the held branch's own console page once compute is
   attached, never with `-pooler`, one line per branch the restore reads (a child cut for
   the schema remedy gets its own). The restore refuses a source whose label is not on the entry.
 - **The signer mark**: in the account block written at step 3, the consent-form signer's line ends
   with `signer: yes` (the account whose verified email is the recorded channel's, the one step 3
   identifies). At most one line carries it; if the signer's account is not in the block, write the
   field `Signer account: not in the block`. A restore binds only that account (`OPS-3` § 5).
-- **Backfill.** An entry written before this format gets its target line (and, for a household, its
+- **Backfill.** An entry written before this format gets its `### Ledger entry` heading and its target line (and, for a household, its
   signer mark) before the next restore sitting or replay; one whose retention has passed is deleted
   instead. ⚠️ **The reader finds an entry only by its heading**, so it cannot see an entry that has
   neither heading nor target line: its ids are read as mentions of the entry above, and a missed
@@ -2547,7 +2546,7 @@ the kind of thing someone asking to be deleted does not expect to be kept. It is
   and the entry protects against nothing. A `pending` entry is kept as its grain's procedure says,
   then 7 days and 6 hours after any apply. **A household request cancelled before anything was
   written** (in the 7-day pause, before the (d) repoint) has its entry deleted then; a `cancelled
-after the (d) repoint` entry is deleted 7 days and 6 hours after the last repoint pair's `COMMIT`.
+after the (d) repoint` entry is deleted 6 hours after its restore branch's recorded expiry (7 days after the last repoint pair's `COMMIT`).
   Keep only a dateless count if you want to know how many deletions have been run.
 - Disclosed in [notice.md](./privacy/notice.md) → "Deleting your data" and listed in
   [data-inventory.md](./privacy/data-inventory.md) §8. It is not a secret kept from the household; it
