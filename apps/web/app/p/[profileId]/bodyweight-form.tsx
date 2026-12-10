@@ -33,9 +33,9 @@ import { useSingleValueLive } from './single-value-live';
  * input's intrinsic width (~256px) pushes the ✓ onto a second line, which no gate sees, so the row has
  * no `flex-wrap`: a regression is horizontal overflow instead, which `e2e/a11y.spec.ts` catches.
  *
- * **Except below 20rem** (BETA1-G1 3a, L2-2; L16): a rem media query follows the browser's text
- * size, so it fires at 320px with normal text and at every phone width with 200% text, where the
- * three cannot share one line. There the row wraps; at 360px and up with normal text it never does.
+ * **Except at or below 20rem** (BETA1-G1 3a, L2-2; L16): the `narrow:` variant (`app/globals.css`)
+ * follows the browser's text size, so it fires at 320px with normal text and up to 640px with 200%
+ * text, where the three cannot share one line. There the row wraps; at 360px and up with normal text it never does.
  *
  * ## The far weigh-in's note (L13, `bodyweight-far-note.tsx`)
  *
@@ -162,7 +162,7 @@ export function BodyweightForm({
           {lastTime}
         </p>
       ) : null}
-      <div className="flex items-end gap-3 [@media(max-width:20rem)]:flex-wrap">
+      <div className="flex items-end gap-3 narrow:flex-wrap">
         <div className="flex min-w-[72px] flex-1 flex-col gap-1.5">
           <label htmlFor={ids.value} className="text-sm font-medium">
             {BODYWEIGHT_COPY.weightLabel}
