@@ -10,7 +10,7 @@
 # processes deep (pnpm → tsx → esbuild → node): a test whose gate is a direct child would pass even
 # if the runner killed only its child, not the group.
 set -uo pipefail
-source "$(cd "$(dirname "$0")/../../../.github/scripts" && pwd)/scratch-git.sh"
+source "$(cd "$(dirname "$0")/../../../.github/scripts" && pwd)/scratch-git.sh" || exit 1
 
 RUNNER_SRC="$(cd "$(dirname "$0")" && pwd)/mutations.mjs"
 SCRIPTS_SRC="$(cd "$(dirname "$0")/../../../.github/scripts" && pwd)"
