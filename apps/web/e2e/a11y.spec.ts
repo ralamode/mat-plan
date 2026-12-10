@@ -749,14 +749,23 @@ test.describe('U0 — the sheet, open', () => {
  */
 test('household settings lands where its loading skeleton drew the header', async ({ page }) => {
   // 🔴 **Prefetched first, as it is for a person.** The router prefetches a link once it scrolls into
-  // view, and the fallback ships in that prefetch. Playwright's click scrolls and taps at once, so
-  // an unprefetched click would hold the fallback back with the page, which no person who scrolled
-  // down to the link sees. How far down it sits depends on how many athletes the shared e2e
-  // household holds by then (CI's holds more than a lone local run's), so scroll, then wait.
+  // view, and Playwright's click scrolls and taps at once: an unprefetched click would hold the
+  // fallback back with the page, which no person who scrolled down to the link sees. How far down it
+  // sits depends on how many athletes the shared e2e household holds by then (CI's holds more than
+  // a lone local run's), so scroll, then wait. ⚠️ **The SECOND of two prefetch requests.** Next first
+  // fetches the route tree (`next-router-segment-prefetch: /_tree`), then the loading boundary (no
+  // segment header): only the second carries the fallback (`segment-cache/cache.js`), so waiting on
+  // the first let the click race it.
   const prefetched = page.waitForResponse(
-    (r) =>
-      new URL(r.url()).pathname === SETTINGS_PATH &&
-      'next-router-prefetch' in r.request().headers(),
+    (r) => {
+      const headers = r.request().headers();
+      return (
+        new URL(r.url()).pathname === SETTINGS_PATH &&
+        'next-router-prefetch' in headers &&
+        !('next-router-segment-prefetch' in headers)
+      );
+    },
+    { timeout: 10_000 },
   );
   await page.goto(APP_HOME_PATH, { waitUntil: 'networkidle' });
   const settings = page.getByRole('main').getByRole('link', { name: SETTINGS_COPY.navLink });
