@@ -11,9 +11,9 @@ Tech debt. Nothing on the screen changes, and no code changes. The 8 KiB toleran
   skipped the build (docs only); #976 and #968 measured 0 on every row; #984 adds nothing on top of
   #978 and #981; #989 adds 45 B on `/design/program` only.
 - While this PR waited, #987 pasted a full baseline from its own run, which carried the drift below
-  along with its own growth. #988 and #992 then merged on top of it, so the baseline here is this
-  PR's run on `main` at `26e2a618` (48648656424), pasted verbatim. Its second step is attributed
-  below the first.
+  along with its own growth. #988, #992, #986 and #1000 then merged on top of it, so the baseline
+  here is this PR's run on `main` at `60437257` (48656013415), pasted verbatim. Steps 2 and 3 are
+  attributed below the first.
 
 ## Step 1: #962's paste to `main` at `c2de20dc` (bytes, first-load uncompressed JS)
 
@@ -76,6 +76,25 @@ baseline files). Every row adds up exactly:
 - #980 (comments only), #985 (docs), #991 (e2e only) and #993 (docs and mutation numbers) do not
   reach the bundle.
 - Runs: #987 48631901418, #988 48624639789, #992 48630321751 (each on a base that holds step 1).
+
+## Step 3: `26e2a618` to `main` at `60437257`
+
+`26e2a618` is step 2's last column. `60437257` is this PR's run 48656013415, pasted verbatim. Only
+two rows moved; every other row is byte-identical to step 2.
+
+| Route             | `26e2a618` | `60437257` | Drift, by PR                      |
+| ----------------- | ---------: | ---------: | --------------------------------- |
+| `/p/[profileId]`  |  1,018,914 |  1,023,094 | +4,180: #986 +2,326, #1000 +1,854 |
+| `/design/program` |  1,180,768 |  1,182,736 | +1,968: #1000 +1,968              |
+
+- **#986, +2,326 B on `/p/[profileId]`.** The note that asks before saving a weigh-in more than 8%
+  from the last one, on the day page. Its run 48648558191 (base `26e2a618`) also read -2 B on
+  `/p/new` and `/settings`, build noise that this PR's run does not show.
+- **#1000, +1,854 B on `/p/[profileId]` and +1,968 B on `/design/program`.** The day page says where
+  a moved workout went, on the day page and the preview that renders it. Its run 48652776081 (base
+  `9241aa76`, which holds #986 and #994) minus #986's run gives these figures.
+- #994 (the privacy notice's text, rendered on the server; its run 48632796031 equals step 1's
+  `main` on every row) and #995 (the restore tool, outside the app) do not reach the bundle.
 
 ## Why each step 1 move over 256 B happened
 
