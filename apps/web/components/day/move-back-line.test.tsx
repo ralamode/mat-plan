@@ -225,6 +225,17 @@ describe('a move home’s Move back (the move left the workout’s first due day
           ...(canMoveBack ? { canMoveBack: true as const } : {}),
         },
       ],
+      // The list the rule reads: Heavy B's occurrence is now on the later day, moved from today.
+      occurrences: (p.occurrences ?? []).map((o) =>
+        o.workoutPublicId === w.workoutPublicId && o.firstDueDay === p.day
+          ? {
+              ...o,
+              onDay: later(p),
+              fromDay: p.day,
+              ...(canMoveBack ? { canMoveBack: true as const } : {}),
+            }
+          : o,
+      ),
     };
   }
 

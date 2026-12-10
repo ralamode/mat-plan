@@ -18,8 +18,9 @@ import {
   useState,
 } from 'react';
 
+import { moveBackOffer } from '@/components/program-builder/move-day/move-day-model';
+
 import { DAY_COPY } from './day-copy';
-import { moveBackDay, reReadMoves } from './move-back';
 
 /**
  * **What a card's Move day control hands back to the day** (Beta 1 crossing 1; chunk 3a L1-3b).
@@ -103,7 +104,8 @@ const REFUSED: Record<MoveWorkoutRefusal, (m: Moved, home: string, on: string) =
  * **The line after a move, and its Move back** (P2; the prototype's change line). The state lives
  * in the day section, which is keyed by athlete and day, so leaving the day clears it; it stays
  * until the next move otherwise (no timer, as the shared Undo line). Whether Move back is offered
- * is `moveBackDay`, read against the latest plan each render, so a move home's button arrives with
+ * is the program page's own rule, `moveBackOffer` (one function for both pages, spec § Delta 6,
+ * decision 10), read against the latest plan's `occurrences` each render, so a move home's button arrives with
  * the re-read. `announce` says only a dropped Move back's sentence, which keeps focus on the button;
  * every other answer moves focus to the line, which reads it.
  */
@@ -168,7 +170,8 @@ export function useMoveToast({
     const moved = now?.moved;
     if (!now || !moved || now.pending || now.said || !write) return;
     const today = plan.today;
-    const backDay = moveBackDay(moved.input, moved, today, reReadMoves(plan));
+    const offered = moveBackOffer(moved.input, moved, plan.occurrences, today);
+    const backDay = offered.kind === 'yes' ? offered.toDay : null;
     if (!backDay) return;
     setLine({ ...now, pending: true });
     let result: MoveWorkoutResult;
@@ -207,8 +210,10 @@ export function useMoveToast({
   const { moved } = line;
   const today = plan.today;
   const day = (d: string) => DAY_COPY.daySaid(d, today);
-  const offer =
-    moved && line.said === null ? moveBackDay(moved.input, moved, today, reReadMoves(plan)) : null;
+  // `wait` (no matching entry re-read yet) and `no` both show no button.
+  const offered =
+    moved && line.said === null ? moveBackOffer(moved.input, moved, plan.occurrences, today) : null;
+  const offer = offered?.kind === 'yes' ? offered.toDay : null;
   const backDay = readOnly ? null : offer;
   let text: string;
   if (line.said !== null) text = line.said;
