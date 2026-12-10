@@ -2550,10 +2550,7 @@ after the (d) repoint` entry is deleted 6 hours after its restore branch's recor
   Keep only a dateless count if you want to know how many deletions have been run.
 - Disclosed in [notice.md](./privacy/notice.md) → "Deleting your data" and listed in
   [data-inventory.md](./privacy/data-inventory.md) §8. It is not a secret kept from the household; it
-  is a record held briefly on their behalf. ⚠️ **Until `OPS-3` PR 2n updates the notice**, it still
-  states the earlier periods (an item or program-removal entry kept to the restore window, not 7
-  days and 6 hours); a close-out tells the household the period this section gives, and no deletion
-  sitting for a household other than the maintainer's runs before 2n merges.
+  is a record held briefly on their behalf.
 
 ---
 

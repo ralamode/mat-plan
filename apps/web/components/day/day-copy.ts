@@ -1,4 +1,10 @@
-import { localWeekday, ROW_REFUSAL, type DayPlan, type RowRefusal } from '@mat-plan/shared';
+import {
+  addDays,
+  localWeekday,
+  ROW_REFUSAL,
+  type DayPlan,
+  type RowRefusal,
+} from '@mat-plan/shared';
 
 import { weekdayName } from '@/lib/date';
 import {
@@ -110,13 +116,27 @@ export const DAY_COPY = {
   /**
    * P4 (and P35): the old day's line names the workout that left it, and the new day's line says
    * where it came from; each adds the reason only when one was given. `day` is `formatDayShort`'s;
-   * `reason` is the reason as shown.
+   * `reason` is the reason as shown. `program` is given on a day the athlete is on two or more
+   * programs, as the card's heading names it then (chunk 3a L1-3; the prototype's `day.movedAway`).
    */
-  movedTo: (workout: string, day: string, reason?: string) =>
-    reason ? `${workout} moved to ${day} · ${reason}` : `${workout} moved to ${day}`,
+  movedTo: (workout: string, day: string, reason?: string, program?: string) => {
+    const what = program ? `${workout} (${program})` : workout;
+    return reason ? `${what} moved to ${day} · ${reason}` : `${what} moved to ${day}`;
+  },
   goTo: (day: string) => `Go to ${day}`,
   movedHere: (day: string, reason?: string) =>
     reason ? `Moved here from ${day} · ${reason}` : `Moved here from ${day}`,
+  /**
+   * P4: what the card's Move day line says once the workout is started, in place of the control
+   * (chunk 3a L1-3; the prototype's `day.staysToday`, `staysYesterday`, `staysPast`). A started
+   * workout cannot move (RG38), and the line keeps its place so nothing below it moves.
+   */
+  stays: (day: string, today: string) =>
+    day === today
+      ? 'Started today, so it stays on today.'
+      : day === addDays(today, -1)
+        ? 'Started yesterday, so it stays on yesterday.'
+        : 'Started that day, so it stays there.',
   /** P2: the toast's way back after a move, and its name with the day it goes back to. */
   moveBack: MOVE_BACK,
   moveBackLabel: (day: string) => `${MOVE_BACK} to ${day}`,
