@@ -2039,7 +2039,8 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   [docs/plans/beta1-g1-5a-onboarding-and-ops.md](./plans/beta1-g1-5a-onboarding-and-ops.md). L14's plan (the
   Today control on the day nav): [docs/plans/beta1-g1-l14-today-control.md](./plans/beta1-g1-l14-today-control.md).
   P1's plan (lane P: Put on asks for days):
-  [docs/plans/beta1-g1-p1-put-on-days.md](./plans/beta1-g1-p1-put-on-days.md).
+  [docs/plans/beta1-g1-p1-put-on-days.md](./plans/beta1-g1-p1-put-on-days.md). P2's first plan (lane P: the
+  Move day sheet): [docs/plans/beta1-g1-p2-move-day-sheet.md](./plans/beta1-g1-p2-move-day-sheet.md).
 
 <a id="invite-1"></a>
 
