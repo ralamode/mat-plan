@@ -1,11 +1,11 @@
 diff --git a/packages/db/src/writers/program/copy-workout.ts b/packages/db/src/writers/program/copy-workout.ts
-index 0d84fc5a3..bf19d8d65 100644
+index 2d10f6ba..8f3f6e78 100644
 --- a/packages/db/src/writers/program/copy-workout.ts
 +++ b/packages/db/src/writers/program/copy-workout.ts
-@@ -56,7 +56,6 @@ export async function copyWorkout(
-   return exec.transaction(async (tx) => {
+@@ -58,7 +58,6 @@ export async function copyWorkout(
      // Every lock wait below is bounded: a stuck holder cannot keep this request queued
-     // (`setLocalLockTimeout`; past `LOCK_TIMEOUT` it throws 55P03, which reaches `error.tsx`).
+     // (`setLocalLockTimeout`; past `LOCK_TIMEOUT` it throws 55P03, which the copy dialog answers
+     // with its retry message, as any throw). `db:verify` pins it above the first lock wait.
 -    await setLocalLockTimeout(tx);
      const [target] = await tx
        .select({ id: schema.programBlocks.id })
