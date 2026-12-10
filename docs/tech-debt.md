@@ -801,9 +801,18 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
   `sessions.client_id` and `supersets.client_id` are server-minted now, so their indexes no longer
   arbitrate a replay.
 
-- **Why not dropped:** production rows still hold all of these, and the export still reads them.
-- **Fix:** a separate expand→contract change per column, once the export no longer needs them
-  ([plan](./plans/legacy-1-retire-strength-path.md) → "Left in the schema").
+- **Why not dropped, column by column** (corrected 2026-12-10: this said the export reads all of
+  them; it reads two):
+  - `sessions.day_role` (the strength log's `session_type` column) and the NULL arm of
+    `entries.prescribed_snapshot` (the export's fallback join, `apps/web/lib/dal/export.ts`) are
+    **exported**, so they wait on a change to the export that stops carrying them;
+  - `sessions.feel`, `supersets.label` and `note`, `ramp_targets` and the superset-order inserts
+    are **not exported** ([data-inventory.md](./privacy/data-inventory.md) §6). They wait on the
+    maintainer's count of the values production still holds, taken after Beta 1's G1a migrations
+    have applied; a zero count lets them go.
+- **Fix:** a separate expand→contract change per column, once its trigger above has fired
+  ([plan](./plans/legacy-1-retire-strength-path.md) → "Left in the schema"). Held, not planned
+  now (board, 2026-12-10): the values are the families' own and nothing new accrues.
 - **Severity:** low.
 
 ### The day resolver's proof seeds the week, prescriptions and assignments by direct insert (added 2026-11-16, FAM-1 step 12a-i; reworded at 12a-ii)
@@ -1196,6 +1205,13 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
 
 ### `profiles.birthdate` holds nothing and has no owner (added 2026-10-07, PRIV-1)
 
+> **Owned by `ID-1` since 2026-11-07, and held until after Beta 1.** `ID-1`'s keep-open item 5 in
+> [plan.md](./plan.md) takes the column: an ADR, then one age policy, then any first write. The
+> maintainer decided on 2026-11-17 that no birthday is collected in Beta 0 or Beta 1 and that `ID-1`
+> revisits it after Beta 1. Until then the column stays, since dropping it now would decide that
+> question for `ID-1`. **Trigger:** `ID-1`'s revisit after Beta 1. The text below is the original
+> record; its "no owner" predates that decision.
+
 - **What & why:** `profiles.birthdate` has **no writer, no reader, no UI and no seed value** anywhere
   outside the migration that created it. A personal-data column about a minor that collects nothing is
   pure liability: the app never asks for a date of birth, but the public schema says it could, and the
@@ -1531,49 +1547,6 @@ success.` Harmless there — nothing referenced the files yet.
   rather than shape-shaped — GAP-3's backfill step is the candidate.
 - **Severity:** medium — the highest-value DB gates now exist; this is the remaining one, and it is the one
   that costs money and a token rather than a workflow step.
-
-### The `day_role` schedule is a hardcoded app const, not data (V1-10 slice 2)
-
-> 📐 **Shape decided: [ADR 0007](./decisions/0007-scheduling-model.md).** The weekday set becomes rows
-> on a block↔athlete assignment; the rotation anchor and ordered list go on `program_blocks`. Promoting
-> the resolver to `packages/shared` **retires this row's "nothing in the DB or engine may depend on it"
-> clause**, because `db:verify` will run the identical function the app does.
-
-- **What & why (V1-10 slice 2):** which `day_role` a calendar day programs lives in
-  `apps/web/lib/programming/day-role-schedule.ts`. ⚠️ **Corrected 2026-10-07:** this row described it as
-  a Mon/Wed/Fri weekday map named `DAY_ROLE_BY_WEEKDAY`; that const was **deleted in #151** and the live
-  mechanism is `resolveDayRole`, **epoch-day parity** over every calendar day with no rest day
-  (`:41-43`). The debt is unchanged — it is still one hardcoded const for the whole installation — but
-  the shape was wrong, and ADR 0005's panel finding R1 corrected the same stale name elsewhere. The
-  schedule genuinely belongs on the
-  `program_block` (a block _is_ a weekly plan), but a `block_schedule` table would ship a migration plus an
-  authoring UI for data exactly one household can author, in a slice whose whole point was "no migration".
-  So it is app **policy**, deliberately in `apps/web` and not `packages/shared` — it is not part of the
-  cross-boundary contract, and nothing in the DB or engine may depend on it.
-- **Impact:** low today (one household, one block, a split that hasn't changed). Two real limits: a second
-  household would silently inherit Ray's split, and changing a training day is a **code change + deploy**,
-  not an edit. There is no override affordance either (the panel deferred the `?strengthDay=` selector), so
-  lifting Strength B on a Tuesday shows no card — the coach just types the movements, today's behavior.
-- **Proposed fix:** ~~**Clerk / multi-household (v1.5)** is the promotion trigger.~~ **Amended 2026-09-18
-  — the trigger is now whichever of Clerk or MOT-1 lands first.** MOT-1's streak has to know what is
-  **due** on a given day or it breaks on a correctly-taken rest day, and that needs the same schedule
-  rows — for a **single** household, with no Clerk involved. Folded into **SCHED-1**
-  ([plan.md](./plan.md)), which treats scheduling as one primitive serving this const, `routine_config`'s
-  missing schedule, and the streak. Original reasoning, still correct as far as it went: Clerk /
-  multi-household (v1.5) is the promotion trigger. At that point the map
-  becomes per-block schedule rows (or a `program_blocks.schedule` column), `resolveDayRole` takes the
-  block, and this const is deleted. If a day-role override lands before then it must validate against the
-  **strength subset only** (`DAY_ROLE_TO_SESSION_TYPE[x] === 'strength'`), never all of `DAY_ROLES` — else a
-  conditioning role could be forced into a strength session.
-- **Severity:** low (accepted for the pre-Clerk single-household deployment; same class as the access gate).
-- **Related, same slice — the card can shift layout on first paint (CLS).** `getActiveTimeZone()` falls
-  back to `DEFAULT_TIME_ZONE` until `TimeZoneSync` writes the `tz` cookie and triggers `router.refresh()`
-  (V1-6c). For a device in a zone whose local weekday differs at that moment, the first paint can resolve a
-  different `day_role` — so this ~150px card can appear or disappear above the strength form after
-  hydration. Inherited from V1-6c, but the card is a much larger shifting block than anything V1-6c
-  introduced, and CLS < 0.1 is a stated budget. Harmless for Ray's household (one zone, cookie set after
-  the first visit). **Fix when it bites:** reserve height for the card, or resolve the zone before first
-  paint (a `middleware` hint) — the same change that would remove the V1-6c refresh flash generally.
 
 <a id="coach-routine-editor-no-real-authz-and-two-accepted-write-semantics-v1-18-pr-2"></a>
 

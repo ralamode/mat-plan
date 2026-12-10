@@ -5,7 +5,7 @@
 #
 #   bash .github/scripts/code-health.test.sh
 set -uo pipefail
-source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh"
+source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh" || exit 1
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$HERE/code-health.mjs"

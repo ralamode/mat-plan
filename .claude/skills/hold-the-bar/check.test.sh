@@ -4,7 +4,7 @@
 #
 #   bash .claude/skills/hold-the-bar/check.test.sh
 set -uo pipefail
-source "$(cd "$(dirname "$0")/../../../.github/scripts" && pwd)/scratch-git.sh"
+source "$(cd "$(dirname "$0")/../../../.github/scripts" && pwd)/scratch-git.sh" || exit 1
 
 guard="$(cd "$(dirname "$0")" && pwd)/check.sh"
 tmp="$(mktemp -d)"
