@@ -98,8 +98,10 @@ two rows moved; every other row is byte-identical to step 2.
 
 ## Step 4: `60437257` to `main` at `b9ee9df2`
 
-`b9ee9df2` is this PR's run 48660464528, pasted verbatim. Every moved row is #999's alone, and it
-matches #999's own run 48653235293 (base `9241aa76`, which holds #986) to the byte.
+`b9ee9df2` is this PR's run 48660464528, pasted verbatim. Every moved row is #999's alone. Its
+other 15 rows equal #999's own run 48653235293 byte for byte; `/design/program` and `/p/[profileId]`
+differ by exactly #1000's +1,968 and +1,854 B, which #999's base `9241aa76` lacks. Against #986's
+run, #999's figures read 2 B higher on `/p/new` and `/settings`, the build noise step 3 records.
 
 | Route                                                                                                       | Drift, by PR |
 | ----------------------------------------------------------------------------------------------------------- | ------------ |
@@ -110,7 +112,7 @@ matches #999's own run 48653235293 (base `9241aa76`, which holds #986) to the by
 - **#999, +701 to +1,402 B.** The athlete side list keeps its scroll position when you switch
   athlete (`nav-rail-memory.tsx`, `nav-rail.tsx`), on the routes that load it.
 - After this run, `main` took #1001 (the privacy notice's server-rendered text, and one onboarding
-  copy string 22 characters longer) and #1002 (e2e only). The string is far inside the guard's
+  copy string 19 characters (23 B) longer) and #1002 (e2e only). The string is far inside the guard's
   256 B noise allowance, so the paste is not re-measured for it; this PR's run on its final head
   confirms the paste within that allowance.
 
