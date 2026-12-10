@@ -200,8 +200,8 @@ export type MovementPickerProps = {
   | { multiple: MultiPick; onPick?: never; existingOnly?: never }
 );
 
-/** A single-mode pick of a listed movement. */
-type PickedExisting = { kind: 'existing'; option: MovementOptionDTO };
+/** A single-mode pick of a listed movement: all an `existingOnly` caller's `onPick` receives. */
+export type PickedExisting = { kind: 'existing'; option: MovementOptionDTO };
 
 /**
  * What the list shows (CAT-3 B1): the library's search, with short forms, part of another name and

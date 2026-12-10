@@ -215,7 +215,8 @@ export type FakeDay = {
 /**
  * `DayActions` over one `DayPlan` fixture. The prototype's rules:
  *
- * - ✓ logs a row. An empty ✓ on a prescribed row logs the prescription; a value that is not a number
+ * - ✓ logs a row. An empty ✓ on a prescribed row logs the prescription, except its reps, which copy
+ *   the nearest logged earlier set's when they differ (`rowCopy`, L2, R1); a value that is not a number
  *   (anything `rowWriteSchema` refuses) is `bad_value`, and so is a number the prescription cannot
  *   supply. A set past the prescribed ones is "+ Add set".
  * - A retry under the same `clientId` answers as the first call did; once its row is un-ticked that
@@ -230,8 +231,9 @@ export type FakeDay = {
  *   identical first answer. The "amended" flag is set by an amend and cleared by a revive, the
  *   stand-in for the writer's `entries.amended` flag.
  * - **Origins** (P80) are `rowOrigins`', the rule 2w's writer shares: a ✓ derives them over the
- *   row's `unticked`, an amend over the row as logged. `copied` and `last` come only from a
- *   fixture: the fake has no history to copy from.
+ *   row's `unticked`, an amend over the row as logged. Empty reps are `copied` from the set before
+ *   (`rowCopy`, R1). ⚠️ The live writer does not copy yet: it stores the prescription's reps,
+ *   `prescribed`, until 2w (owed line P80). `last` comes only from a fixture.
  * - **A slot holds at most one entry** (plan D35): a new ✓ on a set whose entry was un-ticked brings
  *   THAT entry back, as a new ✓ would have made it but for its id, and the entry answers to the new
  *   `clientId` from then on. A `clientId` an earlier revive replaced is forgotten, as the real

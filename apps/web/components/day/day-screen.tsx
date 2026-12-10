@@ -1,11 +1,12 @@
 'use client';
 
-import { isoDayDiff, type CatalogHowTo, type DayActions, type DayPlan } from '@mat-plan/shared';
+import { isoDayDiff, type DayActions, type DayPlan } from '@mat-plan/shared';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { Announcer } from '@/components/ui/announcer';
 import { Callout } from '@/components/ui/callout';
+import type { MovementPickerProps } from '@/components/movements/movement-picker';
 import type { MovementPickerData } from '@/lib/movements/movement-option';
 import { NAME_WRAP_CLASS, NOTICE_CLASS } from '@/lib/constants';
 import { deviceToday } from '@/lib/date';
@@ -55,8 +56,12 @@ export type DayScreenProps = {
    * both this and `actions.addExtra` are handed in.
    */
   picker?: MovementPickerData;
-  /** "How to" for a library row in that picker (CAT-3 P16): the caller's, as for the builder. */
-  howTo?: (publicId: string) => Promise<CatalogHowTo | null>;
+  /**
+   * "How to" for a library row in that picker (CAT-3 P16). ⚠️ A function, so the live page (a
+   * Server Component) cannot pass it: step 4 binds the loader in a client module, as the builder's
+   * workout editor does.
+   */
+  howTo?: MovementPickerProps['howTo'];
 };
 
 /**

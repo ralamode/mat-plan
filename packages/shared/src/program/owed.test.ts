@@ -129,11 +129,11 @@ describe('The pending fixtures and the named results: owed by the contract owner
   it.todo(
     '2w: the day writer answers a replay of a ✓ as the fake does (PR 13, P79): `own_hidden` while the entry is hidden, `{ applied: false }` with the stored values while `entries.amended` is TRUE, else the identical first answer; the amend sets `amended` TRUE, the revive clears it to NULL in its own `.set` in `log-row.ts`, never in the shared `UNHIDE` (`hide.ts`) a re-tick also uses, so ✓ → amend → un-tick → re-tick → replay still answers `applied: false` (board#21); every accepted amend sets it, an unchanged value included; the capability RG37 needs joins its `requires` in `register.ts` no later than the PR that flips `stored-value-origins` (spec § Delta 7, decision 1)',
   );
+  // The shared half (`rowCopy`, the `copied` source with its own case and the equal case, and the
+  // fake) is a test since chunk 3a's R1: `value-origins.test.ts`, "rowCopy and the copied fill",
+  // and `apps/web/app/design/program/fakes.test.ts`. What is left is the live writer's.
   it.todo(
-    // The shared half (`rowCopy`, the `copied` source with its own case and the equal case, and
-    // the fake) is a test since chunk 3a's R1: `value-origins.test.ts`, "rowCopy and the copied
-    // fill", and `apps/web/app/design/program/fakes.test.ts`. What is left is the live writer's.
-    '2w: the day writers derive origins with `fillRowWithOrigins` (✓, over the row’s `unticked`, with `rowCopy` over the item’s logged rows) and `rowOrigins` (amend, over the row as logged), never a copy of the rule; the live ✓ stores `copied` as the fake does (PR 13, P80; spec § Delta 7, decision 3)',
+    '2w: the day writers derive origins with `fillRowWithOrigins` (✓, over the row’s `unticked`, with `rowCopy` over the item’s logged rows) and `rowOrigins` (amend, over the row as logged), never a copy of the rule; the live ✓ stores `copied` as the fake does, the equal case included (target 8, set 1 logged 8: set 2 is `prescribed`) (PR 13, P80; spec § Delta 7, decision 3)',
   );
   it.todo(
     '1a (#974): the flag `entries.amended` (TRUE or NULL, `CHECK (amended)`) the ✓ replay reads, in migration (a) (spec § Delta 7, decisions 1 and 10); a build served before the apply fails every logging insert with 42703, which (a)’s manual promotion covers',

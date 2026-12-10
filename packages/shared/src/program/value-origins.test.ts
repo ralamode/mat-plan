@@ -375,6 +375,13 @@ describe('rowCopy and the copied fill (R1, L2, L4)', () => {
     const rows = [loggedRow(1, 10), { set: 2, logged: null }];
     // Set 2 is not logged, so set 3 copies set 1, the nearest LOGGED one.
     expect(rowCopy(item(rows), 3)).toEqual({ reps: 10, set: 1 });
+    // The nearest logged set equals the prescription's 8: set 3 is `prescribed`, and set 1's 12
+    // further back is never reached (L2: no looking further back).
+    const nearestEqual = item([loggedRow(1, 12), loggedRow(2, 8)]);
+    expect(rowCopy(nearestEqual, 3)).toBeNull();
+    expect(
+      fillRowWithOrigins(bench, lb(25), target, undefined, rowCopy(nearestEqual, 3))?.origins?.reps,
+    ).toEqual({ origin: prescribed });
   });
 
   it('the equal case: a copy equal to the prescribed reps gives way to the base', () => {
@@ -415,6 +422,14 @@ describe('rowCopy and the copied fill (R1, L2, L4)', () => {
     });
     // Control: no copy, the prescription's.
     expect(fillRowWithOrigins(bench, lb(25), target)?.values.reps).toBe(8);
+  });
+
+  it('a copy equal to the prescription’s reps gives way to it, however it was built', () => {
+    expect(
+      fillRowWithOrigins(bench, lb(25), target, undefined, { reps: 8, set: 1 })?.origins?.reps,
+    ).toEqual({
+      origin: prescribed,
+    });
   });
 
   it('with no copy and no prescribed reps, an empty reps field is refused', () => {

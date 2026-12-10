@@ -148,7 +148,7 @@ export function rowOrigins(
 export type RowCopy = { readonly reps: number; readonly set: number };
 
 /** The row facts `rowCopy` reads: a day item's (`DayItem`), or the writer's own read of the same. */
-export type CopySource = {
+export type RowCopyInput = {
   trackingType: TrackingType;
   target: PrescribedTarget | null;
   rows: readonly { set: number; logged: { values: RowValues } | null }[];
@@ -174,7 +174,7 @@ export type CopySource = {
  * The rows may be in any order. The screen reads the copy for its placeholder from this (plan
  * § L1-2); a ✓ passes it to `fillRowWithOrigins`.
  */
-export function rowCopy(item: CopySource, set: number): RowCopy | null {
+export function rowCopy(item: RowCopyInput, set: number): RowCopy | null {
   if (!TRACKING_TYPE_FIELDS[item.trackingType].reps) return null;
   let source: { set: number; values: RowValues } | null = null;
   for (const row of item.rows) {
@@ -208,8 +208,14 @@ export function fillRowWithOrigins(
   unticked?: HeldRow,
   copy?: RowCopy | null,
 ): { values: RowValues; origins?: ValueOrigins } | null {
+  // A copy equal to the prescription's reps gives way to it (L2), even one not from `rowCopy`.
   const copying =
-    copy && sent.reps === undefined && TRACKING_TYPE_FIELDS[item.trackingType].reps ? copy : null;
+    copy &&
+    sent.reps === undefined &&
+    TRACKING_TYPE_FIELDS[item.trackingType].reps &&
+    copy.reps !== target?.reps
+      ? copy
+      : null;
   const values = fillRowValues(item, copying ? { ...sent, reps: copying.reps } : sent, target);
   if (!values) return null;
   const origins = rowOrigins(item.trackingType, values, sent, unticked);

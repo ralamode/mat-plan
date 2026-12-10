@@ -335,14 +335,19 @@ same way, except:
   first, else the slot's prescribed unit. `DayItem.unit` calls it through `prescriptionTerms` for a
   live prescription (a removed one takes the unit its entry was stored in), so a row's placeholder
   and its ✓ agree.
-- ⚠️ **Three rules the fake keeps that the writer does not have yet** (chunk 0 PR 13, P78–P80;
+- ⚠️ **Four rules the fake keeps that the writer does not have yet** (chunk 0 PR 13, P78–P80;
   2w's writer takes each, and `packages/shared/src/program/owed.test.ts` names it):
   - **Value origins** come from one rule, `rowOrigins` / `fillRowWithOrigins`
     (`packages/shared/src/program/value-origins.ts`): a number the client sent is `typed`, one
     filled from the prescription `prescribed`, except that over an un-ticked set a number sent
     unchanged keeps the origin and never-copy mark it held (L5). An amend makes each changed number
     `typed` and keeps the rest. The fake calls it; 2w's writer calls the same helper, never a copy.
-    `copied` and `last` come only from a fixture in the fake, which has no history to copy from.
+    `last` comes only from a fixture in the fake.
+  - **The copy forward** (chunk 3a's R1, spec L2 and L4): an empty reps field on the fake's ✓
+    takes the nearest logged earlier set's reps, `copied` with that set, unless they equal the
+    prescription's (`rowCopy`, then `fillRowWithOrigins`). The live writer stores the
+    prescription's reps, `prescribed`, so this is a gap in stored VALUES, not only origins, until
+    2w calls the same two helpers (owed line P80, the equal case included).
   - **An un-tick** leaves the day plan's row for a prescribed set with `unticked` set (the row
     DTO's field; the action itself answers `hiddenAt`). The fake drops the row of an added or
     removed-prescription set, and the item with its last row; a re-tick puts the item back at its

@@ -964,15 +964,16 @@ describe('existingOnly: listed movements only (Beta 1 chunk 3a R2, "Add an extra
     expect(search().getAttribute('placeholder')).toBe(COPY.searchPlaceholder);
   });
 
-  it('still picks a listed movement, by tap or Enter', () => {
+  it('still picks a listed movement by Enter', () => {
     const onPick = vi.fn();
     render(<ExistingOnly onPick={onPick} />);
     open();
     type('front squat');
     act(() => void fireEvent.keyDown(search(), { key: 'Enter' }));
-    expect(onPick).toHaveBeenCalledWith({
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(onPick.mock.calls[0]?.[0]).toMatchObject({
       kind: 'existing',
-      option: expect.objectContaining({ name: 'Front Squat' }),
+      option: { name: 'Front Squat' },
     });
   });
 });
