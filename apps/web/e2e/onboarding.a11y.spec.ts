@@ -49,7 +49,8 @@ async function refuseBlankName(page: Page) {
   const field = page.getByRole('textbox', { name: COPY.nameLabel });
   await field.fill('   ');
   await page.getByRole('button', { name: COPY.create }).click();
-  await expect(page.getByRole('alert')).toHaveText(COPY.nameInvalid);
+  // Filtered by text: Next's route announcer is also `role="alert"`, so a bare `getByRole` is ambiguous.
+  await expect(page.getByRole('alert').filter({ hasText: COPY.nameInvalid })).toBeVisible();
   await expect(field).toBeFocused();
 }
 
