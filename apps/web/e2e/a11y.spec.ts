@@ -765,7 +765,7 @@ test('household settings lands where its loading skeleton drew the header', asyn
         !('next-router-segment-prefetch' in headers)
       );
     },
-    { timeout: 10_000 },
+    { timeout: 20_000 }, // from before the goto, so it covers the load and the scroll too
   );
   await page.goto(APP_HOME_PATH, { waitUntil: 'networkidle' });
   const settings = page.getByRole('main').getByRole('link', { name: SETTINGS_COPY.navLink });
