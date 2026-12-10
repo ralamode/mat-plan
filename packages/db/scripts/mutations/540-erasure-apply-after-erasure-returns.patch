@@ -1,8 +1,8 @@
 diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
-index ec6dee5e..e1c812f1 100644
+index 495add259..53f7f5c04 100644
 --- a/packages/db/scripts/corrections/registry.ts
 +++ b/packages/db/scripts/corrections/registry.ts
-@@ -1644,12 +1644,12 @@ async function runHouseholdErasure(
+@@ -1772,12 +1772,12 @@ async function runHouseholdErasure(
        if (migration) throw new CorrectionRefusal(`${migration}; nothing erased`);
        const target = await entry.resolve(txDb);
        if (!target.ok) {
@@ -10,7 +10,7 @@ index ec6dee5e..e1c812f1 100644
 +        return [note(
            target.missing === 'athlete'
              ? 'athlete not in this household: already erased, moved, or never here; nothing erased'
-             : `${entry.grain.kind === 'athlete' ? 'the household' : entry.subject} is not here: ` +
+             : `${entry.grain.kind === 'household' ? entry.subject : 'the household'} is not here: ` +
                  'already erased, or never here; nothing erased',
 -        );
 +        )];
