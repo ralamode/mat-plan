@@ -6,6 +6,7 @@ import { redactedFailure } from '../corrections/redact';
 import {
   assertCleared,
   clearRestore,
+  HOUSEHOLD_ONLY_STATES,
   LEDGER_ENTRY_HEADING,
   LEDGER_GRAINS,
   LEDGER_STATES,
@@ -130,9 +131,11 @@ describe('parseLedger', () => {
     });
   });
 
-  it('reads every grain and every state, and CRLF line ends', () => {
+  it('reads every grain in every state it may hold, and CRLF line ends', () => {
+    const householdOnly: readonly string[] = HOUSEHOLD_ONLY_STATES;
     for (const grain of LEDGER_GRAINS) {
       for (const state of LEDGER_STATES) {
+        if (grain !== 'household' && householdOnly.includes(state)) continue;
         const parsed = parseLedger(
           entry(`target: ${grain} ${H} ${state}`).replaceAll('\n', '\r\n'),
         );
@@ -181,7 +184,10 @@ describe('parseLedger', () => {
   });
 
   it('refuses a ledger with no entry', () => {
-    refusal(() => parseLedger('# Deletion ledger\n\nnothing yet\n'), /holds no entry/);
+    refusal(
+      () => parseLedger('# Deletion ledger\n\n## Delete after 2026-12-17\n'),
+      /holds no entry/,
+    );
     refusal(() => parseLedger(''), /holds no entry/);
   });
 
@@ -266,6 +272,55 @@ describe('parseLedger', () => {
       () => parseLedger(entry(`target: household ${H} reversing`, line)),
       /^ledger: line 3 starts like a source line but does not parse$/,
     );
+  });
+
+  it("pins the household-only states to the runbook's two", () => {
+    // A contract pin (AGENTS.md): the cases below iterate the constant, so they cannot see it shrink.
+    expect(HOUSEHOLD_ONLY_STATES).toEqual(['reversing', 'reversed']);
+  });
+
+  it.each(
+    LEDGER_GRAINS.filter((grain) => grain !== 'household').flatMap((grain) =>
+      HOUSEHOLD_ONLY_STATES.map((state) => [grain, state] as const),
+    ),
+  )('refuses a %s line in state %s: only a household line may be', (grain, state) => {
+    // #985's reviews, P2 outside its diff: the reader once cleared `target: athlete <id> reversed`.
+    const line = `target: ${grain} ${ATHLETE} ${state}`;
+    const text = ledger(H_ENTRY, entry(line));
+    refusal(
+      () => parseLedger(text),
+      new RegExp(
+        `^ledger: line ${lineOf(text, line)} is a ${grain} line in state ${state}; only a household line may be$`,
+      ),
+    );
+  });
+
+  it.each([
+    ['an entry written before the format', `Profile public_id: ${ATHLETE}`],
+    ['a bare id', ATHLETE],
+    ['prose with no id', 'Outcome: waiting'],
+    ['an id in a heading', `## Delete after ${ATHLETE}`],
+    ['a deeper heading', '#### Notes'],
+    ['a closed comment', '<!-- a note -->'],
+  ])('refuses %s above the first entry', (_, line) => {
+    // #985's reviews, P2 outside its diff: an id above the first heading was dropped silently.
+    refusal(
+      () =>
+        parseLedger(`# Deletion ledger
+
+${line}
+${H_ENTRY}`),
+      /^ledger: line 3 is above the first entry; only a heading with no id may be$/,
+    );
+  });
+
+  it('allows blank lines and # or ## headings above the first entry', () => {
+    const text = `# Deletion ledger
+  
+## Delete after 2026-12-17
+
+${H_ENTRY}`;
+    expect(parseLedger(text).entries).toHaveLength(1);
   });
 
   it('refuses a target or source line before the first entry', () => {
@@ -458,7 +513,6 @@ describe('clearRestore', () => {
         `- Requesting household: ${H}`,
         `- Kept copy: ${OTHER_HOUSEHOLD}`,
       ),
-      entry(`target: program ${PROGRAM} reversed`),
     );
     const clearance = clearRestore(text, request());
     expect(clearance).toBeInstanceOf(LedgerClearance);
@@ -653,7 +707,7 @@ describe('clearRestore', () => {
 
   it('refuses the household named at another grain', () => {
     refusal(
-      () => clearRestore(ledger(H_ENTRY, entry(`target: athlete ${H} reversed`)), request()),
+      () => clearRestore(ledger(H_ENTRY, entry(`target: athlete ${H} removed`)), request()),
       /^ledger: entry 2 names the household at athlete grain$/,
     );
   });
@@ -671,14 +725,20 @@ describe('clearRestore', () => {
   });
 
   it("refuses another reversing line in the extract: only the household's may be", () => {
+    // An athlete line cannot be reversing at all (parseLedger); a household line naming an extract
+    // id other than the household's still refuses here.
     refusal(
-      () => clearRestore(ledger(H_ENTRY, entry(`target: athlete ${ATHLETE} reversing`)), request()),
-      /^ledger: entry 2: a athlete line in the extract is reversing; only the household's may be$/,
+      () =>
+        clearRestore(ledger(H_ENTRY, entry(`target: household ${ATHLETE} reversing`)), request()),
+      /^ledger: entry 2: a household line in the extract is reversing; only the household's may be$/,
     );
   });
 
   it('ignores a target line outside the extract, in any state', () => {
-    const lines = LEDGER_STATES.map((s) => entry(`target: athlete ${OUTSIDE} ${s}`));
+    const householdOnly: readonly string[] = HOUSEHOLD_ONLY_STATES;
+    const lines = LEDGER_STATES.map((s) =>
+      entry(`target: ${householdOnly.includes(s) ? 'household' : 'athlete'} ${OUTSIDE} ${s}`),
+    );
     expect(clearRestore(ledger(H_ENTRY, ...lines), request()).entry).toBe(1);
   });
 
