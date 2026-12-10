@@ -1,7 +1,4 @@
-import { APP_NAME, itemCountText } from '@/lib/constants';
-import { weekdayName } from '@/lib/date';
-import { APP_LOCALE } from '@/lib/i18n/locale';
-import { formatList } from '@/lib/i18n/plural';
+import { APP_NAME } from '@/lib/constants';
 
 /**
  * **The onboarding screens' words** (BETA1-G1 chunk 0 PR 9, P36): lane O's module. The setup and
@@ -30,25 +27,18 @@ export const ONBOARDING_COPY = {
    * `starter.copied`): the plan ships that line only once the contract owner confirms the starter's
    * writer assigns nobody, and chunk 2w's `copyStarter` has not been written.
    *
-   * ⚠️ **Three lines here say what the programs lane's words say** (`workoutLine` is
-   * `workoutSummary`, `copying` and `failed` are `COPY_COPY`'s, in
-   * `components/program-builder/builder-text.ts`). A lane may not import another lane's file
-   * (`test/lane-imports.test.ts`), so they are written again until a shared home holds them (a
-   * Tech-Debt (Beta 1) row); a change to one is a change to both.
+   * ⚠️ **Two lines here say what the programs lane's words say** (`copying` and `failed` are
+   * `COPY_COPY`'s in `components/program-builder/builder-text.ts`; the workout line is
+   * `./starter-text.ts`'s). A lane may not import another lane's file (`test/lane-imports.test.ts`),
+   * so they are written again until a shared home holds them (a Tech-Debt (Beta 1) row); a change
+   * to one is a change to both.
+   *
+   * 🔴 **This module stays free of the `@mat-plan/shared` barrel**: the setup screen, a client
+   * component bound for `/p` (a `client-routes-are-zod-free.test.ts` root), imports it. So no
+   * `@/lib/date` here.
    */
   starter: {
     readOnly: 'Read-only: make a copy to change anything.',
-    /** "6 items · Used Mon, Wed", or "… · Not on any day yet": the program page's line. */
-    workoutLine: (itemCount: number, usedOn: readonly number[]) =>
-      `${itemCountText(itemCount)} · ${
-        usedOn.length
-          ? `Used ${formatList(
-              usedOn.map((k) => weekdayName(k, 'short')),
-              APP_LOCALE,
-              'unit',
-            )}`
-          : 'Not on any day yet'
-      }`,
     /** True of any copy: its workouts are new rows of the household's own program. */
     copyHint: 'The copy is an ordinary program of yours, and it never changes if the starter does.',
     /** The program page's arrival message after a first copy. */

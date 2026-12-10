@@ -6,6 +6,7 @@ import { NAME_WRAP_CLASS, NOTICE_CLASS } from '@/lib/constants';
 
 import { ONBOARDING_COPY } from './onboarding-copy';
 import { StarterCopy } from './starter-copy';
+import { starterWorkoutLine } from './starter-text';
 
 export type StarterScreenProps = {
   program: ProgramView;
@@ -37,7 +38,7 @@ export type StarterScreenProps = {
  * - **Both O2 lines, always** (`aiLine`, `noFailure`): the starter is confirmed (#873), and K11
  *   commits its constant only after confirmation, so there is no unconfirmed state to hide them in.
  * - **What a workout shows is what `ProgramView` holds:** its name, its item count and the weekdays
- *   it is on, in the program page's own words (`starter.workoutLine`). The plan's per-item lines (name,
+ *   it is on, in the program page's own words (`starterWorkoutLine`). The plan's per-item lines (name,
  *   sets × reps) need the items, which the frozen read shape does not carry; this screen does not
  *   widen the contract to get them.
  *
@@ -75,7 +76,7 @@ export function StarterScreen({ program, clientId, copyStarter, copyHref }: Star
               {workout.name}
             </h2>
             <p className="text-muted-foreground">
-              {ONBOARDING_COPY.starter.workoutLine(workout.itemCount, workout.usedOn)}
+              {starterWorkoutLine(workout.itemCount, workout.usedOn)}
             </p>
           </section>
         );

@@ -15,6 +15,7 @@ import { programPath } from '@/lib/program-routes';
 import { ONBOARDING_COPY } from './onboarding-copy';
 import { starterOutcome } from './starter-copy';
 import { StarterScreen } from './starter-screen';
+import { starterWorkoutLine } from './starter-text';
 
 /**
  * COMPONENT TIER for the starter screen (lane O's plan § O-8): the read-only page, then one case per
@@ -64,6 +65,17 @@ const answering = (result: CopyStarterResult) => () => Promise.resolve(result);
 const button = () => screen.getByRole('button');
 const alert = () => screen.getByRole('alert');
 
+describe('starterWorkoutLine: the programs page’s words, pinned here too', () => {
+  // The same literals as builder-text.test.ts pins for `workoutSummary`: the two copies drift only
+  // if one of these tests changes.
+  it('says the items and the days, or that it is on no day', () => {
+    expect(starterWorkoutLine(6, [1, 2, 3, 4, 5, 6])).toBe(
+      '6 items · Used Mon, Tue, Wed, Thu, Fri, Sat',
+    );
+    expect(starterWorkoutLine(1, [])).toBe('1 item · Not on any day yet');
+  });
+});
+
 describe('StarterScreen: the starter, read-only', () => {
   it('has one <h1>, the program’s name, and both O2 lines', () => {
     mount(answering(COPY_STARTER_RESULTS.created));
@@ -82,7 +94,7 @@ describe('StarterScreen: the starter, read-only', () => {
     for (const workout of starterStandIn.workouts) {
       const section = screen.getByRole('region', { name: workout.name });
       expect(section.querySelector('h2')?.textContent).toBe(workout.name);
-      expect(section.textContent).toContain(COPY.workoutLine(workout.itemCount, workout.usedOn));
+      expect(section.textContent).toContain(starterWorkoutLine(workout.itemCount, workout.usedOn));
     }
   });
 
