@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 
 import { type Extensions, PGlite } from '@electric-sql/pglite';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 
@@ -33,11 +34,22 @@ export function createPglite(options: { extensions?: Extensions } = {}) {
   return drizzle(new PGlite(options), { schema, casing: 'snake_case' });
 }
 
-/** Apply every migration under `packages/db/migrations`, as `db:verify` always has. */
+/**
+ * Apply every migration under `packages/db/migrations`, as `db:verify` always has, then reset the
+ * session's `lock_timeout` and `statement_timeout`. Every migration ends with a session-level `SET` of
+ * both, `migrate()` commits them, and PGlite has one session: left in place, the LAST migration's
+ * values would be every later proof's starting point, and a guarded write whose own
+ * `setLocalTimeouts` set nothing would still read them back as held whenever they happened to match
+ * (mutation 335 passed an erasure proof that way until `0033`'s 2s). Here, not in `verify.ts`, so
+ * the web runner starts from the same reset session.
+ */
 export async function migratePglite(db: PgliteDb): Promise<void> {
   await migrate(db, {
     migrationsFolder: fileURLToPath(new URL('../../migrations', import.meta.url)),
   });
+  await db.execute(
+    sql`SELECT set_config('lock_timeout', '0', false), set_config('statement_timeout', '0', false)`,
+  );
 }
 
 /**
