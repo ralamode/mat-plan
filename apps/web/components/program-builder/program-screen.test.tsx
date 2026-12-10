@@ -1,13 +1,23 @@
 // @vitest-environment jsdom
-import { addDays, PROGRAM_NAME_MAX, PROGRAM_REFUSAL, type ProgramActions } from '@mat-plan/shared';
+import {
+  addDays,
+  PROGRAM_NAME_MAX,
+  PROGRAM_REFUSAL,
+  type MoveWorkout,
+  type MoveWorkoutResult,
+  type Occurrence,
+  type ProgramActions,
+  type ProgramView,
+} from '@mat-plan/shared';
 import {
   adultProgramWithCopy,
   familyProgram,
   newProgramEmpty,
 } from '@mat-plan/shared/program/fixtures';
 import { PENDING_PROGRAM_VIEW_FIXTURES } from '@mat-plan/shared/program/fixtures/pending';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The week editor and Take off refresh the page when it is stale.
 const refresh = vi.fn();
@@ -31,8 +41,25 @@ import {
   workoutSummary,
 } from './builder-text';
 import { noteArrival, takeArrival } from '@/lib/arrival';
-import { MOVE_COPY, moveADayLabel } from './move-copy';
-import { ProgramScreen } from './program-screen';
+import {
+  backOnText,
+  MOVE_BACK_COPY,
+  MOVE_BACK_REFUSAL_COPY,
+  MOVE_COPY,
+  MOVE_REFUSAL_COPY,
+  moveADayLabel,
+  moveBackName,
+  moveDayLabel,
+  movedLineText,
+  movedNoBackText,
+  movedRowParts,
+  moveSheetTitle,
+  moveToWeekdayLabel,
+  MOVE_SHEET_COPY,
+  whichLabel,
+} from './move-copy';
+import { keepAboveBar, ProgramScreen } from './program-screen';
+import { MOVE_BACK_WAIT_MS } from './whos-on-it';
 import { newWorkoutPath, PROGRAMS_PATH, workoutPath } from '@/lib/program-routes';
 
 afterEach(() => {
@@ -481,5 +508,462 @@ describe('ProgramScreen (FAM-1 8a)', () => {
     answer({ ok: false, reason: PROGRAM_REFUSAL.retry });
     await waitFor(() => expect(alerts()).toEqual([takeOffFailedText('Athlete Two')]));
     expect(document.activeElement).toBe(field);
+  });
+});
+
+describe('Move back after a move (BETA1-G1 P2b)', () => {
+  const VIEW = PENDING_PROGRAM_VIEW_FIXTURES['occurrences-two-programs'] as ProgramView;
+  const TODAY = VIEW.today;
+  const TOMORROW = addDays(TODAY, 1);
+  const [ONE, TWO] = VIEW.athletes as [
+    ProgramView['athletes'][number],
+    ProgramView['athletes'][number],
+  ];
+  /** Athlete One's Conditioning, first due Thursday, already moved onto today: a plain Move back. */
+  const conditioning = ONE.occurrences!.find(
+    (o) => o.name === 'Conditioning' && o.onDay === TODAY,
+  )!;
+  const heavyB = (athlete = ONE) =>
+    athlete.occurrences!.find((o) => o.name === 'Heavy B' && o.onDay === TODAY)!;
+
+  beforeEach(() => {
+    // The sheet pops its history entry on close; in jsdom that popstate would land in the next test.
+    window.history.replaceState(null, '');
+    vi.spyOn(window.history, 'back').mockImplementation(() => {});
+  });
+  afterEach(() => vi.useRealTimers());
+
+  /** The view with one athlete's list changed. */
+  function withList(
+    view: ProgramView,
+    athlete: string,
+    change: (list: Occurrence[]) => Occurrence[],
+  ): ProgramView {
+    return {
+      ...view,
+      athletes: view.athletes.map((a) =>
+        a.profilePublicId === athlete ? { ...a, occurrences: change([...a.occurrences!]) } : a,
+      ),
+    };
+  }
+  /** The re-read after Heavy B's first move today → tomorrow, with or without the flag. */
+  const reRead = (flag: boolean, athlete = ONE, view = VIEW) =>
+    withList(view, athlete.profilePublicId, (list) =>
+      list.map((o) =>
+        o === heavyB(athlete) ||
+        (o.workoutPublicId === heavyB(athlete).workoutPublicId && o.firstDueDay === TODAY)
+          ? {
+              ...o,
+              onDay: TOMORROW,
+              fromDay: TODAY,
+              ...(flag ? { canMoveBack: true as const } : {}),
+            }
+          : o,
+      ),
+    );
+
+  /** The page over a view the test can replace (a re-read), with a stubbed `moveWorkout`. */
+  function page(
+    answers: Array<MoveWorkoutResult | Promise<MoveWorkoutResult> | Error>,
+    view = VIEW,
+  ) {
+    const calls: MoveWorkout[] = [];
+    const moveWorkout = vi.fn(async (input: MoveWorkout) => {
+      calls.push(input);
+      const next = answers.shift();
+      if (!next) throw new Error('no answer queued');
+      if (next instanceof Error) throw next;
+      return next;
+    });
+    let setView!: (view: ProgramView) => void;
+    function Harness() {
+      const [current, set] = useState(view);
+      setView = set;
+      return <ProgramScreen program={current} actions={actions({ moveWorkout })} />;
+    }
+    render(<Harness />);
+    return { calls, reread: (next: ProgramView) => act(() => setView(next)) };
+  }
+
+  const trigger = (name = ONE.name) => screen.getByRole('button', { name: moveADayLabel(name) });
+  /** Move one workout through the sheet, as a parent does. */
+  async function moveVia(name: string, day: string, workout: string, to: string) {
+    fireEvent.click(trigger(name));
+    const sheet = screen.getByRole('dialog', { name: moveSheetTitle({ name }) });
+    fireEvent.click(
+      within(within(sheet).getByRole('group', { name: MOVE_SHEET_COPY.which })).getByRole('radio', {
+        name: whichLabel(day, TODAY, workout),
+      }),
+    );
+    fireEvent.click(
+      within(within(sheet).getByRole('group', { name: MOVE_SHEET_COPY.to })).getByRole('radio', {
+        name: moveDayLabel(to, TODAY),
+      }),
+    );
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Move to/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // Focus back on the trigger (or the heading, after a stale answer) is when `onDone` runs.
+    await waitFor(() => expect([trigger(name), heading()]).toContain(document.activeElement));
+  }
+  const status = () => screen.getByRole('status').textContent;
+  const moveBack = () =>
+    screen.queryByRole('button', { name: /^(Move back|Moving back|Move to|Moving to) / });
+  const heading = () => screen.getByRole('heading', { name: BUILDER_COPY.whosOnIt });
+  const said = (athlete: { name: string }, workout: string, from: string, to: string) => ({
+    name: athlete.name,
+    workout,
+    from,
+    to,
+  });
+  const withPointer = (line: string) => `${line} ${MOVE_BACK_COPY.atTheBottom}`;
+  /** A plain move: Conditioning today → tomorrow; Move back offers today at once. */
+  async function plainMove(answers: Parameters<typeof page>[0]) {
+    const out = page([{ ok: true, fromDay: TODAY, toDay: TOMORROW }, ...answers]);
+    await moveVia(ONE.name, TODAY, 'Conditioning', TOMORROW);
+    await waitFor(() =>
+      expect(status()).toBe(
+        withPointer(movedLineText(said(ONE, 'Conditioning', 'today', 'tomorrow'))),
+      ),
+    );
+    return out;
+  }
+
+  it('a plain move: the line names who and both days, with Move back; a tap puts it back', async () => {
+    const region = () => screen.getByRole('status');
+    const { calls } = page([
+      { ok: true, fromDay: TODAY, toDay: TOMORROW },
+      { ok: true, fromDay: TOMORROW, toDay: TODAY },
+    ]);
+    const before = region();
+    await moveVia(ONE.name, TODAY, 'Conditioning', TOMORROW);
+    await waitFor(() =>
+      expect(status()).toBe(
+        withPointer(movedLineText(said(ONE, 'Conditioning', 'today', 'tomorrow'))),
+      ),
+    );
+    // The live region is the same node once the action appears (UX2 S1).
+    expect(region()).toBe(before);
+    expect(moveBack()!.getAttribute('aria-label')).toBe(
+      moveBackName('today', { name: ONE.name, workout: 'Conditioning' }),
+    );
+    expect(moveBack()!.textContent).toBe(MOVE_BACK_COPY.moveBack);
+    fireEvent.click(moveBack()!);
+    await waitFor(() =>
+      expect(status()).toBe(backOnText(said(ONE, 'Conditioning', 'tomorrow', 'today'))),
+    );
+    expect(moveBack()).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+    expect(refresh).toHaveBeenCalled();
+    // A plain moveWorkout to the day it left, no reason, under a clientId of its own.
+    expect(calls[1]).toEqual({
+      clientId: expect.any(String),
+      profilePublicId: ONE.profilePublicId,
+      workoutPublicId: conditioning.workoutPublicId,
+      firstDueDay: conditioning.firstDueDay,
+      toDay: TODAY,
+    });
+    expect(calls[1]!.clientId).not.toBe(calls[0]!.clientId);
+  });
+
+  it('a first move: no line until the re-read, then the line with Move back', async () => {
+    const { reread } = page([{ ok: true, fromDay: TODAY, toDay: TOMORROW }]);
+    await moveVia(ONE.name, TODAY, 'Heavy B', TOMORROW);
+    await frames();
+    expect(status()).toBe('');
+    expect(moveBack()).toBeNull();
+    reread(reRead(true));
+    await waitFor(() =>
+      expect(status()).toBe(withPointer(movedLineText(said(ONE, 'Heavy B', 'today', 'tomorrow')))),
+    );
+    expect(moveBack()).toBeTruthy();
+  });
+
+  it('a first move whose re-read lacks the flag: the P2a way back, no button', async () => {
+    const { reread } = page([{ ok: true, fromDay: TODAY, toDay: TOMORROW }]);
+    await moveVia(ONE.name, TODAY, 'Heavy B', TOMORROW);
+    reread(reRead(false));
+    await waitFor(() =>
+      expect(status()).toBe(movedNoBackText(said(ONE, 'Heavy B', 'today', 'tomorrow'))),
+    );
+    expect(moveBack()).toBeNull();
+  });
+
+  it('a first move with no re-read: after the wait, the P2a way back, no button', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    page([{ ok: true, fromDay: TODAY, toDay: TOMORROW }]);
+    await moveVia(ONE.name, TODAY, 'Heavy B', TOMORROW);
+    await frames();
+    expect(status()).toBe('');
+    act(() => vi.advanceTimersByTime(MOVE_BACK_WAIT_MS));
+    await waitFor(() =>
+      expect(status()).toBe(movedNoBackText(said(ONE, 'Heavy B', 'today', 'tomorrow'))),
+    );
+    expect(moveBack()).toBeNull();
+  });
+
+  it('two athletes with the same workout: the line and the button name whose', async () => {
+    const { reread } = page([{ ok: true, fromDay: TODAY, toDay: TOMORROW }]);
+    await moveVia(TWO.name, TODAY, 'Heavy B', TOMORROW);
+    reread(reRead(true, TWO));
+    await waitFor(() =>
+      expect(status()).toBe(withPointer(movedLineText(said(TWO, 'Heavy B', 'today', 'tomorrow')))),
+    );
+    expect(moveBack()!.getAttribute('aria-label')).toBe(
+      moveBackName('today', { name: TWO.name, workout: 'Heavy B' }),
+    );
+  });
+
+  it('retry, and a throw: the same button, focused, and the same clientId', async () => {
+    const { calls } = await plainMove([
+      { ok: false, reason: PROGRAM_REFUSAL.retry },
+      new Error('offline'),
+      { ok: true, fromDay: TOMORROW, toDay: TODAY },
+    ]);
+    const node = moveBack()!;
+    node.focus();
+    fireEvent.click(node);
+    await waitFor(() => expect(alerts()).toEqual([MOVE_BACK_COPY.failed]));
+    await frames();
+    expect(moveBack()).toBe(node);
+    expect(document.activeElement).toBe(node);
+    fireEvent.click(node);
+    await waitFor(() => expect(calls.length).toBe(3));
+    await frames();
+    expect(moveBack()).toBe(node);
+    fireEvent.click(node);
+    await waitFor(() =>
+      expect(status()).toBe(backOnText(said(ONE, 'Conditioning', 'tomorrow', 'today'))),
+    );
+    expect(new Set(calls.slice(1).map((c) => c.clientId)).size).toBe(1);
+    expect(calls[2]).toEqual(calls[1]);
+  });
+
+  const refusalContext = {
+    name: ONE.name,
+    workout: 'Conditioning',
+    to: 'today',
+    on: 'tomorrow',
+  };
+  it.each([
+    ['limit_reached', MOVE_BACK_REFUSAL_COPY.limit_reached(refusalContext), false],
+    ['already_on_day', MOVE_BACK_REFUSAL_COPY.already_on_day(refusalContext), false],
+  ] as const)(
+    '%s: an alert, no button, focus on the row’s Move a day',
+    async (reason, line, refreshes) => {
+      await plainMove([{ ok: false, reason }]);
+      // The sheet's own move refreshed; only Move back's answer counts here.
+      refresh.mockClear();
+      const node = moveBack()!;
+      node.focus();
+      fireEvent.click(node);
+      await waitFor(() => expect(alerts()).toEqual([line]));
+      expect(moveBack()).toBeNull();
+      expect(document.activeElement).toBe(trigger());
+      expect(refresh.mock.calls.length > 0).toBe(refreshes);
+    },
+  );
+
+  it('a stale refusal: its line, focus on the section heading, and a reload', async () => {
+    await plainMove([{ ok: false, reason: PROGRAM_REFUSAL.not_found }]);
+    const node = moveBack()!;
+    node.focus();
+    fireEvent.click(node);
+    const line = MOVE_REFUSAL_COPY.not_found({ ...refusalContext, home: false }).line;
+    await waitFor(() => expect(status()).toBe(line));
+    expect(moveBack()).toBeNull();
+    expect(document.activeElement).toBe(heading());
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it('a Move back home that is not due there any more: its alert, and a reload', async () => {
+    const { reread } = page([
+      { ok: true, fromDay: TODAY, toDay: TOMORROW },
+      { ok: false, reason: PROGRAM_REFUSAL.not_scheduled },
+    ]);
+    await moveVia(ONE.name, TODAY, 'Heavy B', TOMORROW);
+    reread(reRead(true));
+    await waitFor(() => expect(moveBack()).toBeTruthy());
+    moveBack()!.focus();
+    fireEvent.click(moveBack()!);
+    await waitFor(() =>
+      expect(alerts()).toEqual([
+        MOVE_BACK_REFUSAL_COPY.not_scheduled({ ...refusalContext, workout: 'Heavy B' }),
+      ]),
+    );
+    expect(document.activeElement).toBe(trigger());
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it('any other report removes the button', async () => {
+    await plainMove([{ ok: false, reason: PROGRAM_REFUSAL.not_found }]);
+    expect(moveBack()).toBeTruthy();
+    // A second move, refused as stale: its line has no action, so the button goes.
+    await moveVia(TWO.name, TODAY, 'Heavy B', TOMORROW);
+    await waitFor(() =>
+      expect(status()).toBe(
+        MOVE_REFUSAL_COPY.not_found({
+          name: TWO.name,
+          workout: 'Heavy B',
+          to: 'tomorrow',
+          on: 'today',
+          home: false,
+        }).line,
+      ),
+    );
+    expect(moveBack()).toBeNull();
+  });
+
+  it('a late answer, after a newer move, refreshes and says nothing', async () => {
+    let answer: (r: MoveWorkoutResult) => void = () => {};
+    const late = new Promise<MoveWorkoutResult>((resolve) => (answer = resolve));
+    const { reread } = await plainMove([late, { ok: true, fromDay: TODAY, toDay: TOMORROW }]);
+    fireEvent.click(moveBack()!);
+    await moveVia(TWO.name, TODAY, 'Heavy B', TOMORROW);
+    reread(reRead(true, TWO));
+    const newer = withPointer(movedLineText(said(TWO, 'Heavy B', 'today', 'tomorrow')));
+    await waitFor(() => expect(status()).toBe(newer));
+    refresh.mockClear();
+    await act(async () => answer({ ok: true, fromDay: TOMORROW, toDay: TODAY }));
+    await frames();
+    expect(status()).toBe(newer);
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it('a first move clears an earlier move’s button at once, and while it waits', async () => {
+    await plainMove([{ ok: true, fromDay: TODAY, toDay: TOMORROW }]);
+    expect(moveBack()).toBeTruthy();
+    await moveVia(TWO.name, TODAY, 'Heavy B', TOMORROW);
+    // Once the sheet hands back (`onDone`), before any re-read.
+    await waitFor(() => expect(moveBack()).toBeNull());
+    await frames();
+    expect(status()).toBe('');
+  });
+
+  it('a waiting line is dropped when anything else is said first', async () => {
+    const { reread } = page([
+      { ok: true, fromDay: TODAY, toDay: TOMORROW },
+      { ok: false, reason: PROGRAM_REFUSAL.not_found },
+    ]);
+    await moveVia(ONE.name, TODAY, 'Heavy B', TOMORROW);
+    // Another move, refused as stale: its line is said meanwhile.
+    await moveVia(TWO.name, TODAY, 'Heavy B', TOMORROW);
+    const stale = MOVE_REFUSAL_COPY.not_found({
+      name: TWO.name,
+      workout: 'Heavy B',
+      to: 'tomorrow',
+      on: 'today',
+      home: false,
+    }).line;
+    await waitFor(() => expect(status()).toBe(stale));
+    reread(reRead(true));
+    await frames();
+    expect(status()).toBe(stale);
+    expect(moveBack()).toBeNull();
+  });
+
+  it('a waiting line is not said once Move a day is opened again', async () => {
+    const { reread } = page([{ ok: true, fromDay: TODAY, toDay: TOMORROW }]);
+    await moveVia(ONE.name, TODAY, 'Heavy B', TOMORROW);
+    fireEvent.click(trigger());
+    reread(reRead(true));
+    await frames();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await frames();
+    expect(status()).toBe('');
+    expect(moveBack()).toBeNull();
+  });
+
+  it('after a Move back home, the re-read never re-says the first move’s line', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { reread } = page([
+      { ok: true, fromDay: TODAY, toDay: TOMORROW },
+      { ok: true, fromDay: TOMORROW, toDay: TODAY },
+    ]);
+    await moveVia(ONE.name, TODAY, 'Heavy B', TOMORROW);
+    reread(reRead(true));
+    await waitFor(() => expect(moveBack()).toBeTruthy());
+    fireEvent.click(moveBack()!);
+    const back = backOnText(said(ONE, 'Heavy B', 'tomorrow', 'today'));
+    await waitFor(() => expect(status()).toBe(back));
+    // The re-read after it: Heavy B home, with no fromDay, which reads as `wait`, then `no`.
+    reread(VIEW);
+    act(() => vi.advanceTimersByTime(MOVE_BACK_WAIT_MS));
+    await frames();
+    expect(status()).toBe(back);
+  });
+
+  it('a move home from the sheet: "back on", and the button says where it goes', async () => {
+    const moved = reRead(true);
+    const { calls } = page(
+      [
+        { ok: true, fromDay: TOMORROW, toDay: TODAY },
+        { ok: true, fromDay: TODAY, toDay: TOMORROW },
+      ],
+      moved,
+    );
+    await moveVia(ONE.name, TOMORROW, 'Heavy B', TODAY);
+    await waitFor(() =>
+      expect(status()).toBe(withPointer(backOnText(said(ONE, 'Heavy B', 'tomorrow', 'today')))),
+    );
+    expect(moveBack()!.textContent).toBe(moveToWeekdayLabel(TOMORROW));
+    fireEvent.click(moveBack()!);
+    await waitFor(() => expect(calls.length).toBe(2));
+    expect(calls[1]).toMatchObject({ firstDueDay: TODAY, toDay: TOMORROW });
+  });
+
+  it('each row lists this program’s moved workouts from today on, own day → day now', () => {
+    render(<ProgramScreen program={VIEW} actions={actions({ moveWorkout: vi.fn() })} />);
+    const rows = within(section(BUILDER_COPY.whosOnIt)).getAllByRole('list')[0]!;
+    const [one, two] = within(rows)
+      .getAllByRole('listitem', { name: undefined })
+      .filter((li) => li.parentElement === rows) as [HTMLElement, HTMLElement];
+    const parts = movedRowParts(conditioning);
+    const moved = within(one).getByRole('list');
+    expect(
+      within(moved)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([`${parts.lead} →  to ${parts.now}`]);
+    expect(within(moved).getByText('→').getAttribute('aria-hidden')).toBe('true');
+    expect(within(moved).getByText('to').className).toBe('sr-only');
+    expect(within(two).queryByRole('list')).toBeNull();
+  });
+
+  it('no list, and no Moved line, when the read has no occurrences', () => {
+    render(<ProgramScreen program={familyProgram} actions={actions({ moveWorkout: vi.fn() })} />);
+    expect(screen.queryByText(/^Moved:/)).toBeNull();
+  });
+});
+
+describe('keepAboveBar: the focused control clears a bar that grew (P2b)', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const rect = (el: HTMLElement, top: number, bottom: number) =>
+    vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({ top, bottom } as DOMRect);
+  function setup(where: 'page' | 'bar' | 'dialog') {
+    document.body.innerHTML = `<button id="page">x</button><div role="dialog"><button id="dialog">y</button></div><div id="bar"><button id="in-bar">z</button></div>`;
+    const bar = document.getElementById('bar')!;
+    rect(bar, 500, 600);
+    const target = document.getElementById(where === 'bar' ? 'in-bar' : where)!;
+    rect(target, 480, 540);
+    target.focus();
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    keepAboveBar(bar);
+    return scrollBy;
+  }
+  it('scrolls a covered control clear, with 8px to spare', () => {
+    expect(setup('page')).toHaveBeenCalledWith(0, 48);
+  });
+  it('not for a control in the bar (Move back itself), nor in a dialog', () => {
+    expect(setup('bar')).not.toHaveBeenCalled();
+    expect(setup('dialog')).not.toHaveBeenCalled();
+  });
+  it('not for <body>', () => {
+    const bar = document.createElement('div');
+    document.body.replaceChildren(bar);
+    (document.activeElement as HTMLElement | null)?.blur();
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    keepAboveBar(bar);
+    expect(scrollBy).not.toHaveBeenCalled();
   });
 });
