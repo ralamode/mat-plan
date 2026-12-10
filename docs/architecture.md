@@ -749,7 +749,7 @@ erDiagram
     text prescribed_snapshot "what was ASKED, frozen at log time (0013) — export-only"
     date activity_date "calendar date in the ACTIVE IANA tz (V1-6c), not UTC"
     text hide_reason "clear_day or NULL; never on a live row (V1-9b B2-0)"
-    timestamptz amended_at "set by the amend, cleared by the revive; NULL until G1 (0033)"
+    boolean amended "TRUE or NULL; set by the amend, cleared by the revive (0033)"
   }
   activity_types {
     text key UK "natural key"

@@ -252,9 +252,12 @@ ALTER TABLE entry_set_quantities ADD COLUMN no_copy boolean;
 entry_set_quantities`, the writers' order (`log-row.ts` inserts the entry first; `amendRow` takes
   `FOR UPDATE OF entries` before it updates sets). The `42703` window now covers **every `entries`
   insert** (a ✓, a weigh-in, a check-in), not only set inserts. M10's catalog read adds the column. Since (a) now locks `entries`, its lock timeout is `'2s'`, the
-  value this plan gives a letter that locks a table a logging write uses. Proof:
-  its catalog shape, and an `entries` insert that omits it stores NULL; mutations `790` (an SQL default)
-  and `791` (a Drizzle-side default, which only the insert proof sees).
+  value this plan gives a letter that locks a table a logging write uses.
+- **Amendment (2026-12-10, board migrations-3, maintainer):** the column is a boolean
+  `entries.amended`, TRUE or NULL, never FALSE (`entries_amended_check`, as `no_copy`), not a
+  timestamp: the replay reads only set-or-not, so no time is kept. The revive clears it with NULL. Proof:
+  its catalog shape, an `entries` insert that omits it stores NULL, FALSE refused by name; mutations
+  `790` (no CHECK, FALSE accepted) and `791` (a Drizzle-side default, which only the insert proof sees).
 
 ### (d) `beta1_g1_1d_admissions` — the admissions table
 

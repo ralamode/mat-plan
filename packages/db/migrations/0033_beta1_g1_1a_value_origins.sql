@@ -1,9 +1,9 @@
 -- Beta 1 G1, chunk 1 (a) — where each logged number came from (spec K4): the value-origin columns and
--- the never-copy mark; and when a logged row was last amended (spec § Delta 7, decision 1). Plan:
+-- the never-copy mark; and whether a logged row was amended since its ✓ (spec § Delta 7, decision 1). Plan:
 -- docs/plans/beta1-g1-chunk-1-migrations.md § (a), decisions D2, and its 2026-12-10 amendment.
 --
 -- WHAT THIS ADDS (expand only; nothing reads or writes these columns until the G1 writers ship)
---   entries:              amended_at timestamptz (set by the amend, cleared by the revive; no CHECK)
+--   entries:              amended boolean (TRUE set by the amend, NULL from the revive; never FALSE)
 --   entry_sets:           reps_origin text, reps_origin_set integer
 --   entry_set_quantities: value_origin text, origin_set integer, no_copy boolean
 --   Each origin column carries a member CHECK of VALUE_ORIGINS (db:verify pins it both ways); each set
@@ -17,10 +17,10 @@
 --
 -- LOCKS: an explicit ACCESS EXCLUSIVE on entries, then entry_sets, then entry_set_quantities, the order
 -- logRow writes them (the entry in log-row.ts, then insertEntrySetRows), so the migration cannot
--- deadlock against a writer holding one and waiting for the next. Held to commit; entries' ADD COLUMN
--- is catalog-only (no CHECK, no scan), and the hold is entry_sets' and entry_set_quantities' short
--- scans (production's row counts are in the PR, not here: a dated fact does not belong in a
--- forward-only file). lock_timeout 2s (the plan's value for a letter that locks a table every logging
+-- deadlock against a writer holding one and waiting for the next. Held to commit; every ADD COLUMN is
+-- catalog-only (nullable, no default), and the hold is one short CHECK scan of each of the three tables
+-- (production's row counts are in the PR, not here: a dated fact does not belong in a forward-only
+-- file). lock_timeout 2s (the plan's value for a letter that locks a table every logging
 -- write and day read uses): a 55P03 queues those for at most 2s per lock, and behind the promotion gate
 -- a failed apply only costs a re-dispatch.
 --
@@ -38,7 +38,10 @@
 SET lock_timeout = '2s';--> statement-breakpoint
 SET statement_timeout = '60s';--> statement-breakpoint
 LOCK TABLE "entries", "entry_sets", "entry_set_quantities" IN ACCESS EXCLUSIVE MODE;--> statement-breakpoint
-ALTER TABLE "entries" ADD COLUMN "amended_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "entries" ADD COLUMN "amended" boolean;--> statement-breakpoint
+-- Locked above; the column is NULL on every row, which the CHECK accepts: one scan.
+-- squawk-ignore constraint-missing-not-valid
+ALTER TABLE "entries" ADD CONSTRAINT "entries_amended_check" CHECK ("entries"."amended");--> statement-breakpoint
 ALTER TABLE "entry_sets" ADD COLUMN "reps_origin" text, ADD COLUMN "reps_origin_set" integer;--> statement-breakpoint
 -- Locked above; both columns are NULL on every row, which both CHECKs accept: one scan.
 -- squawk-ignore constraint-missing-not-valid

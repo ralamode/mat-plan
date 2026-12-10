@@ -457,11 +457,13 @@ export const entries = pgTable(
     // clear. Written by `clearDay` only, cleared by every un-hide (`UNHIDE`). Its privacy reading is
     // `data-inventory.md`'s `entries` row.
     hideReason: text('hide_reason').$type<HideReason>(), // mirrors HIDE_REASONS (nullable)
-    // Beta 1 G1 chunk 1 (a), spec § Delta 7 decision 1: when a logged set row was last amended. Set only
-    // by the set-row amend (`amendRow`), never on a weigh-in or practice entry; cleared to NULL by the revive (in its own `.set` in log-row.ts, never in the shared
-    // UNHIDE); a ✓ replay answers `applied: false` with the stored values while it is not null.
-    // Nullable, no default, no backfill: every row before the G1 writers reads "not amended".
-    amendedAt: timestamp('amended_at', { withTimezone: true }),
+    // Beta 1 G1 chunk 1 (a), spec § Delta 7 decision 1: whether a logged set row was amended since its
+    // ✓. TRUE or NULL, never FALSE (`entries_amended_check`, as `no_copy`): no time is kept, since the
+    // replay reads only set-or-not (board migrations-3). Set only by the set-row amend (`amendRow`),
+    // never on a weigh-in or practice entry; cleared with NULL by the revive (in its own `.set` in
+    // log-row.ts, never in the shared UNHIDE); a ✓ replay answers `applied: false` while it is TRUE.
+    // No default, no backfill: every row before the G1 writers reads "not amended".
+    amended: boolean('amended').$type<true>(),
     ...timestamps,
   },
   (t) => [
@@ -499,6 +501,7 @@ export const entries = pgTable(
     ),
     // V1-9b B2-0. Literals, as every text CHECK here (a const renders as `$1`); NULL passes `IN`.
     check(ENTRY_HIDE_REASON_CHECK, sql`${t.hideReason} in ('clear_day')`), // mirrors HIDE_REASONS
+    check('entries_amended_check', sql`${t.amended}`), // TRUE or NULL, never FALSE (chunk 1 (a))
     check(
       ENTRY_HIDE_REASON_HIDDEN_CHECK,
       sql`${t.hideReason} is null or ${t.deletedAt} is not null`,

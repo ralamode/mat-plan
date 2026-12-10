@@ -3044,10 +3044,10 @@ async function verifyTechDebtChecks({ A_SCOPE }: VerifyContext): Promise<void> {
 
 /**
  * The six columns (a) adds, each with its table and catalog type. All nullable, no default: K4's five,
- * and `entries.amended_at` (spec § Delta 7), which every row before the G1 writers reads as "not amended".
+ * and `entries.amended` (spec § Delta 7), which every row before the G1 writers reads as "not amended".
  */
 const CHUNK_1A_COLUMNS = [
-  ['entries', 'amended_at', 'timestamp with time zone'],
+  ['entries', 'amended', 'boolean'],
   ['entry_sets', 'reps_origin', 'text'],
   ['entry_sets', 'reps_origin_set', 'integer'],
   ['entry_set_quantities', 'value_origin', 'text'],
@@ -3087,10 +3087,10 @@ async function verifyChunk1a({ A_SCOPE }: VerifyContext): Promise<void> {
       .limit(1);
     assert.ok(set && quantity, 'chunk 1 (a): a logged set and quantity exist to probe');
 
-    // An insert that leaves `amended_at` to DEFAULT (what every deployed writer sends) stores NULL.
+    // An insert that leaves `amended` to DEFAULT (what every deployed writer sends) stores NULL.
     const blockId = await mkTemplateBlock(asTx(tx), A_SCOPE, 'chunk-1a');
     const {
-      amendedAt: _amendedAt,
+      amended: _amended,
       prescriptionId: _prescriptionId,
       prescriptionSet: _prescriptionSet,
       ...entryBase
@@ -3105,11 +3105,22 @@ async function verifyChunk1a({ A_SCOPE }: VerifyContext): Promise<void> {
         supersetId: null,
         supersetOrder: null,
       })
-      .returning({ amendedAt: schema.entries.amendedAt });
+      .returning({ id: schema.entries.id, amended: schema.entries.amended });
     assert.equal(
-      inserted.amendedAt,
+      inserted.amended,
       null,
-      'chunk 1 (a): an entries insert that omits amended_at stores NULL',
+      'chunk 1 (a): an entries insert that omits amended stores NULL',
+    );
+    const setEntry = (v: Partial<typeof schema.entries.$inferInsert>) =>
+      tx.update(schema.entries).set(v).where(eq(schema.entries.id, inserted.id));
+    // TRUE or NULL, never FALSE: the revive clears the mark with NULL (board migrations-3).
+    await expectRejectedBy('entries_amended_check', () => setEntry({ amended: false as true }), tx);
+    await assert.doesNotReject(
+      tx.transaction(async () => {
+        await setEntry({ amended: true });
+        await setEntry({ amended: null });
+      }),
+      'chunk 1 (a): entries.amended accepts TRUE and NULL',
     );
     const setSet = (v: Partial<typeof schema.entrySets.$inferInsert>) =>
       tx.update(schema.entrySets).set(v).where(eq(schema.entrySets.id, set.id));
@@ -3169,6 +3180,6 @@ async function verifyChunk1a({ A_SCOPE }: VerifyContext): Promise<void> {
   await assertCheckCoversConst('entry_sets_reps_origin_check', VALUE_ORIGINS);
   await assertCheckCoversConst('entry_set_quantities_value_origin_check', VALUE_ORIGINS);
   console.log(
-    "✓ chunk 1 (a): the six new columns (five origins, entries.amended_at) are nullable with no default, and an entries insert that omits amended_at stores NULL; 'unknown', set 0 and no_copy FALSE are refused by name, every VALUE_ORIGINS member, sets 1 and 2 and NULL accepted; both origin CHECKs equal VALUE_ORIGINS both ways",
+    "✓ chunk 1 (a): the six new columns (five origins, entries.amended) are nullable with no default, and an entries insert that omits amended stores NULL; 'unknown', set 0, no_copy FALSE and amended FALSE are refused by name, every VALUE_ORIGINS member, sets 1 and 2 and NULL accepted; both origin CHECKs equal VALUE_ORIGINS both ways",
   );
 }

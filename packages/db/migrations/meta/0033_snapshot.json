@@ -1,5 +1,5 @@
 {
-  "id": "c08fb688-512f-4fe0-9f46-76f4644c357c",
+  "id": "2a1f4f6d-e007-407e-81f0-475e34e0e3e6",
   "prevId": "6b920d44-36fa-42b7-9b37-cfb31c35afa1",
   "version": "7",
   "dialect": "postgresql",
@@ -729,9 +729,9 @@
           "primaryKey": false,
           "notNull": false
         },
-        "amended_at": {
-          "name": "amended_at",
-          "type": "timestamp with time zone",
+        "amended": {
+          "name": "amended",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": false
         },
@@ -1125,6 +1125,10 @@
         "entries_hide_reason_check": {
           "name": "entries_hide_reason_check",
           "value": "\"entries\".\"hide_reason\" in ('clear_day')"
+        },
+        "entries_amended_check": {
+          "name": "entries_amended_check",
+          "value": "\"entries\".\"amended\""
         },
         "entries_hide_reason_hidden_check": {
           "name": "entries_hide_reason_hidden_check",
