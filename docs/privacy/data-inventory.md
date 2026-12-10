@@ -46,10 +46,16 @@ only way a notice about minors' health data is worth anything.
 > days, or to the erasure's restore window), and no branch of production outlives 7 days from its
 > data's point. Three new rows describe a restore sitting that no runner performs yet (`OPS-3` PR
 > 4b): the held branch with compute, the ledger file a restore reads, the restore's in-memory copy.
-> ⚠️ **notice.md is stale until `OPS-3` PR 2n** in three sentences: the program-removal record's
-> period after an athlete erasure, "deleted once the restore windows above have passed", and the
-> removal record "kept until the restore window covering the removal has passed". No deletion
-> sitting for a household other than the maintainer's runs before 2n merges.
+> 🔴 **§8 re-read 2026-12-10 for `OPS-3` PR 2n**: notice.md now states §8's periods (7 days and 6
+> hours after the apply, at every grain, the waiting, cancelled and put-back cases included, in
+> "Deleting your data" and a retention-table row), the household entry's signer mark, sign-in
+> outcomes and target state, the restore sitting's fields, who may ask for a household to be put
+> back once the restore is built ([plan](../plans/ops-3-restore-drill.md) § 5), and that today a
+> deletion cannot be undone. It also discloses the ordinary item removal's entry, which it had not
+> named. No column, reader or processor changes. ⏳ **Owed by `OPS-3` PR 5 (the drill record):**
+> the notice's "Today we cannot use it to put a household back" becomes the drilled date, and its
+> 6-hour point-in-time figure (stated twice) is re-checked against Neon unknown (e), in the same PR,
+> with the maintainer's sign-off.
 > 🔴 **§7 re-read 2026-12-04 for Sentry's build telemetry** (#909): `withSentryConfig` now sets
 > `telemetry: false`, so the bundler plugin no longer reports each production build's configuration
 > to sentry.io. Sentry receives less; that report never carried personal data. No new processor,
@@ -1313,7 +1319,7 @@ entry is deleted _(maintainer, 2026-12-08, erasure-19)_; `held: maintainer` unti
 then as `committed`, or, after 7 days, asked again as `refused: asked again`; `withdrawn` is deleted then. A `waiting` athlete entry left from before 3b-ii is
 kept as it was until step 5a runs for its programs, then as an athlete entry. It exists only because `OPS-3` cannot
 make a deletion survive a database restore without it, it lives **outside git and outside the restorable database**,
-and it is deleted once the restore windows have passed.
+and it is deleted 7 days and 6 hours after its apply (runbooks.md → "The deletion ledger" → Retention).
 
 The three ⏳ rows are **named rather than guessed**: a false number in a notice is worse than an
 admitted gap. Filling them is on `PRIV-2`'s acceptance — the PR that publishes the URL — and on
