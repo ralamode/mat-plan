@@ -192,8 +192,8 @@ export function rowCopy(item: RowCopyInput, set: number): RowCopy | null {
  * row's `unticked` (L5). `null` where `fillRowValues` refuses (`bad_value`).
  *
  * **An absent number is filled in L2's order** (spec § Delta 1, § Delta 7 decision 3): the reps
- * from `copy` (`rowCopy`'s answer for this set, never one built by hand), stored `copied` with the
- * set it came from; else the prescription's, `prescribed`; else `bad_value`. Without `copy` the
+ * from `copy` (`rowCopy`'s answer for this set, never one built by hand; a copy equal to the
+ * prescription's reps gives way to it here too, L2), stored `copied` with the set it came from; else the prescription's, `prescribed`; else `bad_value`. Without `copy` the
  * fill is the prescription's alone. A number sent is never replaced by the copy, whatever it holds.
  *
  * The screen fills its fields with the held numbers and sends them, so an un-ticked set ✓'d

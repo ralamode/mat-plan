@@ -313,6 +313,8 @@ describe('the panel (P7; panel rows 11 to 13, 17)', () => {
     render(<Harness existingOnly />);
     open();
     withLats();
+    // The filtered branch, not the unfiltered fallback: one filter is on.
+    expect(filtersButton().getAttribute('aria-label')).toBe(COPY.filtersName(1));
     type('qxqx zzvv');
     expect(shown()).toHaveLength(1);
     // Control: the default single mode leaves it to the status (and "Use as typed").
