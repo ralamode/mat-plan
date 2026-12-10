@@ -1,25 +1,14 @@
-import {
-  BODYWEIGHT_UNITS,
-  DEFAULT_BODYWEIGHT_UNIT,
-  PROFILE_KIND,
-  PROFILE_KIND_LABELS,
-} from '@mat-plan/shared';
+import { BODYWEIGHT_UNITS, DEFAULT_BODYWEIGHT_UNIT } from '@mat-plan/shared';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
 import { WEIGH_IN_COPY } from '../components/day/weigh-in-copy';
-import {
-  ADD_ATHLETE_PATH,
-  AMEND_COPY,
-  ATHLETE_FORM_COPY,
-  BODYWEIGHT_COPY,
-  LAST_TIME_PREFIX,
-  MIN_TAP_TARGET_PX,
-} from '../lib/constants';
+import { AMEND_COPY, BODYWEIGHT_COPY, LAST_TIME_PREFIX, MIN_TAP_TARGET_PX } from '../lib/constants';
 import { formatValueUnit } from '../lib/entries/format-value-unit';
 import { noteWhen } from '../lib/entries/last-time';
 
 import { expectNoAxeViolations, expectNoOverflowWithin } from './a11y-checks';
 import {
+  addAthlete,
   bodyweightSection,
   changeWeight,
   escapeRegExp,
@@ -37,7 +26,7 @@ import {
  * the app restores it; Athlete Two's history is what `export-csv.spec.ts` reads. A new athlete also
  * makes a retry start clean: the name carries the attempt, so a retry gets a fresh, empty athlete
  * instead of reading what the first attempt left. (`MAX_HOUSEHOLD_ATHLETES` bounds the household; the
- * e2e database is fresh per run, so one athlete per run is the whole cost.)
+ * e2e database is fresh per run, so one athlete per run is this file's cost per test.)
  *
  * Covered elsewhere: every copy state, the archived refusal and the island's focus rules
  * (`bodyweight-section.test.tsx`, `single-value-live.test.tsx`); 360px and axe (`a11y.spec.ts`).
@@ -181,6 +170,10 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
     await page.evaluate(() => getComputedStyle(document.documentElement).fontSize),
     'the browser text setting is at 200%',
   ).toBe(`${2 * BROWSER_TEXT_PX}px`);
+  expect(
+    await page.evaluate(() => matchMedia('(max-width: 20rem)').matches),
+    "the form's narrow layout sees the setting",
+  ).toBe(true);
 
   const when = noteWhen(isoDaysAgo(0), yesterday);
   const ref = WEIGH_IN_COPY.refDay(when, shownWeight(REFERENCE));
@@ -195,17 +188,20 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   // ── A number that fits only the other unit: 32 lb is far from 70 lb, and 32 kg is not ──────
   const IN_KG = '32';
   await field.fill(IN_KG);
+  // The caret away from the end, so only Fix can put it back there (a script focus restores it).
+  await field.evaluate((el: HTMLInputElement) => el.setSelectionRange(0, 0));
   await tick.click();
   // What a screen reader hears: the ✓ glyph is hidden and the button's own name read in its place.
   // Chromium's name joins the screen-reader-only span with a space before the closing period.
   const [beforeTick, afterTick] = WEIGH_IN_COPY.otherUnit(OTHER_UNIT).split('✓');
   const kgNote = section.getByRole('group', {
     name: new RegExp(
-      `^${escapeRegExp(`${noteFor(IN_KG, 38)} ${beforeTick}${BODYWEIGHT_COPY.logLabel}`)}\\s?` +
+      `^${escapeRegExp(`${noteFor(IN_KG, Number(REFERENCE) - Number(IN_KG))} ${beforeTick}${BODYWEIGHT_COPY.logLabel}`)}\\s?` +
         `${escapeRegExp(afterTick!)}$`,
     ),
   });
   await expect(kgNote).toBeFocused();
+  await expect(section.getByRole('alert')).toHaveCount(0);
   // Fix: back to the field, the caret after the number, nothing saved.
   await fix.click();
   await expect(kgNote).toHaveCount(0);
@@ -219,8 +215,10 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   const FAR = '77.9';
   await field.fill(FAR);
   await tick.click();
-  const note = section.getByRole('group', { name: noteFor(FAR, 7.9), exact: true });
+  const farDiff = Math.round((Number(FAR) - Number(REFERENCE)) * 10) / 10;
+  const note = section.getByRole('group', { name: noteFor(FAR, farDiff), exact: true });
   await expect(note).toBeFocused();
+  await expect(section.getByRole('alert')).toHaveCount(0);
   // L16: a soft note takes focus and the region stays quiet; the field is described by the note.
   await expect(status).toHaveText('');
   expect(
@@ -243,7 +241,7 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
     await field.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth),
     'the typed weight fits its field',
   ).toBe(true);
-  // The two answers: Fix first, Save second, stacked, each the note's width and at least 44px tall.
+  // The two answers: Fix first, Save second, stacked, each inside the note and at least 44px tall.
   const save = section.getByRole('button', {
     name: WEIGH_IN_COPY.saveValue(shownWeight(FAR)),
     exact: true,
@@ -292,12 +290,7 @@ const OTHER_UNIT = BODYWEIGHT_UNITS.find((u) => u !== DEFAULT_BODYWEIGHT_UNIT)!;
  */
 async function addKid(page: Page, prefix: string, testInfo: TestInfo): Promise<string> {
   const name = `${prefix} ${testInfo.workerIndex}-${testInfo.retry} ${Date.now().toString(36)}`;
-  await page.goto(ADD_ATHLETE_PATH, { waitUntil: 'networkidle' });
-  await page
-    .getByRole('radio', { name: new RegExp(`^${PROFILE_KIND_LABELS[PROFILE_KIND.kid]}`) })
-    .check();
-  await page.getByLabel(ATHLETE_FORM_COPY.nameLabel).fill(name);
-  await page.getByRole('button', { name: ATHLETE_FORM_COPY.add }).click();
+  await addAthlete(page, name);
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   return new URL(page.url()).pathname;
 }

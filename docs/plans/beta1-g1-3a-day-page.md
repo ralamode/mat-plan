@@ -142,7 +142,8 @@ count.
 _Amended 2026-12-10 (board `lane/day-page-2/l12-proof-to-l2-1`): L2-e shipped before L2-1, whose
 change line waits on R4, so L12's live proof (C-B1) moves to L2-1, which merges only with its
 change-line assertions in `e2e/bodyweight-receipt.spec.ts` (a prior weigh-in, none, and 320 px at
-200% text) and a green `e2e`._
+200% text) and a green `e2e`. L2-e makes its athlete through the add-athlete form, not from seat 2's
+`lanes.ts` block, so a retry starts on a fresh athlete with no weigh-in from the first attempt._
 
 **Order.** In seat 1, L1-w first, so seat 2 never waits on seat 1's queue; then L1-1: slice 1 closes
 first, and L1-1, L1-5 and L1-2 edit `use-row.ts` in that order, never at once. L1-2 is last of
