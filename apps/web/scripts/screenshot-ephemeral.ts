@@ -315,6 +315,10 @@ const STATES = {
   // V1-24 3b-bw — today's ✓ row under a "Last time" line: the closed-day fixture leaves an earlier
   // weigh-in and an empty today, so the line names its weekday or date.
   'bodyweight-last-time': seedClosedDays,
+  // BETA1-G1 3a L2-2 — the note before a far weigh-in is saved (L13): a ✓ on a weight far from the
+  // closed-day fixture's 84.5 lb, and one that fits kg ("Did you mean kg?"). Interaction states.
+  'bodyweight-far-note': seedClosedDays,
+  'bodyweight-far-note-unit': seedClosedDays,
   // V1-24 3b-bw — the editor with its field emptied (the ✓ named Clear), and the row after the clear.
   // Interaction states on top of the already-logged fixture.
   'bodyweight-clear-armed': seedAlreadyLogged,
@@ -1005,6 +1009,20 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     const section = page.getByRole('region', { name: BODYWEIGHT_COPY.heading });
     await section.getByRole('button', { name: BODYWEIGHT_COPY.logLabel }).click();
     await section.getByRole('alert').waitFor();
+  },
+  'bodyweight-far-note': async (page) => {
+    // BETA1-G1 3a L2-2: a weight far from the fixture's 84.5 lb, then ✓; the note shows.
+    const section = page.getByRole('region', { name: BODYWEIGHT_COPY.heading });
+    await section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true }).fill('93');
+    await section.getByRole('button', { name: BODYWEIGHT_COPY.logLabel }).click();
+    await section.getByRole('group', { name: /^Check the number/ }).waitFor();
+  },
+  'bodyweight-far-note-unit': async (page) => {
+    // BETA1-G1 3a L2-2: a weight far from the fixture's 84.5 lb, then ✓; the note shows.
+    const section = page.getByRole('region', { name: BODYWEIGHT_COPY.heading });
+    await section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true }).fill('38.3');
+    await section.getByRole('button', { name: BODYWEIGHT_COPY.logLabel }).click();
+    await section.getByRole('group', { name: /^Check the number/ }).waitFor();
   },
 };
 
