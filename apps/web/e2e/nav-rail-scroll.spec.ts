@@ -1,8 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { SEED_PROFILE_2_PUBLIC_ID, SEED_PROFILE_4_PUBLIC_ID } from '@mat-plan/db';
+
 import { DESKTOP_VIEWPORT, navRail } from './contexts';
 import { SEED_PROFILE_ROUTE } from './steps';
-import { NAV_RAIL_COPY } from '@/lib/constants';
+import { athletePath, NAV_RAIL_COPY } from '@/lib/constants';
 
 /**
  * **The rail's athlete list keeps its place through a switch** (`nav-rail-memory.tsx` → "The
@@ -11,12 +13,19 @@ import { NAV_RAIL_COPY } from '@/lib/constants';
  * The list scrolls on its own once its athletes do not fit beside Programs and Settings: about nine
  * on a 1366×768 laptop. The seed's household is far smaller, and the e2e database's 25 athlete
  * slots are shared by every spec, so instead of adding athletes this file makes the WINDOW short:
- * at the rail's width (`lg`, 1280 here) and 320px tall, the seed's athletes already overflow. Each
- * test checks that first, so a seed or layout change that stops the overflow fails here instead
- * of passing vacuously.
+ * at the rail's width (`lg`, 1280 here) and 260px tall, the list shows about one row. Each test
+ * checks that its target row starts below the fold, so a seed or layout change that stops the
+ * overflow fails here instead of passing vacuously.
+ *
+ * 🔴 **Seed athletes by fixed id, never "the last row".** The list is ordered by id and the specs
+ * run in parallel: four of them add athletes to this household and archive them later, so the last
+ * row is usually another spec's temporary athlete, and `athletes.spec.ts` archives and restores
+ * seed athlete 3. The switch targets seed athlete 2, with only seed athlete 1 (never archived)
+ * above it; temporary rows land below it and cannot move it. The hard load opens seed athlete 4,
+ * whose reveal is computed when it mounts.
  */
 test.use({
-  viewport: { width: DESKTOP_VIEWPORT.width, height: 320 },
+  viewport: { width: DESKTOP_VIEWPORT.width, height: 260 },
   isMobile: false,
   hasTouch: false,
   deviceScaleFactor: 1,
@@ -35,29 +44,26 @@ const rowInView = (list: Locator, href: string) =>
     return r.top >= box.top - 1 && r.bottom <= box.bottom + 1;
   }, href);
 
-async function expectListOverflows(page: Page) {
+/** The test's own premise: at offset 0 the row for `href` is not wholly in the list's view. */
+async function expectBelowTheFold(page: Page, href: string) {
   const list = athleteList(page);
   await expect(list).toBeVisible();
-  const { scrollHeight, clientHeight } = await list.evaluate((el) => ({
-    scrollHeight: el.scrollHeight,
-    clientHeight: el.clientHeight,
-  }));
+  expect(await list.evaluate((el) => el.scrollTop), 'the list starts at the top').toBe(0);
   expect(
-    scrollHeight,
-    'the athlete list must scroll at this height, or this test proves nothing',
-  ).toBeGreaterThan(clientHeight);
+    await rowInView(list, href),
+    'the target row must start below the fold at this height, or this test proves nothing',
+  ).toBe(false);
 }
 
 test('a switch from a scrolled athlete list keeps the list where it was', async ({ page }) => {
   // `networkidle`, as `a11y.spec.ts`'s rail switch waits: the offset listener is installed when
   // the rail hydrates, and a scroll before that is not remembered.
   await page.goto(SEED_PROFILE_ROUTE, { waitUntil: 'networkidle' });
-  await expectListOverflows(page);
+  const href = athletePath(SEED_PROFILE_2_PUBLIC_ID);
+  await expectBelowTheFold(page, href);
 
   const list = athleteList(page);
-  const target = list.getByRole('link').and(page.locator(':not([aria-current])')).last();
-  const href = await target.getAttribute('href');
-  expect(href).not.toBeNull();
+  const target = list.locator(`a[href="${href}"]`);
 
   // The parent scrolls the list down to the athlete, as a wheel would: the list only.
   await target.evaluate((el) => {
@@ -78,21 +84,19 @@ test('a switch from a scrolled athlete list keeps the list where it was', async 
   await expect(landed).toHaveAttribute('aria-current', 'page');
 
   expect(await list.evaluate((el) => el.scrollTop), 'the landed list did not move').toBe(before);
-  expect(await rowInView(list, href ?? ''), 'the clicked athlete is still in view').toBe(true);
+  expect(await rowInView(list, href), 'the clicked athlete is still in view').toBe(true);
 });
 
 test('opening an athlete further down the list shows its row', async ({ page }) => {
   await page.goto(SEED_PROFILE_ROUTE, { waitUntil: 'load' });
-  await expectListOverflows(page);
-  const href = await athleteList(page).getByRole('link').last().getAttribute('href');
-  expect(href).not.toBeNull();
+  const href = athletePath(SEED_PROFILE_4_PUBLIC_ID);
+  await expectBelowTheFold(page, href);
 
   // A fresh load (a bookmark, a typed URL): the tab remembers no offset.
-  await page.goto(href ?? '', { waitUntil: 'load' });
+  await page.goto(href, { waitUntil: 'load' });
   const list = athleteList(page);
-  const marked = list.locator('[aria-current="page"]');
-  await expect(marked).toHaveAttribute('href', href ?? '');
+  await expect(list.locator('[aria-current="page"]')).toHaveAttribute('href', href);
   await expect
-    .poll(() => rowInView(list, href ?? ''), { message: 'the marked athlete is in view' })
+    .poll(() => rowInView(list, href), { message: 'the marked athlete is in view' })
     .toBe(true);
 });

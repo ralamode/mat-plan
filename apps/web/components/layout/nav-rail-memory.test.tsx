@@ -270,7 +270,7 @@ describe('focus: the landed rail takes it back after a keyboard switch, and only
  * The athlete list's offset (the docblock's **The athlete list's scroll offset**). jsdom keeps a
  * `scrollTop` it is given but lays nothing out, so the geometry is stubbed: a list `LIST_HEIGHT`
  * tall at the top of the viewport, each row `ROW_HEIGHT` tall, laid out by its index and moved by
- * the list's `scrollTop`, as a browser would. The browser half is `e2e/a11y.spec.ts`'s short window.
+ * the list's `scrollTop`, as a browser would. The browser half is `e2e/nav-rail-scroll.spec.ts`.
  */
 describe('the athlete list keeps its place through a switch, and shows the marked row', () => {
   const ROW_HEIGHT = 62;
