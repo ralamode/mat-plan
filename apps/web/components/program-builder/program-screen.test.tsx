@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { PROGRAM_NAME_MAX, PROGRAM_REFUSAL, type ProgramActions } from '@mat-plan/shared';
+import { addDays, PROGRAM_NAME_MAX, PROGRAM_REFUSAL, type ProgramActions } from '@mat-plan/shared';
 import {
   adultProgramWithCopy,
   familyProgram,
   newProgramEmpty,
 } from '@mat-plan/shared/program/fixtures';
+import { PENDING_PROGRAM_VIEW_FIXTURES } from '@mat-plan/shared/program/fixtures/pending';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -30,6 +31,7 @@ import {
   workoutSummary,
 } from './builder-text';
 import { noteArrival, takeArrival } from '@/lib/arrival';
+import { MOVE_COPY, moveADayLabel } from './move-copy';
 import { ProgramScreen } from './program-screen';
 import { newWorkoutPath, PROGRAMS_PATH, workoutPath } from '@/lib/program-routes';
 
@@ -131,6 +133,37 @@ describe('ProgramScreen (FAM-1 8a)', () => {
   it('hides Take off while the route has not wired takeOff', () => {
     render(<ProgramScreen program={familyProgram} actions={actions()} />);
     expect(screen.queryByRole('button', { name: /^Take off/ })).toBeNull();
+  });
+
+  describe('Move a day (BETA1-G1 P2a): shown once the route wires moveWorkout', () => {
+    const view = PENDING_PROGRAM_VIEW_FIXTURES['occurrences-two-programs'];
+    const moveButtons = () => screen.queryAllByRole('button', { name: /^Move a day/ });
+
+    it('without moveWorkout, as live today, there is none', () => {
+      render(<ProgramScreen program={view} actions={actions({ takeOff: vi.fn() })} />);
+      expect(moveButtons()).toEqual([]);
+    });
+
+    it('with it, one per started, current athlete, its words first and then who', () => {
+      render(<ProgramScreen program={view} actions={actions({ moveWorkout: vi.fn() })} />);
+      expect(moveButtons().map((b) => b.getAttribute('aria-label'))).toEqual(
+        view.athletes.map((a) => moveADayLabel(a.name)),
+      );
+      expect(moveButtons().every((b) => b.textContent === MOVE_COPY.moveADay)).toBe(true);
+    });
+
+    it('none for a start still to come, or for someone with a last day', () => {
+      const [one, two] = view.athletes;
+      const later = {
+        ...view,
+        athletes: [
+          { ...one!, since: addDays(view.today, 1) },
+          { ...two!, lastDay: view.today },
+        ],
+      };
+      render(<ProgramScreen program={later} actions={actions({ moveWorkout: vi.fn() })} />);
+      expect(moveButtons()).toEqual([]);
+    });
   });
 
   it('Take off: the row keeps a last day, focus moves to it, and the status line says so', async () => {

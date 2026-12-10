@@ -1,0 +1,545 @@
+'use client';
+
+import {
+  MOVE_REASONS,
+  newId,
+  PROGRAM_REFUSAL,
+  type MoveReason,
+  type MoveWorkout,
+  type MoveWorkoutResult,
+  type Occurrence,
+} from '@mat-plan/shared';
+import { useRouter } from 'next/navigation';
+import { useId, useRef, useState, type RefObject } from 'react';
+
+import { FieldLabel } from '@/components/ui/field-label';
+import { Sheet } from '@/components/ui/sheet';
+import { SheetFormFooter } from '@/components/ui/sheet-form-footer';
+import { focusField, useAttempt } from '@/components/ui/use-attempt';
+import { INPUT_CLASS, NAME_WRAP_CLASS } from '@/lib/constants';
+import { cn } from '@/lib/utils';
+
+import {
+  alreadyHasText,
+  alreadyMovedText,
+  earlierReasonText,
+  hasLoggedText,
+  hasWorkoutsText,
+  hereNowText,
+  homeNotOfferedText,
+  MOVE_REASON_LABELS,
+  MOVE_REFUSAL_COPY,
+  MOVE_SHEET_COPY,
+  moveActionText,
+  moveDayLabel,
+  moveDaySaid,
+  movedFromText,
+  movedText,
+  moveLeadText,
+  moveSheetTitle,
+  notListedYetText,
+  nothingToMoveText,
+  onlyThisText,
+  reasonLeadText,
+  startedStaysText,
+  staysOnText,
+  tooOldText,
+  whichLabel,
+} from '../move-copy';
+import {
+  homeMarkKey,
+  isHome,
+  isMoved,
+  NO_REFUSALS,
+  occurrenceKey,
+  stillOn,
+  targetRows,
+  whichEntries,
+  type MoveFrom,
+  type Refused,
+  type TargetRow,
+} from './move-day-model';
+
+export type MoveDaySheetProps = {
+  open: boolean;
+  onOpenChange(open: boolean): void;
+  /** Where focus goes when the sheet closes after a success or a Cancel: the trigger. */
+  returnFocusTo: RefObject<HTMLElement | null>;
+  /** Where it goes after a stale answer, since the row may leave with the refresh: the heading. */
+  staleFocusTo: RefObject<HTMLElement | null>;
+  athlete: { profilePublicId: string; name: string };
+  /** The view's ISO day. */
+  today: string;
+  /** The athlete's whole list, every program: a destination row counts the whole day. Absent: not known yet. */
+  occurrences: readonly Occurrence[] | undefined;
+  /** One program's entries (program page), or one occurrence, fixed (the day card). */
+  from: MoveFrom;
+  moveWorkout: (input: MoveWorkout) => Promise<MoveWorkoutResult>;
+  /** Called from `Sheet`'s `onReturned`, once focus is back: the caller says the line. */
+  onDone(done: { line: string; stale: boolean }): void;
+};
+
+/** A row's hint under "Move to". */
+function targetText(row: TargetRow, picked: Occurrence): string {
+  switch (row.kind) {
+    case 'here':
+      return hereNowText(picked.name);
+    case 'already_has':
+      return alreadyHasText(picked.name);
+    case 'home_not_offered':
+      return homeNotOfferedText(picked.name);
+    case 'refused':
+      return row.refusedLine ?? '';
+    case 'home':
+      return MOVE_SHEET_COPY.target.home;
+    case 'full':
+      return MOVE_SHEET_COPY.target.full;
+    case 'rest':
+      return MOVE_SHEET_COPY.target.rest;
+    case 'started_on':
+      return hasLoggedText(row.workouts);
+    case 'has':
+      return hasWorkoutsText(row.workouts);
+  }
+}
+
+const RADIO_ROW_CLASS =
+  'flex min-h-11 items-start gap-3 rounded-lg border px-3 py-2 has-[:checked]:border-foreground';
+const TEXT_ROW_CLASS = `text-muted-foreground rounded-lg px-3 py-2 text-sm ${NAME_WRAP_CLASS}`;
+
+/**
+ * **Move day** (BETA1-G1 P2a; spec P2, P3; the prototype's `moveSheet`): move one of an athlete's
+ * coming workouts to another day this week or next. One component, crossing 1's interface: the
+ * program page opens it from an athlete's row with a program's `from`; the day card will open it
+ * with one occurrence fixed. The rules are `./move-day-model`; the guide's invariants say which.
+ *
+ * - **It offers no choice the write is sure to refuse**: such an entry or day is text saying why
+ *   (prototype A-01). The two refusals the list cannot predict mark the day and keep the sheet open.
+ * - **One `clientId` per attempt**: renewed on opening, on any change of workout, day or reason,
+ *   and after any answer but a retry (or a throw), which resends the identical input.
+ * - **A stale answer** closes, refreshes and sends focus to `staleFocusTo`; the line is said from
+ *   `onReturned` (`onDone`), never in the closing tick, while the page is still `aria-hidden`.
+ */
+export function MoveDaySheet({
+  open,
+  onOpenChange,
+  returnFocusTo,
+  staleFocusTo,
+  athlete,
+  today,
+  occurrences,
+  from,
+  moveWorkout,
+  onDone,
+}: MoveDaySheetProps) {
+  const router = useRouter();
+  const ids = useId();
+  const formId = `${ids}-form`;
+  const messageId = `${ids}-message`;
+  const whichErrorId = `${ids}-which-error`;
+  const toErrorId = `${ids}-to-error`;
+  const reasonId = `${ids}-reason`;
+  const whichRef = useRef<HTMLFieldSetElement>(null);
+  const toRef = useRef<HTMLFieldSetElement>(null);
+
+  const [pickedKey, setPickedKey] = useState<string | null>(null);
+  const [toDay, setToDay] = useState<string | null>(null);
+  const [reason, setReason] = useState<MoveReason | ''>('');
+  const [message, setMessage] = useState('');
+  const [whichError, setWhichError] = useState(false);
+  const [toError, setToError] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [refused, setRefused] = useState<Refused>(NO_REFUSALS);
+  const [stale, setStale] = useState(false);
+  const [clientId, setClientId] = useState(newId);
+  const renew = () => setClientId(newId());
+  const said = useRef<{ line: string; stale: boolean } | null>(null);
+  const { begin, isCurrent, cancel } = useAttempt();
+
+  // Opening clears every pick: a new attempt, nothing chosen, no marks.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setPickedKey(null);
+      setToDay(null);
+      setReason('');
+      setMessage('');
+      setWhichError(false);
+      setToError(false);
+      setPending(false);
+      setRefused(NO_REFUSALS);
+      setStale(false);
+      setClientId(newId());
+    }
+  }
+
+  const fixed = !('programPublicId' in from);
+  const entries = occurrences ? whichEntries(occurrences, from, today) : [];
+  const movable = entries.flatMap((e) => (e.kind === 'movable' ? [e.occurrence] : []));
+  // With exactly one entry that can move, it is picked already. A pick the rows no longer offer
+  // (the data changed under the open sheet) is dropped.
+  const picked =
+    movable.find((o) => occurrenceKey(o) === pickedKey) ??
+    (movable.length === 1 ? movable[0] : undefined);
+  const rows = occurrences && picked ? targetRows(occurrences, picked, today, refused) : [];
+  const to = rows.find((r) => r.day === toDay && r.choosable);
+  const others = occurrences && picked ? stillOn(occurrences, picked) : [];
+  const noDayLeft = !!picked && !rows.some((r) => r.choosable);
+  const showFooter = !!occurrences && movable.length > 0 && !(noDayLeft && movable.length === 1);
+
+  const title = fixed
+    ? moveSheetTitle({ workout: entries[0]?.occurrence.name ?? '' })
+    : moveSheetTitle({ name: athlete.name });
+
+  function pickWorkout(key: string) {
+    setPickedKey(key);
+    setToDay(null);
+    setMessage('');
+    setWhichError(false);
+    setToError(false);
+    renew();
+  }
+
+  function pickDay(day: string) {
+    setToDay(day);
+    setMessage('');
+    setToError(false);
+    renew();
+  }
+
+  const firstRadio = (fieldset: HTMLFieldSetElement | null) =>
+    fieldset?.querySelector<HTMLInputElement>('input[type="radio"]') ?? null;
+
+  function close() {
+    cancel();
+    onOpenChange(false);
+  }
+
+  async function move() {
+    if (pending) return;
+    if (!picked) {
+      setWhichError(true);
+      setMessage(MOVE_SHEET_COPY.needWhich);
+      return focusField(firstRadio(whichRef.current));
+    }
+    if (!to) {
+      setToError(true);
+      setMessage(MOVE_SHEET_COPY.needTo);
+      return focusField(firstRadio(toRef.current));
+    }
+    const input: MoveWorkout = {
+      clientId,
+      profilePublicId: athlete.profilePublicId,
+      workoutPublicId: picked.workoutPublicId,
+      firstDueDay: picked.firstDueDay,
+      toDay: to.day,
+      ...(reason ? { reason } : {}),
+    };
+    const mine = begin();
+    setPending(true);
+    setMessage('');
+    let result: MoveWorkoutResult;
+    try {
+      result = await moveWorkout(input);
+    } catch {
+      // A dropped connection is a retry: the same input, so the writer's replay answers it once.
+      result = { ok: false, reason: PROGRAM_REFUSAL.retry };
+    }
+    if (!isCurrent(mine)) {
+      // Cancelled while it was in flight: a stored move still refreshes the page, and says nothing.
+      if (result.ok) router.refresh();
+      return;
+    }
+    setPending(false);
+    if (result.ok) {
+      said.current = {
+        line: movedText(
+          {
+            workout: picked.name,
+            fromDay: result.fromDay,
+            toDay: result.toDay,
+            firstDueDay: picked.firstDueDay,
+            today,
+          },
+          !!reason,
+        ),
+        stale: false,
+      };
+      onOpenChange(false);
+      router.refresh();
+      return;
+    }
+    const answer = MOVE_REFUSAL_COPY[result.reason]({
+      name: athlete.name,
+      workout: picked.name,
+      to: moveDaySaid(to.day, today),
+      on: moveDaySaid(picked.onDay, today),
+      home: isHome(picked, to.day),
+    });
+    if (answer.then === 'stay') {
+      // The input is kept whole, `clientId` included: a retry is the same request.
+      setMessage(answer.line);
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>(`button[type="submit"][form="${formId}"]`)?.focus(),
+      );
+      return;
+    }
+    renew();
+    if (answer.then === 'mark') {
+      const day = to.day;
+      setRefused((was) =>
+        isHome(picked, day)
+          ? { ...was, homes: new Map(was.homes).set(homeMarkKey(picked, day), answer.line) }
+          : { ...was, days: new Map(was.days).set(day, answer.line) },
+      );
+      setToDay(null);
+      setMessage(answer.line);
+      requestAnimationFrame(() => focusField(firstRadio(toRef.current)));
+      return;
+    }
+    // Stale: the page reloads to the truth; focus goes to the section, since the row may leave.
+    setStale(true);
+    said.current = { line: answer.line, stale: true };
+    onOpenChange(false);
+    router.refresh();
+  }
+
+  const whichName = `${ids}-which`;
+  const toName = `${ids}-to`;
+  const weeks = (['this', 'next'] as const)
+    .map((week) => ({ week, rows: rows.filter((r) => r.week === week) }))
+    .filter((w) => w.rows.length);
+
+  return (
+    <Sheet
+      id="move-day"
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) close();
+      }}
+      title={title}
+      returnFocusTo={stale ? staleFocusTo : returnFocusTo}
+      onReturned={() => {
+        const done = said.current;
+        said.current = null;
+        if (done) onDone(done);
+      }}
+      footer={
+        showFooter ? (
+          <SheetFormFooter
+            formId={formId}
+            messageId={messageId}
+            message={message}
+            lead={
+              picked && to ? (
+                <p className={`text-sm ${NAME_WRAP_CLASS}`}>
+                  {moveLeadText(
+                    athlete.name,
+                    picked.name,
+                    moveDaySaid(to.day, today),
+                    moveDaySaid(picked.onDay, today),
+                  )}
+                  {reason ? ` ${reasonLeadText(reason)}` : null}
+                </p>
+              ) : undefined
+            }
+            action={
+              pending
+                ? MOVE_SHEET_COPY.moving
+                : moveActionText(to ? moveDaySaid(to.day, today) : null)
+            }
+            inactive={pending}
+            onCancel={close}
+          />
+        ) : undefined
+      }
+    >
+      {!occurrences ? (
+        <p className={NAME_WRAP_CLASS}>{notListedYetText(athlete.name)}</p>
+      ) : (
+        <form
+          id={formId}
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void move();
+          }}
+        >
+          <p className="text-muted-foreground text-sm">{MOVE_SHEET_COPY.skip}</p>
+
+          {fixed ? (
+            entries.map((e) =>
+              e.kind === 'movable' ? null : (
+                <p key={occurrenceKey(e.occurrence)} className={TEXT_ROW_CLASS}>
+                  {e.kind === 'started'
+                    ? startedStaysText(e.occurrence.name)
+                    : tooOldText(e.occurrence.name, e.occurrence.firstDueDay, today)}
+                </p>
+              ),
+            )
+          ) : (
+            <fieldset
+              ref={whichRef}
+              className="flex flex-col gap-2"
+              aria-invalid={whichError || undefined}
+              aria-describedby={whichError ? whichErrorId : undefined}
+            >
+              <legend className="mb-2 text-sm font-medium">{MOVE_SHEET_COPY.which}</legend>
+              {entries.map((e) => {
+                const o = e.occurrence;
+                const key = occurrenceKey(o);
+                if (e.kind !== 'movable')
+                  return (
+                    <p key={key} className={TEXT_ROW_CLASS}>
+                      {e.kind === 'started'
+                        ? startedStaysText(o.name)
+                        : tooOldText(o.name, o.firstDueDay, today)}
+                    </p>
+                  );
+                const hintId = `${ids}-which-${key.replace(/\W/g, '')}`;
+                // Named by its own words only: the wrapping label would add the hint to the name.
+                const labelId = `${hintId}-label`;
+                return (
+                  <label key={key} className={RADIO_ROW_CLASS}>
+                    <input
+                      type="radio"
+                      name={whichName}
+                      value={key}
+                      checked={picked !== undefined && occurrenceKey(picked) === key}
+                      onChange={() => pickWorkout(key)}
+                      aria-labelledby={labelId}
+                      aria-describedby={isMoved(o) && o.fromDay ? hintId : undefined}
+                      className="mt-1 size-4 shrink-0"
+                    />
+                    <span className={`flex flex-col ${NAME_WRAP_CLASS}`}>
+                      <span id={labelId}>{whichLabel(o.onDay, today, o.name)}</span>
+                      {isMoved(o) && o.fromDay ? (
+                        <span id={hintId} className="text-muted-foreground text-sm">
+                          {movedFromText(o.fromDay, today)}
+                        </span>
+                      ) : null}
+                    </span>
+                  </label>
+                );
+              })}
+              {!movable.length ? (
+                <p className={NAME_WRAP_CLASS}>
+                  {nothingToMoveText(athlete.name, entries.length > 0)}
+                </p>
+              ) : null}
+              {whichError ? (
+                <p id={whichErrorId} className="text-destructive text-sm">
+                  {MOVE_SHEET_COPY.needWhich}
+                </p>
+              ) : null}
+            </fieldset>
+          )}
+
+          {fixed && !entries.length ? (
+            <p className={NAME_WRAP_CLASS}>{nothingToMoveText(athlete.name, false)}</p>
+          ) : null}
+
+          {picked ? (
+            <div className={`text-sm ${NAME_WRAP_CLASS}`}>
+              <p>
+                {isMoved(picked)
+                  ? alreadyMovedText(picked.firstDueDay, picked.onDay, today)
+                  : onlyThisText(picked.onDay, today, athlete.name)}
+              </p>
+              {isMoved(picked) && picked.reason ? <p>{earlierReasonText(picked.reason)}</p> : null}
+            </div>
+          ) : null}
+
+          {picked ? (
+            <fieldset
+              ref={toRef}
+              className="flex flex-col gap-2"
+              aria-invalid={toError || undefined}
+              aria-describedby={toError ? toErrorId : undefined}
+            >
+              <legend className="mb-2 text-sm font-medium">{MOVE_SHEET_COPY.to}</legend>
+              {weeks.map(({ week, rows: inWeek }) => (
+                <div key={week} className="flex flex-col gap-2">
+                  <h3 className="text-muted-foreground text-sm font-medium">
+                    {week === 'this' ? MOVE_SHEET_COPY.thisWeek : MOVE_SHEET_COPY.nextWeek}
+                  </h3>
+                  {inWeek.map((row) => {
+                    const label = moveDayLabel(row.day, today);
+                    const text = targetText(row, picked);
+                    if (!row.choosable)
+                      return (
+                        <p key={row.day} className={TEXT_ROW_CLASS}>
+                          <span className="text-foreground font-medium">{label}</span> · {text}
+                        </p>
+                      );
+                    const hintId = `${ids}-to-${row.day}`;
+                    return (
+                      <label key={row.day} className={RADIO_ROW_CLASS}>
+                        <input
+                          type="radio"
+                          name={toName}
+                          value={row.day}
+                          checked={to?.day === row.day}
+                          onChange={() => pickDay(row.day)}
+                          aria-labelledby={`${hintId}-label`}
+                          aria-describedby={hintId}
+                          className="mt-1 size-4 shrink-0"
+                        />
+                        <span className={`flex flex-col ${NAME_WRAP_CLASS}`}>
+                          <span id={`${hintId}-label`}>{label}</span>
+                          <span id={hintId} className="text-muted-foreground text-sm">
+                            {text}
+                          </span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              ))}
+              {noDayLeft ? <p className={NAME_WRAP_CLASS}>{MOVE_SHEET_COPY.noDayLeft}</p> : null}
+              {toError ? (
+                <p id={toErrorId} className="text-destructive text-sm">
+                  {MOVE_SHEET_COPY.needTo}
+                </p>
+              ) : null}
+            </fieldset>
+          ) : null}
+
+          {picked && others.length ? (
+            <p className={cn('text-sm', NAME_WRAP_CLASS)}>
+              {staysOnText(others, picked.onDay, today)}
+            </p>
+          ) : null}
+
+          {showFooter ? (
+            <div className="flex flex-col gap-1">
+              <FieldLabel htmlFor={reasonId}>
+                {MOVE_SHEET_COPY.reason}{' '}
+                <span className="text-muted-foreground font-normal">
+                  {MOVE_SHEET_COPY.optional}
+                </span>
+              </FieldLabel>
+              <select
+                id={reasonId}
+                value={reason}
+                onChange={(event) => {
+                  setReason(event.target.value as MoveReason | '');
+                  renew();
+                }}
+                className={`${INPUT_CLASS} w-full min-w-0`}
+              >
+                <option value="">{MOVE_SHEET_COPY.noReason}</option>
+                {MOVE_REASONS.map((r) => (
+                  <option key={r} value={r}>
+                    {MOVE_REASON_LABELS[r]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+        </form>
+      )}
+    </Sheet>
+  );
+}
