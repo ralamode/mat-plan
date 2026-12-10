@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  MOVE_REASON_LABELS,
   MOVE_REASONS,
   newId,
   PROGRAM_REFUSAL,
@@ -28,7 +29,6 @@ import {
   hasWorkoutsText,
   hereNowText,
   homeNotOfferedText,
-  MOVE_REASON_LABELS,
   MOVE_REFUSAL_COPY,
   MOVE_SHEET_COPY,
   moveActionText,

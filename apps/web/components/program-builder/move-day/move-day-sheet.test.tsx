@@ -2,6 +2,7 @@
 import {
   addDays,
   MOVE_REASON,
+  MOVE_REASON_LABELS,
   MOVE_WORKOUT_REFUSALS,
   PROGRAM_REFUSAL,
   type MoveWorkout,
@@ -32,7 +33,6 @@ import {
   backOnText,
   hereNowText,
   MOVE_BACK_COPY,
-  MOVE_REASON_LABELS,
   MOVE_REFUSAL_COPY,
   MOVE_SHEET_COPY,
   moveActionText,

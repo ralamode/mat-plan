@@ -2,6 +2,7 @@ import {
   addDays,
   localWeekday,
   MAX_MOVED_ONTO_DAY,
+  MOVE_REASON_LABELS,
   type MoveReason,
   type MoveWorkoutRefusal,
 } from '@mat-plan/shared';
@@ -73,19 +74,6 @@ export const startingOnDaysText = (names: readonly string[], days: readonly numb
 
 /** "Move a day", as the row's button is read: the visible words first (WCAG 2.5.3), then who. */
 export const moveADayLabel = (name: string) => `${MOVE_COPY.moveADay} for ${name}`;
-
-/**
- * **The reasons' labels: an interim copy.** `MOVE_REASON_LABELS` lands beside `MOVE_REASONS` in
- * `packages/shared/src/program/schedule.ts` (re-exported from `values.ts`), added by the contract
- * owner (board answer programs-pages-3); this copy is deleted then, and the import switched.
- */
-export const MOVE_REASON_LABELS = {
-  rest: 'Rest',
-  competition: 'Competition',
-  travel: 'Travel',
-  family: 'Family',
-  other: 'Other',
-} as const satisfies Record<MoveReason, string>;
 
 /** A day as a radio names it (prototype `dayLabel`): "Today, Sat, Nov 14", "Tomorrow, …", or the date. */
 export function moveDayLabel(day: string, today: string): string {
