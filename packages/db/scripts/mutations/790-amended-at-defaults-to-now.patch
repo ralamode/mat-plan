@@ -1,9 +1,9 @@
 diff --git a/packages/db/migrations/0033_beta1_g1_1a_value_origins.sql b/packages/db/migrations/0033_beta1_g1_1a_value_origins.sql
-index 2d018e15c..0bca002ff 100644
+index 3fcc89ae8..3508c36eb 100644
 --- a/packages/db/migrations/0033_beta1_g1_1a_value_origins.sql
 +++ b/packages/db/migrations/0033_beta1_g1_1a_value_origins.sql
-@@ -36,7 +36,7 @@
- SET lock_timeout = '5s';--> statement-breakpoint
+@@ -38,7 +38,7 @@
+ SET lock_timeout = '2s';--> statement-breakpoint
  SET statement_timeout = '60s';--> statement-breakpoint
  LOCK TABLE "entries", "entry_sets", "entry_set_quantities" IN ACCESS EXCLUSIVE MODE;--> statement-breakpoint
 -ALTER TABLE "entries" ADD COLUMN "amended_at" timestamp with time zone;--> statement-breakpoint

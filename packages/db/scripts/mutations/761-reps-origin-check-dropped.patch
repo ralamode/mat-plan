@@ -1,8 +1,8 @@
 diff --git a/packages/db/migrations/0033_beta1_g1_1a_value_origins.sql b/packages/db/migrations/0033_beta1_g1_1a_value_origins.sql
-index 2d018e15c..15ff13be6 100644
+index 3fcc89ae8..f6cf5606b 100644
 --- a/packages/db/migrations/0033_beta1_g1_1a_value_origins.sql
 +++ b/packages/db/migrations/0033_beta1_g1_1a_value_origins.sql
-@@ -40,7 +40,7 @@ ALTER TABLE "entries" ADD COLUMN "amended_at" timestamp with time zone;--> state
+@@ -42,7 +42,7 @@ ALTER TABLE "entries" ADD COLUMN "amended_at" timestamp with time zone;--> state
  ALTER TABLE "entry_sets" ADD COLUMN "reps_origin" text, ADD COLUMN "reps_origin_set" integer;--> statement-breakpoint
  -- Locked above; both columns are NULL on every row, which both CHECKs accept: one scan.
  -- squawk-ignore constraint-missing-not-valid
