@@ -1,4 +1,4 @@
-# The tech-debt register drops an entry the code no longer has, and names the owner of another
+# The tech-debt register drops an entry the code no longer has, and corrects two others
 
 Docs only; the app does not change.
 
@@ -11,3 +11,8 @@ Docs only; the app does not change.
   note: `ID-1` has owned the column since 2026-11-07, the maintainer decided on 2026-11-17 that no
   birthday is collected in Beta 0 or Beta 1, and the entry waits for `ID-1`'s revisit after Beta 1
   rather than for a drop.
+- **2026-12-10** — The entry "Columns the legacy strength writer was the last to write" said the
+  export reads all of them. It reads two: `sessions.day_role` and the NULL arm of
+  `entries.prescribed_snapshot`, which wait on an export change. The other four (`sessions.feel`,
+  the superset label and note, `ramp_targets`, the superset-order inserts) are not exported and wait
+  on a count of the values production still holds, after Beta 1's G1a migrations.

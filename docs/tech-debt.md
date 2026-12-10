@@ -801,9 +801,18 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
   `sessions.client_id` and `supersets.client_id` are server-minted now, so their indexes no longer
   arbitrate a replay.
 
-- **Why not dropped:** production rows still hold all of these, and the export still reads them.
-- **Fix:** a separate expand→contract change per column, once the export no longer needs them
-  ([plan](./plans/legacy-1-retire-strength-path.md) → "Left in the schema").
+- **Why not dropped, column by column** (corrected 2026-12-10: this said the export reads all of
+  them; it reads two):
+  - `sessions.day_role` (the strength log's `session_type` column) and the NULL arm of
+    `entries.prescribed_snapshot` (the export's fallback join, `apps/web/lib/dal/export.ts`) are
+    **exported**, so they wait on a change to the export that stops carrying them;
+  - `sessions.feel`, `supersets.label` and `note`, `ramp_targets` and the superset-order inserts
+    are **not exported** ([data-inventory.md](./privacy/data-inventory.md) §6). They wait on the
+    maintainer's count of the values production still holds, taken after Beta 1's G1a migrations
+    have applied; a zero count lets them go.
+- **Fix:** a separate expand→contract change per column, once its trigger above has fired
+  ([plan](./plans/legacy-1-retire-strength-path.md) → "Left in the schema"). Held, not planned
+  now (board, 2026-12-10): the values are the families' own and nothing new accrues.
 - **Severity:** low.
 
 ### The day resolver's proof seeds the week, prescriptions and assignments by direct insert (added 2026-11-16, FAM-1 step 12a-i; reworded at 12a-ii)
