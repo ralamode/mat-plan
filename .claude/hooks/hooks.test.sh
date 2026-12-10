@@ -6,7 +6,7 @@
 #
 #   bash .claude/hooks/hooks.test.sh
 set -uo pipefail
-source "$(cd "$(dirname "$0")/../../.github/scripts" && pwd)/scratch-git.sh"
+source "$(cd "$(dirname "$0")/../../.github/scripts" && pwd)/scratch-git.sh" || exit 1
 
 here="$(cd "$(dirname "$0")" && pwd)"
 tmp="$(mktemp -d)"

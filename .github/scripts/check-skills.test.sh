@@ -3,7 +3,7 @@
 #
 #   bash .github/scripts/check-skills.test.sh
 set -uo pipefail
-source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh"
+source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh" || exit 1
 
 guard="$(cd "$(dirname "$0")" && pwd)/check-skills.mjs"
 tmp="$(mktemp -d)"
