@@ -2301,7 +2301,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " That is one more reason we offer a change\nthat touches nobody's data first. When the removal comes soon after an athlete's erasure, no new copy\nis made: the one saved before the erasure already holds what is removed, and it is deleted 7 days\nafter the erasure."
+        "text": " That is one more reason we offer a change\nthat touches nobody's data first. When the removal is part of an athlete's erasure and comes within 4\ndays of it, no new copy is made: the one saved before the erasure already holds what is removed, and it is deleted 7 days\nafter the erasure."
       }
     ]
   },

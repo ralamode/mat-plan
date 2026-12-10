@@ -354,8 +354,8 @@ touches nobody's data instead: a rename where one is possible; for a program, ta
 it off the week. If an adult athlete is affected, they are told first, can't cancel it, and are sent their own copy of their record of being on it and their targets; the removal waits until they confirm they have it, for at most 3 days. Otherwise it is removed with no waiting period. A copy of the whole database is saved just before the
 removal and deleted 3 days later. It holds every family's data, so it is not a way to bring back what
 you asked us to remove: **a removal cannot be undone.** That is one more reason we offer a change
-that touches nobody's data first. When the removal comes soon after an athlete's erasure, no new copy
-is made: the one saved before the erasure already holds what is removed, and it is deleted 7 days
+that touches nobody's data first. When the removal is part of an athlete's erasure and comes within 4
+days of it, no new copy is made: the one saved before the erasure already holds what is removed, and it is deleted 7 days
 after the erasure.
 
 The removal keeps a short record: the internal identifier of what was removed (and, for a rename, the new name), how we confirmed the request, your answers and the dates, and no one's name. It is deleted 7 days and 6 hours after the removal, longer than that copy is kept, so that it outlasts every backup copy we keep that could still hold what was removed.

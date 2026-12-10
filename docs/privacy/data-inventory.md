@@ -60,8 +60,8 @@ only way a notice about minors' health data is worth anything.
 > its full-copy field (delivered on a date, or declined), as the runbook records it, and notice.md's
 > athlete record sentence names every field in the entry about a person (how the request was
 > confirmed, the dates, the full copy, the outcome). notice.md also says the 3-day copy after an item
-> removal cannot bring the item back, and that a removal soon after an athlete's erasure is held by
-> the erasure's own copy (runbooks.md → "No second restore branch"). Nothing stored changes.
+> removal cannot bring the item back, and that a removal that is part of an athlete's erasure, within
+> 4 days of it, is held by the erasure's own copy (runbooks.md → "No second restore branch"). Nothing stored changes.
 > 🔴 **§7 re-read 2026-12-04 for Sentry's build telemetry** (#909): `withSentryConfig` now sets
 > `telemetry: false`, so the bundler plugin no longer reports each production build's configuration
 > to sentry.io. Sentry receives less; that report never carried personal data. No new processor,
