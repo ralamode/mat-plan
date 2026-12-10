@@ -44,17 +44,27 @@ export const DAY_COPY = {
    * `noun` names what to fix ("load", "distance", "number").
    *
    * `unticked`: the row was un-ticked this visit, so it says what it held (`was`, "27.5 pounds"),
-   * and offers the ✓ only while the ✓ really puts it back (nothing typed over it).
+   * and offers the ✓ only while the ✓ really puts it back (nothing typed over it). `logs`: a set
+   * un-ticked on an earlier visit (chunk 3a L1-1), whose empty load field the ✓ fills from the
+   * prescription (#962 E2), says what the ✓ will store ("12.5 kilograms"; maintainer, 2026-12-10,
+   * lane/day-page/held-unit-after-reload). Only while that field is empty: a typed load is what goes.
    */
   otherUnit: (
     from: string,
     to: string,
-    { noun, unticked }: { noun: string; unticked: { was: string; canPutBack: boolean } | null },
+    {
+      noun,
+      unticked,
+    }: {
+      noun: string;
+      unticked: { was: string; canPutBack: boolean; logs?: string | null } | null;
+    },
   ) => {
     const changed = `before the workout changed to ${to || 'a plain number'}.`;
     if (unticked) {
       const said = `Logged as ${unticked.was} ${changed}`;
-      return unticked.canPutBack ? `${said} Tap ✓ to put it back.` : said;
+      if (unticked.canPutBack) return `${said} Tap ✓ to put it back.`;
+      return unticked.logs ? `${said} ✓ logs ${unticked.logs}.` : said;
     }
     return `Logged ${from ? `in ${from}` : 'as a plain number'} ${changed} Ask whoever changed it to fix the ${noun}.`;
   },

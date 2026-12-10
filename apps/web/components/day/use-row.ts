@@ -28,6 +28,7 @@ import {
   sameText,
   spokenValues,
   sameValues,
+  targetQuantity,
   textOf,
   type RowField,
   type RowText,
@@ -655,6 +656,9 @@ export function useRow(
   const heldQuantity = held && heldUnit ? slotQuantity(item, held.quantities) : undefined;
   /** What the row held, in words ("27.5 pounds"): the line's, and a refused ✓'s (H9). */
   const heldWas = heldQuantity ? spokenValues({ quantities: [heldQuantity] }) : null;
+  const target = targetQuantity(item);
+  /** The prescription's load in words ("12.5 kilograms"), for the line after a reload (E2). */
+  const prescribedLoad = target ? spokenValues({ quantities: [target] }) : null;
   const otherUnit =
     heldUnit !== null && heldWas !== null && item.unit && !shownError?.otherUnit
       ? {
@@ -667,6 +671,9 @@ export function useRow(
               ? {
                   was: heldWas,
                   canPutBack: unticked ? sameText(text, textOf(item, unticked.values)) : false,
+                  // What an empty load field's ✓ stores, the prescription's (E2): said only while
+                  // that field is empty (lane/day-page/held-unit-after-reload).
+                  logs: !unticked && text.quantity.trim() === '' ? prescribedLoad : null,
                 }
               : null,
         }

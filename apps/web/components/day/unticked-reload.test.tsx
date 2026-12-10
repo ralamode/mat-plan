@@ -137,6 +137,7 @@ describe('an un-ticked set after a reload (L5)', () => {
       unticked: {
         was: spokenValues({ quantities: [{ slot: 'primary', unit: 'lb', value: 25 }] }),
         canPutBack: false,
+        logs: spokenValues({ quantities: [{ slot: 'primary', unit: 'kg', value: 12.5 }] }),
       },
     });
     const lineId = within(set1('unticked-yesterday')).getByText(line).id;
@@ -147,10 +148,37 @@ describe('an un-ticked set after a reload (L5)', () => {
       lineId,
     );
     expect(line).not.toMatch(/put it back/);
+    // It says what the ✓ stores (lane/day-page/held-unit-after-reload)…
+    expect(line).toMatch(/✓ logs 12\.5 kilograms\.$/);
 
     await press(tickOf('unticked-yesterday'));
     // No quantity: the writer fills the prescription's, in kg.
     expect(control.actions.logRow.mock.calls[0]![0].values).toEqual({ reps: 8, quantities: [] });
+  });
+
+  it('a load typed in the new unit takes the “✓ logs” sentence away: the typed load is what goes', async () => {
+    const plan = fixture('unticked-yesterday', (item) => {
+      item.unit = 'kg';
+      item.target = { ...item.target, quantities: [{ slot: 'primary', unit: 'kg', value: 12.5 }] };
+    });
+    const control = open('unticked-yesterday', plan);
+    const was = spokenValues({ quantities: [{ slot: 'primary', unit: 'lb', value: 25 }] });
+    const line = (logs: string | null) =>
+      DAY_COPY.otherUnit(unitSpoken('lb'), unitSpoken('kg'), {
+        noun: DAY_COPY.otherUnitNoun.load,
+        unticked: { was, canPutBack: false, logs },
+      });
+    const logs = spokenValues({ quantities: [{ slot: 'primary', unit: 'kg', value: 12.5 }] });
+    expect(within(set1('unticked-yesterday')).getByText(line(logs))).toBeTruthy();
+
+    fireEvent.change(fieldOf('unticked-yesterday', unitSpoken('kg')), { target: { value: '11' } });
+    expect(within(set1('unticked-yesterday')).queryByText(line(logs))).toBeNull();
+    expect(within(set1('unticked-yesterday')).getByText(line(null))).toBeTruthy();
+    await press(tickOf('unticked-yesterday'));
+    expect(control.actions.logRow.mock.calls[0]![0].values).toEqual({
+      reps: 8,
+      quantities: [{ slot: 'primary', unit: 'kg', value: 11 }],
+    });
   });
 
   it('🔴 a held load is cleared when the item’s unit changes after the page opened (UX P1-2)', async () => {
