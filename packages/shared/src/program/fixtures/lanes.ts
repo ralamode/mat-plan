@@ -59,6 +59,10 @@ export const LANE_BLOCKS = {
   upkeep: { mutations: [[650, 669]] },
   /** OPS-3 (restoring one household from backup). */
   'restore-drill': { mutations: [[850, 859]] },
+  /** The three parallel tech-debt lanes (board, 2026-12-10). */
+  'tech-debt': { mutations: [[670, 679]] },
+  'tech-debt-2': { mutations: [[680, 689]] },
+  'tech-debt-3': { mutations: [[690, 699]] },
 } as const satisfies Record<string, LaneBlock>;
 
 export type Lane = keyof typeof LANE_BLOCKS;

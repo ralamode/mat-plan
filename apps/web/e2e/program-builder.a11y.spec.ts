@@ -1,4 +1,9 @@
-import { PROGRAM_NAME_MAX, SEED_PROFILE_2_NAME, SEED_PROFILE_NAME } from '@mat-plan/shared';
+import {
+  addDays,
+  PROGRAM_NAME_MAX,
+  SEED_PROFILE_2_NAME,
+  SEED_PROFILE_NAME,
+} from '@mat-plan/shared';
 import { familyProgram } from '@mat-plan/shared/program/fixtures';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -13,7 +18,15 @@ import {
   sameTargetsText,
   startingNamesText,
 } from '../components/program-builder/builder-text';
-import { dayWorkoutsLabel, daysLegend } from '../components/program-builder/move-copy';
+import {
+  dayWorkoutsLabel,
+  daysLegend,
+  MOVE_SHEET_COPY,
+  moveADayLabel,
+  moveDayLabel,
+  moveSheetTitle,
+  whichLabel,
+} from '../components/program-builder/move-copy';
 import { PREVIEW_PROGRAM_VIEWS, previewHref } from '../app/design/program/preview-registry';
 import { PROGRAMS_PATH } from '../lib/program-routes';
 import {
@@ -161,6 +174,46 @@ test('the Put-on dialog asking for days meets the a11y bar at 360px (Beta 1 spec
   await expectNoAxeViolations(page, 'Put-on dialog with days');
   await expectTapTargets(page, 'Put-on dialog with days');
   await expectNoOverflowWithin(dialog, 'Put-on dialog with days');
+});
+
+test('Move a day meets the a11y bar at 360px: its rows and its sheet (Beta 1 spec P2)', async ({
+  page,
+}) => {
+  // The preview route: its fake carries moveWorkout, so "Move a day" shows there and not yet on a
+  // real page. An open sheet is a state no fixture loads, so the preview walk does not see it.
+  const fixture = 'occurrences-two-programs';
+  const view = PREVIEW_PROGRAM_VIEWS[fixture];
+  const [athlete] = view.athletes;
+  await page.goto(previewHref({ screen: 'program', fixture, failNext: false }));
+  const trigger = page.getByRole('button', { name: moveADayLabel(athlete!.name), exact: true });
+  await expect(trigger).toBeVisible();
+
+  // The row's controls take their own line under the name, so a name keeps its width at 360px.
+  const row = page.getByRole('listitem').filter({ has: trigger });
+  const name = row.getByRole('link', { name: athlete!.name, exact: true });
+  const [n, t] = [await name.boundingBox(), await trigger.boundingBox()];
+  expect(n && t && t.y >= n.y + n.height, 'Move a day sits under the name at 360px').toBe(true);
+  await expectNoHorizontalOverflow(page, 'Who’s on it with Move a day');
+  // At 200% zoom on a 390px phone (195 CSS px) the two buttons wrap rather than overflow.
+  await page.setViewportSize({ width: 195, height: 422 });
+  await expectNoHorizontalOverflow(page, 'Who’s on it with Move a day at 195px');
+  await page.setViewportSize(NARROW_VIEWPORT);
+
+  await trigger.click();
+  const dialog = page.getByRole('dialog', { name: moveSheetTitle({ name: athlete!.name }) });
+  await expect(dialog).toBeVisible();
+  const which = dialog.getByRole('group', { name: MOVE_SHEET_COPY.which });
+  await which
+    .getByRole('radio', { name: whichLabel(view.today, view.today, 'Heavy B'), exact: true })
+    .check();
+  const tomorrow = addDays(view.today, 1);
+  await dialog
+    .getByRole('group', { name: MOVE_SHEET_COPY.to })
+    .getByRole('radio', { name: moveDayLabel(tomorrow, view.today), exact: true })
+    .check();
+  await expectNoAxeViolations(page, 'Move day sheet');
+  await expectTapTargets(page, 'Move day sheet');
+  await expectNoOverflowWithin(dialog, 'Move day sheet');
 });
 
 test('all four pages pass axe at desktop width, with the rail', async ({ page }) => {
