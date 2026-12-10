@@ -99,9 +99,6 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
     '2w: the resolver fills `moved` (its toDay the day), `movedAway` (its firstDueDay the day), both `canMoveBack`s and `days`, live workouts of live programs only',
   );
   it.todo(
-    'lane L: the toast offers a move home’s Move back only from the re-read’s canMoveBack, a plain one from the receipt’s fromDay; a move retried after a lost response and a week edit shows no Move back; a re-read whose active move is a later one (D → T1 replayed after T1 → T2), or another occurrence’s with the same two days, shows no move home either; a receipt whose fromDay equals its toDay offers no Move back at all (P28, R21, RG45)',
-  );
-  it.todo(
     '2w: the resolver fills `occurrences` on the day reads P43 names (yesterday, today, the days to MOVE_AHEAD_DAYS; absent on the others) and on the program view, by P42’s range and order, from `dueness.ts`, held to it by the case table (0b-iii)',
   );
   it.todo(

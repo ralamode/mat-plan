@@ -476,8 +476,17 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       `data-workout-header`; tests find it with `headingRow`, not the `h3`'s parent.
     - **The Move day line** renders the page's one `moveControl` in each card with a live id, in
       `WorkoutOccurrenceContext` (`firstDueDay`: the move's, else the page's day). Once the workout is started (a row logged or un-ticked; RG38) the line says why it stays (`DAY_COPY.stays`) **in the same `min-h-11` box**, and stays so for the visit (`useStarted`); a ✓ in flight shows it too but is not latched, so a ✓ that fails brings the control back. Typing is not starting: a typed number never swaps the line (UX panel, invariant 24).
-    - **Not here:** the missed-workout link sits under the day nav, which is the page's; the toast's
-      Move back after a move is L1-3b (owed line `:102`).
+    - **The line after a move, with Move back** (L1-3b, P2): the section provides `DayMoveContext`
+      (`use-move-toast.ts`); the integration's wrapper passes its `moveWorkout` (the day's, pinned)
+      and `onDone` to lane P's sheet. On `onDone` the section shows its own sentence above the
+      moved-away line, not the sheet's, and **focus moves to it** (a named group, `move-back-line.tsx`):
+      the card the sheet opened from has left the day. Move back is offered by `moveBackDay`
+      (`move-back.ts`, the contract's rule; the program page's toast should import it): a move
+      home's only from the re-read's matching `canMoveBack`, so its button arrives with the refresh.
+      A Move back keeps one `clientId` across a dropped attempt, whose sentence is announced with
+      focus left on the button; every other answer takes the button away and focuses the line.
+      No timer; it goes when the day changes or the next move replaces it; no button on a read-only day.
+    - **Not here:** the missed-workout link sits under the day nav, which is the page's.
 
 ## Recorded differences from the prototype (v12)
 

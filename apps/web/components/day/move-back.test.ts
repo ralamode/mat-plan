@@ -106,7 +106,7 @@ describe('moveBackDay: the line after a move offers Move back as the contract sa
 
 describe('reReadMoves: both places a day plan carries a move', () => {
   it('lists movedAway entries and each card’s moved, with the card’s workout', () => {
-    const away = { ...move(), programPublicId: OTHER_W, name: 'Heavy A' };
+    const away = { ...move(), workoutPublicId: W, programPublicId: OTHER_W, name: 'Heavy A' };
     const here = { fromDay: D, toDay: T1, firstDueDay: D, canMoveBack: true as const };
     const moves = reReadMoves({
       movedAway: [away],

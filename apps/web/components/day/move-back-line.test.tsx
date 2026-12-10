@@ -1,0 +1,302 @@
+// @vitest-environment jsdom
+import {
+  addDays,
+  type DayActions,
+  type DayPlan,
+  type MoveWorkout,
+  type MoveWorkoutResult,
+} from '@mat-plan/shared';
+import { PENDING_DAY_PLAN_FIXTURES } from '@mat-plan/shared/program/fixtures/pending';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { DAY_COPY } from './day-copy';
+import { DayScreen } from './day-screen';
+import { useDayMove } from './use-move-toast';
+import { useWorkoutOccurrence } from './workout-occurrence';
+
+/**
+ * **The line after a move, with Move back** (Beta 1 P2; chunk 3a L1-3b). A stand-in for the
+ * integration's Move day control reads `useDayMove()` and does what lane P's sheet does: send the
+ * move, then call `onDone` once focus is back. A re-render with a new plan is the refresh.
+ */
+
+const refresh = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+
+afterEach(() => {
+  cleanup();
+  refresh.mockClear();
+});
+
+type Name = 'moved-onto-a-due-day' | 'today-with-occurrences';
+const fixture = (name: Name) => structuredClone(PENDING_DAY_PLAN_FIXTURES[name]) as DayPlan;
+
+const noRow = () => Promise.reject(new Error('no row write in these tests'));
+function actionsWith(moveWorkout?: DayActions['moveWorkout']): DayActions {
+  return {
+    logRow: noRow,
+    untickRow: noRow,
+    retickRow: noRow,
+    ...(moveWorkout ? { moveWorkout } : {}),
+  };
+}
+
+/** Lane P's sheet, reduced to what the day sees: one move to `toDay`, then `onDone`. */
+function Control({ toDay, reason }: { toDay: string; reason?: MoveWorkout['reason'] }) {
+  const occurrence = useWorkoutOccurrence();
+  const move = useDayMove();
+  if (!occurrence || !move) return null;
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        const result = await move.moveWorkout({
+          clientId: '0190f0a0-0000-7000-8000-000000020101',
+          profilePublicId: '00000000-0000-7000-8000-000000000001',
+          workoutPublicId: occurrence.workoutPublicId,
+          firstDueDay: occurrence.firstDueDay,
+          toDay,
+          ...(reason ? { reason } : {}),
+        });
+        if (result.ok) move.onDone({ line: 'the sheet’s line', stale: false });
+      }}
+    >
+      {`Move ${occurrence.name}`}
+    </button>
+  );
+}
+
+/** The day over a stubbed `moveWorkout` answering `answers` in turn. */
+function show(
+  plan: DayPlan,
+  toDay: string,
+  answers: MoveWorkoutResult[],
+  reason?: MoveWorkout['reason'],
+) {
+  const sent: MoveWorkout[] = [];
+  const moveWorkout = vi.fn(async (input: MoveWorkout) => {
+    sent.push(input);
+    const next = answers.shift();
+    if (!next) throw new Error('dropped');
+    return next;
+  });
+  const view = render(
+    <DayScreen
+      plan={plan}
+      actions={actionsWith(moveWorkout)}
+      moveControl={<Control toDay={toDay} reason={reason} />}
+    />,
+  );
+  const rerender = (next: DayPlan) =>
+    view.rerender(
+      <DayScreen
+        plan={next}
+        actions={actionsWith(moveWorkout)}
+        moveControl={<Control toDay={toDay} reason={reason} />}
+      />,
+    );
+  return { sent, rerender };
+}
+
+async function tap(name: string | RegExp) {
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name }));
+  });
+}
+
+const group = (text: string) => screen.getByRole('group', { name: text });
+
+describe('a plain Move back (the move left a day that is not the workout’s first due day)', () => {
+  // Conditioning, first due 11-12, moved onto today (11-14); moving it on to 11-16 makes back "today".
+  const plan = () => fixture('moved-onto-a-due-day');
+  const later = (p: DayPlan) => addDays(p.today, 2);
+
+  it('says the move, takes focus, and offers Move back to the day it left', async () => {
+    const p = plan();
+    show(p, later(p), [{ ok: true, fromDay: p.day, toDay: later(p) }]);
+    await tap('Move Conditioning');
+    const text = DAY_COPY.moveLine.moved(
+      'Conditioning',
+      'today',
+      DAY_COPY.daySaid(later(p), p.today),
+    );
+    expect(document.activeElement).toBe(group(text));
+    expect(screen.getByRole('button', { name: DAY_COPY.moveBackLabel('today') }).textContent).toBe(
+      DAY_COPY.moveBack,
+    );
+    // Its own words, never the sheet's.
+    expect(screen.queryByText('the sheet’s line')).toBeNull();
+  });
+
+  it('sends the same occurrence back to the day it left, then says so with no Move back and keeps focus', async () => {
+    const p = plan();
+    const { sent } = show(p, later(p), [
+      { ok: true, fromDay: p.day, toDay: later(p) },
+      { ok: true, fromDay: later(p), toDay: p.day },
+    ]);
+    await tap('Move Conditioning');
+    await tap(DAY_COPY.moveBackLabel('today'));
+    const [move, back] = sent;
+    expect(back).toMatchObject({
+      profilePublicId: move!.profilePublicId,
+      workoutPublicId: move!.workoutPublicId,
+      // The occurrence's first due day, not the day it left: the two differ here.
+      firstDueDay: '2026-11-12',
+      toDay: p.day,
+    });
+    expect(back!.clientId).not.toBe(move!.clientId);
+    const text = DAY_COPY.moveLine.back('Conditioning', 'today');
+    expect(document.activeElement).toBe(group(text));
+    expect(screen.queryByRole('button', { name: DAY_COPY.moveBackLabel('today') })).toBeNull();
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it('a dropped Move back keeps the button and its attempt, and says so', async () => {
+    const p = plan();
+    const { sent } = show(p, later(p), [{ ok: true, fromDay: p.day, toDay: later(p) }]);
+    await tap('Move Conditioning');
+    const button = screen.getByRole('button', { name: DAY_COPY.moveBackLabel('today') });
+    button.focus();
+    await tap(DAY_COPY.moveBackLabel('today'));
+    expect(group(DAY_COPY.moveLine.failed)).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain(DAY_COPY.moveLine.failed);
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: DAY_COPY.moveBackLabel('today') }),
+    );
+    await tap(DAY_COPY.moveBackLabel('today'));
+    expect(sent[2]!.clientId).toBe(sent[1]!.clientId);
+  });
+
+  it('a refused Move back says why, has no button, re-reads, and takes focus', async () => {
+    const p = plan();
+    show(p, later(p), [
+      { ok: true, fromDay: p.day, toDay: later(p) },
+      { ok: false, reason: 'started' },
+    ]);
+    await tap('Move Conditioning');
+    await tap(DAY_COPY.moveBackLabel('today'));
+    const text = DAY_COPY.moveLine.started('Conditioning', DAY_COPY.daySaid(later(p), p.today));
+    expect(document.activeElement).toBe(group(text));
+    expect(screen.queryByRole('button', { name: /Move back/ })).toBeNull();
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it('a day that locks under the page hides Move back', async () => {
+    const p = plan();
+    const { rerender } = show(p, later(p), [{ ok: true, fromDay: p.day, toDay: later(p) }]);
+    await tap('Move Conditioning');
+    rerender({ ...p, writable: false });
+    expect(screen.queryByRole('button', { name: /Move back/ })).toBeNull();
+  });
+});
+
+describe('a move home’s Move back (the move left the workout’s first due day)', () => {
+  // Heavy B, due today (11-14), moved to 11-16: back would be home, so only the re-read can offer it.
+  const W = (p: DayPlan) => p.workouts.find((w) => w.name === 'Heavy B')!;
+  const later = (p: DayPlan) => addDays(p.today, 2);
+  /** The re-read after the move: Heavy B has left today and is listed as moved away. */
+  function reRead(p: DayPlan, canMoveBack: boolean): DayPlan {
+    const w = W(p);
+    return {
+      ...p,
+      workouts: p.workouts.filter((x) => x !== w),
+      movedAway: [
+        {
+          programPublicId: w.programPublicId!,
+          workoutPublicId: w.workoutPublicId!,
+          name: w.name,
+          fromDay: p.day,
+          toDay: later(p),
+          firstDueDay: p.day,
+          ...(canMoveBack ? { canMoveBack: true as const } : {}),
+        },
+      ],
+    };
+  }
+
+  it('offers nothing until the re-read, then Move back from its canMoveBack', async () => {
+    const p = fixture('today-with-occurrences');
+    const { rerender } = show(p, later(p), [{ ok: true, fromDay: p.day, toDay: later(p) }]);
+    await tap('Move Heavy B');
+    expect(document.activeElement).toBe(
+      group(DAY_COPY.moveLine.moved('Heavy B', 'today', DAY_COPY.daySaid(later(p), p.today))),
+    );
+    expect(screen.queryByRole('button', { name: /Move back/ })).toBeNull();
+    rerender(reRead(p, true));
+    expect(screen.getByRole('button', { name: DAY_COPY.moveBackLabel('today') })).toBeTruthy();
+  });
+
+  it('a re-read with no canMoveBack offers no Move back', async () => {
+    const p = fixture('today-with-occurrences');
+    const { rerender } = show(p, later(p), [{ ok: true, fromDay: p.day, toDay: later(p) }]);
+    await tap('Move Heavy B');
+    rerender(reRead(p, false));
+    expect(screen.queryByRole('button', { name: /Move back/ })).toBeNull();
+  });
+
+  it('a home Move back refused not_scheduled says the workout is no longer due at home', async () => {
+    const p = fixture('today-with-occurrences');
+    const { rerender } = show(p, later(p), [
+      { ok: true, fromDay: p.day, toDay: later(p) },
+      { ok: false, reason: 'not_scheduled' },
+    ]);
+    await tap('Move Heavy B');
+    rerender(reRead(p, true));
+    await tap(DAY_COPY.moveBackLabel('today'));
+    const text = DAY_COPY.moveLine.notDue('Heavy B', 'today', DAY_COPY.daySaid(later(p), p.today));
+    expect(document.activeElement).toBe(group(text));
+  });
+});
+
+describe('the other answers', () => {
+  it('a move to the day it was already on says nothing changed, and that a picked reason was not saved', async () => {
+    const p = fixture('today-with-occurrences');
+    show(p, p.day, [{ ok: true, fromDay: p.day, toDay: p.day }], 'travel');
+    await tap('Move Heavy B');
+    const text = [
+      DAY_COPY.moveLine.already('Heavy B', 'today'),
+      DAY_COPY.moveLine.reasonNotSaved,
+    ].join(' ');
+    expect(document.activeElement).toBe(group(text));
+    expect(screen.queryByRole('button', { name: /Move back/ })).toBeNull();
+  });
+
+  it('a stale answer shows the sheet’s line, with no Move back, and takes focus', async () => {
+    const p = fixture('today-with-occurrences');
+    function Stale() {
+      const move = useDayMove();
+      return (
+        <button
+          type="button"
+          onClick={() => move!.onDone({ line: 'changed elsewhere', stale: true })}
+        >
+          stale
+        </button>
+      );
+    }
+    render(
+      <DayScreen
+        plan={p}
+        actions={actionsWith(async () => ({ ok: true, fromDay: p.day, toDay: p.day }))}
+        moveControl={<Stale />}
+      />,
+    );
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'stale' })[0]!);
+    });
+    expect(document.activeElement).toBe(group('changed elsewhere'));
+    expect(screen.queryByRole('button', { name: /Move back/ })).toBeNull();
+  });
+
+  it('a route without moveWorkout hands the control no move, and no line shows', () => {
+    const p = fixture('today-with-occurrences');
+    function Probe() {
+      return <span>{useDayMove() === null ? 'no move' : 'move'}</span>;
+    }
+    render(<DayScreen plan={p} actions={actionsWith()} moveControl={<Probe />} />);
+    expect(screen.getAllByText('no move').length).toBeGreaterThan(0);
+    expect(screen.queryByText('move')).toBeNull();
+    expect(screen.queryByRole('group')).toBeNull();
+  });
+});
