@@ -401,7 +401,7 @@ export function WhosOnIt({
     return (
       <ul className="flex flex-col">
         {list.map((o) => {
-          const { lead, now } = movedRowParts(o);
+          const { lead, spokenTo, now } = movedRowParts(o);
           return (
             <li
               key={occurrenceKey(o)}
@@ -409,7 +409,7 @@ export function WhosOnIt({
             >
               {lead}
               <span aria-hidden="true"> → </span>
-              <span className="sr-only"> to </span>
+              <span className="sr-only">{spokenTo}</span>
               {now}
             </li>
           );

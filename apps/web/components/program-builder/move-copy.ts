@@ -310,5 +310,7 @@ export const MOVE_BACK_REFUSAL_COPY = {
  */
 export const movedRowParts = (o: { name: string; firstDueDay: string; onDay: string }) => ({
   lead: `Moved: ${o.name}, ${formatDayShort(o.firstDueDay)}`,
+  /** What a screen reader says for the arrow, which is hidden from it. */
+  spokenTo: ' to ',
   now: formatDayShort(o.onDay),
 });
