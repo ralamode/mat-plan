@@ -180,12 +180,14 @@ const CALL = /^scratch_git_unchanged \|\| ([A-Za-z_][A-Za-z0-9_]*)=\$\(\(/;
 const bad = [];
 for (const f of files) {
   if (EXCEPT[f]) continue;
-  // Logical lines: a line ending in a backslash continues on the next; `at` is its first line's number.
+  // Logical lines: a line ending in one unescaped backslash continues on the next, as in the shell; a
+  // comment or an escaped `\\` does not. `at` is its first line's number.
+  const continues = (l) => !/^\s*#/.test(l) && /(^|[^\\])(\\\\)*\\$/.test(l);
   const lines = [];
   for (const [i, l] of fs.readFileSync(path.join(root, f), 'utf8').split('\n').entries()) {
     const prev = lines.at(-1);
-    if (prev && prev.open) Object.assign(prev, { text: prev.text.slice(0, -1) + l, open: /\\$/.test(l) });
-    else lines.push({ text: l, at: i + 1, open: /\\$/.test(l) });
+    if (prev && prev.open) Object.assign(prev, { text: prev.text.slice(0, -1) + l, open: continues(l) });
+    else lines.push({ text: l, at: i + 1, open: continues(l) });
   }
   const code = (l) => !/^\s*#/.test(l.text);
   const gits = lines.filter((l) => code(l) && !SOURCE.test(l.text) && GIT.some((r) => r.test(l.text)));
@@ -301,6 +303,13 @@ git init -q "$tmp"
 scratch_git_unchanged || fails=$((fails + 1))
 [ "$fails" -eq 0 ]
 EOF
+plant "a comment ending in a backslash does not hide the next git line" 1 "starts git without sourcing" <<'EOF'
+# usage: bash x.test.sh \
+git init -q "$tmp"
+EOF
+plant "an escaped \\\\ at a line's end does not hide a column-0 exit" 1 "after the script exits" < <(printf '%s\n' \
+  'source "$here/scratch-git.sh" || exit 1' 'git init -q "$tmp"' 'echo bye \\' 'exit 0' \
+  'scratch_git_unchanged || fails=$((fails + 1))' '[ "$fails" -eq 0 ]')
 plant "a test that sources, starts git and then checks passes" 0 "" <<'EOF'
 # git in a comment is not a git line
 source "$here/scratch-git.sh" || exit 1

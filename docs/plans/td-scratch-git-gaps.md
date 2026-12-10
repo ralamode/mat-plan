@@ -31,7 +31,7 @@ gaps, each held at P2 because no caller hits one today:
    `"$SHIM/git"`), **or** a `${NAME:-git}`, `${NAME-git}`, `${NAME:=git}` or `${NAME=git}` expansion.
    A planted test using each of `/usr/bin/git`, `"$SHIM/git"`, `${G:-git}` and `${G-git}`, without the
    helper, is refused. The real tree still passes: the lines this newly reads as git
-   (`hooks.test.sh:256`, `changed-scopes.test.sh:238`, `scratch-git.test.sh:60`) are in files that
+   (`hooks.test.sh:256`, `changed-scopes.test.sh:238`, `scratch-git.test.sh:61`) are in files that
    source the helper before them.
 2. **Coverage, a call that counts (gap 2).** The call is a line that starts in column 0 with
    `scratch_git_unchanged || <name>=$((` (its result goes into a counter), and `<name>` appears as a
@@ -95,23 +95,23 @@ points at the helper and needs no edit.
 - `bash .github/scripts/scratch-git.test.sh`, plus these mutants, each killed by the case named (run
   from a `git archive` copy, so the working tree is never patched):
 
-  | Mutant                                                | Killed by                                               |
-  | ----------------------------------------------------- | ------------------------------------------------------- |
-  | path-ending-`/git` pattern only accepts a leading `/` | coverage: `"$SHIM/git"` planted                         |
-  | path-ending-`/git` pattern removed                    | coverage: `/usr/bin/git` planted                        |
-  | `${NAME:-git}` pattern requires the colon             | coverage: `${G-git}` planted                            |
-  | `${NAME:-git}` pattern removed                        | coverage: `"${G:-git}"` planted                         |
-  | call accepted without `\|\| <name>=$((`               | coverage: `\|\| true` and bare call planted             |
-  | call accepted when indented                           | coverage: counted call inside a function planted        |
-  | counter not required to be read later                 | coverage: unread counter planted                        |
-  | column-0 `exit` ignored                               | coverage: call after `exit` planted                     |
-  | `\|\| exit 1` not required                            | coverage: unguarded source planted                      |
-  | continuation not joined                               | coverage: two-line `source \` passes                    |
-  | `-C /` dropped from `_scratch_git_g`                  | end check: deleted final folder                         |
-  | `-C /` dropped from the inherited-index read only     | end check: deleted final folder with an inherited index |
-  | `CI` read at check time                               | end check: CI unset after sourcing                      |
-  | relative `GIT_INDEX_FILE` kept relative               | end check: relative paths                               |
-  | helper's last top-level command returns 1             | every child case (exit 97)                              |
+  | Mutant                                                | Killed by                                                                                                                                       |
+  | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+  | path-ending-`/git` pattern only accepts a leading `/` | coverage: `"$SHIM/git"` planted                                                                                                                 |
+  | path-ending-`/git` pattern removed                    | coverage: `/usr/bin/git` planted                                                                                                                |
+  | `${NAME:-git}` pattern requires the colon             | coverage: `${G-git}` planted                                                                                                                    |
+  | `${NAME:-git}` pattern removed                        | coverage: `"${G:-git}"` planted                                                                                                                 |
+  | call accepted without `\|\| <name>=$((`               | coverage: `\|\| true` and bare call planted                                                                                                     |
+  | call accepted when indented                           | coverage: counted call inside a function planted                                                                                                |
+  | counter not required to be read later                 | coverage: unread counter planted                                                                                                                |
+  | column-0 `exit` ignored                               | coverage: call after `exit` planted                                                                                                             |
+  | `\|\| exit 1` not required                            | coverage: unguarded source planted                                                                                                              |
+  | continuation not joined                               | coverage: two-line `source \` passes                                                                                                            |
+  | `-C /` dropped from `_scratch_git_g`                  | end check: deleted final folder                                                                                                                 |
+  | `-C /` dropped from the inherited-index read only     | end check: deleted final folder with an inherited index                                                                                         |
+  | `CI` read at check time                               | end check: CI unset after sourcing                                                                                                              |
+  | relative `GIT_INDEX_FILE` kept relative               | end check: relative paths                                                                                                                       |
+  | helper's last top-level command returns 1             | the self-test's own guarded `source` line (it exits before any case runs; `child()`'s `\|\| exit 97` is a second guard no mutant reaches alone) |
 
 - `pnpm guards:test` once locally, under the heavy-run lock; CI's `quality` runs it again.
 
@@ -180,3 +180,16 @@ points at the helper and needs no edit.
   and then gains entries already changes the fingerprint; only a file created with no entries is
   missed, and that change is harmless. The lens withdrew its round-1 "also found" item. Accepted:
   criterion 8, its case, its mutant row and the `present`/`absent` field are dropped.
+
+### Diff review (round 1, head `77d716d54`): correctness, Opus. `P0 0 · P1 0 · P2 3`; author's verdicts `P0 0 · P1 1 · P2 2`
+
+- **P2-1, raised to P1: the backslash join merged a comment ending in `\` or a line ending in `\\` into
+  the next line**, so a git line or a column-0 `exit` after one went unseen. That was a regression this
+  diff added to the coverage check. Fixed: only a non-comment line ending in one unescaped backslash
+  continues, with a plant for each shape. Re-checked on the fix diff.
+- **P2-2: the "source fails" mutant is killed by the self-test's own guarded `source` line, not by a
+  child case.** Held at P2; the Test plan row says so now (criterion 4's `child()` guard stays as a
+  second line of defence).
+- **P2-3: a counter read only in a comment counts as read.** Held at P2; filed to the Tech-Debt
+  (Beta 1) sheet.
+- **Nits:** the changelog's gap count and "a shim" wording, and the line cite in criterion 1, fixed.
