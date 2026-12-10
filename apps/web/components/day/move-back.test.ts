@@ -1,4 +1,9 @@
-import { addDays, MOVE_AHEAD_DAYS } from '@mat-plan/shared';
+import {
+  addDays,
+  MISSED_MOVE_WINDOW_DAYS,
+  MOVE_AHEAD_DAYS,
+  type Occurrence,
+} from '@mat-plan/shared';
 import { describe, expect, it } from 'vitest';
 
 import { moveBackDay, reReadMoves, type ReReadMove } from './move-back';
@@ -68,9 +73,17 @@ describe('moveBackDay: the line after a move offers Move back as the contract sa
       expect(moveBackDay(request, { fromDay: TODAY, toDay: T2 }, TODAY, [])).toBe(TODAY);
     });
 
-    it('never offers a past day', () => {
-      const twoDaysAgo = addDays(TODAY, -2);
-      expect(moveBackDay(request, { fromDay: twoDaysAgo, toDay: T2 }, TODAY, [])).toBeNull();
+    it('never offers a past day, yesterday included', () => {
+      const yesterday = addDays(TODAY, -1);
+      const earlier = { ...request, firstDueDay: addDays(TODAY, -3) };
+      expect(moveBackDay(earlier, { fromDay: yesterday, toDay: T2 }, TODAY, [])).toBeNull();
+    });
+
+    it('offers nothing for an occurrence first due before the missed-move window (out_of_window)', () => {
+      const edge = { ...request, firstDueDay: addDays(TODAY, -MISSED_MOVE_WINDOW_DAYS) };
+      const old = { ...request, firstDueDay: addDays(TODAY, -MISSED_MOVE_WINDOW_DAYS - 1) };
+      expect(moveBackDay(edge, { fromDay: T1, toDay: T2 }, TODAY, [])).toBe(T1);
+      expect(moveBackDay(old, { fromDay: T1, toDay: T2 }, TODAY, [])).toBeNull();
     });
 
     it('offers the last day of the horizon, and nothing past it', () => {
@@ -117,5 +130,43 @@ describe('reReadMoves: both places a day plan carries a move', () => {
 
   it('reads an absent movedAway as none', () => {
     expect(reReadMoves({ workouts: [] })).toEqual([]);
+  });
+
+  it('lists each moved occurrence, its onDay as toDay, and no unmoved one', () => {
+    const base = {
+      programPublicId: OTHER_W,
+      workoutPublicId: W,
+      name: 'Heavy A',
+      programName: 'Kids',
+    } satisfies Partial<Occurrence>;
+    const moved: Occurrence = {
+      ...base,
+      firstDueDay: addDays(D, 1),
+      onDay: T2,
+      fromDay: addDays(D, 1),
+      canMoveBack: true,
+    };
+    const unmoved: Occurrence = { ...base, firstDueDay: T1, onDay: T1 };
+    expect(reReadMoves({ workouts: [], occurrences: [moved, unmoved] })).toEqual([
+      { ...moved, toDay: T2 },
+    ]);
+  });
+
+  it('a move home of another day’s occurrence is offered from the occurrences list alone', () => {
+    // Moved from its own day (D + 1) to T2 through the missed or day sheet: no card, no movedAway here.
+    const home = addDays(D, 1);
+    const occurrence: Occurrence = {
+      programPublicId: OTHER_W,
+      workoutPublicId: W,
+      name: 'Heavy A',
+      programName: 'Kids',
+      firstDueDay: home,
+      onDay: T2,
+      fromDay: home,
+      canMoveBack: true,
+    };
+    const plan = { workouts: [], occurrences: [occurrence] };
+    const request = { workoutPublicId: W, firstDueDay: home };
+    expect(moveBackDay(request, { fromDay: home, toDay: T2 }, TODAY, reReadMoves(plan))).toBe(home);
   });
 });

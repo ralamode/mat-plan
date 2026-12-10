@@ -129,6 +129,8 @@ export function useMoveToast({
   // The latest call only: a move cancelled in flight and then another must not show the first.
   const lastCall = useRef(0);
   const lastMoved = useRef<Moved | null>(null);
+  // The move the line shows now, so a late Move back answer for a replaced line says nothing.
+  const shownMoved = useRef<Moved | null>(null);
   const write = actions.moveWorkout;
 
   const context = useMemo<DayMove | null>(() => {
@@ -137,20 +139,18 @@ export function useMoveToast({
       moveWorkout: async (input) => {
         const call = ++lastCall.current;
         lastMoved.current = null;
+        // Named from the plan the move was made on: the re-read may no longer list the workout here.
+        const workout = workoutName(planRef.current, input);
         const result = await write(input);
         if (call === lastCall.current && result.ok) {
-          lastMoved.current = {
-            input,
-            fromDay: result.fromDay,
-            toDay: result.toDay,
-            workout: workoutName(planRef.current, input),
-          };
+          lastMoved.current = { input, fromDay: result.fromDay, toDay: result.toDay, workout };
         }
         return result;
       },
       onDone: ({ line: sheetLine, stale }) => {
         const moved = stale ? null : lastMoved.current;
         if (!stale && !moved) return;
+        shownMoved.current = moved;
         setLine((was) => ({
           focus: (was?.focus ?? 0) + 1,
           moved,
@@ -189,7 +189,7 @@ export function useMoveToast({
       setLine((was) =>
         was && was.moved === moved ? { ...was, pending: false, failed: true } : was,
       );
-      announce(DAY_COPY.moveLine.failed);
+      if (shownMoved.current === moved) announce(DAY_COPY.moveLine.failed);
       return;
     }
     const said = result.ok
@@ -207,10 +207,14 @@ export function useMoveToast({
   const { moved } = line;
   const today = plan.today;
   const day = (d: string) => DAY_COPY.daySaid(d, today);
+  const offer =
+    moved && line.said === null ? moveBackDay(moved.input, moved, today, reReadMoves(plan)) : null;
+  const backDay = readOnly ? null : offer;
   let text: string;
   if (line.said !== null) text = line.said;
   else if (!moved) text = '';
-  else if (line.failed) text = DAY_COPY.moveLine.failed;
+  // A dropped Move back whose offer a later re-read withdrew (it may have landed): no "try again".
+  else if (line.failed) text = offer ? DAY_COPY.moveLine.failed : DAY_COPY.moveLine.changed;
   else if (moved.fromDay === moved.toDay)
     text = [DAY_COPY.moveLine.already(moved.workout, day(moved.toDay))]
       .concat(moved.input.reason ? [DAY_COPY.moveLine.reasonNotSaved] : [])
@@ -218,10 +222,6 @@ export function useMoveToast({
   else if (moved.toDay === moved.input.firstDueDay)
     text = DAY_COPY.moveLine.back(moved.workout, day(moved.toDay));
   else text = DAY_COPY.moveLine.moved(moved.workout, day(moved.fromDay), day(moved.toDay));
-  const backDay =
-    moved && line.said === null && !readOnly
-      ? moveBackDay(moved.input, moved, today, reReadMoves(plan))
-      : null;
   return {
     context,
     line: {

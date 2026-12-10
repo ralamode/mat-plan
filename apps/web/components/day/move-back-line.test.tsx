@@ -182,6 +182,19 @@ describe('a plain Move back (the move left a day that is not the workout’s fir
     expect(refresh).toHaveBeenCalled();
   });
 
+  it('each new line’s Move back is a new attempt, never the last line’s clientId', async () => {
+    const p = plan();
+    const there = { ok: true as const, fromDay: p.day, toDay: later(p) };
+    const back = { ok: true as const, fromDay: later(p), toDay: p.day };
+    const { sent } = show(p, later(p), [there, back, there, back]);
+    await tap('Move Conditioning');
+    await tap(DAY_COPY.moveBackLabel('today'));
+    await tap('Move Conditioning');
+    await tap(DAY_COPY.moveBackLabel('today'));
+    expect(sent.map((input) => input.toDay)).toEqual([later(p), p.day, later(p), p.day]);
+    expect(sent[3]!.clientId).not.toBe(sent[1]!.clientId);
+  });
+
   it('a day that locks under the page hides Move back', async () => {
     const p = plan();
     const { rerender } = show(p, later(p), [{ ok: true, fromDay: p.day, toDay: later(p) }]);
@@ -232,6 +245,19 @@ describe('a move home’s Move back (the move left the workout’s first due day
     const { rerender } = show(p, later(p), [{ ok: true, fromDay: p.day, toDay: later(p) }]);
     await tap('Move Heavy B');
     rerender(reRead(p, false));
+    expect(screen.queryByRole('button', { name: /Move back/ })).toBeNull();
+  });
+
+  it('a dropped Move back whose offer a later re-read withdraws says the week changed, not "try again"', async () => {
+    const p = fixture('today-with-occurrences');
+    const { rerender } = show(p, later(p), [{ ok: true, fromDay: p.day, toDay: later(p) }]);
+    await tap('Move Heavy B');
+    rerender(reRead(p, true));
+    await tap(DAY_COPY.moveBackLabel('today'));
+    expect(group(DAY_COPY.moveLine.failed)).toBeTruthy();
+    // The lost answer had landed: the next re-read has Heavy B home again, so nothing to offer.
+    rerender(p);
+    expect(group(DAY_COPY.moveLine.changed)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Move back/ })).toBeNull();
   });
 
