@@ -475,11 +475,11 @@ export type DayRow = z.infer<typeof dayRowSchema>;
  * one, because the old one answers `own_hidden` while its entry is hidden.
  *
  * **`values` holds what was typed. An absent `reps`, or a slot with no quantity, is the writer's to
- * fill** (plan D13), in L2's order (spec § Delta 1): the nearest earlier logged set's number (reps
- * in G1a; a weight from G1b, L4), origin `copied`, unless it equals what the field would show
+ * fill** (plan D13). In G1a, in L2's order (spec § Delta 1): reps from the nearest earlier logged
+ * set, origin `copied`, unless it equals what the field would show
  * anyway (then the base below) or that set is marked never-copy (then the rest of the list); else
  * the prescription's, `prescribed`. The writer answers `bad_value` for a number left out where no
- * source has one. ⚠️ The `copied` source is 2w's: the live writer fills from the prescription only,
+ * source has one. G1a copies no quantity; G1b's weights follow the rest of L2's list (G1b's Delta). ⚠️ The `copied` source is 2w's: the live writer fills from the prescription only,
  * and 2w adds `copied` in `fillRowWithOrigins` (`value-origins.ts`), the one place the origin rule
  * lives (spec § Delta 7, decision 3). So an empty ✓ on a prescribed row sends `{ quantities: [] }`,
  * and the result's `values` says what was written. A ✓ on a row that carries `unticked` sends the
@@ -511,9 +511,10 @@ export type DayRow = z.infer<typeof dayRowSchema>;
  *
  * **What a replay does, by which `clientId` it carries.** The entry stores one `clientId`, and a
  * revive replaces it with the reviving ✓'s.
- * - The entry's CURRENT `clientId`: `own_hidden` while the entry is hidden. While it is live, a
+ * - The entry's CURRENT `clientId`, after the checks before the replay lookup (the open day; the held
+ *   entry's own workout, prescription and set, else `not_found`): `own_hidden` while it is hidden. While it is live, a
  *   retry answers as the first call did unless the row was amended since (a nullable
- *   `entries.amended_at`, set by the amend, cleared by the revive), when it answers
+ *   `entries.amended_at`, set by every accepted amend, cleared by the revive), when it answers
  *   `{ ok: true, applied: false }` with the row as stored (spec § Delta 7, decision 1). It never
  *   revives.
  * - A `clientId` a revive replaced is not remembered anywhere. Replayed while the set is logged it

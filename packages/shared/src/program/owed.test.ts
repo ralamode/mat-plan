@@ -127,13 +127,13 @@ describe('The pending fixtures and the named results: owed by the contract owner
   // The contract owner's line (the day fake answers `ROW_RESULTS.replayed`) is a test since chunk 0
   // PR 13 (P81): `apps/web/app/design/program/fakes.test.ts`, "P81 `ROW_RESULTS.replayed`".
   it.todo(
-    '2w: the day writer answers a replay of a ✓ as the fake does (PR 13, P79): `own_hidden` while the entry is hidden, `{ applied: false }` with the stored values while `entries.amended_at` is not null, else the identical first answer; the amend sets `amended_at`, the revive clears it to NULL in its own `.set` in `log-row.ts`, never in the shared `UNHIDE` (`hide.ts`) a re-tick also uses, so ✓ → amend → un-tick → re-tick → replay still answers `applied: false` (board#21)',
+    '2w: the day writer answers a replay of a ✓ as the fake does (PR 13, P79): `own_hidden` while the entry is hidden, `{ applied: false }` with the stored values while `entries.amended_at` is not null, else the identical first answer; the amend sets `amended_at`, the revive clears it to NULL in its own `.set` in `log-row.ts`, never in the shared `UNHIDE` (`hide.ts`) a re-tick also uses, so ✓ → amend → un-tick → re-tick → replay still answers `applied: false` (board#21); every accepted amend sets it, an unchanged value included; that writer PR adds the capability RG37 needs to its `requires` in `register.ts` (spec § Delta 7, decision 1)',
   );
   it.todo(
     '2w: the day writers derive origins with `fillRowWithOrigins` (✓, over the row’s `unticked`) and `rowOrigins` (amend, over the row as logged), never a copy of the rule; `copied` (L4) is a further fill source added there, with its own case and the equal case (a copy equal to what the field would show is the base’s origin, L2) (PR 13, P80; spec § Delta 7, decision 3)',
   );
   it.todo(
-    'migration queue (chunk 1, letter not yet named): the nullable `entries.amended_at` the ✓ replay reads (spec § Delta 7, decision 1 and owed (a)), on the promotion-gate list, since a build served before the apply fails every `entries` insert with 42703; RG37 waits for it, so `register.ts` adds the column to RG37’s `requires` with it',
+    '1a (#974): the nullable `entries.amended_at` the ✓ replay reads, in migration (a) (spec § Delta 7, decisions 1 and 10); a build served before the apply fails every logging insert with 42703, which (a)’s manual promotion covers',
   );
   it.todo(
     '2w: `copyStarter` names the cap behind its `limit_reached` in `copyStarterResultSchema`’s docblock; the preview’s starter fake answers it from an `atCap` seed with no cap named (PR 13, K3)',

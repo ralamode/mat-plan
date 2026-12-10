@@ -74,46 +74,53 @@ answers to the chunk 3a plan's questions that the spec owes (the desk, 2026-12-1
 is this block; each changed body line is marked ⚠️ _Changed 2026-12-10, see § Delta 7._
 
 _Roadmap alignment (2026-12-10): advances Beta 1's first gate after Gate A. It adds no shape, no
-refusal word and no constant. Decision 1 names a column whose migration letter is still open
-(below); the privacy inventory gains its line with that migration, as every column's does.
+refusal word and no constant. Decision 1 names a column that migration (a) adds (decision 10);
+the privacy inventory gains its line with that migration, as every column's does.
 `ID-1`'s keep-open items are untouched._
 
 **Decisions**, each already taken; this block is where the spec says them.
 
 1. **"Amended since" is a stored fact: a nullable `entries.amended_at`** (maintainer, through the
-   board, 2026-12-09; refines § Delta 6 decision 15). The row amend (`amendRow`) sets it, and
-   nothing else does: it stays NULL on bodyweight and practice entries, and G1b's L10 ("Remove the
-   weight" rewrites logged values) answers its own replays in G1b's Delta. The revive clears it
-   (sets it to NULL) in its own write, never in the un-hide that a re-tick shares with it, so an
-   un-tick and a re-tick never touch it. A replay of a ✓ under the entry's **current** `clientId`
-   answers `own_hidden` while the entry is hidden, as today; while it is live,
+   board, 2026-12-09; refines § Delta 6 decision 15). The row amend (`amendRow`) sets it on every
+   amend it accepts, one that changes no value included (the writer writes every accepted amend,
+   and the fake marks each), and nothing else sets it: it stays NULL on bodyweight and practice
+   entries, and G1b's L10 ("Remove the weight" rewrites logged values) answers its own replays in
+   G1b's Delta. The revive clears it (sets it to NULL) in its own write, never in the un-hide that
+   a re-tick shares with it, so an un-tick and a re-tick never touch it. A replay of a ✓ under the
+   entry's **current** `clientId`, after the checks that run before the replay lookup today (the
+   athlete's open day, `closed_day` past it; the held entry's own workout, prescription and set,
+   else `not_found`), answers `own_hidden` while the entry is hidden; while it is live,
    `{ ok: true, applied: false }` with the stored row in `values` when `amended_at` is not null,
-   and the identical first answer otherwise. The revive is the only write of an entry's
-   `clientId`, so "amended since this ✓" is "amended since the last revive". Only NULL or not is
-   read: the value is never compared, and it is not ADR 0010 §5's last-writer-wins column. Until
-   the column exists, the preview's day fake keeps a per-entry flag, set by its amend and cleared
-   by its revive (chunk 0 PR 13, P79). An amend A → B → A sets it: "amended" is the act, not a
-   value comparison. Traced cases: ✓ → amend → replay answers `applied: false`; ✓ → un-tick →
-   re-tick → replay, the identical answer; ✓ → amend → un-tick → re-tick → replay,
-   `applied: false`; ✓ → amend → un-tick → revive → replay of the reviving ✓, the identical
-   answer. (A second column holding the revive's time was weighed and left: comparing it with the
-   amend's time has a clock-ordering gap that a NULL does not.)
+   and the identical first answer otherwise. The first ✓ writes an entry's `clientId` and only a
+   revive replaces it, so "amended since this ✓" means since the first ✓ or the latest reviving
+   ✓. Only NULL or not is read: the value is never compared, and it is not ADR 0010 §5's
+   last-writer-wins column. Until the column exists, the preview's day fake keeps a per-entry
+   flag, set by its amend and cleared by its revive (chunk 0 PR 13, P79). An amend A → B → A sets
+   it, as does an amend to the same value: "amended" is the act, not a value comparison. Traced
+   cases: ✓ → amend → replay answers `applied: false`; ✓ → un-tick → re-tick → replay, the
+   identical answer; ✓ → amend → un-tick → re-tick → replay, `applied: false`; ✓ → amend →
+   un-tick → revive → replay of the reviving ✓, the identical answer. (A second column holding
+   the revive's time was weighed and left: comparing it with the amend's time has a clock-ordering
+   gap that a NULL does not.) RG20 holds the first answer when the copy source changes; RG37
+   holds `applied: false` when the retried row itself is amended.
 2. **L5 excepts a held quantity whose unit the item no longer has** (#962, accepted
    "Prototype: differs", maintainer through the board 2026-12-09). The prescription's unit can
    change after an un-tick. A ✓ over that un-ticked row then leaves the held quantity out, since
-   the writer refuses a unit other than the item's (`bad_value`), and stores the prescription's,
-   in the item's unit, with origin `prescribed`, as a new ✓ would. Every other held number keeps
+   the writer refuses a unit other than the item's (`bad_value`), and takes what a new ✓ would:
+   the prescription's, in the item's unit, origin `prescribed`, or `bad_value` where it has none. Every other held number keeps
    L5's rule. Lane L's field does not show the held number as if it will be stored.
-3. **A ✓ has two fill sources and one kept origin.** `rowWriteSchema`'s docblock said "the
-   prescription's" only. A number the ✓ leaves out is filled in L2's order (§ Delta 1): the
-   nearest earlier logged set's (reps in G1a; a weight from G1b, L4), origin `copied`, unless it equals what the field would show
-   anyway (then the base) or that set is marked never-copy (then the rest of the list); else the
-   prescription's, `prescribed`; for a number left out, `bad_value` where no source has one. On a row carrying
-   `unticked`, the client sends the held numbers: one sent unchanged keeps its held origin (L5), a
-   changed one is `typed`; one left out is filled as above, never from the held row. The
-   derivation is the shared origin helper's (`fillRowWithOrigins`), which the preview's fake calls
-   now and 2w's writer will call; `copied` joins it with 2w (owed line, with the equal case). The
-   docblock now says so.
+3. **In G1a, a ✓ has two fill sources and one kept origin.** `rowWriteSchema`'s docblock said
+   "the prescription's" only. A number the ✓ leaves out is filled in L2's order (§ Delta 1): reps
+   from the nearest earlier logged set, origin `copied`, unless they equal what the field would
+   show anyway (then the base) or that set is marked never-copy (then the rest of the list); else
+   the prescription's, `prescribed`; for a number left out, `bad_value` where no source has one.
+   G1a copies no quantity (L4). On a row carrying `unticked`, the client sends the held numbers:
+   one sent unchanged keeps its held origin (L5), a changed one is `typed`; one left out is filled
+   as above, never from the held row. The derivation is the shared origin helper's
+   (`fillRowWithOrigins`), which the preview's fake calls now and 2w's writer will call; `copied`
+   joins it with 2w (owed line, with the equal case). **G1b's weights** follow the rest of L2's
+   list (a copied weight, the target, last time's, bodyweight, or none), which G1b's Delta states
+   for the writer. The docblock now says so.
 4. **The shared e2e and tooling helpers that import lane names are the contract owner's** (#962
    review): `e2e/steps.ts` and `e2e/contexts.ts` (the shared step and context helpers), the two
    shared specs that read the picker's words (`movement-picker.a11y.spec.ts`,
@@ -139,28 +146,33 @@ refusal word and no constant. Decision 1 names a column whose migration letter i
    extends it rather than adding a file.
 9. **L7's first sentence is tested with chunk 9** (the desk, 2026-12-10, the chunk 3a panel's
    question): ⋯ More stays hidden in G1a, where it has no action yet (its actions are G1b's and
-   G2's), as the prototype shows it only where it has one.
+   G2's), as the prototype shows it only where it has one. The rest of L7 is G1a's.
 
-**Owed, not decided here.** (a) **`amended_at`'s migration letter.** No chunk 1 letter adds it,
-and migration (a) (#974) does not. The letter, and its place in the queue, are the migration
-queue's, asked through the desk. A column on `entries` carries the chunk 1 plan's deploy-order
-hazard (a build served before the apply fails every insert into `entries` with `42703`), so the
-letter joins the promotion-gate list; RG37 cannot pass before it. An owed line in `owed.test.ts`
-holds it. (b) **The starter's athlete** (#962 review). Lane O's plan has integration pass the
-athlete the starter was opened for, so lane P's program page can offer "put them on it". Neither
-the starter's props (lane O's file), the arrival note nor `programPath` carries an athlete today;
-who declares the prop and what carries it to lane P are asked through the desk, with crossing 2's
-steps.
+10. **`amended_at` lands in migration (a)** (#974; the desk, 2026-12-10, `contract-shapes-8`,
+    Fable-approved under the maintainer's delegation, Codex concurring): nullable `timestamptz`, no
+    default, no backfill, in the same file and PR. A column on `entries` carries the chunk 1 plan's
+    deploy-order window (a build served before the apply fails every logging insert with `42703`),
+    which (a)'s header and its manual promotion already cover. This PR merges first; #974 then
+    removes the owed line this PR adds. RG37's case comes due with the 2w writer that sets and
+    clears the column (its owed line).
+11. **The starter's athlete** (the desk, 2026-12-10, `contract-shapes-9`, Fable-approved under the
+    maintainer's delegation). "Put them on it" stays in G1a. Lane O declares an optional,
+    serialisable `athletePublicId?` on its own starter screen at O-8. The contract owner extends the
+    arrival note (`lib/arrival.ts`) with an optional athlete as crossing 2's **fixture step, before
+    lane P builds**, keeping `takeArrival`'s string return. Lane P treats the id as untrusted: it
+    matches it against the page's own candidates, else shows today's sheet; expiry and a reload fall
+    back the same way. "Open your copy" notes the arrival too. No athlete id goes in a URL. The
+    milestone's crossing 2 gains these steps.
 
 **Cross-lane impact** (the freeze's rule for a change after the frozen commit). No shape, word,
 fixture, named result or fake answer changes. Lane L: decision 2 (its ✓ over an un-ticked row
 with a changed unit; owed line), decisions 6–9 (its list and chunk 3a's). Lanes L, P and O:
-decision 4 (a rename of an export a shared helper imports keeps an alias). Chunk 2w: decisions 1,
-3 and 6. The migration queue: owed (a).
+decision 4 (a rename of an export a shared helper imports keeps an alias). Lanes O and P:
+decision 11. Chunk 2w: decisions 1, 3 and 6. The migration queue: decision 10.
 
 **What changed, and where:**
 
-- **Replay contract:** the ✓ row names `entries.amended_at` (decision 1).
+- **Replay contract:** the ✓ row names `entries.amended_at` and RG37 (decision 1).
 - **The body:** L5 (decision 2); L6, § Delta 1's L6 line and § Before lanes start's item 8
   (decision 7); L7 (decision 9).
 - **Chunks:** 2w's writers lose L13's action (decision 6); 3a's list loses L14 (decision 7).
@@ -168,12 +180,11 @@ decision 4 (a rename of an export a shared helper imports keeps an alias). Chunk
   (decision 4).
 - **Outside this file:** ADR 0010's § Delta 2026-12-10 and its §5 ✓ row (decision 1);
   `rowWriteSchema`'s and `rowResultSchema`'s docblocks (decisions 1 and 3); the milestone's
-  shared-files table (decision 4), its lane L rows (decision 8) and slice 4's row (decisions 6 and
-  7); the freeze table's rows 1, 3, 4 and 6 (decisions 1 and 5); `owed.test.ts` loses the line this
+  shared-files table (decision 4), its lane L rows (decision 8), slice 4's row (decisions 6 and 7) and crossing 2 (decision 11); the freeze table's rows 1, 3, 4 and 6 (decisions 1 and 5); `owed.test.ts` loses the line this
   Delta discharges, gains one and amends one. The schedule chart's edits (the freeze bars, chunk 0's count,
-  the started lanes) are the chart's own upkeep, not this Delta's.
-- **Unchanged:** every shape, refusal word and constant. No migration letter is added here
-  (owed (a)).
+  the started lanes, the bars after Gate A) are the chart's own upkeep, not this Delta's.
+- **Unchanged:** every shape, refusal word and constant, and the migration letters: the column
+  joins letter (a) (decision 10).
 
 ## Delta 2026-12-09 (6) — the contract freeze: chunk 0's rulings, and Gate A without a board file
 
@@ -943,7 +954,7 @@ after. Each case runs on the real runner once its writer exists (Gate B).
 
 | Action                  | Recognised by                                                                                                                                                                                                                                                                                                                                   | A replay answers                                                                                                                                                                                                                                                                                                                                                                                                          | Case             |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| ✓ (`logRow`)            | The entry's `client_id` (UNIQUE), read before any program check, as today                                                                                                                                                                                                                                                                       | Unchanged since: the stored row as first written. Amended since: `{ ok: true, applied: false }` with the current row in `values` ⚠️ _Changed 2026-12-09, see § Delta 6._ (ADR 0010 §5's shape). "Amended since" is `entries.amended_at` not null: set by the amend, cleared by the revive (§ Delta 7, decision 1) ⚠️ _Changed 2026-12-10, see § Delta 7._ **Nothing is refilled** from a set or target that changed since | RG20             |
+| ✓ (`logRow`)            | The entry's `client_id` (UNIQUE), read before any program check, as today                                                                                                                                                                                                                                                                       | Unchanged since: the stored row as first written. Amended since: `{ ok: true, applied: false }` with the current row in `values` ⚠️ _Changed 2026-12-09, see § Delta 6._ (ADR 0010 §5's shape). "Amended since" is `entries.amended_at` not null: set by the amend, cleared by the revive (§ Delta 7, decision 1) ⚠️ _Changed 2026-12-10, see § Delta 7._ **Nothing is refilled** from a set or target that changed since | RG20, RG37       |
 | Un-tick, re-tick        | State, as today (`hide.ts`): an entry already hidden answers its token; one already live answers its row                                                                                                                                                                                                                                        | The same result                                                                                                                                                                                                                                                                                                                                                                                                           | Today's          |
 | Change (amend)          | State: a field equal to what is stored is not a change                                                                                                                                                                                                                                                                                          | The stored row. The field keeps the origin and mark the first call gave it                                                                                                                                                                                                                                                                                                                                                | Today's          |
 | `addExtra`              | Its entry's `client_id` (UNIQUE)                                                                                                                                                                                                                                                                                                                | The stored entry                                                                                                                                                                                                                                                                                                                                                                                                          | L11's            |
@@ -1793,18 +1804,19 @@ A test can fail each one; the ones marked **checklist** are launch gates instead
 - **L5** **When** a set is unticked, its fields **shall** hold its numbers, including after a page
   reload (today and yesterday). **When** ✓ is pressed with nothing changed, the stored set **shall**
   equal the one before, values and origins, with ids and `client_id` excepted. A held quantity in a
-  unit the item no longer has is the one exception: the ✓ leaves it out and stores the
-  prescription's, origin `prescribed` (§ Delta 7, decision 2). ⚠️ _Changed 2026-12-10, see § Delta 7._
+  unit the item no longer has is the one exception: the ✓ leaves it out and takes what a new ✓
+  would, the prescription's, origin `prescribed` (§ Delta 7, decision 2). ⚠️ _Changed 2026-12-10, see § Delta 7._
 - **L6** ⚠️ _Changed 2026-11-30, see § Delta 1._ **If** ✓ is pressed while that set's own field holds an unsaved or in-flight change,
   **then** the system **shall** commit the change and keep the set logged. **It rests on #845**, a
   per-row client write queue, merged 2026-11-30 (`b3f7bb4c`), so a press while a write is pending is
   kept and sent when the save lands. ⚠️ _Changed 2026-12-10, see § Delta 7._ The component test holds the field's save open, presses ✓,
-  then releases it. No timer.
+  then releases it, with no timer; the post-save grace is tested with fake timers (§ Delta 1).
 - **L7** **When** every set of an item is ticked, its ⋯ More **shall** offer only the hint to untick
   a set (and the note, at G2). **When** "+ Add set" adds a set, the item **shall** stop looking done
   until that set is ticked, and an unticked added set **shall** offer "Remove set n". The workout's
   progress count follows contract invariant 13: an added set counts once it is logged. The first
-  sentence is tested with chunk 9: ⋯ More stays hidden in G1a (§ Delta 7, decision 9). ⚠️ _Changed 2026-12-10, see § Delta 7._
+  sentence (⋯ More's hint) ships and is tested with chunk 9: ⋯ More stays hidden in G1a; the
+  rest of L7 is G1a's (§ Delta 7, decision 9). ⚠️ _Changed 2026-12-10, see § Delta 7._
 - **L8** ⚠️ _Changed 2026-11-30, see § Delta 1._ _(G1b)_ "Add weight" **shall** ask which weight it is: one answer, "No label" first, last
   time's kind chosen. A second weight **shall** ask too, may combine ankle + wrist, and **shall**
   never combine a vest.
