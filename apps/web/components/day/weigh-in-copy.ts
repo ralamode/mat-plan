@@ -34,14 +34,15 @@ export const WEIGH_IN_COPY = {
   first: 'First weigh-in',
   /**
    * The ✓'s announcement for a new weigh-in, with the weight, so a typo is heard: "Bodyweight logged:
-   * 70.5 lb" (the prototype's `bw.logged`). A change already names its value
-   * (`BODYWEIGHT_COPY.announcedChanged`).
+   * 70.5 lb". The prototype's `bw.logged` shape with the app's subject, "Bodyweight", where the
+   * prototype says "Weigh-in"; G1b's named weigh-ins will need the subject as an argument. A change
+   * already names its value (`BODYWEIGHT_COPY.announcedChanged`).
    */
   logged: (value: string) => `${BODYWEIGHT_COPY.announcedLogged}: ${value}`,
   /**
    * A-05: the ✓'s announcement, then each change line, as the prototype's `bw.announce` joins them:
    * "Bodyweight logged: 70.5 lb. Since Tue: −0.4 lb (0.4 lb less)". An empty line is dropped; with
-   * none, `done` alone. A `done` that already ends in "." is not given a second one.
+   * none, `done` alone. The app adds one rule: a `done` that already ends in "." gets no second one.
    */
   announce: (done: string, lines: readonly (string | null | undefined)[]) => {
     const said = lines.filter((line): line is string => !!line);
