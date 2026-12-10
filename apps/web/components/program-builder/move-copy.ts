@@ -246,3 +246,69 @@ export const MOVE_REFUSAL_COPY: Record<
   out_of_window: (c) => stale(changedElsewhere(c)),
   moved_home: () => stale(MOVE_SHEET_COPY.movedHome),
 };
+
+/**
+ * **Move back, on the program page's status bar** (BETA1-G1 P2b; spec P2's toast rule). The line
+ * names whose workout moved and from which day: two siblings can share a workout, and the button
+ * stays while the parent scrolls. "Move back" is spelled here and in lane L's `day-copy.ts` until
+ * crossing 1's integration makes one import the other (a Tech-Debt row).
+ */
+export const MOVE_BACK_COPY = {
+  moveBack: 'Move back',
+  movingBack: 'Moving back…',
+  /** Spoken only, in the same live region: focus is back on the row, dozens of Tab stops away. */
+  atTheBottom: 'Move back is at the bottom of the screen.',
+  failed: 'Couldn’t move it back. Check the connection and try again.',
+} as const;
+
+/** The context of one move the bar talks about: who, which workout, and its days as said. */
+export type MoveBackContext = { name: string; workout: string; from: string; to: string };
+
+/** "Moved Ana’s Heavy B from today to tomorrow." */
+export const movedLineText = (c: MoveBackContext) =>
+  `Moved ${c.name}’s ${c.workout} from ${c.from} to ${c.to}.`;
+/** A move with no Move back offered: P2a's way back stays, visible. */
+export const movedNoBackText = (c: MoveBackContext) =>
+  `${movedLineText(c)} To put it back, use ${MOVE_COPY.moveADay} again.`;
+/** A move home from the sheet, and Move back's success: it was on that day before, either way. */
+export const backOnText = (c: MoveBackContext) =>
+  `${c.name}’s ${c.workout} is back on ${c.to}, not ${c.from}.`;
+
+/** The button's accessible name: the visible words first (WCAG 2.5.3), then whose workout. */
+export const moveBackName = (back: string, c: Pick<MoveBackContext, 'name' | 'workout'>) =>
+  `${MOVE_BACK_COPY.moveBack} to ${back}, ${c.name}’s ${c.workout}`;
+export const movingBackName = (back: string, c: Pick<MoveBackContext, 'name' | 'workout'>) =>
+  `Moving back to ${back}, ${c.name}’s ${c.workout}…`;
+/**
+ * After a move home from the sheet, "Move back" would read as the step just done: the button says
+ * where it goes, "Move to Wed" (the weekday, so it fits the button's width).
+ */
+export const moveToWeekdayLabel = (day: string) =>
+  `Move to ${weekdayName(localWeekday(day), 'short')}`;
+export const moveToName = (back: string, c: Pick<MoveBackContext, 'name' | 'workout'>) =>
+  `Move to ${back}, ${c.name}’s ${c.workout}`;
+export const movingToName = (back: string, c: Pick<MoveBackContext, 'name' | 'workout'>) =>
+  `Moving to ${back}, ${c.name}’s ${c.workout}…`;
+
+/** A Move back refusal's context: the day it was sent back to (`to`), and where it sits (`on`). */
+export type MoveBackRefusalContext = { name: string; workout: string; to: string; on: string };
+
+/** Move back's own refusal lines, as alerts; any other refusal is `MOVE_REFUSAL_COPY`'s (stale). */
+export const MOVE_BACK_REFUSAL_COPY = {
+  limit_reached: (c: MoveBackRefusalContext) =>
+    `${sentenceStart(c.to)} already takes ${MAX_MOVED_ONTO_DAY} moved workouts, the most one day takes, so ${c.name}’s ${c.workout} stays on ${c.on}. Use ${MOVE_COPY.moveADay} to pick another day.`,
+  /** Only for a Move back to the workout's own day; elsewhere `not_scheduled` is a stale page. */
+  not_scheduled: (c: MoveBackRefusalContext) =>
+    `${c.workout} isn’t due on ${c.to} any more, so ${c.name}’s ${c.workout} stays on ${c.on}. Use ${MOVE_COPY.moveADay} to pick another day.`,
+  already_on_day: (c: MoveBackRefusalContext) =>
+    `${c.workout} is already on ${c.to}, so ${c.name}’s ${c.workout} stays on ${c.on}.`,
+} as const;
+
+/**
+ * A row's "Moved" line: "Moved: Heavy B, Mon, Nov 16" and "Wed, Nov 18", with the workout's own
+ * day first. The caller puts an `aria-hidden` arrow and an `sr-only` " to " between them.
+ */
+export const movedRowParts = (o: { name: string; firstDueDay: string; onDay: string }) => ({
+  lead: `Moved: ${o.name}, ${formatDayShort(o.firstDueDay)}`,
+  now: formatDayShort(o.onDay),
+});

@@ -1,28 +1,75 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import { Announcer } from '@/components/ui/announcer';
+import { Button } from '@/components/ui/button';
 import { NAME_WRAP_CLASS } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 
+import { PENDING_CLASS } from './builder-text';
+
 export type StatusTone = 'status' | 'alert';
-export type Status = { message: string; tone: StatusTone };
+
+/**
+ * A button that rides the status line (BETA1-G1 P2b: Move back). `key` names the thing it acts on:
+ * a report that passes an action with the same `key` keeps the button's DOM node, and its focus.
+ */
+export type StatusAction = {
+  key: string;
+  label: string;
+  name: string;
+  pendingLabel: string;
+  pendingName: string;
+  run(): Promise<void>;
+};
+
+export type Status = {
+  message: string;
+  tone: StatusTone;
+  /** Said after the message, in the same live region, and not shown (P2b's pointer to the button). */
+  spoken?: string;
+  action?: StatusAction;
+};
+
+/** How a screen reports: `report('')` clears; an action rides the line until the next report. */
+export type Report = (
+  message: string,
+  tone?: StatusTone,
+  action?: StatusAction,
+  spoken?: string,
+) => void;
 
 /**
  * A screen's one status line (FAM-1 lane B): the program page's, and the workout editor's in its
  * save bar. `report('')` clears it.
  *
  * Cleared first and set a frame later, so the same message twice is announced twice and the
- * banner blinks.
+ * banner blinks. **The action is set in both updates** (P2b): the cleared frame already carries
+ * it, so a report that passes the same action `key` again keeps its button mounted across the
+ * blink, and any report without one removes it.
+ *
+ * `seq()` counts reports, raised at the top of `report` (before the clear, never in the frame
+ * callback), so a line that waits (a first move's) can tell whether anything was said after it.
  */
 export function useStatusLine() {
   const [status, setStatus] = useState<Status>({ message: '', tone: 'status' });
-  const report = useCallback((message: string, tone: StatusTone = 'status') => {
-    setStatus({ message: '', tone });
-    if (message) requestAnimationFrame(() => setStatus({ message, tone }));
+  const count = useRef(0);
+  const report = useCallback<Report>((message, tone = 'status', action, spoken) => {
+    count.current += 1;
+    setStatus(action ? { message: '', tone, action } : { message: '', tone });
+    if (message)
+      requestAnimationFrame(() =>
+        setStatus({
+          message,
+          tone,
+          ...(spoken ? { spoken } : {}),
+          ...(action ? { action } : {}),
+        }),
+      );
   }, []);
-  return { status, report };
+  const seq = useCallback(() => count.current, []);
+  return { status, report, seq };
 }
 
 /** The prototype's banner, once there is a message. Names in it may be long. */
@@ -31,6 +78,10 @@ const BANNER_CLASS = `rounded-lg px-3 py-2 text-sm font-medium ${NAME_WRAP_CLASS
 /**
  * The line itself: a polite `Announcer` and a `role="alert"`, both always mounted and with no
  * height while empty (as `Announcer` asks). A refusal the person must act on is the alert.
+ *
+ * **A spoken suffix** (`status.spoken`): `Announcer` holds text only, so the live region then
+ * carries the whole sentence `sr-only`, and an `aria-hidden` twin shows the visible part. One
+ * region, one announcement; a sighted parent sees the line without the pointer.
  */
 export function StatusLine({
   status,
@@ -46,11 +97,17 @@ export function StatusLine({
   className?: string;
 }) {
   const shown = (tone: StatusTone) => (status.tone === tone ? status.message : '');
+  const spoken = shown('status') && status.spoken ? status.spoken : '';
   return (
     <div className={cn('flex flex-col', className)}>
+      {spoken ? (
+        <p aria-hidden="true" className={`${BANNER_CLASS} bg-muted`}>
+          {shown('status')}
+        </p>
+      ) : null}
       <Announcer
-        message={shown('status')}
-        className={shown('status') ? `${BANNER_CLASS} bg-muted` : 'h-0'}
+        message={spoken ? `${shown('status')} ${spoken}` : shown('status')}
+        className={spoken ? 'sr-only' : shown('status') ? `${BANNER_CLASS} bg-muted` : 'h-0'}
       />
       <p
         id={alertId}
@@ -64,5 +121,37 @@ export function StatusLine({
         {shown('alert')}
       </p>
     </div>
+  );
+}
+
+/**
+ * The bar's button (P2b). An `inFlight` ref stops a second tap (`aria-disabled` does not stop a
+ * click); `min-w-28` keeps the line from reflowing when the label turns to "Moving back…".
+ */
+export function StatusActionButton({ action }: { action: StatusAction }) {
+  const inFlight = useRef(false);
+  const [pending, setPending] = useState(false);
+  async function tap() {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setPending(true);
+    try {
+      await action.run();
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
+  }
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      className={cn('min-w-28 shrink-0', PENDING_CLASS)}
+      aria-label={pending ? action.pendingName : action.name}
+      aria-disabled={pending || undefined}
+      onClick={tap}
+    >
+      {pending ? action.pendingLabel : action.label}
+    </Button>
   );
 }
