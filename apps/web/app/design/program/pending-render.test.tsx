@@ -68,11 +68,31 @@ const programHtml = (program: ProgramView) => {
   return stableIds(html);
 };
 
+/**
+ * **The G1 keys the day screen now reads**, each added by the lane PR that starts reading it (the
+ * docblock above; lane/day-page/pending-render-exempt). The day screen's proof leaves exactly these
+ * in place and still strips, and asserts absent, every other G1 path, so it still proves the screen
+ * ignores the rest. Each one has a control below: removing it changes a fixture's render.
+ *
+ * - `rows[].unticked`: an un-ticked set opens holding its numbers (chunk 3a L1-1, spec L5).
+ */
+const DAY_SCREEN_READS = ['workouts[].items[].rows[].unticked'] as const;
+const DAY_STRIPPED = G1_READ_PATHS.filter(
+  (path) => !(DAY_SCREEN_READS as readonly string[]).includes(path),
+);
+
 describe('the shipped screens render a pending fixture as they render it without its G1 keys', () => {
   it.each(Object.entries(PENDING_DAY_PLAN_FIXTURES))('DayScreen, %s', (_name, plan) => {
-    const stripped = withoutPaths(plan, G1_READ_PATHS);
-    expect(g1PathsOf(stripped)).toEqual([]);
+    const stripped = withoutPaths(plan, DAY_STRIPPED);
+    expect(g1PathsOf(stripped).filter((path) => !isPathCovered(path, DAY_SCREEN_READS))).toEqual(
+      [],
+    );
     expect(dayHtml(plan)).toBe(dayHtml(stripped));
+  });
+  it('DayScreen reads each key it is excused from: removing `unticked` changes `unticked-set`', () => {
+    const plan = PENDING_DAY_PLAN_FIXTURES['unticked-set'];
+    expect(DAY_SCREEN_READS.every((path) => G1_READ_PATHS.includes(path))).toBe(true);
+    expect(dayHtml(withoutPaths(plan, DAY_SCREEN_READS))).not.toBe(dayHtml(plan));
   });
   it.each(Object.entries(PENDING_PROGRAM_VIEW_FIXTURES))('ProgramScreen, %s', (_name, view) => {
     const stripped = withoutPaths(view, G1_READ_PATHS);

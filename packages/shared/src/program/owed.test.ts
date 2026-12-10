@@ -145,9 +145,6 @@ describe('The pending fixtures and the named results: owed by the contract owner
     'The spec’s next Delta (PR 11 merged without it): L5 excepts a held quantity whose unit the item no longer has: the ✓ leaves it out and stores the prescription’s, origin `prescribed` (`rowWriteSchema`; #962 E2)',
   );
   it.todo(
-    'lane L: the ✓ over an un-ticked row omits a held quantity whose unit the item no longer has, and its field does not show the held number as if it will be stored (#962 E2, E13)',
-  );
-  it.todo(
     '2w: the move writer’s facts hold the athlete’s move rows whatever their assignment, a removed start’s included, so a retry after Take off removed the start answers its receipt (schedule-rules.ts’ replay; #941 review)',
   );
   it.todo(
