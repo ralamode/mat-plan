@@ -2581,9 +2581,10 @@ async function verifyHiddenHouseholdErased(): Promise<void> {
 
 // ── the guarded-write timeouts hold inside a transaction, and refuse to run outside one ───────────
 async function verifyTimeoutsHold(): Promise<void> {
-  // The last migration and the seed leave the session at lock 5s and statement 60s, the very values
-  // setLocalTimeouts sets, and PGlite has one session. Without the reset below, a setLocalTimeouts
-  // that set nothing would still read them back and pass.
+  // Every migration ends with a session-level SET of both timeouts, and PGlite has one session.
+  // verify.ts resets both after migrate(), but this proof resets them again itself, so it never
+  // depends on what an earlier proof or migration left: a setLocalTimeouts that set nothing must not
+  // read back a matching leftover and pass.
   const session = async (ex: Pick<typeof db, 'execute'>) =>
     rowsOf<{ lock: string; statement: string; held: boolean }>(
       await ex.execute(sql`

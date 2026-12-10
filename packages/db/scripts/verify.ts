@@ -192,6 +192,14 @@ import { verifySingleValues } from './verify/single-values';
  */
 await migratePglite(db);
 console.log('✓ migration applied to PGlite');
+// Every migration ends with session-level `SET lock_timeout`/`statement_timeout`, `migrate()` commits
+// them, and PGlite has one session: left in place, the LAST migration's values would be every later
+// proof's starting point, and a guarded write whose own `setLocalTimeouts` set nothing would still read
+// them back as held whenever they happen to match (mutation 335 passed P3 that way until 0033's 2s).
+// Reset both, so no proof passes on a migration's leftovers.
+await db.execute(
+  sql`SELECT set_config('lock_timeout', '0', false), set_config('statement_timeout', '0', false)`,
+);
 
 // ── 🔴 TEN-2c: TWO CATALOG FACTS THAT MUST BE READ *HERE*, AND NOWHERE ELSE ────────────────────────
 //

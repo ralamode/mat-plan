@@ -13,7 +13,9 @@ section. This is a debugging index, not prose — link out to a plan/ADR for dep
   `migrate()` commits them all in one transaction, and PGlite has one session, so the values stay for
   the rest of the run. Found by a review lens before mutations 447 and 448 could report it as
   "STAYED GREEN". → A proof that reads a timeout clears it first, transaction-locally, and asserts
-  the clear held (`lockTimeoutSetBy` in `scripts/verify/harness.ts`).
+  the clear held (`lockTimeoutSetBy` in `scripts/verify/harness.ts`). Since 2026-12-10 `verify.ts` also
+  resets both timeouts right after `migrate()`: mutation 335 had passed an erasure proof on the last
+  migration's leftover `5s`/`60s`, and a migration that set `2s` (`0033`) moved its first failure.
 - **A migration that merged after another one, but was generated before it, never runs on prod, and
   nothing says so.** → drizzle's migrator applies a migration only when its journal `when` is later
   than the newest one applied (`created_at < folderMillis`, drizzle-orm `pg-core/dialect.js`), and a
