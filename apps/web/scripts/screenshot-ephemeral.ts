@@ -50,7 +50,7 @@ import {
   E2E_HOUSEHOLD_ATHLETES,
   HOUSEHOLD_FULL,
 } from '../lib/constants';
-import { isIanaTimeZone, localDayIso } from '../lib/date';
+import { isIanaTimeZone, localDayIso, weekdayName } from '../lib/date';
 import {
   bodyweightSection,
   changePrefix,
@@ -405,6 +405,9 @@ const STATES = {
   'workouts-row-hover': null,
   // FAM-1 15 — the Put on dialog with one athlete ticked (see INTERACTIONS).
   'put-on': null,
+  // Beta 1 P1 — the Put on dialog asking for days, on the preview route (its fake carries Change
+  // days): one athlete ticked, Monday picked (see INTERACTIONS).
+  'put-on-days': null,
   // V1-9b B2-ii — Clear this day's dialog, armed, and the banner after a clear. Both exist only
   // after taps on today's page, so the capture logs a practice and drives them (see INTERACTIONS).
   'clear-day-dialog': null,
@@ -583,6 +586,14 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     const dialog = page.getByRole('dialog');
     await dialog.waitFor();
     await dialog.getByRole('checkbox', { checked: false, disabled: false }).first().check();
+  },
+  /** Beta 1 P1 — from `/design/program?screen=program&fixture=athlete-weekdays`: tick, pick Monday. */
+  'put-on-days': async (page) => {
+    await page.getByRole('button', { name: PUT_ON_COPY.open }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    await dialog.getByRole('checkbox', { checked: false, disabled: false }).first().check();
+    await dialog.getByRole('checkbox', { name: new RegExp(`^${weekdayName(1)}: `) }).check();
   },
   /** V1-9b B2-ii — log a practice, open Clear this day, type the word: the armed dialog. */
   'clear-day-dialog': async (page) => {
