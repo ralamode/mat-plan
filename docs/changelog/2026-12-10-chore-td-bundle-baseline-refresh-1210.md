@@ -42,7 +42,9 @@ was that measurement at first, and #984's run (48613586623) equals it on every r
 ## Step 2: `c2de20dc` to `main` at `26e2a618`
 
 `c2de20dc` is step 1's `main` column. `26e2a618` is this PR's run 48648656424 (`main` plus this
-PR's docs and comment). Every row adds up exactly, from each PR's own run against `main` at its base:
+PR's docs and comment). Each PR's figure is its run's measured bytes minus the `c2de20dc` column
+(its base holds step 1 and no other client change; the runs' own delta columns compare with older
+baseline files). Every row adds up exactly:
 
 | Route                                                                               | `c2de20dc` | `26e2a618` | Drift, by PR                                |
 | ----------------------------------------------------------------------------------- | ---------: | ---------: | ------------------------------------------- |
@@ -71,7 +73,8 @@ PR's docs and comment). Every row adds up exactly, from each PR's own run agains
   tolerance.
 - **#988, +347 B on `/p/[profileId]` and `/design/program`.** A set un-ticked earlier keeps its
   numbers after a reload, on the day page and the preview that renders it.
-- #991 (e2e only) and #993 (docs and mutation numbers) do not reach the bundle.
+- #980 (comments only), #985 (docs), #991 (e2e only) and #993 (docs and mutation numbers) do not
+  reach the bundle.
 - Runs: #987 48631901418, #988 48624639789, #992 48630321751 (each on a base that holds step 1).
 
 ## Why each step 1 move over 256 B happened
