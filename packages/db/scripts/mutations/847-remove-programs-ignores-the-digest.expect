@@ -1,0 +1,1 @@
+PRIV-3 3b-ii: remove-programs --apply refuses a copy made since the dry run, with the same total (mutation 847)

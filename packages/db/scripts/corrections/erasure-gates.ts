@@ -44,11 +44,14 @@ import { note, type CorrectionLine } from './summary';
 /**
  * The environment variables an erasure reads its target from (D1: by a hidden prompt, never a flag).
  * Distinct from the claim's `HOUSEHOLD_PUBLIC_ID`, so a value left over from a claim never reaches an
- * erasure. `erase-athlete` reads both (R3-4); `erase-household` refuses while `athlete` is set (R2b-4).
+ * erasure. `erase-athlete` reads `household` and `athlete` (R3-4), `remove-programs` `household` and
+ * `programs` (R3b-5); each entry refuses while a variable only another entry reads is set, so one
+ * sitting acts on one target (R2b-4).
  */
 export const ERASURE_TARGET_ENV = {
   household: 'ERASE_HOUSEHOLD_PUBLIC_ID',
   athlete: 'ERASE_ATHLETE_PUBLIC_ID',
+  programs: 'ERASE_REMOVE_PROGRAMS',
 } as const;
 
 const LOCAL_REFUSAL = 'this erasure does not run against a local database; nothing erased';
@@ -190,9 +193,9 @@ export function productionPinLine(url: string): string {
 }
 
 /**
- * Whether `--apply` would accept this target's host (CX2): the pin line's `yes`. `erase-athlete`'s
- * dry run prints its compare and programs blocks only when it is (R3-3: "production only" is the
- * pin, not "not the preview"; a copy of production on another host prints counts only).
+ * Whether `--apply` would accept this target's host (CX2): the pin line's `yes`, and `idsPrintable`'s
+ * second arm (R3-3: "production only" is the pin, not "not the preview"; a copy of production on
+ * another host prints counts only).
  */
 export function productionPinned(url: string): boolean {
   return pinnedHostIssue(url) === null;
@@ -263,10 +266,21 @@ export function erasureTargetIssue(
   return null;
 }
 
-/** Whether the URL names the preview database: the `PERSONAL` block then prints counts only. */
+/** Whether the URL names the preview database (`idsPrintable`'s first arm). */
 export function isPreviewTarget(url: string): boolean {
   const named = databaseNameOf(url);
   return named !== null && namesPreviewDatabase(named);
+}
+
+/**
+ * Whether an erasure's output may print ids (R3b-5; Tech-Debt (Beta 1) row 62): a target that is not
+ * the preview and passes production's pin. A copy of production on another host keeps its rows and
+ * its name, so the preview test alone would print a real person's ids from it. The one predicate
+ * `erase-household`'s `PERSONAL` block, `erase-athlete`'s compare and programs blocks and
+ * `remove-programs`' list read.
+ */
+export function idsPrintable(url: string): boolean {
+  return !isPreviewTarget(url) && productionPinned(url);
 }
 
 /**
@@ -340,14 +354,23 @@ export function parseExpectedRows(raw: string | undefined): number | null {
 export function erasureTargetOf(
   env: Readonly<Record<string, string | undefined>>,
 ): { ok: true; publicId: string } | { ok: false; refusal: string } {
-  const athlete = env[ERASURE_TARGET_ENV.athlete];
-  if (athlete !== undefined && athlete !== '') {
-    return {
-      ok: false,
-      refusal: `${ERASURE_TARGET_ENV.athlete} is set beside ${ERASURE_TARGET_ENV.household}: one target per sitting; nothing erased`,
-    };
-  }
+  const beside = otherTargetIssue(env, [ERASURE_TARGET_ENV.athlete, ERASURE_TARGET_ENV.programs]);
+  if (beside) return { ok: false, refusal: beside };
   return targetIdOf(env, ERASURE_TARGET_ENV.household, 'a household id');
+}
+
+/**
+ * One target per sitting (R2b-4, R3b-5): the first of `others`, variables this entry never reads,
+ * that is set. A refusal names the variable, never its value.
+ */
+function otherTargetIssue(
+  env: Readonly<Record<string, string | undefined>>,
+  others: readonly string[],
+): string | null {
+  const set = others.find((name) => (env[name] ?? '') !== '');
+  return set === undefined
+    ? null
+    : `${set} is set beside ${ERASURE_TARGET_ENV.household}: one target per sitting; nothing erased`;
 }
 
 /**
@@ -360,11 +383,62 @@ export function erasureAthleteTargetOf(
 ):
   | { ok: true; householdPublicId: string; athletePublicId: string }
   | { ok: false; refusal: string } {
+  const beside = otherTargetIssue(env, [ERASURE_TARGET_ENV.programs]);
+  if (beside) return { ok: false, refusal: beside };
   const household = targetIdOf(env, ERASURE_TARGET_ENV.household, 'a household id');
   if (!household.ok) return household;
   const athlete = targetIdOf(env, ERASURE_TARGET_ENV.athlete, 'a profile id');
   if (!athlete.ok) return athlete;
   return { ok: true, householdPublicId: household.publicId, athletePublicId: athlete.publicId };
+}
+
+/**
+ * What `remove-programs` removes (R3b-5): the household's id, and the "remove" answers, program
+ * `public_id`s separated by whitespace (as `parseAccountList` reads its list). Parsed before
+ * connecting: each a hyphenated UUID, lower-cased; at least one; no id twice. A refusal names the
+ * variable and positions, never a value. `ERASE_ATHLETE_PUBLIC_ID` set beside them refuses: the
+ * removal runs after the athlete's erasure, with the athlete's variables unset (runbook step 5).
+ */
+export function erasureProgramsTargetOf(
+  env: Readonly<Record<string, string | undefined>>,
+):
+  | { ok: true; householdPublicId: string; programPublicIds: string[] }
+  | { ok: false; refusal: string } {
+  const beside = otherTargetIssue(env, [ERASURE_TARGET_ENV.athlete]);
+  if (beside) return { ok: false, refusal: beside };
+  const household = targetIdOf(env, ERASURE_TARGET_ENV.household, 'a household id');
+  if (!household.ok) return household;
+  const name = ERASURE_TARGET_ENV.programs;
+  const raw = (env[name] ?? '').split(/\s+/).filter((id) => id.length > 0);
+  if (raw.length === 0) {
+    return {
+      ok: false,
+      refusal:
+        `${name} is not set: the household's "remove" answers, program ids on one line separated ` +
+        'by spaces, read with read -rs and passed inline; nothing erased',
+    };
+  }
+  const ids: string[] = [];
+  const first = new Map<string, number>();
+  for (const [i, value] of raw.entries()) {
+    const parsed = uuidSchema.safeParse(value);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        refusal: `${name}: program ${i + 1} of ${raw.length} is not a program id (a hyphenated UUID); nothing erased`,
+      };
+    }
+    const seen = first.get(parsed.data);
+    if (seen !== undefined) {
+      return {
+        ok: false,
+        refusal: `${name}: program ${i + 1} of ${raw.length} repeats program ${seen + 1}; nothing erased`,
+      };
+    }
+    first.set(parsed.data, i);
+    ids.push(parsed.data);
+  }
+  return { ok: true, householdPublicId: household.publicId, programPublicIds: ids };
 }
 
 /** One target variable, parsed by `uuidSchema` (lower-cased; braces, no hyphens and padding refused). */
@@ -564,6 +638,19 @@ export const ATHLETE_RUNBOOK_BEFORE =
 /** `erase-athlete`'s apply pointer (R3-7). */
 export const ATHLETE_RUNBOOK_AFTER = `next: docs/runbooks.md → "${ATHLETE_RUNBOOK_HEADING}": step 5.`;
 
+/** The step labels `remove-programs`' pointers cite (R3b-6), held to the runbook like the athlete's. */
+export const REMOVAL_RUNBOOK_CITES = { athlete: ['5a'] } as const;
+
+/** `remove-programs`' dry-run pointer (R3b-6): the read-back and the copies' answers come first. */
+export const REMOVAL_RUNBOOK_BEFORE =
+  `before --apply: docs/runbooks.md → "${ATHLETE_RUNBOOK_HEADING}": step 5a (each id above read ` +
+  'back against the ledger\'s "remove" answers, an answer for each kept copy, merges to main still ' +
+  'frozen). A removal that follows no erasure is "Remove one program, workout or typed item on ' +
+  'request", with its own restore branch.';
+
+/** `remove-programs`' apply pointer (R3b-6). */
+export const REMOVAL_RUNBOOK_AFTER = `next: docs/runbooks.md → "${ATHLETE_RUNBOOK_HEADING}": step 5a's record.`;
+
 /** The dry run's NOT FOUND notes (R3-3, C5, D8): which id missed, never the id. */
 export const NOT_FOUND = {
   household:
@@ -608,11 +695,8 @@ export function missingRestatementIssue(
  * (`missingRestatementIssue`) and again by the late checks, which keep it for any caller that skips
  * the early one. Names the variable, never a value.
  */
-function missingRestatement(
-  variable: typeof EXPECT_ATHLETE_ID_TAIL | typeof EXPECT_ATHLETE_BLOCKS,
-): string {
-  const what = variable === EXPECT_ATHLETE_ID_TAIL ? 'id ending' : 'programs digest';
-  return `--apply needs ${variable}, the ${what} this sitting's dry run printed; nothing erased`;
+function missingRestatement(variable: keyof typeof RESTATED): string {
+  return `--apply needs ${variable}, the ${RESTATED[variable]} this sitting's dry run printed; nothing erased`;
 }
 
 /**
@@ -679,12 +763,12 @@ export const PERSONAL_HEADING = 'PERSONAL — private ledger only; never in a PR
  *   2b-ii's runbook decides a membership hidden after the request.
  * - `elsewhere: yes | no`: a live membership in another household, as the core measures it.
  *
- * Against the preview (`preview: true`) it prints counts only, so no `user_` id leaves a dry run that
- * is not production's. Positions, never ids, are the only thing any OTHER line may carry.
+ * Where `idsPrintable` fails (`countsOnly: true`: the preview, or a copy of production on another
+ * host) it prints counts only, so no `user_` id leaves a dry run that is not production's. Positions, never ids, are the only thing any OTHER line may carry.
  */
 export function personalLines(
   members: ErasureReport['members'],
-  { preview }: { preview: boolean },
+  { countsOnly }: { countsOnly: boolean },
 ): CorrectionLine[] {
   const byId = new Map<string, { hidden: boolean; liveElsewhere: boolean }>();
   for (const m of members) {
@@ -696,12 +780,12 @@ export function personalLines(
   }
   const accounts = [...byId.values()];
   const count = (f: (a: (typeof accounts)[number]) => boolean) => accounts.filter(f).length;
-  if (preview || accounts.length === 0) {
+  if (countsOnly || accounts.length === 0) {
     return [
       note(
         `sign-in accounts: ${accounts.length} (here: live ${count((a) => !a.hidden)}, hidden ` +
           `${count((a) => a.hidden)}; elsewhere: yes ${count((a) => a.liveElsewhere)})` +
-          (preview && accounts.length > 0 ? '; ids are printed against production only' : ''),
+          (countsOnly && accounts.length > 0 ? '; ids are printed against production only' : ''),
       ),
     ];
   }
@@ -764,28 +848,61 @@ export function printableName(name: string): string {
 /** The line that says who asked (security 4, R3-5): `owner` or `adult`, in both modes, for the ledger. */
 export const REQUESTER_PREFIX = 'requester: ';
 
+/** The mark after each id under `BLOCKS_HEADING` (R3b-3): whether `remove-programs` could remove it. */
+export const REMOVABLE_MARK = '  removable: ';
+
 /**
  * What `erase-athlete` prints about its target (R3-3, PF5). `kind` and `requester` on their own
- * lines in both modes (V4; security 4). The dry run adds, when `countsOnly` is false (production's
- * pin passes and the target is not the preview), the name and the id tail under `COMPARE_HEADING`,
- * and the programs under `BLOCKS_HEADING` with their digest; otherwise counts only (no name, no tail,
- * no `public_id`). `--apply` prints the kind, the requester and the digest, never the name or the tail.
+ * lines in both modes (V4; security 4). The dry run adds, when `countsOnly` is false (`idsPrintable`
+ * holds: not the preview, and production's pin passes), the name and the id tail under
+ * `COMPARE_HEADING`, and the programs under `BLOCKS_HEADING` with their digest; otherwise counts only
+ * (no name, no tail, no `public_id`). `--apply` prints the kind, the requester and the digest, never
+ * the name or the tail.
+ *
+ * Each program line carries `removable: yes|no` from the report's `removable` (R3b-3, `PRIV-3`
+ * 3b-ii): whether, once this athlete is erased, `remove-programs` could remove it. On the same line
+ * as its id, so the block cannot be pasted as the removal's list (the household's "remove" answers
+ * are that list) and a `no` is read beside the program it is about. Why a `no` is a `no` is read
+ * from `remove-programs`' own dry run after the erasure, by the operator only (runbook step 5).
  */
 export function athleteLines(
   athlete: ResolvedAthlete,
   blocks: readonly string[],
-  { apply, countsOnly, requester }: { apply: boolean; countsOnly: boolean; requester: string },
+  {
+    apply,
+    countsOnly,
+    requester,
+    removable,
+  }: {
+    apply: boolean;
+    countsOnly: boolean;
+    requester: string;
+    /**
+     * The report's `removable`: `null` under `--apply`, which reads it not. On a dry run, `null`
+     * (a report of another grain, which `db:verify`'s survivor proofs refuse) drops only the marks:
+     * the compare block still prints, so a wrong grain still reaches those proofs (mutation 819).
+     */
+    removable: readonly string[] | null;
+  },
 ): CorrectionLine[] {
   const kind = note(`kind: ${athlete.kind}`);
   const asked = note(`${REQUESTER_PREFIX}${requester}`);
   const digest = note(`programs digest: ${blocksDigest(blocks)}`);
   if (apply) return [kind, asked, digest];
+  const canRemove = new Set(removable ?? []);
+  const mark = (id: string) =>
+    removable === null ? '' : `${REMOVABLE_MARK}${canRemove.has(id) ? 'yes' : 'no'}`;
   if (countsOnly) {
+    const marked =
+      removable === null
+        ? ''
+        : ` (removable: ${blocks.filter((b) => canRemove.has(b)).length} of ${blocks.length})`;
     return [
       kind,
       asked,
       note(
-        `programs only this athlete was on: ${blocks.length}; ids are printed against production only`,
+        `programs only this athlete was on: ${blocks.length}${marked}; ids are printed ` +
+          'against production only',
       ),
       digest,
     ];
@@ -797,7 +914,9 @@ export function athleteLines(
     note(`  name: ${printableName(athlete.name)}`),
     note(`  id ends: ${athlete.publicId.slice(-ATHLETE_ID_TAIL_LENGTH)}`),
     note(BLOCKS_HEADING),
-    ...(blocks.length === 0 ? [note('  none')] : [...blocks].sort().map((id) => note(`  ${id}`))),
+    ...(blocks.length === 0
+      ? [note('  none')]
+      : [...blocks].sort().map((id) => note(`  ${id}${mark(id)}`))),
     digest,
   ];
 }
@@ -870,6 +989,133 @@ export function athleteBlocksIssue(
   return value.toLowerCase() === blocksDigest(blocks)
     ? null
     : `${EXPECT_ATHLETE_BLOCKS} does not match the programs only this athlete was on: rolled back, nothing erased; re-run the dry run and put the list to the household`;
+}
+
+/** `--apply` restates the removal's digest (R3b-5), checked against the report before the commit. */
+export const EXPECT_REMOVE_PROGRAMS = 'EXPECT_REMOVE_PROGRAMS';
+
+/** What each restatement `--apply` takes is, in the words its refusal uses. */
+const RESTATED = {
+  [EXPECT_ATHLETE_ID_TAIL]: 'id ending',
+  [EXPECT_ATHLETE_BLOCKS]: 'programs digest',
+  [EXPECT_REMOVE_PROGRAMS]: 'removal digest',
+} as const;
+
+/**
+ * `remove-programs`' digest (R3b-5): SHA-256 over the sorted program `public_id`s, one per line, then
+ * a separator line, then the sorted kept copies' workout `public_id`s; its first 12 hex characters.
+ * Two programs with the same total do not share it, and a copy made since the dry run changes it.
+ * Not an identifier of anyone.
+ */
+export function removalDigest(programs: readonly string[], copiesKept: readonly string[]): string {
+  const sorted = (ids: readonly string[]) => [...ids].map((id) => id.toLowerCase()).sort();
+  return createHash('sha256')
+    .update([...sorted(programs), '--', ...sorted(copiesKept)].join('\n'), 'utf8')
+    .digest('hex')
+    .slice(0, 12);
+}
+
+/**
+ * Why `remove-programs`' `--apply` must not start, before it connects: the digest is not given. The
+ * same check runs again against the report (`removalDigestIssue`).
+ */
+export function missingRemovalDigestIssue(
+  env: Readonly<Record<string, string | undefined>>,
+): string | null {
+  return (env[EXPECT_REMOVE_PROGRAMS] ?? '').trim() === ''
+    ? missingRestatement(EXPECT_REMOVE_PROGRAMS)
+    : null;
+}
+
+/**
+ * `--apply`'s restated digest against the programs it resolved and the copies it read under the
+ * lock (R3b-5, mutation 847), before the commit: a copy made since the dry run, or another list,
+ * refuses and rolls back.
+ */
+export function removalDigestIssue(
+  raw: string | undefined,
+  programs: readonly string[],
+  copiesKept: readonly string[],
+): string | null {
+  const value = (raw ?? '').trim();
+  if (value === '') return missingRestatement(EXPECT_REMOVE_PROGRAMS);
+  return value.toLowerCase() === removalDigest(programs, copiesKept)
+    ? null
+    : `${EXPECT_REMOVE_PROGRAMS} does not match these programs and the copies they keep: rolled back, nothing erased; re-run the dry run and read its list back again`;
+}
+
+/**
+ * The heading of `remove-programs`' id block (R3b-5): the programs it would remove, then the copies
+ * it keeps. Never `BLOCKS_HEADING`: this entry cannot know a program was only one athlete's.
+ */
+export const REMOVAL_HEADING =
+  "PROGRAMS TO REMOVE — read each back against the ledger's remove answers";
+
+/** The line between the programs and the kept copies inside `REMOVAL_HEADING`'s block. */
+export const KEPT_COPIES_LINE =
+  'COPIES KEPT (their link to the program is cleared; ask keep, clear the name, or remove for each)';
+
+/** The start of the digest line, in both modes; `db:verify` reads the value after it. */
+export const REMOVAL_DIGEST_PREFIX = 'removal digest: ';
+
+/**
+ * What `remove-programs` prints about its list (R3b-5). Both modes: how many programs and kept
+ * copies, and the digest. A dry run whose target `idsPrintable` passes adds the ids under
+ * `REMOVAL_HEADING`, the programs and then the kept copies; `--apply` never prints an id.
+ */
+export function removalLines(
+  programs: readonly string[],
+  copiesKept: readonly string[],
+  { apply, printIds }: { apply: boolean; printIds: boolean },
+): CorrectionLine[] {
+  const counts = note(
+    `programs: ${programs.length}; copies kept: ${copiesKept.length}` +
+      (apply || printIds ? '' : '; ids are printed against production only'),
+  );
+  const digest = note(`${REMOVAL_DIGEST_PREFIX}${removalDigest(programs, copiesKept)}`);
+  // Round 1 (Codex, db-safety): a dry run that prints no id prints no digest either, so `--apply`
+  // cannot be restated from a run whose ids were never read back.
+  if (!apply && !printIds) return [counts];
+  if (apply) return [counts, digest];
+  return [
+    counts,
+    note(REMOVAL_HEADING),
+    ...[...programs].sort().map((id) => note(`  ${id}`)),
+    note(KEPT_COPIES_LINE),
+    ...(copiesKept.length === 0 ? [note('  none')] : copiesKept.map((id) => note(`  ${id}`))),
+    digest,
+  ];
+}
+
+/**
+ * The dry run's summary for `remove-programs`: the total and the digest, both by value, where the
+ * ids print; elsewhere neither, and where to get them.
+ */
+export function removalApplyHint(
+  total: number,
+  programs: readonly string[],
+  copiesKept: readonly string[],
+  { printIds }: { printIds: boolean },
+): string {
+  if (!printIds) {
+    return (
+      `${EXPECT_ERASED_ROWS} and ${EXPECT_REMOVE_PROGRAMS} from a dry run against production, where ` +
+      'the ids and the digest print, and --apply'
+    );
+  }
+  return (
+    `${EXPECT_ERASED_ROWS}=${total}, ${EXPECT_REMOVE_PROGRAMS}=${removalDigest(programs, copiesKept)} ` +
+    'and --apply, once each id above is read back'
+  );
+}
+
+/** The dry run's NOT FOUND for the program list: positions only, never an id (R3b-5). */
+export function programsNotFound(listed: number, unresolved: readonly number[]): string {
+  return (
+    `NOT FOUND: ${unresolved.length} of ${listed} program(s) are not this household's (position(s) ` +
+    `${unresolved.join(', ')}: already removed, another household's, not a program, or a mistyped ` +
+    'id); nothing to erase'
+  );
 }
 
 /** The core's restore point, as `--apply` prints it (R2b-2). Not an identifier. */
