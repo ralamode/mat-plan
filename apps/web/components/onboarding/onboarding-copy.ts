@@ -22,6 +22,28 @@ export const ONBOARDING_COPY = {
   makeCopy: 'Make an editable copy',
   alreadyHave: 'You already have a copy',
   /**
+   * O-8: the starter screen (lane O's plan § O-8), from the accepted prototype's `starter.*` where
+   * it was true. ⚠️ **Never "Nobody is put on it"** (the prototype's `starter.copyHint` and
+   * `starter.copied`): the plan ships that line only once the contract owner confirms the starter's
+   * writer assigns nobody, and chunk 2w's `copyStarter` has not been written.
+   */
+  starter: {
+    readOnly: 'Read-only: make a copy to change anything.',
+    /** True of any copy: its workouts are new rows of the household's own program. */
+    copyHint: 'The copy is an ordinary program of yours, and it never changes if the starter does.',
+    copying: 'Copying…',
+    /** The program page's arrival message after a first copy, and on "Open your copy". */
+    copied: (name: string) => `${name} copied. It’s yours to edit.`,
+    openCopy: 'Open your copy',
+    /**
+     * `limit_reached`. Which cap `copyStarter` checks is chunk 2w's to name (`owed.test.ts`), so
+     * the words name the household's programs without a number; re-read when 2w names it.
+     */
+    full: 'The household can’t take another program, so nothing was copied.',
+    // Every other refusal, a lost response and an unknown word say the builder's
+    // `COPY_COPY.failed` (`components/program-builder/builder-text.ts`), not a second copy of it.
+  },
+  /**
    * O-6: the setup screen (lane O's plan, `beta1-g1-5a-onboarding-and-ops.md` § O-6), from the
    * accepted prototype's `setup.*` where it was true. 🔴 **The privacy lines are the notice's, each
    * named by its section in `docs/privacy/notice.md`**: a change to the notice re-reads them, and

@@ -1,0 +1,178 @@
+// @vitest-environment jsdom
+import { PROGRAM_REFUSAL, type CopyStarterResult } from '@mat-plan/shared';
+import { starterStandIn } from '@mat-plan/shared/program/fixtures';
+import { COPY_STARTER_RESULTS } from '@mat-plan/shared/program/fixtures/pending';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const push = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+
+import { COPY_COPY, workoutSummary } from '@/components/program-builder/builder-text';
+import { takeArrival } from '@/lib/arrival';
+import { programPath } from '@/lib/program-routes';
+
+import { ONBOARDING_COPY } from './onboarding-copy';
+import { starterOutcome } from './starter-copy';
+import { StarterScreen } from './starter-screen';
+
+/**
+ * COMPONENT TIER for the starter screen (lane O's plan § O-8): the read-only page, then one case per
+ * `CopyStarterResult` with its next step and announcement, the double tap and a lost response.
+ * Layout, contrast, 44px targets and 360px are the preview route's a11y walk.
+ */
+
+const COPY = ONBOARDING_COPY.starter;
+const CLIENT_ID = '019826b4-0000-7000-8000-000000022101';
+const PREVIEW_HREF = '/design/program?screen=program&fixture=starter-stand-in';
+const COPY_ID = starterStandIn.programPublicId;
+
+afterEach(() => {
+  cleanup();
+  push.mockClear();
+  takeArrival(COPY_ID); // drop any note a case left
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+function mount(
+  answer: (input: { clientId: string }) => Promise<CopyStarterResult>,
+  copyHref?: string,
+) {
+  const copyStarter = vi.fn(answer);
+  const view = render(
+    <StarterScreen
+      program={starterStandIn}
+      clientId={CLIENT_ID}
+      copyStarter={copyStarter}
+      copyHref={copyHref}
+    />,
+  );
+  return { copyStarter, view };
+}
+
+const answering = (result: CopyStarterResult) => () => Promise.resolve(result);
+/** The one button, whatever it reads ("Copying…" while pending). */
+const button = () => screen.getByRole('button');
+const alert = () => screen.getByRole('alert');
+
+describe('StarterScreen: the starter, read-only', () => {
+  it('has one <h1>, the program’s name, and both O2 lines', () => {
+    mount(answering(COPY_STARTER_RESULTS.created));
+    const h1s = screen.getAllByRole('heading', { level: 1 });
+    expect(h1s).toHaveLength(1);
+    expect(h1s[0]?.textContent).toBe(starterStandIn.name);
+    const text = document.body.textContent ?? '';
+    expect(text).toContain(ONBOARDING_COPY.aiLine);
+    expect(text).toContain(ONBOARDING_COPY.noFailure);
+    expect(text).toContain(ONBOARDING_COPY.noLoads);
+  });
+
+  it('shows each workout as a labelled section, with its items and days in the program page’s words', () => {
+    mount(answering(COPY_STARTER_RESULTS.created));
+    expect(starterStandIn.workouts.length).toBeGreaterThan(0);
+    for (const workout of starterStandIn.workouts) {
+      const section = screen.getByRole('region', { name: workout.name });
+      expect(section.querySelector('h2')?.textContent).toBe(workout.name);
+      expect(section.textContent).toContain(workoutSummary(workout.itemCount, workout.usedOn));
+    }
+  });
+
+  it('offers no link and no input before a copy exists: the one control is the button', () => {
+    const { view } = mount(answering(COPY_STARTER_RESULTS.created));
+    expect(view.container.querySelectorAll('a, input, textarea, select')).toHaveLength(0);
+    expect(button().textContent).toBe(ONBOARDING_COPY.makeCopy);
+    expect(button().getAttribute('aria-describedby')).toBeTruthy();
+  });
+
+  it('never says nobody is put on it (the plan holds that line for the contract owner)', () => {
+    mount(answering(COPY_STARTER_RESULTS.created));
+    expect(document.body.textContent).not.toMatch(/nobody/i);
+  });
+});
+
+describe('StarterScreen: each CopyStarterResult and its next step', () => {
+  it('a first copy notes the arrival and opens the copy where the caller says', async () => {
+    const { copyStarter } = mount(answering(COPY_STARTER_RESULTS.created), PREVIEW_HREF);
+    fireEvent.click(button());
+    await waitFor(() => expect(push).toHaveBeenCalledWith(PREVIEW_HREF));
+    expect(copyStarter).toHaveBeenCalledWith({ clientId: CLIENT_ID });
+    expect(takeArrival(COPY_ID)).toBe(COPY.copied(starterStandIn.name));
+    // Pending until the page changes: no second-tap window.
+    expect(button().getAttribute('aria-disabled')).toBe('true');
+    expect(button().textContent).toBe(COPY.copying);
+  });
+
+  it('with no href from the caller, a first copy opens the program page the result names', async () => {
+    mount(answering(COPY_STARTER_RESULTS.created));
+    fireEvent.click(button());
+    await waitFor(() => expect(push).toHaveBeenCalledWith(programPath(COPY_ID)));
+  });
+
+  it('existed: says "You already have a copy" in a live region the button points at, with a link to it', async () => {
+    mount(answering(COPY_STARTER_RESULTS.existed));
+    const region = screen.getByRole('status');
+    expect(region.textContent).toBe('');
+    fireEvent.click(button());
+    await waitFor(() => expect(region.textContent).toBe(ONBOARDING_COPY.alreadyHave));
+    expect(push).not.toHaveBeenCalled();
+    expect(button().getAttribute('aria-describedby')?.split(' ')).toContain(region.id);
+    expect(button().getAttribute('aria-disabled')).toBeNull();
+    const link = screen.getByRole('link', { name: COPY.openCopy });
+    expect(link.getAttribute('href')).toBe(programPath(COPY_ID));
+    expect(takeArrival(COPY_ID)).toBeNull();
+    fireEvent.click(link);
+    expect(takeArrival(COPY_ID)).toBe(COPY.copied(starterStandIn.name));
+  });
+
+  it('limit_reached: an alert that the household can take no more programs', async () => {
+    mount(answering({ ok: false, reason: PROGRAM_REFUSAL.limit_reached }));
+    expect(alert().textContent).toBe('');
+    fireEvent.click(button());
+    await waitFor(() => expect(alert().textContent).toBe(COPY.full));
+    expect(push).not.toHaveBeenCalled();
+    expect(button().getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('retry: an alert with the builder’s copy words, and the button back', async () => {
+    mount(answering(COPY_STARTER_RESULTS.refused));
+    fireEvent.click(button());
+    await waitFor(() => expect(alert().textContent).toBe(COPY_COPY.failed));
+    expect(button().textContent).toBe(ONBOARDING_COPY.makeCopy);
+  });
+
+  it('a lost response behaves as retry, and the next tap sends the same clientId', async () => {
+    const { copyStarter } = mount(() => Promise.reject(new Error('network')));
+    fireEvent.click(button());
+    await waitFor(() => expect(alert().textContent).toBe(COPY_COPY.failed));
+    fireEvent.click(button());
+    await waitFor(() => expect(copyStarter).toHaveBeenCalledTimes(2));
+    expect(copyStarter.mock.calls.map(([input]) => input)).toEqual([
+      { clientId: CLIENT_ID },
+      { clientId: CLIENT_ID },
+    ]);
+  });
+
+  it('a double tap sends one request', async () => {
+    const answer = deferred<CopyStarterResult>();
+    const { copyStarter } = mount(() => answer.promise);
+    fireEvent.click(button());
+    fireEvent.click(button());
+    expect(copyStarter).toHaveBeenCalledTimes(1);
+    await act(async () => answer.resolve(COPY_STARTER_RESULTS.created));
+    expect(copyStarter).toHaveBeenCalledTimes(1);
+  });
+
+  it('an unknown reason word is retry (the result is typed, not parsed)', () => {
+    const unknown = { ok: false, reason: 'something_new' } as unknown as CopyStarterResult;
+    expect(starterOutcome(unknown)).toEqual({ kind: 'refused', text: COPY_COPY.failed });
+  });
+});
