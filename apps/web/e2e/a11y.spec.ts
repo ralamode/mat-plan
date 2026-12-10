@@ -780,8 +780,10 @@ test('household settings lands where its loading skeleton drew the header', asyn
     await expect(page.locator('main[aria-busy="true"]'), 'the fallback is on screen').toHaveCount(
       1,
     );
-    // The skeleton's header stack: the element after its screen-reader "Loading…".
+    // The skeleton's header stack: the element after its screen-reader "Loading…". Scoped to
+    // `main`: the root layout's live region says "Loading…" too once the fallback is slow.
     skeletonBottom = await page
+      .locator('main')
       .getByText(LOADING_LABEL, { exact: true })
       .evaluate((el) => el.nextElementSibling!.getBoundingClientRect().bottom + window.scrollY);
   } finally {

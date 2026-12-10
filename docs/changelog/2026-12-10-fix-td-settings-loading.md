@@ -7,6 +7,8 @@
     tap again. Athletes and Programs already showed a placeholder at the tap.
   - Now Settings does too: the side list marks Settings straight away, and a placeholder the shape
     of the page's header holds its place, so the header does not move when the page lands.
+    A screen reader hears "Loading…" if the page takes more than a second, as on the athlete
+    pages.
 - **Tests:** two browser tests hold the request open and check the placeholder: at 1280px that
   Settings is the one marked row, and at 390px that the page's header lands where the placeholder
   drew it. Both fail without the new file. The source check that every loading file renders the

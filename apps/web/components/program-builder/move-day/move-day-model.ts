@@ -1,0 +1,177 @@
+import {
+  addDays,
+  isoDayDiff,
+  MAX_MOVED_ONTO_DAY,
+  MISSED_MOVE_WINDOW_DAYS,
+  MOVE_AHEAD_DAYS,
+  type Occurrence,
+} from '@mat-plan/shared';
+
+import { localWeekStartIso } from '@/lib/date';
+
+/**
+ * **The Move day sheet's rules, as data** (BETA1-G1 P2a; plan `docs/plans/beta1-g1-p2-move-day-sheet.md`).
+ * Pure: what the sheet lists and offers, from the athlete's occurrences and today. No React, so each
+ * rule is tested as a row.
+ *
+ * The write decides (`decideMove`, which a screen may not import): these rules only keep a choice
+ * the write is sure to refuse off the screen, and say why, in the write's order (`judge`'s step 8).
+ * Two refusals the list cannot predict (`limit_reached`, a move home's `not_scheduled`; the shape's
+ * P43 and RG45) come back as `Refused` marks.
+ */
+
+/** Where the sheet's entries come from: one program's (the program page), or one occurrence (the day card). */
+export type MoveFrom =
+  { programPublicId: string } | { workoutPublicId: string; firstDueDay: string };
+
+/** K14's key: one occurrence of a workout, named by the workout and the day it was first due. */
+export const occurrenceKey = (o: Pick<Occurrence, 'workoutPublicId' | 'firstDueDay'>) =>
+  `${o.workoutPublicId} ${o.firstDueDay}`;
+
+/** Moved or not is `onDay !== firstDueDay` (the shape's docblock): no flag says it. */
+export const isMoved = (o: Occurrence) => o.onDay !== o.firstDueDay;
+
+/** A move home is a move to the day it was first due (`moveWorkoutSchema`'s docblock). */
+export const isHome = (o: Pick<Occurrence, 'firstDueDay'>, day: string) => day === o.firstDueDay;
+
+/**
+ * One entry of "Which day": a choice, or text with why it can't move (prototype A-01). Started
+ * first: the write answers `started` before `out_of_window`.
+ */
+export type Entry =
+  | { kind: 'movable'; occurrence: Occurrence }
+  | { kind: 'started'; occurrence: Occurrence }
+  | { kind: 'too_old'; occurrence: Occurrence };
+
+/**
+ * The entries the sheet lists, in the list's order (`occurrencesSchema`'s docblock): the program's,
+ * on today or later, or the one occurrence a fixed `from` names. Days before today are the
+ * missed-workout sheet's (P3).
+ */
+export function whichEntries(
+  occurrences: readonly Occurrence[],
+  from: MoveFrom,
+  today: string,
+): Entry[] {
+  const listed =
+    'programPublicId' in from
+      ? occurrences.filter((o) => o.programPublicId === from.programPublicId && o.onDay >= today)
+      : occurrences.filter(
+          (o) => o.workoutPublicId === from.workoutPublicId && o.firstDueDay === from.firstDueDay,
+        );
+  return listed.map((occurrence) => {
+    if (occurrence.started) return { kind: 'started', occurrence };
+    // First due before today − MISSED_MOVE_WINDOW_DAYS: listed, and every move of it is refused.
+    if (isoDayDiff(today, occurrence.firstDueDay) > MISSED_MOVE_WINDOW_DAYS)
+      return { kind: 'too_old', occurrence };
+    return { kind: 'movable', occurrence };
+  });
+}
+
+/**
+ * What a destination day is, the first match winning: the write's refusals first, as text, then
+ * the choices.
+ */
+export type TargetKind =
+  /** The day the picked workout is on now. */
+  | 'here'
+  /** Another occurrence of the same workout is on it (`already_on_day`). */
+  | 'already_has'
+  /** Its home, after a first move the write would not take back (`canMoveBack` absent). */
+  | 'home_not_offered'
+  /** Refused while the sheet was open (`limit_reached` on the day, or this workout's home). */
+  | 'refused'
+  /** Its home: a choice, never capped. */
+  | 'home'
+  /** Already `MAX_MOVED_ONTO_DAY` moved workouts on it, as the list counts them (P43). */
+  | 'full'
+  | 'rest'
+  /** A started entry on it: only today can have one. */
+  | 'started_on'
+  | 'has';
+
+/** The kinds a person can pick. */
+const CHOOSABLE: ReadonlySet<TargetKind> = new Set(['home', 'rest', 'started_on', 'has']);
+
+export type TargetRow = {
+  day: string;
+  week: 'this' | 'next';
+  kind: TargetKind;
+  choosable: boolean;
+  /** The names of the workouts on that day, every program, in the list's order. */
+  workouts: string[];
+  /** A `refused` row's line, as the answer said it. */
+  refusedLine?: string;
+};
+
+/**
+ * Refusals the sheet met while open, kept until it closes: a `limit_reached` marks the day (the
+ * cap is per day); a move home's `not_scheduled` marks that workout's home only (`homeMarkKey`),
+ * so another workout can still take the day.
+ */
+export type Refused = {
+  days: ReadonlyMap<string, string>;
+  homes: ReadonlyMap<string, string>;
+};
+
+export const NO_REFUSALS: Refused = { days: new Map(), homes: new Map() };
+
+/** A home's refusal is keyed by the occurrence and the day. */
+export const homeMarkKey = (o: Occurrence, day: string) => `${occurrenceKey(o)} ${day}`;
+
+/** The days "Move to" lists: today to today + `MOVE_AHEAD_DAYS`, as far as the day page opens. */
+export function moveToDays(today: string): string[] {
+  return Array.from({ length: MOVE_AHEAD_DAYS + 1 }, (_, i) => addDays(today, i));
+}
+
+/**
+ * "Move to"'s rows for the picked occurrence. `occurrences` is the athlete's whole list, every
+ * program: a destination counts the whole day (P42).
+ */
+export function targetRows(
+  occurrences: readonly Occurrence[],
+  picked: Occurrence,
+  today: string,
+  refused: Refused = NO_REFUSALS,
+): TargetRow[] {
+  const thisWeek = localWeekStartIso(today);
+  return moveToDays(today).map((day) => {
+    const on = occurrences.filter((o) => o.onDay === day);
+    const row = (kind: TargetKind, refusedLine?: string): TargetRow => ({
+      day,
+      week: localWeekStartIso(day) === thisWeek ? 'this' : 'next',
+      kind,
+      choosable: CHOOSABLE.has(kind),
+      workouts: on.map((o) => o.name),
+      ...(refusedLine === undefined ? {} : { refusedLine }),
+    });
+    if (day === picked.onDay) return row('here');
+    // `day` is not where this occurrence is, so the workout on it is another occurrence.
+    if (on.some((o) => o.workoutPublicId === picked.workoutPublicId)) return row('already_has');
+    if (isHome(picked, day)) {
+      // `canMoveBack` is advisory: a chained move's home is offered and the write decides.
+      if (picked.fromDay === picked.firstDueDay && !picked.canMoveBack)
+        return row('home_not_offered');
+      const homeRefused = refused.homes.get(homeMarkKey(picked, day));
+      if (homeRefused !== undefined) return row('refused', homeRefused);
+      return row('home');
+    }
+    if (on.filter(isMoved).length >= MAX_MOVED_ONTO_DAY) return row('full');
+    const dayRefused = refused.days.get(day);
+    if (dayRefused !== undefined) return row('refused', dayRefused);
+    if (!on.length) return row('rest');
+    if (on.some((o) => o.started)) return row('started_on');
+    return row('has');
+  });
+}
+
+/**
+ * The other programs' names with a workout on the day the picked one leaves: "{programs} stays on
+ * {from}." Empty when there are none.
+ */
+export function stillOn(occurrences: readonly Occurrence[], picked: Occurrence): string[] {
+  const names = occurrences
+    .filter((o) => o.onDay === picked.onDay && o.programPublicId !== picked.programPublicId)
+    .map((o) => o.programName);
+  return [...new Set(names)];
+}
