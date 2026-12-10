@@ -117,8 +117,8 @@ test('log with ✓, change, clear with a blank ✓, then re-enter, with focus at
   const sinceAgain = gainSince(AGAIN, YESTERDAY, isoDaysAgo(1));
   await expect(status).toHaveText(announcedLog(AGAIN, sinceAgain));
   // A fresh server render agrees: the writes reached the rows, not only the client. Coming back to
-  // a logged day, the weight is one line that shows it (FAM-1 12c-iii); its change line is inside,
-  // not the folded line's detail yet (board `lane/day-page-2/folded-detail-held`).
+  // a logged day, the weight is one line that shows it (FAM-1 12c-iii). Its change line is inside,
+  // not the folded line's detail yet, board `lane/day-page-2/folded-detail-held`.
   await page.reload({ waitUntil: 'networkidle' });
   await expect(
     section.getByRole('heading').getByRole('button', { expanded: false }),
