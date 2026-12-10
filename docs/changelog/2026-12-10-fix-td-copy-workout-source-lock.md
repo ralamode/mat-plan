@@ -7,7 +7,8 @@
   - Now the copy locks the source workout's row (`FOR KEY SHARE`, the row only, never its program).
     It waits for the erasure, finds the source gone and answers `not_found`, the copy's existing
     answer for a source that is not there. If the copy locks first, the erasure waits for it. Every
-    wait is bounded by `lock_timeout`, which the copy now sets itself; a whole-household erasure was
+    wait is bounded by `lock_timeout`, which the copy now sets itself (an erasure still holding the
+    source past it gives the dialog's retry message, as before, and a retry then answers `not_found`); a whole-household erasure was
     already ordered by the copy's lock on its target program and only gains that bound.
 - **Proofs:** `db:verify` shows the lock taken and the timeout set (`verifyCopyWorkoutLocksTheSource`),
   and pins the lock's mode, its target and the timeout's place from the source. Mutations 670–673
