@@ -57,8 +57,9 @@ export type LedgerState = (typeof LEDGER_STATES)[number];
 /**
  * The states only a household's own line may hold (runbooks.md: "`reversing` and `reversed` are never
  * written on an athlete, program, workout or item line"). A line at any other grain holding one
- * refuses when the ledger is parsed, so a wrong but valid word can never clear a target (#985's
- * reviews: the reader once let `target: athlete <id> reversed` bring that athlete back).
+ * refuses when the ledger is parsed. Before #995, `target: athlete <id> reversed` would have cleared
+ * a restore of that athlete (no restore has run: the runner is not built). The other half of the
+ * rule is `clearRestore`'s step 2: a household line naming any other extract id refuses too.
  */
 export const HOUSEHOLD_ONLY_STATES = [
   'reversing',
@@ -100,7 +101,7 @@ export type LedgerEntry = {
   target: LedgerTarget;
   /** Endpoint labels from this entry's `source:` lines, in order. */
   sources: string[];
-  /** Every other canonical UUID the entry mentions (its heading included), with its line: reported, never refused. */
+  /** Every other canonical UUID the entry mentions (never on its heading, which refuses one), with its line: reported, never refused. */
   mentions: { id: string; line: number }[];
 };
 
@@ -276,12 +277,19 @@ export function parseLedger(text: string): Ledger {
     }
 
     if (raw.trimEnd() === LEDGER_ENTRY_HEADING || raw.startsWith(`${LEDGER_ENTRY_HEADING} `)) {
+      // The suffix is the request date (runbooks.md). An id there would be read as no line at all, so
+      // a target written onto the heading (`### Ledger entry target: athlete <id> removed`) refuses.
+      if (mentionsOn(trimmed.slice(LEDGER_ENTRY_HEADING.length), line).length > 0) {
+        throw new LedgerRefusal(
+          `line ${line} is an entry heading holding an id; ids go on their own lines`,
+        );
+      }
       entries.push({
         number: entries.length + 1,
         line,
         targets: [],
         sources: [],
-        mentions: mentionsOn(trimmed.slice(LEDGER_ENTRY_HEADING.length), line),
+        mentions: [],
       });
       return;
     }
@@ -300,7 +308,7 @@ export function parseLedger(text: string): Ledger {
       if (!current) throw new LedgerRefusal(`line ${line} is a target line before the first entry`);
       if (m[1] !== 'household' && HOUSEHOLD_ONLY.has(m[3] as LedgerState)) {
         throw new LedgerRefusal(
-          `line ${line} is a ${m[1]} line in state ${m[3]}; only a household line may be`,
+          `line ${line} is in state ${m[3]}; reversing and reversed are written only on the household's own line`,
         );
       }
       current.targets.push({
@@ -325,7 +333,8 @@ export function parseLedger(text: string): Ledger {
       return;
     }
     if (trimmed === '') return;
-    if (!PREAMBLE_HEADING.test(trimmed) || mentionsOn(trimmed, line).length > 0) {
+    // Matched on the line as written: an indented heading is Markdown code, not a heading.
+    if (!PREAMBLE_HEADING.test(raw) || mentionsOn(trimmed, line).length > 0) {
       throw new LedgerRefusal(
         `line ${line} is above the first entry; only a heading with no id may be`,
       );
@@ -444,6 +453,10 @@ export function assertCleared(value: unknown): asserts value is LedgerClearance 
   }
 }
 
+function article(word: string): 'a' | 'an' {
+  return /^[aeiou]/.test(word) ? 'an' : 'a';
+}
+
 function hex(id: string): string {
   return id.replaceAll('-', '');
 }
@@ -457,10 +470,12 @@ function hex(id: string): string {
  *    in a state other than `reversing` or `reversed`; none `reversing`, or more than one; a
  *    `reversed` line after the `reversing` one (an earlier deletion and restore, both settled, come
  *    first);
- * 2. any other target line naming an extract id, unless `reversed` (which the parse allows only on a
- *    household line). A `reversing` one is another, unfinished reversal, and this restore is not its
- *    read-back. `pending` and `renamed` have no override here: the request is finished or withdrawn
- *    by its own procedure first, or the household is not restored (runbooks.md);
+ * 2. any other target line naming an extract id, in any state. At athlete, program, workout or item
+ *    grain the parse allows only `removed`, `renamed` and `pending`, and none has an override: the
+ *    request is finished or withdrawn by its own procedure first, or the household is not restored
+ *    (runbooks.md). A household line naming an extract id that is not the household's has the wrong
+ *    grain (the extract holds one household id), so it refuses whatever its state: its `reversed`
+ *    was once an override, which only such a wrong-grain line could reach (#995's round 1);
  * 3. the source is not an endpoint label, or is not on the household's `reversing` entry.
  */
 export function clearRestore(ledgerText: string, request: RestoreRequest): LedgerClearance {
@@ -514,11 +529,11 @@ export function clearRestore(ledgerText: string, request: RestoreRequest): Ledge
 
   for (const other of ledger.entries) {
     if (hex(other.target.id) === hex(household)) continue;
-    if (!inExtract.has(hex(other.target.id)) || other.target.state === 'reversed') continue;
+    if (!inExtract.has(hex(other.target.id))) continue;
     throw new LedgerRefusal(
-      other.target.state === 'reversing'
-        ? `entry ${other.number}: a ${other.target.grain} line in the extract is reversing; only the household's may be`
-        : `entry ${other.number}: a ${other.target.grain} line in the extract is ${other.target.state}`,
+      other.target.grain === 'household'
+        ? `entry ${other.number}: a household line names an id in the extract that is not the household's`
+        : `entry ${other.number}: ${article(other.target.grain)} ${other.target.grain} line in the extract is ${other.target.state}`,
     );
   }
 
