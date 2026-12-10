@@ -71,16 +71,16 @@ and `AI-1` (parked). Their reasoning is in their rows and in git history.
 The criteria and their reasons live in [beta-1.md → Beta 0 exit criteria](./milestones/beta-1.md).
 This is the progress view only.
 
-| Step                                                        | State                                                                                                                                                 |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CAT-3`'s fresh start                                       | ✅ 2026-11-26 (also the end-to-end household deletion, and no test athletes in the live app)                                                          |
-| The week of real use (`FAM-1` step 16)                      | ☐ from 2026-11-26, ending in a findings note                                                                                                          |
-| The phone run-through, unaided (iOS Safari, Android Chrome) | ☐ after the week                                                                                                                                      |
-| `PRIV-1` sign-off                                           | ✅ 2026-11-26, the maintainer (#827): a dated line in [notice.md](./privacy/notice.md) → "About this notice". Ahead of the run-through, by choice     |
-| The scan of every ref, and the maintainer's three steps     | ☐ `OSS-1` follow-up                                                                                                                                   |
-| `DX-5(a)` required checks                                   | ✅ 2026-12-01: `quality` + `gitleaks` required                                                                                                        |
-| `OPS-3`, one household restored from backup, rehearsed      | ◐ **building** ([plan](./plans/ops-3-restore-drill.md)): copy core (#956) and ledger reader (#966) merged; runner, one drill; before the first invite |
-| PRs beside it, all planned                                  | four `CAT-3` PRs · `PRIV-3` 2b, 3, 3b · the ref scan                                                                                                  |
+| Step                                                        | State                                                                                                                                                                                          |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CAT-3`'s fresh start                                       | ✅ 2026-11-26 (also the end-to-end household deletion, and no test athletes in the live app)                                                                                                   |
+| The week of real use (`FAM-1` step 16)                      | ☐ from 2026-11-26, ending in a findings note                                                                                                                                                   |
+| The phone run-through, unaided (iOS Safari, Android Chrome) | ☐ after the week                                                                                                                                                                               |
+| `PRIV-1` sign-off                                           | ✅ 2026-11-26, the maintainer (#827): a dated line in [notice.md](./privacy/notice.md) → "About this notice". Ahead of the run-through, by choice                                              |
+| The scan of every ref, and the maintainer's three steps     | ☐ `OSS-1` follow-up                                                                                                                                                                            |
+| `DX-5(a)` required checks                                   | ✅ 2026-12-01: `quality` + `gitleaks` required                                                                                                                                                 |
+| `OPS-3`, one household restored from backup, rehearsed      | ◐ **building** ([plan](./plans/ops-3-restore-drill.md)): copy core (#956), ledger reader (#966) and the ledger's written format merged; the notice, runner, one drill; before the first invite |
+| PRs beside it, all planned                                  | four `CAT-3` PRs · `PRIV-3` 2b, 3, 3b · the ref scan                                                                                                                                           |
 
 ## Next per pillar
 
