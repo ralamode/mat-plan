@@ -32,6 +32,7 @@ import {
   TRACKING_TYPE,
   TRACKING_TYPES,
   UNIT_DIMENSION,
+  type ValueOrigin,
   VALUE_ORIGINS,
 } from '@mat-plan/shared';
 import {
@@ -3092,12 +3093,12 @@ async function verifyChunk1a(): Promise<void> {
     // `unknown` reads as an origin (READ_VALUE_ORIGINS) but is a NULL column, never a stored word.
     await expectRejectedBy(
       'entry_sets_reps_origin_check',
-      () => setSet({ repsOrigin: 'unknown' }),
+      () => setSet({ repsOrigin: 'unknown' as ValueOrigin }),
       tx,
     );
     await expectRejectedBy(
       'entry_set_quantities_value_origin_check',
-      () => setQuantity({ valueOrigin: 'unknown' }),
+      () => setQuantity({ valueOrigin: 'unknown' as ValueOrigin }),
       tx,
     );
     await expectRejectedBy(
@@ -3110,11 +3111,19 @@ async function verifyChunk1a(): Promise<void> {
       () => setQuantity({ originSet: 0 }),
       tx,
     );
+    // TRUE or NULL, never FALSE: a writer clears the mark with NULL (the read shape is `true | absent`).
+    await expectRejectedBy(
+      'entry_set_quantities_no_copy_check',
+      () => setQuantity({ noCopy: false as true }),
+      tx,
+    );
     for (const origin of VALUE_ORIGINS) {
       await assert.doesNotReject(
         tx.transaction(async () => {
           await setSet({ repsOrigin: origin, repsOriginSet: 1 });
           await setQuantity({ valueOrigin: origin, originSet: 1, noCopy: true });
+          await setSet({ repsOriginSet: 2 }); // `>= 1`, not `= 1`: a copy from set 2
+          await setQuantity({ originSet: 2 });
         }),
         `chunk 1 (a): a set's reps_origin and a quantity's value_origin accept '${origin}', with set 1`,
       );
@@ -3131,6 +3140,6 @@ async function verifyChunk1a(): Promise<void> {
   await assertCheckCoversConst('entry_sets_reps_origin_check', VALUE_ORIGINS);
   await assertCheckCoversConst('entry_set_quantities_value_origin_check', VALUE_ORIGINS);
   console.log(
-    "✓ chunk 1 (a): the five origin columns are nullable with no default; 'unknown' and set 0 are refused by name, every VALUE_ORIGINS member, set 1 and NULL accepted; both origin CHECKs equal VALUE_ORIGINS both ways",
+    "✓ chunk 1 (a): the five origin columns are nullable with no default; 'unknown', set 0 and no_copy FALSE are refused by name, every VALUE_ORIGINS member, sets 1 and 2 and NULL accepted; both origin CHECKs equal VALUE_ORIGINS both ways",
   );
 }

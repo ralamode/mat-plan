@@ -23,6 +23,7 @@ import {
   type HideReason,
   PROGRAM_BLOCK_KIND,
   type RoutineConfig,
+  type ValueOrigin,
 } from '@mat-plan/shared';
 
 /**
@@ -588,7 +589,7 @@ export const entrySets = pgTable(
     // D2), so `entry_sets` says "reps". Nullable, no default: NULL reads `unknown` (a row logged before
     // origins existed, or by code deployed before the G1 writers), and an old insert still succeeds.
     // The server derives both; no write schema names an origin (`value-origins.ts`).
-    repsOrigin: text('reps_origin'),
+    repsOrigin: text('reps_origin').$type<ValueOrigin>(), // mirrors VALUE_ORIGINS (nullable)
     repsOriginSet: integer('reps_origin_set'),
     ...timestamps,
   },
@@ -665,11 +666,13 @@ export const entrySetQuantities = pgTable(
     valueNum: numeric('value_num', { precision: 8, scale: 3 }).notNull(),
     // Beta 1 G1 chunk 1 (a), spec K4: where `value_num` came from, and the set a `copied` value was
     // copied from. Nullable, no default, as `entry_sets.reps_origin` (NULL reads `unknown`).
-    valueOrigin: text('value_origin'),
+    valueOrigin: text('value_origin').$type<ValueOrigin>(), // mirrors VALUE_ORIGINS (nullable)
     originSet: integer('origin_set'),
-    // K4's never-copy mark: TRUE or NULL by contract (`valueOriginsSchema`'s `noCopy: true | absent`).
-    // No G1a writer sets it; the column arrives with the origins so the read shape is whole.
-    noCopy: boolean('no_copy'),
+    // K4's never-copy mark (spec L9): set by the server on a kept weight it judged far above its
+    // reference. TRUE or NULL, never FALSE (`entry_set_quantities_no_copy_check`, as the read shape's
+    // `noCopy: true | absent`): NULL means the value may be copied, so a writer clears it with NULL.
+    // No G1a writer sets it (G1b's).
+    noCopy: boolean('no_copy').$type<true>(),
     ...timestamps,
   },
   (t) => [
@@ -713,6 +716,8 @@ export const entrySetQuantities = pgTable(
       sql`${t.valueOrigin} in ('typed', 'copied', 'prescribed', 'last')`,
     ),
     check('entry_set_quantities_origin_set_check', sql`${t.originSet} >= 1`),
+    // TRUE or NULL: a bare boolean CHECK refuses only FALSE (NULL passes, as in every CHECK).
+    check('entry_set_quantities_no_copy_check', sql`${t.noCopy}`),
   ],
 );
 

@@ -1,5 +1,5 @@
 {
-  "id": "ebc59446-f17c-4aba-bd5b-3d882b1b8b45",
+  "id": "4edee427-f190-4ae3-944b-0b419b4d075d",
   "prevId": "6b920d44-36fa-42b7-9b37-cfb31c35afa1",
   "version": "7",
   "dialect": "postgresql",
@@ -1407,6 +1407,10 @@
         "entry_set_quantities_origin_set_check": {
           "name": "entry_set_quantities_origin_set_check",
           "value": "\"entry_set_quantities\".\"origin_set\" >= 1"
+        },
+        "entry_set_quantities_no_copy_check": {
+          "name": "entry_set_quantities_no_copy_check",
+          "value": "\"entry_set_quantities\".\"no_copy\""
         }
       },
       "isRLSEnabled": false
