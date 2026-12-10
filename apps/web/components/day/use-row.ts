@@ -28,6 +28,7 @@ import {
   sameText,
   spokenValues,
   sameValues,
+  targetQuantity,
   textOf,
   type RowField,
   type RowText,
@@ -129,6 +130,11 @@ export function rowName(item: DayItem, row: DayRow): string {
   return hasSetRows(item.trackingType) ? DAY_COPY.setLabel(item.name, row.set) : item.name;
 }
 
+/** A row's fields as it opens: the numbers the read says an un-ticked set held, or empty (L5). */
+function openingText(item: DayItem, row: DayRow): RowText {
+  return row.logged === null && row.unticked ? textOf(item, row.unticked.values) : EMPTY_TEXT;
+}
+
 /**
  * A workout's identity on the screen. Once the workout is purged it has no id, so its place in the
  * day and its frozen name stand in (two purged workouts may share a name).
@@ -180,13 +186,21 @@ export function useRow(
   const day = useDay();
   const rowKey = rowKeyOf(workoutKey, item, row);
 
-  const [text, setTextState] = useState<RowText>(EMPTY_TEXT);
   /**
-   * The unit an un-tick filled the quantity field in. 🔴 If the item's unit changes after that, the
-   * number is cleared: the field is in the item's unit, and `27.5` filled from lb must never go out
-   * as 27.5 kg (a load in the wrong unit is an injury risk).
+   * The fields. A set the read lists as `unticked` opens holding its numbers (Beta 1 L5 across a
+   * reload, chunk 3a L1-1), seeded once, at mount: a later refresh never overwrites the fields.
+   * `textOf` leaves out a held load in another unit than the item's (#962 E2), so that field shows
+   * the prescription, which an empty ✓ stores.
    */
-  const [filledUnit, setFilledUnit] = useState<Unit | null>(null);
+  const [text, setTextState] = useState<RowText>(() => openingText(item, row));
+  /**
+   * The unit an un-tick, or the read's `unticked` at mount, filled the quantity field in. 🔴 If the
+   * item's unit changes after that, the number is cleared: the field is in the item's unit, and
+   * `27.5` filled from lb must never go out as 27.5 kg (a load in the wrong unit is an injury risk).
+   */
+  const [filledUnit, setFilledUnit] = useState<Unit | null>(() =>
+    openingText(item, row).quantity === '' ? null : item.unit,
+  );
   if (filledUnit !== null && filledUnit !== item.unit) {
     setFilledUnit(null);
     setTextState((was) => ({ ...was, quantity: '' }));
@@ -629,21 +643,41 @@ export function useRow(
    * asked for (plan U1.2): typing a kg load is left to whoever knows it, and H9 guards the field.
    * Hidden while H9's refused ✓ shows (`otherUnit` on the error): that message names both units.
    */
-  const held = logged ?? (busy ? through : (unticked?.values ?? null));
+  /**
+   * What the read says this set held before an un-tick on an earlier visit (L1-1), while nothing
+   * this visit has written the row. Read only to name a load in another unit that the fields leave
+   * out (#962 E2), never to fill a field or to decide a write.
+   */
+  // Not on a read-only row (a day that locked this visit): it shows no message (invariant 12).
+  const readHeld =
+    hasField && !fromPlan && override === null ? (row.unticked?.values ?? null) : null;
+  const held = logged ?? (busy ? through : (unticked?.values ?? readHeld));
   const heldUnit = held ? otherUnitOf(item, held) : null;
   const heldQuantity = held && heldUnit ? slotQuantity(item, held.quantities) : undefined;
   /** What the row held, in words ("27.5 pounds"): the line's, and a refused ✓'s (H9). */
   const heldWas = heldQuantity ? spokenValues({ quantities: [heldQuantity] }) : null;
+  const target = targetQuantity(item);
+  /** The prescription's load in words ("12.5 kilograms"), for the line after a reload (E2). */
+  const prescribedLoad = target ? spokenValues({ quantities: [target] }) : null;
   const otherUnit =
     heldUnit !== null && heldWas !== null && item.unit && !shownError?.otherUnit
       ? {
           from: heldUnit,
           to: item.unit,
+          // An earlier visit's un-tick says what it held too, never "Tap ✓ to put it back": after a
+          // reload the ✓ is a new one, and stores the prescription's load in the item's unit (E2).
           unticked:
-            logged === null && unticked && hasField
+            logged === null && (unticked || readHeld) && hasField
               ? {
                   was: heldWas,
-                  canPutBack: sameText(text, textOf(item, unticked.values)),
+                  canPutBack: unticked ? sameText(text, textOf(item, unticked.values)) : false,
+                  // What the ✓ stores: an empty load field's is the prescription's (E2), a typed
+                  // one is what was typed (lane/day-page/held-unit-after-reload).
+                  logs: unticked
+                    ? null
+                    : text.quantity.trim() === ''
+                      ? prescribedLoad
+                      : DAY_COPY.typedLoad,
                 }
               : null,
         }

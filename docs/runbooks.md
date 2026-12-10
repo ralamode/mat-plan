@@ -1544,8 +1544,14 @@ the ledger (7 days after the apply for a household or an athlete; 3 for a progra
 - **Never attach compute to it while the destructive step's sitting is open**: it holds the same
   database name and rows as production, so it passes every gate a correction has, except the erasure
   scripts' pinned host (CX2), which refuses it on `--apply` and on the account re-check. `erase-household`'s dry run, and every other correction, would still read or write it (the one-shot fresh-start erasure is production-only in both modes).
-- **Delete it on its expiry date**, and record the deleted date. Delete the ledger entry once Neon's
-  point-in-time window has also passed the apply date (§ "The deletion ledger").
+- **Delete it on its expiry date**, and record the deleted date. The ledger entry is kept 7 days and
+  6 hours after the apply (§ "The deletion ledger").
+- **No branch of production outlives 7 days from the point in time its data was taken from**, not
+  from its own creation. A branch cut from a past point (Neon's point-in-time window reaches 6 hours
+  back) expires 7 days after that point; a **child of a held branch** (a restore's schema remedy,
+  `OPS-3`) carries its parent's snapshot, so it **inherits its parent's expiry** and is deleted with
+  it at the latest. This cap is what lets a ledger entry be deleted after 7 days and 6 hours: no
+  copy that could bring its target back outlives it.
 
 ⚠️ _Unverified against Neon's current docs:_ that a branch with no compute can be restored from, and
 the console's exact labels. R1's PR cites the page it relied on before merge.
@@ -1568,11 +1574,14 @@ production's was at the cut, and nothing has migrated since. Check it after the 
 
 🔴 **Before re-enabling the app, re-apply every removal made after the cut.** A restore brings back
 any household, athlete, program or item removed after the branch was cut, which a family was told
-had gone. List the ledger entries whose apply date is after the cut, and run each removal again from
-its dry run. ⚠️ **Not yet possible for every entry:** the ledger holds no target for a fresh-start
-erasure (it takes none), and `erase-household` (`PRIV-3` 2b) re-applies a household entry from its
-dry run, but nothing yet re-applies an athlete or item entry. If any entry
-after the cut cannot be re-applied, **stop**: leave the app disabled and decide with the maintainer.
+had gone. List the ledger entries whose apply date is after the cut, and read each one's target line
+(§ "The deletion ledger" → "How an entry is written"): a `removed`, `renamed` or `reversing` target
+is run again from its dry run (a `reversing` one fails closed: a restore never read back is undone,
+and can be restored again); a `reversed` one is skipped; a `pending` one with an apply date (an
+`unknown` outcome) is decided with the maintainer. `erase-household` re-applies a household,
+`erase-athlete` an athlete and `remove-programs` a program; a workout or a typed item is re-applied
+by its hand procedure ("Remove one program, workout or typed item on request"). A fresh-start erasure's entry predates the target line; its retention has passed, so it is deleted, not backfilled. If any entry after the cut cannot be
+re-applied, **stop**: leave the app disabled and decide with the maintainer.
 
 🔴 **After the fresh start's step 7, never restore to a point before its step 3** (§ "The fresh start").
 
@@ -1800,12 +1809,6 @@ not for a profile, not for a household. The database part is a guarded script, `
 (`PRIV-3` 2b), which counts, refuses and deletes in one transaction; the parts outside the database
 (the export, the consent form, the Clerk accounts) and the decisions (who asked, which accounts go)
 stay with the operator, step by step below. No step types a `DELETE`.
-
-> 🚧 **The script exists, `erase-household` (`PRIV-3` 2b-i), and the procedure below is still the one
-> to follow until `PRIV-3` 2b-ii rewrites this section around it.** Do not run it in production
-> before then: the account re-check that must precede any Clerk deletion ships with 2b-ii. Until
-> then, step 6 below deletes neither the account of someone removed from the household before the
-> request nor an account that is a live member of another household _(maintainer, 2026-12-04)_.
 
 > ⚠️ **This is the most destructive procedure in the repo and it is irreversible by design.** Read
 > both preconditions before step 3.
@@ -2466,9 +2469,67 @@ household, and this repo is public and permanent.
 | Branch name and expiry           | Which held copy exists, and until when                                  |
 | Form deleted (step 5b)           | The date the signed form left Drive and its trash; no copy kept         |
 | Waitlist and invitation cleared  | The date, or "none found"; never an address                             |
+| **Target line**                  | `target: household <public_id> <state>`: what a restore must respect    |
+| Signer mark (step 3)             | `signer: yes` on the consent-form signer's account line, if listed      |
+| Reversal (`OPS-3` only)          | `reversing` date and channel; `reversed` and the restore's commit time  |
+| `source:` lines (`OPS-3` only)   | The held branch's endpoint label, added at a restore sitting            |
 
 **No names, no email bodies, no counts of a child's rows.** The invariant `OPS-3` must honour: a
 per-household restore **replays this ledger before the data is served.**
+
+#### How an entry is written
+
+`OPS-3`'s restore reads the ledger file as text (`packages/db/scripts/restore/ledger.ts`) and refuses
+a file it cannot read exactly, so every entry at every grain (this section, the athlete's and the
+item's) is written this way:
+
+- **The file is plain lines.** Each entry opens with the line `### Ledger entry`, optionally
+  followed by a space and the request date. No other line in the file is a `###` heading or names a
+  ledger entry: group entries under `##` headings if at all. New entries go at the end: the reader
+  takes the file oldest first. No code block, no HTML comment, no
+  invisible character (paste ids as plain text, not from a rich-text editor).
+- **Fields are `Name: value` lines**, one per line, named as the grain's table names them.
+- **Exactly one target line per entry, at the start of its line:**
+  `target: <grain> <public_id> <state>`, nothing before it and nothing after the state. `<grain>` is
+  `household`, `athlete`, `program`, `workout` or `item` (a household-typed movement). The
+  `public_id` is the one the entry is about, as the dry run printed it: **canonical**, lower case and
+  dashed. The reader refuses any UUID-shaped token that is not, wherever it is in the file. The
+  requesting household, kept copies and program answers are ordinary fields, never a second target.
+- **No other line starts with the word `target` or `source`**, except the `Target host` field and
+  the `source:` lines below: a line that starts like one and does not parse refuses, so a typo never
+  hides a target. **An id followed by a state word reads as a target line too**: write answers as
+  `keep` or `remove` and an outcome in its own field, never `<id> removed`.
+
+| State       | When                                                                                                                                                                    |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pending`   | Nothing is removed yet: the request is recorded and waiting, the outcome is `unknown` until its read-back, or a removal is `refused: asked again` or `held: maintainer` |
+| `removed`   | The apply committed (outcome `committed`, or `unknown` read back as committed)                                                                                          |
+| `renamed`   | A typed item's name was replaced on its logs (Q12); the item still exists                                                                                               |
+| `reversing` | Household only: a restore is authorised on the verified channel and not yet read back. Written with the date and the channel before the restore's dry run               |
+| `reversed`  | Household only: the restore's `--apply` printed its commit line and a dry run since refused "already present". Written with the commit time                             |
+
+A cancelled or withdrawn request's entry is deleted when its grain says so; one that is kept for
+its restore branch (`cancelled after the (d) repoint`) stays `pending`, since nothing it names was
+removed. A `pending` or `renamed` line naming something in the household refuses the restore, for
+as long as it lasts. No edit to that line may clear it (the reader does not yet refuse `reversed` on a non-household line): the request is finished or withdrawn by its own
+procedure first, or the household is not restored. `reversing` and `reversed` are never written on
+an athlete, program, workout or item line.
+
+- **`source:` lines** are written only at a restore sitting (`OPS-3`), on the household's own entry:
+  `source: <endpoint label>`, the `ep-…` endpoint id alone (the held branch's host name is written nowhere), read from the held branch's own console page once compute is
+  attached, never with `-pooler`, one line per branch the restore reads (a child cut for
+  the schema remedy gets its own). The restore refuses a source whose label is not on the entry.
+- **The signer mark**: in the account block written at step 3, the consent-form signer's line ends
+  with `signer: yes` (the account whose verified email is the recorded channel's, the one step 3
+  identifies). At most one line carries it; if the signer's account is not in the block, write the
+  field `Signer account: not in the block`. A restore binds only that account (`OPS-3` § 5).
+- **Backfill.** An entry written before this format gets its `### Ledger entry` heading and its target line (and, for a household, its
+  signer mark) before the next restore sitting or replay; one whose retention has passed is deleted
+  instead. ⚠️ **The reader finds an entry only by its heading**, so it cannot see an entry that has
+  neither heading nor target line: its ids are read as mentions of the entry above, and a missed
+  backfill lets a restore through. Before a restore sitting or a replay, read the file top to bottom:
+  every entry opens with `### Ledger entry`, and nothing but `#` or `##` headings sits above the
+  first one.
 
 ⚠️ **The ledger is itself personal data, and it is the one new store this procedure creates.** A
 household `public_id`, Clerk user ids and a contact channel are data about an identifiable family,
@@ -2476,10 +2537,17 @@ and the entry is a permanent record that **this household asked to be deleted** 
 the kind of thing someone asking to be deleted does not expect to be kept. It is held because
 `OPS-3` cannot make a deletion survive a restore without it, and that is the only reason.
 
-- **Retention: delete an entry once the restore window that made it necessary has passed** — i.e.
-  once the held branch is deleted **and** the vendor point-in-time window has expired past the apply
-  date. After that it is protecting against nothing. Keep only a dateless count if you want to know
-  how many deletions have been run.
+- **Retention: 7 days and 6 hours after the apply, at every grain** (after the restore's commit for
+  a `reversed` entry), then delete the entry. A `reversing` entry is never deleted by date: it is
+  kept until its read-back settles it, `reversed`, or the household absent and the line back to
+  `removed`. No branch of production outlives 7 days from the point
+  its data was taken from (§ "Cut a Neon RESTORE branch"), and a branch can be cut from a point at
+  most 6 hours back (Neon's point-in-time window), so after that no copy can bring the target back
+  and the entry protects against nothing. A `pending` entry is kept as its grain's procedure says,
+  then 7 days and 6 hours after any apply. **A household request cancelled before anything was
+  written** (in the 7-day pause, before the (d) repoint) has its entry deleted then; a `cancelled
+after the (d) repoint` entry is deleted 6 hours after its restore branch's recorded expiry (7 days after the last repoint pair's `COMMIT`).
+  Keep only a dateless count if you want to know how many deletions have been run.
 - Disclosed in [notice.md](./privacy/notice.md) → "Deleting your data" and listed in
   [data-inventory.md](./privacy/data-inventory.md) §8. It is not a secret kept from the household; it
   is a record held briefly on their behalf.
@@ -3002,6 +3070,11 @@ One ledger with the household delete, kept the same way and as long. An athlete 
 | Full copy (step 1)                 | Delivered on a date, or declined                                                                                                                                               |
 | Restore-branch-deleted date        | Proof the held copy is gone                                                                                                                                                    |
 | Sign-in account (step 0)           | Only when the adult athlete also asked for their account to go: its Clerk id and the date deleted                                                                              |
+| **Target line**                    | `target: athlete <profile public_id> <state>` (§ "How an entry is written"): `pending` until the apply commits, then `removed`. The household's id is a field, never a target  |
+
+Each program's answer is written `<program public_id> keep` or `<program public_id> remove`, never
+`removed`: an id followed by a state word reads as a second target line. A program removed at step
+5a gets its own entry, with its own target line (item grain).
 
 **No Clerk ids** otherwise, **no names, no counts of a child's rows**, and never the name or the id
 tail the dry run prints under `COMPARE WITH THE REQUEST — record nowhere`, and never the
@@ -3434,12 +3507,18 @@ one target per entry), and each records instead the household's `public_id`, the
 outcome (`committed`; `unknown`, then step 5a's read-back; `refused: asked again`, a `pre-flight`
 line, on the dry run or the apply, with STOP 1 at 0; `held: maintainer`, STOP 1 not 0; or
 `withdrawn`), the target host, and the dates. Never the
-`removable` marks, and never which check refused or whose row it was. **Kept:** after an athlete
-erasure, until that erasure's restore window has passed (7 days; no second branch is cut, and
-`OPS-3`'s replay re-applies it from this entry; the restore guard's target lines for it are `OPS-3`
-PR 2's to define, as for every entry), or, when it ran more than 4 days
-after that erasure, until 3 days after the removal, with its own branch; on an ordinary request (no
-erasure before it), until 3 days after the removal, with its own branch; a `refused: asked again`
+`removable` marks, and never which check refused or whose row it was.
+
+**Its target line** (§ "How an entry is written"): `target: program <public_id> <state>`, or
+`workout` or `item` (a typed movement), for the one thing the entry removes; a Q12 rename's is
+`target: item <public_id> renamed`. Outcome `committed` is `removed`; `unknown` is `pending` until
+its read-back; `refused: asked again` and `held: maintainer` are `pending`. The run's kept copies are
+answers written once on its first entry (`<public_id> keep`, `<public_id> clear the name` or
+`<public_id> remove`), never targets.
+
+**Kept:** 7 days and 6 hours after its apply, as every entry (§ "The deletion ledger"), whether it
+follows an athlete erasure (no second branch is cut, and a replay re-applies it from this entry) or
+has its own 3-day branch; a `refused: asked again`
 entry until the household answers (asked once more; with no answer 30 days after that question it
 counts as keep, and the entry is deleted), then as this section's program case; a `held: maintainer`
 one until step 5a has run for it, then as `committed`. **A hold has a limit:** when the maintainer's

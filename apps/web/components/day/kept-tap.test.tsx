@@ -22,7 +22,7 @@ import {
   press,
   taps,
   tick,
-  workout,
+  headingRow,
 } from './day-test-utils';
 import { spokenValues, unitSpoken } from './row-values';
 
@@ -77,8 +77,7 @@ function withoutToken(answer: RowResult): RowResult {
 const MORNING = 'Morning habits';
 const SPLITS = () => card(MORNING, 'Splits stretch');
 /** A workout's heading row: its name, the count (or "Done ✓"), "N not saved". */
-const headingText = (name: string) =>
-  workout(name).querySelector('h3')!.parentElement!.textContent ?? '';
+const headingText = (name: string) => headingRow(name).textContent ?? '';
 
 /** Every sentence the live region is given, in order (each is a new keyed node: `Announcer`). */
 function sentences() {
@@ -724,7 +723,7 @@ describe('a tap during a ✓ or un-tick is kept and sent when the save lands (PE
     // to the last answer: a state no `act()` boundary shows, such as the one between a save landing
     // and its kept tap being sent.
     const out = { watch: false, done: [] as boolean[] };
-    const heading = () => workout(EVENING).querySelector('h3')!.parentElement!;
+    const heading = () => headingRow(EVENING);
     const { hold } = mountHeld(yesterdayHalfDone, () => {
       if (out.watch) out.done.push((heading().textContent ?? '').includes(DAY_COPY.doneMark));
     });

@@ -27,9 +27,11 @@ import { PROGRAM_COPY } from './day-copy';
  */
 export function restNotice(plan: DayPlan): { text: string; allRest: boolean } | null {
   if (plan.onProgram !== ON_PROGRAM.yes || showsOnlyLogged(plan)) return null;
+  // A program whose workout moved away is not resting: its "moved to" line says where it went (P4).
   const resting = plan.programs.filter(
     (program) =>
-      !plan.workouts.some((w) => w.scheduled && w.programPublicId === program.programPublicId),
+      !plan.workouts.some((w) => w.scheduled && w.programPublicId === program.programPublicId) &&
+      !plan.movedAway?.some((m) => m.programPublicId === program.programPublicId),
   );
   if (resting.length === 0) return null;
   if (resting.length === plan.programs.length) {
@@ -48,7 +50,11 @@ export function restNotice(plan: DayPlan): { text: string; allRest: boolean } | 
  * for an athlete on a program, with no workouts. The rest line's twin, so never shown with it.
  */
 export function nothingLoggedNotice(plan: DayPlan): string | null {
-  return plan.onProgram === ON_PROGRAM.yes && showsOnlyLogged(plan) && plan.workouts.length === 0
+  // A day whose workout moved away says so instead: "nothing logged" would read as missed (P4).
+  return plan.onProgram === ON_PROGRAM.yes &&
+    showsOnlyLogged(plan) &&
+    plan.workouts.length === 0 &&
+    !plan.movedAway?.length
     ? PROGRAM_COPY.nothingLogged(plan.day, plan.today)
     : null;
 }
@@ -71,7 +77,8 @@ export function dayPageView(
   const notice = page.archived
     ? 'archived'
     : page.future
-      ? restNotice(plan)?.allRest
+      ? // Nothing left on it (all resting, or what was due moved away): nothing to log on the day.
+        restNotice(plan)?.allRest || plan.workouts.length === 0
         ? null
         : 'comingUp'
       : page.showClosedNotice

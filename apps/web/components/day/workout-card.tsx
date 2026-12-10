@@ -1,7 +1,7 @@
 'use client';
 
 import { supersetLabels, type DayItem, type DayWorkout } from '@mat-plan/shared';
-import { memo, useState } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 
 import {
   FOCUS_TARGET_CLASS,
@@ -9,6 +9,7 @@ import {
   NAME_WRAP_CLASS,
   WORKOUT_BAND_CLASS,
 } from '@/lib/constants';
+import { formatDayShort } from '@/lib/date';
 import { cn } from '@/lib/utils';
 
 import { CollapseButton, CollapsedLine } from './collapsed-line';
@@ -18,6 +19,7 @@ import { ON_BAND_SURFACE_CLASS } from './row-parts';
 import { useDay } from './day-context';
 import { useCollapse } from './use-collapse';
 import { itemKeyOf } from './use-row';
+import { WorkoutOccurrenceContext } from './workout-occurrence';
 
 /**
  * One workout of the day (FAM-1 step 13; v12's "Morning habits" card).
@@ -49,6 +51,16 @@ import { itemKeyOf } from './use-row';
  * means every row logged, none failed, on a day that can be logged. The body is **hidden, never
  * unmounted**: each row holds this visit's typed text and un-tick token. The region keeps the
  * workout's bare name in both states (its label is the name's own span).
+ *
+ * **A moved workout** (Beta 1 P4; chunk 3a L1-3): one moved onto this day reads "Moved here from
+ * Wed, Dec 2" under its name, a `<p>` outside the `<h3>` (whose `aria-label` would silence it) that
+ * describes the region. **The Move day line** (crossing 1): when the page hands a `moveControl`
+ * and the workout has a live id, the card renders it on its own line above the items, inside
+ * `WorkoutOccurrenceContext`. Once the workout is started (a row logged or un-ticked, a ✓ in
+ * flight) the line says why it stays (`DAY_COPY.stays`) instead, **in the same 44px box**, and it
+ * stays started for the visit even if the ✓ is un-ticked again (a hidden entry still counts as
+ * started, RG38). Typing alone is not starting: a typed number never swaps the line (UX panel,
+ * invariant 24).
  */
 export const WorkoutCard = memo(function WorkoutCard({
   workout,
@@ -61,6 +73,9 @@ export const WorkoutCard = memo(function WorkoutCard({
   future,
   saving = false,
   busy = false,
+  firstDueDay,
+  moveControl,
+  staysText,
 }: {
   workout: DayWorkout;
   workoutKey: string;
@@ -79,6 +94,12 @@ export const WorkoutCard = memo(function WorkoutCard({
   saving?: boolean;
   /** A row of it has work not saved yet: "Collapse" is not offered (12c-iii §4). */
   busy?: boolean;
+  /** K14's day for this occurrence: `moved.firstDueDay`, else the page's day. */
+  firstDueDay: string;
+  /** The page's Move day control (crossing 1); `undefined` until the integration PR hands one. */
+  moveControl?: ReactNode;
+  /** What the Move day line says once the workout is started (`DAY_COPY.stays`). */
+  staysText: string;
 }) {
   const { readOnly } = useDay();
   const finished = !readOnly && total > 0 && done >= total && notSaved === 0 && !saving;
@@ -99,8 +120,31 @@ export const WorkoutCard = memo(function WorkoutCard({
         : DAY_COPY.progress(done, total);
   const items = useItemsShownThisVisit(workout);
   const labels = supersetLabels(items);
+  const started = useStarted(workout, done > 0, saving);
+  const movedHereId = `${headingId}-moved`;
+  const movedHere = workout.moved
+    ? DAY_COPY.movedHere(formatDayShort(workout.moved.fromDay))
+    : null;
+  const moveLine =
+    moveControl !== undefined && workout.workoutPublicId !== null ? (
+      <div className="flex min-h-11 items-center">
+        {started ? (
+          <p className="text-muted-foreground text-sm">{staysText}</p>
+        ) : (
+          <WorkoutOccurrenceContext
+            value={{ workoutPublicId: workout.workoutPublicId, firstDueDay, name: workout.name }}
+          >
+            {moveControl}
+          </WorkoutOccurrenceContext>
+        )}
+      </div>
+    ) : null;
   return (
-    <section aria-labelledby={headingId} className={cn(WORKOUT_BAND_CLASS, 'flex flex-col gap-3')}>
+    <section
+      aria-labelledby={headingId}
+      aria-describedby={movedHere && !folded ? movedHereId : undefined}
+      className={cn(WORKOUT_BAND_CLASS, 'flex flex-col gap-3')}
+    >
       {folded ? (
         <h3 className="text-lg font-semibold">
           <CollapsedLine
@@ -117,39 +161,51 @@ export const WorkoutCard = memo(function WorkoutCard({
         // Below 640px a column: the count and Collapse always sit on their own line under the
         // heading, so every workout places them alike and "N not saved" arriving never wraps the
         // row (Q4). From 640px a row, the count on the name's line (its last baseline).
-        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-baseline-last sm:justify-between sm:gap-x-3">
-          <h3
-            // Named from the parts it shows, in order, as `CollapsedLine` is: from its content,
-            // Chromium reads the uppercase transform and pads the block spans ("BEFORE PRACTICE ,
-            // Morning habits"). The region is still named by the name span alone.
-            aria-label={headingLabel(workout, programName)}
-            className={cn('flex flex-col items-start font-semibold', NAME_WRAP_CLASS)}
-          >
-            {workout.label || programName ? (
-              <span className="text-sm">
-                {workout.label ? (
-                  <span className="text-foreground tracking-wide uppercase">{workout.label}</span>
-                ) : null}
-                {workout.label && programName ? (
-                  <span aria-hidden="true" className="text-muted-foreground font-normal">
-                    {' · '}
-                  </span>
-                ) : null}
-                {programName ? (
-                  <span className="text-muted-foreground font-normal">{programName}</span>
-                ) : null}
-              </span>
-            ) : null}
-            {/* The focus target when the line or "Collapse" goes by itself (`useCollapse`). */}
-            <span
-              id={headingId}
-              ref={nameRef}
-              tabIndex={-1}
-              className={cn('text-xl', FOCUS_TARGET_CLASS)}
+        <div
+          data-workout-header
+          className="flex flex-col sm:flex-row sm:flex-wrap sm:items-baseline-last sm:justify-between sm:gap-x-3"
+        >
+          {/* The name and, for a moved-in workout, where it came from: one column, so the line
+              follows the name before the count (UX panel, L1-3). */}
+          <div className={cn('flex flex-col items-start', NAME_WRAP_CLASS)}>
+            <h3
+              // Named from the parts it shows, in order, as `CollapsedLine` is: from its content,
+              // Chromium reads the uppercase transform and pads the block spans ("BEFORE PRACTICE ,
+              // Morning habits"). The region is still named by the name span alone.
+              aria-label={headingLabel(workout, programName)}
+              className={cn('flex flex-col items-start font-semibold', NAME_WRAP_CLASS)}
             >
-              {workout.name}
-            </span>
-          </h3>
+              {workout.label || programName ? (
+                <span className="text-sm">
+                  {workout.label ? (
+                    <span className="text-foreground tracking-wide uppercase">{workout.label}</span>
+                  ) : null}
+                  {workout.label && programName ? (
+                    <span aria-hidden="true" className="text-muted-foreground font-normal">
+                      {' · '}
+                    </span>
+                  ) : null}
+                  {programName ? (
+                    <span className="text-muted-foreground font-normal">{programName}</span>
+                  ) : null}
+                </span>
+              ) : null}
+              {/* The focus target when the line or "Collapse" goes by itself (`useCollapse`). */}
+              <span
+                id={headingId}
+                ref={nameRef}
+                tabIndex={-1}
+                className={cn('text-xl', FOCUS_TARGET_CLASS)}
+              >
+                {workout.name}
+              </span>
+            </h3>
+            {movedHere ? (
+              <p id={movedHereId} className="text-muted-foreground text-sm">
+                {movedHere}
+              </p>
+            ) : null}
+          </div>
           {/* 44px tall on any day that can be logged, so "Collapse" coming never moves the rows. */}
           {/* At the right on its own line, the edge it sits on from 640px; `sm:ml-auto` keeps it
               there if a very long name still wraps the row. */}
@@ -192,6 +248,7 @@ export const WorkoutCard = memo(function WorkoutCard({
       )}
       {/* Hidden, never unmounted: the rows keep this visit's typed text and un-tick tokens. */}
       <div id={bodyId} hidden={folded} className="flex flex-col gap-3">
+        {moveLine}
         {workout.description ? (
           <p className={cn('text-muted-foreground text-sm', NAME_WRAP_CLASS)}>
             {workout.description}
@@ -289,4 +346,21 @@ function useItemsShownThisVisit(workout: DayWorkout): DayItem[] {
     .filter((i) => !listed.has(itemKeyOf(i)))
     .map((i) => ({ ...i, rows: i.rows.map((r) => ({ ...r, logged: null })) }));
   return [...workout.items, ...dropped];
+}
+
+/**
+ * Whether the workout is started (RG38: a row logged or un-ticked), shows a row logged
+ * (`shownLogged`), or has a ✓ in flight (`saving`). **A started workout stays started for the
+ * visit:** a ✓ un-ticked again leaves a hidden entry, which still counts as started, and the read
+ * says so only after `refresh()`. **A ✓ in flight is not latched:** one that fails stored nothing,
+ * so the workout can still move and the control comes back (correctness review, L1-3).
+ */
+function useStarted(workout: DayWorkout, shownLogged: boolean, saving: boolean): boolean {
+  // A row shown logged counts once its save has landed: the ✓ shows at the tap, before the answer.
+  const stored =
+    (shownLogged && !saving) ||
+    workout.items.some((item) => item.rows.some((row) => row.logged !== null || row.unticked));
+  const [was, setWas] = useState(stored);
+  if (stored && !was) setWas(true);
+  return stored || was || saving;
 }

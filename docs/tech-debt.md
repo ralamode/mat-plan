@@ -254,22 +254,12 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
 - **Impact:** low. A keyboard user on a phone or tablet (a hardware keyboard, or switch access)
   starts again from the top of the page after a switch, as before #851. One who presses Tab while
   the loading state is up lands on the remembered row's first pill, and loses that focus to `<body>`
-  too when the page lands and replaces the row.
+  too when the page lands and replaces the row. A screen-reader user loses the landing cue too: a
+  slow switch says "Loading…" (`components/layout/loading-announcer.tsx`), but the day page's title
+  never names the athlete, so between two athletes on one day nothing says the page has arrived. The
+  focus restored to the `aria-current` pill ("Athlete 2, current page") would be that cue.
 - **Proposed fix:** track focus in the switcher's `<nav>` (found by `ATHLETE_SWITCHER_LABEL`) as the
   rail's is tracked, and restore to its `aria-current` pill when the remembered or landed row mounts.
-- **Severity:** low.
-
-### The athlete page's loading state says "Loading…" to no one (added 2026-11-30, found while drawing the switcher row from memory)
-
-- **What & why it's debt:** `apps/web/app/p/[profileId]/loading.tsx` renders an `sr-only`
-  "Loading…" that mounts with its text already in it. A live region announces a change to content
-  that is already in the page, so a node that arrives with its text is never read, and this one is
-  not a live region at all. In place since the file was added (#380); nothing in this change made it
-  worse.
-- **Impact:** low. A screen-reader user who opens an athlete hears nothing until the page lands,
-  so a slow switch is silent.
-- **Proposed fix:** one announcer that lives in the shell, outside every Suspense boundary, and
-  sets its text when a fallback mounts, so a change is what reaches the screen reader.
 - **Severity:** low.
 
 ### The athlete page's loading skeleton is the day page's shape on Rename and Routine (added 2026-11-30)

@@ -1,14 +1,35 @@
+import type { BodyweightUnit } from '@mat-plan/shared';
+import { LB_PER_KG } from '@mat-plan/shared/csv';
+
 import { CollapsibleSection } from '@/components/day/collapsible-section';
 import { BODYWEIGHT_COPY } from '@/lib/constants';
 import type { LastBodyweightDTO } from '@/lib/dal/entries';
 import type { LoggedBodyweight } from '@/lib/entries/activity-totals';
 import { formatValueUnit } from '@/lib/entries/format-value-unit';
-import { lastTimeWhen } from '@/lib/entries/last-time';
+import { lastTimeWhen, noteWhen } from '@/lib/entries/last-time';
+
+import type { WeighInReference } from './bodyweight-far-note';
 
 import { BodyweightAmend } from './bodyweight-amend';
 import { BodyweightForm } from './bodyweight-form';
 import { BodyweightReceipt, formatLoggedWeights } from './bodyweight-receipt';
 import { SingleValueLive } from './single-value-live';
+
+/**
+ * L13's reference (BETA1-G1 3a, L2-2), built on the server: the last weigh-in, its day as the note
+ * names it, and its value in both units, so `LB_PER_KG` (`@mat-plan/shared/csv`, kept out of the
+ * client bundle) never reaches the browser. Never rounded: only the note's figures are.
+ */
+export function weighInReference(last: LastBodyweightDTO, day: string): WeighInReference {
+  const toUnit = (u: BodyweightUnit) =>
+    u === last.unit ? last.value : u === 'kg' ? last.value / LB_PER_KG : last.value * LB_PER_KG;
+  return {
+    value: last.value,
+    unit: last.unit,
+    when: noteWhen(day, last.day),
+    inUnit: { lb: toUnit('lb'), kg: toUnit('kg') },
+  };
+}
 
 /**
  * The weigh-in section of the day page (V1-24 PR 1a; the prototype's row since 3b-bw): the ✓ row on a
@@ -80,6 +101,7 @@ export function BodyweightSection({
             day={day}
             lastTime={lastTime}
             initialUnit={last?.unit}
+            reference={last ? weighInReference(last, day) : null}
           />
         ) : (
           <BodyweightReceipt
