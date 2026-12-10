@@ -9,4 +9,5 @@ wired.
   next, with an optional reason. The plan was reshaped by three UX lenses and a correctness lens
   before any code: a day the move would be refused on is shown as text with the reason, never as a
   choice; a refusal from an out-of-date page reloads it and says nothing was moved; the success line
-  says how to put the workout back.
+  says how to put the workout back. Move back from the success line, and moving a workout missed on an earlier day,
+  follow in their own changes.
