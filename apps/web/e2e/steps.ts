@@ -11,6 +11,7 @@ import {
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { DAY_COPY } from '../components/day/day-copy';
+import { WEIGH_IN_COPY } from '../components/day/weigh-in-copy';
 import {
   BUILDER_COPY,
   COPY_COPY,
@@ -141,6 +142,14 @@ export const shownWeight = (value: string) =>
  * ⚠️ The split holds only within one LA calendar day: a run that crosses LA midnight shifts "today"
  * mid-run, so a later spec's yesterday can be an earlier spec's today. Rerun; nothing guards this.
  *
+ * **A far weight's note is confirmed, never waited out** (BETA1-G1 3a, R6; spec L13). A ✓ on a weight
+ * more than `BODYWEIGHT_SOFT_CHANGE` from the athlete's last weigh-in stores nothing and asks first.
+ * Whether it asks depends on which spec ran first: `export-full-day` logs Athlete One's yesterday and
+ * `log-bodyweight` their today, and under `fullyParallel` either can land first. So after the ✓ this
+ * waits for the receipt OR the note's "Save N lb", and taps Save when the note shows: it stores at
+ * once, where a second ✓ would be ignored inside the note's grace. Before the note ships the Save
+ * never appears and the step is the plain ✓.
+ *
  * Assumes the page is already authenticated and on a profile-scoped Today (`/p/[profileId]`).
  * `timeout` is only overridden for the cold warmup; the real coverage uses the default.
  */
@@ -158,6 +167,12 @@ export async function logBodyweight(
   if ((await input.count()) > 0) {
     await input.fill(value);
     await section.getByRole('button', { name: BODYWEIGHT_COPY.logLabel }).click();
+    const confirm = section.getByRole('button', {
+      name: WEIGH_IN_COPY.saveValue(shownWeight(value)),
+      exact: true,
+    });
+    await expect(saved.or(confirm)).toBeVisible(opts);
+    if (await confirm.isVisible()) await confirm.click();
     await expect(saved).toBeVisible(opts);
     // The ✓ that held focus has unmounted; the section's live island hands focus to Change
     // (V1-24 3b-bw, plan W6) rather than letting it drop to `<body>`.
