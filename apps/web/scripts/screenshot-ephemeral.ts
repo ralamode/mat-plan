@@ -70,7 +70,11 @@ import {
   PUT_ON_COPY,
   ITEM_PICKER_COPY,
 } from '../components/program-builder/builder-text';
-import { MOVE_COPY, MOVE_SHEET_COPY } from '../components/program-builder/move-copy';
+import {
+  MOVE_BACK_COPY,
+  MOVE_COPY,
+  MOVE_SHEET_COPY,
+} from '../components/program-builder/move-copy';
 import { MOVEMENT_PICKER_COPY as PICKER_COPY } from '../lib/movements/movement-picker-copy';
 import { MODALITY_LABELS, MOVEMENT_FAMILY_LABELS, MUSCLE, MUSCLE_LABELS } from '@mat-plan/shared';
 import {
@@ -417,6 +421,8 @@ const STATES = {
   // Beta 1 P2 — the Move day sheet, on the preview route (its fake carries moveWorkout): the first
   // athlete's, one workout and a day picked (see INTERACTIONS).
   'move-day': null,
+  // Beta 1 P2b — the program page's bar after a move: the line, and Move back (see INTERACTIONS).
+  'move-back': null,
   // Beta 1 O-8 — the starter screen after a tap when the household already has a copy, on the
   // preview route (`fixture=starter-existed`): "Open your copy" in the button's place (see INTERACTIONS).
   'starter-have-copy': null,
@@ -621,6 +627,25 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
       .first()
       .check();
     await dialog.getByRole('group', { name: MOVE_SHEET_COPY.to }).getByRole('radio').nth(1).check();
+  },
+  /** Beta 1 P2b — the same route: open, pick, Move; the bar with its line and Move back. */
+  'move-back': async (page) => {
+    await page
+      .getByRole('button', { name: new RegExp(`^${MOVE_COPY.moveADay}`) })
+      .first()
+      .click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    await dialog
+      .getByRole('group', { name: MOVE_SHEET_COPY.which })
+      .getByRole('radio')
+      .first()
+      .check();
+    await dialog.getByRole('group', { name: MOVE_SHEET_COPY.to }).getByRole('radio').nth(1).check();
+    await dialog.getByRole('button', { name: /^Move to/ }).click();
+    await page
+      .getByRole('button', { name: new RegExp(`^${MOVE_BACK_COPY.moveBack} to`) })
+      .waitFor();
   },
   /** Beta 1 O-8 — from `/design/program?screen=starter&fixture=starter-existed`: tap the copy button. */
   'starter-have-copy': async (page) => {
