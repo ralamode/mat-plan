@@ -98,9 +98,10 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
   const [name, setName] = useState<string>(HOUSEHOLD_DEFAULT_NAME);
   const [error, setError] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  // Counts retry answers, so each one moves focus to the callout once it is on screen, including a
-  // second retry in a row. The focus waits for the render that adds the callout: a frame callback
-  // could run first, find no callout and focus nothing (it did, under CI load).
+  // Counts retry answers; the effect below focuses the callout after the render that adds it. A
+  // frame callback could run before that render, find no callout and focus nothing (it did, under
+  // CI load). A counter rather than `failed`, so focus on a repeat retry does not rely on onSubmit
+  // clearing `failed` first.
   const [retries, setRetries] = useState(0);
   const [pending, setPending] = useState(false);
 

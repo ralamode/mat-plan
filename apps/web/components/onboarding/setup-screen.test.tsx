@@ -196,6 +196,7 @@ describe('SetupScreen', () => {
     }
   });
 
+  // Pins behaviour the old code also had when it won the race; it guards the effect's key.
   it('a second retry in a row moves focus back to the callout', async () => {
     mount(() => Promise.resolve(SETUP_RESULTS.retry));
     fireEvent.change(field(), { target: { value: 'Home team' } });
