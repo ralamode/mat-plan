@@ -75,6 +75,8 @@ export function ProgramScreen({ program, actions }: ProgramScreenProps) {
         program={program}
         takeOff={actions.takeOff}
         putOn={actions.putOn}
+        // Put on asks for days once Change days is wired (spec P1; board answer programs-pages-1).
+        chooseDays={!!actions.changeDays}
         onStatus={report}
       />
       <WorkoutsList

@@ -681,6 +681,8 @@ export function startEffectText(
   when: 'today' | 'tomorrow',
   workouts: readonly string[],
   next: { day: string; workouts: readonly string[] } | null,
+  /** The start's weekday has a workout but is not one of the picked days (spec P1; UX N2). */
+  notTheirDay = false,
 ): string {
   const day = when === 'today' ? 'Today' : 'Tomorrow';
   const kept = when === 'today' ? ' What they’ve already logged today stays.' : '';
@@ -688,7 +690,8 @@ export function startEffectText(
     return `${day}: ${formatList(workouts)} ${workouts.length > 1 ? 'go' : 'goes'} on their page.${kept}`;
   }
   const first = next ? ` Their first workout is ${formatDayShort(next.day)}.` : '';
-  return `${day}: nothing from this program.${first}${kept}`;
+  const none = notTheirDay ? ' isn’t one of their days.' : ': nothing from this program.';
+  return `${day}${none}${first}${kept}`;
 }
 
 /**

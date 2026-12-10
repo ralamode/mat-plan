@@ -1,0 +1,227 @@
+// @vitest-environment jsdom
+import type { SetupActions, SetupResult } from '@mat-plan/shared';
+import { SETUP_RESULTS } from '@mat-plan/shared/program/fixtures/pending';
+import {
+  HOUSEHOLD_DEFAULT_NAME,
+  HOUSEHOLD_NAME_MAX,
+  SETUP_PUBLIC_REFUSAL,
+} from '@mat-plan/shared/values';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const replace = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
+const fullLoad = vi.fn();
+vi.mock('./full-load', () => ({ fullLoad: (path: string) => fullLoad(path) }));
+
+import { ADD_ATHLETE_PATH, APP_HOME_PATH, PRIVACY_PATH, SIGN_IN_COPY } from '@/lib/constants';
+
+import { ONBOARDING_COPY } from './onboarding-copy';
+import { SetupScreen, setupOutcome } from './setup-screen';
+
+/**
+ * COMPONENT TIER for the setup screen (lane O's plan § O-6): one case per row of its results table,
+ * each with its focus target, plus the double tap, a lost response and the privacy lines. What jsdom
+ * cannot see (layout, contrast, 44px targets, 360px, dark, 200% text) is `e2e/onboarding.a11y.spec.ts`'s.
+ */
+
+const COPY = ONBOARDING_COPY.setup;
+const FIRST_ID = '019826b4-0000-7000-8000-000000022001';
+const SECOND_ID = '019826b4-0000-7000-8000-000000022002';
+
+afterEach(() => {
+  cleanup();
+  replace.mockClear();
+  fullLoad.mockClear();
+});
+
+/** A deferred answer, so a test can tap again while the first request is in flight. */
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+function mount(answer: (input: { clientId: string; name: string }) => Promise<SetupResult>) {
+  const setupHousehold = vi.fn(answer);
+  const actions: SetupActions = { setupHousehold };
+  const view = render(<SetupScreen clientId={FIRST_ID} actions={actions} />);
+  return { setupHousehold, actions, view };
+}
+
+const field = () => screen.getByRole('textbox', { name: COPY.nameLabel });
+const submit = () => screen.getByRole('button', { name: COPY.create });
+const answering = (result: SetupResult) => () => Promise.resolve(result);
+
+describe('SetupScreen', () => {
+  it('shows the heading, what comes next, the privacy notice and the name field, in that order', () => {
+    const { view } = mount(answering(SETUP_RESULTS.created));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveProperty('textContent', COPY.heading);
+    const privacy = screen.getByRole('region', { name: COPY.privacyHeading });
+    expect(privacy.querySelector('h2')?.textContent).toBe(COPY.privacyHeading);
+    const text = view.container.textContent ?? '';
+    const order = [COPY.next, COPY.privacyHeading, ...COPY.privacy, COPY.nameLabel].map((s) =>
+      text.indexOf(s),
+    );
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    const link = screen.getByRole('link', { name: SIGN_IN_COPY.privacyLink });
+    expect(link.getAttribute('href')).toBe(PRIVACY_PATH);
+  });
+
+  it('the privacy lines say weigh-ins and children, and never that only the household can see', () => {
+    const lines = COPY.privacy.join(' ').toLowerCase();
+    expect(lines).toContain('weigh-ins');
+    expect(lines).toContain('children');
+    expect(lines).not.toMatch(/only (your|the) household/);
+  });
+
+  it('prefills the name with the default, caps it at the schema limit, and describes it', () => {
+    mount(answering(SETUP_RESULTS.created));
+    const input = field();
+    expect(input).toHaveProperty('value', HOUSEHOLD_DEFAULT_NAME);
+    // jsdom ignores maxLength when typing, so the attribute is what is asserted.
+    expect(input.getAttribute('maxlength')).toBe(String(HOUSEHOLD_NAME_MAX));
+    expect(input.getAttribute('autocapitalize')).toBe('words');
+    expect(input.getAttribute('spellcheck')).toBe('false');
+    const described = (input.getAttribute('aria-describedby') ?? '').split(' ');
+    expect(described.map((id) => document.getElementById(id)?.textContent)).toContain(
+      COPY.nameHint,
+    );
+  });
+
+  it('posts nowhere before hydration: method post, no action, so the name never lands in a URL', () => {
+    const { view } = mount(answering(SETUP_RESULTS.created));
+    const form = view.container.querySelector('form')!;
+    expect(form.getAttribute('method')).toBe('post');
+    expect(form.hasAttribute('action')).toBe(false);
+  });
+
+  it('a new household goes on to Add an athlete, sending the trimmed name and the clientId', async () => {
+    const { setupHousehold } = mount(answering(SETUP_RESULTS.created));
+    fireEvent.change(field(), { target: { value: '  The Smiths  ' } });
+    fireEvent.click(submit());
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(ADD_ATHLETE_PATH));
+    expect(setupHousehold).toHaveBeenCalledWith({ clientId: FIRST_ID, name: 'The Smiths' });
+    // Still pending: the button must not read ready while the page changes.
+    expect(screen.getByRole('button', { name: COPY.creating }).getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+  });
+
+  it('a member calling again goes home, never to Add an athlete (no duplicate athlete)', async () => {
+    mount(answering(SETUP_RESULTS.existing));
+    fireEvent.click(submit());
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(APP_HOME_PATH));
+    expect(replace).not.toHaveBeenCalledWith(ADD_ATHLETE_PATH);
+  });
+
+  it('routes any ok by existed alone, so the reserved joined field changes nothing', () => {
+    expect(setupOutcome({ ok: true, existed: false, joined: true })).toEqual({
+      kind: 'route',
+      to: ADD_ATHLETE_PATH,
+    });
+  });
+
+  it('not linked navigates home, where the page says no household and offers Sign out', async () => {
+    mount(answering(SETUP_RESULTS.notLinked));
+    fireEvent.click(submit());
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(APP_HOME_PATH));
+    expect(fullLoad).not.toHaveBeenCalled();
+  });
+
+  it('not found is a full load, and the button stays pending so that clientId is never sent again', async () => {
+    const { setupHousehold } = mount(answering(SETUP_RESULTS.notFound));
+    fireEvent.click(submit());
+    await waitFor(() => expect(fullLoad).toHaveBeenCalledWith(APP_HOME_PATH));
+    expect(replace).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: COPY.creating }));
+    await act(async () => {});
+    expect(setupHousehold).toHaveBeenCalledTimes(1);
+  });
+
+  it('after not found, a remount sends the clientId it was given, not the refused one', async () => {
+    // The full load renders the page afresh with a new id; a remount is that page's screen.
+    const { setupHousehold, actions, view } = mount(answering(SETUP_RESULTS.notFound));
+    fireEvent.click(submit());
+    await waitFor(() => expect(fullLoad).toHaveBeenCalled());
+    view.rerender(<SetupScreen key={SECOND_ID} clientId={SECOND_ID} actions={actions} />);
+    fireEvent.click(submit());
+    await waitFor(() => expect(setupHousehold).toHaveBeenCalledTimes(2));
+    const [first, second] = setupHousehold.mock.calls.map(([input]) => input.clientId);
+    expect(first).toBe(FIRST_ID);
+    expect(second).toBe(SECOND_ID);
+    expect(second).not.toBe(first);
+  });
+
+  it('invalid says why under the field and focuses it', async () => {
+    mount(answering({ ok: false, reason: SETUP_PUBLIC_REFUSAL.invalid }));
+    fireEvent.click(submit());
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(COPY.nameInvalid);
+    expect(document.activeElement).toBe(field());
+    expect(field().getAttribute('aria-invalid')).toBe('true');
+    expect(field().getAttribute('aria-describedby')).toContain(alert.id);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('an empty or blank name is refused here, with no call', async () => {
+    const { setupHousehold } = mount(answering(SETUP_RESULTS.created));
+    fireEvent.change(field(), { target: { value: '   ' } });
+    fireEvent.click(submit());
+    expect((await screen.findByRole('alert')).textContent).toBe(COPY.nameInvalid);
+    expect(document.activeElement).toBe(field());
+    expect(setupHousehold).not.toHaveBeenCalled();
+  });
+
+  it('retry shows the callout, focuses it, keeps the name, and resends the same clientId', async () => {
+    let answer: SetupResult = SETUP_RESULTS.retry;
+    const { setupHousehold } = mount(() => Promise.resolve(answer));
+    fireEvent.change(field(), { target: { value: 'Home team' } });
+    fireEvent.click(submit());
+    const callout = await screen.findByText(COPY.retry);
+    await waitFor(() => expect(document.activeElement).toBe(callout));
+    expect(callout.getAttribute('tabindex')).toBe('-1');
+    expect(field()).toHaveProperty('value', 'Home team');
+    expect(submit().hasAttribute('aria-disabled')).toBe(false);
+
+    answer = SETUP_RESULTS.created;
+    fireEvent.click(submit());
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(ADD_ATHLETE_PATH));
+    expect(setupHousehold.mock.calls.map(([input]) => input.clientId)).toEqual([
+      FIRST_ID,
+      FIRST_ID,
+    ]);
+    expect(screen.queryByText(COPY.retry)).toBeNull();
+  });
+
+  it('a rejected action (a lost response) behaves as retry', async () => {
+    mount(() => Promise.reject(new Error('network')));
+    fireEvent.click(submit());
+    const callout = await screen.findByText(COPY.retry);
+    await waitFor(() => expect(document.activeElement).toBe(callout));
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('an unknown reason word behaves as retry (the result is typed, not parsed)', () => {
+    expect(setupOutcome({ ok: false, reason: 'teapot' } as unknown as SetupResult)).toEqual({
+      kind: 'retry',
+    });
+  });
+
+  it('a double tap sends one request', async () => {
+    const pending = deferred<SetupResult>();
+    const { setupHousehold } = mount(() => pending.promise);
+    const button = submit();
+    fireEvent.click(button);
+    fireEvent.click(button);
+    fireEvent.submit(button.closest('form')!);
+    expect(setupHousehold).toHaveBeenCalledTimes(1);
+    pending.resolve(SETUP_RESULTS.created);
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+  });
+});

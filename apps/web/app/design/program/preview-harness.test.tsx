@@ -67,6 +67,10 @@ vi.mock('@/components/onboarding/setup-screen', async () => ({
 vi.mock('@/components/onboarding/starter-screen', async () => ({
   StarterScreen: await builderProbe('starter'),
 }));
+// The real setup screen routes on its result (O-6), so the h1 check below renders it under a router.
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
+}));
 
 import { pickerOptions, previewHowTo } from './picker-options';
 import { SETTINGS_COPY } from '@/lib/constants';
@@ -533,7 +537,7 @@ describe('the onboarding states', () => {
     }
   });
 
-  it('each stand-in renders one non-empty <h1>', async () => {
+  it('each onboarding screen renders one non-empty <h1>', async () => {
     const { SetupScreen } = await vi.importActual<
       typeof import('@/components/onboarding/setup-screen')
     >('@/components/onboarding/setup-screen');

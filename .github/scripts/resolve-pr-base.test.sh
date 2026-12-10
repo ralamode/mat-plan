@@ -3,7 +3,7 @@
 #
 #   bash .github/scripts/resolve-pr-base.test.sh
 set -uo pipefail
-source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh"
+source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh" || exit 1
 
 here="$(cd "$(dirname "$0")" && pwd)"
 script="$here/resolve-pr-base.sh"
