@@ -59,9 +59,9 @@
  *   A row that moves by more than NOISE_BYTES without a reason in the PR is explained from
  *   `next build --analyze` before the paste, never absorbed by it.
  * Last refresh (dated summary, three lines; points at its commit):
- *   2026-12-10 (#983, run 48670523333 on its merge with main 2e4a9a2f): #998 +200 B on every route
- *   and +639 B on the day; #1004 +6.0 KiB on `/design/program` and `/programs/[programId]`, +953 B on
- *   the workout routes; #983 +2.8 KiB on `/design/program` (the starter screen). #997, #1007: none.
+ *   2026-12-10 (#983, run 48670523333 on its merge with main 2e4a9a2f): #998 +119 to +202 B on every
+ *   route, +639 B on the day; #1004 +5.9 KiB on `/design/program` and `/programs/[programId]`, +751 B
+ *   on the workout routes; #983 +2.7 KiB on `/design/program`. #997, #1007: none. Exact; its fragment.
  *
  * Usage (CI only; there is no local script, and a local build's bytes differ from CI's):
  *   node .github/scripts/check-bundle-size.mjs [--next-dir apps/web/.next] [--summary <path>]
