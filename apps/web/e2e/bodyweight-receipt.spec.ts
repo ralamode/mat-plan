@@ -290,8 +290,8 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
 
 /**
  * The change line L12 shows for a gain (each one this file logs): "Since Wed: +0.7 lb (0.7 lb
- * more)". Built from the copy and the numbers, never from the app's own helper, so a wrong sign,
- * rounding or day fails here.
+ * more)". Built from the copy and the numbers, never from the app's `weighInChange`, so a wrong
+ * sign or rounding there fails here (the day's name is `sinceWhen`'s, pinned in `last-time.test.ts`).
  */
 function gainSince(value: string, before: string, beforeDay: string): string {
   const diff = Math.round((Number(value) - Number(before)) * 10) / 10;
@@ -327,7 +327,10 @@ async function expectSectionFits(page: Page, label: string): Promise<void> {
   await expectNoOverflowWithin(section, label);
   const spills = await section.evaluate((root) => {
     const right = Math.min(root.getBoundingClientRect().right, window.innerWidth);
+    // A screen-reader-only element (the live status) is clipped to 1px: its text's box can run past
+    // the edge while nothing shows, so it is no spill.
     return [...root.querySelectorAll('*')]
+      .filter((el) => !el.closest('.sr-only'))
       .filter((el) => el.getBoundingClientRect().right > right + 1)
       .map((el) => `<${el.tagName.toLowerCase()}> "${(el.textContent ?? '').trim().slice(0, 40)}"`);
   });

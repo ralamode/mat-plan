@@ -688,7 +688,7 @@ describe('BodyweightSection — the change since the weigh-in before (BETA1-G1 3
     const rendered = (value: number) => {
       render(section({ logged: [weight(value)], prior: prior(), writable: false }));
       const el = changeLine()!;
-      const out = { text: el.textContent!, className: el.className };
+      const out = { text: el.textContent!, className: el.className, children: el.children.length };
       cleanup();
       return out;
     };
@@ -708,7 +708,10 @@ describe('BodyweightSection — the change since the weigh-in before (BETA1-G1 3
     }
 
     it('a loss and a gain look alike: one colour whichever way it went', () => {
-      expect(rendered(68.5).className).toBe(rendered(72.5).className);
+      const [loss, gain] = [rendered(68.5), rendered(72.5)];
+      expect(loss.className).toBe(gain.className);
+      // Plain text, no element inside it: a coloured sign or word would be a child.
+      expect([loss.children, gain.children]).toEqual([0, 0]);
     });
   });
 });

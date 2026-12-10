@@ -57,7 +57,7 @@ export function BodyweightForm({
   day,
   lastTime,
   initialUnit,
-  reference = null,
+  reference,
 }: {
   profileId: string;
   day: string;
@@ -65,8 +65,11 @@ export function BodyweightForm({
   lastTime: string | null;
   /** The last weigh-in's unit, so a kg athlete is not shown `Last time 38 kg` over an `lb` select. */
   initialUnit?: BodyweightUnit;
-  /** The last weigh-in, which L13's note measures a new one from; `null` for none. */
-  reference?: WeighInReference | null;
+  /**
+   * The last weigh-in, which L13's note and the ✓'s change line measure a new one from; `null` only
+   * for a real none (never "not read": the ✓ would announce "First weigh-in"), so it is required.
+   */
+  reference: WeighInReference | null;
 }) {
   const live = useSingleValueLive();
   const far = useFarWeighIn(reference);

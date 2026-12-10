@@ -21,8 +21,8 @@ type Weight = { value: number; unit: Unit };
  * difference, twice (signed, then in words); no rate, goal or amount left.
  *
  * Neither server nor client: the logged row renders it on the server, and the ✓'s announcement
- * (A-05, `bodyweight-form.tsx`) builds the same line in the browser from the same weigh-in, so the
- * two never disagree.
+ * (A-05, `bodyweight-form.tsx`) builds the same line in the browser from the same read of the
+ * weigh-in before, so the two agree unless another phone changes that weigh-in in between.
  */
 export function weighInChange(
   weight: Weight,
