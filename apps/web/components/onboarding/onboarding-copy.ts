@@ -52,6 +52,18 @@ export const ONBOARDING_COPY = {
     /** The day page's words for a write that did not land (`day-copy.ts`), with the way forward. */
     retry: 'Couldn’t save. Try again.',
   },
+  /**
+   * O-6: household settings' Help section (the prototype's "Help → Feedback", O5). 🔴 **Never the
+   * address itself**: it lives once, in `docs/privacy/notice.md` → "Asking for anything", and a second
+   * copy here would drift from it. The link's words name the section a reader scrolls to.
+   */
+  help: {
+    heading: 'Help',
+    feedbackBefore:
+      'Questions, feedback, or a request about your data: write to the address in the ',
+    feedbackLink: 'privacy notice',
+    feedbackAfter: ', under “Asking for anything”.',
+  },
 } as const;
 
 /**

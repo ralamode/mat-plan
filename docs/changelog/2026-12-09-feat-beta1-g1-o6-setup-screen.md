@@ -1,7 +1,8 @@
 # Household setup — the setup screen, on the preview route
 
 The real setup screen replaces its stand-in. It shows on the preview route only; no live page
-mounts it until the integration PR.
+mounts it until the integration PR. Household settings gains a Help line that points to the
+privacy notice's contact address.
 
 - **2026-12-09** — **BETA1-G1 O-6: an invited adult's setup screen (O1) is built, with its privacy
   notice and the household name on one page** ([plan](../plans/beta1-g1-5a-onboarding-and-ops.md) →
@@ -21,3 +22,6 @@ mounts it until the integration PR.
   - The screen has its own a11y spec (`e2e/onboarding.a11y.spec.ts`), which covers what the preview
     route's own walk cannot: a refused name, a write that did not land, the dark theme and 200%
     text, all at 360px.
+  - Household settings gains a **Help** section: questions, feedback or a request about your data go
+    to the address in the privacy notice, under "Asking for anything". It links the notice and
+    never copies the address, so there is one place to change it (a test pins that).
