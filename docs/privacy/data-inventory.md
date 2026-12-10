@@ -53,8 +53,9 @@ only way a notice about minors' health data is worth anything.
 > back once the restore is built ([plan](../plans/ops-3-restore-drill.md) § 5), and that today a
 > deletion cannot be undone. It also discloses the ordinary item removal's entry, which it had not
 > named. No column, reader or processor changes. ⏳ **Owed by `OPS-3` PR 5 (the drill record):**
-> the notice's "Today we cannot use it to put a household back" becomes the drilled date, in the
-> same PR, with the maintainer's sign-off.
+> the notice's "Today we cannot use it to put a household back" becomes the drilled date, and its
+> 6-hour point-in-time figure (stated twice) is re-checked against Neon unknown (e), in the same PR,
+> with the maintainer's sign-off.
 > 🔴 **§7 re-read 2026-12-04 for Sentry's build telemetry** (#909): `withSentryConfig` now sets
 > `telemetry: false`, so the bundler plugin no longer reports each production build's configuration
 > to sentry.io. Sentry receives less; that report never carried personal data. No new processor,

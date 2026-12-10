@@ -2392,7 +2392,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " it is a copy of every family's data, so restoring it would also\nundo every other family's changes since it was made. Until a way to put back one household on its\nown is built and tested, the confirmation and the 7-day pause above are the protection. Once it\nis, "
+              "text": " it is a copy of every family's data, so restoring it would also\nundo every other family's changes since it was made. Until a way to put back one household on its\nown is built and tested, the confirmation and the 7-day pause above are the protection. Once that is built, "
             },
             {
               "k": "strong",
@@ -2405,7 +2405,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ": we confirm it on the email thread that form was exchanged on and wait for the reply\nthere, exactly as for a deletion, and they sign the consent form again first. Only that adult's\nsign-in gets access back; anyone else gets access again only if they invite them. A household\ndeleted because its consent was withdrawn is never put back because someone else asked. What is\nbeing built puts back a whole household, not one athlete."
+              "text": ": we confirm it on the email thread that form was exchanged on and wait for the reply\nthere, exactly as for a deletion, and they sign the consent form again first. Only that adult's\nsign-in gets access back; anyone else gets access again only if that adult invites them. A household deleted because its consent was withdrawn is never put back because someone else asked, and an adult athlete's own erasure stays erased if the household is put back. What is\nbeing built puts back a whole household, not one athlete."
             }
           ]
         }
@@ -2451,7 +2451,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " after the deletion (or\nafter your household was put back): by then we have deleted the restore point, and the database\nprovider's own point-in-time history reaches back only 6 hours. If you cancel before anything is\ndeleted, the record is deleted then; if you cancel after we have started, it is kept until the\nrestore point cut for it is deleted, plus 6 hours."
+              "text": " after the deletion (or\nafter your household was put back): by then we have deleted the restore point, and the database\nprovider's own point-in-time history reaches back only 6 hours. If you cancel before we have changed anything, the record is deleted then; if you cancel after that, it is kept until the backup made for the deletion is deleted, plus 6 hours."
             }
           ]
         }

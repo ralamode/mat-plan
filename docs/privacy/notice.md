@@ -378,12 +378,10 @@ both of the steps below stay in place:
   that a deletion obtained by fraud could be put right; then it is deleted too. ⚠️ **Today we cannot
   use it to put a household back:** it is a copy of every family's data, so restoring it would also
   undo every other family's changes since it was made. Until a way to put back one household on its
-  own is built and tested, the confirmation and the 7-day pause above are the protection. Once it
-  is, **a deleted household is put back within those 7 days only if the adult who signed its consent
+  own is built and tested, the confirmation and the 7-day pause above are the protection. Once that is built, **a deleted household is put back within those 7 days only if the adult who signed its consent
   form asks**: we confirm it on the email thread that form was exchanged on and wait for the reply
   there, exactly as for a deletion, and they sign the consent form again first. Only that adult's
-  sign-in gets access back; anyone else gets access again only if they invite them. A household
-  deleted because its consent was withdrawn is never put back because someone else asked. What is
+  sign-in gets access back; anyone else gets access again only if that adult invites them. A household deleted because its consent was withdrawn is never put back because someone else asked, and an adult athlete's own erasure stays erased if the household is put back. What is
   being built puts back a whole household, not one athlete.
 - **A short record of the deletion itself.** So that if a backup ever has to be restored, your
   deletion is applied again rather than quietly undone. It holds an internal identifier for your
@@ -393,9 +391,7 @@ both of the steps below stay in place:
   on which email thread that was asked, and which backup it was restored from. It is kept outside
   the source code and the database. It is deleted **7 days and 6 hours** after the deletion (or
   after your household was put back): by then we have deleted the restore point, and the database
-  provider's own point-in-time history reaches back only 6 hours. If you cancel before anything is
-  deleted, the record is deleted then; if you cancel after we have started, it is kept until the
-  restore point cut for it is deleted, plus 6 hours.
+  provider's own point-in-time history reaches back only 6 hours. If you cancel before we have changed anything, the record is deleted then; if you cancel after that, it is kept until the backup made for the deletion is deleted, plus 6 hours.
 - **Server logs** at Vercel, and **error reports** at Sentry, for their retention periods. Neither
   should contain your data, but logs record that requests happened, and Vercel's request logs keep the
   address of an athlete's page (it carries their internal identifier, not a name) for 24 hours.
