@@ -91,7 +91,7 @@ describe('WORKOUT_BAND_CLASS', () => {
   });
 
   it('narrows with the gutter at or below 20rem, by the same query (R10)', () => {
-    const SMALL = /^\[@media\(max-width:20rem\)\]:/;
+    const SMALL = /^narrow:/;
     const small = (cls: string, pattern: RegExp) =>
       px(cls, new RegExp(SMALL.source + pattern.source.slice(1)));
     const gutter = small(PAGE_GUTTER_CLASS, /^px-(\d+)$/);

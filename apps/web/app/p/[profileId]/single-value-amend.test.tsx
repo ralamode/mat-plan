@@ -33,10 +33,13 @@ function Harness({
   submit,
   log,
   withAsk = true,
+  value = LOGGED.value,
 }: {
   submit: (formData: FormData) => Promise<AmendOutcome>;
   log: Log;
   withAsk?: boolean;
+  /** The row's stored value: a rerender with another one is another device's correction arriving. */
+  value?: number;
 }) {
   const [asked, setAsked] = useState<string | null>(null);
   const ask: AmendAsk = {
@@ -71,7 +74,7 @@ function Harness({
   return (
     <SingleValueLive>
       <SingleValueAmend
-        logged={LOGGED}
+        logged={{ ...LOGGED, value }}
         canClear
         copy={BODYWEIGHT_COPY}
         fieldLabel={FIELD}
@@ -140,9 +143,28 @@ describe('SingleValueAmend — a question before a save (R7)', () => {
     );
     await tick('Save anyway');
     expect(submit).toHaveBeenCalledTimes(1);
+    // The guard turns the second tap away before the question is even asked.
+    expect(log.filter((l) => Array.isArray(l) && l[2] === true)).toHaveLength(1);
     await act(async () => finish({ ok: true }));
     expect(log).toContain('settled');
     expect(question()).toBeNull();
+    // Nothing was queued behind the first save either.
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it('a revalidated value hides the question, so its save can never send a number it did not ask about', async () => {
+    const submit = vi.fn(async () => ({ ok: true }) as AmendOutcome);
+    const log: Log = [];
+    const { rerender } = render(<Harness submit={submit} log={log} />);
+    openWith(ASKED);
+    await tick();
+    expect(question()).toBeTruthy();
+    // Another device's correction arrives: the field follows the server (the editor's own rule).
+    rerender(<Harness submit={submit} log={log} value={86} />);
+    expect(field().value).toBe('86');
+    expect(question()).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save anyway' })).toBeNull();
+    expect(submit).not.toHaveBeenCalled();
   });
 
   it('a blank ✓ clears without being asked', async () => {
@@ -162,31 +184,36 @@ describe('SingleValueAmend — a question before a save (R7)', () => {
     openWith(ASKED);
     await tick();
     expect(question()).toBeTruthy();
+    const textId = screen.getByText(`Check ${ASKED}`).id;
+    expect(field().getAttribute('aria-describedby')?.split(' ')).toContain(textId);
     fireEvent.change(field(), { target: { value: '9' } });
     expect(question()).toBeNull();
-    expect(field().getAttribute('aria-describedby') ?? '').not.toMatch(/«|:r/);
+    expect(field().getAttribute('aria-describedby')?.split(' ') ?? []).not.toContain(textId);
   });
 
   it('✕, Escape and a reopen forget the question', async () => {
     const submit = vi.fn(async () => ({ ok: true }) as AmendOutcome);
     const log: Log = [];
     render(<Harness submit={submit} log={log} />);
+    const clears = () => log.filter((l) => l === 'clear').length;
     openWith(ASKED);
     await tick();
+    let before = clears();
     fireEvent.click(screen.getByRole('button', { name: CANCEL }));
     expect(question()).toBeNull();
-    const clearsAfterCancel = log.filter((l) => l === 'clear').length;
-    expect(clearsAfterCancel).toBeGreaterThan(0);
+    expect(clears(), '✕ forgets the question').toBe(before + 1);
 
     openWith(ASKED);
     await tick();
+    before = clears();
     fireEvent.keyDown(field(), { key: 'Escape' });
     expect(question()).toBeNull();
+    expect(clears(), 'Escape forgets the question').toBe(before + 1);
 
     // Reopening clears too, before a single key is typed.
-    const before = log.filter((l) => l === 'clear').length;
+    before = clears();
     fireEvent.click(screen.getByRole('button', { name: /change/i }));
-    expect(log.filter((l) => l === 'clear').length).toBeGreaterThan(before);
+    expect(clears(), 'opening forgets the question').toBe(before + 1);
   });
 
   it('the question’s focusField puts the caret at the end of the field', async () => {
@@ -195,6 +222,8 @@ describe('SingleValueAmend — a question before a save (R7)', () => {
     openWith(ASKED);
     await tick();
     const fix = screen.getByRole('button', { name: 'Fix' });
+    // Move the caret off the end first, so the assertion below sees focusField put it back.
+    field().setSelectionRange(0, 0);
     fix.focus();
     fireEvent.click(fix);
     expect(document.activeElement).toBe(field());

@@ -32,7 +32,10 @@ export type AmendAsk = {
   holds: (text: string, submitter: HTMLElement | null) => boolean;
   /** The text changed, or the editor closed: the question and its answer are forgotten. */
   clear: () => void;
-  /** A save's result came back: the question hides (its answer may be kept for a retry). */
+  /**
+   * A save's result came back: the question hides (its answer may be kept for a retry). Called
+   * after an `await`, from the render that sent the save, so it must be stable and only set state.
+   */
   settled: () => void;
   /**
    * The question, rendered inside the form beneath the field, or `null` while none stands. `textId`
@@ -103,7 +106,8 @@ export type AmendAsk = {
  *
  * Optional, and absent on every row today. A ✓ that would save asks `ask.holds` first; a clear is
  * never asked. A held ✓ sends nothing, sets the last refusal aside and shows `ask.render`'s question
- * under the field, which it then describes. Typing, opening, ✕ and Escape forget the question; a
+ * under the field, which it then describes, and only while the field still holds the text it was
+ * asked about (a revalidated value hides it). Typing, opening, ✕ and Escape forget the question; a
  * save's result hides it. While a save is in flight or held, a submit sends nothing more. The
  * question's rules (what it asks, its grace, its buttons) are the row's, never this editor's.
  */
@@ -207,6 +211,12 @@ export function SingleValueAmend({
   const [stateAtOpen, setStateAtOpen] = useState(state);
   /** The archived athlete's blank ✓, refused before any request. Cleared by typing. */
   const [blankRefused, setBlankRefused] = useState(false);
+  /**
+   * The text a ✓ was held on (R7). The question shows only while the field still holds it: a
+   * revalidated value that replaces the text (another device's correction) hides it at once, so its
+   * "save anyway" can never send a number it did not ask about. Typing calls `ask.clear()` too.
+   */
+  const [heldText, setHeldText] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const takeChange = live.focusRef('change');
   const takeField = live.focusRef('field');
@@ -259,7 +269,7 @@ export function SingleValueAmend({
   };
   // Rendered once per render, while editing: the field is described by it only while it stands.
   const question =
-    editing && ask
+    editing && ask && heldText === value
       ? ask.render({
           textId: ids.ask,
           pending: busy,
@@ -333,6 +343,7 @@ export function SingleValueAmend({
         }
         if (ask.holds(value, (e.nativeEvent as SubmitEvent).submitter ?? null)) {
           e.preventDefault();
+          setHeldText(value);
           // A held ✓ sends nothing, so no new result replaces the last refusal: set it aside, as a
           // ✓ that was sent would, rather than leave it red under the question.
           setStateAtOpen(state);

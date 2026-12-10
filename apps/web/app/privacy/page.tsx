@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 import { SiteFooter } from '@/components/layout/site-footer';
-import { PAGE_GUTTER_CLASS } from '@/lib/constants';
+import { PAGE_COLUMN_BOX_CLASS, PAGE_MEASURE_CLASS } from '@/lib/constants';
 import { NOTICE_TITLE } from '@/lib/privacy/notice-content';
 
 import { NoticeArticle } from './notice-article';
@@ -53,7 +53,7 @@ export const metadata: Metadata = {
 export default function PrivacyPage() {
   return (
     <>
-      <main className={`mx-auto w-full max-w-2xl flex-1 ${PAGE_GUTTER_CLASS} py-12`}>
+      <main className={`mx-auto ${PAGE_MEASURE_CLASS} ${PAGE_COLUMN_BOX_CLASS} flex-1`}>
         <NoticeArticle />
       </main>
       <SiteFooter />
