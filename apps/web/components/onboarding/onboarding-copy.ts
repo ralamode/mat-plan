@@ -21,8 +21,37 @@ export const ONBOARDING_COPY = {
   /** O2: the starter's action, and what it says once the household has a copy (a link to it). */
   makeCopy: 'Make an editable copy',
   alreadyHave: 'You already have a copy',
-  /** O-6: the setup screen. Its heading is the one key chunk 0 PR 13 adds (P77); O-6 adds the rest. */
-  setup: { heading: 'Set up your household' },
+  /**
+   * O-6: the setup screen (lane O's plan, `beta1-g1-5a-onboarding-and-ops.md` § O-6), from the
+   * accepted prototype's `setup.*` where it was true. 🔴 **The privacy lines are the notice's, each
+   * named by its section in `docs/privacy/notice.md`**: a change to the notice re-reads them, and
+   * a line here never says more than the notice does. `setup-screen.test.tsx` pins the two facts
+   * that matter most (weigh-ins and children) and that none says only the household can see.
+   */
+  setup: {
+    heading: 'Set up your household',
+    next: 'Needed: a household name, then one athlete. Everything after that is optional.',
+    privacyHeading: 'Privacy notice',
+    privacy: [
+      /**
+       * "What we store" and "Technical bits" (the prototype said the app keeps the email; the
+       * notice says Clerk does, and this app keeps an opaque account id).
+       */
+      'The app keeps what you enter: names, Child or Adult, programs, what was logged, weigh-ins, and the reasons given for moving a workout. Clerk, which runs sign-in, keeps the email you sign in with.',
+      /** "Children": "the thing to know before you hand over the phone"; "Who can see it". */
+      'Anyone using a phone signed in to this household, children included, can see every athlete’s history, each other’s weigh-ins too.',
+      /** "Who can see it" → "The maintainer" (never a person's name: the repo is public). */
+      `The person who runs ${APP_NAME} can also see everything in the database.`,
+    ],
+    nameLabel: 'Household name',
+    /** No screen shows the name yet, so the hint promises nothing about who sees it. */
+    nameHint: 'A label for your household, such as Home.',
+    create: 'Create household',
+    creating: 'Creating…',
+    nameInvalid: 'Give the household a name.',
+    /** The day page's words for a write that did not land (`day-copy.ts`), with the way forward. */
+    retry: 'Couldn’t save. Try again.',
+  },
 } as const;
 
 /**
