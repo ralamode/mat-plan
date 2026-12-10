@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/restore/copy.ts b/packages/db/scripts/restore/copy.ts
+index 68d47aca..5193de04 100644
+--- a/packages/db/scripts/restore/copy.ts
++++ b/packages/db/scripts/restore/copy.ts
+@@ -258,7 +258,7 @@ async function prepareSource(exec: Reads): Promise<void> {
+       SELECT current_setting('transaction_read_only') AS ro,
+              current_setting('transaction_isolation') AS iso`),
+   );
+-  if (s.ro !== 'on') throw new RestoreRefusal("the source's transaction is not read-only");
++  // if (s.ro !== 'on') throw new RestoreRefusal("the source's transaction is not read-only");
+   if (!SNAPSHOT_ISOLATION.includes(s.iso)) {
+     throw new RestoreRefusal("the source's transaction is not REPEATABLE READ");
+   }

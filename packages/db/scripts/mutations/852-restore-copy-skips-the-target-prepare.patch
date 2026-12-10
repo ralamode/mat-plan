@@ -1,11 +1,11 @@
 diff --git a/packages/db/scripts/restore/copy.ts b/packages/db/scripts/restore/copy.ts
-index f51d866b2..676912d55 100644
+index 68d47aca..a0e8ca5c 100644
 --- a/packages/db/scripts/restore/copy.ts
 +++ b/packages/db/scripts/restore/copy.ts
-@@ -410,7 +410,7 @@ export function copyHousehold(target: Reads, extract: HouseholdExtract): Promise
- }
- 
- async function copy(target: Reads, extract: HouseholdExtract): Promise<CopyReport> {
+@@ -527,7 +527,7 @@ async function copy(
+   clearance: LedgerClearance,
+ ): Promise<CopyReport> {
+   assertCleared(clearance);
 -  await prepare(target);
 +  // await prepare(target);
  
