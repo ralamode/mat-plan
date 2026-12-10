@@ -292,7 +292,7 @@ describe('the shape follows the route being opened', () => {
     expect(switcher()).toBeNull();
   });
 
-  it("a server render (a typed URL) draws the route's shape before hydration", () => {
+  it('a server render draws the shape of the path the hooks report', () => {
     opening(A, athleteEditPath(A.id));
     const rename = renderToString(<Loading />);
     expect(rename).toContain('h-9 w-56');
