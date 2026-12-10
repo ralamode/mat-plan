@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PROFILE_KIND } from '@mat-plan/shared';
 
 import { NAV_RAIL_COPY } from '@/lib/constants';
 
 import { AppShell } from './app-shell';
-import { NavRail, type NavRailAthlete } from './nav-rail';
+import { ATHLETES_LABEL_ID, NavRail, type NavRailAthlete, type NavRailCurrent } from './nav-rail';
 import { forgetRail, RememberedRail, RememberRail } from './nav-rail-memory';
 
 const params = vi.hoisted(() => ({ value: {} as Record<string, string> }));
@@ -262,5 +263,142 @@ describe('focus: the landed rail takes it back after a keyboard switch, and only
     await settle();
     render(page(ATHLETES[1]));
     expect(document.activeElement, 'the landed rail').toBe(linkFor(ATHLETES[1]));
+  });
+});
+
+/**
+ * The athlete list's offset (the docblock's **The athlete list's scroll offset**). jsdom keeps a
+ * `scrollTop` it is given but lays nothing out, so the geometry is stubbed: a list `LIST_HEIGHT`
+ * tall at the top of the viewport, each row `ROW_HEIGHT` tall, laid out by its index and moved by
+ * the list's `scrollTop`, as a browser would. The browser half is `e2e/nav-rail-scroll.spec.ts`.
+ */
+describe('the athlete list keeps its place through a switch, and shows the marked row', () => {
+  const ROW_HEIGHT = 62;
+  const SIX: readonly NavRailAthlete[] = Array.from({ length: 6 }, (_, i) => ({
+    id: `aaaaaaaa-0000-7000-8000-00000000010${i}`,
+    name: `Athlete ${i}`,
+    kind: PROFILE_KIND.kid,
+  }));
+  let listHeight = 120;
+
+  const isList = (el: Element) => el.matches(`ul[aria-labelledby="${ATHLETES_LABEL_ID}"]`);
+  const list = () => screen.getByRole('list', { name: NAV_RAIL_COPY.athletes }) as HTMLElement;
+  const box = (top: number, height: number) =>
+    ({ top, bottom: top + height, height, left: 0, right: 0, width: 0, x: 0, y: top }) as DOMRect;
+
+  beforeEach(() => {
+    listHeight = 120;
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return isList(this) ? listHeight : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (isList(this)) return box(0, listHeight);
+      const ul = this.closest('ul');
+      const li = this.closest('li');
+      if (!ul || !li || !isList(ul)) return box(0, 0);
+      const index = Array.from(ul.children).indexOf(li);
+      return box(index * ROW_HEIGHT - ul.scrollTop, ROW_HEIGHT);
+    });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const shell = (current: NavRailCurrent) => (
+    <AppShell athletes={SIX.map((a) => ({ ...a, avatar: null }))} current={current}>
+      body
+    </AppShell>
+  );
+  const on = (i: number) => shell({ athlete: SIX[i].id });
+
+  /** The parent scrolls the list, as the browser reports it: a `scroll` event on the list. */
+  function scrollList(to: number) {
+    list().scrollTop = to;
+    fireEvent.scroll(list());
+  }
+
+  it('a first rail brings a marked row below the fold into view, by the least scroll (the control)', () => {
+    render(on(5));
+    // Row 5 spans 310–372; a 120px list shows it whole at 252.
+    expect(list().scrollTop).toBe(5 * ROW_HEIGHT + ROW_HEIGHT - 120);
+  });
+
+  it('a switch keeps the offset the parent scrolled to: the landed rail does not move', () => {
+    const { unmount } = render(on(0));
+    scrollList(200);
+    unmount();
+
+    render(on(4)); // row 4 spans 248–310, inside 200–320
+    expect(list().scrollTop).toBe(200);
+  });
+
+  it("the fallback's rail keeps it too", () => {
+    const { unmount } = render(on(0));
+    scrollList(200);
+    unmount();
+
+    params.value = { profileId: SIX[4].id };
+    render(reader());
+    expect(list().scrollTop).toBe(200);
+  });
+
+  it('a marked row outside the kept offset is brought into view (arriving from elsewhere)', () => {
+    const { unmount } = render(on(5));
+    scrollList(200);
+    unmount();
+
+    render(on(0)); // row 0 spans 0–62, above 200
+    expect(list().scrollTop).toBe(0);
+  });
+
+  it('Programs and Settings keep the offset and reveal nothing: their marked link is not a row', () => {
+    for (const current of ['programs', 'settings'] as const) {
+      const { unmount } = render(on(0));
+      scrollList(60);
+      unmount();
+
+      const page = render(shell(current));
+      expect(list().scrollTop, current).toBe(60);
+      page.unmount();
+    }
+  });
+
+  it('a row taller than the list is aligned by its top, where the name is', () => {
+    listHeight = 40;
+    render(on(1));
+    expect(list().scrollTop).toBe(ROW_HEIGHT);
+  });
+
+  it('below lg (the rail not displayed: no height) the list is not touched', () => {
+    listHeight = 0;
+    render(on(5));
+    expect(list().scrollTop).toBe(0);
+  });
+
+  it('forgetRail() forgets the offset', () => {
+    const { unmount } = render(on(0));
+    scrollList(200);
+    unmount();
+
+    forgetRail();
+    // Row 2 spans 124–186: a forgotten offset reveals it at 66; a remembered 200 would show 124.
+    render(on(2));
+    expect(list().scrollTop).toBe(3 * ROW_HEIGHT - 120);
+  });
+
+  it('a hard load: a list the parent scrolled before hydration is left where they put it', async () => {
+    const container = document.body.appendChild(document.createElement('div'));
+    container.innerHTML = renderToString(on(5));
+    const ul = container.querySelector<HTMLElement>(`ul[aria-labelledby="${ATHLETES_LABEL_ID}"]`);
+    if (!ul) throw new Error('the server render has no athlete list');
+    ul.scrollTop = 30;
+
+    const root = await act(async () => hydrateRoot(container, on(5)));
+    expect(ul.isConnected, 'hydration kept the server-rendered list').toBe(true);
+    expect(ul.scrollTop).toBe(30);
+    act(() => root.unmount());
+    container.remove();
   });
 });
