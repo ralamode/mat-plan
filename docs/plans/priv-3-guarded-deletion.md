@@ -1941,7 +1941,7 @@ WHERE w.public_id = $1 AND b.household_id = H AND b.kind = 'template'`, again af
   `remove-workout`'s digest covers those assignments' ids (R3c-3), so an athlete put on between the dry
   run and the apply refuses as a change ("a new answer to get", `runbooks.md:3188-3192`). The ids are
   read after the block lock, which `putOn` and `takeOff` both wait at: they call `lockProgram`, the
-  block `FOR NO KEY UPDATE` (`writers/program/assign.ts:25-34`, `take-off.ts:41`).
+  block `FOR NO KEY UPDATE` (`writers/program/assign.ts:25-34`, `take-off.ts:65`; `putOn` at `assign.ts:174`).
 - **A copy inside H is kept**, its link cleared by the `SET NULL` key and its `copied_from_program_name`
   left, and listed in `copiesKept` (R3b-3's rule). A copy inside the same program counts too.
 - **Lock scope** (C1/D5): `rowsFor` throws for a table outside the grain's graph (`erase.ts:443-447`),
@@ -2130,9 +2130,13 @@ workouts, `FOR NO KEY UPDATE` (a non-key write, so a log's `KEY SHARE` is not st
 - **The ledger** (V1): the apply records `cleared: <date>` against those answers on the
   `remove-programs` entry, and that entry's 7 days 6 hours run from its last apply. _Proposed, the
   maintainer's before 3c-iii merges:_ an entry with an unrun "clear the name" is kept until it runs,
-  or until that copy is removed (its answer is then moot and the entry closes); and entries holding
-  such an answer, recorded since 3b-ii (2026-12-10), are held from this plan's date rather than
-  deleted at 7 days 6 hours before the script exists (a runbook sentence in the first 3c PR).
+  or until that copy is removed (its answer is then moot and the entry closes). _Proposed, and
+  time-sensitive (erasure-29, item 3):_ entries holding such an answer, recorded since 3b-ii
+  (2026-12-10), are held rather than deleted at 7 days 6 hours before the script exists. **The hold,
+  its `notice.md:361` sentence and its inventory edit (`data-inventory.md:1281`, §8) travel
+  together** in one docs PR, the first that carries the hold and the maintainer's before it merges,
+  so the notice is never behind what is kept (round 3's R3-1). Declined, the entry is deleted at 7
+  days 6 hours and the household is asked again once the script exists.
 - **When:** at step 5a when the answer is already in, or later when it arrives; not "in the same
   sitting". _Proposed:_ **no branch is cut**: the write nulls one column the household asked to clear,
   and a branch would hold the very text being cleared; inventory's branch sentence
@@ -2166,7 +2170,8 @@ branch and holds it 3 days.
 **Notice and inventory** (V2, V1, V8), each sentence the maintainer's before its PR merges:
 
 - **Whichever of 3c-ii and 3c-iii lands first:** `notice.md:361`'s record gains the household's
-  identifier, whether the removal or rename ran, and where, for its own entries; the second adds its
+  identifier, whether the removal or rename ran, where, and how many athletes were told, for its own
+  entries; the second adds its
   own if the first's sentence does not already cover them.
 - **3c-ii:** a `notice.md:361` retention sentence (a refused removal is kept until the household
   answers, at most 30 days after it is asked again); `data-inventory.md:1302-1307`'s item entry takes
@@ -2174,7 +2179,8 @@ branch and holds it 3 days.
 asked again` (30 days) for an own refusal and `held: maintainer` for a foreign one; §8 gains a dated
   re-read line (`:26-64`), and `:1315` adds the workout grain's kept copies.
 - **3c-iii:** `notice.md:326-328` offers "clear the name" as a third choice for a kept copy, and a
-  `notice.md:361` retention sentence (an answer to clear a name is kept until the name is cleared);
+  `notice.md:361` retention sentence (an answer to clear a name is kept until the name is cleared or
+  the copy is removed), unless the hold's PR (R3c-5) already carried it;
   §8 records the `cleared:` date and the uncleared-entry retention (R3c-5) and the rename entry's
   shape (R3c-4); `:1276` says a late clear cuts no branch.
 
@@ -2231,7 +2237,8 @@ in both modes.**
   with the old name and no `EXPECT_RENAME_RERUN` (V6). A late old-spelling entry plus a note holding
   the new name: the re-run fixes the entry and the note does not stop it (C2/D3). Two connections, a
   log in flight then the rename, the rename then a log, and an amend against the rename in
-  both orders, none aborting (X1, round 2's N1). Errors carrying sentinel names in
+  both orders, none aborting (X1, round 2's N1); they need a second real connection, so if `db:verify`'s
+  PGlite cannot open one, they run in the embedded-Postgres integration tests. Errors carrying sentinel names in
   their message and cause, and a forced `23505`, print none of them (X6).
 - **P6f, the copy names (3c-iii):** the listed copies lose their name, nothing else changes; a copy
   still linked, B's copy and a mistyped id refuse by position; one already cleared refuses with its own
@@ -2347,6 +2354,17 @@ each a phrase or a sentence, folded:
 | db-safety: `put-on.ts`; the `FOR SHARE` alternative                                 | note | folded  | R3c-1 assignments, the _Unverified_ resolved                                                             |
 | correctness N2: replay cannot match the entry-id digest                             | P2   | folded  | R3c-4 ledger: fresh dry run, name compared                                                               |
 | correctness: digest id; `EXPECT_RENAME_RERUN` with another name; "new grain's"      | note | folded  | R3c-4; R3c-8                                                                                             |
+
+Round 3 at `fcac3bca`, db-safety and privacy on round 2's two fixes only. Both closed. db-safety: no
+new finding. Privacy: one new P1 the N2 fold opened, which holds; the review cap (3) is reached with
+it, so its re-check waits on the maintainer (rule/review-caps):
+
+| Finding                                                           | Sev  | Verdict | Where it went                                      |
+| ----------------------------------------------------------------- | ---- | ------- | -------------------------------------------------- |
+| privacy R3-1: the proposed hold starts before its notice sentence | P1   | holds   | R3c-5: hold, notice and inventory in one PR; R3c-6 |
+| privacy R3-2: two notice sentences narrower than the plan         | P2   | folded  | R3c-6                                              |
+| db-safety: the two-connection proof's harness                     | note | folded  | P6e                                                |
+| db-safety: `take-off.ts:41`                                       | NIT  | folded  | R3c-1                                              |
 
 ## Goal
 
