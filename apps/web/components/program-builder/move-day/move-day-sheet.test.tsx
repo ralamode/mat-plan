@@ -1,0 +1,604 @@
+// @vitest-environment jsdom
+import {
+  addDays,
+  MOVE_REASON,
+  MOVE_WORKOUT_REFUSALS,
+  PROGRAM_REFUSAL,
+  type MoveWorkout,
+  type MoveWorkoutResult,
+  type Occurrence,
+  type ProgramActions,
+  type ProgramView,
+} from '@mat-plan/shared';
+import { fixtureIds } from '@mat-plan/shared/program/fixtures';
+import {
+  PENDING_PROGRAM_VIEW_FIXTURES,
+  pendingProgramFacts,
+} from '@mat-plan/shared/program/fixtures/pending';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useRef, useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const refresh = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh }) }));
+
+import { createFakeProgramActions, type FakeProgramState } from '@/app/design/program/fakes';
+import { SHEET_COPY } from '@/components/ui/sheet';
+
+import { BUILDER_COPY } from '../builder-text';
+import {
+  alreadyHasText,
+  hereNowText,
+  MOVE_REASON_LABELS,
+  MOVE_REFUSAL_COPY,
+  MOVE_SHEET_COPY,
+  moveActionText,
+  moveADayLabel,
+  moveDayLabel,
+  moveDaySaid,
+  movedFromText,
+  movedText,
+  moveSheetTitle,
+  notListedYetText,
+  nothingToMoveText,
+  startedStaysText,
+  whichLabel,
+} from '../move-copy';
+import { ProgramScreen } from '../program-screen';
+import { MoveDaySheet } from './move-day-sheet';
+
+const FIXTURE = 'occurrences-two-programs';
+const VIEW = PENDING_PROGRAM_VIEW_FIXTURES[FIXTURE] as ProgramView;
+const TODAY = VIEW.today;
+const TOMORROW = addDays(TODAY, 1);
+const MONDAY = addDays(TODAY, 2);
+const ONE = fixtureIds.athlete('a1');
+const athleteOne = VIEW.athletes.find((a) => a.profilePublicId === ONE)!;
+const NAME = athleteOne.name;
+
+afterEach(() => {
+  cleanup();
+  refresh.mockClear();
+});
+beforeEach(() => {
+  // The sheet pops its history entry on close; in jsdom that popstate would land in the next test.
+  window.history.replaceState(null, '');
+  vi.spyOn(window.history, 'back').mockImplementation(() => {});
+});
+
+/** The program page over the preview's fake, re-rendered from the fake's state after each write. */
+function fakePage() {
+  const seed: FakeProgramState = {
+    programs: [],
+    program: structuredClone(VIEW),
+    items: [],
+    facts: pendingProgramFacts(FIXTURE),
+  };
+  const calls: MoveWorkout[] = [];
+  function Harness() {
+    const [state, setState] = useState(seed);
+    const [fake] = useState(() => createFakeProgramActions(seed, setState));
+    const actions: ProgramActions = {
+      ...fake.actions,
+      moveWorkout: (input) => {
+        calls.push(input);
+        return fake.actions.moveWorkout(input);
+      },
+    };
+    return <ProgramScreen program={state.program!} actions={actions} />;
+  }
+  render(<Harness />);
+  return calls;
+}
+
+/** The program page with a stubbed `moveWorkout`, over a view. */
+function stubPage(
+  moveWorkout: ProgramActions['moveWorkout'],
+  program: ProgramView = VIEW,
+): ProgramActions {
+  const actions: ProgramActions = {
+    createProgram: vi.fn(),
+    renameProgram: vi.fn(),
+    saveWorkout: vi.fn(),
+    saveWeek: vi.fn(),
+    copyWorkout: vi.fn(),
+    newItem: vi.fn(),
+    moveWorkout,
+  };
+  render(<ProgramScreen program={program} actions={actions} />);
+  return actions;
+}
+
+const trigger = (name = NAME) => screen.getByRole('button', { name: moveADayLabel(name) });
+const open = (name = NAME) => fireEvent.click(trigger(name));
+const dialog = () => screen.getByRole('dialog', { name: moveSheetTitle({ name: NAME }) });
+const which = () => within(dialog()).getByRole('group', { name: MOVE_SHEET_COPY.which });
+const moveTo = () => within(dialog()).getByRole('group', { name: MOVE_SHEET_COPY.to });
+const pickWhich = (day: string, workout: string) =>
+  fireEvent.click(within(which()).getByRole('radio', { name: whichLabel(day, TODAY, workout) }));
+const toRadio = (day: string) =>
+  within(moveTo()).getByRole('radio', { name: moveDayLabel(day, TODAY) });
+const pickTo = (day: string) => fireEvent.click(toRadio(day));
+const action = () => within(dialog()).getByRole('button', { name: /^(Move|Moving)/ });
+const submit = () => fireEvent.click(action());
+const status = () => screen.getByRole('status').textContent;
+const reason = () =>
+  within(dialog()).getByRole('combobox', { name: new RegExp(MOVE_SHEET_COPY.reason) });
+const whoHeading = () => screen.getByRole('heading', { name: BUILDER_COPY.whosOnIt });
+
+describe('Move day, over the preview fake (BETA1-G1 P2a)', () => {
+  it('lists the program from today: started is text, a moved entry says where from', () => {
+    fakePage();
+    open();
+    expect(within(which()).getByText(startedStaysText('Morning habits'))).toBeTruthy();
+    // Today's is text; a later one is a choice.
+    expect(
+      within(which()).queryByRole('radio', { name: whichLabel(TODAY, TODAY, 'Morning habits') }),
+    ).toBeNull();
+    expect(
+      within(which()).getByRole('radio', { name: whichLabel(MONDAY, TODAY, 'Morning habits') }),
+    ).toBeTruthy();
+    // Conditioning, first due on Thursday, moved onto today with a reason.
+    const conditioning = within(which()).getByRole('radio', {
+      name: whichLabel(TODAY, TODAY, 'Conditioning'),
+    });
+    expect(conditioning.getAttribute('aria-describedby')).toBeTruthy();
+    expect(within(which()).getByText(movedFromText(addDays(TODAY, -2), TODAY))).toBeTruthy();
+    // Another program's workout (Stretching's) is not one of this program's entries.
+    expect(within(which()).queryByRole('radio', { name: /Evening stretch/ })).toBeNull();
+  });
+
+  it('picks, moves and sends exactly the input; the sheet closes and says how to put it back', async () => {
+    const calls = fakePage();
+    open();
+    pickWhich(TODAY, 'Heavy B');
+    expect(within(moveTo()).getByText(hereNowText('Heavy B'), { exact: false })).toBeTruthy();
+    pickTo(TOMORROW);
+    expect(action().textContent).toBe(moveActionText(moveDaySaid(TOMORROW, TODAY)));
+    submit();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls).toEqual([
+      {
+        clientId: expect.any(String),
+        profilePublicId: ONE,
+        workoutPublicId: expect.any(String),
+        firstDueDay: TODAY,
+        toDay: TOMORROW,
+      },
+    ]);
+    await waitFor(() =>
+      expect(status()).toBe(
+        movedText(
+          {
+            workout: 'Heavy B',
+            fromDay: TODAY,
+            toDay: TOMORROW,
+            firstDueDay: TODAY,
+            today: TODAY,
+          },
+          false,
+        ),
+      ),
+    );
+    expect(document.activeElement).toBe(trigger());
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it('a picked reason is sent; "No reason" sends none', async () => {
+    const calls = fakePage();
+    open();
+    pickWhich(TODAY, 'Heavy B');
+    pickTo(TOMORROW);
+    fireEvent.change(reason(), { target: { value: MOVE_REASON.travel } });
+    expect(within(dialog()).getByText(/Reason: Travel\./)).toBeTruthy();
+    submit();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls[0]).toMatchObject({ reason: MOVE_REASON.travel });
+    expect(MOVE_REASON_LABELS.travel).toBe('Travel');
+  });
+
+  it('🔴 the way back: a moved entry reads "moved from", its home is offered, and a move home puts it back', async () => {
+    const calls = fakePage();
+    open();
+    pickWhich(TODAY, 'Heavy B');
+    pickTo(TOMORROW);
+    submit();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    open();
+    // Re-read from the fake: Heavy B is on tomorrow now, moved from today.
+    pickWhich(TOMORROW, 'Heavy B');
+    expect(within(which()).getByText(movedFromText(TODAY, TODAY))).toBeTruthy();
+    expect(within(moveTo()).getByText(MOVE_SHEET_COPY.target.home, { exact: false })).toBeTruthy();
+    pickTo(TODAY);
+    submit();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls[1]).toMatchObject({ firstDueDay: TODAY, toDay: TODAY });
+    await waitFor(() =>
+      expect(status()).toBe(
+        movedText(
+          { workout: 'Heavy B', fromDay: TOMORROW, toDay: TODAY, firstDueDay: TODAY, today: TODAY },
+          false,
+        ),
+      ),
+    );
+    open();
+    // Not moved any more: no "moved from" under today's Heavy B.
+    const heavyB = within(which()).getByRole('radio', {
+      name: whichLabel(TODAY, TODAY, 'Heavy B'),
+    });
+    expect(heavyB.getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('the cap: two moves onto one day, and that day is text for the next', async () => {
+    fakePage();
+    for (const [day, workout] of [
+      [TODAY, 'Heavy B'],
+      [MONDAY, 'Heavy A'],
+    ] as const) {
+      open();
+      pickWhich(day, workout);
+      pickTo(TOMORROW);
+      submit();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    }
+    open();
+    pickWhich(MONDAY, 'Morning habits');
+    expect(
+      within(moveTo()).queryByRole('radio', { name: moveDayLabel(TOMORROW, TODAY) }),
+    ).toBeNull();
+    expect(within(moveTo()).getByText(MOVE_SHEET_COPY.target.full, { exact: false })).toBeTruthy();
+  });
+
+  it('a day that already has the workout is text, never a choice', () => {
+    fakePage();
+    open();
+    pickWhich(MONDAY, 'Heavy A');
+    // Heavy A is due again on Friday.
+    const friday = addDays(TODAY, 6);
+    expect(within(moveTo()).queryByRole('radio', { name: moveDayLabel(friday, TODAY) })).toBeNull();
+    expect(within(moveTo()).getByText(alreadyHasText('Heavy A'), { exact: false })).toBeTruthy();
+  });
+});
+
+describe('Move day: picks and the "Pick" lines', () => {
+  it('Move with nothing picked says so on "Which day" and focuses its first radio', () => {
+    const move = vi.fn();
+    stubPage(move);
+    open();
+    submit();
+    expect(move).not.toHaveBeenCalled();
+    expect(which().getAttribute('aria-invalid')).toBe('true');
+    expect(which().getAttribute('aria-describedby')).toBeTruthy();
+    expect(within(which()).getByText(MOVE_SHEET_COPY.needWhich)).toBeTruthy();
+    expect(document.activeElement).toBe(within(which()).getAllByRole('radio')[0]);
+  });
+
+  it('Move with no day says so on "Move to" and focuses its first radio', () => {
+    const move = vi.fn();
+    stubPage(move);
+    open();
+    pickWhich(TODAY, 'Heavy B');
+    submit();
+    expect(move).not.toHaveBeenCalled();
+    expect(moveTo().getAttribute('aria-invalid')).toBe('true');
+    expect(within(moveTo()).getByText(MOVE_SHEET_COPY.needTo)).toBeTruthy();
+    expect(document.activeElement).toBe(within(moveTo()).getAllByRole('radio')[0]);
+  });
+
+  it('changing the workout clears the day and keeps the reason; reopening clears every pick', () => {
+    stubPage(vi.fn());
+    open();
+    pickWhich(TODAY, 'Heavy B');
+    pickTo(TOMORROW);
+    fireEvent.change(reason(), { target: { value: MOVE_REASON.rest } });
+    pickWhich(MONDAY, 'Heavy A');
+    expect(
+      within(moveTo())
+        .getAllByRole('radio')
+        .some((r) => (r as HTMLInputElement).checked),
+    ).toBe(false);
+    expect((reason() as HTMLSelectElement).value).toBe(MOVE_REASON.rest);
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    open();
+    expect(
+      within(which())
+        .getAllByRole('radio')
+        .some((r) => (r as HTMLInputElement).checked),
+    ).toBe(false);
+    expect((reason() as HTMLSelectElement).value).toBe('');
+  });
+});
+
+describe('Move day: nothing to list', () => {
+  const withOccurrences = (occurrences: Occurrence[] | undefined): ProgramView => ({
+    ...VIEW,
+    athletes: VIEW.athletes.map((a) => {
+      if (a.profilePublicId !== ONE) return a;
+      const rest = { ...a };
+      delete rest.occurrences;
+      return occurrences ? { ...rest, occurrences } : rest;
+    }),
+  });
+
+  it('absent occurrences is "not known yet": the sheet says so, with Close only', () => {
+    stubPage(vi.fn(), withOccurrences(undefined));
+    open();
+    expect(within(dialog()).getByText(notListedYetText(NAME))).toBeTruthy();
+    expect(within(dialog()).queryByRole('group')).toBeNull();
+    expect(within(dialog()).queryByRole('button', { name: /^Move/ })).toBeNull();
+    expect(within(dialog()).getAllByRole('button', { name: SHEET_COPY.close }).length).toBe(2);
+  });
+
+  it('an empty list says nothing is coming up, with Close only', () => {
+    stubPage(vi.fn(), withOccurrences([]));
+    open();
+    expect(within(dialog()).getByText(nothingToMoveText(NAME, false))).toBeTruthy();
+    expect(within(dialog()).queryByRole('button', { name: /^Move/ })).toBeNull();
+  });
+
+  it('only text entries: "nothing else", with Close only', () => {
+    const started = athleteOne.occurrences!.find((o) => o.started)!;
+    stubPage(vi.fn(), withOccurrences([started]));
+    open();
+    expect(within(dialog()).getByText(nothingToMoveText(NAME, true))).toBeTruthy();
+    expect(within(dialog()).queryByRole('button', { name: /^Move/ })).toBeNull();
+  });
+});
+
+describe('Move day: the data changes under the open sheet', () => {
+  it('🔴 a dropped pick is never replaced by the one entry left: nothing is sent for it', async () => {
+    const heavyB = athleteOne.occurrences!.find((o) => o.name === 'Heavy B' && o.onDay === TODAY)!;
+    const conditioning = athleteOne.occurrences!.find(
+      (o) => o.name === 'Conditioning' && o.onDay === TODAY,
+    )!;
+    const move = vi
+      .fn<(input: MoveWorkout) => Promise<MoveWorkoutResult>>()
+      .mockResolvedValue({ ok: false, reason: PROGRAM_REFUSAL.retry });
+    function Sheet({ occurrences }: { occurrences: Occurrence[] }) {
+      const back = useRef<HTMLElement | null>(null);
+      return (
+        <MoveDaySheet
+          open
+          onOpenChange={() => {}}
+          returnFocusTo={back}
+          staleFocusTo={back}
+          athlete={{ profilePublicId: ONE, name: NAME }}
+          today={TODAY}
+          occurrences={occurrences}
+          from={{ programPublicId: heavyB.programPublicId }}
+          moveWorkout={move}
+          onDone={() => {}}
+        />
+      );
+    }
+    const { rerender } = render(<Sheet occurrences={[heavyB, conditioning]} />);
+    pickWhich(TODAY, 'Heavy B');
+    pickTo(TOMORROW);
+    submit();
+    await waitFor(() => expect(within(dialog()).getByText(MOVE_SHEET_COPY.failed)).toBeTruthy());
+    // A refresh drops Heavy B; Conditioning is the one entry left.
+    rerender(<Sheet occurrences={[conditioning]} />);
+    submit();
+    expect(move).toHaveBeenCalledTimes(1);
+    expect(within(which()).getByText(MOVE_SHEET_COPY.needWhich)).toBeTruthy();
+  });
+});
+
+describe('Move day: a fixed `from` (the day card, crossing 1)', () => {
+  it('has no "Which day" step, names the workout in the title, and moves that occurrence', async () => {
+    const heavyB = athleteOne.occurrences!.find((o) => o.name === 'Heavy B' && o.onDay === TODAY)!;
+    const move = vi.fn().mockResolvedValue({ ok: true, fromDay: TODAY, toDay: TOMORROW });
+    const onDone = vi.fn();
+    function Card() {
+      const [isOpen, setOpen] = useState(true);
+      const back = useRef<HTMLElement | null>(null);
+      return (
+        <MoveDaySheet
+          open={isOpen}
+          onOpenChange={setOpen}
+          returnFocusTo={back}
+          staleFocusTo={back}
+          athlete={{ profilePublicId: ONE, name: NAME }}
+          today={TODAY}
+          occurrences={athleteOne.occurrences}
+          from={{ workoutPublicId: heavyB.workoutPublicId, firstDueDay: TODAY }}
+          moveWorkout={move}
+          onDone={onDone}
+        />
+      );
+    }
+    render(<Card />);
+    const sheet = screen.getByRole('dialog', { name: moveSheetTitle({ workout: 'Heavy B' }) });
+    expect(within(sheet).queryByRole('group', { name: MOVE_SHEET_COPY.which })).toBeNull();
+    fireEvent.click(
+      within(within(sheet).getByRole('group', { name: MOVE_SHEET_COPY.to })).getByRole('radio', {
+        name: moveDayLabel(TOMORROW, TODAY),
+      }),
+    );
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Move to/ }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(move.mock.calls).toEqual([
+      [
+        {
+          clientId: expect.any(String),
+          profilePublicId: ONE,
+          workoutPublicId: heavyB.workoutPublicId,
+          firstDueDay: TODAY,
+          toDay: TOMORROW,
+        },
+      ],
+    ]);
+  });
+});
+
+describe('Move day: each answer', () => {
+  const ctx = {
+    name: NAME,
+    workout: 'Heavy B',
+    to: moveDaySaid(TOMORROW, TODAY),
+    on: moveDaySaid(TODAY, TODAY),
+    home: false,
+  };
+  const pickAndMove = () => {
+    open();
+    pickWhich(TODAY, 'Heavy B');
+    pickTo(TOMORROW);
+    submit();
+  };
+
+  const staleWords = MOVE_WORKOUT_REFUSALS.filter(
+    (r) => MOVE_REFUSAL_COPY[r](ctx).then === 'stale',
+  );
+  it('the stale words are every word but retry and limit_reached (and a home’s not_scheduled)', () => {
+    expect(staleWords).toEqual(
+      MOVE_WORKOUT_REFUSALS.filter((r) => r !== 'retry' && r !== 'limit_reached'),
+    );
+    expect(MOVE_REFUSAL_COPY.not_scheduled({ ...ctx, home: true }).then).toBe('mark');
+  });
+
+  it.each(staleWords)(
+    '%s: closes, refreshes, focuses the section heading and says its line',
+    async (word) => {
+      stubPage(vi.fn().mockResolvedValue({ ok: false, reason: word }));
+      pickAndMove();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(refresh).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(status()).toBe(MOVE_REFUSAL_COPY[word](ctx).line));
+      expect(document.activeElement).toBe(whoHeading());
+    },
+  );
+
+  it('retry (and a throw): stays, keeps every pick and the clientId, focuses the action', async () => {
+    const move = vi
+      .fn<(input: MoveWorkout) => Promise<MoveWorkoutResult>>()
+      .mockResolvedValueOnce({ ok: false, reason: PROGRAM_REFUSAL.retry })
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ ok: true, fromDay: TODAY, toDay: TOMORROW });
+    stubPage(move);
+    pickAndMove();
+    await waitFor(() => expect(within(dialog()).getByText(MOVE_SHEET_COPY.failed)).toBeTruthy());
+    await waitFor(() => expect(document.activeElement).toBe(action()));
+    expect((toRadio(TOMORROW) as HTMLInputElement).checked).toBe(true);
+    submit();
+    await waitFor(() => expect(move).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(within(dialog()).getByText(MOVE_SHEET_COPY.failed)).toBeTruthy());
+    submit();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const ids = move.mock.calls.map(([input]) => input);
+    expect(ids[1]).toEqual(ids[0]);
+    expect(ids[2]).toEqual(ids[0]);
+  });
+
+  it('limit_reached: stays, marks the day as text with the line, focuses Move to', async () => {
+    const move = vi.fn().mockResolvedValue({ ok: false, reason: PROGRAM_REFUSAL.limit_reached });
+    stubPage(move);
+    pickAndMove();
+    const line = MOVE_REFUSAL_COPY.limit_reached(ctx).line;
+    await waitFor(() =>
+      expect(within(dialog()).getAllByText(line, { exact: false }).length).toBe(2),
+    );
+    expect(
+      within(moveTo()).queryByRole('radio', { name: moveDayLabel(TOMORROW, TODAY) }),
+    ).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(moveTo()).getAllByRole('radio')[0]),
+    );
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("a home's not_scheduled marks that home only", async () => {
+    // Heavy A, due Monday, moved to Tuesday: its home is Monday.
+    const heavyA = athleteOne.occurrences!.find((o) => o.name === 'Heavy A' && o.onDay === MONDAY)!;
+    const tuesday = addDays(TODAY, 3);
+    const occurrences = athleteOne.occurrences!.map((o) =>
+      o === heavyA ? { ...heavyA, onDay: tuesday, fromDay: MONDAY, canMoveBack: true as const } : o,
+    );
+    const view: ProgramView = {
+      ...VIEW,
+      athletes: VIEW.athletes.map((a) => (a.profilePublicId === ONE ? { ...a, occurrences } : a)),
+    };
+    const move = vi.fn().mockResolvedValue({ ok: false, reason: PROGRAM_REFUSAL.not_scheduled });
+    stubPage(move, view);
+    open();
+    pickWhich(tuesday, 'Heavy A');
+    pickTo(MONDAY);
+    submit();
+    const line = MOVE_REFUSAL_COPY.not_scheduled({ ...ctx, workout: 'Heavy A', home: true }).line;
+    await waitFor(() =>
+      expect(within(dialog()).getAllByText(line, { exact: false }).length).toBe(2),
+    );
+    expect(within(moveTo()).queryByRole('radio', { name: moveDayLabel(MONDAY, TODAY) })).toBeNull();
+    // Another workout can still take Monday.
+    pickWhich(TODAY, 'Heavy B');
+    expect(toRadio(MONDAY)).toBeTruthy();
+  });
+
+  it('a success that moved nothing (fromDay === toDay) says nothing changed, and that the reason was not saved', async () => {
+    stubPage(vi.fn().mockResolvedValue({ ok: true, fromDay: TOMORROW, toDay: TOMORROW }));
+    open();
+    pickWhich(TODAY, 'Heavy B');
+    pickTo(TOMORROW);
+    fireEvent.change(reason(), { target: { value: MOVE_REASON.family } });
+    submit();
+    await waitFor(() =>
+      expect(status()).toBe(
+        `Heavy B is already on tomorrow. Nothing changed. ${MOVE_SHEET_COPY.reasonNotSaved}`,
+      ),
+    );
+  });
+
+  it('a double tap is one call', async () => {
+    let answer: (r: MoveWorkoutResult) => void = () => {};
+    const move = vi.fn(() => new Promise<MoveWorkoutResult>((r) => (answer = r)));
+    stubPage(move);
+    pickAndMove();
+    expect(action().textContent).toBe(MOVE_SHEET_COPY.moving);
+    expect(action().getAttribute('aria-disabled')).toBe('true');
+    submit();
+    expect(move).toHaveBeenCalledTimes(1);
+    answer({ ok: true, fromDay: TODAY, toDay: TOMORROW });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('a success that lands after Cancel still refreshes, and says nothing', async () => {
+    let answer: (r: MoveWorkoutResult) => void = () => {};
+    stubPage(vi.fn(() => new Promise<MoveWorkoutResult>((r) => (answer = r))));
+    pickAndMove();
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    answer({ ok: true, fromDay: TODAY, toDay: TOMORROW });
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(status()).toBe('');
+  });
+});
+
+describe('Move day: the clientId', () => {
+  const okMove = () =>
+    vi
+      .fn<(input: MoveWorkout) => Promise<MoveWorkoutResult>>()
+      .mockResolvedValue({ ok: false, reason: PROGRAM_REFUSAL.retry });
+
+  it('is renewed on a new pick, a reason change and a reopen', async () => {
+    const move = okMove();
+    stubPage(move);
+    open();
+    pickWhich(TODAY, 'Heavy B');
+    pickTo(TOMORROW);
+    submit();
+    await waitFor(() => expect(move).toHaveBeenCalledTimes(1));
+    pickTo(MONDAY);
+    submit();
+    await waitFor(() => expect(move).toHaveBeenCalledTimes(2));
+    fireEvent.change(reason(), { target: { value: MOVE_REASON.other } });
+    submit();
+    await waitFor(() => expect(move).toHaveBeenCalledTimes(3));
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    open();
+    pickWhich(TODAY, 'Heavy B');
+    pickTo(MONDAY);
+    submit();
+    await waitFor(() => expect(move).toHaveBeenCalledTimes(4));
+    const ids = move.mock.calls.map(([input]) => input.clientId);
+    expect(new Set(ids).size).toBe(4);
+  });
+});

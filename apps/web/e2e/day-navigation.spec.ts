@@ -322,6 +322,9 @@ test.describe('the Today link on a phone (L14)', () => {
 test.describe('the loading skeleton reserves the day nav the page lands with', () => {
   test.use({ viewport: DESKTOP_VIEWPORT });
 
+  /** The root layout's live region (`loading-announcer.tsx`): a child of `body`, so outside `main`. */
+  const loadingRegion = (page: Page) => page.locator('body > [role="status"]');
+
   for (const [what, query] of [
     ['today', ''],
     ['yesterday', `?d=${isoDaysAgo(1)}`],
@@ -367,15 +370,21 @@ test.describe('the loading skeleton reserves the day nav the page lands with', (
           page.locator('main[aria-busy="true"]'),
           'the fallback is on screen',
         ).toHaveCount(1);
-        // The skeleton's header stack: the element after its screen-reader "Loading…".
+        // The skeleton's header stack: the element after its screen-reader "Loading…". Scoped to
+        // `main`: the root layout's live region says "Loading…" too once the fallback is slow.
         skeletonBottom = await page
-          .getByText(LOADING_LABEL)
+          .locator('main')
+          .getByText(LOADING_LABEL, { exact: true })
           .evaluate((el) => el.nextElementSibling!.getBoundingClientRect().bottom);
+        // The held fallback is a slow load, so the screen reader is told, from the root layout's
+        // region: outside `main` and its `aria-busy` (`loading-announcer.tsx`).
+        await expect(loadingRegion(page), 'a slow load is announced').toHaveText(LOADING_LABEL);
       } finally {
         release();
       }
 
       await expect(page.locator('main[aria-busy="true"]')).toHaveCount(0);
+      await expect(loadingRegion(page), 'the region empties when the page lands').toHaveText('');
       const landed = await dayNav(page).boundingBox();
       expect(landed).not.toBeNull();
       expect(
