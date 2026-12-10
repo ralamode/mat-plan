@@ -41,7 +41,7 @@ guard's check), and #984's run (48613586623) equals it on every row but `/design
   `lib/constants.ts`. The setup screen is the first client component to read it, for one link label
   (`privacyLink`), so the bundler kept the whole object in that module's client copy, and that
   module rides in the chunk every route loads (the root layout's `ThemeProvider` imports
-  `THEME_STORAGE_KEY` from it). Measured: a local production build of `main` (its 16 rows equal
+  `THEME_STORAGE_KEY` from it). Measured: a local production build of `main` (its 16 routes equal
   #984's CI run 48613586623 row for row), and the same build with the setup screen using the label's
   literal instead, which shrank every route by 838 B (`/design/program` by 833 B). The other 29 B
   are small `lib/constants.ts` values the setup screen also reads. No route needs the object in
