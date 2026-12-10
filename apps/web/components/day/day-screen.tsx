@@ -2,7 +2,7 @@
 
 import { isoDayDiff, type DayActions, type DayPlan } from '@mat-plan/shared';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { Announcer } from '@/components/ui/announcer';
 import { Callout } from '@/components/ui/callout';
@@ -14,6 +14,7 @@ import { type Announcement, nextAnnouncements } from './announcements';
 import { DayContext, type DayContextValue } from './day-context';
 import { DAY_COPY } from './day-copy';
 import { nothingLoggedNotice, restNotice } from './day-notices';
+import { MovedAwayNotice } from './moved-line';
 import type { RowWriteKind } from './row-values';
 import { shownProgress } from './shown-progress';
 import { rowIsIn, workoutKeyOf } from './use-row';
@@ -36,7 +37,16 @@ import { WorkoutCard } from './workout-card';
  * failure, an un-tick token. The page moves between days on one mount, and a workout has the same
  * ids every week, so without the key a failure on Monday would show on Tuesday.
  */
-export type DayScreenProps = { plan: DayPlan; actions: DayActions };
+export type DayScreenProps = {
+  plan: DayPlan;
+  actions: DayActions;
+  /**
+   * **The card's Move day control** (Beta 1 crossing 1; chunk 3a L1-3): one element, which each
+   * card that can move renders inside `WorkoutOccurrenceContext` (`./workout-occurrence`). Omitted
+   * until `moveWorkout`'s integration PR hands lane P's sheet in; then no card shows the line.
+   */
+  moveControl?: ReactNode;
+};
 
 /**
  * 🔴 **Pins the viewed day in the URL before a write, once the device's day has moved past the
@@ -77,11 +87,18 @@ function pinned(actions: DayActions, plan: Pick<DayPlan, 'day' | 'today'>): DayA
   };
 }
 
-export function DayScreen({ plan, actions }: DayScreenProps) {
-  return <DayBody key={`${plan.profilePublicId}/${plan.day}`} plan={plan} actions={actions} />;
+export function DayScreen({ plan, actions, moveControl }: DayScreenProps) {
+  return (
+    <DayBody
+      key={`${plan.profilePublicId}/${plan.day}`}
+      plan={plan}
+      actions={actions}
+      moveControl={moveControl}
+    />
+  );
 }
 
-function DayBody({ plan, actions }: DayScreenProps) {
+function DayBody({ plan, actions, moveControl }: DayScreenProps) {
   const router = useRouter();
   const headingId = useId();
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
@@ -184,6 +201,7 @@ function DayBody({ plan, actions }: DayScreenProps) {
   const nothingLogged = nothingLoggedNotice(plan);
   const programName = (id: string | null) =>
     (many && plan.programs.find((p) => p.programPublicId === id)?.name) || null;
+  const staysText = DAY_COPY.stays(plan.day, plan.today);
   const notSavedIn = (workoutKey: string) =>
     [...failed].filter((key) => rowIsIn(workoutKey, key)).length;
   // A write in flight, a Change typed and not saved, or an added set not ticked (12c-iii §4).
@@ -199,6 +217,8 @@ function DayBody({ plan, actions }: DayScreenProps) {
         {closed ? (
           <Callout ref={closedRef} messageId={`${headingId}-closed`} message={DAY_COPY.closed} />
         ) : null}
+        {/* The prototype's order: anything moved away, the rest line, then the cards (P4). */}
+        <MovedAwayNotice plan={plan} programName={programName} />
         {rest ? (
           <p
             className={cn(
@@ -229,6 +249,9 @@ function DayBody({ plan, actions }: DayScreenProps) {
               notSaved={notSavedIn(key)}
               saving={saving}
               busy={busyIn(key)}
+              firstDueDay={workout.moved?.firstDueDay ?? plan.day}
+              moveControl={moveControl}
+              staysText={staysText}
             />
           );
         })}

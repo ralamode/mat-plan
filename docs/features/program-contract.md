@@ -787,7 +787,8 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
     screens ignore the new keys, **never that any screen uses them** (that is each lane's own
     test). A key a lane starts reading is excused, for that screen only, in the test's
     `DAY_SCREEN_READS`, with a control that removing it changes a render (`rows[].unticked`, chunk 3a
-    L1-1; every other G1 path is still stripped and asserted absent). A pending fixture's new key
+    L1-1; `movedAway` and `workouts[].moved`, L1-3, their unread sub-keys listed in
+    `DAY_UNREAD_BELOW`; every other G1 path is still stripped and asserted absent). A pending fixture's new key
     path outside `G1_READ_PATHS` fails it. The result values
     each lane builds against are `fixtures/results.ts`, which the registry's examples import and
     PR 8's fakes deep-equal. **They are `fixtures/pending.ts`, on their own subpath, never the
