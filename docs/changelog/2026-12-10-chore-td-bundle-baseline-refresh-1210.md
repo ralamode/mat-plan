@@ -10,13 +10,17 @@ Tech debt. Nothing on the screen changes, and no code changes. The 8 KiB toleran
   baseline at its base, summed per route, comes to main's drift exactly. #975, #977, #979 and #982
   skipped the build (docs only); #976 and #968 measured 0 on every row; #984 adds nothing on top of
   #978 and #981; #989 adds 45 B on `/design/program` only.
+- While this PR waited, #987 pasted a full baseline from its own run, which carried the drift below
+  along with its own growth. #988 and #992 then merged on top of it, so the baseline here is this
+  PR's run on `main` at `26e2a618` (48648656424), pasted verbatim. Its second step is attributed
+  below the first.
 
-## The reset, attributed (bytes, first-load uncompressed JS)
+## Step 1: #962's paste to `main` at `c2de20dc` (bytes, first-load uncompressed JS)
 
 `Baseline` is #962's file. `main` is #989's last PR run (48619105224), built on `b68c788b` plus
 #989, which is `main` at `c2de20dc`. Every row adds up: baseline + drift = main. The new baseline
-is that measurement; this PR's own run after merging `main` in must equal it on every row (the
-guard's check), and #984's run (48613586623) equals it on every row but `/design/program`.
+was that measurement at first, and #984's run (48613586623) equals it on every row but
+`/design/program`. Step 2 carries it forward to the baseline this PR pastes.
 
 | Route                                                                               | Baseline (#962) |      main | Drift since #962, by PR                    |
 | ----------------------------------------------------------------------------------- | --------------: | --------: | ------------------------------------------ |
@@ -35,7 +39,42 @@ guard's check), and #984's run (48613586623) equals it on every row but `/design
 | `/settings`                                                                         |         737,079 |   737,946 | +867: #978 +867                            |
 | `/sign-in/[[...rest]]`                                                              |         724,559 |   725,426 | +867: #978 +867                            |
 
-## Why each move over 256 B happened
+## Step 2: `c2de20dc` to `main` at `26e2a618`
+
+`c2de20dc` is step 1's `main` column. `26e2a618` is this PR's run 48648656424 (`main` plus this
+PR's docs and comment). Every row adds up exactly, from each PR's own run against `main` at its base:
+
+| Route                                                                               | `c2de20dc` | `26e2a618` | Drift, by PR                                |
+| ----------------------------------------------------------------------------------- | ---------: | ---------: | ------------------------------------------- |
+| `(lazy client chunks)`                                                              |     24,460 |     24,460 | 0                                           |
+| `/` · `/_not-found` · `/privacy`                                                    |    531,364 |    532,295 | +931: #992 +931                             |
+| `/design/program`                                                                   |  1,167,520 |  1,180,768 | +13,248: #987 +12,332, #992 +569, #988 +347 |
+| `/design/tokens`                                                                    |    770,201 |    770,770 | +569: #992 +569                             |
+| `/p`                                                                                |    748,273 |    749,204 | +931: #992 +931                             |
+| `/p/[profileId]`                                                                    |  1,017,902 |  1,018,914 | +1,012: #992 +569, #988 +347, #987 +96      |
+| `/p/[profileId]/edit`                                                               |    866,774 |    867,343 | +569: #992 +569                             |
+| `/p/[profileId]/routine`                                                            |    864,477 |    865,046 | +569: #992 +569                             |
+| `/p/new`                                                                            |    909,828 |    910,855 | +1,027: #992 +931, #987 +96                 |
+| `/programs`                                                                         |    907,878 |    908,905 | +1,027: #992 +931, #987 +96                 |
+| `/programs/[programId]`                                                             |    982,111 |    995,012 | +12,901: #987 +12,332, #992 +569            |
+| `/programs/[programId]/workouts/[workoutId]` · `/programs/[programId]/workouts/new` |  1,008,908 |  1,009,573 | +665: #992 +569, #987 +96                   |
+| `/settings`                                                                         |    737,946 |    738,515 | +569: #992 +569                             |
+| `/sign-in/[[...rest]]`                                                              |    725,426 |    726,357 | +931: #992 +931                             |
+
+- **#987, +12,332 B on `/design/program` and `/programs/[programId]`.** The Move day sheet and its
+  model, on the program page that opens it and the preview that renders it; +96 B on five more
+  routes, through a chunk they share. #987 pasted its own run; its paste predated #989's +45 B
+  on `/design/program`, which is why its run read +45 B against itself.
+- **#992, +569 B on every route, +931 B on seven.** The polite live region now in the root layout
+  accounts for the 569 B every route carries; the other 362 B on seven routes is the rest of the
+  same change, as #992's own run measured it, not split further. A needed a11y fix, inside the
+  tolerance.
+- **#988, +347 B on `/p/[profileId]` and `/design/program`.** A set un-ticked earlier keeps its
+  numbers after a reload, on the day page and the preview that renders it.
+- #991 (e2e only) and #993 (docs and mutation numbers) do not reach the bundle.
+- Runs: #987 48631901418, #988 48624639789, #992 48630321751 (each on a base that holds step 1).
+
+## Why each step 1 move over 256 B happened
 
 - **#978, +867 B on every route.** 838 B of it is the sign-in page's copy object, `SIGN_IN_COPY` in
   `lib/constants.ts`. The setup screen is the first client component to read it, for one link label

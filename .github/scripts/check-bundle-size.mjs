@@ -59,9 +59,9 @@
  *   A row that moves by more than NOISE_BYTES without a reason in the PR is explained from
  *   `next build --analyze` before the paste, never absorbed by it.
  * Last refresh (dated summary, three lines; points at its commit):
- *   2026-12-10 (td-bundle-baseline-refresh-1210, main's CI run 48619105224): #978 +4.1 KiB on
- *   `/design/program` and +867 B on every route (838 B avoidable: `SIGN_IN_COPY` in the shared
- *   chunk, a tech-debt row), #981 +2.3 KiB on two program routes, #989 +45 B; its fragment.
+ *   2026-12-10 (td-bundle-baseline-refresh-1210, CI run 48648656424 on main 26e2a618): #978 +867 B
+ *   on every route (838 B avoidable: `SIGN_IN_COPY` in the shared chunk, a tech-debt row), #987
+ *   +12 KiB and #978/#981 +6.6 KiB on program routes, #992 +569 to +931 B everywhere; its fragment.
  *
  * Usage (CI only; there is no local script, and a local build's bytes differ from CI's):
  *   node .github/scripts/check-bundle-size.mjs [--next-dir apps/web/.next] [--summary <path>]
