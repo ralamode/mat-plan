@@ -1149,7 +1149,13 @@ export function MovementPicker({
               {/* No match at all: the list beneath is the filtered one, never the whole (P10). With
                   matches the filters hide, it is not shown: a kid reads it as results for the query
                   (the accepted prototype shows it only when nothing matched). */}
-              {shown === 0 && result.outsideFilters === 0 ? filteredBrowse : null}
+              {shown === 0 && result.outsideFilters === 0 ? (
+                <>
+                  {/* As below: `existingOnly` says on screen that nothing matched (R2). */}
+                  {existingOnly ? <ListLine text={COPY.statusNoMatches} /> : null}
+                  {filteredBrowse}
+                </>
+              ) : null}
             </>
           ) : deferredTrimmed === '' ? (
             // P12's order: Your custom items, Recent, Today's program, All movements.

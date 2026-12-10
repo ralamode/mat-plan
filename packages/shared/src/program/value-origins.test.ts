@@ -393,13 +393,12 @@ describe('rowCopy and the copied fill (R1, L2, L4)', () => {
     });
   });
 
-  it('a type with no reps copies nothing', () => {
-    const plank = {
-      trackingType: 'time_sets' as const,
-      target: null,
-      rows: [{ set: 1, logged: { values: { quantities: [] } } }],
-    };
-    expect(rowCopy(plank, 2)).toBeNull();
+  it('a type with no reps copies nothing, even from a source row that holds reps', () => {
+    // The source row holds reps, so only the type's own fields can refuse the copy.
+    const timed = { ...item([loggedRow(1, 10)]), trackingType: 'time_sets' as const };
+    expect(rowCopy(timed, 2)).toBeNull();
+    // Control: the same rows on a type with reps copy.
+    expect(rowCopy(item([loggedRow(1, 10)]), 2)).toEqual({ reps: 10, set: 1 });
   });
 
   it('an empty reps field is filled from the copy, `copied` with its set; sent reps are never replaced', () => {
