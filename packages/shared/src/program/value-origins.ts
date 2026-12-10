@@ -102,9 +102,10 @@ export type HeldRow = { values: RowValues; origins?: ValueOrigins };
  * - A type with no numbers (a Check) stores no origins block: `undefined`.
  *
  * So a ✓ passes the row's `unticked` as `held` (or nothing), and an amend passes the row's
- * `logged`, whose every number it sends. `copied` (L4, the fill from the set before) and re-marking
- * a newly typed number (RG30) are not derived here yet: they are 2w's and G1b's, later sources of a
- * fill, and the per-number `{ origin, set, noCopy }` entry is the data they land in.
+ * `logged`, whose every number it sends. `copied` (L4, the fill from the set before) is not derived
+ * here: `fillRowWithOrigins` fills it and names it, because only a fill knows a copy was taken.
+ * Re-marking a newly typed number (RG30) is G1b's; the per-number `{ origin, set, noCopy }` entry is
+ * the data it lands in.
  */
 export function rowOrigins(
   trackingType: TrackingType,
@@ -141,20 +142,77 @@ export function rowOrigins(
 }
 
 /**
+ * What a ✓ copies forward from the set before (spec L2 and L4, § Delta 1; chunk 3a's R1): the
+ * reps, and the set they came from. G1a copies no quantity; G1b's weights add theirs here.
+ */
+export type RowCopy = { readonly reps: number; readonly set: number };
+
+/** The row facts `rowCopy` reads: a day item's (`DayItem`), or the writer's own read of the same. */
+export type CopySource = {
+  trackingType: TrackingType;
+  target: PrescribedTarget | null;
+  rows: readonly { set: number; logged: { values: RowValues } | null }[];
+};
+
+/**
+ * **What an empty reps field on set `set` copies, or `null`** (spec L2, § Delta 1; L4): the one copy
+ * rule, so the day fake, 2w's writer and the screen's muted placeholder cannot disagree (owed line
+ * P80: "never a copy of the rule").
+ *
+ * - **The nearest logged earlier set** is the source: the highest set number below `set` with a
+ *   logged row. An un-ticked row is not logged, so it is never a source, and the rule never looks
+ *   further back than that one set.
+ * - **A copy equal to what the field would show anyway gives way to that base** (L2's equality
+ *   rule, "the same equality rule applies to reps"): the base is the prescription's reps, so a copy
+ *   equal to them is `null` here and the fill stores `prescribed`. With no prescribed reps, any copy
+ *   differs from the base.
+ * - A type with no reps, or a source row with no reps, copies nothing.
+ * - **Never-copy (L9) does not reach reps:** the mark is on a quantity only (`valueOriginsSchema`),
+ *   and G1a copies no quantity. G1b, which copies weights, adds the mark's rule here: a marked
+ *   source is skipped without looking further back.
+ *
+ * The rows may be in any order. The screen reads the copy for its placeholder from this (plan
+ * § L1-2); a ✓ passes it to `fillRowWithOrigins`.
+ */
+export function rowCopy(item: CopySource, set: number): RowCopy | null {
+  if (!TRACKING_TYPE_FIELDS[item.trackingType].reps) return null;
+  let source: { set: number; values: RowValues } | null = null;
+  for (const row of item.rows) {
+    if (row.logged && row.set < set && (!source || row.set > source.set)) {
+      source = { set: row.set, values: row.logged.values };
+    }
+  }
+  const reps = source?.values.reps;
+  if (!source || reps === undefined || reps === item.target?.reps) return null;
+  return { reps, set: source.set };
+}
+
+/**
  * A ✓'s stored values and their origins together: `fillRowValues`, then `rowOrigins` over the
- * row's `unticked` (L5). `null` where `fillRowValues` refuses (`bad_value`). An absent number is
- * the prescription's, as for any ✓ (`rowWriteSchema`): the screen fills its fields with the held
- * numbers and sends them, so an un-ticked set ✓'d unchanged keeps its held origins. A held quantity
- * in a unit other than the item's is refused like any other (`null`), so the screen leaves it out.
+ * row's `unticked` (L5). `null` where `fillRowValues` refuses (`bad_value`).
+ *
+ * **An absent number is filled in L2's order** (spec § Delta 1, § Delta 7 decision 3): the reps
+ * from `copy` (`rowCopy`'s answer for this set, never one built by hand), stored `copied` with the
+ * set it came from; else the prescription's, `prescribed`; else `bad_value`. Without `copy` the
+ * fill is the prescription's alone. A number sent is never replaced by the copy, whatever it holds.
+ *
+ * The screen fills its fields with the held numbers and sends them, so an un-ticked set ✓'d
+ * unchanged keeps its held origins, `copied` and its `set` included (RG07). A number left out is
+ * filled as above, never from the held row. A held quantity in a unit other than the item's is
+ * refused like any other (`null`), so the screen leaves it out.
  */
 export function fillRowWithOrigins(
   item: { trackingType: TrackingType; unit: Unit | null },
   sent: RowValues,
   target: PrescribedTarget | null,
   unticked?: HeldRow,
+  copy?: RowCopy | null,
 ): { values: RowValues; origins?: ValueOrigins } | null {
-  const values = fillRowValues(item, sent, target);
+  const copying =
+    copy && sent.reps === undefined && TRACKING_TYPE_FIELDS[item.trackingType].reps ? copy : null;
+  const values = fillRowValues(item, copying ? { ...sent, reps: copying.reps } : sent, target);
   if (!values) return null;
   const origins = rowOrigins(item.trackingType, values, sent, unticked);
+  if (copying && origins) origins.reps = { origin: VALUE_ORIGIN.copied, set: copying.set };
   return origins ? { values, origins } : { values };
 }

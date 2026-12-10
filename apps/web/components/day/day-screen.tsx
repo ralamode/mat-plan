@@ -1,11 +1,12 @@
 'use client';
 
-import { isoDayDiff, type DayActions, type DayPlan } from '@mat-plan/shared';
+import { isoDayDiff, type CatalogHowTo, type DayActions, type DayPlan } from '@mat-plan/shared';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { Announcer } from '@/components/ui/announcer';
 import { Callout } from '@/components/ui/callout';
+import type { MovementPickerData } from '@/lib/movements/movement-option';
 import { NAME_WRAP_CLASS, NOTICE_CLASS } from '@/lib/constants';
 import { deviceToday } from '@/lib/date';
 import { cn } from '@/lib/utils';
@@ -46,6 +47,16 @@ export type DayScreenProps = {
    * until `moveWorkout`'s integration PR hands lane P's sheet in; then no card shows the line.
    */
   moveControl?: ReactNode;
+  /**
+   * **What "Add an extra"'s picker lists** (Beta 1 crossing 3; chunk 3a's R3, for L1-4): the
+   * household's movements, as the program builder's picker reads them. The preview harness passes
+   * its `picker-options` fixture now; the live page passes the real read at `addExtra`'s Gate B
+   * (crossing 3 step 4). Omitted, no extra can be picked, so L1-4 offers "Add an extra" only when
+   * both this and `actions.addExtra` are handed in.
+   */
+  picker?: MovementPickerData;
+  /** "How to" for a library row in that picker (CAT-3 P16): the caller's, as for the builder. */
+  howTo?: (publicId: string) => Promise<CatalogHowTo | null>;
 };
 
 /**
@@ -87,13 +98,15 @@ function pinned(actions: DayActions, plan: Pick<DayPlan, 'day' | 'today'>): DayA
   };
 }
 
-export function DayScreen({ plan, actions, moveControl }: DayScreenProps) {
+export function DayScreen({ plan, actions, moveControl, picker, howTo }: DayScreenProps) {
   return (
     <DayBody
       key={`${plan.profilePublicId}/${plan.day}`}
       plan={plan}
       actions={actions}
       moveControl={moveControl}
+      picker={picker}
+      howTo={howTo}
     />
   );
 }

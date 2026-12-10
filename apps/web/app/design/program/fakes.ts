@@ -24,6 +24,7 @@ import {
   renameProgramSchema,
   ROW_REFUSAL,
   rowAmendSchema,
+  rowCopy,
   rowOrigins,
   rowRetickSchema,
   rowUntickSchema,
@@ -427,12 +428,15 @@ export function createFakeDayActions(
         // pre-check, and learns a set is taken from the database's arbiter at the insert. So a bad
         // number on a set that is already logged answers `bad_value`, not `slot_taken`.
         let row = item.rows.find((r) => r.set === write.set);
-        // Over an un-ticked set, a number sent unchanged keeps what it held (P80, L5).
+        // Over an un-ticked set, a number sent unchanged keeps what it held (P80, L5); empty reps
+        // copy the nearest logged earlier set's, unless they equal the prescription's (L2, L4, R1).
+        // ⚠️ The live writer fills from the prescription only until 2w (owed line P80).
         const filled = fillRowWithOrigins(
           item,
           write.values,
           item.target,
           row?.logged ? undefined : row?.unticked,
+          rowCopy(item, write.set),
         );
         if (!filled) return refuse(ROW_REFUSAL.bad_value);
         if (row?.logged) return refuse(ROW_REFUSAL.slot_taken);

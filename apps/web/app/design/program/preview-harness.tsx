@@ -160,6 +160,9 @@ function named<T>(fixtures: Record<string, T>, name: string): T {
   return fixture;
 }
 
+/** What the day screen's picker lists: the builder's picker fixture (crossing 3; chunk 3a's R3). */
+const DAY_PICKER = { options: pickerOptions } as const;
+
 /** What every builder screen's fake starts from: the prototype's Programs list and its catalog. */
 const BUILDER: FakeProgramState = {
   programs: [...programsList],
@@ -307,7 +310,8 @@ function DayPreview({ selection }: { selection: PreviewSelection }) {
             : undefined
         }
       />
-      <DayScreen plan={plan} actions={fake.actions} />
+      {/* "Add an extra"'s picker (crossing 3, R3): the same fixture the builder's picker lists. */}
+      <DayScreen plan={plan} actions={fake.actions} picker={DAY_PICKER} howTo={previewHowTo} />
     </>
   );
 }

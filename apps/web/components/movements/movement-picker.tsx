@@ -181,13 +181,27 @@ export type MovementPickerProps = {
 } & (
   | {
       /** `typed` is a deliberate "use as typed" tap: the caller owns where the name goes (P6). */
-      onPick: (
-        picked: { kind: 'existing'; option: MovementOptionDTO } | { kind: 'typed'; name: string },
-      ) => void;
+      onPick: (picked: PickedExisting | { kind: 'typed'; name: string }) => void;
+      existingOnly?: false;
       multiple?: never;
     }
-  | { multiple: MultiPick; onPick?: never }
+  | {
+      /**
+       * **Listed movements only** (Beta 1 chunk 3a's R2, for "Add an extra"): a caller that stores
+       * a movement id and cannot make an item (K9). No "Use as typed" and no hint for it; the
+       * search's placeholder does not offer a new movement; and a query that finds nothing says
+       * so on screen, as the prototype's "No item matches." does, because the status region is
+       * read aloud only. So `onPick` never receives a typed name.
+       */
+      existingOnly: true;
+      onPick: (picked: PickedExisting) => void;
+      multiple?: never;
+    }
+  | { multiple: MultiPick; onPick?: never; existingOnly?: never }
 );
+
+/** A single-mode pick of a listed movement. */
+type PickedExisting = { kind: 'existing'; option: MovementOptionDTO };
 
 /**
  * What the list shows (CAT-3 B1): the library's search, with short forms, part of another name and
@@ -298,6 +312,7 @@ export function MovementPicker({
   currentId,
   returnFocusTo,
   onPick,
+  existingOnly,
   multiple,
   onReturned,
   howTo,
@@ -665,7 +680,8 @@ export function MovementPicker({
   // to `''`; a fold-based check would drop them into browse mode and never render the disabled
   // footer Decision 8 promises for them. Probed by replacing this with a fold-based test, which
   // reddens the aria-disabled cases.
-  const offersTyped = deferredTrimmed !== '' && !listed;
+  // Never for a caller that cannot make an item (`existingOnly`, R2).
+  const offersTyped = !existingOnly && deferredTrimmed !== '' && !listed;
   // The reason comes from the SCHEMA, so the UI never hand-composes a rule the boundary owns. A name
   // breaking two rules shows the first, by `typedMovementNameIssues`' order.
   const typedNameIssue = useMemo(() => {
@@ -892,7 +908,8 @@ export function MovementPicker({
                 if (!enterTarget) {
                   // Nothing to pick. On a phone the Search key still puts the keyboard away, so
                   // the rows it is covering show: several matches, near misses, some-words.
-                  if (!prefersFineFocus() && shown > 0) {
+                  // With `existingOnly` and nothing listed, the browse tree beneath is all there is.
+                  if (!prefersFineFocus() && (shown > 0 || existingOnly)) {
                     e.currentTarget.blur();
                   }
                   return;
@@ -919,7 +936,11 @@ export function MovementPicker({
               autoCapitalize="words"
               spellCheck={false}
               enterKeyHint="search"
-              placeholder={multiple?.searchPlaceholder ?? COPY.searchPlaceholder}
+              // `existingOnly` offers no new movement, so its placeholder does not invite one (R2).
+              placeholder={
+                multiple?.searchPlaceholder ??
+                (existingOnly ? COPY.searchLabel : COPY.searchPlaceholder)
+              }
               aria-describedby={sheetStatusId(SHEET_ID)}
               // The placeholder is the field's only visible label: muted text, not the 3.74:1 default.
               className={cn(
@@ -989,7 +1010,7 @@ export function MovementPicker({
                   aria-describedby={TYPED_HINT_ID}
                   onClick={() => {
                     // focusable but inert, with the reason in the hint
-                    if (typedNameIssue) return;
+                    if (typedNameIssue || existingOnly) return;
                     onPick({ kind: 'typed', name: deferredTrimmed });
                     onOpenChange(false);
                   }}
@@ -1186,7 +1207,12 @@ export function MovementPicker({
           ) : (
             // No matches at all: All movements stays reachable under the "No matches" status, so the
             // sheet is never a dead end. No custom section: the search already looked there.
-            browse
+            // ⚠️ The status is read aloud only. Elsewhere "Use as typed" is the visible sign that
+            // nothing matched; `existingOnly` has none, so it says so on screen (R2, UX P1-1).
+            <>
+              {existingOnly ? <ListLine text={COPY.statusNoMatches} /> : null}
+              {browse}
+            </>
           )}
         </>
       )}
