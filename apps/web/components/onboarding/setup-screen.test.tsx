@@ -144,7 +144,7 @@ describe('SetupScreen', () => {
     expect(setupHousehold).toHaveBeenCalledTimes(1);
   });
 
-  it('after not found, the remounted screen sends the new clientId, never the first', async () => {
+  it('after not found, a remount sends the clientId it was given, not the refused one', async () => {
     // The full load renders the page afresh with a new id; a remount is that page's screen.
     const { setupHousehold, actions, view } = mount(answering(SETUP_RESULTS.notFound));
     fireEvent.click(submit());

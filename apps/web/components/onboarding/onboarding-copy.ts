@@ -62,7 +62,8 @@ export const ONBOARDING_COPY = {
     feedbackBefore:
       'Questions, feedback, or a request about your data: write to the address in the ',
     feedbackLink: 'privacy notice',
-    feedbackAfter: ', under “Asking for anything”.',
+    /** The notice is long and its headings have no anchors yet: say where the section is. */
+    feedbackAfter: ', under “Asking for anything”, near the end.',
   },
 } as const;
 
