@@ -1613,13 +1613,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "term": [
           {
             "k": "text",
-            "text": "The record of a deletion or removal you asked for (no names)"
+            "text": "A record of a deletion or removal you asked for"
           }
         ],
         "desc": [
           {
             "k": "text",
-            "text": "7 days and 6 hours after it is carried out; longer only while the request waits. See \"Deleting your data\"."
+            "text": "7 days and 6 hours after it is carried out. No one's name. Longer only in the cases under \"Deleting your data\"."
           }
         ]
       },
@@ -2174,7 +2174,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " A program you\nask to have removed is removed right after it. If, in between, another athlete starts on that\nprogram or logs against it, it is not removed, and we ask you again; if you don't reply within 30\ndays, it is kept. If something on our side holds a removal up, we remove it as soon as we have fixed\nthat, and ask you again if it takes more than a week. A copied workout or a movement you ask to have removed is removed afterwards too, as\nits own request (below). For an athlete, the record of the deletion holds the athlete's internal identifier,\nthe internal identifier of the household the request came from, whether the owner or the adult\nathlete asked, and the internal identifier of each program we asked you about with your answer (keep\nor remove; never its name), and no login ids unless their account went too. If you withdraw the\nrequest, it is deleted then; otherwise it is deleted 7 days and 6 hours after the erasure. Removing\na program keeps a record of its own: the internal identifier of the household and of each program\nremoved, and of each copied workout we kept with your answer, and whether it was removed. It is\ndeleted 7 days and 6 hours after the removal. When we have asked you again, it is kept until you\nanswer or the 30 days are up, and if the program is kept, it is deleted then. Any athlete can be erased on request: every athlete in the app was\nadded through it."
+        "text": " A program you\nask to have removed is removed right after it. If, in between, another athlete starts on that\nprogram or logs against it, it is not removed, and we ask you again; if you don't reply within 30\ndays, it is kept. If something on our side holds a removal up, we remove it as soon as we have fixed\nthat, and ask you again if it takes more than a week. A copied workout or a movement you ask to have removed is removed afterwards too, as\nits own request (below). For an athlete, the record of the deletion holds the athlete's internal identifier,\nthe internal identifier of the household the request came from, whether the owner or the adult\nathlete asked, and the internal identifier of each program we asked you about with your answer (keep\nor remove; never its name), and no login ids unless their account went too. If you withdraw the\nrequest, it is deleted then; otherwise it is deleted 7 days and 6 hours after the erasure. Removing\na program keeps a record of its own: the internal identifier of the household and of each program\nremoved, and of each copied workout we kept with your answer, and whether it was removed. It is\ndeleted 7 days and 6 hours after the removal. If we had to ask you again, the record is kept until\nyou answer or the 30 days are up: if the program is then kept, the record is deleted straight away;\nif it is removed, 7 days and 6 hours after that. Any athlete can be erased on request: every athlete in the app was\nadded through it."
       }
     ]
   },
@@ -2192,7 +2192,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " First we tell you which athletes it affects, and offer a change that\ntouches nobody's data instead: a rename where one is possible; for a program, taking everyone off it; for a workout, taking\nit off the week. If an adult athlete is affected, they are told first, can't cancel it, and are sent their own copy of their record of being on it and their targets; the removal waits until they confirm they have it, for at most 3 days. Otherwise it is removed with no waiting period. A restore point is held for 3 days afterwards. The removal keeps a short record: the internal identifier of what was removed (for a rename, the new name), how we confirmed the request, your answers and the dates, and no one's name; it is deleted 7 days and 6 hours after the removal. What athletes logged keeps its names: a workout's name as it was on the day, the movement\nnames, the targets as they were prescribed and the name of a group of exercises stay on their logs,\nso a movement something logged still uses is not removed. The athletes' record of being on a removed\nprogram, and the targets set for them on it, are deleted with it, and their logs no longer count toward that program or workout in a per-program report. How it is done is in the public\nrunbook, \"Remove one program, workout or typed item on request\"."
+        "text": " First we tell you which athletes it affects, and offer a change that\ntouches nobody's data instead: a rename where one is possible; for a program, taking everyone off it; for a workout, taking\nit off the week. If an adult athlete is affected, they are told first, can't cancel it, and are sent their own copy of their record of being on it and their targets; the removal waits until they confirm they have it, for at most 3 days. Otherwise it is removed with no waiting period. A restore point is held for 3 days afterwards. The removal keeps a short record: the internal identifier of what was removed (and, for a rename, the new name), how we confirmed the request, your answers and the dates, and no one's name. It is deleted 7 days and 6 hours after the removal, longer than the restore point, so that it outlasts every backup copy we keep that could still hold what was removed. What athletes logged keeps its names: a workout's name as it was on the day, the movement\nnames, the targets as they were prescribed and the name of a group of exercises stay on their logs,\nso a movement something logged still uses is not removed. The athletes' record of being on a removed\nprogram, and the targets set for them on it, are deleted with it, and their logs no longer count toward that program or workout in a per-program report. How it is done is in the public\nrunbook, \"Remove one program, workout or typed item on request\"."
       }
     ]
   },
@@ -2249,8 +2249,17 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "k": "p",
     "children": [
       {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
+            "text": "Today, a deletion cannot be undone"
+          }
+        ]
+      },
+      {
         "k": "text",
-        "text": "Because a deletion is meant to be permanent (after 7 days nothing can bring it back, and before\nthen only the person who confirmed it can ask: see \"What remains afterwards\"), both of the steps\nbelow stay in place:"
+        "text": " (\"What remains afterwards\" says what is being built). So\nboth of the steps below stay in place:"
       }
     ]
   },
@@ -2370,33 +2379,33 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " deleting, as the\nonly protection against someone having your data destroyed fraudulently; then it is deleted too.\n"
+              "text": " deleting, so\nthat a deletion obtained by fraud could be put right; then it is deleted too. ⚠️ "
             },
             {
               "k": "strong",
               "children": [
                 {
                   "k": "text",
-                  "text": "Within those 7 days, a deleted household is put back only if the person who confirmed the\ndeletion asks"
+                  "text": "Today we cannot\nuse it to put a household back:"
                 }
               ]
             },
             {
               "k": "text",
-              "text": ", on the same email thread, and signs the consent form again. Only that person's\nsign-in gets access back; anyone else is invited again. A withdrawal of consent is never undone\nbecause someone else asked, and neither is an adult athlete's own erasure. One athlete's erasure\nis not put back. ⚠️ "
+              "text": " it is a copy of every family's data, so restoring it would also\nundo every other family's changes since it was made. Until a way to put back one household on its\nown is built and tested, the confirmation and the 7-day pause above are the protection. Once it\nis, "
             },
             {
               "k": "strong",
               "children": [
                 {
                   "k": "text",
-                  "text": "Putting back one household on its own is not built or rehearsed yet."
+                  "text": "a deleted household is put back within those 7 days only if the adult who signed its consent\nform asks"
                 }
               ]
             },
             {
               "k": "text",
-              "text": "\nUntil it is, restoring the copy would also undo every other family's changes since it was made,\nso it is not done: treat a deletion as final from the moment it runs."
+              "text": ": we confirm it on the email thread that form was exchanged on and wait for the reply\nthere, exactly as for a deletion, and they sign the consent form again first. Only that adult's\nsign-in gets access back; anyone else gets access again only if they invite them. A household\ndeleted because its consent was withdrawn is never put back because someone else asked. What is\nbeing built puts back a whole household, not one athlete."
             }
           ]
         }
@@ -2416,7 +2425,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " So that if a backup ever has to be restored, your\ndeletion is applied again rather than quietly undone. It holds an internal identifier for your\nhousehold, your login ids and which of them signed the consent form, how we confirmed the request,\nand whether the deletion has been done — "
+              "text": " So that if a backup ever has to be restored, your\ndeletion is applied again rather than quietly undone. It holds an internal identifier for your\nhousehold, your login ids, which of them signed the consent form and whether each was deleted or\nkept, how we confirmed the request, the dates, whether you took a full copy, and whether the\ndeletion has been done — "
             },
             {
               "k": "strong",
@@ -2429,7 +2438,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ". If the household is ever put back, it also\nholds when and on which thread that was asked, and which copy it came from. It is kept outside the\nsource code and the database, and it is deleted "
+              "text": ". If your household is ever put back, it also holds when and\non which email thread that was asked, and which backup it was restored from. It is kept outside\nthe source code and the database. It is deleted "
             },
             {
               "k": "strong",
@@ -2442,7 +2451,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " after the deletion (after\nthe household was put back, if it was): by then no copy of the database from before it is left,\nbecause the restore point is held for 7 days and a point-in-time copy reaches back 6 hours."
+              "text": " after the deletion (or\nafter your household was put back): by then we have deleted the restore point, and the database\nprovider's own point-in-time history reaches back only 6 hours. If you cancel before anything is\ndeleted, the record is deleted then; if you cancel after we have started, it is kept until the\nrestore point cut for it is deleted, plus 6 hours."
             }
           ]
         }
@@ -2605,13 +2614,26 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "Every record of a deletion or removal is now kept 7 days and 6 hours after it is carried out,\nand then deleted."
+                  "text": "Every record of a deletion or removal is now kept for the same time: 7 days and 6 hours after\nit is carried out, then deleted."
                 }
               ]
             },
             {
               "k": "text",
-              "text": " Until now, a record of a removal was kept until the restore window covering\nit had passed, and the household's record once its restore windows had. By then no copy of\nthe database from before the deletion is left. A record still waiting on a request is kept while\nit waits, as before. The record of removing a program, a workout or a typed movement on its own is\nnow listed under \"Deleting your data\"."
+              "text": " For removing a program, a workout or a typed movement on its\nown, that is "
+            },
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "about four days longer"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " than before (it was 3 days); for a household or an athlete\nit is about the same as before, now stated exactly. A record still waiting on your answer is kept\nwhile it waits, as before. The record of removing a program, a workout or a typed movement on its\nown was not listed before; it now is, under \"Deleting your data\"."
             }
           ]
         }
@@ -2625,13 +2647,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "The record of a household's deletion says which sign-in signed the consent form, and whether\nthe deletion is done."
+                  "text": "The record of a household's deletion now says which sign-in signed the consent form, whether\neach sign-in was deleted or kept, and whether the deletion is done."
                 }
               ]
             },
             {
               "k": "text",
-              "text": " If the household is ever put back, it also says when and on which thread\nthat was asked, and which copy it came from."
+              "text": " If the household is ever put\nback, it also says when and on which email thread that was asked, and which backup it was restored\nfrom."
             }
           ]
         }
@@ -2645,13 +2667,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "Who can ask for a deleted household to be put back, within the 7 days the restore point is\nheld:"
+                  "text": "A deletion still cannot be undone."
                 }
               ]
             },
             {
               "k": "text",
-              "text": " only the person who confirmed the deletion, on the same thread, after signing the consent\nform again; only their sign-in gets access back. A withdrawal of consent or an adult athlete's\nown erasure is never undone because someone else asked, and one athlete's erasure is not put back.\nPutting back one household on its own is not built or rehearsed yet, so until it is, a deletion\nis final."
+              "text": " We now say how putting a household back will work once it\nis built: within the 7 days the restore point is held, only the adult who signed the consent form\ncan ask, confirmed on that form's email thread, and only their sign-in gets access back. It will put\nback a whole household, not one athlete."
             }
           ]
         }
@@ -3579,7 +3601,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " re-reviewed against the deletion record's new format and the restore it serves: every record of a deletion or removal is kept 7 days and 6 hours, the household's record says which sign-in signed the consent form, who may ask for a deleted household to be put back (and that this is not built yet), and \"cannot be undone\" is now \"meant to be permanent\".\n"
+        "text": " re-reviewed against the deletion record's new format and the restore it serves: every record of a deletion or removal is kept 7 days and 6 hours, the household's record says which sign-in signed the consent form, who may ask for a deleted household to be put back once that is built, and that today a deletion cannot be undone.\n"
       },
       {
         "k": "strong",

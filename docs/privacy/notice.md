@@ -225,7 +225,7 @@ Clerk's own usage reporting is switched off in this app's code rather than left 
 | Server error reports                                                          | 30 days                                                                                                                                                                |
 | Server request logs                                                           | 24 hours                                                                                                                                                               |
 | Database backups                                                              | Point-in-time recovery: 6 hours. See below for the separate 7-day restore point.                                                                                       |
-| The record of a deletion or removal you asked for (no names)                  | 7 days and 6 hours after it is carried out; longer only while the request waits. See "Deleting your data".                                                             |
+| A record of a deletion or removal you asked for                               | 7 days and 6 hours after it is carried out. No one's name. Longer only in the cases under "Deleting your data".                                                        |
 | An export you have downloaded                                                 | Yours — we cannot keep or delete it                                                                                                                                    |
 | The public source code                                                        | Permanently, including its history                                                                                                                                     |
 | A sign-in account kept after your household is deleted ("Deleting your data") | Held by Clerk until its holder asks for it to be deleted, or, for one that joined another household, until that household is deleted. Nothing else removes it.         |
@@ -335,14 +335,15 @@ or remove; never its name), and no login ids unless their account went too. If y
 request, it is deleted then; otherwise it is deleted 7 days and 6 hours after the erasure. Removing
 a program keeps a record of its own: the internal identifier of the household and of each program
 removed, and of each copied workout we kept with your answer, and whether it was removed. It is
-deleted 7 days and 6 hours after the removal. When we have asked you again, it is kept until you
-answer or the 30 days are up, and if the program is kept, it is deleted then. Any athlete can be erased on request: every athlete in the app was
+deleted 7 days and 6 hours after the removal. If we had to ask you again, the record is kept until
+you answer or the 30 days are up: if the program is then kept, the record is deleted straight away;
+if it is removed, 7 days and 6 hours after that. Any athlete can be erased on request: every athlete in the app was
 added through it.
 
 **A program, a workout or a movement you typed can't be deleted in the app, but the household owner
 can ask and it is removed.** First we tell you which athletes it affects, and offer a change that
 touches nobody's data instead: a rename where one is possible; for a program, taking everyone off it; for a workout, taking
-it off the week. If an adult athlete is affected, they are told first, can't cancel it, and are sent their own copy of their record of being on it and their targets; the removal waits until they confirm they have it, for at most 3 days. Otherwise it is removed with no waiting period. A restore point is held for 3 days afterwards. The removal keeps a short record: the internal identifier of what was removed (for a rename, the new name), how we confirmed the request, your answers and the dates, and no one's name; it is deleted 7 days and 6 hours after the removal. What athletes logged keeps its names: a workout's name as it was on the day, the movement
+it off the week. If an adult athlete is affected, they are told first, can't cancel it, and are sent their own copy of their record of being on it and their targets; the removal waits until they confirm they have it, for at most 3 days. Otherwise it is removed with no waiting period. A restore point is held for 3 days afterwards. The removal keeps a short record: the internal identifier of what was removed (and, for a rename, the new name), how we confirmed the request, your answers and the dates, and no one's name. It is deleted 7 days and 6 hours after the removal, longer than the restore point, so that it outlasts every backup copy we keep that could still hold what was removed. What athletes logged keeps its names: a workout's name as it was on the day, the movement
 names, the targets as they were prescribed and the name of a group of exercises stay on their logs,
 so a movement something logged still uses is not removed. The athletes' record of being on a removed
 program, and the targets set for them on it, are deleted with it, and their logs no longer count toward that program or workout in a per-program report. How it is done is in the public
@@ -358,9 +359,8 @@ only (the details listed under "Who else it passes through") and holds none of y
 - the account of someone removed from your household before it is deleted, because they are not part
   of your request. They can ask us to delete it, at the address under "Asking for anything".
 
-Because a deletion is meant to be permanent (after 7 days nothing can bring it back, and before
-then only the person who confirmed it can ask: see "What remains afterwards"), both of the steps
-below stay in place:
+**Today, a deletion cannot be undone** ("What remains afterwards" says what is being built). So
+both of the steps below stay in place:
 
 - **We will confirm the request on the email thread your signed consent form was exchanged on, and
   wait for your reply there** — not by replying to whatever message arrives, even one sent to the
@@ -374,23 +374,28 @@ below stay in place:
 **What remains afterwards, honestly:**
 
 - **Database backups.** A point-in-time copy made before the deletion still contains the data until
-  that window expires. We also deliberately hold a restore point for **7 days after** deleting, as the
-  only protection against someone having your data destroyed fraudulently; then it is deleted too.
-  **Within those 7 days, a deleted household is put back only if the person who confirmed the
-  deletion asks**, on the same email thread, and signs the consent form again. Only that person's
-  sign-in gets access back; anyone else is invited again. A withdrawal of consent is never undone
-  because someone else asked, and neither is an adult athlete's own erasure. One athlete's erasure
-  is not put back. ⚠️ **Putting back one household on its own is not built or rehearsed yet.**
-  Until it is, restoring the copy would also undo every other family's changes since it was made,
-  so it is not done: treat a deletion as final from the moment it runs.
+  that window expires. We also deliberately hold a restore point for **7 days after** deleting, so
+  that a deletion obtained by fraud could be put right; then it is deleted too. ⚠️ **Today we cannot
+  use it to put a household back:** it is a copy of every family's data, so restoring it would also
+  undo every other family's changes since it was made. Until a way to put back one household on its
+  own is built and tested, the confirmation and the 7-day pause above are the protection. Once it
+  is, **a deleted household is put back within those 7 days only if the adult who signed its consent
+  form asks**: we confirm it on the email thread that form was exchanged on and wait for the reply
+  there, exactly as for a deletion, and they sign the consent form again first. Only that adult's
+  sign-in gets access back; anyone else gets access again only if they invite them. A household
+  deleted because its consent was withdrawn is never put back because someone else asked. What is
+  being built puts back a whole household, not one athlete.
 - **A short record of the deletion itself.** So that if a backup ever has to be restored, your
   deletion is applied again rather than quietly undone. It holds an internal identifier for your
-  household, your login ids and which of them signed the consent form, how we confirmed the request,
-  and whether the deletion has been done — **no names**. If the household is ever put back, it also
-  holds when and on which thread that was asked, and which copy it came from. It is kept outside the
-  source code and the database, and it is deleted **7 days and 6 hours** after the deletion (after
-  the household was put back, if it was): by then no copy of the database from before it is left,
-  because the restore point is held for 7 days and a point-in-time copy reaches back 6 hours.
+  household, your login ids, which of them signed the consent form and whether each was deleted or
+  kept, how we confirmed the request, the dates, whether you took a full copy, and whether the
+  deletion has been done — **no names**. If your household is ever put back, it also holds when and
+  on which email thread that was asked, and which backup it was restored from. It is kept outside
+  the source code and the database. It is deleted **7 days and 6 hours** after the deletion (or
+  after your household was put back): by then we have deleted the restore point, and the database
+  provider's own point-in-time history reaches back only 6 hours. If you cancel before anything is
+  deleted, the record is deleted then; if you cancel after we have started, it is kept until the
+  restore point cut for it is deleted, plus 6 hours.
 - **Server logs** at Vercel, and **error reports** at Sentry, for their retention periods. Neither
   should contain your data, but logs record that requests happened, and Vercel's request logs keep the
   address of an athlete's page (it carries their internal identifier, not a name) for 24 hours.
@@ -411,21 +416,20 @@ below stay in place:
 
 ## What changed on 10 December 2026
 
-- **Every record of a deletion or removal is now kept 7 days and 6 hours after it is carried out,
-  and then deleted.** Until now, a record of a removal was kept until the restore window covering
-  it had passed, and the household's record once its restore windows had. By then no copy of
-  the database from before the deletion is left. A record still waiting on a request is kept while
-  it waits, as before. The record of removing a program, a workout or a typed movement on its own is
-  now listed under "Deleting your data".
-- **The record of a household's deletion says which sign-in signed the consent form, and whether
-  the deletion is done.** If the household is ever put back, it also says when and on which thread
-  that was asked, and which copy it came from.
-- **Who can ask for a deleted household to be put back, within the 7 days the restore point is
-  held:** only the person who confirmed the deletion, on the same thread, after signing the consent
-  form again; only their sign-in gets access back. A withdrawal of consent or an adult athlete's
-  own erasure is never undone because someone else asked, and one athlete's erasure is not put back.
-  Putting back one household on its own is not built or rehearsed yet, so until it is, a deletion
-  is final.
+- **Every record of a deletion or removal is now kept for the same time: 7 days and 6 hours after
+  it is carried out, then deleted.** For removing a program, a workout or a typed movement on its
+  own, that is **about four days longer** than before (it was 3 days); for a household or an athlete
+  it is about the same as before, now stated exactly. A record still waiting on your answer is kept
+  while it waits, as before. The record of removing a program, a workout or a typed movement on its
+  own was not listed before; it now is, under "Deleting your data".
+- **The record of a household's deletion now says which sign-in signed the consent form, whether
+  each sign-in was deleted or kept, and whether the deletion is done.** If the household is ever put
+  back, it also says when and on which email thread that was asked, and which backup it was restored
+  from.
+- **A deletion still cannot be undone.** We now say how putting a household back will work once it
+  is built: within the 7 days the restore point is held, only the adult who signed the consent form
+  can ask, confirmed on that form's email thread, and only their sign-in gets access back. It will put
+  back a whole household, not one athlete.
 
 ## What changed on 9 December 2026
 
@@ -591,7 +595,7 @@ read and approved it)_.
 **Signed off for Beta 0 by the maintainer (the household operator), 2026-11-26**, after
 the fresh start, covering every re-review above.
 **2026-12-01:** "Technical bits" now says the database keeps the time each thing was saved and, where it applies, last changed and hidden _(the maintainer approved it)_. A deletion request is confirmed on the email thread the signed consent form was exchanged on, not "the channel your invitation came through": invitations now come from the sign-in provider, and replies to them are not known to reach anyone. A request may still arrive at the address under "Asking for anything". An adult athlete asking about their own profile confirms from the address they first wrote from, twice, and the owner confirms which profile is theirs. "Everything here is entered by you" now excepts what is recorded automatically. The household's name is said to be "Home" until setup asks for one _(maintainer, 2026-12-01)_.
-**2026-12-10:** re-reviewed against the deletion record's new format and the restore it serves: every record of a deletion or removal is kept 7 days and 6 hours, the household's record says which sign-in signed the consent form, who may ask for a deleted household to be put back (and that this is not built yet), and "cannot be undone" is now "meant to be permanent".
+**2026-12-10:** re-reviewed against the deletion record's new format and the restore it serves: every record of a deletion or removal is kept 7 days and 6 hours, the household's record says which sign-in signed the consent form, who may ask for a deleted household to be put back once that is built, and that today a deletion cannot be undone.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
