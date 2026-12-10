@@ -748,11 +748,20 @@ test.describe('U0 — the sheet, open', () => {
  * coordinates, because the navigation may scroll the window between the two reads.
  */
 test('household settings lands where its loading skeleton drew the header', async ({ page }) => {
+  // 🔴 **Prefetched first, as it is for a person.** The router prefetches a link once it scrolls into
+  // view, and the fallback ships in that prefetch. Playwright's click scrolls and taps at once, so
+  // an unprefetched click would hold the fallback back with the page, which no person who scrolled
+  // down to the link sees. How far down it sits depends on how many athletes the shared e2e
+  // household holds by then (CI's holds more than a lone local run's), so scroll, then wait.
+  const prefetched = page.waitForResponse(
+    (r) =>
+      new URL(r.url()).pathname === SETTINGS_PATH &&
+      'next-router-prefetch' in r.request().headers(),
+  );
   await page.goto(APP_HOME_PATH, { waitUntil: 'networkidle' });
   const settings = page.getByRole('main').getByRole('link', { name: SETTINGS_COPY.navLink });
-  // In view, so the router has prefetched it: a link below the fold would be clicked unprefetched,
-  // and the held request would then hold the fallback back too.
-  await expect(settings).toBeInViewport();
+  await settings.scrollIntoViewIfNeeded();
+  await prefetched;
 
   const { held, release } = await holdNavigation(page, SETTINGS_PATH);
   let skeletonBottom: number;
