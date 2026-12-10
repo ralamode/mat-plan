@@ -3986,14 +3986,14 @@ async function verifyCopyWorkoutLocksTheSource(): Promise<void> {
     // KEY SHARE on the workout row only: a stronger mode waits behind every save of the source's
     // program, and a lock on the source's block would let a copy P→Q and a copy Q→P deadlock.
     assert.deepEqual(
-      body.match(/\.for\([^)]*\)/g),
+      copySrc.match(/\.for\([^)]*\)/g),
       [".for('no key update')", ".for('key share', { of: schema.workouts })"],
       'FAM-1 copyWorkout: it locks the target block FOR NO KEY UPDATE, then the source workout row FOR KEY SHARE, and nothing else',
     );
     // That list reads query-builder `.for(` calls only. Two other ways to take a lock stay out of the
     // file, or the list above could pass with a lock on the source's block: raw SQL (`FOR SHARE` in a
-    // `tx.execute(sql…)`, mutation 674) and a first-party helper that locks (`lockProgram` on the
-    // source's program, mutation 675). The helpers below were each read for locks:
+    // `tx.execute(sql…)`, mutation 674) and a first-party helper that locks (`lockProgram`, mutation
+    // 675; 676 loads it at run time). The helpers below were each read for locks:
     // `insertWorkoutOwnedBy` reads the TARGET block `FOR SHARE`, which this transaction already
     // holds `FOR NO KEY UPDATE`, so it adds no wait; `setLocalLockTimeout` runs raw SQL in
     // executor.ts, a `set_config`, not a lock. A new import here is judged for its locks first.
