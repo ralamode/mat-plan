@@ -20,3 +20,18 @@ mounts it until the integration PR, after the starter's writer and its confirmed
     confirmed to assign nobody.
   - Lane O's a11y spec now also scans the starter's tapped states, in light and dark, at 200% text
     and 360px.
+- **Bundle baseline refreshed** (`.github/bundle-baseline.json`, pasted from CI run 48670523333 on
+  this PR's merge with main 2e4a9a2f). The drift since #990's paste, from each PR's own "Bundle size"
+  run:
+
+  | Route                                                        | Change   | From                                         |
+  | ------------------------------------------------------------ | -------- | -------------------------------------------- |
+  | every route                                                  | +200 B   | #998 (narrow-screen margins, weigh-in hooks) |
+  | `/p/[profileId]`                                             | +639 B   | #998                                         |
+  | `/design/program`                                            | +6.0 KiB | #1004 (Move back)                            |
+  | `/design/program`                                            | +2.8 KiB | this PR (the starter screen)                 |
+  | `/programs/[programId]`                                      | +6.0 KiB | #1004                                        |
+  | `/programs/[programId]/workouts/[workoutId]`, `workouts/new` | +953 B   | #1004                                        |
+
+  #997 and #1007 moved no row. On `/design/program`, #1004's run (+6,189 B) and this PR's run before
+  the merge (+2,823 B) sum to within 23 B of the measured +8,989 B.
