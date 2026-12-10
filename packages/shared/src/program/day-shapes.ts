@@ -514,7 +514,7 @@ export type DayRow = z.infer<typeof dayRowSchema>;
  * - The entry's CURRENT `clientId`, after the checks before the replay lookup (the open day; the held
  *   entry's own workout, prescription and set, else `not_found`): `own_hidden` while it is hidden. While it is live, a
  *   retry answers as the first call did unless the row was amended since (a nullable
- *   `entries.amended_at`, set by every accepted amend, cleared by the revive), when it answers
+ *   flag `entries.amended`, set TRUE by every accepted amend, cleared by the revive), when it answers
  *   `{ ok: true, applied: false }` with the row as stored (spec § Delta 7, decision 1). It never
  *   revives.
  * - A `clientId` a revive replaced is not remembered anywhere. Replayed while the set is logged it
