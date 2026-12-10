@@ -1037,7 +1037,7 @@ in the [V1-9b plan](../plans/v1-9b-delete-and-restore.md); `delete-and-restore.m
   memory (`components/layout/nav-rail-memory.tsx`, [plan](../plans/td-nav-rail-memory.md)) reads
   `useParams()` inside `[profileId]/loading.tsx`, and the switcher row drawn from it
   (`RememberedSwitcher` in `nav-rail-memory.tsx`) reads `usePathname()` there too, as does the
-  choice of the fallback's shape by route (`ShapeForRoute` in `[profileId]/loading-shape.tsx`); a
+  choice of the fallback's shape by route (`ShapeForRoute`, in the same module); a
   dynamic param would suspend all three and the fallback escalate to `app/p/loading.tsx`, which has
   no rail.
 

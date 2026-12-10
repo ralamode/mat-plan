@@ -1,10 +1,13 @@
-import { DayNavTodayRowSkeleton, RememberedSwitcher } from '@/components/layout/nav-rail-memory';
+import {
+  DayNavTodayRowSkeleton,
+  RememberedSwitcher,
+  ShapeForRoute,
+} from '@/components/layout/nav-rail-memory';
 import { AppShell } from '@/components/layout/app-shell';
 import { LoadingStatus } from '@/components/layout/loading-announcer';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import { RenameSkeleton } from './edit/rename-skeleton';
-import { ShapeForRoute } from './loading-shape';
 
 /**
  * The day subtree's Suspense fallback (`UI-5`).
@@ -35,7 +38,7 @@ import { ShapeForRoute } from './loading-shape';
  * `/routine`, which have no switcher row. `ShapeForRoute` (below) now draws the day shape on the
  * day page's path only, so the switcher's own gate is a second line of defence.
  *
- * **One fallback, three shapes** (`loading-shape.tsx`). Next streams this file, not a nearer one,
+ * **One fallback, three shapes** (`ShapeForRoute` in `nav-rail-memory.tsx`). Next streams this file, not a nearer one,
  * when a navigation enters an athlete from outside it at phone and tablet widths: Settings → Rename
  * streams it (measured on a production build with the navigation held, 2026-12-10; at 1280px Next
  * streams `app/p/loading.tsx` instead). Until then it always drew the day page, so Rename replaced a

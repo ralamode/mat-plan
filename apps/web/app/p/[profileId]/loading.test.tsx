@@ -221,7 +221,7 @@ describe('the Today row, from the URL', () => {
 });
 
 /**
- * **One fallback, three shapes** (`loading-shape.tsx`). This file also serves Rename and the routine
+ * **One fallback, three shapes** (`ShapeForRoute`, `nav-rail-memory.tsx`). This file also serves Rename and the routine
  * editor (Next streams it whenever a navigation enters an athlete from outside, such as Settings →
  * Rename), so it draws the shape of the route being opened: the day page's on the day page's path
  * only, Rename's on Rename's, and a header (back link and heading) on any other path. The bars'
