@@ -144,8 +144,10 @@ export const shownWeight = (value: string) =>
  *
  * **A far weight's note is confirmed, never waited out** (BETA1-G1 3a, R6; spec L13). A ✓ on a weight
  * more than `BODYWEIGHT_SOFT_CHANGE` from the athlete's last weigh-in stores nothing and asks first.
- * Whether it asks depends on which spec ran first: `export-full-day` logs Athlete One's yesterday and
- * `log-bodyweight` their today, and under `fullyParallel` either can land first. So after the ✓ this
+ * Whether it asks depends on which spec ran first: when `export-full-day` logs Athlete One's 84.5 lb
+ * yesterday before `log-bodyweight` logs their 72.5 lb today (under `fullyParallel`, either can land
+ * first), today's is 14% below it and the note asks. The reverse order meets none: the note measures
+ * from an earlier day only. So after the ✓ this
  * waits for the receipt OR the note's "Save N lb", and taps Save when the note shows: it stores at
  * once, where a second ✓ would be ignored inside the note's grace. Before the note ships the Save
  * never appears and the step is the plain ✓.
