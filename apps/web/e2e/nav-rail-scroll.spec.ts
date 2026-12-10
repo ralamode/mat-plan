@@ -19,10 +19,20 @@ import { athletePath, NAV_RAIL_COPY } from '@/lib/constants';
  *
  * 🔴 **Seed athletes by fixed id, never "the last row".** The list is ordered by id and the specs
  * run in parallel: four of them add athletes to this household and archive them later, so the last
- * row is usually another spec's temporary athlete, and `athletes.spec.ts` archives and restores
- * seed athlete 3. The switch targets seed athlete 2, with only seed athlete 1 (never archived)
- * above it; temporary rows land below it and cannot move it. The hard load opens seed athlete 4,
- * whose reveal is computed when it mounts.
+ * row is usually another spec's temporary athlete. Those land below every seed athlete. The seed
+ * rows can still change mid-test: `athletes.spec.ts` archives and restores seed athlete 3, and pads
+ * seed athlete 2's name to 40 characters (a row about 40px taller), restoring it after each test.
+ *
+ * - **The switch** targets seed athlete 2 and scrolls its row to the list's TOP edge. A kept offset
+ *   leaves it there; a fix that only revealed the marked row would move it to the bottom edge, so
+ *   the strict check tells the two apart. (Scrolling it to the bottom edge would not: the reveal
+ *   lands on the same offset.) Seed athletes 3 and 4 below it give the list room to scroll that far.
+ *   The rows up to and including the target are read before the scroll and after landing. If they
+ *   match (the usual case) the offset must be kept exactly; if another spec changed them in between,
+ *   the kept offset no longer lines up, so only the row's visibility is asserted, and an annotation
+ *   says why.
+ * - **The hard load** opens seed athlete 4. No spec renames or archives it, and its reveal is
+ *   computed when it mounts, so changes above it cannot move it.
  */
 test.use({
   viewport: { width: DESKTOP_VIEWPORT.width, height: 260 },
@@ -34,14 +44,31 @@ test.use({
 const athleteList = (page: Page) =>
   navRail(page).getByRole('list', { name: NAV_RAIL_COPY.athletes });
 
-/** Whether the athlete row linking to `href` sits whole inside the list's visible box. */
+/**
+ * Whether the athlete row linking to `href` is in the list's view: whole, or, for a row taller than
+ * the list (a wrapped long name), its top (the name) at the list's top, as the reveal places it.
+ */
 const rowInView = (list: Locator, href: string) =>
   list.evaluate((ul, target) => {
     const row = ul.querySelector(`a[href="${target}"]`);
     if (!row) return false;
     const box = ul.getBoundingClientRect();
     const r = row.getBoundingClientRect();
+    if (r.height > box.height) return Math.abs(r.top - box.top) <= 1;
     return r.top >= box.top - 1 && r.bottom <= box.bottom + 1;
+  }, href);
+
+/** The rows up to and including the one linking to `href`: each one's link and rounded height. */
+const rowsThrough = (list: Locator, href: string) =>
+  list.evaluate((ul, target) => {
+    const rows = Array.from(ul.children);
+    const end = rows.findIndex((li) => li.querySelector(`a[href="${target}"]`) !== null);
+    return rows
+      .slice(0, end + 1)
+      .map(
+        (li) =>
+          `${li.querySelector('a')?.getAttribute('href')}:${Math.round(li.getBoundingClientRect().height)}`,
+      );
   }, href);
 
 /** The test's own premise: at offset 0 the row for `href` is not wholly in the list's view. */
@@ -64,11 +91,12 @@ test('a switch from a scrolled athlete list keeps the list where it was', async 
 
   const list = athleteList(page);
   const target = list.locator(`a[href="${href}"]`);
+  const rowsBefore = await rowsThrough(list, href);
 
-  // The parent scrolls the list down to the athlete, as a wheel would: the list only.
+  // The parent scrolls the list until the athlete's row is at its top edge: the list only.
   await target.evaluate((el) => {
     const ul = el.closest('ul') as HTMLElement;
-    ul.scrollTop += el.getBoundingClientRect().bottom - ul.getBoundingClientRect().bottom;
+    ul.scrollTop += el.getBoundingClientRect().top - ul.getBoundingClientRect().top;
   });
   // The list's `scroll` event is dispatched on the next frame: let it reach the listener first.
   await page.evaluate(
@@ -83,7 +111,15 @@ test('a switch from a scrolled athlete list keeps the list where it was', async 
   const landed = list.locator(`a[href="${href}"]`);
   await expect(landed).toHaveAttribute('aria-current', 'page');
 
-  expect(await list.evaluate((el) => el.scrollTop), 'the landed list did not move').toBe(before);
+  const rowsAfter = await rowsThrough(list, href);
+  if (rowsAfter.join() === rowsBefore.join()) {
+    expect(await list.evaluate((el) => el.scrollTop), 'the landed list did not move').toBe(before);
+  } else {
+    test.info().annotations.push({
+      type: 'note',
+      description: `another spec changed the rows through the target mid-test (${rowsBefore.join(' ')} → ${rowsAfter.join(' ')}); only the row's visibility is asserted`,
+    });
+  }
   expect(await rowInView(list, href), 'the clicked athlete is still in view').toBe(true);
 });
 
