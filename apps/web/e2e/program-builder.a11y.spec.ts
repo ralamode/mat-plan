@@ -13,6 +13,8 @@ import {
   sameTargetsText,
   startingNamesText,
 } from '../components/program-builder/builder-text';
+import { dayWorkoutsLabel, daysLegend } from '../components/program-builder/move-copy';
+import { PREVIEW_PROGRAM_VIEWS, previewHref } from '../app/design/program/preview-registry';
 import { PROGRAMS_PATH } from '../lib/program-routes';
 import {
   expectLinkTargets,
@@ -134,6 +136,31 @@ test('the Put-on dialog meets the a11y bar at 360px, with the longest program na
   await expectNoAxeViolations(page, 'Put-on dialog');
   await expectTapTargets(page, 'Put-on dialog');
   await expectNoOverflowWithin(dialog, 'Put-on dialog');
+});
+
+test('the Put-on dialog asking for days meets the a11y bar at 360px (Beta 1 spec P1)', async ({
+  page,
+}) => {
+  // The preview route: its fake carries Change days, so the dialog asks for days there and not yet
+  // on a real page (board answer programs-pages-1). An open dialog is a state no fixture loads, so
+  // the preview walk does not see it (`program-preview-a11y.spec.ts`).
+  const fixture = 'athlete-weekdays';
+  const view = PREVIEW_PROGRAM_VIEWS[fixture];
+  await page.goto(previewHref({ screen: 'program', fixture, failNext: false }));
+  await page.getByRole('button', { name: PUT_ON_COPY.open }).click();
+  const dialog = page.getByRole('dialog', { name: putOnTitle(view.name) });
+  await expect(dialog).toBeVisible();
+  const adult = view.candidates.find((c) => !c.on)!;
+  await dialog.getByRole('checkbox', { name: adult.name, exact: true }).check();
+  await expect(dialog.getByRole('group', { name: daysLegend(adult.name) })).toBeVisible();
+  // Monday only: the picked-days list and the line naming what it leaves out both show.
+  const monday = view.week[1].map(
+    (slot) => view.workouts.find((w) => w.workoutPublicId === slot.workoutPublicId)!.name,
+  );
+  await dialog.getByRole('checkbox', { name: dayWorkoutsLabel(1, monday) }).check();
+  await expectNoAxeViolations(page, 'Put-on dialog with days');
+  await expectTapTargets(page, 'Put-on dialog with days');
+  await expectNoOverflowWithin(dialog, 'Put-on dialog with days');
 });
 
 test('all four pages pass axe at desktop width, with the rail', async ({ page }) => {
