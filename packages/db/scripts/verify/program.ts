@@ -3977,7 +3977,10 @@ async function verifyCopyWorkoutLocksTheSource(): Promise<void> {
     const txStart = body.indexOf('exec.transaction(');
     const timeout = body.indexOf('await setLocalLockTimeout(tx);');
     assert.ok(
-      txStart !== -1 && timeout > txStart && body.indexOf('.for(') > timeout,
+      txStart !== -1 &&
+        timeout > txStart &&
+        body.indexOf('.for(') > timeout &&
+        body.split('setLocalLockTimeout(').length === 2,
       'FAM-1 copyWorkout: lock_timeout is set inside its transaction, before its first lock wait',
     );
     // KEY SHARE on the workout row only: a stronger mode waits behind every save of the source's
