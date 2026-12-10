@@ -139,7 +139,13 @@ describe('an un-ticked set after a reload (L5)', () => {
         canPutBack: false,
       },
     });
-    expect(within(set1('unticked-yesterday')).getByText(line)).toBeTruthy();
+    const lineId = within(set1('unticked-yesterday')).getByText(line).id;
+    expect(lineId).not.toBe('');
+    // The field and the ✓ point at it, so a screen reader hears why the load is not 25.
+    expect(load.getAttribute('aria-describedby')?.split(' ')).toContain(lineId);
+    expect(tickOf('unticked-yesterday').getAttribute('aria-describedby')?.split(' ')).toContain(
+      lineId,
+    );
     expect(line).not.toMatch(/put it back/);
 
     await press(tickOf('unticked-yesterday'));

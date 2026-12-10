@@ -77,16 +77,22 @@ const programHtml = (program: ProgramView) => {
  * - `rows[].unticked`: an un-ticked set opens holding its numbers (chunk 3a L1-1, spec L5).
  */
 const DAY_SCREEN_READS = ['workouts[].items[].rows[].unticked'] as const;
-const DAY_STRIPPED = G1_READ_PATHS.filter(
-  (path) => !(DAY_SCREEN_READS as readonly string[]).includes(path),
-);
+/**
+ * Below a read key, what the screen still does not read: stripped and asserted absent like any G1
+ * path (an exemption by prefix would otherwise excuse it too). `unticked.origins` waits for L1-2.
+ */
+const DAY_UNREAD_BELOW = ['workouts[].items[].rows[].unticked.origins'];
+const DAY_STRIPPED = [
+  ...G1_READ_PATHS.filter((path) => !(DAY_SCREEN_READS as readonly string[]).includes(path)),
+  ...DAY_UNREAD_BELOW,
+];
 
 describe('the shipped screens render a pending fixture as they render it without its G1 keys', () => {
   it.each(Object.entries(PENDING_DAY_PLAN_FIXTURES))('DayScreen, %s', (_name, plan) => {
     const stripped = withoutPaths(plan, DAY_STRIPPED);
-    expect(g1PathsOf(stripped).filter((path) => !isPathCovered(path, DAY_SCREEN_READS))).toEqual(
-      [],
-    );
+    const unexcused = (path: string) =>
+      !isPathCovered(path, DAY_SCREEN_READS) || isPathCovered(path, DAY_UNREAD_BELOW);
+    expect(g1PathsOf(stripped).filter(unexcused)).toEqual([]);
     expect(dayHtml(plan)).toBe(dayHtml(stripped));
   });
   it('DayScreen reads each key it is excused from: removing `unticked` changes `unticked-set`', () => {

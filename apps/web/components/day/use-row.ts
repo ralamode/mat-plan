@@ -647,7 +647,9 @@ export function useRow(
    * this visit has written the row. Read only to name a load in another unit that the fields leave
    * out (#962 E2), never to fill a field or to decide a write.
    */
-  const readHeld = !fromPlan && override === null ? (row.unticked?.values ?? null) : null;
+  // Not on a read-only row (a day that locked this visit): it shows no message (invariant 12).
+  const readHeld =
+    hasField && !fromPlan && override === null ? (row.unticked?.values ?? null) : null;
   const held = logged ?? (busy ? through : (unticked?.values ?? readHeld));
   const heldUnit = held ? otherUnitOf(item, held) : null;
   const heldQuantity = held && heldUnit ? slotQuantity(item, held.quantities) : undefined;

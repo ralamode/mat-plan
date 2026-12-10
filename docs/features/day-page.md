@@ -155,11 +155,12 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     (`kept-tap.test.tsx`'s 🔴 test watches every commit for an empty one).
     **Across a reload** (Beta 1 L5, chunk 3a L1-1): a row whose read carries `unticked` opens with
     `textOf(item, unticked.values)` in its fields, once, at mount (a later refresh never overwrites
-    the fields). No re-tick token survives a reload, so its ✓ is a new `logRow` of what the fields
+    the fields, so an un-tick another phone makes after this page opened is not filled in until a
+    reload; tech-debt). No re-tick token survives a reload, so its ✓ is a new `logRow` of what the fields
     hold: untouched, exactly the held numbers. 🔴 **A held load in a unit the item no longer has
     is left out** (#962 E2, the frozen `rowWriteSchema` rule): `textOf` leaves that field blank,
     so it shows the prescription's placeholder and the ✓ stores the prescription's load in the
-    item's unit; the row's own other-unit line names the load it dropped ("Logged as 25 pounds
+    item's unit (or is refused as `missing` where the prescription has no load); the row's own other-unit line names the load it dropped ("Logged as 25 pounds
     before the workout changed to kilograms.", `readHeld`), never "Tap ✓ to put it back". The
     seeded quantity sets `filledUnit`, so a unit change after the page opened clears it, as after
     an un-tick this visit. This is NOT H9 (invariant 14), which refuses an empty load only for an un-tick
