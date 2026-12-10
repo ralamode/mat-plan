@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, type ReactNode } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -332,6 +332,44 @@ describe('the athlete list keeps its place through a switch, and shows the marke
 
     render(on(4)); // row 4 spans 248–310, inside 200–320
     expect(list().scrollTop).toBe(200);
+  });
+
+  /**
+   * Reads the list's offset in the layout phase. Rendered AFTER the rail, its layout effect runs
+   * after the rail's own and before any passive effect, so it sees what the first painted frame
+   * shows. RTL's `act` flushes both phases before `render` returns, so an offset read afterwards
+   * cannot tell a layout effect from a passive one; this can.
+   */
+  function BeforePaint({ seen }: { seen: number[] }) {
+    useLayoutEffect(() => {
+      seen.push(list().scrollTop);
+    }, []);
+    return null;
+  }
+
+  it("the kept offset is in place before the first paint, on the landed rail and the fallback's", () => {
+    const { unmount } = render(on(0));
+    scrollList(200);
+    unmount();
+
+    const landed: number[] = [];
+    render(
+      <>
+        {on(4)}
+        <BeforePaint seen={landed} />
+      </>,
+    ).unmount();
+
+    params.value = { profileId: SIX[4].id };
+    const fallback: number[] = [];
+    render(
+      <>
+        {reader()}
+        <BeforePaint seen={fallback} />
+      </>,
+    );
+    // A passive placement would let both frames paint at 0 first.
+    expect({ landed, fallback }).toEqual({ landed: [200], fallback: [200] });
   });
 
   it("the fallback's rail keeps it too", () => {

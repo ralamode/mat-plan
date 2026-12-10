@@ -117,7 +117,7 @@ const getSnapshot = () => remembered;
 const getServerSnapshot = () => null;
 
 let focusWasInRail = false;
-let trackingFocus = false;
+let tracking = false;
 /** The athlete list's last `scrollTop` in this tab, or `null` before the list has scrolled. */
 let listScrollTop: number | null = null;
 
@@ -160,10 +160,14 @@ function placeRailList() {
   }
 }
 
-/** Idempotent, and never removed: the listeners live as long as the tab, as the memory does. */
-function trackRailFocus() {
-  if (trackingFocus) return;
-  trackingFocus = true;
+/**
+ * Installs the rail's document-level listeners: `focusin`, `pointerdown` and `focusout` for the
+ * focus flag, and the capture `scroll` listener for the list's offset. Idempotent, and never
+ * removed: the listeners live as long as the tab, as the memory does.
+ */
+function trackRail() {
+  if (tracking) return;
+  tracking = true;
   document.addEventListener('focusin', (event) => {
     focusWasInRail = isInRail(event.target);
   });
@@ -221,7 +225,7 @@ export function RememberRail({ athletes }: { athletes: readonly NavRailAthlete[]
 
   // Mount only, before paint: the landed rail's list keeps its place and shows the marked row.
   useLayoutEffect(() => {
-    trackRailFocus();
+    trackRail();
     placeRailList();
   }, []);
 
@@ -254,7 +258,7 @@ export function RememberedRail({
 
   useLayoutEffect(() => {
     if (!show) return;
-    trackRailFocus();
+    trackRail();
     placeRailList();
   }, [show]);
 
