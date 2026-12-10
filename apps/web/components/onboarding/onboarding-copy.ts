@@ -31,10 +31,14 @@ export const ONBOARDING_COPY = {
     readOnly: 'Read-only: make a copy to change anything.',
     /** True of any copy: its workouts are new rows of the household's own program. */
     copyHint: 'The copy is an ordinary program of yours, and it never changes if the starter does.',
-    copying: 'Copying…',
-    /** The program page's arrival message after a first copy, and on "Open your copy". */
+    /** The program page's arrival message after a first copy. */
     copied: (name: string) => `${name} copied. It’s yours to edit.`,
     openCopy: 'Open your copy',
+    /**
+     * The arrival message after "Open your copy": nothing was made (K11), and the copy may have
+     * been renamed since, so it neither says "copied" nor names the starter.
+     */
+    opened: 'Your copy of the starter. It’s yours to edit.',
     /**
      * `limit_reached`. Which cap `copyStarter` checks is chunk 2w's to name (`owed.test.ts`), so
      * the words name the household's programs without a number; re-read when 2w names it.

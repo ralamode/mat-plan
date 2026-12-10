@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
+import { programPreviewHref } from '@/app/design/program/preview-registry';
 import { COPY_COPY, workoutSummary } from '@/components/program-builder/builder-text';
 import { takeArrival } from '@/lib/arrival';
 import { programPath } from '@/lib/program-routes';
@@ -24,8 +25,8 @@ import { StarterScreen } from './starter-screen';
 
 const COPY = ONBOARDING_COPY.starter;
 const CLIENT_ID = '019826b4-0000-7000-8000-000000022101';
-const PREVIEW_HREF = '/design/program?screen=program&fixture=starter-stand-in';
 const COPY_ID = starterStandIn.programPublicId;
+const PREVIEW_HREF = programPreviewHref(COPY_ID);
 
 afterEach(() => {
   cleanup();
@@ -90,7 +91,9 @@ describe('StarterScreen: the starter, read-only', () => {
     const { view } = mount(answering(COPY_STARTER_RESULTS.created));
     expect(view.container.querySelectorAll('a, input, textarea, select')).toHaveLength(0);
     expect(button().textContent).toBe(ONBOARDING_COPY.makeCopy);
-    expect(button().getAttribute('aria-describedby')).toBeTruthy();
+    const hint = screen.getByText(COPY.copyHint);
+    expect(hint.id).toBeTruthy();
+    expect(button().getAttribute('aria-describedby')).toBe(hint.id);
   });
 
   it('never says nobody is put on it (the plan holds that line for the contract owner)', () => {
@@ -108,7 +111,7 @@ describe('StarterScreen: each CopyStarterResult and its next step', () => {
     expect(takeArrival(COPY_ID)).toBe(COPY.copied(starterStandIn.name));
     // Pending until the page changes: no second-tap window.
     expect(button().getAttribute('aria-disabled')).toBe('true');
-    expect(button().textContent).toBe(COPY.copying);
+    expect(button().textContent).toBe(COPY_COPY.copying);
   });
 
   it('with no href from the caller, a first copy opens the program page the result names', async () => {
@@ -117,20 +120,25 @@ describe('StarterScreen: each CopyStarterResult and its next step', () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith(programPath(COPY_ID)));
   });
 
-  it('existed: says "You already have a copy" in a live region the button points at, with a link to it', async () => {
+  it('existed: "You already have a copy" is announced above "Open your copy", which replaces the button and takes focus', async () => {
     mount(answering(COPY_STARTER_RESULTS.existed));
     const region = screen.getByRole('status');
     expect(region.textContent).toBe('');
     fireEvent.click(button());
     await waitFor(() => expect(region.textContent).toBe(ONBOARDING_COPY.alreadyHave));
     expect(push).not.toHaveBeenCalled();
-    expect(button().getAttribute('aria-describedby')?.split(' ')).toContain(region.id);
-    expect(button().getAttribute('aria-disabled')).toBeNull();
+    // The copy button is gone: the one action now opens the copy.
+    expect(screen.queryByRole('button')).toBeNull();
     const link = screen.getByRole('link', { name: COPY.openCopy });
     expect(link.getAttribute('href')).toBe(programPath(COPY_ID));
+    expect(link.getAttribute('aria-describedby')).toBe(region.id);
+    expect(document.activeElement).toBe(link);
+    // The line comes first, as in the prototype, so it is seen with the action under the thumb.
+    expect(region.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(takeArrival(COPY_ID)).toBeNull();
     fireEvent.click(link);
-    expect(takeArrival(COPY_ID)).toBe(COPY.copied(starterStandIn.name));
+    // Nothing was copied (K11), so the program page does not say "copied".
+    expect(takeArrival(COPY_ID)).toBe(COPY.opened);
   });
 
   it('limit_reached: an alert that the household can take no more programs', async () => {
@@ -139,6 +147,8 @@ describe('StarterScreen: each CopyStarterResult and its next step', () => {
     fireEvent.click(button());
     await waitFor(() => expect(alert().textContent).toBe(COPY.full));
     expect(push).not.toHaveBeenCalled();
+    // The button names the refusal, so it is heard again on returning to the button.
+    expect(button().getAttribute('aria-describedby')?.split(' ')).toContain(alert().id);
     expect(button().getAttribute('aria-disabled')).toBeNull();
   });
 

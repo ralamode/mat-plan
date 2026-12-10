@@ -45,8 +45,8 @@ export type StarterScreenProps = {
  * Synchronous, with no `'use client'` and no server-only import: the preview's harness, a client
  * component, imports it, and a Server Component can compose it.
  *
- * ⚠️ **Its client part loads the `@mat-plan/shared` barrel, and so zod**, through the builder's
- * words (`builder-text.ts`), as every program route does. The route that mounts it is not one of
+ * ⚠️ **Its client part loads the `@mat-plan/shared` barrel, and so zod**, directly (`PROGRAM_REFUSAL`)
+ * and through the builder's words (`builder-text.ts`), as every program route does. The route that mounts it is not one of
  * `client-routes-are-zod-free.test.ts`'s roots (`/p` is), which that guard would say.
  */
 export function StarterScreen({ program, clientId, copyStarter, copyHref }: StarterScreenProps) {

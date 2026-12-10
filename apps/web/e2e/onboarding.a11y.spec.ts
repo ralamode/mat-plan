@@ -41,9 +41,10 @@ async function open(page: Page, selection: PreviewSelection) {
   await expect(page.getByRole('button', { name: COPY.create })).toBeVisible(RENDERED);
 }
 
-async function check(page: Page, label: string) {
+/** `linkOnly`: the state whose one action is a link ("Open your copy"), so it has no control. */
+async function check(page: Page, label: string, { linkOnly = false } = {}) {
   await expectNoAxeViolations(page, label);
-  await expectTapTargets(page, label);
+  await expectTapTargets(page, label, { expectControls: !linkOnly });
   await expectLinkTargets(page.getByRole('main'), label);
   await expectNoHorizontalOverflow(page, label);
 }
@@ -127,11 +128,13 @@ const STARTER_FAILING: PreviewSelection = { ...STARTER_FIRST, failNext: true };
 async function openStarter(page: Page, selection: PreviewSelection) {
   await page.goto(previewHref(selection));
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible(RENDERED);
-  await expect(page.getByRole('button', { name: ONBOARDING_COPY.makeCopy })).toBeVisible(RENDERED);
+  await expect(
+    page.getByRole('button', { name: ONBOARDING_COPY.makeCopy, exact: true }),
+  ).toBeVisible(RENDERED);
 }
 
 const copyTap = (page: Page) =>
-  page.getByRole('button', { name: ONBOARDING_COPY.makeCopy }).click();
+  page.getByRole('button', { name: ONBOARDING_COPY.makeCopy, exact: true }).click();
 
 /** The tapped states that stay on the screen, each scanned. */
 async function starterStates(page: Page, label: string, after?: () => Promise<unknown>) {
@@ -141,8 +144,8 @@ async function starterStates(page: Page, label: string, after?: () => Promise<un
   await expect(
     page.getByRole('status').filter({ hasText: ONBOARDING_COPY.alreadyHave }),
   ).toBeVisible(RENDERED);
-  await expect(page.getByRole('link', { name: STARTER.openCopy })).toBeVisible();
-  await check(page, `${label} · already have a copy`);
+  await expect(page.getByRole('link', { name: STARTER.openCopy, exact: true })).toBeVisible();
+  await check(page, `${label} · already have a copy`, { linkOnly: true });
 
   await openStarter(page, STARTER_FULL);
   await after?.();
