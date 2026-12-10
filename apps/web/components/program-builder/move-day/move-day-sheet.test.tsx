@@ -2,6 +2,7 @@
 import {
   addDays,
   MOVE_REASON,
+  MOVE_REASON_LABELS,
   MOVE_WORKOUT_REFUSALS,
   PROGRAM_REFUSAL,
   type MoveWorkout,
@@ -29,7 +30,6 @@ import { BUILDER_COPY } from '../builder-text';
 import {
   alreadyHasText,
   hereNowText,
-  MOVE_REASON_LABELS,
   MOVE_REFUSAL_COPY,
   MOVE_SHEET_COPY,
   moveActionText,

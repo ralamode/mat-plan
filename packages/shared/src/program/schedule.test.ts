@@ -6,6 +6,7 @@ import {
   MISSED_MOVE_WINDOW_DAYS,
   MOVE_AHEAD_DAYS,
   MOVE_REASON,
+  MOVE_REASON_LABELS,
   MOVE_REASONS,
 } from './schedule';
 
@@ -32,5 +33,16 @@ describe('a move’s limits (K6, K14)', () => {
   it('names five reasons, in the sheet’s order, each with a named member', () => {
     expect(MOVE_REASONS).toEqual(['rest', 'competition', 'travel', 'family', 'other']);
     expect(Object.values(MOVE_REASON)).toEqual([...MOVE_REASONS]);
+  });
+
+  it('labels each reason once, in words a person reads', () => {
+    expect(MOVE_REASON_LABELS).toEqual({
+      rest: 'Rest',
+      competition: 'Competition',
+      travel: 'Travel',
+      family: 'Family',
+      other: 'Other',
+    });
+    expect(Object.keys(MOVE_REASON_LABELS)).toEqual([...MOVE_REASONS]);
   });
 });

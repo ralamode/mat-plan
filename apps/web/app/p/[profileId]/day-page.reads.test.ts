@@ -38,14 +38,23 @@ const PRESCRIPTION_ID = '019826b4-0000-7000-8000-0000000000d1';
 const MOVEMENT_ID = '019826b4-0000-7000-8000-0000000000f1';
 const ENTRY_ID = '019826b4-0000-7000-8000-0000000000e1';
 const SET_ID = '019826b4-0000-7000-8000-0000000000c1';
+const WEIGH_IN_ID = '019826b4-0000-7000-8000-0000000000e2';
 const HOUSEHOLD_ID = 4242;
 /** Internal ids, as the rows carry them. */
 const ID = { profile: 7, block: 100, workout: 10, prescription: 20, movement: 30, session: 50 };
-const ENTRY = { today: 40, previous: 41 } as const;
+const ENTRY = { today: 40, previous: 41, weighIn: 42 } as const;
 const TODAY = '2031-03-04';
 const TOMORROW = '2031-03-05';
 /** The day after tomorrow: bound only when the page asks about tomorrow (its `onNextDay`). */
 const AFTER_TOMORROW = '2031-03-06';
+/** Three days back: read-only, so only a logged weigh-in makes the page read the one before it. */
+const READ_ONLY_DAY = '2031-03-01';
+
+/**
+ * The world's one switch: whether the viewed day also holds a weigh-in (R4, BETA1-G1 3a). Off by
+ * default, so the first case's world is the one its docblock describes.
+ */
+const world = { weighedIn: false };
 
 /** Every statement the page sends, by what it reads. The first match names it. */
 const READS = {
@@ -120,10 +129,19 @@ function rowsFor(name: Read, values: unknown[]): unknown[][] {
       return [[ENTRY.previous, ID.movement, 1]];
     case 'entries':
       // The same ✓, as the page's own entries read sees it: it carries a movement, so its sets are
-      // read too.
+      // read too. A weigh-in, when the world has one, carries none.
       return tomorrow
         ? []
-        : [[ENTRY.today, ENTRY_ID, null, 'reps', 'Squat', ID.movement, null, 'done', ...nulls(11)]];
+        : [
+            [ENTRY.today, ENTRY_ID, null, 'reps', 'Squat', ID.movement, null, 'done', ...nulls(11)],
+            ...(world.weighedIn
+              ? [
+                  [ENTRY.weighIn, WEIGH_IN_ID, null, 'lb', null, null, '84.5', 'done', null]
+                    .concat(['bodyweight'])
+                    .concat(nulls(10)),
+                ]
+              : []),
+          ];
     case 'sets':
       // One live set, five reps, for each entry asked about (`readLiveSets`).
       return values
@@ -236,6 +254,7 @@ afterAll(() => vi.useRealTimers());
 beforeEach(() => {
   renderCache.clear();
   gate.held.length = 0;
+  world.weighedIn = false;
 });
 
 describe('the day page reads what it needs at the same time (PERF-3 PR 4)', () => {
@@ -313,5 +332,37 @@ describe('the day page reads what it needs at the same time (PERF-3 PR 4)', () =
     expect(planRounds, 'the rounds the two plans start in').toHaveLength(2);
     expect(recordsRound, 'the records start beside the second plan').toBe(planRounds[1]);
     expect(rounds, 'round trips on a fallback').toHaveLength(ROUNDS_ON_A_FALLBACK);
+  });
+
+  it('a day with a weigh-in reads the one before it, in the same rounds as a day without (R4)', async () => {
+    // Today, weighed in: "Last time" is not shown, but the change since last time needs the same
+    // read (spec L12). Before R4 the page skipped it, so a change line could never be drawn.
+    const plain = namesOf(await roundsOf());
+    renderCache.clear();
+    world.weighedIn = true;
+    const rounds = await roundsOf();
+    expect(
+      namesOf(rounds),
+      'the same reads, round by round, as a day with nothing weighed',
+    ).toEqual(plain);
+    const lastReads = rounds.flat().filter((q) => q.name === 'last bodyweight');
+    expect(lastReads, 'one read of the weigh-in before the day').toHaveLength(1);
+    expect(lastReads[0]!.values).toContain(TODAY);
+  });
+
+  it('a read-only day reads the weigh-in before it only when one is logged there (R4)', async () => {
+    const lastReadsOn = (rounds: Round[]) =>
+      rounds.flat().filter((q) => q.name === 'last bodyweight');
+    // Nothing weighed: no ✓ row on a read-only day, so nothing to read ("Last time" is unchanged).
+    const plain = await roundsOf(READ_ONLY_DAY);
+    expect(lastReadsOn(plain), 'no weigh-in logged').toHaveLength(0);
+    renderCache.clear();
+    world.weighedIn = true;
+    const weighed = await roundsOf(READ_ONLY_DAY);
+    const reads = lastReadsOn(weighed);
+    expect(reads, 'a weigh-in logged').toHaveLength(1);
+    expect(reads[0]!.values).toContain(READ_ONLY_DAY);
+    // It waits on the entries, as "Last time" does on a writable day: one more round at most.
+    expect(weighed.length, 'round trips with the extra read').toBeLessThanOrEqual(plain.length + 1);
   });
 });
