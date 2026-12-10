@@ -47,6 +47,13 @@ Every authenticated **app screen** is rendered inside **`apps/web/components/lay
   (4.64:1 light, since `--muted-foreground` moved to L 0.54).
 - **Tailwind v4 breakpoints are `rem`-based**, so `lg` is 64rem — not 1024 device pixels for a reader
   at enlarged browser text. Design the switch as "when there is room", not "on a laptop".
+- **The side gutter is `PAGE_GUTTER_CLASS`, one constant for every column that lines up with the
+  content** (the shell's column, the footer, the error page, the privacy notice): 1rem, and 0.5rem at
+  or below 20rem (BETA1-G1 R10). A rem query follows the browser's text size, so it narrows at 320px
+  with normal text and at every phone width with 200% text, never at 360px and up with normal text.
+  **A departure from the prototype, on purpose:** the prototype narrows only with enlarged text; a
+  width-only query also covers page zoom, which shrinks the viewport and leaves rem at 16px. The day's
+  workout band bleeds through exactly this gutter at both sizes (`app/band-tokens.test.ts`).
 
 Plan and the alternatives that were rejected: [plans/ui-5-app-shell.md](./plans/ui-5-app-shell.md).
 Regions in context: [architecture.md](./architecture.md).

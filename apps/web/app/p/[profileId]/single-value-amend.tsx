@@ -1,7 +1,7 @@
 'use client';
 
 import { isBlankEntry, type Unit } from '@mat-plan/shared';
-import { useActionState, useId, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useActionState, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { useSectionBusy } from '@/components/day/collapsible-section';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,31 @@ import { useSingleValueLive } from './single-value-live';
 export type AmendOutcome = { ok: true } | { ok: false; error: string; field?: string };
 
 const NOT_SUBMITTED: AmendOutcome = { ok: true };
+
+/**
+ * **A question asked before a save is sent** (BETA1-G1 3a, R7): the row's wrapper owns the question
+ * and its rules; this editor only asks it, shows it and forgets it. L2-3 runs L13's far weigh-in note
+ * through it on Change (`bodyweight-far-note.tsx`'s hook and element, never a second copy). The
+ * question is the screen's alone: the server never re-checks it (ADR 0010 rule 2).
+ */
+export type AmendAsk = {
+  /**
+   * Asked on a ✓ that would SAVE (a clear is never asked), with the typed text and the button that
+   * submitted (`SubmitEvent.submitter`, `null` where the browser has none), so the question's own
+   * "save anyway" button can pass. `true` sends nothing: the question stands instead.
+   */
+  holds: (text: string, submitter: HTMLElement | null) => boolean;
+  /** The text changed, or the editor closed: the question and its answer are forgotten. */
+  clear: () => void;
+  /** A save's result came back: the question hides (its answer may be kept for a retry). */
+  settled: () => void;
+  /**
+   * The question, rendered inside the form beneath the field, or `null` while none stands. `textId`
+   * goes on its text, which then describes the field; `pending` is true while a save is in flight
+   * or held; `focusField` puts the caret at the end of the field (a "fix the number" answer).
+   */
+  render: (ctx: { textId: string; pending: boolean; focusField: () => void }) => ReactNode;
+};
 
 /**
  * Change an already-logged single value, or clear it with a blank ✓ (V1-24 3b-bw W5; shared with
@@ -73,6 +98,14 @@ const NOT_SUBMITTED: AmendOutcome = { ok: true };
  * - **No timer**, like a clear's "Cleared": if the tree never arrives, the page is broken anyway.
  * - **The field is `readOnly`, never `disabled`, while pending or held**: typing in the gap was
  *   silently dropped when the result landed, and `disabled` would drop focus and grey the number.
+ *
+ * ## A row may ask before a save is sent (`ask`, BETA1-G1 3a R7)
+ *
+ * Optional, and absent on every row today. A ✓ that would save asks `ask.holds` first; a clear is
+ * never asked. A held ✓ sends nothing, sets the last refusal aside and shows `ask.render`'s question
+ * under the field, which it then describes. Typing, opening, ✕ and Escape forget the question; a
+ * save's result hides it. While a save is in flight or held, a submit sends nothing more. The
+ * question's rules (what it asks, its grace, its buttons) are the row's, never this editor's.
  */
 export function SingleValueAmend({
   logged,
@@ -83,6 +116,7 @@ export function SingleValueAmend({
   parse,
   hiddenFields,
   submit,
+  ask,
 }: {
   logged: { entryId: string; value: number; unit: Unit };
   /** False for an archived athlete: Change stays, a clear does not (plan W5). */
@@ -96,6 +130,8 @@ export function SingleValueAmend({
   /** Posted beside `value`: what the row's action needs to address and guard the row. */
   hiddenFields: Readonly<Record<string, string>>;
   submit: (formData: FormData) => Promise<AmendOutcome>;
+  /** Asks before a save is sent (R7); absent, every ✓ is sent as before. */
+  ask?: AmendAsk;
 }) {
   const live = useSingleValueLive();
   const shown = formatValueUnit(logged.value, logged.unit);
@@ -116,6 +152,8 @@ export function SingleValueAmend({
   const [state, formAction, pending] = useActionState(
     async (_prev: AmendOutcome, formData: FormData): Promise<AmendOutcome> => {
       const result = await submit(formData);
+      // A save the question let through kept it on screen until now.
+      ask?.settled();
       const submitted = formData.get('value');
       if (result.ok) {
         if (isBlankEntry(submitted)) {
@@ -172,7 +210,7 @@ export function SingleValueAmend({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const takeChange = live.focusRef('change');
   const takeField = live.focusRef('field');
-  const ids = { value: useId(), hint: useId(), error: useId() };
+  const ids = { value: useId(), hint: useId(), error: useId(), ask: useId() };
 
   // ⚠️ While the editor is open, follow the SERVER. A refused stale save revalidates: `seenValue`
   // (hidden, from props) moves to the value that won, so if the box kept the typed number one more
@@ -213,15 +251,31 @@ export function SingleValueAmend({
     // Never mid-save: the write would still land behind a closed editor, and a refusal under the
     // field would have nowhere to show. One guard for the ✕ and Escape.
     if (busy) return;
+    ask?.clear();
     setEditing(false);
     live.dismiss();
     // The editor is about to unmount; hand focus back to the Change that opened it.
     live.claimFocus(['change']);
   };
+  // Rendered once per render, while editing: the field is described by it only while it stands.
+  const question =
+    editing && ask
+      ? ask.render({
+          textId: ids.ask,
+          pending: busy,
+          focusField: () => {
+            // By id, not the ref: this callback is handed out during render (react-compiler).
+            const node = document.getElementById(ids.value) as HTMLInputElement | null;
+            node?.focus();
+            node?.setSelectionRange(node.value.length, node.value.length);
+          },
+        })
+      : null;
+  const asking = question !== null && question !== undefined && question !== false;
   const describedBy =
     // A kept "already logged" alert (the only one that survives Change opening) names the number
     // that was not saved, so the field this editor focuses is described by it too.
-    [canClear ? ids.hint : null, valueErr ? ids.error : null, live.alertId]
+    [canClear ? ids.hint : null, valueErr ? ids.error : null, asking ? ids.ask : null, live.alertId]
       .filter(Boolean)
       .join(' ') || undefined;
 
@@ -249,6 +303,8 @@ export function SingleValueAmend({
           // A refusal from an earlier try is about a value this editor no longer shows, except an
           // "already logged" one, which names the number to enter here (`keepOnOpen`).
           live.dismissOnOpen();
+          // A question from an earlier open was about a number this editor no longer shows.
+          ask?.clear();
           setEditing(true);
         }}
         aria-label={changeLabel(copy.changeSubject, shown)}
@@ -266,6 +322,21 @@ export function SingleValueAmend({
           e.preventDefault();
           setBlankRefused(true);
           inputRef.current?.focus();
+          return;
+        }
+        // R7: a ✓ that would save may be asked about first; a clear never is.
+        if (!ask || blank) return;
+        // While a save is in flight or held, the question's own button sends nothing more.
+        if (busy) {
+          e.preventDefault();
+          return;
+        }
+        if (ask.holds(value, (e.nativeEvent as SubmitEvent).submitter ?? null)) {
+          e.preventDefault();
+          // A held ✓ sends nothing, so no new result replaces the last refusal: set it aside, as a
+          // ✓ that was sent would, rather than leave it red under the question.
+          setStateAtOpen(state);
+          live.dismiss();
         }
       }}
       onKeyDown={(e) => {
@@ -302,6 +373,8 @@ export function SingleValueAmend({
           onChange={(e) => {
             setValue(e.target.value);
             setBlankRefused(false);
+            // The question was about the number it judged; a new one is judged again (L13).
+            ask?.clear();
           }}
           readOnly={busy}
           aria-invalid={valueErr ? true : undefined}
@@ -330,6 +403,7 @@ export function SingleValueAmend({
           <TickedCopy text={valueErr} buttonLabel={saveLabel} />
         </p>
       ) : null}
+      {asking ? question : null}
     </form>
   );
 }

@@ -11,6 +11,13 @@ import { BodyweightReceipt, formatLoggedWeights } from './bodyweight-receipt';
 import { SingleValueLive } from './single-value-live';
 
 /**
+ * The weigh-in before a day that has one logged (BETA1-G1 3a, R4; spec L12): what its change since
+ * last time is measured from. `weighIn` is `null` only when there truly is none before, so "First
+ * weigh-in" never stands in for "not read": the page passes this prop only when it read it.
+ */
+export type PriorWeighIn = { weighIn: LastBodyweightDTO | null };
+
+/**
  * The weigh-in section of the day page (V1-24 PR 1a; the prototype's row since 3b-bw): the ✓ row on a
  * writable day with nothing logged, the logged row otherwise. Extracted from `page.tsx` so the state
  * switch, and the day keys that make it safe across a day change, are unit-testable
@@ -47,6 +54,11 @@ export function BodyweightSection({
   logged: readonly LoggedBodyweight[];
   /** The "Last time" weigh-in. The page reads it only when the ✓ row renders. */
   last: LastBodyweightDTO | null;
+  /**
+   * The weigh-in before a logged one, for its change line (L12): passed only when a weight is logged
+   * on the day, on any day (R4). Not rendered yet: L2-1 (the day-page lane) reads it.
+   */
+  prior?: PriorWeighIn;
 }) {
   const lastTime = last
     ? BODYWEIGHT_COPY.lastTime(formatValueUnit(last.value, last.unit), lastTimeWhen(day, last.day))
