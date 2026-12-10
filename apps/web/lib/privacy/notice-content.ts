@@ -2301,7 +2301,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " That is why we offer a change that touches\nnobody's data first."
+        "text": " That is one more reason we offer a change\nthat touches nobody's data first. When the removal comes soon after an athlete's erasure, no new copy\nis made: the one saved before the erasure already holds what is removed, and it is deleted 7 days\nafter the erasure."
       }
     ]
   },
@@ -2993,7 +2993,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " re-reviewed against the deletion record's new format and the restore it serves: every record of a deletion or removal is kept 7 days and 6 hours, the household's record says which sign-in signed the consent form, who may ask for a deleted household to be put back once that is built, and that today a deletion cannot be undone. Later the same day: the record kept when one athlete is erased is listed in full, the 3-day copy after removing one program, workout or movement is said not to be a way to undo it, and the contact address and this section now come before the change history.\n"
+        "text": " re-reviewed against the deletion record's new format and the restore it serves: every record of a deletion or removal is kept 7 days and 6 hours, the household's record says which sign-in signed the consent form, who may ask for a deleted household to be put back once that is built, and that today a deletion cannot be undone. Later the same day: everything about a person in the record kept when one athlete is erased is listed, the 3-day copy after removing one program, workout or movement is said not to be a way to undo it, and the contact address and this section now come before the change history.\n"
       },
       {
         "k": "strong",
@@ -3149,13 +3149,33 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "The record kept when one athlete is erased has not changed; the notice now lists all of it."
+                  "text": "The record kept when one athlete is erased has not changed; the notice now lists everything in\nit about a person."
                 }
               ]
             },
             {
               "k": "text",
               "text": " It\nalso holds how we confirmed the request, the dates, whether a full copy was taken, and whether the\nerasure is done. The notice had left these out."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Removing one program, workout or typed movement cannot be undone, and the notice now says so."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": "\nThe 3-day copy was called a restore point; it was never a way to bring back one family's removal.\nNothing about the copy changed."
             }
           ]
         }

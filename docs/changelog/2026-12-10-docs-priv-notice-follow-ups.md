@@ -2,7 +2,7 @@
 
 - **Who it affects:** a parent or adult athlete reading the privacy notice, in the app or in the
   repository.
-  - The record kept when one athlete is erased now lists everything it holds: how the request was
+  - The record kept when one athlete is erased now lists everything in it about a person: how the request was
     confirmed, the dates, whether a full copy was taken and whether the erasure is done, as the
     household's record already did. Nothing about what is kept, for how long, or who may ask has
     changed; the notice had left these fields out.

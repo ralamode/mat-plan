@@ -353,8 +353,10 @@ can ask and it is removed.** First we tell you which athletes it affects, and of
 touches nobody's data instead: a rename where one is possible; for a program, taking everyone off it; for a workout, taking
 it off the week. If an adult athlete is affected, they are told first, can't cancel it, and are sent their own copy of their record of being on it and their targets; the removal waits until they confirm they have it, for at most 3 days. Otherwise it is removed with no waiting period. A copy of the whole database is saved just before the
 removal and deleted 3 days later. It holds every family's data, so it is not a way to bring back what
-you asked us to remove: **a removal cannot be undone.** That is why we offer a change that touches
-nobody's data first.
+you asked us to remove: **a removal cannot be undone.** That is one more reason we offer a change
+that touches nobody's data first. When the removal comes soon after an athlete's erasure, no new copy
+is made: the one saved before the erasure already holds what is removed, and it is deleted 7 days
+after the erasure.
 
 The removal keeps a short record: the internal identifier of what was removed (and, for a rename, the new name), how we confirmed the request, your answers and the dates, and no one's name. It is deleted 7 days and 6 hours after the removal, longer than that copy is kept, so that it outlasts every backup copy we keep that could still hold what was removed.
 
@@ -456,7 +458,7 @@ read and approved it)_.
 **Signed off for Beta 0 by the maintainer (the household operator), 2026-11-26**, after
 the fresh start, covering every re-review above.
 **2026-12-01:** "Technical bits" now says the database keeps the time each thing was saved and, where it applies, last changed and hidden _(the maintainer approved it)_. A deletion request is confirmed on the email thread the signed consent form was exchanged on, not "the channel your invitation came through": invitations now come from the sign-in provider, and replies to them are not known to reach anyone. A request may still arrive at the address under "Asking for anything". An adult athlete asking about their own profile confirms from the address they first wrote from, twice, and the owner confirms which profile is theirs. "Everything here is entered by you" now excepts what is recorded automatically. The household's name is said to be "Home" until setup asks for one _(maintainer, 2026-12-01)_.
-**2026-12-10:** re-reviewed against the deletion record's new format and the restore it serves: every record of a deletion or removal is kept 7 days and 6 hours, the household's record says which sign-in signed the consent form, who may ask for a deleted household to be put back once that is built, and that today a deletion cannot be undone. Later the same day: the record kept when one athlete is erased is listed in full, the 3-day copy after removing one program, workout or movement is said not to be a way to undo it, and the contact address and this section now come before the change history.
+**2026-12-10:** re-reviewed against the deletion record's new format and the restore it serves: every record of a deletion or removal is kept 7 days and 6 hours, the household's record says which sign-in signed the consent form, who may ask for a deleted household to be put back once that is built, and that today a deletion cannot be undone. Later the same day: everything about a person in the record kept when one athlete is erased is listed, the 3-day copy after removing one program, workout or movement is said not to be a way to undo it, and the contact address and this section now come before the change history.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
@@ -483,9 +485,13 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
   is built: within the 7 days the restore point is held, only the adult who signed the consent form
   can ask, confirmed on that form's email thread, and only their sign-in gets access back. It will put
   back a whole household, not one athlete.
-- **The record kept when one athlete is erased has not changed; the notice now lists all of it.** It
+- **The record kept when one athlete is erased has not changed; the notice now lists everything in
+  it about a person.** It
   also holds how we confirmed the request, the dates, whether a full copy was taken, and whether the
   erasure is done. The notice had left these out.
+- **Removing one program, workout or typed movement cannot be undone, and the notice now says so.**
+  The 3-day copy was called a restore point; it was never a way to bring back one family's removal.
+  Nothing about the copy changed.
 
 ## What changed on 9 December 2026
 
