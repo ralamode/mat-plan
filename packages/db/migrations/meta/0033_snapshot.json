@@ -1,5 +1,5 @@
 {
-  "id": "4edee427-f190-4ae3-944b-0b419b4d075d",
+  "id": "c08fb688-512f-4fe0-9f46-76f4644c357c",
   "prevId": "6b920d44-36fa-42b7-9b37-cfb31c35afa1",
   "version": "7",
   "dialect": "postgresql",
@@ -726,6 +726,12 @@
         "hide_reason": {
           "name": "hide_reason",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amended_at": {
+          "name": "amended_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

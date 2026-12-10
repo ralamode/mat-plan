@@ -1,7 +1,9 @@
 -- Beta 1 G1, chunk 1 (a) — where each logged number came from (spec K4): the value-origin columns and
--- the never-copy mark. Plan: docs/plans/beta1-g1-chunk-1-migrations.md § (a), decisions D2.
+-- the never-copy mark; and when a logged row was last amended (spec § Delta 7, decision 1). Plan:
+-- docs/plans/beta1-g1-chunk-1-migrations.md § (a), decisions D2, and its 2026-12-10 amendment.
 --
 -- WHAT THIS ADDS (expand only; nothing reads or writes these columns until the G1 writers ship)
+--   entries:              amended_at timestamptz (set by the amend, cleared by the revive; no CHECK)
 --   entry_sets:           reps_origin text, reps_origin_set integer
 --   entry_set_quantities: value_origin text, origin_set integer, no_copy boolean
 --   Each origin column carries a member CHECK of VALUE_ORIGINS (db:verify pins it both ways); each set
@@ -13,14 +15,16 @@
 -- CHECK accepts, so the validating scan reads rows that cannot fail. A NOT VALID → VALIDATE split across
 -- two PRs would buy nothing (0030's argument). Each table's CHECKs are one ALTER TABLE: one scan.
 --
--- LOCKS: an explicit ACCESS EXCLUSIVE on entry_sets, then entry_set_quantities, the order logRow writes
--- them (insertEntrySetRows), so the migration cannot deadlock against a writer holding one and waiting
--- for the other. Held to commit; the hold is two short scans (production's row counts are in the PR,
+-- LOCKS: an explicit ACCESS EXCLUSIVE on entries, then entry_sets, then entry_set_quantities, the order
+-- logRow writes them (the entry in log-row.ts, then insertEntrySetRows), so the migration cannot
+-- deadlock against a writer holding one and waiting for the next. Held to commit; entries' ADD COLUMN
+-- is catalog-only (no CHECK, no scan), and the hold is the two quantity tables' short scans (production's row counts are in the PR,
 -- not here: a dated fact does not belong in a forward-only file). lock_timeout 5s: a 55P03 leaves the
 -- file pending, which opens the deploy window below, so failing fast matters less than applying.
 --
 -- DEPLOY WINDOW: the OLD app works on either schema; the NEW app needs this applied first. Until it
--- applies, Drizzle's insert names every column, so every set insert fails 42703 (all strength logging).
+-- applies, Drizzle's insert names every column, so every entries insert fails 42703 (every logging
+-- write: a ✓, a weigh-in, a check-in), as does every set insert.
 -- Merge outside logging hours, behind the maintainer's manual Vercel promotion gate (plan § The queue):
 -- auto-promotion off, merge, migrate.yml and migrate-preview.yml green plus the catalog read, promote,
 -- auto-promotion on.
@@ -31,7 +35,8 @@
 -- migration wedges prod"). If its build was promoted, roll Vercel back first.
 SET lock_timeout = '5s';--> statement-breakpoint
 SET statement_timeout = '60s';--> statement-breakpoint
-LOCK TABLE "entry_sets", "entry_set_quantities" IN ACCESS EXCLUSIVE MODE;--> statement-breakpoint
+LOCK TABLE "entries", "entry_sets", "entry_set_quantities" IN ACCESS EXCLUSIVE MODE;--> statement-breakpoint
+ALTER TABLE "entries" ADD COLUMN "amended_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "entry_sets" ADD COLUMN "reps_origin" text, ADD COLUMN "reps_origin_set" integer;--> statement-breakpoint
 -- Locked above; both columns are NULL on every row, which both CHECKs accept: one scan.
 -- squawk-ignore constraint-missing-not-valid

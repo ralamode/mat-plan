@@ -457,6 +457,11 @@ export const entries = pgTable(
     // clear. Written by `clearDay` only, cleared by every un-hide (`UNHIDE`). Its privacy reading is
     // `data-inventory.md`'s `entries` row.
     hideReason: text('hide_reason').$type<HideReason>(), // mirrors HIDE_REASONS (nullable)
+    // Beta 1 G1 chunk 1 (a), spec § Delta 7 decision 1: when a logged row was last amended. Set by the
+    // amend, cleared to NULL by the revive (in its own `.set` in log-row.ts, never in the shared
+    // UNHIDE); a ✓ replay answers `applied: false` with the stored values while it is not null.
+    // Nullable, no default, no backfill: every row before the G1 writers reads "not amended".
+    amendedAt: timestamp('amended_at', { withTimezone: true }),
     ...timestamps,
   },
   (t) => [

@@ -140,7 +140,7 @@ export async function verifySchema(ctx: VerifyContext): Promise<void> {
   await verifyStep5(ctx);
   await verifyTechDebtChecks(ctx);
   await verifyStep1();
-  await verifyChunk1a();
+  await verifyChunk1a(ctx);
 }
 
 // The marker the migration puts on the line above its typing statement.
@@ -3042,8 +3042,12 @@ async function verifyTechDebtChecks({ A_SCOPE }: VerifyContext): Promise<void> {
 
 // ── Beta 1 G1 chunk 1 (a): the value-origin columns and the never-copy mark ──────────────────────
 
-/** The five columns (a) adds, each with its table and catalog type. All nullable, no default (K4). */
+/**
+ * The six columns (a) adds, each with its table and catalog type. All nullable, no default: K4's five,
+ * and `entries.amended_at` (spec § Delta 7), which every row before the G1 writers reads as "not amended".
+ */
 const CHUNK_1A_COLUMNS = [
+  ['entries', 'amended_at', 'timestamp with time zone'],
   ['entry_sets', 'reps_origin', 'text'],
   ['entry_sets', 'reps_origin_set', 'integer'],
   ['entry_set_quantities', 'value_origin', 'text'],
@@ -3061,7 +3065,7 @@ const CHUNK_1A_COLUMNS = [
  * Probes UPDATE an existing set and quantity inside {@link rolledBack}: the database holds logged
  * rows from `verify.ts`'s fixtures, and an UPDATE is checked exactly as an insert is.
  */
-async function verifyChunk1a(): Promise<void> {
+async function verifyChunk1a({ A_SCOPE }: VerifyContext): Promise<void> {
   for (const [table, column, type] of CHUNK_1A_COLUMNS) {
     assert.deepEqual(
       await columnCatalogShape(table, column),
@@ -3082,6 +3086,24 @@ async function verifyChunk1a(): Promise<void> {
       .orderBy(schema.entrySetQuantities.id)
       .limit(1);
     assert.ok(set && quantity, 'chunk 1 (a): a logged set and quantity exist to probe');
+
+    // An insert that does not name `amended_at` (what every deployed writer sends) stores NULL.
+    const blockId = await mkTemplateBlock(asTx(tx), A_SCOPE, 'chunk-1a');
+    const {
+      amendedAt: _amendedAt,
+      prescriptionId: _prescriptionId,
+      prescriptionSet: _prescriptionSet,
+      ...entryBase
+    } = await probeEntryBase(tx, blockId, 'chunk 1 (a)');
+    const [inserted] = await tx
+      .insert(schema.entries)
+      .values({ ...entryBase, publicId: newId(), clientId: newId() })
+      .returning({ amendedAt: schema.entries.amendedAt });
+    assert.equal(
+      inserted.amendedAt,
+      null,
+      'chunk 1 (a): an entries insert that omits amended_at stores NULL',
+    );
     const setSet = (v: Partial<typeof schema.entrySets.$inferInsert>) =>
       tx.update(schema.entrySets).set(v).where(eq(schema.entrySets.id, set.id));
     const setQuantity = (v: Partial<typeof schema.entrySetQuantities.$inferInsert>) =>
@@ -3140,6 +3162,6 @@ async function verifyChunk1a(): Promise<void> {
   await assertCheckCoversConst('entry_sets_reps_origin_check', VALUE_ORIGINS);
   await assertCheckCoversConst('entry_set_quantities_value_origin_check', VALUE_ORIGINS);
   console.log(
-    "✓ chunk 1 (a): the five origin columns are nullable with no default; 'unknown', set 0 and no_copy FALSE are refused by name, every VALUE_ORIGINS member, sets 1 and 2 and NULL accepted; both origin CHECKs equal VALUE_ORIGINS both ways",
+    "✓ chunk 1 (a): the six new columns (five origins, entries.amended_at) are nullable with no default, and an entries insert that omits amended_at stores NULL; 'unknown', set 0 and no_copy FALSE are refused by name, every VALUE_ORIGINS member, sets 1 and 2 and NULL accepted; both origin CHECKs equal VALUE_ORIGINS both ways",
   );
 }
