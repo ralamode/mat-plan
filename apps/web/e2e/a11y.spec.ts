@@ -742,19 +742,6 @@ test.describe('U0 — the sheet, open', () => {
 });
 
 /**
- * **UI-5 — the shell at 1280px, the only width where the rail exists.**
- *
- * 🔴 **Why this block has to exist at all.** Every other test in this file runs at 390 or 360, and
- * the rail is `hidden lg:flex` — so at those widths it is not in the accessible tree and NOTHING in
- * the suite renders it. A rail with unlabelled links, a broken `aria-current`, 32px rows or a
- * contrast failure would ship green. This is the file's first desktop scan, and the comment at the
- * top ("MOBILE ONLY by design … desktop is the secondary case") still holds for the rest of it: the
- * justification here is not a wider matrix, it is **a component that only exists at this width**.
- *
- * ⚠️ `isMobile`/`hasTouch` off and `deviceScaleFactor` back to 1 — the `a11y` project turns all three
- * on for phone emulation, and phone emulation at a 1280px viewport is neither thing.
- */
-/**
  * **Household settings' header lands where its fallback drew it**, at the phone width the picker's
  * Settings row is tapped at (`app/settings/loading.tsx`). The navigation is held, so the skeleton's
  * header is measured while it is on screen, then the page's own `<header>` once it lands. Document
@@ -763,6 +750,9 @@ test.describe('U0 — the sheet, open', () => {
 test('household settings lands where its loading skeleton drew the header', async ({ page }) => {
   await page.goto(APP_HOME_PATH, { waitUntil: 'networkidle' });
   const settings = page.getByRole('main').getByRole('link', { name: SETTINGS_COPY.navLink });
+  // In view, so the router has prefetched it: a link below the fold would be clicked unprefetched,
+  // and the held request would then hold the fallback back too.
+  await expect(settings).toBeInViewport();
 
   const { held, release } = await holdNavigation(page, SETTINGS_PATH);
   let skeletonBottom: number;
@@ -793,6 +783,19 @@ test('household settings lands where its loading skeleton drew the header', asyn
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
+/**
+ * **UI-5 — the shell at 1280px, the only width where the rail exists.**
+ *
+ * 🔴 **Why this block has to exist at all.** Every other test in this file runs at 390 or 360, and
+ * the rail is `hidden lg:flex` — so at those widths it is not in the accessible tree and NOTHING in
+ * the suite renders it. A rail with unlabelled links, a broken `aria-current`, 32px rows or a
+ * contrast failure would ship green. This is the file's first desktop scan, and the comment at the
+ * top ("MOBILE ONLY by design … desktop is the secondary case") still holds for the rest of it: the
+ * justification here is not a wider matrix, it is **a component that only exists at this width**.
+ *
+ * ⚠️ `isMobile`/`hasTouch` off and `deviceScaleFactor` back to 1 — the `a11y` project turns all three
+ * on for phone emulation, and phone emulation at a 1280px viewport is neither thing.
+ */
 test.describe('UI-5 · the app shell at 1280px', () => {
   test.use({ viewport: DESKTOP_VIEWPORT, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
 

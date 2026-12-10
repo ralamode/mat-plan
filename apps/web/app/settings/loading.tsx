@@ -18,9 +18,10 @@ import { LOADING_LABEL } from '@/lib/constants';
  *
  * **The bars are measured from `page.tsx` and `athlete-list.tsx`, not guessed.** The header is the
  * back link (`min-h-11`, 44) + `gap-2` + the `h1` at `text-3xl` (36): 88px, so the header does not
- * jump at 360px (`e2e/a11y.spec.ts` holds the request and measures it). Then the Athletes section:
- * its `h2`, the help line that is always rendered (about three lines at 360px), and two rows, each a
- * bordered card of the name line over a 44px button row (2 + 24 + 24 + 8 + 44 = 102px).
+ * jump on a phone (`e2e/a11y.spec.ts` holds the request and measures it at 390px). Then the
+ * Athletes section: its `h2`, the help line that is always rendered (about three 20px lines at
+ * 360px), and two rows, each a bordered card of the name line over a 44px button row
+ * (2 + 24 + 24 + 8 + 44 = 102px).
  */
 export default function Loading() {
   return (
@@ -32,9 +33,11 @@ export default function Loading() {
       </div>
       <div className="flex flex-col gap-3">
         <Skeleton className="h-7 w-24" />
-        <Skeleton className="h-5 w-full" />
-        <Skeleton className="h-5 w-full" />
-        <Skeleton className="h-5 w-2/3" />
+        <div className="flex flex-col">
+          <Skeleton className="h-5 w-full" />
+          <Skeleton className="h-5 w-full" />
+          <Skeleton className="h-5 w-2/3" />
+        </div>
         <div className="flex flex-col gap-2">
           <Skeleton className="h-[6.375rem] w-full rounded-lg" />
           <Skeleton className="h-[6.375rem] w-full rounded-lg" />
