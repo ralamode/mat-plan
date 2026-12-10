@@ -227,7 +227,7 @@ export type FakeDay = {
  * - **A replay of a ✓** (P79, chunk 0 PR 13): while its entry is hidden, `own_hidden`; once the
  *   entry was amended since its current ✓, the row as stored with `applied: false`; otherwise the
  *   identical first answer. The "amended" flag is set by an amend and cleared by a revive, the
- *   stand-in for the writer's `entries.amended_at`.
+ *   stand-in for the writer's `entries.amended` flag.
  * - **Origins** (P80) are `rowOrigins`', the rule 2w's writer shares: a ✓ derives them over the
  *   row's `unticked`, an amend over the row as logged. `copied` and `last` come only from a
  *   fixture: the fake has no history to copy from.
@@ -275,7 +275,7 @@ export function createFakeDayActions(
     string,
     { hiddenAt: string; logged: Logged; workout: DayWorkout; item: DayItem; row: DayRow }
   >();
-  /** Entries amended since their current ✓ (P79): the stand-in for the writer's `amended_at`. */
+  /** Entries amended since their current ✓ (P79): the stand-in for the writer's `amended` flag. */
   const amended = new Set<string>();
   /** Each item's place in its workout's item order as the fake was made, so a dropped one returns there. */
   const itemPlace = new Map<DayItem, number>();
