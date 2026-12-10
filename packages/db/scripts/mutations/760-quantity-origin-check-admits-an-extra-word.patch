@@ -1,8 +1,8 @@
 diff --git a/packages/db/migrations/0033_beta1_g1_1a_value_origins.sql b/packages/db/migrations/0033_beta1_g1_1a_value_origins.sql
-index 60a3acac2..8216e2147 100644
+index 2d018e15c..f884d13d4 100644
 --- a/packages/db/migrations/0033_beta1_g1_1a_value_origins.sql
 +++ b/packages/db/migrations/0033_beta1_g1_1a_value_origins.sql
-@@ -39,4 +39,4 @@ ALTER TABLE "entry_sets" ADD CONSTRAINT "entry_sets_reps_origin_check" CHECK ("e
+@@ -44,4 +44,4 @@ ALTER TABLE "entry_sets" ADD CONSTRAINT "entry_sets_reps_origin_check" CHECK ("e
  ALTER TABLE "entry_set_quantities" ADD COLUMN "value_origin" text, ADD COLUMN "origin_set" integer, ADD COLUMN "no_copy" boolean;--> statement-breakpoint
  -- Locked above; the three columns are NULL on every row, which all three CHECKs accept: one scan.
  -- squawk-ignore constraint-missing-not-valid

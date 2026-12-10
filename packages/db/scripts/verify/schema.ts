@@ -3097,7 +3097,14 @@ async function verifyChunk1a({ A_SCOPE }: VerifyContext): Promise<void> {
     } = await probeEntryBase(tx, blockId, 'chunk 1 (a)');
     const [inserted] = await tx
       .insert(schema.entries)
-      .values({ ...entryBase, publicId: newId(), clientId: newId() })
+      // Out of the template's superset slot, which uq_entries_superset_order keeps to one row.
+      .values({
+        ...entryBase,
+        publicId: newId(),
+        clientId: newId(),
+        supersetId: null,
+        supersetOrder: null,
+      })
       .returning({ amendedAt: schema.entries.amendedAt });
     assert.equal(
       inserted.amendedAt,

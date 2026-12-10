@@ -245,6 +245,14 @@ ALTER TABLE entry_set_quantities ADD COLUMN no_copy boolean;
   the table: TRUE or NULL, never FALSE, as the read shape's `noCopy: true | absent`. **G1b's writer
   clears the mark with NULL only.** Added now because every row is NULL; once a writer stores the
   column it would cost a NOT VALID PR and a VALIDATE PR. Proof: a refusal of `false`; mutation `789`.
+- **Amendment (2026-12-10, board `lane/migrations/a-amended-at`, spec § Delta 7 decision 1):** (a) also
+  adds a nullable `entries.amended_at timestamptz`, no default, no backfill: the amend sets it, the
+  revive clears it, and a ✓ replay answers `applied: false` while it is set. Still one file and one PR,
+  behind the same promotion gate. The lock becomes `LOCK TABLE entries, entry_sets,
+entry_set_quantities`, the writers' order (`log-row.ts` inserts the entry first; `amendRow` takes
+  `FOR UPDATE OF entries` before it updates sets). The `42703` window now covers **every `entries`
+  insert** (a ✓, a weigh-in, a check-in), not only set inserts. M10's catalog read adds the column. Proof:
+  its catalog shape, and an `entries` insert that omits it stores NULL; mutation `790`.
 
 ### (d) `beta1_g1_1d_admissions` — the admissions table
 
@@ -733,7 +741,7 @@ ALTER TABLE program_assignment_weekdays ADD CONSTRAINT program_assignment_weekda
 - **Mutations:** `776` makes the bounds `'[)'` (a shared last day is accepted, and the proof goes
   red); `777` drops the `deleted_at` predicate (the soft-deleted proof goes red).
 
-**Numbers:** `760`–`789` used, from the board's blocks `760`–`779` and `780`–`799` (2026-12-01; `789` taken by (a)'s amendment, 2026-12-09); `790`–`799` spare. Retired numbers are kept.
+**Numbers:** `760`–`790` used, from the board's blocks `760`–`779` and `780`–`799` (2026-12-01; `789` and `790` taken by (a)'s amendments, 2026-12-09 and 2026-12-10); `791`–`799` spare. Retired numbers are kept.
 
 ## Maintainer steps (routed through the board)
 

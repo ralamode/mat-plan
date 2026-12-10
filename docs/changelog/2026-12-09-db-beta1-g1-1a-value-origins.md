@@ -1,4 +1,4 @@
-# The database can record where each logged set's numbers came from
+# The database can record where each logged set's numbers came from, and when a logged row was changed
 
 No screen changes; nothing writes the new columns yet.
 
@@ -7,10 +7,12 @@ No screen changes; nothing writes the new columns yet.
   `entry_sets.reps_origin` and `reps_origin_set`, and `entry_set_quantities.value_origin`,
   `origin_set` and `no_copy`. Each origin column is held to `VALUE_ORIGINS` by a CHECK, and each set
   column to `>= 1`; `no_copy` is TRUE or NULL, never FALSE. Every existing row holds NULL, which reads
-  as `unknown`; the G1 writers fill them.
+  as `unknown`; the G1 writers fill them. The same migration adds `entries.amended_at`, when a logged
+  row was last amended (set by the amend, cleared by the revive), so a replayed ✓ can answer that the
+  row changed since.
   `db:verify` proves each CHECK refuses `'unknown'`, set `0` and a FALSE `no_copy` by name, accepts every
-  member, sets `1` and `2` and NULL, and equals `VALUE_ORIGINS` both ways; mutations `760`, `761` and
-  `789` prove those proofs can fail.
+  member, sets `1` and `2` and NULL, and equals `VALUE_ORIGINS` both ways; mutations `760`, `761`,
+  `789` and `790` prove those proofs can fail.
 - **Docs:** the privacy inventory names the five columns (§1a, §2, §6, re-review trigger 3), the
   program contract's owed list drops line `1a` and its guide records the proof, and the chunk 1 plan
   records the `no_copy` CHECK.
