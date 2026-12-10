@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { PAGE_COLUMN_BOX_CLASS, WORKOUT_BAND_CLASS } from '../lib/constants';
+import { PAGE_COLUMN_BOX_CLASS, PAGE_GUTTER_CLASS, WORKOUT_BAND_CLASS } from '../lib/constants';
 
 import { AA_NORMAL, luminance, over, parseOklch, ratioOf } from './design/tokens/contrast';
 import { blockOf } from './design/tokens/css-block';
@@ -84,10 +84,24 @@ describe('WORKOUT_BAND_CLASS', () => {
   };
 
   it('bleeds through exactly the page gutter below sm, and stops at sm', () => {
-    const gutter = px(PAGE_COLUMN_BOX_CLASS, /^px-(\d+)$/);
+    const gutter = px(PAGE_GUTTER_CLASS, /^px-(\d+)$/);
     expect(px(WORKOUT_BAND_CLASS, /^-mx-(\d+)$/)).toBe(gutter);
     expect(px(WORKOUT_BAND_CLASS, /^px-(\d+)$/)).toBe(gutter);
     expect(WORKOUT_BAND_CLASS.split(/\s+/)).toContain('sm:mx-0');
+  });
+
+  it('narrows with the gutter at or below 20rem, by the same query (R10)', () => {
+    const SMALL = /^narrow:/;
+    const small = (cls: string, pattern: RegExp) =>
+      px(cls, new RegExp(SMALL.source + pattern.source.slice(1)));
+    const gutter = small(PAGE_GUTTER_CLASS, /^px-(\d+)$/);
+    expect(gutter, 'the prototype’s 0.5rem').toBe('2');
+    expect(small(WORKOUT_BAND_CLASS, /^-mx-(\d+)$/)).toBe(gutter);
+    expect(small(WORKOUT_BAND_CLASS, /^px-(\d+)$/)).toBe(gutter);
+    // The page's column takes the gutter whole, so the two can never drift apart.
+    expect(PAGE_COLUMN_BOX_CLASS.split(/\s+/)).toEqual(
+      expect.arrayContaining(PAGE_GUTTER_CLASS.split(/\s+/)),
+    );
   });
 
   it.each(['bg-band', 'border-y', 'sm:border', 'sm:rounded-2xl', 'forced-colors:border-y-2'])(

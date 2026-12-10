@@ -107,6 +107,30 @@ const DAY_STRIPPED = [
   ...DAY_UNREAD_BELOW,
 ];
 
+/**
+ * **The G1 keys the program screen now reads**, as `DAY_SCREEN_READS` (lane/day-page/pending-render-exempt;
+ * board answer programs-pages-4).
+ *
+ * - `athletes[].occurrences`: each row's "Moved" lines (chunk 4a P2b, spec P2). Only moved entries
+ *   render, and only their names and days; the Move a day trigger never reads the list (the second
+ *   control below).
+ */
+const PROGRAM_SCREEN_READS = ['athletes[].occurrences'] as const;
+/** Below it, what the rows do not read: stripped and asserted absent like any G1 path. */
+const PROGRAM_UNREAD_BELOW = [
+  'athletes[].occurrences[].reason',
+  'athletes[].occurrences[].started',
+  'athletes[].occurrences[].canMoveBack',
+  'athletes[].occurrences[].programName',
+  'athletes[].occurrences[].fromDay',
+];
+const PROGRAM_STRIPPED = [
+  ...G1_READ_PATHS.filter((path) => !(PROGRAM_SCREEN_READS as readonly string[]).includes(path)),
+  ...PROGRAM_UNREAD_BELOW,
+];
+/** Moved or not is `onDay !== firstDueDay` (the shape's docblock). */
+const isMovedEntry = (o: { onDay: string; firstDueDay: string }) => o.onDay !== o.firstDueDay;
+
 describe('the shipped screens render a pending fixture as they render it without its G1 keys', () => {
   it.each(Object.entries(PENDING_DAY_PLAN_FIXTURES))('DayScreen, %s', (_name, plan) => {
     const stripped = withoutPaths(plan, DAY_STRIPPED);
@@ -128,9 +152,39 @@ describe('the shipped screens render a pending fixture as they render it without
     },
   );
   it.each(Object.entries(PENDING_PROGRAM_VIEW_FIXTURES))('ProgramScreen, %s', (_name, view) => {
-    const stripped = withoutPaths(view, G1_READ_PATHS);
-    expect(g1PathsOf(stripped)).toEqual([]);
+    const stripped = withoutPaths(view, PROGRAM_STRIPPED);
+    const unexcused = (path: string) =>
+      !isPathCovered(path, PROGRAM_SCREEN_READS) || isPathCovered(path, PROGRAM_UNREAD_BELOW);
+    expect(g1PathsOf(stripped).filter(unexcused)).toEqual([]);
     expect(programHtml(view)).toBe(programHtml(stripped));
+  });
+  it('ProgramScreen reads the key it is excused from: removing `athletes[].occurrences` changes `occurrences-two-programs`', () => {
+    const view = PENDING_PROGRAM_VIEW_FIXTURES['occurrences-two-programs'];
+    expect(PROGRAM_SCREEN_READS.every((read) => G1_READ_PATHS.includes(read))).toBe(true);
+    expect(programHtml(withoutPaths(view, ['athletes[].occurrences']))).not.toBe(programHtml(view));
+  });
+  it('ProgramScreen reads only moved entries: a list cut to its unmoved ones renders as no list at all', () => {
+    const view = PENDING_PROGRAM_VIEW_FIXTURES['occurrences-two-programs'];
+    // One athlete's list is only its moved entries, so cut to the unmoved ones it is empty: a
+    // control that an empty list (as against none) changes nothing, the trigger included.
+    const index = view.athletes.findIndex((a) => a.occurrences?.some(isMovedEntry));
+    expect(index).toBeGreaterThanOrEqual(0);
+    const onlyMoved = {
+      ...view,
+      athletes: view.athletes.map((a, i) =>
+        i === index ? { ...a, occurrences: a.occurrences!.filter(isMovedEntry) } : a,
+      ),
+    };
+    const unmoved = {
+      ...onlyMoved,
+      athletes: onlyMoved.athletes.map((a) =>
+        a.occurrences ? { ...a, occurrences: a.occurrences.filter((o) => !isMovedEntry(o)) } : a,
+      ),
+    };
+    expect(unmoved.athletes[index]!.occurrences).toEqual([]);
+    expect(programHtml(unmoved)).toBe(
+      programHtml(withoutPaths(onlyMoved, ['athletes[].occurrences'])),
+    );
   });
 });
 

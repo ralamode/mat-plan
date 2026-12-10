@@ -74,6 +74,7 @@ import {
   MISSED_MOVE_WINDOW_DAYS,
   MOVE_AHEAD_DAYS,
   MOVE_REASON,
+  MOVE_REASON_LABELS,
   MOVE_REASONS,
 } from '@mat-plan/shared/values';
 import { describe, expect, expectTypeOf, it } from 'vitest';
@@ -330,5 +331,7 @@ describe('moves and Change days, from the root barrel (chunk 0 plan, PR 5)', () 
     const limits = [LOOK_AHEAD_DAYS, MOVE_AHEAD_DAYS, MISSED_MOVE_WINDOW_DAYS, MAX_MOVED_ONTO_DAY];
     expect(limits.every((days) => Number.isInteger(days) && days > 0)).toBe(true);
     expect(MOVE_REASONS).toContain(MOVE_REASON.other);
+    // Each reason's label, for the Move day sheet and the day page's reason line alike.
+    expect(MOVE_REASON_LABELS[MOVE_REASON.other]).toBeTruthy();
   });
 });

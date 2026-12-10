@@ -116,7 +116,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
    re-renders the page, so this is the read half of every ✓). In `page.tsx`'s `resolveDayView`: the
    session first and alone (a read beside it would report a scope miss for a signed-out visitor),
    then the athlete, then the plan **beside** the day's records (`readDayRecords`: entries and
-   clears together, then "Last time"). Only a day after today can fall back to today
+   clears together, then the weigh-in before the day: "Last time" on the ✓ row, or, since R4, the
+   one a logged weigh-in is measured from, on any day). Only a day after today can fall back to today
    (`lookAheadFallsBack` needs the resolver's `future`), so a future day's records wait for its
    plan; on a fallback, today's records read beside today's plan (12 round trips; 16 before
    #858's review), and records read for a day that moved are read again. `getDayPlan` reads the athlete list
@@ -414,7 +415,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     (`lib/constants.ts`): the `band` token's surface, a hairline above and below, and `-mx-4 px-4`
     that bleed through the page's side gutter on a phone, so it costs no width at 360px (item cards
     keep 302px inside, the set table's Previous column 98px). Its `-mx-4` and `px-4` must equal
-    `PAGE_COLUMN_BOX_CLASS`'s `px-4`; `app/band-tokens.test.ts` compares them. From `sm:` it sits
+    `PAGE_GUTTER_CLASS`'s `px-4`, and its `narrow:-mx-2 narrow:px-2` the gutter's `narrow:px-2` (R10:
+    at or below 20rem); `app/band-tokens.test.ts` compares them. From `sm:` it sits
     inside the gutter, rounded and bordered all round; under forced colours its top and bottom
     borders are 2px, since the fill is gone. Item cards are `bg-background` (`CARD_CLASS`), so the
     un-ticked ✓ and the fields stay flush with them; "N not saved" sits on a `bg-background` chip,

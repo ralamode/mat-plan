@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  MOVE_REASON_LABELS,
   MOVE_REASONS,
   newId,
   PROGRAM_REFUSAL,
@@ -28,7 +29,6 @@ import {
   hasWorkoutsText,
   hereNowText,
   homeNotOfferedText,
-  MOVE_REASON_LABELS,
   MOVE_REFUSAL_COPY,
   MOVE_SHEET_COPY,
   moveActionText,
@@ -76,9 +76,23 @@ export type MoveDaySheetProps = {
   /** One program's entries (program page), or one occurrence, fixed (the day card). */
   from: MoveFrom;
   moveWorkout: (input: MoveWorkout) => Promise<MoveWorkoutResult>;
-  /** Called from `Sheet`'s `onReturned`, once focus is back: the caller says the line. */
-  onDone(done: { line: string; stale: boolean }): void;
+  /**
+   * Called from `Sheet`'s `onReturned`, once focus is back: the caller says the line. `moved` is set
+   * on every success that moved the workout (`fromDay !== toDay`): what the caller needs to offer
+   * Move back (`moveBackOffer`) and to word its own line (P2b).
+   */
+  onDone(done: SheetDone): void;
 };
+
+/** A success that moved the workout: the request's occurrence, its name and the receipt's days. */
+export type SheetMoved = {
+  workoutPublicId: string;
+  firstDueDay: string;
+  workout: string;
+  fromDay: string;
+  toDay: string;
+};
+export type SheetDone = { line: string; stale: boolean; moved?: SheetMoved };
 
 /** A row's hint under "Move to". */
 function targetText(row: TargetRow, picked: Occurrence): string {
@@ -154,7 +168,7 @@ export function MoveDaySheet({
   const [stale, setStale] = useState(false);
   const [clientId, setClientId] = useState(newId);
   const renew = () => setClientId(newId());
-  const said = useRef<{ line: string; stale: boolean } | null>(null);
+  const said = useRef<SheetDone | null>(null);
   const { begin, isCurrent, cancel } = useAttempt();
 
   // Opening clears every pick: a new attempt, nothing chosen, no marks.
@@ -272,6 +286,17 @@ export function MoveDaySheet({
           !!reason,
         ),
         stale: false,
+        ...(result.fromDay === result.toDay
+          ? {}
+          : {
+              moved: {
+                workoutPublicId: picked.workoutPublicId,
+                firstDueDay: picked.firstDueDay,
+                workout: picked.name,
+                fromDay: result.fromDay,
+                toDay: result.toDay,
+              },
+            }),
       };
       onOpenChange(false);
       router.refresh();

@@ -9,6 +9,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   homeMarkKey,
+  moveBackOffer,
+  movedOn,
   moveToDays,
   NO_REFUSALS,
   stillOn,
@@ -231,5 +233,79 @@ describe('stillOn: the other programs left on the day', () => {
     ];
     expect(stillOn(list, picked)).toEqual(['Stretching']);
     expect(stillOn([picked, occ('B', day(0))], picked)).toEqual([]);
+  });
+});
+
+describe('moveBackOffer: the spec P2 toast rule', () => {
+  const request = { workoutPublicId: 'A', firstDueDay: day(1) };
+
+  it('a receipt whose fromDay equals its toDay offers none', () => {
+    expect(moveBackOffer(request, { fromDay: day(1), toDay: day(1) }, [], TODAY)).toEqual({
+      kind: 'no',
+    });
+  });
+
+  it('a plain move offers its fromDay when it is today or later, never a past day', () => {
+    const chained = { workoutPublicId: 'A', firstDueDay: day(-2) };
+    for (const from of [day(0), day(3)])
+      expect(moveBackOffer(chained, { fromDay: from, toDay: day(5) }, undefined, TODAY)).toEqual({
+        kind: 'yes',
+        toDay: from,
+      });
+    expect(moveBackOffer(chained, { fromDay: day(-1), toDay: day(5) }, undefined, TODAY)).toEqual({
+      kind: 'no',
+    });
+  });
+
+  it('a first move is decided by the matching re-read entry’s flag', () => {
+    const receipt = { fromDay: day(1), toDay: day(3) };
+    const flagged = [moved('A', day(1), day(3), { canMoveBack: true })];
+    const unflagged = [moved('A', day(1), day(3))];
+    expect(moveBackOffer(request, receipt, flagged, TODAY)).toEqual({ kind: 'yes', toDay: day(1) });
+    expect(moveBackOffer(request, receipt, unflagged, TODAY)).toEqual({ kind: 'no' });
+  });
+
+  it('waits while no entry matches: the list from before the move, none, or another move', () => {
+    const receipt = { fromDay: day(1), toDay: day(3) };
+    // The list from before the move: the entry on its first due day, with no fromDay (C-N4).
+    expect(moveBackOffer(request, receipt, [occ('A', day(1))], TODAY)).toEqual({ kind: 'wait' });
+    expect(moveBackOffer(request, receipt, undefined, TODAY)).toEqual({ kind: 'wait' });
+    // A chain that moved on since: its flag is T1 → T2's, never this move's.
+    const movedOnSince = [
+      occ('A', day(4), { firstDueDay: day(1), fromDay: day(3), canMoveBack: true }),
+    ];
+    expect(moveBackOffer(request, receipt, movedOnSince, TODAY)).toEqual({ kind: 'wait' });
+    // The same workout and days, but another move's fromDay (a replay after D → X → T1, C-5).
+    const otherFrom = [
+      occ('A', day(3), { firstDueDay: day(1), fromDay: day(2), canMoveBack: true }),
+    ];
+    expect(moveBackOffer(request, receipt, otherFrom, TODAY)).toEqual({ kind: 'wait' });
+    // Another workout with the same two days.
+    const other = [moved('B', day(1), day(3), { canMoveBack: true })];
+    expect(moveBackOffer(request, receipt, other, TODAY)).toEqual({ kind: 'wait' });
+    // The same workout, another occurrence (first due another day).
+    const sibling = [occ('A', day(3), { firstDueDay: day(8), fromDay: day(1), canMoveBack: true })];
+    expect(moveBackOffer(request, receipt, sibling, TODAY)).toEqual({ kind: 'wait' });
+  });
+});
+
+describe('movedOn: the rows’ "Moved" lines', () => {
+  it('this program’s moved entries from today on, in the list’s order', () => {
+    const list = [
+      moved('A', day(-3), day(-1)),
+      occ('B', day(0)),
+      moved('C', day(-1), day(0)),
+      moved('S', day(1), day(2), { program: P2 }),
+      // A chain D → T1 → T2: listed once, its own day is firstDueDay.
+      occ('D', day(4), { firstDueDay: day(1), fromDay: day(3) }),
+    ];
+    expect(movedOn(list, 'p1', TODAY).map((o) => [o.name, o.firstDueDay, o.onDay])).toEqual([
+      ['C', day(-1), day(0)],
+      ['D', day(1), day(4)],
+    ]);
+  });
+
+  it('absent occurrences list nothing', () => {
+    expect(movedOn(undefined, 'p1', TODAY)).toEqual([]);
   });
 });

@@ -85,7 +85,7 @@ flowchart LR
 | `apps/web/components/ui/name-field.tsx`                                 | A short text field with its counter (outside the label, by `aria-describedby`) and its refusal; `multiline` for a note. Shared UI since BETA1-G1 chunk 0 PR 13 (the household setup form uses it too), so the contract owner's, not this guide's.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `apps/web/components/program-builder/status-line.tsx`                   | A screen's one status line: `useStatusLine()` (clear, then set a frame later) and `StatusLine` (an `Announcer` and an alert).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `apps/web/components/program-builder/builder-text.ts`                   | The builder's words (the prototype's), the refusal messages, and the small rules that pick between them. `home` is `HOME_LINK` (`lib/constants.ts`), shared with Household settings. `programs` is `PROGRAMS_LABEL` (`lib/constants.ts`), shared with the nav rail, which must not import this file (it is drawn in the browser too).                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `apps/web/components/program-builder/move-copy.ts`                      | `MOVE_COPY`: Move day and Change days; the Move day sheet's words, and `MOVE_REFUSAL_COPY`, each move refusal's line and what follows (a function of context per word, chunk 0 plan P40). An interim `MOVE_REASON_LABELS`, deleted when the shared map lands. `DAYS_COPY` and its functions: an athlete's days, asked by Put on (P1) and next by Change days.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `apps/web/components/program-builder/move-copy.ts`                      | `MOVE_COPY`: Move day and Change days; the Move day sheet's words, and `MOVE_REFUSAL_COPY`, each move refusal's line and what follows (a function of context per word, chunk 0 plan P40). Each reason's label comes from the shared `MOVE_REASON_LABELS` (R11). `DAYS_COPY` and its functions: an athlete's days, asked by Put on (P1) and next by Change days.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `apps/web/lib/program-routes.ts`                                        | The builder's paths. The screens link with them; 7b builds its pages at them, and `howToPath` is the How to read's. Contract-owned since BETA1-G1 chunk 0 PR 13 (the nav rail, the day page, the DAL and the e2e steps link here too).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `apps/web/app/programs/how-to/[optionId]/route.ts`                      | "How to" for one picker option (7b): the session in-process, `getHowTo`, the strict `CatalogHowTo` or one byte-identical 404; `force-dynamic` and `no-store`. Its miss and its `no-store` come from `lib/route-miss.ts`, shared with the export.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `apps/web/components/program-builder/how-to-loader.ts`                  | The client loader for that route: a 404 is `null`, any other failure rejects (movement-picker invariant 14).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -395,10 +395,13 @@ flowchart LR
     - **The gate is `actions.moveWorkout`**, as Put on's days are gated on `changeDays`: live, it
       is absent until chunk 2w wires it; the preview's fake carries it. The trigger shows on an
       athlete who has started (`since <= today`) and has no `lastDay`.
-    - 🔴 **Nothing outside the sheet's content renders from `occurrences`.** The pending-render proof
-      (`app/design/program/pending-render.test.tsx`) renders the page with and without the list and
-      requires the same HTML; the sheet's content is unmounted while closed. So never hide, disable
-      or count on the trigger from the list (`[]` or absent).
+    - 🔴 **Outside the sheet's content, only the rows' "Moved" lines render from `occurrences`,
+      and they read moved entries only** (P2b). The pending-render proof
+      (`app/design/program/pending-render.test.tsx`) exempts `athletes[].occurrences` for this
+      screen alone (`PROGRAM_SCREEN_READS`), still strips every key below it the rows do not read,
+      and requires a list cut to its unmoved entries to render as no list at all; the sheet's
+      content is unmounted while closed. So never hide, disable or count on the trigger from the
+      list (`[]` or absent).
     - **Absent `occurrences` is "not known yet"**: the sheet says so with Close only, never
       "nothing coming up".
     - **A day or an entry the write is sure to refuse is text saying why, never a choice**
@@ -411,6 +414,28 @@ flowchart LR
     - **Focus after close:** the row's trigger on a success or Cancel; the section's heading on a
       stale answer (the row may leave). The line is said from `Sheet`'s `onReturned`, never in the
       closing tick, while the page is still `aria-hidden`.
+
+21. **Move back after a move** (BETA1-G1 P2b; [plan](../plans/beta1-g1-p2b-move-back.md)):
+    - **One function decides the offer**, `moveBackOffer` in `move-day/move-day-model.ts` (spec
+      P2's toast rule, "both toasts decide it the same way"): a plain move's from the receipt, a
+      first move's (its `fromDay` is the first due day) from the re-read entry's `canMoveBack`. The
+      day card's toast takes the same function at crossing 1; never a second copy.
+    - **The line and its action are set together** (`report(message, tone, action, spoken)` in
+      `status-line.tsx`): the cleared frame already carries the action, so a report that passes the
+      same action `key` keeps the button's node and focus (Move back's retry), and any report
+      without one removes it. The line is always the bar's first child, so the live region never
+      remounts when a button appears.
+    - **A first move's line waits for the re-read**, or `MOVE_BACK_WAIT_MS`, with the bar cleared
+      at once. It is said at most once, and never if anything was said meanwhile (`seq()`) or Move a
+      day was opened again. After any Move back answer but a retry the move is forgotten, so a
+      re-read can never re-say its line.
+    - **The button acts on the move it was made for** (`run` closes over it, with a `clientId`
+      minted once per move); an answer that lands after a newer move refreshes and says nothing.
+      **No Move back after a Move back**: its line names the day it left instead.
+    - **The bar never covers the focused control**: its measured height is `--status-bar-h` (set
+      from script; the production CSP blocks it in server markup), the scroll margin every
+      focusable child takes; when it grows, `keepAboveBar` lifts the focused control clear, except
+      `<body>`, the bar's own button and anything in a dialog.
 
 ## Traps
 
