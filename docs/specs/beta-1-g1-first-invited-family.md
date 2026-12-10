@@ -153,13 +153,14 @@ the privacy inventory gains its line with that migration, as every column's does
     default, no backfill, in the same file and PR. A column on `entries` carries the chunk 1 plan's
     deploy-order window (a build served before the apply fails every logging insert with `42703`),
     which (a)'s header and its manual promotion already cover. This PR merges first; #974 then
-    removes the owed line this PR adds. RG37's case comes due with the 2w writer that sets and
-    clears the column (its owed line).
+    removes the owed line this PR adds. RG37's own capability joins its `requires` no later than the PR that flips
+    `stored-value-origins` (the 2w owed line).
 11. **The starter's athlete** (the desk, 2026-12-10, `contract-shapes-9`, Fable-approved under the
     maintainer's delegation). "Put them on it" stays in G1a. Lane O declares an optional,
     serialisable `athletePublicId?` on its own starter screen at O-8. The contract owner extends the
     arrival note (`lib/arrival.ts`) with an optional athlete as crossing 2's **fixture step, before
-    lane P builds**, keeping `takeArrival`'s string return. Lane P treats the id as untrusted: it
+    lane P builds**, keeping `takeArrival`'s string return; that PR names the accessor
+    lane P reads the athlete through, and its order against `takeArrival`'s take-once. Lane P treats the id as untrusted: it
     matches it against the page's own candidates, else shows today's sheet; expiry and a reload fall
     back the same way. "Open your copy" notes the arrival too. No athlete id goes in a URL. The
     milestone's crossing 2 gains these steps.

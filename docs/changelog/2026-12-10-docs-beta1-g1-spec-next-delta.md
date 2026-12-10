@@ -9,4 +9,4 @@ lines only; nothing a person sees changes.
   held number in a unit the exercise no longer uses is dropped by the next ✓, which stores the
   prescription's instead. `rowWriteSchema`'s docblock states its fill order and its replay answers; the shared e2e
   and tooling helpers that read lane words get the contract owner as their owner; the freeze
-  table's rows 1, 3 and 6 close (row 4 notes the open column) at #962's merge (Gate A), and the schedule chart moves with them.
+  table's rows 1, 3 and 6 close (row 4 names the column (a) adds) at #962's merge (Gate A), and the schedule chart moves with them.
