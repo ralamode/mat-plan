@@ -1,17 +1,17 @@
 diff --git a/packages/db/src/writers/program/copy-workout.ts b/packages/db/src/writers/program/copy-workout.ts
-index 70189345..e813e0a2 100644
+index 0d84fc5a3..7d2b39dc3 100644
 --- a/packages/db/src/writers/program/copy-workout.ts
 +++ b/packages/db/src/writers/program/copy-workout.ts
-@@ -48,7 +48,7 @@ export async function copyWorkout(
- 
-   return exec.transaction(async (tx) => {
+@@ -58,7 +58,7 @@ export async function copyWorkout(
+     // (`setLocalLockTimeout`; past `LOCK_TIMEOUT` it throws 55P03, which reaches `error.tsx`).
+     await setLocalLockTimeout(tx);
      const [target] = await tx
 -      .select({ id: schema.programBlocks.id })
 +      .select({ id: schema.programBlocks.id, name: schema.programBlocks.name })
        .from(schema.programBlocks)
        .where(
          and(eq(schema.programBlocks.publicId, draft.toProgramPublicId), liveTemplateBlockIn(scope)),
-@@ -149,7 +149,7 @@ export async function copyWorkout(
+@@ -201,7 +201,7 @@ export async function copyWorkout(
        clientId: draft.clientId,
        name,
        description: source.description,
