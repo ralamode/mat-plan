@@ -279,7 +279,11 @@ describe('BodyweightSection — the note before a far weigh-in (BETA1-G1 3a L2-2
     now = 1_000_000;
     vi.spyOn(Date, 'now').mockImplementation(() => now);
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    // A one-shot answer a failing test left unused must not reach the next test.
+    vi.mocked(logBodyweightAction).mockReset();
+  });
 
   const tick = async (value?: string) => {
     if (value !== undefined) fireEvent.change(field(), { target: { value } });
@@ -399,6 +403,12 @@ describe('BodyweightSection — the note before a far weigh-in (BETA1-G1 3a L2-2
     expect(note()!.textContent).toContain(
       WEIGH_IN_COPY.otherUnit('kg').replace('✓', `✓${BODYWEIGHT_COPY.logLabel}`),
     );
+    // Near the reference in kg but above the kg bound (230): no "Did you mean kg?".
+    cleanup();
+    render(section({ last: { value: 225, unit: 'kg', day: LAST.day } }));
+    fireEvent.change(unitSelect(), { target: { value: 'lb' } });
+    await tick('235');
+    expect(note()!.textContent).not.toContain(WEIGH_IN_COPY.otherUnit('kg').slice(0, 12));
     // A far number that fits no unit says no such thing.
     cleanup();
     render(section({ last: LAST }));
@@ -407,11 +417,25 @@ describe('BodyweightSection — the note before a far weigh-in (BETA1-G1 3a L2-2
   });
 
   it('8% exactly is not far; with no last weigh-in, or a value the server refuses, nothing asks', async () => {
-    // 54 is exactly 8% from 50: "more than" is strict, so it stores at once.
-    render(section({ last: { ...LAST, value: 50 } }));
-    await tick('54');
-    expect(logBodyweightAction).toHaveBeenCalledOnce();
-    expect(note()).toBeNull();
+    // Exactly 8% each, up and down: "more than" is strict, so each stores at once. 80 → 86.4 and
+    // 40 → 43.2 are the pairs a float puts a hair past 8%.
+    for (const [ref, typed] of [
+      [50, '54'],
+      [80, '86.4'],
+      [40, '43.2'],
+      [80, '73.6'],
+    ] as const) {
+      render(section({ last: { ...LAST, value: ref } }));
+      await tick(typed);
+      expect(logBodyweightAction, `${ref} → ${typed}`).toHaveBeenCalledOnce();
+      expect(note()).toBeNull();
+      cleanup();
+      vi.mocked(logBodyweightAction).mockClear();
+    }
+    // A hundredth past it asks.
+    render(section({ last: { ...LAST, value: 80 } }));
+    await tick('86.41');
+    expect(note()).not.toBeNull();
     cleanup();
     vi.mocked(logBodyweightAction).mockClear();
     render(section({ last: null }));
@@ -424,6 +448,75 @@ describe('BodyweightSection — the note before a far weigh-in (BETA1-G1 3a L2-2
     await tick('845');
     expect(logBodyweightAction).toHaveBeenCalledOnce();
     expect(note()).toBeNull();
+  });
+
+  it('a held ✓ sets the last refusal aside: no red "check the decimal point" under the note', async () => {
+    vi.mocked(logBodyweightAction).mockResolvedValueOnce({
+      ok: false,
+      error: null,
+      fieldErrors: { value: [IMPLAUSIBLE_BODYWEIGHT_MESSAGE] },
+    });
+    render(section({ last: LAST }));
+    await tick('779');
+    expect(screen.getByRole('alert').textContent).toBe(IMPLAUSIBLE_BODYWEIGHT_MESSAGE);
+    expect(field().getAttribute('aria-invalid')).toBe('true');
+    await tick(FAR.typed);
+    expect(note()).not.toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(field().getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('a held ✓ also drops a refusal the live region showed', async () => {
+    vi.mocked(logBodyweightAction).mockResolvedValueOnce({ ok: false, error: 'Try again.' });
+    render(section({ last: LAST }));
+    await tick('71');
+    expect(screen.getByRole('alert').textContent).toBe('Try again.');
+    await tick(FAR.typed);
+    expect(note()).not.toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('"Save N lb" keeps the note, and focus on Save, until the save answers', async () => {
+    let answer!: (r: { ok: true; error: null }) => void;
+    vi.mocked(logBodyweightAction).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    render(section({ last: LAST }));
+    await tick(FAR.typed);
+    const save = saveButton();
+    save.focus();
+    await act(async () => {
+      fireEvent.click(save);
+    });
+    try {
+      expect(logBodyweightAction).toHaveBeenCalledOnce();
+      expect(note()).not.toBeNull();
+      expect(document.activeElement).toBe(save);
+    } finally {
+      // Never leave the save in flight: a pending action would reach the next test.
+      await act(async () => answer({ ok: true, error: null }));
+    }
+    expect(note()).toBeNull();
+  });
+
+  it('a ✓ that retries a refused Save on the same number stores without asking again', async () => {
+    vi.mocked(logBodyweightAction).mockResolvedValueOnce({ ok: false, error: 'Try again.' });
+    render(section({ last: LAST }));
+    await tick(FAR.typed);
+    await act(async () => {
+      fireEvent.click(saveButton());
+    });
+    expect(note()).toBeNull();
+    now += SURE_GRACE_MS;
+    await tick();
+    expect(logBodyweightAction).toHaveBeenCalledTimes(2);
+    expect(note()).toBeNull();
+    // A new number is a new question.
+    now += SURE_GRACE_MS;
+    await tick('78.9');
+    expect(note()).not.toBeNull();
   });
 
   it('a reference in kg is measured in the unit typed, and named as it was logged', async () => {
@@ -454,6 +547,8 @@ describe('BodyweightSection — the note before a far weigh-in (BETA1-G1 3a L2-2
       ['a loss', '64.9', 'lb', ['64.9', '6', '70.9']],
       ['a gain', FAR.typed, 'lb', ['77.9', '7', '70.9']],
       ['the other unit', '32.2', 'lb', ['32.2', '38.7', '70.9']],
+      // 70.9 lb is about 32.16 kg: 35.5 kg is 3.3 kg from it.
+      ['typed in kg', '35.5', 'kg', ['35.5', '3.3', '70.9']],
     ] as const) {
       it(`${label}: no excluded word, no percentage, no figure but the weight, its reference and their difference`, async () => {
         render(section({ last: LAST }));

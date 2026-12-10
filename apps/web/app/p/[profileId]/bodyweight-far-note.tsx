@@ -8,7 +8,7 @@ import {
   parseTypedWeight,
   SURE_GRACE_MS,
 } from '@mat-plan/shared';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { WEIGH_IN_COPY } from '@/components/day/weigh-in-copy';
@@ -64,8 +64,19 @@ export type FarWeighIn = {
 /** One decimal place, as the prototype's `tenth` shows a difference. */
 const tenth = (n: number) => Math.round(n * 10) / 10;
 
-/** Whether `v` is more than `BODYWEIGHT_SOFT_CHANGE` from `ref` (strictly: 8% exactly is not far). */
-const isFar = (v: number, ref: number) => Math.abs(v - ref) > BODYWEIGHT_SOFT_CHANGE * ref;
+/**
+ * Below a thousandth of a thousandth: a typed weight has at most `QUANTITY_DECIMALS` (3) places, so
+ * a real difference is never this small, and a float's error always is.
+ */
+const FLOAT_SLACK = 1e-6;
+
+/**
+ * Whether `v` is more than `BODYWEIGHT_SOFT_CHANGE` from `ref`, strictly: 8% exactly is not far
+ * (spec K8). With the slack, so 80 → 86.4, whose difference a float makes 6.400000000000006, is
+ * exactly 8% as it reads, not 8% and a hair.
+ */
+const isFar = (v: number, ref: number) =>
+  Math.abs(v - ref) - BODYWEIGHT_SOFT_CHANGE * ref > FLOAT_SLACK;
 
 /**
  * The note a typed weight earns against its reference, or `null` when it earns none. A value the
@@ -100,7 +111,9 @@ export function judgeWeighIn(
 
 /**
  * The note's state for one weigh-in field. `holds` is asked on each ✓ and answers whether that ✓
- * must store nothing; `clear` is called on typing, a unit change, Fix and Save.
+ * must store nothing. `clear` (typing, a unit change, Fix) forgets the answer too; `dismiss` (once a
+ * save's result is back) hides the note but keeps it, so a ✓ that retries a refused save on the
+ * same number stores without asking again: the person already said it is right (L13).
  */
 export function useFarWeighIn(reference: WeighInReference | null) {
   const [note, setNote] = useState<(FarWeighIn & { at: number }) | null>(null);
@@ -111,6 +124,8 @@ export function useFarWeighIn(reference: WeighInReference | null) {
     warned.current = null;
     setNote(null);
   };
+  /** Stable, so the form's action wrapper can call it after an `await`. */
+  const dismiss = useCallback(() => setNote(null), []);
 
   const holds = (typed: string, unit: BodyweightUnit): boolean => {
     if (note && Date.now() - note.at < SURE_GRACE_MS) return true;
@@ -120,14 +135,21 @@ export function useFarWeighIn(reference: WeighInReference | null) {
       setNote({ ...far, at: Date.now() });
       return true;
     }
-    clear();
+    // Stores: a far value keeps its answer (`dismiss`); a near one has none to keep.
+    if (far) dismiss();
+    else clear();
     return false;
   };
 
-  return { note, holds, clear };
+  return { note, holds, clear, dismiss };
 }
 
-/** The "Save N lb" button's marker: the form lets its submit through without asking again. */
+/**
+ * The "Save N lb" button's marker: the form lets its submit through without asking again. The note
+ * stays mounted while that save is in flight, so focus stays on Save until the result moves it.
+ * A browser without `SubmitEvent.submitter` (iOS Safari before 15.4) treats Save as a ✓: ignored
+ * inside the grace, stored after it. It degrades to the ✓'s rule, never to a lost answer.
+ */
 export const FAR_SAVE_ATTR = 'data-far-save';
 
 /**

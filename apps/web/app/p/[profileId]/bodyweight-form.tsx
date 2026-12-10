@@ -58,9 +58,12 @@ export function BodyweightForm({
   reference?: WeighInReference | null;
 }) {
   const live = useSingleValueLive();
+  const far = useFarWeighIn(reference);
   const [state, formAction, pending] = useActionState(
     async (prev: ActionState, formData: FormData): Promise<ActionState> => {
       const result = await logBodyweightAction(prev, formData);
+      // A save the note let through ("Save N lb") kept it on screen until now.
+      far.dismiss();
       // Reported from the RESULT, never from a value appearing (another phone's save makes one too).
       // A field error stays in this form's own alert: the form is still mounted to show it.
       if (result.ok) {
@@ -100,10 +103,19 @@ export function BodyweightForm({
   });
   const inputRef = useRef<HTMLInputElement | null>(null);
   const takeFocus = live.focusRef('field');
-  const far = useFarWeighIn(reference);
+  /**
+   * The result whose refusal a held ✓ has set aside. A ✓ the note holds sends nothing, so no new
+   * result replaces the old one: without this, "check the decimal point" from `779` would stay red
+   * under the note for `77.9`. Every ✓ drops the last refusal, as the prototype's does.
+   */
+  const [setAside, setSetAside] = useState<ActionState | null>(null);
 
   const ids = { value: useId(), unit: useId(), hint: useId(), error: useId(), note: useId() };
-  const valueErr = blank ? BODYWEIGHT_COPY.blankLog : state.fieldErrors?.value?.[0];
+  const valueErr = blank
+    ? BODYWEIGHT_COPY.blankLog
+    : state === setAside
+      ? undefined
+      : state.fieldErrors?.value?.[0];
   // The island's status is in it too: after a clear, focus lands here, and arriving focus reads
   // "Bodyweight cleared. It was 84.5 lb." even if it pre-empted the live region's announcement.
   const describedBy = [
@@ -129,8 +141,12 @@ export function BodyweightForm({
           return;
         }
         // The note's "Save N lb" stores at once (Q6); any other submit is a ✓ the note may hold.
-        if ((e.nativeEvent as SubmitEvent).submitter?.hasAttribute(FAR_SAVE_ATTR)) far.clear();
-        else if (far.holds(value, unit)) e.preventDefault();
+        if ((e.nativeEvent as SubmitEvent).submitter?.hasAttribute(FAR_SAVE_ATTR)) return;
+        if (far.holds(value, unit)) {
+          e.preventDefault();
+          setSetAside(state);
+          live.dismiss();
+        }
       }}
       className="flex flex-col gap-2"
     >
