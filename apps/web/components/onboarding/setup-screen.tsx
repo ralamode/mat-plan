@@ -9,7 +9,7 @@ import {
 } from '@mat-plan/shared/values';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { NameField } from '@/components/ui/name-field';
@@ -98,7 +98,15 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
   const [name, setName] = useState<string>(HOUSEHOLD_DEFAULT_NAME);
   const [error, setError] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  // Counts retry answers, so each one moves focus to the callout once it is on screen, including a
+  // second retry in a row. The focus waits for the render that adds the callout: a frame callback
+  // could run first, find no callout and focus nothing (it did, under CI load).
+  const [retries, setRetries] = useState(0);
   const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    if (retries > 0) retryRef.current?.focus();
+  }, [retries]);
 
   const refuse = () => {
     setError(COPY.nameInvalid);
@@ -137,7 +145,7 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
         sending.current = false;
         setPending(false);
         setFailed(true);
-        requestAnimationFrame(() => retryRef.current?.focus());
+        setRetries((count) => count + 1);
         return;
     }
   };
