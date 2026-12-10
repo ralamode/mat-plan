@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/erasure-gates.ts b/packages/db/scripts/corrections/erasure-gates.ts
+index 538df8cb1..1c423f77a 100644
+--- a/packages/db/scripts/corrections/erasure-gates.ts
++++ b/packages/db/scripts/corrections/erasure-gates.ts
+@@ -280,7 +280,7 @@ export function isPreviewTarget(url: string): boolean {
+  * `remove-programs`' list read.
+  */
+ export function idsPrintable(url: string): boolean {
+-  return !isPreviewTarget(url) && productionPinned(url);
++  return !isPreviewTarget(url);
+ }
+ 
+ /**

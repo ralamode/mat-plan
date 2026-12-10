@@ -1,0 +1,1 @@
+PRIV-3 3b-ii: remove-programs --apply refuses the dry run's digest on a list with a program added since, with that list's own total and the same kept copies (mutation 868)

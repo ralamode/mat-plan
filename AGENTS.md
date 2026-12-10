@@ -337,9 +337,10 @@ movement picker.
   patch locally is `db:mutations --only 288`). The filtered commands (one test, one package, one spec) are in
   [debug-ci-failure](./.claude/skills/debug-ci-failure/SKILL.md) and
   [ship-pr](./.claude/skills/ship-pr/SKILL.md).
-- **`pnpm verify` — optional before a PR** (CI runs all of it, DX-18). Everything CI's `quality` job does **except
-  `status:check`** (see below — it takes a base SHA, so it is its own command and a green `verify`
-  says nothing about it):
+- **`pnpm verify` — optional before a PR** (CI runs all of it, DX-18). CI's `quality` job **except
+  the three checks that compare the branch with its base** — `status:check` (see below), `guides:check`
+  and `catalog:check` — each its own command, so a green `verify` says nothing about them, and the
+  steps under **Not covered by it**:
   `format:check` → `lint` → `typecheck` → `test` → `eval` → `snapshots:check` (the snapshot chain) → `db:check` (snapshot parent collisions) → `db:verify` → `db:mutations` → `skills:check`
   (every path and `pnpm` script a skill cites exists; no two skills share a trigger phrase; each ends with a `## Done when` checklist; each red flag cites its incident) → `actions:check` (every action SHA-pinned) →
   `guards:test` (the guard self-tests) → `audit:check` (the production audit). `db:mutations` applies
@@ -360,8 +361,10 @@ movement picker.
   event. Those two are the `verify` gates whose CI form is not the `package.json` script. `db:verify` runs on
   **PGlite — no Docker, no Postgres install** — which is why the DB proofs are local-runnable at all.
   **Not covered by it:** `next build` (CI-only), bundle size (CI-only; the guard's header), the
-  Playwright smoke (next bullet), gitleaks, Squawk, and the forward-only guard (Squawk and the guard
-  are diff-against-base checks on new migrations).
+  Playwright smoke (next bullet), gitleaks, Squawk, the forward-only guard (Squawk and the guard
+  are diff-against-base checks on new migrations), and the three base-diff checks above:
+  `pnpm status:check`, `pnpm guides:check` (feature guides ride with their code) and
+  `pnpm catalog:check` (the movement library's records only grow), each run on its own.
 - **`pnpm e2e:local` — the Playwright smoke on a throwaway DB.** Not inside `verify` (minutes; it
   builds the prod app); run it before a PR that touches a flow the smoke covers. It boots an ephemeral
   `embedded-postgres`, migrates + seeds exactly as CI does, runs `playwright test` against it, and

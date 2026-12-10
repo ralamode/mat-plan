@@ -59,12 +59,15 @@ export function WhosOnIt({
   program,
   takeOff,
   putOn,
+  chooseDays,
   onStatus,
 }: {
   program: ProgramView;
   takeOff: ProgramActions['takeOff'];
   /** "Put someone on this program…": shown only when the route supplies it (since step 15). */
   putOn: ProgramActions['putOn'];
+  /** Put on asks for days (spec P1) once Change days is wired: `PutOn`'s docblock says why. */
+  chooseDays: boolean;
   /** Reports to the page's status line; `alert` for a refusal the person must act on. */
   onStatus: (message: string, tone?: 'alert') => void;
 }) {
@@ -183,7 +186,13 @@ export function WhosOnIt({
         <p className="text-muted-foreground">{BUILDER_COPY.noOneOnIt}</p>
       )}
       {putOn ? (
-        <PutOn program={program} putOn={putOn} takeOffWired={!!takeOff} onStatus={onStatus} />
+        <PutOn
+          program={program}
+          putOn={putOn}
+          takeOffWired={!!takeOff}
+          chooseDays={chooseDays}
+          onStatus={onStatus}
+        />
       ) : null}
     </section>
   );

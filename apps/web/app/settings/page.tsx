@@ -4,12 +4,22 @@ import Link from 'next/link';
 import { AppShell } from '@/components/layout/app-shell';
 import { AthleteList } from '@/app/settings/athlete-list';
 import { NoHouseholdPage } from '@/components/onboarding/no-household-page';
-import { APP_HOME_PATH, HOME_LINK, NAV_LINK_CLASS, SETTINGS_COPY } from '@/lib/constants';
+import { ONBOARDING_COPY } from '@/components/onboarding/onboarding-copy';
+import {
+  APP_HOME_PATH,
+  HOME_LINK,
+  INLINE_LINK_CLASS,
+  NAV_LINK_CLASS,
+  PRIVACY_PATH,
+  SETTINGS_COPY,
+} from '@/lib/constants';
 import { HOUSEHOLD_STATE, householdState } from '@/lib/dal/household';
 import { listHouseholdAthletes, listProfiles } from '@/lib/dal/profiles';
 import { requireSession } from '@/lib/dal/session';
 
 export const metadata: Metadata = { title: SETTINGS_COPY.heading };
+
+const HELP = ONBOARDING_COPY.help;
 
 /**
  * **Household settings** (PROF-1 b) — the one screen that lists an archived athlete.
@@ -65,6 +75,19 @@ export default async function SettingsPage() {
         canArchive={canArchiveAthletes}
         canExport={canExportAthletes}
       />
+      {/* O5's way to reach the maintainer: prose pointing at the notice's address, never a copy. */}
+      <section aria-labelledby="settings-help" className="flex flex-col gap-3">
+        <h2 id="settings-help" className="text-lg font-semibold">
+          {HELP.heading}
+        </h2>
+        <p>
+          {HELP.feedbackBefore}
+          <Link href={PRIVACY_PATH} className={INLINE_LINK_CLASS}>
+            {HELP.feedbackLink}
+          </Link>
+          {HELP.feedbackAfter}
+        </p>
+      </section>
     </AppShell>
   );
 }

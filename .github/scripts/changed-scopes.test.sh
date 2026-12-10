@@ -3,7 +3,7 @@
 # script, the mutation runner and one patch that touches a file outside the packages), changes files
 # on top of a base commit, and reads the four flags. No network. Runs in guards:test.
 set -uo pipefail
-source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh"
+source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh" || exit 1
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
