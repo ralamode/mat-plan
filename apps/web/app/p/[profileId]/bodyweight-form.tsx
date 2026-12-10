@@ -141,7 +141,11 @@ export function BodyweightForm({
           return;
         }
         // The note's "Save N lb" stores at once (Q6); any other submit is a ✓ the note may hold.
-        if ((e.nativeEvent as SubmitEvent).submitter?.hasAttribute(FAR_SAVE_ATTR)) return;
+        if ((e.nativeEvent as SubmitEvent).submitter?.hasAttribute(FAR_SAVE_ATTR)) {
+          // Already saving (Save stays on screen until the result): a second tap sends nothing.
+          if (pending) e.preventDefault();
+          return;
+        }
         if (far.holds(value, unit)) {
           e.preventDefault();
           setSetAside(state);
@@ -230,6 +234,7 @@ export function BodyweightForm({
           note={far.note}
           textId={ids.note}
           tickLabel={BODYWEIGHT_COPY.logLabel}
+          pending={pending}
           onFix={() => {
             // Back to the field, the caret after the number, and nothing saved.
             const input = inputRef.current;

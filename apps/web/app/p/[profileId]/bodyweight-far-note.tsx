@@ -158,11 +158,16 @@ export const FAR_SAVE_ATTR = 'data-far-save';
  * when it shows, and the live region stays quiet (L16). "Fix the number" is `type="button"` (a
  * default button here would submit the far number) and comes first; "Save N lb" submits the form.
  * Both are full width and stacked, so neither overflows at 320 px with 200% text.
+ *
+ * **While Save's request is in flight both are inert** (`aria-disabled`, never `disabled`, which
+ * could move focus off the Save that holds it): a second tap sends nothing, and Fix cannot promise
+ * "nothing saved" about a save already on its way.
  */
 export function FarWeighInNote({
   note,
   textId,
   tickLabel,
+  pending,
   onFix,
 }: {
   note: FarWeighIn;
@@ -170,6 +175,8 @@ export function FarWeighInNote({
   textId: string;
   /** The ✓'s accessible name, read in place of the glyph in "Did you mean kg? … then ✓." */
   tickLabel: string;
+  /** The form's save is in flight: Save is busy, and neither button acts. */
+  pending: boolean;
   onFix: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -197,13 +204,18 @@ export function FarWeighInNote({
         type="button"
         variant="outline"
         className="h-auto min-h-11 w-full whitespace-normal"
-        onClick={onFix}
+        aria-disabled={pending || undefined}
+        onClick={() => {
+          if (!pending) onFix();
+        }}
       >
         {WEIGH_IN_COPY.fixNumber}
       </Button>
       <Button
         type="submit"
         className="h-auto min-h-11 w-full whitespace-normal"
+        aria-disabled={pending || undefined}
+        aria-busy={pending || undefined}
         {...{ [FAR_SAVE_ATTR]: true }}
       >
         {note.save}

@@ -494,6 +494,15 @@ describe('BodyweightSection — the note before a far weigh-in (BETA1-G1 3a L2-2
       expect(logBodyweightAction).toHaveBeenCalledOnce();
       expect(note()).not.toBeNull();
       expect(document.activeElement).toBe(save);
+      // In flight, both are inert: Save is busy, a second Save sends nothing, Fix keeps the note.
+      expect(save.getAttribute('aria-busy')).toBe('true');
+      expect(fixButton().getAttribute('aria-disabled')).toBe('true');
+      await act(async () => {
+        fireEvent.click(save);
+      });
+      fireEvent.click(fixButton());
+      expect(logBodyweightAction).toHaveBeenCalledOnce();
+      expect(note()).not.toBeNull();
     } finally {
       // Never leave the save in flight: a pending action would reach the next test.
       await act(async () => answer({ ok: true, error: null }));
