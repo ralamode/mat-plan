@@ -11,8 +11,9 @@ mounts it until the integration PR, after the starter's writer and its confirmed
     page's own words. The per-item lines the plan described need the items, which the frozen program
     read does not carry, so the screen shows what the contract holds rather than widen it.
   - Each result has one next step. A first copy opens the copy's program page, which says it was
-    copied and moves focus there. A household that already has a copy is told "You already have a
-    copy", read aloud and tied to the button, with a link to open it. The household's program limit
+    copied and moves focus there. A household that already has a copy (a second
+    tap, another phone) is told "You already have a copy", and "Open your copy" takes the button's
+    place, focused, so the next step is where the thumb already is. The household's program limit
     and a copy that did not land each show a line the screen reader announces. One tap sends one
     request, and a retry reuses the same attempt id, so a lost response never makes a second copy.
   - The screen never says nobody is put on the copy: that line waits until the starter's writer is
