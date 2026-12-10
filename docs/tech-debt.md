@@ -262,20 +262,6 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
   rail's is tracked, and restore to its `aria-current` pill when the remembered or landed row mounts.
 - **Severity:** low.
 
-### The athlete page's loading skeleton is the day page's shape on Rename and Routine (added 2026-11-30)
-
-- **What & why it's debt:** `apps/web/app/p/[profileId]/loading.tsx` is the nearest `loading.tsx`
-  for `/edit` and `/routine` too, which have no `loading.tsx` of their own, so opening either draws
-  the day page's header (back link, name, switcher row, the day nav's two rows) and its sections. The
-  real pages have a back link and a heading, then their form. In place since the file was added
-  (#380); found while drawing the switcher row from memory, which is gated to the day page's path for
-  this reason.
-- **Impact:** low. On a phone, the content moves up by about three rows when Rename or Routine
-  replaces the skeleton.
-- **Proposed fix:** a `loading.tsx` in each of `edit/` and `routine/` that mirrors its own page's
-  header, as `[profileId]/loading.tsx` mirrors the day page's.
-- **Severity:** low.
-
 ### A row's Reload is named only "Reload", and the failure sentence never mentions it (added 2026-12-01, the recast-announcement fix's UX lens)
 
 - **What & why it's debt:** every row's Reload button (`components/day/row-parts.tsx`) is named

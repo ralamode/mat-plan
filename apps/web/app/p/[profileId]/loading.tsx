@@ -3,6 +3,9 @@ import { AppShell } from '@/components/layout/app-shell';
 import { LoadingStatus } from '@/components/layout/loading-announcer';
 import { Skeleton } from '@/components/ui/skeleton';
 
+import { RenameSkeleton } from './edit/rename-skeleton';
+import { ShapeForRoute } from './loading-shape';
+
 /**
  * The day subtree's Suspense fallback (`UI-5`).
  *
@@ -30,6 +33,16 @@ import { Skeleton } from '@/components/ui/skeleton';
  * four athletes to three, where the pills stop wrapping, it moves 52px up where the old 44px bar
  * happened to match. 🔴 **Gated on the pathname** because this fallback also serves `/edit` and
  * `/routine`, which have no switcher row: drawing one there would trade one jump for another.
+ *
+ * **One fallback, three shapes** (`loading-shape.tsx`). Next shows this file, not a nearer one,
+ * whenever a navigation enters an athlete from outside: Settings → Rename streams it (measured on a
+ * production build with the navigation held, 2026-12-10). Until then it always drew the day page,
+ * so Rename replaced a switcher bar, two day-nav bars, a notice and two sections with a kind line,
+ * a field and Save, each at a different height. It now draws the day page's
+ * shape on the day page's path, Rename's (`edit/rename-skeleton.tsx`) on Rename's, and a header
+ * (back link and heading) on any other path. ⚠️ **Not a `loading.tsx` per route:** a nested one
+ * never showed on either way in, because Next stops at this outer boundary, and moving the day page
+ * into a route group to drop it fell back to `app/p/loading.tsx` (no rail) from Settings at 1280px.
  */
 export default function Loading() {
   return (
@@ -47,19 +60,32 @@ export default function Loading() {
         nothing under a finger. Then the sections. A frame that reserves the wrong shape buys
         nothing over reserving none.
       */}
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-11 w-32" />
-        <Skeleton className="h-9 w-48" />
-        <RememberedSwitcher placeholder={<Skeleton className="h-11 w-48 lg:hidden" />} />
-        <Skeleton className="h-11 w-full" />
-        <Skeleton className="h-11 w-full" />
-        <DayNavTodayRowSkeleton />
-      </div>
-      <Skeleton className="h-16 w-full" />
-      <div className="flex flex-col gap-3">
-        <Skeleton className="h-11 w-full" />
-        <Skeleton className="h-11 w-full" />
-      </div>
+      <ShapeForRoute
+        day={
+          <>
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-11 w-32" />
+              <Skeleton className="h-9 w-48" />
+              <RememberedSwitcher placeholder={<Skeleton className="h-11 w-48 lg:hidden" />} />
+              <Skeleton className="h-11 w-full" />
+              <Skeleton className="h-11 w-full" />
+              <DayNavTodayRowSkeleton />
+            </div>
+            <Skeleton className="h-16 w-full" />
+            <div className="flex flex-col gap-3">
+              <Skeleton className="h-11 w-full" />
+              <Skeleton className="h-11 w-full" />
+            </div>
+          </>
+        }
+        rename={<RenameSkeleton />}
+        other={
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-11 w-32" />
+            <Skeleton className="h-9 w-48" />
+          </div>
+        }
+      />
     </AppShell>
   );
 }
