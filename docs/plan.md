@@ -2041,6 +2041,8 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   P1's plan (lane P: Put on asks for days):
   [docs/plans/beta1-g1-p1-put-on-days.md](./plans/beta1-g1-p1-put-on-days.md). Chunk 3a's plan
   (lane L, the day page's G1a screens in two seats): [docs/plans/beta1-g1-3a-day-page.md](./plans/beta1-g1-3a-day-page.md).
+  P2's first plan (lane P: the Move day sheet):
+  [docs/plans/beta1-g1-p2-move-day-sheet.md](./plans/beta1-g1-p2-move-day-sheet.md).
 
 <a id="invite-1"></a>
 

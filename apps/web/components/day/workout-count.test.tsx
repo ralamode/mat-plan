@@ -7,7 +7,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDayActions } from '@/app/design/program/fakes';
 
 import { DAY_COPY } from './day-copy';
-import { card, held, isTick, makeMount, openFolded, press, tick, workout } from './day-test-utils';
+import {
+  card,
+  headingRow,
+  held,
+  isTick,
+  makeMount,
+  openFolded,
+  press,
+  tick,
+  workout,
+} from './day-test-utils';
 
 /**
  * PERF-3 1b: a workout's count follows its rows at the tap, and "Done ✓" and "Collapse" wait for
@@ -28,7 +38,6 @@ const EVENING = 'Evening stretch';
 const STRETCHES = ['Hamstring stretch', 'Hip-flexor stretch', 'Splits stretch'] as const;
 const stretch = (name: (typeof STRETCHES)[number]) => tick(card(EVENING, name));
 /** The workout's heading row: its name, the count (or "Done ✓"), "N not saved" and "Collapse". */
-const headingRow = (name: string) => workout(name).querySelector('h3')!.parentElement!;
 const headingText = (name: string) => headingRow(name).textContent ?? '';
 /** "Collapse": the heading row's one button (held, it has no name: `aria-hidden`). */
 const collapse = (name: string) => headingRow(name).querySelector('button')!;

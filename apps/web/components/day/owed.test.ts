@@ -35,3 +35,9 @@ describe('ProgramActions and DayActions: owed by their consumers', () => {
   it.todo('every screen step: focus stays on the control after an action');
   it.todo('every screen step: a dialog holds focus and returns it; targets are 44px at 360px');
 });
+
+describe('P4, the moved lines: owed by chunk 3a L1-3 once the shared reason labels land', () => {
+  it.todo(
+    'L1-3: the old day’s "moved to" line and the new day’s "Moved here from" add "· {reason}" when the move has one, from the shared `MOVE_REASON_LABELS` (lane/contract-shapes/move-reason-labels; until then neither shows the reason, and no copy of the labels is made here)',
+  );
+});

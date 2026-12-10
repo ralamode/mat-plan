@@ -25,8 +25,11 @@ import { cn } from '@/lib/utils';
  */
 const CURRENT_ROW_CLASS = 'border-foreground font-medium';
 
-/** Ties the athlete list to its visible label without making that label a heading. */
-const ATHLETES_LABEL_ID = 'nav-rail-athletes';
+/**
+ * Ties the athlete list to its visible label without making that label a heading. Exported because
+ * the rail's memory finds the scrolling list by it (`nav-rail-memory.tsx`, the list's offset).
+ */
+export const ATHLETES_LABEL_ID = 'nav-rail-athletes';
 
 /** What the open page is, so the rail can mark it without reading the pathname. */
 export type NavRailCurrent = { athlete: string } | 'programs' | 'settings';

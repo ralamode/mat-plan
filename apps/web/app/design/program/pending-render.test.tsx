@@ -68,12 +68,64 @@ const programHtml = (program: ProgramView) => {
   return stableIds(html);
 };
 
+/**
+ * **The G1 keys the day screen now reads**, each added by the lane PR that starts reading it (the
+ * docblock above; lane/day-page/pending-render-exempt). The day screen's proof leaves exactly these
+ * in place and still strips, and asserts absent, every other G1 path, so it still proves the screen
+ * ignores the rest. Each one has a control below: removing it changes a fixture's render.
+ *
+ * - `rows[].unticked`: an un-ticked set opens holding its numbers (chunk 3a L1-1, spec L5).
+ * - `movedAway`: the old day's "moved to" line (chunk 3a L1-3, spec P4).
+ * - `workouts[].moved`: the new day's "Moved here from", and the Move day slot's `firstDueDay`
+ *   (chunk 3a L1-3, spec P4; crossing 1).
+ */
+const DAY_SCREEN_READS = [
+  'workouts[].items[].rows[].unticked',
+  'movedAway',
+  'workouts[].moved',
+] as const;
+/**
+ * Below a read key, what the screen still does not read: stripped and asserted absent like any G1
+ * path (an exemption by prefix would otherwise excuse it too). `unticked.origins` waits for L1-2;
+ * the moves' `canMoveBack` for the toast's Move back (L1-3b) and their `reason` for the shared
+ * reason labels; an away move's `fromDay` and `firstDueDay`, and a moved-in one's `toDay`, are not
+ * shown at all.
+ */
+const DAY_UNREAD_BELOW = [
+  'workouts[].items[].rows[].unticked.origins',
+  'movedAway[].fromDay',
+  'movedAway[].firstDueDay',
+  'movedAway[].reason',
+  'movedAway[].canMoveBack',
+  'workouts[].moved.toDay',
+  'workouts[].moved.reason',
+  'workouts[].moved.canMoveBack',
+];
+const DAY_STRIPPED = [
+  ...G1_READ_PATHS.filter((path) => !(DAY_SCREEN_READS as readonly string[]).includes(path)),
+  ...DAY_UNREAD_BELOW,
+];
+
 describe('the shipped screens render a pending fixture as they render it without its G1 keys', () => {
   it.each(Object.entries(PENDING_DAY_PLAN_FIXTURES))('DayScreen, %s', (_name, plan) => {
-    const stripped = withoutPaths(plan, G1_READ_PATHS);
-    expect(g1PathsOf(stripped)).toEqual([]);
+    const stripped = withoutPaths(plan, DAY_STRIPPED);
+    const unexcused = (path: string) =>
+      !isPathCovered(path, DAY_SCREEN_READS) || isPathCovered(path, DAY_UNREAD_BELOW);
+    expect(g1PathsOf(stripped).filter(unexcused)).toEqual([]);
     expect(dayHtml(plan)).toBe(dayHtml(stripped));
   });
+  it.each([
+    ['workouts[].items[].rows[].unticked', 'unticked-set'],
+    ['movedAway', 'move-source'],
+    ['workouts[].moved', 'move-destination'],
+  ] as const)(
+    'DayScreen reads each key it is excused from: removing `%s` changes `%s`',
+    (path, name) => {
+      const plan = PENDING_DAY_PLAN_FIXTURES[name];
+      expect(DAY_SCREEN_READS.every((read) => G1_READ_PATHS.includes(read))).toBe(true);
+      expect(dayHtml(withoutPaths(plan, [path]))).not.toBe(dayHtml(plan));
+    },
+  );
   it.each(Object.entries(PENDING_PROGRAM_VIEW_FIXTURES))('ProgramScreen, %s', (_name, view) => {
     const stripped = withoutPaths(view, G1_READ_PATHS);
     expect(g1PathsOf(stripped)).toEqual([]);

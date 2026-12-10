@@ -70,6 +70,7 @@ import {
   PUT_ON_COPY,
   ITEM_PICKER_COPY,
 } from '../components/program-builder/builder-text';
+import { MOVE_COPY, MOVE_SHEET_COPY } from '../components/program-builder/move-copy';
 import { MOVEMENT_PICKER_COPY as PICKER_COPY } from '../lib/movements/movement-picker-copy';
 import { MODALITY_LABELS, MOVEMENT_FAMILY_LABELS, MUSCLE, MUSCLE_LABELS } from '@mat-plan/shared';
 import {
@@ -316,6 +317,10 @@ const STATES = {
   // V1-24 3b-bw — today's ✓ row under a "Last time" line: the closed-day fixture leaves an earlier
   // weigh-in and an empty today, so the line names its weekday or date.
   'bodyweight-last-time': seedClosedDays,
+  // BETA1-G1 3a L2-2 — the note before a far weigh-in is saved (L13): a ✓ on a weight far from the
+  // closed-day fixture's 84.5 lb, and one that fits kg ("Did you mean kg?"). Interaction states.
+  'bodyweight-far-note': seedClosedDays,
+  'bodyweight-far-note-unit': seedClosedDays,
   // V1-24 3b-bw — the editor with its field emptied (the ✓ named Clear), and the row after the clear.
   // Interaction states on top of the already-logged fixture.
   'bodyweight-clear-armed': seedAlreadyLogged,
@@ -409,6 +414,9 @@ const STATES = {
   // Beta 1 P1 — the Put on dialog asking for days, on the preview route (its fake carries Change
   // days): one athlete ticked, Monday picked (see INTERACTIONS).
   'put-on-days': null,
+  // Beta 1 P2 — the Move day sheet, on the preview route (its fake carries moveWorkout): the first
+  // athlete's, one workout and a day picked (see INTERACTIONS).
+  'move-day': null,
   // Beta 1 O-8 — the starter screen after a tap when the household already has a copy, on the
   // preview route (`fixture=starter-existed`): "Open your copy" in the button's place (see INTERACTIONS).
   'starter-have-copy': null,
@@ -598,6 +606,21 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await dialog.waitFor();
     await dialog.getByRole('checkbox', { checked: false, disabled: false }).first().check();
     await dialog.getByRole('checkbox', { name: new RegExp(`^${weekdayName(1)}: `) }).check();
+  },
+  /** Beta 1 P2 — from `/design/program?screen=program&fixture=occurrences-two-programs`: open, pick. */
+  'move-day': async (page) => {
+    await page
+      .getByRole('button', { name: new RegExp(`^${MOVE_COPY.moveADay}`) })
+      .first()
+      .click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    await dialog
+      .getByRole('group', { name: MOVE_SHEET_COPY.which })
+      .getByRole('radio')
+      .first()
+      .check();
+    await dialog.getByRole('group', { name: MOVE_SHEET_COPY.to }).getByRole('radio').nth(1).check();
   },
   /** Beta 1 O-8 — from `/design/program?screen=starter&fixture=starter-existed`: tap the copy button. */
   'starter-have-copy': async (page) => {
@@ -1014,6 +1037,20 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     const section = page.getByRole('region', { name: BODYWEIGHT_COPY.heading });
     await section.getByRole('button', { name: BODYWEIGHT_COPY.logLabel }).click();
     await section.getByRole('alert').waitFor();
+  },
+  'bodyweight-far-note': async (page) => {
+    // BETA1-G1 3a L2-2: a weight far from the fixture's 84.5 lb, then ✓; the note shows.
+    const section = page.getByRole('region', { name: BODYWEIGHT_COPY.heading });
+    await section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true }).fill('93');
+    await section.getByRole('button', { name: BODYWEIGHT_COPY.logLabel }).click();
+    await section.getByRole('group', { name: /^Check the number/ }).waitFor();
+  },
+  'bodyweight-far-note-unit': async (page) => {
+    // BETA1-G1 3a L2-2: a weight far from the fixture's 84.5 lb, then ✓; the note shows.
+    const section = page.getByRole('region', { name: BODYWEIGHT_COPY.heading });
+    await section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true }).fill('38.3');
+    await section.getByRole('button', { name: BODYWEIGHT_COPY.logLabel }).click();
+    await section.getByRole('group', { name: /^Check the number/ }).waitFor();
   },
 };
 

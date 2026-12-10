@@ -4,6 +4,8 @@ import { PROGRAM_REFUSAL, type ProgramActions, type ProgramView } from '@mat-pla
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 
+import { MOVE_COPY, moveADayLabel } from './move-copy';
+import { MoveDaySheet } from './move-day/move-day-sheet';
 import { PutOn } from './put-on-dialog';
 import { BuilderLink } from './route-link';
 
@@ -54,12 +56,18 @@ const focusStayed = (tapped: HTMLElement | undefined) => {
  *   throws (a dropped connection), so no button is left pending. `not_found` is a stale page
  *   instead: it refreshes and says nothing was done, since "Try again" would refuse again. While one Take off is pending,
  *   every Take off button is `aria-disabled`.
+ * - **"Move a day"** (BETA1-G1 P2a) shows only when the route supplies `moveWorkout`, on each
+ *   athlete who has started and has no last day. Nothing outside the sheet's content renders from
+ *   `occurrences` (that content is unmounted while closed), so the page's HTML is the same with
+ *   the list or without it. When it shows, the row's controls take their own line under the name, Move a
+ *   day at its start and Take off (which has no confirm) at its end.
  */
 export function WhosOnIt({
   program,
   takeOff,
   putOn,
   chooseDays,
+  moveWorkout,
   onStatus,
 }: {
   program: ProgramView;
@@ -68,6 +76,8 @@ export function WhosOnIt({
   putOn: ProgramActions['putOn'];
   /** Put on asks for days (spec P1) once Change days is wired: `PutOn`'s docblock says why. */
   chooseDays: boolean;
+  /** "Move a day": shown only when the route supplies it (chunk 2w wires it live). */
+  moveWorkout: ProgramActions['moveWorkout'];
   /** Reports to the page's status line; `alert` for a refusal the person must act on. */
   onStatus: (message: string, tone?: 'alert') => void;
 }) {
@@ -76,6 +86,14 @@ export function WhosOnIt({
   const rows = useRef(new Map<string, HTMLElement>());
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const headingRef = useRef<HTMLHeadingElement>(null);
+  // The athlete Move day was last opened for, kept by name: the sheet stays mounted for them while
+  // it closes, even when a stale answer's refresh drops their row.
+  const [moveFor, setMoveFor] = useState<{ profilePublicId: string; name: string } | null>(null);
+  const [moveOpen, setMoveOpen] = useState(false);
+  const moveTrigger = useRef<HTMLElement | null>(null);
+  const moving = moveFor
+    ? program.athletes.find((a) => a.profilePublicId === moveFor.profilePublicId)
+    : undefined;
 
   async function takeOffAthlete(athlete: ProgramView['athletes'][number]) {
     if (!takeOff || pending) return;
@@ -116,6 +134,32 @@ export function WhosOnIt({
     });
   }
 
+  /** Take off, when wired and they have no last day yet. */
+  const takeOffButton = (athlete: ProgramView['athletes'][number]) =>
+    takeOff && athlete.lastDay === null ? (
+      <Button
+        ref={(node) => {
+          if (node) buttons.current.set(athlete.profilePublicId, node);
+          else buttons.current.delete(athlete.profilePublicId);
+        }}
+        variant="ghost"
+        className={`shrink-0 ${PENDING_CLASS}`}
+        aria-label={
+          pending === athlete.profilePublicId
+            ? takingOffLabel(athlete.name)
+            : takeOffLabel(athlete.name)
+        }
+        // One Take off at a time: every button says so while one is pending.
+        aria-disabled={pending !== null || undefined}
+        onClick={() => takeOffAthlete(athlete)}
+      >
+        {pending === athlete.profilePublicId ? BUILDER_COPY.takingOff : BUILDER_COPY.takeOff}
+      </Button>
+    ) : null;
+  /** Move a day: wired, started, and no last day (the prototype's `cur`, no `tail.to`). */
+  const canMove = (athlete: ProgramView['athletes'][number]) =>
+    !!moveWorkout && athlete.since <= program.today && athlete.lastDay === null;
+
   return (
     <section aria-labelledby={HEADING_ID} className="flex flex-col gap-3">
       <h2
@@ -131,7 +175,10 @@ export function WhosOnIt({
           {program.athletes.map((athlete) => (
             <li
               key={athlete.profilePublicId}
-              className="flex items-center gap-2 rounded-lg border px-4 py-2"
+              className={cn(
+                'flex items-center gap-2 rounded-lg border px-4 py-2',
+                canMove(athlete) && 'flex-wrap',
+              )}
             >
               <div
                 ref={(node) => {
@@ -157,34 +204,47 @@ export function WhosOnIt({
                   {athleteHint(athlete, program.today)}
                 </span>
               </div>
-              {takeOff && athlete.lastDay === null ? (
-                <Button
-                  ref={(node) => {
-                    if (node) buttons.current.set(athlete.profilePublicId, node);
-                    else buttons.current.delete(athlete.profilePublicId);
-                  }}
-                  variant="ghost"
-                  className={`shrink-0 ${PENDING_CLASS}`}
-                  aria-label={
-                    pending === athlete.profilePublicId
-                      ? takingOffLabel(athlete.name)
-                      : takeOffLabel(athlete.name)
-                  }
-                  // One Take off at a time: every button says so while one is pending.
-                  aria-disabled={pending !== null || undefined}
-                  onClick={() => takeOffAthlete(athlete)}
-                >
-                  {pending === athlete.profilePublicId
-                    ? BUILDER_COPY.takingOff
-                    : BUILDER_COPY.takeOff}
-                </Button>
-              ) : null}
+              {canMove(athlete) ? (
+                // Their own line under the name: at 360px the two buttons leave a name ~109px.
+                <div className="flex basis-full flex-wrap items-center justify-between gap-x-6 gap-y-4 sm:basis-auto">
+                  <Button
+                    variant="ghost"
+                    className="shrink-0"
+                    aria-label={moveADayLabel(athlete.name)}
+                    onClick={(event) => {
+                      moveTrigger.current = event.currentTarget;
+                      setMoveFor({ profilePublicId: athlete.profilePublicId, name: athlete.name });
+                      setMoveOpen(true);
+                    }}
+                  >
+                    {MOVE_COPY.moveADay}
+                  </Button>
+                  {takeOffButton(athlete)}
+                </div>
+              ) : (
+                takeOffButton(athlete)
+              )}
             </li>
           ))}
         </ul>
       ) : (
         <p className="text-muted-foreground">{BUILDER_COPY.noOneOnIt}</p>
       )}
+      {moveWorkout && moveFor ? (
+        <MoveDaySheet
+          key={moveFor.profilePublicId}
+          open={moveOpen}
+          onOpenChange={setMoveOpen}
+          returnFocusTo={moveTrigger}
+          staleFocusTo={headingRef}
+          athlete={moveFor}
+          today={program.today}
+          occurrences={moving?.occurrences}
+          from={{ programPublicId: program.programPublicId }}
+          moveWorkout={moveWorkout}
+          onDone={({ line }) => onStatus(line)}
+        />
+      ) : null}
       {putOn ? (
         <PutOn
           program={program}
