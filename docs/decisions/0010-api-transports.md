@@ -12,12 +12,15 @@ plan. **Backlog id:** `API-1`. **Relates:** [ADR 0006](./0006-household-addressi
 **Source.** [BETA1-G1](../plan.md#beta1-g1)'s spec § Delta 7, decision 1: the line the freeze was to
 carry and merged without.
 
-- **§5's replay table, ✓: "amended since" rests on a stored fact, `entries.amended_at`.** The amend
-  writer sets it and nothing else does; the revive clears it to NULL in its own write, never in the
-  un-hide a re-tick shares. A replay under the entry's current `clientId` answers
-  `{ ok: true, applied: false }` with the stored row in `values` while it is not null, and the
-  identical first answer otherwise. Since the revive is the only write of `clientId`, "since this
-  ✓" and "since the last revive" are the same. A chunk 1 column; no shape changes.
+- **§5's replay table, ✓: "amended since" rests on a stored fact, `entries.amended_at`.** The row
+  amend (`amendRow`) sets it and nothing else does, so it stays NULL on bodyweight and practice
+  entries; the revive clears it to NULL in its own write, never in the un-hide a re-tick shares. A
+  replay under the entry's current `clientId` answers `own_hidden` while the entry is hidden; while
+  it is live, `{ ok: true, applied: false }` with the stored row in `values` when the column is not
+  null, and the identical first answer otherwise. Since the revive is the only write of
+  `clientId`, "since this ✓" and "since the last revive" are the same. Only NULL or not is read:
+  the value is never compared, and it is **not** §5's last-writer-wins column. A chunk 1 column,
+  its letter still owed (spec § Delta 7, owed (a)); no shape changes.
 
 ## Delta 2026-12-09
 

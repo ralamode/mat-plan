@@ -7,6 +7,6 @@ line only; nothing a person sees changes.
   to carry.** A retried ✓ after the set was changed answers "not applied" from a stored fact, a
   nullable `entries.amended_at` that the change sets and a revive clears (a chunk 1 column). A
   held number in a unit the exercise no longer uses is dropped by the next ✓, which stores the
-  prescription's instead. `rowWriteSchema`'s docblock names all three fill sources; the shared e2e
+  prescription's instead. `rowWriteSchema`'s docblock states its fill order and its replay answers; the shared e2e
   and tooling helpers that read lane words get the contract owner as their owner; the freeze
-  table's last three rows close at #962's merge (Gate A), and the schedule chart moves with them.
+  table's rows 1, 3 and 6 close at #962's merge (Gate A), and the schedule chart moves with them.

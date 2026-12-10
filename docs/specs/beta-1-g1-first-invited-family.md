@@ -8,6 +8,8 @@
 # `packages/db/src/schema.ts`, `packages/db/src/writers/`,
 # `packages/db/src/queries/`, `packages/db/src/erasure/`, `packages/db/scripts/`, `apps/web/lib/dal/`,
 # `apps/web/lib/constants.ts` (integration-only after Gate A, § Delta 6),
+# `apps/web/e2e/steps.ts`, `apps/web/e2e/contexts.ts`, `apps/web/e2e/movement-picker.a11y.spec.ts`,
+# `apps/web/e2e/sheet-csp.spec.ts`, `apps/web/scripts/screenshot-ephemeral.ts` (§ Delta 7),
 # `apps/web/app/design/program/`, `apps/web/components/movements/` (both lanes L and P need the picker),
 # `docs/privacy/` (each PR that stores something new updates it, AGENTS.md),
 # the four `apps/web/app/programs/actions*` files (`actions.ts`, `actions.contract.ts`,
@@ -67,80 +69,111 @@ lane-o-onboarding-and-ops:
 
 **Source.** Two rulings the freeze (§ Delta 6) was sequenced to carry, which reached `main` only
 after it: chunk 0 PR 13 (#962) merged after PR 11 (#960), so its review's findings that were owed
-to "PR 11's Delta" land here instead, with three ownership lines from the same review, and the
+to "PR 11's Delta" land here instead, with two ownership lines from the same review, and the
 answers to the chunk 3a plan's questions that the spec owes (the desk, 2026-12-10). "§ Delta 7"
 is this block; each changed body line is marked ⚠️ _Changed 2026-12-10, see § Delta 7._
 
 _Roadmap alignment (2026-12-10): advances Beta 1's first gate after Gate A. It adds no shape, no
-refusal word and no constant; decision 1 names a column chunk 1 adds, and the privacy inventory
-gains its line with that migration, as every column's does. `ID-1`'s keep-open items are untouched._
+refusal word and no constant. Decision 1 names a column whose migration letter is still open
+(below); the privacy inventory gains its line with that migration, as every column's does.
+`ID-1`'s keep-open items are untouched._
 
 **Decisions**, each already taken; this block is where the spec says them.
 
 1. **"Amended since" is a stored fact: a nullable `entries.amended_at`** (maintainer, through the
-   board, 2026-12-09; refines § Delta 6 decision 15). The amend writer sets it, and nothing else
-   does. The revive clears it (sets it to NULL) in its own write, never in the un-hide that a
-   re-tick shares with it, so an un-tick and a re-tick never touch it. A replay of a ✓ under the
-   entry's **current** `clientId` answers `{ ok: true, applied: false }` with the stored row in
-   `values` while `amended_at` is not null, and the identical first answer otherwise (while the entry
-   is hidden, `own_hidden`, as today). The revive is
-   the only write of an entry's `clientId`, so "amended since this ✓" is "amended since the last
-   revive". The column lands in a chunk 1 migration after Gate A; until then the preview's day
-   fake keeps a per-entry flag, set by its amend and cleared by its revive (chunk 0 PR 13, P79). An
-   amend A → B → A sets it: "amended" is the act, not a value comparison. Traced cases: ✓ → amend →
-   replay answers `applied: false`; ✓ → un-tick → re-tick → replay, the identical answer; ✓ →
-   amend → un-tick → re-tick → replay, `applied: false`; ✓ → amend → un-tick → revive → replay of
-   the reviving ✓, the identical answer. (A second column holding the revive's time was weighed and
-   left: comparing it with the amend's time has a clock-ordering gap that a NULL does not.)
+   board, 2026-12-09; refines § Delta 6 decision 15). The row amend (`amendRow`) sets it, and
+   nothing else does: it stays NULL on bodyweight and practice entries, and G1b's L10 ("Remove the
+   weight" rewrites logged values) answers its own replays in G1b's Delta. The revive clears it
+   (sets it to NULL) in its own write, never in the un-hide that a re-tick shares with it, so an
+   un-tick and a re-tick never touch it. A replay of a ✓ under the entry's **current** `clientId`
+   answers `own_hidden` while the entry is hidden, as today; while it is live,
+   `{ ok: true, applied: false }` with the stored row in `values` when `amended_at` is not null,
+   and the identical first answer otherwise. The revive is the only write of an entry's
+   `clientId`, so "amended since this ✓" is "amended since the last revive". Only NULL or not is
+   read: the value is never compared, and it is not ADR 0010 §5's last-writer-wins column. Until
+   the column exists, the preview's day fake keeps a per-entry flag, set by its amend and cleared
+   by its revive (chunk 0 PR 13, P79). An amend A → B → A sets it: "amended" is the act, not a
+   value comparison. Traced cases: ✓ → amend → replay answers `applied: false`; ✓ → un-tick →
+   re-tick → replay, the identical answer; ✓ → amend → un-tick → re-tick → replay,
+   `applied: false`; ✓ → amend → un-tick → revive → replay of the reviving ✓, the identical
+   answer. (A second column holding the revive's time was weighed and left: comparing it with the
+   amend's time has a clock-ordering gap that a NULL does not.)
 2. **L5 excepts a held quantity whose unit the item no longer has** (#962, accepted
    "Prototype: differs", maintainer through the board 2026-12-09). The prescription's unit can
    change after an un-tick. A ✓ over that un-ticked row then leaves the held quantity out, since
    the writer refuses a unit other than the item's (`bad_value`), and stores the prescription's,
    in the item's unit, with origin `prescribed`, as a new ✓ would. Every other held number keeps
    L5's rule. Lane L's field does not show the held number as if it will be stored.
-3. **A ✓ fills from three sources, not one.** `rowWriteSchema`'s docblock said "the
-   prescription's" only. L4 adds a second fill: under an earlier logged set, an absent value is
-   that set's, stored `copied`. L5 adds the third: on a row carrying `unticked`, the held numbers
-   are sent and keep their origins. The derivation is the shared origin helper's, which 2w's
-   writer calls; `copied` joins it with 2w's writer (an owed line in `owed.test.ts` already holds
-   it). The docblock now says so.
-4. **The starter screen takes the athlete it was opened for as an optional prop that integration
-   adds** (#962 review). Lane O's plan has the integration PR pass the athlete through so the
-   program page can offer "put them on it"; the starter's props are a lane O component's, so the
-   prop is additive and optional, a serialisable public id, and never a contract shape. Whether a
-   copy already exists is still learned from the tap's answer (`existed: true`, K11), not before it.
-5. **The shared e2e and tooling helpers that import lane names are the contract owner's** (#962
-   review): `e2e/steps.ts`, `e2e/contexts.ts`, the two shared specs that read the picker's words
-   (`movement-picker.a11y.spec.ts`, `sheet-csp.spec.ts`) and `scripts/screenshot-ephemeral.ts`. A
-   lane's new step lives in its own spec file; renaming an export one of them imports is a request
-   to the contract owner. The milestone's shared-files table names them.
-6. **The freeze is at `3deb7854`, #962's merge.** The freeze table's checks 1 (the cold dry run)
+3. **A ✓ has two fill sources and one kept origin.** `rowWriteSchema`'s docblock said "the
+   prescription's" only. A number the ✓ leaves out is filled in L2's order (§ Delta 1): the
+   nearest earlier logged set's, origin `copied`, unless it equals what the field would show
+   anyway (then the base) or that set is marked never-copy (then the rest of the list); else the
+   prescription's, `prescribed`; `bad_value` only where no source has a number. On a row carrying
+   `unticked`, the client sends the held numbers: one sent unchanged keeps its held origin (L5), a
+   changed one is `typed`; one left out is filled as above, never from the held row. The
+   derivation is the shared origin helper's (`fillRowWithOrigins`), which the preview's fake calls
+   now and 2w's writer will call; `copied` joins it with 2w (owed line, with the equal case). The
+   docblock now says so.
+4. **The shared e2e and tooling helpers that import lane names are the contract owner's** (#962
+   review): `e2e/steps.ts` and `e2e/contexts.ts` (the shared step and context helpers), the two
+   shared specs that read the picker's words (`movement-picker.a11y.spec.ts`,
+   `sheet-csp.spec.ts`) and `scripts/screenshot-ephemeral.ts`. A lane's new step lives in its own
+   spec or a step module on its own list. A lane that renames an export one of them imports keeps
+   the old name as an alias in its PR, so `quality` stays green; the contract owner's follow-up
+   moves the importer and drops the alias. The milestone's shared-files table and this file's
+   frontmatter comment name them.
+5. **The freeze is at `3deb7854`, #962's merge.** The freeze table's checks 1 (the cold dry run)
    and 3 (lane L's inventory) closed with #962, which merged after #960; Gate A passed there
-   ([program-contract.md → The freeze](../features/program-contract.md)).
-7. **L13's 8% note has no server action** (desk, 2026-12-10, under the maintainer's delegation;
+   ([program-contract.md → The freeze](../features/program-contract.md)). Migration (a)'s PR
+   (#974) opened before it and merged `main` in after it, so it contains the frozen commit.
+6. **L13's 8% note has no server action** (desk, 2026-12-10, under the maintainer's delegation;
    the chunk 3a plan's question). It is a soft note, which never becomes a late refusal (§ Delta 2;
    ADR 0010's § Delta 2026-11-30, §5's rule 2), so the screen shows it against the existing
    weigh-in write and no writer re-checks it. Chunk 2w's "the 8% note's action (L13)" is retired.
    Showing it on a Change of today's weigh-in, if wanted, is an integration request to the contract
    owner, not a shape.
-8. **Two stale lines in the body are corrected.** L6's #845 merged on 2026-11-30 (`b3f7bb4c`), so
+7. **Two stale lines in the body are corrected.** L6's #845 merged on 2026-11-30 (`b3f7bb4c`), so
    L6 is no longer a stated gap and § Before lanes start's item 8 is met; L14 shipped in #887
    (2026-12-03) and leaves chunk 3a's list.
-9. **Lane L's list gains `apps/web/e2e/bodyweight-receipt.spec.ts`:** seat 2's weigh-in e2e
+8. **Lane L's list gains `apps/web/e2e/bodyweight-receipt.spec.ts`:** seat 2's weigh-in e2e
    extends it rather than adding a file.
+9. **L7's first sentence is tested with chunk 9** (the desk, 2026-12-10, the chunk 3a panel's
+   question): ⋯ More stays hidden in G1a, where it has no action yet (its actions are G1b's and
+   G2's), as the prototype shows it only where it has one.
+
+**Owed, not decided here.** (a) **`amended_at`'s migration letter.** No chunk 1 letter adds it,
+and migration (a) (#974) does not. The letter, and its place in the queue, are the migration
+queue's, asked through the desk. A column on `entries` carries the chunk 1 plan's deploy-order
+hazard (a build served before the apply fails every insert into `entries` with `42703`), so the
+letter joins the promotion-gate list; RG37 cannot pass before it. An owed line in `owed.test.ts`
+holds it. (b) **The starter's athlete** (#962 review). Lane O's plan has integration pass the
+athlete the starter was opened for, so lane P's program page can offer "put them on it". Neither
+the starter's props (lane O's file), the arrival note nor `programPath` carries an athlete today;
+who declares the prop and what carries it to lane P are asked through the desk, with crossing 2's
+steps.
+
+**Cross-lane impact** (the freeze's rule for a change after the frozen commit). No shape, word,
+fixture, named result or fake answer changes. Lane L: decision 2 (its ✓ over an un-ticked row
+with a changed unit; owed line), decisions 6–9 (its list and chunk 3a's). Lanes L, P and O:
+decision 4 (a rename of an export a shared helper imports keeps an alias). Chunk 2w: decisions 1,
+3 and 6. The migration queue: owed (a).
 
 **What changed, and where:**
 
 - **Replay contract:** the ✓ row names `entries.amended_at` (decision 1).
 - **The body:** L5 (decision 2); L6, § Delta 1's L6 line and § Before lanes start's item 8
-  (decision 8).
-- **Chunks:** 2w's writers lose L13's action (decision 7); 3a's list loses L14 (decision 8).
-- **The frontmatter:** lane L's list (decision 9).
+  (decision 7); L7 (decision 9).
+- **Chunks:** 2w's writers lose L13's action (decision 6); 3a's list loses L14 (decision 7).
+- **The frontmatter:** lane L's list (decision 8); the comment naming the contract owner's files
+  (decision 4).
 - **Outside this file:** ADR 0010's § Delta 2026-12-10 and its §5 ✓ row (decision 1);
-  `rowWriteSchema`'s docblock (decision 3); the milestone's shared-files table (decision 5) and
-  its schedule chart; the freeze table's rows 1, 3 and 6 (decision 6); `owed.test.ts` loses the
-  line this Delta discharges.
-- **Unchanged:** every shape, refusal word and constant, and the migration letters.
+  `rowWriteSchema`'s and `rowResultSchema`'s docblocks (decisions 1 and 3); the milestone's
+  shared-files table (decision 4), its lane L rows (decision 8) and slice 4's row (decisions 6 and
+  7); the freeze table's rows 1, 3, 4 and 6 (decisions 1 and 5); `owed.test.ts` loses the line this
+  Delta discharges and gains two. The schedule chart's edits (the freeze bars, chunk 0's count,
+  the started lanes) are the chart's own upkeep, not this Delta's.
+- **Unchanged:** every shape, refusal word and constant. No migration letter is added here
+  (owed (a)).
 
 ## Delta 2026-12-09 (6) — the contract freeze: chunk 0's rulings, and Gate A without a board file
 
@@ -1770,7 +1803,8 @@ A test can fail each one; the ones marked **checklist** are launch gates instead
 - **L7** **When** every set of an item is ticked, its ⋯ More **shall** offer only the hint to untick
   a set (and the note, at G2). **When** "+ Add set" adds a set, the item **shall** stop looking done
   until that set is ticked, and an unticked added set **shall** offer "Remove set n". The workout's
-  progress count follows contract invariant 13: an added set counts once it is logged.
+  progress count follows contract invariant 13: an added set counts once it is logged. The first
+  sentence is tested with chunk 9: ⋯ More stays hidden in G1a (§ Delta 7, decision 9). ⚠️ _Changed 2026-12-10, see § Delta 7._
 - **L8** ⚠️ _Changed 2026-11-30, see § Delta 1._ _(G1b)_ "Add weight" **shall** ask which weight it is: one answer, "No label" first, last
   time's kind chosen. A second weight **shall** ask too, may combine ankle + wrist, and **shall**
   never combine a vest.

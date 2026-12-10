@@ -130,7 +130,10 @@ describe('The pending fixtures and the named results: owed by the contract owner
     '2w: the day writer answers a replay of a ✓ as the fake does (PR 13, P79): `own_hidden` while the entry is hidden, `{ applied: false }` with the stored values while `entries.amended_at` is not null, else the identical first answer; the amend sets `amended_at`, the revive clears it to NULL in its own `.set` in `log-row.ts`, never in the shared `UNHIDE` (`hide.ts`) a re-tick also uses, so ✓ → amend → un-tick → re-tick → replay still answers `applied: false` (board#21)',
   );
   it.todo(
-    '2w: the day writers derive origins with `fillRowWithOrigins` (✓, over the row’s `unticked`) and `rowOrigins` (amend, over the row as logged), never a copy of the rule; `copied` (L4) is a further fill source added there, with its own case (PR 13, P80)',
+    '2w: the day writers derive origins with `fillRowWithOrigins` (✓, over the row’s `unticked`) and `rowOrigins` (amend, over the row as logged), never a copy of the rule; `copied` (L4) is a further fill source added there, with its own case and the equal case (a copy equal to what the field would show is the base’s origin, L2) (PR 13, P80; spec § Delta 7, decision 3)',
+  );
+  it.todo(
+    'migration queue (chunk 1, letter not yet named): the nullable `entries.amended_at` the ✓ replay reads (spec § Delta 7, decision 1 and owed (a)), on the promotion-gate list, since a build served before the apply fails every `entries` insert with 42703; RG37 waits for it',
   );
   it.todo(
     '2w: `copyStarter` names the cap behind its `limit_reached` in `copyStarterResultSchema`’s docblock; the preview’s starter fake answers it from an `atCap` seed with no cap named (PR 13, K3)',
