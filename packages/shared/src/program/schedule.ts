@@ -47,3 +47,18 @@ export const MAX_MOVED_ONTO_DAY = 2;
 export const MOVE_REASONS = ['rest', 'competition', 'travel', 'family', 'other'] as const;
 export type MoveReason = (typeof MOVE_REASONS)[number];
 export const MOVE_REASON = keyBySelf(MOVE_REASONS);
+
+/**
+ * **Each reason as a person reads it** (the accepted prototype's reason set; board
+ * `lane/contract-shapes/move-reason-labels`). One map for every surface that names a reason: the
+ * Move day sheet's choices and the day page's "· {reason}" lines. `satisfies Record<MoveReason,
+ * string>` makes a new member of `MOVE_REASONS` a compile error here, never a surface that renders a
+ * raw value, as `PROFILE_KIND_LABELS` does. Display only: nothing branches on these words.
+ */
+export const MOVE_REASON_LABELS = {
+  rest: 'Rest',
+  competition: 'Competition',
+  travel: 'Travel',
+  family: 'Family',
+  other: 'Other',
+} as const satisfies Record<MoveReason, string>;

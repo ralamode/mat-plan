@@ -21,6 +21,20 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * `narrow:` — at or below 20rem (BETA1-G1 3a, R10; the accepted prototype's small-width rules). A rem
+ * media query follows the browser's initial text size: it matches at 320px with normal text and up
+ * to 640px with the text at 200% (every phone in portrait); never at 360px and up with normal text.
+ * Every small-width rule uses this one variant (the page gutter, the workout band, L1-6's set rows).
+ * ⚠️ Never Tailwind's `max-[20rem]:` instead: it compiles to `width < 20rem`, which leaves out
+ * exactly 320px.
+ */
+@custom-variant narrow {
+  @media (max-width: 20rem) {
+    @slot;
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-brand: var(--brand);
