@@ -1,0 +1,451 @@
+# BETA1-G1 chunk 3a — lane L: the day page's G1a screens, in two seats
+
+> Backlog: [plan.md](../plan.md#beta1-g1) row `BETA1-G1`, chunk 3a of the
+> [G1 spec](../specs/beta-1-g1-first-invited-family.md#chunks-in-order). Branch of this plan:
+> `docs/beta1-g1-3a-day-page-plan`. Each later PR cuts its own branch (§ The PRs).
+> Written against `main` at `d161bd77`, after Gate A (#960) and the shared-files move (#962).
+
+## Where this sits
+
+- **Pillar:** Beta 1, gate 1 (G1a, the invite). **Milestone:** [beta-1.md](../milestones/beta-1.md),
+  bar `l3` of its Gantt ("Lane L - the day page, two seats (3a)").
+- **This plan:** lane L's whole G1a queue, split between its two seats so they can build at once.
+- **What gates it:** Gate A, passed. Each screen goes live only at its Gate B, through the contract
+  owner's integration PR (spec § Lanes: two gates).
+- **What waits on it:** slices 1, 3 and 4 close only when lane L's e2e over the live screen is green
+  on `main` (milestone § The slices). Chunk 6, the invite week, waits on `l3`.
+
+_Roadmap alignment (2026-12-10): advances `BETA1-G1` chunk 3a (slices 1, 3 and 4, lane L's side). It
+adds no shape, writer or stored value, so it forecloses nothing in `MOT-1` (the streak), the "Last
+time" sheet or G1b's weight columns, which later reuse these screens. `ID-1`'s keep-open items are
+untouched: nothing here reads or changes identity, households or sharing. Checked against the
+private roadmap; nothing to add here._
+
+## Goal
+
+Lane L finishes the day page for the first invited family: a set shows where its numbers came from,
+an un-ticked set keeps them, extras can be added and removed, a moved workout says where it went,
+the morning weigh-in shows its change and asks before a far number is saved, and every action leaves
+focus where the prototype puts it. **Lane L owns no writer, query, DAL or action.** It builds each
+screen against chunk 0's fixtures and fakes, and proves it again once the contract owner's
+integration PR makes it live.
+
+## Acceptance
+
+The spec's chunk 3a row, verbatim: _"L4–L7, L11, L12 (Simple), L13, L14, L15, L16, L17 for G1a's two
+weigh-in strings, and P4's two lines on the day page."_ The criteria are the spec's § Acceptance
+criteria → Logging and P4, as § Delta 6 last edited them. The milestone adds lane L's side of slice 3:
+Move back on a day, the card's Move day control and the missed-workout link (`beta-1.md`, § The
+slices, row 3; `DayActions.moveWorkout` is "the move toast's Move back (lane L)", `actions.ts:282`).
+Done when:
+
+- each criterion below has the test the spec names, green on `main`;
+- each screen is green on the preview route before its Gate B, and in lane L's e2e after it;
+- lane L's `it.todo` lines in `packages/shared/src/program/owed.test.ts` (`:102`, `:148`) and
+  `components/day/owed.test.ts` (`:35-36`) become tests in the PR that builds each control;
+- `day-page.md` carries each new file and invariant in the PR that adds it.
+
+**Where each criterion stands on `main` today** (read at `d161bd77`; the panel corrected four rows):
+
+| Criterion        | Today                                                                                                                                                                                                                                               | Left for 3a                                                                                            |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| L4               | `DAY_COPY.asSet`, `copied`, `copiedFrom` exist (`day-copy.ts:90-92`) with no caller. Origins are on the read, optional (`day-shapes.ts:91`). The ✓ fills an empty field from the target only (`fillRowValues`, `pieces.ts:484-510`)                 | All of it, on the writer's shared fill (R1)                                                            |
+| L5               | Un-tick and re-tick **within a visit** (`use-row.ts:559-562`, `kept-tap.test.tsx`). **After a reload, nothing:** `DayRow.unticked` (`day-shapes.ts:94-101`) has no reader in `components/day/`; every row starts at `EMPTY_TEXT` (`use-row.ts:183`) | The after-reload half (L1-1)                                                                           |
+| L6               | The in-flight half merged with #845                                                                                                                                                                                                                 | § Delta 1's post-save grace: `LATE_GRACE_MS` (`soft-notes.ts:25`) has no importer; register entry RG06 |
+| L7               | "+ Add set" exists (`set-table.tsx:193`); an added set is client-only until ticked (`set-table.tsx:45-47`). **No ⋯ More exists on the day page**                                                                                                    | "Remove set n"; the done state; ⋯ More is Q5                                                           |
+| L11              | `DayPlan.extras` optional until 2w (`day-shapes.ts:406`); the fakes implement all three writes (`fakes.ts:656,696,716`)                                                                                                                             | All of it                                                                                              |
+| L12 (Simple)     | `WEIGH_IN_COPY.since…first` (`weigh-in-copy.ts:22-44`), imported only by its test. **The page reads the reference only when nothing is logged** (`page.tsx:79-80`), so the receipt never has it                                                     | The change line, after R4                                                                              |
+| L13              | `checkNumber`, `otherUnit`, `saveValue`, `fixNumber`, `BODYWEIGHT_SOFT_CHANGE`, `SURE_GRACE_MS` have no app importer. The form posts `logBodyweightAction` directly (`bodyweight-form.tsx:44`)                                                      | All of it, on the screen only (Q1)                                                                     |
+| L14              | **Done**, #887                                                                                                                                                                                                                                      | Nothing (Q3)                                                                                           |
+| L15              | Seconds carry their unit ("20 s"); a reps-only Previous is a bare number (`row-values.ts:223`)                                                                                                                                                      | "no weight × 15" beside a load column (`index.html:3571`)                                              |
+| L16              | Focus and announcements exist piecemeal; `owed.test.ts:35-36` holds them as `it.todo`. **The set table, the card header and the weigh-in row overflow at 320 px with 200% text today** (lens 2's width math, § Review-response log)                 | The tests, every new control, and a layout that fits                                                   |
+| L17 (G1a)        | `weigh-in-copy.test.ts:117` checks the copy functions                                                                                                                                                                                               | The rendered change line and note, for a `kid` fixture                                                 |
+| P4 (day's lines) | `DAY_COPY.movedTo`, `movedHere`, `goTo` (`day-copy.ts:102-106`) unused; `DayPlan.movedAway` (`:416`) and `workouts[].moved` (`:322`) optional                                                                                                       | Both lines; the Move day slot; the toast's Move back                                                   |
+
+## The two seats
+
+The milestone splits lane L by directory (maintainer, 2026-12-01); the board opens them as `day-page`
+(seat 1) and `day-page-2` (seat 2) once this plan merges (`process/day-page-seats`). **They share no
+file and owe no guide in common** (gate 1; `guides:check` reads the spec's lanes, not seats, and no
+guide owns the `bodyweight-*` files):
+
+| Seat             | Criteria                                     | May change                                                                                                                                                                                                                        | Guide                                  |
+| ---------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 1 · `day-page`   | L4, L5, L6, L7, L11, L15, L16, P4, Move back | `apps/web/components/day/**` except `weigh-in-copy.ts`; `apps/web/e2e/day-page.spec.ts`                                                                                                                                           | `day-page.md`                          |
+| 2 · `day-page-2` | L12 (Simple), L13, L17; L16 on the weigh-in  | In `app/p/[profileId]/`: the five `bodyweight-*` files and the day-nav files; `e2e/day-navigation.spec.ts`; `e2e/bodyweight-receipt.spec.ts` and `e2e/log-bodyweight.spec.ts` (Q2: the contract owner adds them to lane L's list) | None (`day-page.md` invariant 25 only) |
+
+**`components/day/weigh-in-copy.ts` is read by seat 2 and edited by seat 1 only.** It sits in seat
+1's directory, so an edit owes `day-page.md`. Chunk 0 PR 9 settled G1a's weigh-in strings there; a
+string seat 2 needs is seat 1's edit, as the milestone rules for `day-copy.ts`. Rejected: moving the
+module, which edits seat 1's guide and the copy guard for one later edit.
+
+**Outside both seats**, each a contract request through the desk, never an edit: `lib/constants.ts`,
+`packages/shared/**`, the action modules, `lib/dal/**`, `components/movements/`, `components/ui/`,
+`components/undo-line.tsx`, `app/p/[profileId]/page.tsx`, `single-value-*.tsx`, `e2e/steps.ts`,
+`e2e/contexts.ts`, the preview registry. § Contract requests lists the ones this plan needs.
+
+## How a pending change stays out of the live app
+
+Every 3a change lands in a file the live page already imports, so the `// pending-screen:` marker
+does not fit (the guard refuses a marked file's import from the unmarked `day-screen.tsx`,
+`test/program-imports.test.ts:111`). **Each control waits on its data, its member or the shared rule
+behind it** (milestone: "a control inside a shipped file shows only once its optional member is
+wired"), and the UI never offers a write its endpoint refuses:
+
+| What                                  | Shown only when                                                                                             | Live from                        |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| L5's held numbers after a reload      | the row carries `unticked`                                                                                  | 2w's day read (owed line `:145`) |
+| L4's copy                             | the shared fill (R1) returns a copy for that field: before 2w adds `copied` as a fill source, it never does | the writer PR that adds it (P80) |
+| P4's old-day line                     | the day carries `movedAway`                                                                                 | `moveWorkout`'s integration PR   |
+| P4's new-day tag                      | a workout carries `moved`                                                                                   | the same                         |
+| The toast's Move back                 | `dayActions.moveWorkout` is passed, and the receipt or re-read allows it (owed line `:102`)                 | the same                         |
+| The card's Move day slot, missed link | the page hands a slot in (crossing 1)                                                                       | the same                         |
+| "Add an extra"                        | `addExtra` is passed, the day is today, and the athlete is on a program today (`writes.ts:33-35`)           | the extras' integration PR       |
+| Remove; Undo                          | `removeExtra` is passed; `restoreExtra` is passed                                                           | the same                         |
+| L6, L7, L15, the 320 px layout        | always: no new shape                                                                                        | their own merge                  |
+| L12's change line                     | the page passes a read reference (R4)                                                                       | R4's merge                       |
+| L13's note on ✓                       | always: a soft note is the screen's alone (Q1)                                                              | its own merge, with R6           |
+
+Each PR's tests render both sides: present with the pending fixture or fake member, absent with a
+main fixture and the live `dayActions` shape.
+
+## The PRs
+
+One concern per PR, each its own worktree and draft, through `ship-pr`, with a changelog fragment and
+the Beta 1 Gantt (`l3` marked `active`, with `(this PR #NNN)`). **Each PR tests its own controls'
+focus and announcements** (L16) and turns its owed lines into tests; L1-7 adds only the browser run
+across all of them. Sizes exclude tests and docs.
+
+| #    | Seat | PR                                                        | Criteria                      | Waits for                                   | Size     |
+| ---- | ---- | --------------------------------------------------------- | ----------------------------- | ------------------------------------------- | -------- |
+| L-0  | 1    | This plan                                                 | —                             | —                                           | docs     |
+| L1-1 | 1    | An un-ticked set keeps its numbers after a reload         | L5                            | L-0                                         | ~150     |
+| L1-2 | 1    | Where a set's numbers came from                           | L4                            | L1-1 (`use-row.ts`); R1                     | ~200     |
+| L1-3 | 1    | A moved workout on the day page, and Move back            | P4; slice 3's lane L cell     | L-0                                         | ~250     |
+| L1-4 | 1    | Extras: add, remove, Undo                                 | L11                           | L-0; R2, R3                                 | ~350     |
+| L1-5 | 1    | The set table's last rules                                | L6, L7, L15                   | L1-2 (`use-row.ts`); Q5                     | ~200     |
+| L1-6 | 1    | The day page fits 320 px at 200% text                     | L16 (layout)                  | L1-3, L1-4 (their controls sit in the rows) | ~250     |
+| L1-7 | 1    | The browser run for L16                                   | L16                           | L1-5, L1-6                                  | ~150     |
+| L1-e | 1    | Lane L's e2e over each live screen, one PR per slice      | L4–L5; P4; L11                | each slice's integration PR                 | ~80 each |
+| L2-1 | 2    | The weigh-in's change since last time                     | L12 (Simple), L17             | R4                                          | ~150     |
+| L2-2 | 2    | The note before a far weigh-in is saved                   | L13, L17, L16 on the weigh-in | L2-1; R6                                    | ~220     |
+| L2-3 | 2    | The same note on a weigh-in's Change                      | L13                           | L2-2; R7 (Q7)                               | ~80      |
+| L2-e | 2    | The weigh-in's e2e, with 320 px at 200% and the note open | L12, L13, L16                 | L2-2                                        | ~100     |
+
+Eleven build PRs plus three slice e2e PRs, against the spec's 5–7. Two causes: the panel found three
+pieces of lane L's that the spec's row leaves out (L5's after-reload half, Move back, and a layout
+that fits L16's 320 px), and the e2e PRs are the milestone's slice rule, which the spec's count
+predates. The board's order book records the new count.
+
+**Order.** In seat 1, L1-1 first: slice 1 closes first, and L1-1, L1-2 and L1-5 edit `use-row.ts` in
+that order, never at once. L1-3 before L1-4, as slice 3's writers come before slice 4's. L1-6 and L1-7
+last, because they lay out and test what the others add. Seat 2 waits on R4 for its first PR, so it
+starts with L2-2's client logic in a branch only if R4 is slow; the order is L2-1, L2-2, L2-3.
+
+### L1-1 · An un-ticked set keeps its numbers after a reload (L5)
+
+- `use-row.ts`, `row-values.ts`: a row's fields start from `row.unticked.values` when present, not
+  `EMPTY_TEXT`; ✓ sends those numbers through `logRow` (a new ✓: the read carries no `hiddenAt`,
+  `day-shapes.ts:95-97`). **A held quantity whose unit the item no longer has is left out** and its
+  field shows the prescription's placeholder, not the held number (owed line `:148`, #962 E2). The
+  existing H9 / `retypeFrom` handling stays.
+- Tests on `unticked-set` and `unticked-yesterday`: the fields hold the numbers; an untouched ✓ sends
+  exactly the held values (`toEqual` on the fake's `logRow` input); the changed-unit case sends no
+  quantity. Owed line `:148` becomes this test. Absent `unticked`, the row starts empty as today.
+
+### L1-2 · Where a set's numbers came from (L4)
+
+- **The copy is the writer's rule, imported, never re-written** (owed line `:133`, P80: `copied` is a
+  fill source added to the shared fill). R1 asks for it in a form the screen can call. The screen uses
+  it for three things only: the muted placeholder, the predicted shown value after ✓, and whether an
+  empty field can be ticked (`readTyped`, `row-values.ts:149,169`).
+- **A muted field is sent as absent.** The client never sends the copied number, or the server stores
+  it `typed` for good (`value-origins.ts:123`). Tested with an exact `toEqual` on the `logRow` input:
+  no `reps` key.
+- **The copy is the field's placeholder, never its value** (typing "10" must not give "1210"), with
+  `placeholder:text-muted-foreground` for contrast, and the prototype's copy line once per item above
+  the first later set, only when the copy differs from the target: "Sets 3–4 copy set 2 (12). Change
+  any that differ." (`day.copy.all.one/many`, `index.html:3417-3418`). Each muted field is described
+  by `col.hint.reps` ("12 reps, as set 2", `:3451`) through `aria-describedby`.
+- **The logged cell** reads "as set n" while set n still holds the number, "copied" otherwise
+  (including set n un-ticked); `prescribed`, `last` and `unknown` read nothing. `rowResultSchema`
+  carries no origins (`day-shapes.ts:602-611`), so the cell is predicted locally from the same rule
+  and confirmed by the read; it does not pop in late.
+- **The announcement** says "copied from set n" only when nothing was typed.
+- `day-copy.ts`: the copy line's two keys and the hint, from the prototype.
+
+### L1-3 · A moved workout on the day page, and Move back (P4)
+
+- **The old day** (`moved-line.tsx`, NEW): one line per `DayPlan.movedAway` entry, in the day's home
+  order: "{workout} moved to {day}" (`DAY_COPY.movedTo`, `formatDayShort`'s day), the reason only
+  when given, and "Go to {day}" (`DAY_COPY.goTo`) as a block link at least 44 px tall (the preview
+  walk checks every link, `program-preview-a11y.spec.ts:89`). Who moved it is never shown. On a
+  two-program day the line names the program, as the prototype does (`index.html:2385`); if
+  `movedTo`'s key cannot carry it, that is seat 1's own `day-copy.ts` edit.
+- **The new day** (`workout-card.tsx`): "Moved here from {day}" in the card's eyebrow beside the
+  program, as a `<p>` outside the `<h3>`, whose `aria-label` would silence it (`workout-card.tsx:121-150`).
+- **The slots** (crossing 1): `moveControl?: ReactNode` on its own line after the card header, before
+  the items, and hidden by the card once its live state is started (a page-handed slot cannot follow
+  the first ✓ before `refresh()`); `missedSlot?: ReactNode` under the day nav, where the prototype
+  puts "Move a missed workout…" (`index.html:3376`).
+- **The toast's Move back** (`use-move-toast.ts`, NEW): after a move, Move back calls
+  `dayActions.moveWorkout`. A move home's Move back comes only from the re-read's `canMoveBack`, a
+  plain one from the receipt's `fromDay`, with every case owed line `:102` names (P28, R21, RG45).
+- Tests: each line on `move-source`, `move-destination`, `after-move-home`; a ✓ on the moved-in
+  workout sends the same row write as on a due day; no slot renders when none is handed; owed line
+  `:102`'s cases.
+
+### L1-4 · Extras (L11)
+
+- `extras-section.tsx` (NEW): an "Extras" `h3` with its intro, inside `DayScreen`'s section (items are
+  `h4`), today's extras in logged order. **Offered** as the gate table says; otherwise one why-line:
+  `extra.why.yesterday`, `future` or `noProgram` (`index.html:2957-2960`).
+- `add-extra-sheet.tsx` (NEW): the shared picker (crossing 3), then **sets and amount, both optional,
+  both or neither**; a `check` item takes no fields (`index.html:12000-12050`). "Add to today". One
+  `clientId` per attempt. The picker's "Use as typed" cannot be stored (K9 takes a movement id) and
+  the day page loads no picker data: R2 and R3.
+- `use-extras.ts` (NEW): the three writes; each K9 refusal shown in place. **Undo** sits in the list
+  as its last `<li>`, after the cards, as the prototype has it (`index.html:9086-9111`). `UndoLine`'s
+  own contract places it above the first section and renders a `div`, so L1-4 uses it only if R8 gives
+  it a list form; otherwise it renders its own `li` with the same behaviour, and the copy is logged as
+  a reuse debt.
+- **Focus and announcements:**
+
+  | Action                       | Focus goes to                                                     | Announced                                         |
+  | ---------------------------- | ----------------------------------------------------------------- | ------------------------------------------------- |
+  | Add                          | the new extra (`li tabindex=-1`), resolved once the refresh lands | from the sheet's `onReturned` (`sheet.tsx:42-48`) |
+  | Cancel                       | the opener                                                        | —                                                 |
+  | Remove                       | Undo; Remove is `aria-disabled` during the round trip             | —                                                 |
+  | Undo                         | the restored extra                                                | —                                                 |
+  | Undo withdrawn while focused | the Extras heading                                                | —                                                 |
+
+- **A stated limit:** Remove is offered while the day is open (today and yesterday, spec L11). Undo
+  lasts until the next extras write on that day or the page is left; after that, a removed extra of
+  yesterday's cannot be added back (extras are today-only), and only a data correction restores it
+  (Q8).
+
+### L1-5 · The set table's last rules (L6, L7, L15)
+
+- **L6's grace** (`use-row.ts:661-680`): after the double-tap check and after `lastTap` is set, a ✓
+  within `LATE_GRACE_MS` of a Change that **succeeded** confirms it and returns. The grace tap sets
+  `lastTap`, so a tap 100 ms later is a double tap, not an un-tick. **One clock:** the landing time is
+  `performance.now()`, compared with `event.timeStamp`; the component test fakes both. Tests titled
+  `RG06: …` (the register counts it only so, `register.test.ts:187-195`): inside the grace, beyond it,
+  the grace−10 ms / +100 ms pair, and a refused Change opens no grace; one Playwright check in a real
+  browser that a ✓ 700 ms after a Change un-ticks.
+- **L7:** an added set makes the item stop looking done until it is ticked; the progress count
+  follows contract invariant 13 (`shown-progress.ts`). **"Remove set n" shows only on a never-ticked
+  added row**, in place of "+ Add set" and on the last set only, and focus returns to "+ Add set"
+  (`index.html:8232-8251, 13677-13687`). A ticked-then-un-ticked added set is stored, so it gets no
+  Remove (re-tick is its way out). `removeSet` becomes visible "Remove set n" with the item in its
+  `aria-label` (`index.html:3728-3729`). ⋯ More is Q5.
+- **L15:** a reps-only Previous beside a load column reads "no weight × 15" (`index.html:3571`), a
+  bare "15" only with no column beside it; seconds already carry "s". A `row-values.test.ts` case each.
+
+### L1-6 · The day page fits 320 px at 200% text (L16)
+
+The set table is `table-fixed` with rem columns that sum to 280–408 px at 200% text against a card of
+about 206 px, and the card header's count and Collapse do not wrap (lens 2's math). L1-6 builds what
+the prototype does there (`index.html:1258-1275, 2103-2145`): automatic table layout, Previous on its
+own line under each set, narrower fields below 20rem, a header row that wraps. **Enlarged text is
+detected with rem-based media queries**, which follow the browser's text-size setting; the decision
+goes in `day-page.md`. Files: `set-table.tsx`, `row-parts.tsx`, `workout-card.tsx`.
+
+### L1-7 · The browser run for L16
+
+In `e2e/day-page.spec.ts`, against the preview route, in the Chromium project. **200% text is
+Chromium's `Page.setFontSizes` over CDP** (standard 32), the user's own setting; neither a root
+font-size override (it leaves breakpoints at 16 px) nor page zoom. At 390, 820 and 1280 px, and at
+320 px with 200% text, each state is reached by its own steps: each day fixture; the extras sheet
+open; a refusal through `fail=next`; Remove then Undo; Move back's toast. Per state:
+`expectNoHorizontalOverflow` (R9: its message takes the width); `expectNoOverflowWithin` on each open
+sheet; a width check (not only height) on every control; each `td`'s `scrollWidth <= clientWidth`.
+Superset Previous already spills at 320 px on `main`; L1-6 owns that.
+
+### L2-1 · The weigh-in's change since last time (L12, L17)
+
+- **The reference:** R4 has the page read `lastBodyweight` whenever the section renders a logged
+  weight, on any day; the DAL already returns the weigh-in strictly before `day`. The prop's type
+  tells "not read" from "none", so "First weigh-in" shows only for a real none.
+- **The line:** `WEIGH_IN_COPY.since(day, diff, change)`, `sinceOther` when the units differ (never
+  converted), `first` with none; on every logged weigh-in, read-only days included, against the
+  weigh-in before **that** day. **One colour whichever way it went** (`index.html:8579`). It is the
+  folded line's `detail` (`collapsible-section.tsx:30`) when the section folds, describes Change
+  through `aria-describedby`, and joins the ✓'s announcement (A-05): that composer lives in
+  `BODYWEIGHT_COPY` (`lib/constants.ts`), so R5.
+- **L17's test**, on the rendered section: a `kid` fixture with a loss and with a gain; it fails on
+  any word `excludedWordsIn` finds and any figure but the weight, its reference and their
+  difference, and asserts the same class for the loss and the gain.
+
+### L2-2 · The note before a far weigh-in is saved (L13)
+
+- **On the screen only** (Q1; ADR 0010 rule 2): the ✓ that stores calls the existing action
+  unchanged. The first ✓ on a weigh-in more than `BODYWEIGHT_SOFT_CHANGE` from its reference stores
+  nothing and shows `checkNumber(...)`, with `otherUnit` when the number fits only the other unit.
+- **The note is tied to its number:** typing clears it, and a new value is judged again (the
+  prototype keys it on value and unit, `index.html:13745-13750`).
+- **The grace:** a ✓ inside `SURE_GRACE_MS` is ignored, and so is "Save N lb" (Q6: the prototype lets
+  Save skip it, `:13716`, and Save sits under the ✓ at 360 px). One clock, as in L1-5. The form has
+  no double-tap window today; none is added.
+- **Elements:** the note is a `div role="group" tabindex=-1` labelled by its text, no `role="alert"`,
+  and the live region stays quiet. "Fix the number" is `type="button"` (inside `<form action>`, a
+  default button would submit the far number) and comes first; "Save N lb" is the primary. Both are
+  stacked, full width, `h-auto min-h-11 whitespace-normal` (as `clear-day-banner.tsx:142`), and the
+  form row wraps below 20rem.
+- **Focus:** the note on show; after Save, Change; after Fix, the field with the caret at the end.
+- **The reference's day:** `refDay`'s `when` is the weekday within six days, else the date
+  (`index.html:13768-13771`).
+- **L17's test** extends to the rendered note, with a loss and with `otherUnit`.
+- **The e2e that logs weights** (`steps.ts:147-166` `logBodyweight`, and specs that log far-apart
+  weights on one athlete: `a11y.spec.ts:262`, `export-full-day.spec.ts:63`) would stall on the note.
+  R6 lands with or before L2-2.
+
+### L2-3 · The same note on a weigh-in's Change (L13)
+
+The prototype runs the check on Change too, skipping the row being edited (`index.html:13727-13785`).
+Change goes through `single-value-amend.tsx`, shared with practice and outside seat 2: R7 gives it a
+pre-submit check. `otherUnit` is left out there, because Change's unit is text, not a picker
+(`single-value-amend.tsx:43`). Q7 asks whether this is G1a.
+
+### The e2e PRs (L1-e, L2-e)
+
+One per slice going live, after its integration PR: slice 1 (L4, L5 across a reload), slices 3 and 4
+(P4, Move back, L11) in `e2e/day-page.spec.ts`; the weigh-in in the existing weigh-in specs (Q2),
+including 320 px at 200% text with the note open, which the preview route cannot show. Each seeds
+from its seat's block in `lanes.ts` (seat 1: athletes a20–a24, ordinals 20000–20499, mutations
+735–739; seat 2: a25–a29, 20500–20999, 730–734).
+
+## Contract requests
+
+Filed with the desk as one batch (`day-page-2`) before this plan's PR opens; each blocks only the PR
+named.
+
+| #   | Request                                                                                                                      | Owner (by file)             | Blocks      |
+| --- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------- | ----------- |
+| R1  | The shared fill's copy source (P80, owed line `:133`) exported in a form the screen calls for its placeholder and prediction | contract owner, `shared`    | L1-2        |
+| R2  | A way to turn off the picker's "Use as typed" (`movement-picker.tsx:183-186`)                                                | contract owner              | L1-4        |
+| R3  | The picker's data on the day page                                                                                            | contract owner, integration | L1-4        |
+| R4  | `page.tsx:79-80` reads `lastBodyweight` whenever a weigh-in is logged, on any day, typed so "not read" is not "none"         | integration                 | L2-1        |
+| R5  | `BODYWEIGHT_COPY`'s logged announcement carries the change (A-05)                                                            | integration (`constants`)   | L2-1        |
+| R6  | `steps.ts`'s `logBodyweight` confirms the note when it shows, and the specs that log far weights are checked                 | contract owner (e2e)        | L2-2        |
+| R7  | A pre-submit check on `single-value-amend.tsx` for the weigh-in's Change                                                     | integration                 | L2-3        |
+| R8  | `UndoLine` in a list form (an `li`, inside the list)                                                                         | integration (shared UI)     | L1-4 (soft) |
+| R9  | `expectNoHorizontalOverflow` takes the width for its message (`e2e/contexts.ts:77`)                                          | contract owner (e2e)        | L1-7 (soft) |
+
+## Test plan
+
+Component tests (Vitest + Testing Library) beside each file, against the named fixtures and the
+preview fakes, pending and main fixtures both rendered, write inputs asserted with exact `toEqual`.
+The preview route's a11y scan (`e2e/program-preview-a11y.spec.ts`) already covers every day fixture.
+L1-7 runs the 320 px at 200% check on the preview route; L2-e on the live page for the weigh-in. Lane
+L's e2e runs against the live page once a slice is live. Locally, one file at a time; the suite and
+`e2e` run on CI. Every UI PR takes screenshots at three widths (`ui-screenshot`).
+
+## Alternatives considered and rejected
+
+- **Each new part as a pending screen on the preview route.** The guard refuses its import from the
+  live `day-screen.tsx`; the preview already mounts the whole day screen with every pending fixture.
+- **Seat 2 takes `weigh-in-copy.ts`.** It would owe seat 1's guide (§ The two seats).
+- **One seat.** Seat 2 shares no file with seat 1 and waits on different requests.
+- **The screen copies the earlier set itself** (the draft's `copySourceOf`). A second copy of the
+  writer's rule, and the easiest build sends the copy, which the server stores `typed` for good.
+- **The muted copy pre-filled as the value.** Typing appends to it, and a filled field reads as done.
+- **A server re-check of the weigh-in note** (the draft's Q1 proposal). The contract says a soft note
+  never becomes a late refusal; the desk answered screen-only.
+- **L16 in one PR at the end.** Each control's focus test is written with the control; only the
+  browser run and the layout are shared.
+
+## Risks / rollback
+
+- **A control appears before its writer.** The gate table and its two-sided tests. Revert the PR;
+  a screen stores nothing.
+- **A fixture disagrees with the writer that arrives later.** The integration PR's producer proof,
+  then lane L's e2e.
+- **`use-row.ts` is edited by L1-1, L1-2 and L1-5.** Ordered, never at once.
+- **The weigh-in note changes a live flow on merge, and stalls e2e that log far weights.** R6 lands
+  with or before it; its tests cover far, near, the grace, retyping and Save's grace.
+- **L1-6 changes the table's layout for every reader.** Screenshots at the three widths and at 320 px
+  with 200% text, before and after.
+
+## Out of scope / deferred
+
+L1, L2, L8, L9, L10, L12's Detailed mode and L17's G1b strings (chunk 9); every writer, read and
+action; the Move, Change days and missed-workout sheets (lane P); "Try the starter" (crossing 2, slice
+5); L11's export.
+
+## Answered questions
+
+Asked of the desk as `day-page-1` (2026-12-10), answered the same day, reviewed on Fable, favouring
+the prototype and the contract (board record `lane/day-page/3a-plan-answers`).
+
+| #   | Question                                                   | Answer                                                                                                                                                      |
+| --- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q1  | Does the server re-check L13's far weigh-in?               | **No: the note is the screen's alone** (ADR 0010 rule 2; spec § Delta 2). The draft proposed a re-check; it changed. On Change: an integration request (R7) |
+| Q2  | Where does seat 2's weigh-in e2e live?                     | **The existing weigh-in specs**; the contract owner adds them to lane L's list                                                                              |
+| Q3  | The spec's stale lines (L14 in 3a's row; #845 called open) | **The contract owner's next spec touch fixes both**                                                                                                         |
+| Q4  | Which read carries the old day's "moved to" line?          | **`DayPlan.movedAway`**, with `DAY_COPY.movedTo`. No contract request                                                                                       |
+
+## Open questions
+
+Filed with the desk as `day-page-2`, with the contract requests.
+
+- **Q5 · L7's ⋯ More in G1a.** No ⋯ More exists on the day page, and the prototype's holds only G1b's
+  "Add weight" and G2's note; in G1a it would hold one hint about a control that is not shipped.
+  **Proposed:** L7's first sentence waits for chunk 9, with ⋯ More.
+- **Q6 · "Save N lb" inside the grace.** **Proposed:** ignored for `SURE_GRACE_MS`, like ✓, a
+  deliberate tightening of the prototype (a second impatient tap lands on Save at 360 px).
+- **Q7 · L13 on Change in G1a.** **Proposed:** yes, through R7 (L2-3).
+- **Q8 · Yesterday's removed extra.** **Proposed:** keep Remove while the day is open (spec L11) and
+  state the limit (§ L1-4).
+
+## Review-response log (adversarial panel)
+
+Lenses, from AGENTS.md → "Review by risk": anything a person sees → `ux-reviewer`, three times (new
+flows: the extras sheet and the weigh-in note); other product code → `correctness-reviewer`. No
+external read (a plan). Models: high-stakes no · correctness: opus, ux ×3: opus (the milestone sets
+lane L's plans and panels on Opus).
+
+> Panel cost: correctness 204k · 9m00s, ux lens 1 156k · 5m32s, ux lens 2 183k · 6m27s, ux lens 3
+> 124k · 4m41s.
+
+### Round 1
+
+Every BLOCKING and SHOULD finding was checked against the code before its verdict.
+
+| #       | Lens        | Critique (short)                                                                                    | Verdict                         | Resolution                                                                                               |
+| ------- | ----------- | --------------------------------------------------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| C-B1    | Correctness | L12's reference is never read once a weight is logged (`page.tsx:79-80`); the test could not fail   | **accepted**                    | R4; L2-1 waits on it; gate row moved; L2-e is the live proof                                             |
+| C-B2    | Correctness | L5's after-reload half is not built: nothing reads `unticked`                                       | **accepted**                    | Today row corrected; new L1-1; owed line `:148`                                                          |
+| C-B3    | Correctness | Move back on a day is lane L's and was dropped                                                      | **accepted**                    | L1-3 builds the toast, gated on `moveWorkout`; owed line `:102`                                          |
+| C-B4    | Correctness | The screen could send the copy, stored `typed` for good; `copySourceOf` re-writes the writer's rule | **accepted**                    | L1-2: muted field sent absent, exact `toEqual`; R1; gate on the shared fill                              |
+| C-S5    | Correctness | L6's grace: `lastTap`, the clock, a refused Change, RG06's title                                    | **accepted**                    | L1-5's first bullet                                                                                      |
+| C-S6    | Correctness | L13 stalls e2e outside both seats; Q1's proposal contradicts the spec                               | **accepted**                    | R6; Q1 answered screen-only                                                                              |
+| C-S7    | Correctness | "Add an extra" offered where `addExtra` refuses; Remove and Undo on the wrong member                | **accepted**                    | Gate table and L1-4                                                                                      |
+| C-S8    | Correctness | L15 wrong for G1a                                                                                   | **accepted**                    | "no weight × 15"; tests                                                                                  |
+| C-also  | Correctness | Q4 answered; ⋯ More absent; weigh-in at 320 px; fold; owed lines; Change; cite `:406`; late pop-in  | **accepted**                    | Each folded in above; the late pop-in predicted locally                                                  |
+| U1-B1   | UX 1        | The prototype's copy line and the field hint dropped; copy as placeholder unstated                  | **accepted**                    | L1-2                                                                                                     |
+| U1-B2   | UX 1        | = C-B1                                                                                              | **accepted**                    | R4                                                                                                       |
+| U1-B3   | UX 1        | ⋯ More does not exist; in G1a it would hold only a hint about G1b                                   | **accepted**                    | Q5, proposing it waits for chunk 9                                                                       |
+| U1-S1   | UX 1        | Remove set n on a stored set; one-slot swap; focus; visible/aria split                              | **accepted**                    | L1-5                                                                                                     |
+| U1-S2   | UX 1        | Extras' offer rule, why-lines, picker's "Use as typed", picker data, sets and amount                | **accepted**                    | L1-4; R2, R3                                                                                             |
+| U1-S3   | UX 1        | L13 on Change; typing clears; button order; focus; Q1 client-first                                  | **accepted**                    | L2-2, L2-3, R7, Q7; Q1 answered screen-only, which is client-first                                       |
+| U1-S4   | UX 1        | Go to link; missed link under the nav; tag in the eyebrow; slot hidden once started                 | **accepted**                    | L1-3                                                                                                     |
+| U1-S5   | UX 1        | Change line hidden by the fold, unannounced, today-only                                             | **accepted**                    | L2-1                                                                                                     |
+| U1-also | UX 1        | Per-control focus targets; L15 reps-only; Previous's "as set n" tail; program name on the old line  | **accepted**, tail **rejected** | Focus per PR; L15; program name in L1-3. The Previous tail is the "Last time" sheet's ground, outside 3a |
+| U2-B1   | UX 2        | Table and header cannot fit 320 px at 200%; no PR budgets the layout                                | **accepted**                    | New L1-6                                                                                                 |
+| U2-B2   | UX 2        | The L16 run cannot fail: method, sheets, width, in-cell overlap                                     | **accepted**                    | L1-7; R9                                                                                                 |
+| U2-B3   | UX 2        | The note's buttons overflow at 320 px; the weigh-in is not on the preview route                     | **accepted**                    | L2-2's elements; L2-e                                                                                    |
+| U2-S1   | UX 2        | Extras' focus, announcing inside a sheet, `UndoLine` placement, headings                            | **accepted**                    | L1-4's table; R8                                                                                         |
+| U2-S2   | UX 2        | "Fix the number" would submit; the note's element; the announcement; the describedby                | **accepted**                    | L2-1, L2-2; R5                                                                                           |
+| U2-S3   | UX 2        | The placeholder fails contrast; axe cannot see it                                                   | **accepted**                    | L1-2                                                                                                     |
+| U2-S4   | UX 2        | Moved-here silenced inside the `<h3>`; the inline link fails 44 px; the slot's place                | **accepted**                    | L1-3                                                                                                     |
+| U2-S5   | UX 2        | ⋯ More's semantics; Remove set's focus; each PR owns its focus tests                                | **accepted**                    | Q5; L1-5; § The PRs                                                                                      |
+| U3-B1   | UX 3        | = C-B1                                                                                              | **accepted**                    | R4                                                                                                       |
+| U3-B2   | UX 3        | The ✓ does not log the number the screen showed                                                     | **accepted**                    | = C-B4                                                                                                   |
+| U3-S1   | UX 3        | The note is not tied to its number                                                                  | **accepted**                    | L2-2 (server half moot: Q1)                                                                              |
+| U3-S2   | UX 3        | No note on Change                                                                                   | **accepted**                    | L2-3, R7, Q7                                                                                             |
+| U3-S3   | UX 3        | Save skips the grace                                                                                | **accepted**                    | L2-2, Q6 for the maintainer to overturn cheaply                                                          |
+| U3-S4   | UX 3        | L17's rendered test misses the note; colour by direction                                            | **accepted**                    | L2-1, L2-2                                                                                               |
+| U3-S5   | UX 3        | Undo's placement; yesterday's removed extra cannot come back                                        | **accepted**                    | L1-4; the limit stated; Q8                                                                               |
+| U3-S6   | UX 3        | Remove set n on a stored set                                                                        | **accepted**                    | = U1-S1                                                                                                  |
+| U3-also | UX 3        | `refDay`'s day; the announcement; the fold                                                          | **accepted**                    | L2-1, L2-2                                                                                               |
