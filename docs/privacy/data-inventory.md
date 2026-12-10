@@ -1057,10 +1057,11 @@ rows included; a wake-up time is written as a time of day).
   B2)** leaves the export too, but **Restore all** brings it back in the app while the day is today
   or yesterday; after that, the full copy is the way back
   ([ADR 0008](../decisions/0008-deletion.md), "a hide must never remove the export path").
-- **How a logged number was entered (Beta 1 G1, migration `0033`):** `entry_sets.reps_origin`,
-  `reps_origin_set`, and `entry_set_quantities.value_origin`, `origin_set`, `no_copy`. No export reads
-  them, and they are NULL on every row until the G1 writers store them; the first writer PR that
-  stores one decides whether the export carries them. The full copy on request has them.
+- **How a logged number was entered, and the never-copy mark (Beta 1 G1, migration `0033`):**
+  `entry_sets.reps_origin`, `reps_origin_set`, and `entry_set_quantities.value_origin`, `origin_set`,
+  `no_copy`. No export reads them, and they are NULL on every row until their writers store them. The
+  first origin writer decides whether the export carries the four origin columns; G1b's writer decides
+  for `no_copy`. The full copy on request has them.
 - A profile with readiness rows but no entries exports an **empty zip** (`loggedMonths` keys off
   `entries`).
 
