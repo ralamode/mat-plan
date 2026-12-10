@@ -1,6 +1,6 @@
 import { AppShell } from '@/components/layout/app-shell';
+import { LoadingStatus } from '@/components/layout/loading-announcer';
 import { Skeleton } from '@/components/ui/skeleton';
-import { LOADING_LABEL } from '@/lib/constants';
 
 /**
  * The add-athlete screen's Suspense fallback (`UI-5`).
@@ -21,7 +21,7 @@ import { LOADING_LABEL } from '@/lib/constants';
 export default function Loading() {
   return (
     <AppShell busy>
-      <span className="sr-only">{LOADING_LABEL}</span>
+      <LoadingStatus />
       <div className="flex flex-col gap-2">
         <Skeleton className="h-11 w-36" />
         <Skeleton className="h-9 w-56" />
