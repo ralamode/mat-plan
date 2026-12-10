@@ -475,10 +475,7 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       `aria-label` would silence it), and describes the region. The heading row is marked
       `data-workout-header`; tests find it with `headingRow`, not the `h3`'s parent.
     - **The Move day line** renders the page's one `moveControl` in each card with a live id, in
-      `WorkoutOccurrenceContext` (`firstDueDay`: the move's, else the page's day). Once the workout is
-      started (a row logged or un-ticked, a ✓ in flight; RG38) the line says why it stays
-      (`DAY_COPY.stays`) **in the same `min-h-11` box**, and stays so for the visit (`useStarted`).
-      Typing is not starting: a typed number never swaps the line (UX panel, invariant 24).
+      `WorkoutOccurrenceContext` (`firstDueDay`: the move's, else the page's day). Once the workout is started (a row logged or un-ticked; RG38) the line says why it stays (`DAY_COPY.stays`) **in the same `min-h-11` box**, and stays so for the visit (`useStarted`); a ✓ in flight shows it too but is not latched, so a ✓ that fails brings the control back. Typing is not starting: a typed number never swaps the line (UX panel, invariant 24).
     - **Not here:** the missed-workout link sits under the day nav, which is the page's; the toast's
       Move back after a move is L1-3b (owed line `:102`).
 

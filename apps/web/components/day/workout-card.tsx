@@ -120,7 +120,7 @@ export const WorkoutCard = memo(function WorkoutCard({
         : DAY_COPY.progress(done, total);
   const items = useItemsShownThisVisit(workout);
   const labels = supersetLabels(items);
-  const started = useStarted(workout, done > 0 || saving);
+  const started = useStarted(workout, done > 0, saving);
   const movedHereId = `${headingId}-moved`;
   const movedHere = workout.moved
     ? DAY_COPY.movedHere(formatDayShort(workout.moved.fromDay))
@@ -349,15 +349,18 @@ function useItemsShownThisVisit(workout: DayWorkout): DayItem[] {
 }
 
 /**
- * Whether the workout is started (RG38: a row logged or un-ticked), or has a ✓ in flight
- * (`shownNow`). **Once true it stays true for the visit:** a ✓ un-ticked again leaves a hidden entry,
- * which still counts as started, and the read says so only after `refresh()`.
+ * Whether the workout is started (RG38: a row logged or un-ticked), shows a row logged
+ * (`shownLogged`), or has a ✓ in flight (`saving`). **A started workout stays started for the
+ * visit:** a ✓ un-ticked again leaves a hidden entry, which still counts as started, and the read
+ * says so only after `refresh()`. **A ✓ in flight is not latched:** one that fails stored nothing,
+ * so the workout can still move and the control comes back (correctness review, L1-3).
  */
-function useStarted(workout: DayWorkout, shownNow: boolean): boolean {
-  const now =
-    shownNow ||
+function useStarted(workout: DayWorkout, shownLogged: boolean, saving: boolean): boolean {
+  // A row shown logged counts once its save has landed: the ✓ shows at the tap, before the answer.
+  const stored =
+    (shownLogged && !saving) ||
     workout.items.some((item) => item.rows.some((row) => row.logged !== null || row.unticked));
-  const [was, setWas] = useState(now);
-  if (now && !was) setWas(true);
-  return now || was;
+  const [was, setWas] = useState(stored);
+  if (stored && !was) setWas(true);
+  return stored || was || saving;
 }

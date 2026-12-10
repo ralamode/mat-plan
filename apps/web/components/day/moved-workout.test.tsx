@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { DayPlan } from '@mat-plan/shared';
+import { addDays, type DayPlan } from '@mat-plan/shared';
 import {
   PENDING_DAY_PLAN_FIXTURES,
   pendingDaySeed,
@@ -44,9 +44,12 @@ function description(region: HTMLElement): string | null {
   return id ? (document.getElementById(id)?.textContent ?? null) : null;
 }
 
+/** The screen over the fake, its `logRow` spied on; `failNext` makes the next write fail. */
 function show(plan: DayPlan, name: Name, moveControl?: React.ReactNode) {
   const fake = createFakeDayActions(plan, undefined, pendingDaySeed(name));
-  return render(<DayScreen plan={plan} actions={fake.actions} moveControl={moveControl} />);
+  const actions = { ...fake.actions, logRow: vi.fn(fake.actions.logRow) };
+  render(<DayScreen plan={plan} actions={actions} moveControl={moveControl} />);
+  return { actions, failNext: () => fake.failNext() };
 }
 
 describe('the old day: "moved to" (P4)', () => {
@@ -113,6 +116,9 @@ describe("the card's Move day line (crossing 1)", () => {
   it('renders the handed control in each card, told its occurrence (K14)', () => {
     const plan = fixture('move-destination');
     const heavy = plan.workouts.find((w) => w.name === 'Heavy A')!;
+    // A chained move (D → T1 → here): `fromDay` is T1, so only `firstDueDay` names the occurrence.
+    heavy.moved!.fromDay = addDays(heavy.moved!.firstDueDay, 1);
+    expect(heavy.moved!.fromDay).not.toBe(heavy.moved!.firstDueDay);
     show(plan, 'move-destination', <Probe />);
     // Moved in: its first due day is the move's. Not moved: the page's day.
     expect(
@@ -135,7 +141,7 @@ describe("the card's Move day line (crossing 1)", () => {
 
   it('says why it stays once a set is ticked, and keeps saying it after an un-tick', async () => {
     const plan = fixture('move-destination');
-    show(plan, 'move-destination', <Probe />);
+    const control = show(plan, 'move-destination', <Probe />);
     const bench = card('Heavy A', 'DB bench press');
     const set1 = DAY_COPY.setLabel('DB bench press', 1);
     const stays = DAY_COPY.stays(plan.day, plan.today);
@@ -146,6 +152,14 @@ describe("the card's Move day line (crossing 1)", () => {
     expect(within(workout('Heavy A')).getByRole('button', { name: /^Move Heavy A/ })).toBeTruthy();
 
     await press(within(bench).getByRole('button', { name: DAY_COPY.logLabel(set1) }));
+    // A ✓ on a moved-in workout is the same row write as on a due day: this day, this workout.
+    const heavy = plan.workouts.find((w) => w.name === 'Heavy A')!;
+    expect(control.actions.logRow).toHaveBeenCalledTimes(1);
+    expect(control.actions.logRow.mock.calls[0]![0]).toMatchObject({
+      profilePublicId: plan.profilePublicId,
+      day: plan.day,
+      workoutPublicId: heavy.workoutPublicId,
+    });
     expect(within(workout('Heavy A')).queryByRole('button', { name: /^Move Heavy A/ })).toBeNull();
     expect(within(workout('Heavy A')).getByText(stays)).toBeTruthy();
     // The other card is not started.
@@ -159,6 +173,21 @@ describe("the card's Move day line (crossing 1)", () => {
     await press(tickButton);
     expect(tickButton.getAttribute('aria-pressed')).toBe('false');
     expect(within(workout('Heavy A')).getByText(stays)).toBeTruthy();
+  });
+
+  it('a ✓ that fails stored nothing: the control comes back', async () => {
+    const plan = fixture('move-destination');
+    const control = show(plan, 'move-destination', <Probe />);
+    const set1 = DAY_COPY.setLabel('DB bench press', 1);
+    control.failNext();
+    await press(
+      within(card('Heavy A', 'DB bench press')).getByRole('button', {
+        name: DAY_COPY.logLabel(set1),
+      }),
+    );
+    expect(control.actions.logRow).toHaveBeenCalledTimes(1);
+    expect(within(workout('Heavy A')).getByRole('button', { name: /^Move Heavy A/ })).toBeTruthy();
+    expect(within(workout('Heavy A')).queryByText(/^Started /)).toBeNull();
   });
 
   it('says why it stays for a workout started before the visit (a held un-tick or a logged row)', () => {
