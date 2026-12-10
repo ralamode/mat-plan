@@ -1580,8 +1580,7 @@ is run again from its dry run (a `reversing` one fails closed: a restore never r
 and can be restored again); a `reversed` one is skipped; a `pending` one with an apply date (an
 `unknown` outcome) is decided with the maintainer. `erase-household` re-applies a household,
 `erase-athlete` an athlete and `remove-programs` a program; a workout or a typed item is re-applied
-by its hand procedure ("Remove one program, workout or typed item on request"). ⚠️ The ledger holds
-no target for a fresh-start erasure (it takes none). If any entry after the cut cannot be
+by its hand procedure ("Remove one program, workout or typed item on request"). A fresh-start erasure's entry predates the target line; its retention has passed, so it is deleted, not backfilled. If any entry after the cut cannot be
 re-applied, **stop**: leave the app disabled and decide with the maintainer.
 
 🔴 **After the fresh start's step 7, never restore to a point before its step 3** (§ "The fresh start").
@@ -2486,7 +2485,8 @@ item's) is written this way:
 
 - **The file is plain lines.** Each entry opens with the line `### Ledger entry`, optionally
   followed by a space and the request date. No other line in the file is a `###` heading or names a
-  ledger entry: group entries under `##` headings if at all. No code block, no HTML comment, no
+  ledger entry: group entries under `##` headings if at all. New entries go at the end: the reader
+  takes the file oldest first. No code block, no HTML comment, no
   invisible character (paste ids as plain text, not from a rich-text editor).
 - **Fields are `Name: value` lines**, one per line, named as the grain's table names them.
 - **Exactly one target line per entry, at the start of its line:**
@@ -2510,12 +2510,15 @@ item's) is written this way:
 
 A cancelled or withdrawn request's entry is deleted when its grain says so; one that is kept for
 its restore branch (`cancelled after the (d) repoint`) stays `pending`, since nothing it names was
-removed. A `pending` line refuses a restore that would bring its target back, for as long as it
-lasts: the maintainer decides those.
+removed. A `pending` or `renamed` line naming something in the household refuses the restore, for
+as long as it lasts. No edit to that line clears it: the request is finished or withdrawn by its own
+procedure first, or the household is not restored. `reversing` and `reversed` are never written on
+an athlete, program, workout or item line.
 
 - **`source:` lines** are written only at a restore sitting (`OPS-3`), on the household's own entry:
-  `source: <endpoint label>`, the `ep-…` label read from the held branch's own console page once
-  compute is attached, never with `-pooler`, one line per branch the restore reads (a child cut for
+  `source: <endpoint label>`, the `ep-…` endpoint id alone (not the host name, which
+  the `Target host` field holds), read from the held branch's own console page once compute is
+  attached, never with `-pooler`, one line per branch the restore reads (a child cut for
   the schema remedy gets its own). The restore refuses a source whose label is not on the entry.
 - **The signer mark**: in the account block written at step 3, the consent-form signer's line ends
   with `signer: yes` (the account whose verified email is the recorded channel's, the one step 3
@@ -2523,8 +2526,11 @@ lasts: the maintainer decides those.
   field `Signer account: not in the block`. A restore binds only that account (`OPS-3` § 5).
 - **Backfill.** An entry written before this format gets its target line (and, for a household, its
   signer mark) before the next restore sitting or replay; one whose retention has passed is deleted
-  instead. The reader refuses an entry without a target line, so a missed one stops the restore
-  rather than letting it through.
+  instead. ⚠️ **The reader finds an entry only by its heading**, so it cannot see an entry that has
+  neither heading nor target line: its ids are read as mentions of the entry above, and a missed
+  backfill lets a restore through. Before a restore sitting or a replay, read the file top to bottom:
+  every entry opens with `### Ledger entry`, and nothing but `#` or `##` headings sits above the
+  first one.
 
 ⚠️ **The ledger is itself personal data, and it is the one new store this procedure creates.** A
 household `public_id`, Clerk user ids and a contact channel are data about an identifiable family,
@@ -2533,15 +2539,22 @@ the kind of thing someone asking to be deleted does not expect to be kept. It is
 `OPS-3` cannot make a deletion survive a restore without it, and that is the only reason.
 
 - **Retention: 7 days and 6 hours after the apply, at every grain** (after the restore's commit for
-  a `reversed` entry), then delete the entry. No branch of production outlives 7 days from the point
+  a `reversed` entry), then delete the entry. A `reversing` entry is never deleted by date: it is
+  kept until its read-back settles it, `reversed`, or the household absent and the line back to
+  `removed`. No branch of production outlives 7 days from the point
   its data was taken from (§ "Cut a Neon RESTORE branch"), and a branch can be cut from a point at
   most 6 hours back (Neon's point-in-time window), so after that no copy can bring the target back
   and the entry protects against nothing. A `pending` entry is kept as its grain's procedure says,
-  then 7 days and 6 hours after any apply. Keep only a dateless count if you want to know how many
-  deletions have been run.
+  then 7 days and 6 hours after any apply. **A household request cancelled before anything was
+  written** (in the 7-day pause, before the (d) repoint) has its entry deleted then; a `cancelled
+after the (d) repoint` entry is deleted 7 days and 6 hours after the last repoint pair's `COMMIT`.
+  Keep only a dateless count if you want to know how many deletions have been run.
 - Disclosed in [notice.md](./privacy/notice.md) → "Deleting your data" and listed in
   [data-inventory.md](./privacy/data-inventory.md) §8. It is not a secret kept from the household; it
-  is a record held briefly on their behalf.
+  is a record held briefly on their behalf. ⚠️ **Until `OPS-3` PR 2n updates the notice**, it still
+  states the earlier periods (an item or program-removal entry kept to the restore window, not 7
+  days and 6 hours); a close-out tells the household the period this section gives, and no deletion
+  sitting for a household other than the maintainer's runs before 2n merges.
 
 ---
 
