@@ -1,6 +1,6 @@
 import { AppShell } from '@/components/layout/app-shell';
+import { LoadingStatus } from '@/components/layout/loading-announcer';
 import { Skeleton } from '@/components/ui/skeleton';
-import { LOADING_LABEL } from '@/lib/constants';
 
 /**
  * Suspense fallback for **the picker** while it fetches from the DB (V0-10). Lives under `p/`
@@ -13,7 +13,7 @@ import { LOADING_LABEL } from '@/lib/constants';
 export default function Loading() {
   return (
     <AppShell busy nav={false}>
-      <span className="sr-only">{LOADING_LABEL}</span>
+      <LoadingStatus />
       <div className="flex flex-col gap-2">
         <Skeleton className="h-9 w-28" />
         <Skeleton className="h-5 w-56" />

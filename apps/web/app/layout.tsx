@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import { headers } from 'next/headers';
 
+import { LoadingAnnouncer } from '@/components/layout/loading-announcer';
 import { StyleNonce } from '@/components/layout/style-nonce';
 import { ThemeProvider } from '@/components/theme/theme-provider';
 import { APP_LOCALE } from '@/lib/i18n/locale';
@@ -84,6 +85,10 @@ export default async function RootLayout({
         {/* The sheet scroll lock's `<style>` needs the page's nonce; it reads it from the DOM, not
             from `nonce` here, which is new on every refresh (`style-nonce.tsx`). */}
         <StyleNonce />
+        {/* The one "Loading…" a screen reader hears while a page is slow to arrive. Here, outside every
+            Suspense boundary, because a region that mounts with its text is never read
+            (`loading-announcer.tsx`). */}
+        <LoadingAnnouncer />
       </body>
     </html>
   );
