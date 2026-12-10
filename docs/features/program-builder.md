@@ -395,7 +395,7 @@ flowchart LR
     - **The gate is `actions.moveWorkout`**, as Put on's days are gated on `changeDays`: live, it
       is absent until chunk 2w wires it; the preview's fake carries it. The trigger shows on an
       athlete who has started (`since <= today`) and has no `lastDay`.
-    - 🔴 **Nothing outside the sheet's content reads `occurrences`.** The pending-render proof
+    - 🔴 **Nothing outside the sheet's content renders from `occurrences`.** The pending-render proof
       (`app/design/program/pending-render.test.tsx`) renders the page with and without the list and
       requires the same HTML; the sheet's content is unmounted while closed. So never hide, disable
       or count on the trigger from the list (`[]` or absent).

@@ -345,6 +345,45 @@ describe('Move day: nothing to list', () => {
   });
 });
 
+describe('Move day: the data changes under the open sheet', () => {
+  it('🔴 a dropped pick is never replaced by the one entry left: nothing is sent for it', async () => {
+    const heavyB = athleteOne.occurrences!.find((o) => o.name === 'Heavy B' && o.onDay === TODAY)!;
+    const conditioning = athleteOne.occurrences!.find(
+      (o) => o.name === 'Conditioning' && o.onDay === TODAY,
+    )!;
+    const move = vi
+      .fn<(input: MoveWorkout) => Promise<MoveWorkoutResult>>()
+      .mockResolvedValue({ ok: false, reason: PROGRAM_REFUSAL.retry });
+    function Sheet({ occurrences }: { occurrences: Occurrence[] }) {
+      const back = useRef<HTMLElement | null>(null);
+      return (
+        <MoveDaySheet
+          open
+          onOpenChange={() => {}}
+          returnFocusTo={back}
+          staleFocusTo={back}
+          athlete={{ profilePublicId: ONE, name: NAME }}
+          today={TODAY}
+          occurrences={occurrences}
+          from={{ programPublicId: heavyB.programPublicId }}
+          moveWorkout={move}
+          onDone={() => {}}
+        />
+      );
+    }
+    const { rerender } = render(<Sheet occurrences={[heavyB, conditioning]} />);
+    pickWhich(TODAY, 'Heavy B');
+    pickTo(TOMORROW);
+    submit();
+    await waitFor(() => expect(within(dialog()).getByText(MOVE_SHEET_COPY.failed)).toBeTruthy());
+    // A refresh drops Heavy B; Conditioning is the one entry left.
+    rerender(<Sheet occurrences={[conditioning]} />);
+    submit();
+    expect(move).toHaveBeenCalledTimes(1);
+    expect(within(which()).getByText(MOVE_SHEET_COPY.needWhich)).toBeTruthy();
+  });
+});
+
 describe('Move day: a fixed `from` (the day card, crossing 1)', () => {
   it('has no "Which day" step, names the workout in the title, and moves that occurrence', async () => {
     const heavyB = athleteOne.occurrences!.find((o) => o.name === 'Heavy B' && o.onDay === TODAY)!;
@@ -378,9 +417,17 @@ describe('Move day: a fixed `from` (the day card, crossing 1)', () => {
     );
     fireEvent.click(within(sheet).getByRole('button', { name: /^Move to/ }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(move).toHaveBeenCalledWith(
-      expect.objectContaining({ workoutPublicId: heavyB.workoutPublicId, firstDueDay: TODAY }),
-    );
+    expect(move.mock.calls).toEqual([
+      [
+        {
+          clientId: expect.any(String),
+          profilePublicId: ONE,
+          workoutPublicId: heavyB.workoutPublicId,
+          firstDueDay: TODAY,
+          toDay: TOMORROW,
+        },
+      ],
+    ]);
   });
 });
 

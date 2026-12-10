@@ -185,7 +185,7 @@ test('Move a day meets the a11y bar at 360px: its rows and its sheet (Beta 1 spe
   const view = PREVIEW_PROGRAM_VIEWS[fixture];
   const [athlete] = view.athletes;
   await page.goto(previewHref({ screen: 'program', fixture, failNext: false }));
-  const trigger = page.getByRole('button', { name: moveADayLabel(athlete!.name) });
+  const trigger = page.getByRole('button', { name: moveADayLabel(athlete!.name), exact: true });
   await expect(trigger).toBeVisible();
 
   // The row's controls take their own line under the name, so a name keeps its width at 360px.

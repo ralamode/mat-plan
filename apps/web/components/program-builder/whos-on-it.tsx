@@ -57,9 +57,9 @@ const focusStayed = (tapped: HTMLElement | undefined) => {
  *   instead: it refreshes and says nothing was done, since "Try again" would refuse again. While one Take off is pending,
  *   every Take off button is `aria-disabled`.
  * - **"Move a day"** (BETA1-G1 P2a) shows only when the route supplies `moveWorkout`, on each
- *   athlete who has started and has no last day. It never reads `occurrences` (only the sheet's
- *   content does, and that is unmounted while closed), so the page renders the same with the list
- *   or without it. When it shows, the row's controls take their own line under the name, Move a
+ *   athlete who has started and has no last day. Nothing outside the sheet's content renders from
+ *   `occurrences` (that content is unmounted while closed), so the page's HTML is the same with
+ *   the list or without it. When it shows, the row's controls take their own line under the name, Move a
  *   day at its start and Take off (which has no confirm) at its end.
  */
 export function WhosOnIt({

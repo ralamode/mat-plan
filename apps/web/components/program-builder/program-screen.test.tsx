@@ -152,6 +152,13 @@ describe('ProgramScreen (FAM-1 8a)', () => {
       expect(moveButtons().every((b) => b.textContent === MOVE_COPY.moveADay)).toBe(true);
     });
 
+    it('one for an athlete who starts today (Put on starts today): `since <= today`', () => {
+      const [one, ...rest] = view.athletes;
+      const startsToday = { ...view, athletes: [{ ...one!, since: view.today }, ...rest] };
+      render(<ProgramScreen program={startsToday} actions={actions({ moveWorkout: vi.fn() })} />);
+      expect(screen.getByRole('button', { name: moveADayLabel(one!.name) })).toBeTruthy();
+    });
+
     it('none for a start still to come, or for someone with a last day', () => {
       const [one, two] = view.athletes;
       const later = {

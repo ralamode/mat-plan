@@ -177,11 +177,15 @@ export function MoveDaySheet({
   const fixed = !('programPublicId' in from);
   const entries = occurrences ? whichEntries(occurrences, from, today) : [];
   const movable = entries.flatMap((e) => (e.kind === 'movable' ? [e.occurrence] : []));
-  // With exactly one entry that can move, it is picked already. A pick the rows no longer offer
-  // (the data changed under the open sheet) is dropped.
+  // With exactly one entry that can move, and none picked yet, it is picked already. A pick the
+  // rows no longer offer (the data changed under the open sheet) is dropped, never replaced by
+  // another entry: that would send another workout under the same `clientId` and day.
   const picked =
-    movable.find((o) => occurrenceKey(o) === pickedKey) ??
-    (movable.length === 1 ? movable[0] : undefined);
+    pickedKey !== null
+      ? movable.find((o) => occurrenceKey(o) === pickedKey)
+      : movable.length === 1
+        ? movable[0]
+        : undefined;
   const rows = occurrences && picked ? targetRows(occurrences, picked, today, refused) : [];
   const to = rows.find((r) => r.day === toDay && r.choosable);
   const others = occurrences && picked ? stillOn(occurrences, picked) : [];
@@ -202,6 +206,8 @@ export function MoveDaySheet({
   }
 
   function pickDay(day: string) {
+    // A pre-picked entry becomes an explicit pick once a day is chosen for it.
+    if (picked) setPickedKey(occurrenceKey(picked));
     setToDay(day);
     setMessage('');
     setToError(false);
