@@ -1288,7 +1288,8 @@ programs the dry run listed as only that athlete's, each with the household's ke
 (program `public_id`s and answers only, never a name or an internal id, never a copy's or an item's
 answer; erasure-9 Q2); the outcome (`committed`, `unknown` and its reconciliation, or
 `cancelled`); the apply's restore point; the target host; the apply's `production pin: yes` line and
-the checkout's commit; the verifying channel and the dates; and no Clerk ids unless the adult athlete
+the checkout's commit; the verifying channel and the dates; the full copy, delivered on a date or
+declined; and no Clerk ids unless the adult athlete
 also asked for their sign-in account to go. Never the athlete's name or the id tail the dry run
 prints to compare with the request, and never the requester's Clerk id, which is read at a hidden
 prompt to check the household and not kept, and never the dry run's `removable` marks. **A withdrawn request** (`cancelled`, at
