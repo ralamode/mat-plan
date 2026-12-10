@@ -1,0 +1,12 @@
+# Beta 1 gate 1 — the spec's next Delta: "amended since" as a stored fact, and L5's held unit
+
+[Spec § Delta 7](../specs/beta-1-g1-first-invited-family.md). Docs, one docblock and one owed test
+line only; nothing a person sees changes.
+
+- **2026-12-10** — **BETA1-G1: the spec and ADR 0010 record the two rulings the contract freeze was
+  to carry.** A retried ✓ after the set was changed answers "not applied" from a stored fact, a
+  nullable `entries.amended_at` that the change sets and a revive clears (a chunk 1 column). A
+  held number in a unit the exercise no longer uses is dropped by the next ✓, which stores the
+  prescription's instead. `rowWriteSchema`'s docblock names all three fill sources; the shared e2e
+  and tooling helpers that read lane words get the contract owner as their owner; the freeze
+  table's last three rows close at #962's merge (Gate A), and the schedule chart moves with them.
