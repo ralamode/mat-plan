@@ -240,6 +240,11 @@ ALTER TABLE entry_set_quantities ADD COLUMN no_copy boolean;
 - **(a) edits `packages/shared/src/program/owed.test.ts:32`,** taking owed test `1a` off `todo`. That
   file is owed to `program-contract.md`, the contract owner's seam, so (a) takes the seam's slot
   through the board and updates that guide. It is the queue's one edit outside its own list.
+- **Amendment (2026-12-09, board question migrations-2, #974's round 1):** `no_copy` gets
+  `entry_set_quantities_no_copy_check CHECK (no_copy)`, in the quantities `ALTER` that already scans
+  the table: TRUE or NULL, never FALSE, as the read shape's `noCopy: true | absent`. **G1b's writer
+  clears the mark with NULL only.** Added now because every row is NULL; once a writer stores the
+  column it would cost a NOT VALID PR and a VALIDATE PR. Proof: a refusal of `false`; mutation `789`.
 
 ### (d) `beta1_g1_1d_admissions` — the admissions table
 
@@ -728,7 +733,7 @@ ALTER TABLE program_assignment_weekdays ADD CONSTRAINT program_assignment_weekda
 - **Mutations:** `776` makes the bounds `'[)'` (a shared last day is accepted, and the proof goes
   red); `777` drops the `deleted_at` predicate (the soft-deleted proof goes red).
 
-**Numbers:** `760`–`788` used, from the board's blocks `760`–`779` and `780`–`799` (2026-12-01); `789`–`799` spare. Retired numbers are kept.
+**Numbers:** `760`–`789` used, from the board's blocks `760`–`779` and `780`–`799` (2026-12-01; `789` taken by (a)'s amendment, 2026-12-09); `790`–`799` spare. Retired numbers are kept.
 
 ## Maintainer steps (routed through the board)
 

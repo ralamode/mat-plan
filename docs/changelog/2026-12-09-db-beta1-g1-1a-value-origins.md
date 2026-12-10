@@ -6,8 +6,11 @@ No screen changes; nothing writes the new columns yet.
   [plan](../plans/beta1-g1-chunk-1-migrations.md) → § (a)) adds five nullable columns:
   `entry_sets.reps_origin` and `reps_origin_set`, and `entry_set_quantities.value_origin`,
   `origin_set` and `no_copy`. Each origin column is held to `VALUE_ORIGINS` by a CHECK, and each set
-  column to `>= 1`. Every existing row holds NULL, which reads as `unknown`; the G1 writers fill them.
-  `db:verify` proves each CHECK refuses `'unknown'` and set `0` by name, accepts every member, set `1`
-  and NULL, and equals `VALUE_ORIGINS` both ways; mutations `760` and `761` prove those proofs can fail.
-- **Docs:** the privacy inventory names the five columns (§1a, §6), the program contract's owed list
-  drops line `1a`, and its guide records the proof.
+  column to `>= 1`; `no_copy` is TRUE or NULL, never FALSE. Every existing row holds NULL, which reads
+  as `unknown`; the G1 writers fill them.
+  `db:verify` proves each CHECK refuses `'unknown'`, set `0` and a FALSE `no_copy` by name, accepts every
+  member, sets `1` and `2` and NULL, and equals `VALUE_ORIGINS` both ways; mutations `760`, `761` and
+  `789` prove those proofs can fail.
+- **Docs:** the privacy inventory names the five columns (§1a, §2, §6, re-review trigger 3), the
+  program contract's owed list drops line `1a` and its guide records the proof, and the chunk 1 plan
+  records the `no_copy` CHECK.
