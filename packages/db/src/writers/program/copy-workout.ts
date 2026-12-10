@@ -41,8 +41,9 @@ import { refuse } from './refuse';
  * - One transaction, locking the target program's block first, as every writer of a program does
  *   (lane guide invariant 12), so a copy and a save of the target cannot interleave. The source is
  *   read in one statement, so a save of the source in another program is seen whole, and its
- *   workout row is locked `FOR KEY SHARE` there, so a removal of the source mid-call answers
- *   `not_found`, never a raw 23503 (the comment at that read says why the lock cannot deadlock).
+ *   workout row is locked `FOR KEY SHARE` there, so an erasure of the source's program mid-call
+ *   answers `not_found`, never a raw 23503 (the comment at that read says why the lock cannot
+ *   deadlock).
  */
 export async function copyWorkout(
   exec: Executor,
@@ -55,7 +56,8 @@ export async function copyWorkout(
 
   return exec.transaction(async (tx) => {
     // Every lock wait below is bounded: a stuck holder cannot keep this request queued
-    // (`setLocalLockTimeout`; past `LOCK_TIMEOUT` it throws 55P03, which reaches `error.tsx`).
+    // (`setLocalLockTimeout`; past `LOCK_TIMEOUT` it throws 55P03, which the copy dialog answers
+    // with its retry message, as any throw). `db:verify` pins it above the first lock wait.
     await setLocalLockTimeout(tx);
     const [target] = await tx
       .select({ id: schema.programBlocks.id })
@@ -86,17 +88,20 @@ export async function copyWorkout(
     // save of the source committing meanwhile (another program, not locked here) is seen whole or
     // not at all.
     //
-    // 🔴 **`FOR KEY SHARE OF workouts`: a removal of the source mid-call answers `not_found`, never a
-    // 23503.** A removal locks the source's workout `FOR UPDATE` before it deletes it (the erasure
-    // core's `PROGRAM_LOCK_ORDER`; the household grain's `LOCK_ORDER`). Read plainly, the row the
-    // removal is about to delete is seen, and the insert's foreign key (`copied_from_workout_id`)
-    // then fails once the removal commits. With the lock this read waits for the removal; under READ
-    // COMMITTED it re-checks the row, finds it gone, and returns nothing. If the copy locks first, the
-    // removal waits for it, and its `ON DELETE SET NULL` clears the new copy's provenance after.
+    // 🔴 **`FOR KEY SHARE OF workouts`: an erasure of the source's program mid-call answers
+    // `not_found`, never a 23503.** The erasure core at program grain (`PROGRAM_LOCK_ORDER`) locks the
+    // source's workout `FOR UPDATE` before it hard-deletes it. Read plainly, the row it is about to
+    // delete is seen, and the insert's foreign key (`copied_from_workout_id`) then fails once the
+    // erasure commits. With the lock this read waits for it; under READ COMMITTED it re-checks the
+    // row, finds it gone, and returns nothing. If the copy locks first, the erasure waits for it, and
+    // its `ON DELETE SET NULL` clears the new copy's provenance after. (At household grain the erasure
+    // locks every block first, so the target block lock above already orders the two. A soft remove,
+    // `deleted_at`, is a non-key update: this lock does not wait for it.)
     // **The workout row only, never its block** (`OF workouts`; the outer joins could not be locked
-    // anyway): `KEY SHARE` conflicts only with a delete or a key change, which no program writer
-    // makes (a save is `NO KEY UPDATE`), so a copy P→Q and a copy Q→P, each holding its target's
-    // block, cannot wait on each other. `FOR SHARE` on the source's block would deadlock them.
+    // anyway): `KEY SHARE` conflicts only with a delete or a change to a key column (`id`,
+    // `public_id`, `block_id`, `client_id`), which no program writer makes (a save is
+    // `NO KEY UPDATE`), so a copy P→Q and a copy Q→P, each holding its target's block, cannot wait on
+    // each other. `FOR SHARE` on the source's block would deadlock them. `db:verify` pins the mode.
     const sourceRows = await tx
       .select({
         id: schema.workouts.id,

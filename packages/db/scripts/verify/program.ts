@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import {
   catalogOptionOf,
@@ -3910,6 +3911,9 @@ async function verifyNewItemLocksTheHousehold(): Promise<void> {
  * `workouts`) and no provenance (so no self-reference check), and the copy is REFUSED `name_taken`,
  * after the source read and before its own insert, whose `copied_from_workout_id` check would lock
  * the table too and hide a missing lock (mutation 670). The precondition below pins that.
+ * ⚠️ That table lock is taken by EVERY row-lock mode, and `lockTimeoutSetBy` reads the setting only
+ * after the call returns, so neither shows the strength, the `OF` list or that the timeout comes
+ * before the first wait. Those are pinned from the source, `clearDay`'s pattern (mutations 672, 673).
  */
 async function verifyCopyWorkoutLocksTheSource(): Promise<void> {
   await rolledBack(async (tx) => {
@@ -3963,6 +3967,25 @@ async function verifyCopyWorkoutLocksTheSource(): Promise<void> {
     assert.ok(
       timeoutSet,
       'FAM-1 copyWorkout: it sets lock_timeout, so a wait on the source or its target is bounded',
+    );
+
+    const copySrc = readFileSync(
+      new URL('../../src/writers/program/copy-workout.ts', import.meta.url),
+      'utf8',
+    );
+    const body = copySrc.slice(copySrc.indexOf('export async function copyWorkout('));
+    const txStart = body.indexOf('exec.transaction(');
+    const timeout = body.indexOf('await setLocalLockTimeout(tx);');
+    assert.ok(
+      txStart !== -1 && timeout > txStart && body.indexOf('.for(') > timeout,
+      'FAM-1 copyWorkout: lock_timeout is set inside its transaction, before its first lock wait',
+    );
+    // KEY SHARE on the workout row only: a stronger mode waits behind every save of the source's
+    // program, and a lock on the source's block would let a copy P→Q and a copy Q→P deadlock.
+    assert.deepEqual(
+      body.match(/\.for\([^)]*\)/g),
+      [".for('no key update')", ".for('key share', { of: schema.workouts })"],
+      'FAM-1 copyWorkout: it locks the target block FOR NO KEY UPDATE, then the source workout row FOR KEY SHARE, and nothing else',
     );
   });
   console.log(

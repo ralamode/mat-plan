@@ -1,0 +1,1 @@
+FAM-1 copyWorkout: lock_timeout is set inside its transaction, before its first lock wait

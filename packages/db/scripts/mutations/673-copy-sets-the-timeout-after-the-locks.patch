@@ -1,0 +1,20 @@
+diff --git a/packages/db/src/writers/program/copy-workout.ts b/packages/db/src/writers/program/copy-workout.ts
+index 0d84fc5a..a7878cb6 100644
+--- a/packages/db/src/writers/program/copy-workout.ts
++++ b/packages/db/src/writers/program/copy-workout.ts
+@@ -56,7 +56,6 @@ export async function copyWorkout(
+   return exec.transaction(async (tx) => {
+     // Every lock wait below is bounded: a stuck holder cannot keep this request queued
+     // (`setLocalLockTimeout`; past `LOCK_TIMEOUT` it throws 55P03, which reaches `error.tsx`).
+-    await setLocalLockTimeout(tx);
+     const [target] = await tx
+       .select({ id: schema.programBlocks.id })
+       .from(schema.programBlocks)
+@@ -147,6 +146,7 @@ export async function copyWorkout(
+       )
+       .orderBy(asc(schema.prescriptions.idx), asc(schema.prescriptionQuantities.slot))
+       .for('key share', { of: schema.workouts });
++    await setLocalLockTimeout(tx);
+     const source = sourceRows[0];
+     if (!source) return refuse(PROGRAM_REFUSAL.not_found);
+     type Item = NonNullable<(typeof sourceRows)[number]['item']>;
