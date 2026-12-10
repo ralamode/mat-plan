@@ -1,6 +1,7 @@
 import { CHILD_WEIGH_IN_EXCLUDED_WORDS, excludedWordsIn, PROFILE_KIND } from '@mat-plan/shared';
 import { describe, expect, it } from 'vitest';
 
+import { BODYWEIGHT_COPY } from '@/lib/constants';
 import { formatDayShort, minutesToClock } from '@/lib/date';
 import { formatValueUnit } from '@/lib/entries/format-value-unit';
 
@@ -42,6 +43,16 @@ const RENDERED: Record<keyof typeof WEIGH_IN_COPY, string[]> = {
   less: [WEIGH_IN_COPY.less(w(KID.loss))],
   same: [WEIGH_IN_COPY.same],
   first: [WEIGH_IN_COPY.first],
+  logged: [WEIGH_IN_COPY.logged(w(KID.weight))],
+  announce: [
+    WEIGH_IN_COPY.announce(WEIGH_IN_COPY.logged(w(KID.weight)), [
+      WEIGH_IN_COPY.since(REF_WEEKDAY, `−${w(KID.loss)}`, WEIGH_IN_COPY.less(w(KID.loss))),
+    ]),
+    WEIGH_IN_COPY.announce(BODYWEIGHT_COPY.announcedChanged(w(KID.weight)), [
+      WEIGH_IN_COPY.sinceOther(REF_DAY, formatValueUnit(32.2, 'kg')),
+    ]),
+    WEIGH_IN_COPY.announce(BODYWEIGHT_COPY.announcedLogged, [WEIGH_IN_COPY.first]),
+  ],
   checkNumber: [
     WEIGH_IN_COPY.checkNumber(
       w(KID.weight),
@@ -159,5 +170,36 @@ describe('the lines (L12 Simple, L13)', () => {
       WEIGH_IN_COPY.checkNumber('77.9 lb', '7 lb', WEIGH_IN_COPY.refDay('Tuesday', '70.9 lb')),
     ).toBe('Check the number: 77.9 lb is 7 lb from Tuesday’s weigh-in, 70.9 lb.');
     expect(RENDERED.refToday[1]).toBe(`today’s earlier weigh-in at ${REF_TIME}, 70.9 lb`);
+  });
+});
+
+describe('the announcement (A-05, the prototype’s bw.logged and bw.announce)', () => {
+  const done = WEIGH_IN_COPY.logged('70.5 lb');
+  const since = RENDERED.since[1]!;
+
+  it('names the weight that was logged', () => {
+    expect(done).toBe(`${BODYWEIGHT_COPY.announcedLogged}: 70.5 lb`);
+  });
+
+  it('puts the change line after what the ✓ did', () => {
+    expect(WEIGH_IN_COPY.announce(done, [since])).toBe(`${done}. Since Tue: −0.4 lb (0.4 lb less)`);
+  });
+
+  it('joins two lines the way the prototype does', () => {
+    expect(WEIGH_IN_COPY.announce(done, [since, WEIGH_IN_COPY.first])).toBe(
+      `${done}. ${since}. First weigh-in`,
+    );
+  });
+
+  it('is what the ✓ did alone when there is no line, or only empty ones', () => {
+    expect(WEIGH_IN_COPY.announce(done, [])).toBe(done);
+    expect(WEIGH_IN_COPY.announce(done, ['', null, undefined])).toBe(done);
+    expect(WEIGH_IN_COPY.announce(done, [null, since, ''])).toBe(`${done}. ${since}`);
+  });
+
+  it('gives a done that already ends in a full stop no second one', () => {
+    const cleared = BODYWEIGHT_COPY.announcedCleared('70.5 lb');
+    expect(cleared.endsWith('.')).toBe(true);
+    expect(WEIGH_IN_COPY.announce(cleared, [since])).toBe(`${cleared} ${since}`);
   });
 });
