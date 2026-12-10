@@ -788,7 +788,10 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
     test). A key a lane starts reading is excused, for that screen only, in the test's
     `DAY_SCREEN_READS`, with a control that removing it changes a render (`rows[].unticked`, chunk 3a
     L1-1; `movedAway` and `workouts[].moved`, L1-3, their unread sub-keys listed in
-    `DAY_UNREAD_BELOW`; every other G1 path is still stripped and asserted absent). A pending fixture's new key
+    `DAY_UNREAD_BELOW`; every other G1 path is still stripped and asserted absent). The program
+    screen's are `PROGRAM_SCREEN_READS` (`athletes[].occurrences`, chunk 4a P2b: the rows' "Moved"
+    lines), its unread sub-keys in `PROGRAM_UNREAD_BELOW`, with a second control that a list cut
+    to its unmoved entries renders as no list at all. A pending fixture's new key
     path outside `G1_READ_PATHS` fails it. The result values
     each lane builds against are `fixtures/results.ts`, which the registry's examples import and
     PR 8's fakes deep-equal. **They are `fixtures/pending.ts`, on their own subpath, never the
