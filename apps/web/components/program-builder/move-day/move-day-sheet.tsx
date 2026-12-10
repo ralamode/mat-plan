@@ -11,6 +11,7 @@ import {
 } from '@mat-plan/shared';
 import { useRouter } from 'next/navigation';
 import { useId, useRef, useState, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 
 import { FieldLabel } from '@/components/ui/field-label';
 import { Sheet } from '@/components/ui/sheet';
@@ -294,14 +295,18 @@ export function MoveDaySheet({
     renew();
     if (answer.then === 'mark') {
       const day = to.day;
-      setRefused((was) =>
-        isHome(picked, day)
-          ? { ...was, homes: new Map(was.homes).set(homeMarkKey(picked, day), answer.line) }
-          : { ...was, days: new Map(was.days).set(day, answer.line) },
-      );
-      setToDay(null);
-      setMessage(answer.line);
-      requestAnimationFrame(() => focusField(firstRadio(toRef.current)));
+      // Committed before focus moves: a frame-deferred focus could land on the refused day's radio
+      // before the re-render turns it into text, and focus would fall out of the list with it.
+      flushSync(() => {
+        setRefused((was) =>
+          isHome(picked, day)
+            ? { ...was, homes: new Map(was.homes).set(homeMarkKey(picked, day), answer.line) }
+            : { ...was, days: new Map(was.days).set(day, answer.line) },
+        );
+        setToDay(null);
+        setMessage(answer.line);
+      });
+      focusField(firstRadio(toRef.current));
       return;
     }
     // Stale: the page reloads to the truth; focus goes to the section, since the row may leave.
