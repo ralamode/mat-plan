@@ -69,7 +69,7 @@ lane-o-onboarding-and-ops:
 
 **Source.** Two rulings the freeze (§ Delta 6) was sequenced to carry, which reached `main` only
 after it: chunk 0 PR 13 (#962) merged after PR 11 (#960), so its review's findings that were owed
-to "PR 11's Delta" land here instead, with two ownership lines from the same review, and the
+to "PR 11's Delta" land here instead, with an ownership line and the freeze's commit from the same review, and the
 answers to the chunk 3a plan's questions that the spec owes (the desk, 2026-12-10). "§ Delta 7"
 is this block; each changed body line is marked ⚠️ _Changed 2026-12-10, see § Delta 7._
 
@@ -106,9 +106,9 @@ refusal word and no constant. Decision 1 names a column whose migration letter i
    L5's rule. Lane L's field does not show the held number as if it will be stored.
 3. **A ✓ has two fill sources and one kept origin.** `rowWriteSchema`'s docblock said "the
    prescription's" only. A number the ✓ leaves out is filled in L2's order (§ Delta 1): the
-   nearest earlier logged set's, origin `copied`, unless it equals what the field would show
+   nearest earlier logged set's (reps in G1a; a weight from G1b, L4), origin `copied`, unless it equals what the field would show
    anyway (then the base) or that set is marked never-copy (then the rest of the list); else the
-   prescription's, `prescribed`; `bad_value` only where no source has a number. On a row carrying
+   prescription's, `prescribed`; for a number left out, `bad_value` where no source has one. On a row carrying
    `unticked`, the client sends the held numbers: one sent unchanged keeps its held origin (L5), a
    changed one is `typed`; one left out is filled as above, never from the held row. The
    derivation is the shared origin helper's (`fillRowWithOrigins`), which the preview's fake calls
@@ -170,7 +170,7 @@ decision 4 (a rename of an export a shared helper imports keeps an alias). Chunk
   `rowWriteSchema`'s and `rowResultSchema`'s docblocks (decisions 1 and 3); the milestone's
   shared-files table (decision 4), its lane L rows (decision 8) and slice 4's row (decisions 6 and
   7); the freeze table's rows 1, 3, 4 and 6 (decisions 1 and 5); `owed.test.ts` loses the line this
-  Delta discharges and gains two. The schedule chart's edits (the freeze bars, chunk 0's count,
+  Delta discharges, gains one and amends one. The schedule chart's edits (the freeze bars, chunk 0's count,
   the started lanes) are the chart's own upkeep, not this Delta's.
 - **Unchanged:** every shape, refusal word and constant. No migration letter is added here
   (owed (a)).

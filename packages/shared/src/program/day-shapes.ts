@@ -474,20 +474,21 @@ export type DayRow = z.infer<typeof dayRowSchema>;
  * ✓ on a row. **`clientId` is one ✓ attempt**: a retry reuses it; a ✓ after an un-tick mints a new
  * one, because the old one answers `own_hidden` while its entry is hidden.
  *
- * **`values` holds what was typed. An absent `reps`, or a slot with no quantity, is the writer's
- * to fill** (plan D13), in L2's order (spec § Delta 1): the nearest earlier logged set's number,
- * origin `copied`, unless it equals what the field would show anyway (then the base below) or that
- * set is marked never-copy (then the rest of the list); else the prescription's, `prescribed`. The
- * writer answers `bad_value` only where no source has a number. ⚠️ The `copied` source is 2w's: the
- * live writer fills from the prescription only, and 2w adds `copied` in `fillRowWithOrigins`
- * (`value-origins.ts`), the one place the origin rule lives (spec § Delta 7, decision 3). So an
- * empty ✓ on a prescribed row sends `{ quantities: [] }`, and the result's `values` says what was
- * written. A ✓ on a row that carries `unticked` sends the held numbers: one sent unchanged keeps
- * its held origin (L5), a changed one is `typed`, and one left out is filled as above, never from
- * the held row. ⚠️ A held quantity in a unit the item no longer has (the prescription's unit
- * changed after the un-tick) is NOT sent: the writer refuses a unit other than the item's
- * (`bad_value`), so that ✓ leaves the quantity out and takes the prescription's, in the item's
- * unit, origin `prescribed`, as a new ✓ would (spec § Delta 7, decision 2).
+ * **`values` holds what was typed. An absent `reps`, or a slot with no quantity, is the writer's to
+ * fill** (plan D13), in L2's order (spec § Delta 1): the nearest earlier logged set's number (reps
+ * in G1a; a weight from G1b, L4), origin `copied`, unless it equals what the field would show
+ * anyway (then the base below) or that set is marked never-copy (then the rest of the list); else
+ * the prescription's, `prescribed`. The writer answers `bad_value` for a number left out where no
+ * source has one. ⚠️ The `copied` source is 2w's: the live writer fills from the prescription only,
+ * and 2w adds `copied` in `fillRowWithOrigins` (`value-origins.ts`), the one place the origin rule
+ * lives (spec § Delta 7, decision 3). So an empty ✓ on a prescribed row sends `{ quantities: [] }`,
+ * and the result's `values` says what was written. A ✓ on a row that carries `unticked` sends the
+ * held numbers: one sent unchanged keeps its held origin (L5), a changed one is `typed`, and one
+ * left out is filled as above, never from the held row. ⚠️ A held quantity in a unit the item no
+ * longer has (the prescription's unit changed after the un-tick) is NOT sent: the writer refuses a
+ * unit other than the item's (`bad_value`), so that ✓ leaves the quantity out and takes the
+ * prescription's, in the item's unit, origin `prescribed`, as a new ✓ would (spec § Delta 7,
+ * decision 2).
  *
  * **`set` is any set number (`setNumberSchema`) that has no logged row: a prescribed set, or an
  * added one.** The writer does not require an added set to be the next number. The screen numbers
