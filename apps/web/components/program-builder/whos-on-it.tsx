@@ -16,6 +16,8 @@ import {
   MOVE_BACK_REFUSAL_COPY,
   MOVE_COPY,
   MOVE_REFUSAL_COPY,
+  MOVE_SHEET_COPY,
+  atTheBottomText,
   moveADayLabel,
   moveBackName,
   moveDaySaid,
@@ -201,7 +203,7 @@ export function WhosOnIt({
           key: move.clientId,
           label: moveToWeekdayLabel(offer.toDay),
           name: moveToName(context.from, names),
-          pendingLabel: MOVE_BACK_COPY.movingBack,
+          pendingLabel: MOVE_SHEET_COPY.moving,
           pendingName: movingToName(context.from, names),
           run: () => moveBack(move, offer.toDay, action),
         }
@@ -217,7 +219,7 @@ export function WhosOnIt({
       home ? backOnText(context) : movedLineText(context),
       'status',
       action,
-      MOVE_BACK_COPY.atTheBottom,
+      atTheBottomText(action.label),
     );
   }
 

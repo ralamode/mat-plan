@@ -256,10 +256,14 @@ export const MOVE_REFUSAL_COPY: Record<
 export const MOVE_BACK_COPY = {
   moveBack: 'Move back',
   movingBack: 'Moving back…',
-  /** Spoken only, in the same live region: focus is back on the row, dozens of Tab stops away. */
-  atTheBottom: 'Move back is at the bottom of the screen.',
   failed: 'Couldn’t move it back. Check the connection and try again.',
 } as const;
+
+/**
+ * Spoken only, in the same live region: focus is back on the row, dozens of Tab stops away. Named
+ * by the button's own label, "Move back" or "Move to Sat" (UX-1, WCAG 2.5.3).
+ */
+export const atTheBottomText = (label: string) => `${label} is at the bottom of the screen.`;
 
 /** The context of one move the bar talks about: who, which workout, and its days as said. */
 export type MoveBackContext = { name: string; workout: string; from: string; to: string };

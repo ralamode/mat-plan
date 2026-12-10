@@ -28,6 +28,7 @@ import { SHEET_COPY } from '@/components/ui/sheet';
 import { BUILDER_COPY } from '../builder-text';
 import {
   alreadyHasText,
+  atTheBottomText,
   backOnText,
   hereNowText,
   MOVE_BACK_COPY,
@@ -172,7 +173,7 @@ describe('Move day, over the preview fake (BETA1-G1 P2a)', () => {
     // A first move: the fake's re-read carries `canMoveBack`, so the page offers Move back (P2b).
     const said = { name: NAME, workout: 'Heavy B', from: 'today', to: 'tomorrow' };
     await waitFor(() =>
-      expect(status()).toBe(`${movedLineText(said)} ${MOVE_BACK_COPY.atTheBottom}`),
+      expect(status()).toBe(`${movedLineText(said)} ${atTheBottomText(MOVE_BACK_COPY.moveBack)}`),
     );
     expect(screen.getByRole('button', { name: new RegExp(`^${MOVE_BACK_COPY.moveBack} to`) }));
     expect(document.activeElement).toBe(trigger());
@@ -211,7 +212,7 @@ describe('Move day, over the preview fake (BETA1-G1 P2a)', () => {
     // A move home from the sheet: "back on", and the button names where it goes (P2b).
     await waitFor(() =>
       expect(status()).toBe(
-        `${backOnText({ name: NAME, workout: 'Heavy B', from: 'tomorrow', to: 'today' })} ${MOVE_BACK_COPY.atTheBottom}`,
+        `${backOnText({ name: NAME, workout: 'Heavy B', from: 'tomorrow', to: 'today' })} ${atTheBottomText(moveToWeekdayLabel(TOMORROW))}`,
       ),
     );
     expect(screen.getByRole('button', { name: /^Move to/ }).textContent).toBe(

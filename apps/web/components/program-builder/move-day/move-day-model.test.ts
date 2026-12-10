@@ -275,6 +275,11 @@ describe('moveBackOffer: the spec P2 toast rule', () => {
       occ('A', day(4), { firstDueDay: day(1), fromDay: day(3), canMoveBack: true }),
     ];
     expect(moveBackOffer(request, receipt, movedOnSince, TODAY)).toEqual({ kind: 'wait' });
+    // The same workout and days, but another move's fromDay (a replay after D → X → T1, C-5).
+    const otherFrom = [
+      occ('A', day(3), { firstDueDay: day(1), fromDay: day(2), canMoveBack: true }),
+    ];
+    expect(moveBackOffer(request, receipt, otherFrom, TODAY)).toEqual({ kind: 'wait' });
     // Another workout with the same two days.
     const other = [moved('B', day(1), day(3), { canMoveBack: true })];
     expect(moveBackOffer(request, receipt, other, TODAY)).toEqual({ kind: 'wait' });

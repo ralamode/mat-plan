@@ -81,6 +81,10 @@ describe('the status line’s action (BETA1-G1 P2b)', () => {
     act(() => report('Moved.', 'status', action('m2')));
     act(() => report(''));
     expect(button()).toBeNull();
+    // Still gone after the earlier report's frame (C-3).
+    await frames();
+    expect(button()).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('');
   });
 
   it('a second tap while one is in flight is one call, and the pending words show', async () => {

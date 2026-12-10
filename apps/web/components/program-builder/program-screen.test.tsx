@@ -42,6 +42,7 @@ import {
 } from './builder-text';
 import { noteArrival, takeArrival } from '@/lib/arrival';
 import {
+  atTheBottomText,
   backOnText,
   MOVE_BACK_COPY,
   MOVE_BACK_REFUSAL_COPY,
@@ -615,7 +616,8 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     from,
     to,
   });
-  const withPointer = (line: string) => `${line} ${MOVE_BACK_COPY.atTheBottom}`;
+  const withPointer = (line: string, label: string = MOVE_BACK_COPY.moveBack) =>
+    `${line} ${atTheBottomText(label)}`;
   /** A plain move: Conditioning today → tomorrow; Move back offers today at once. */
   async function plainMove(answers: Parameters<typeof page>[0]) {
     const out = page([{ ok: true, fromDay: TODAY, toDay: TOMORROW }, ...answers]);
@@ -647,6 +649,8 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
       moveBackName('today', { name: ONE.name, workout: 'Conditioning' }),
     );
     expect(moveBack()!.textContent).toBe(MOVE_BACK_COPY.moveBack);
+    // The sheet's own move refreshed; only Move back's answer counts from here (C-2).
+    refresh.mockClear();
     fireEvent.click(moveBack()!);
     await waitFor(() =>
       expect(status()).toBe(backOnText(said(ONE, 'Conditioning', 'tomorrow', 'today'))),
@@ -765,6 +769,7 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
 
   it('a stale refusal: its line, focus on the section heading, and a reload', async () => {
     await plainMove([{ ok: false, reason: PROGRAM_REFUSAL.not_found }]);
+    refresh.mockClear();
     const node = moveBack()!;
     node.focus();
     fireEvent.click(node);
@@ -783,6 +788,7 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     await moveVia(ONE.name, TODAY, 'Heavy B', TOMORROW);
     reread(reRead(true));
     await waitFor(() => expect(moveBack()).toBeTruthy());
+    refresh.mockClear();
     moveBack()!.focus();
     fireEvent.click(moveBack()!);
     await waitFor(() =>
@@ -840,24 +846,13 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
   });
 
   it('a waiting line is dropped when anything else is said first', async () => {
-    const { reread } = page([
-      { ok: true, fromDay: TODAY, toDay: TOMORROW },
-      { ok: false, reason: PROGRAM_REFUSAL.not_found },
-    ]);
+    const { reread } = page([{ ok: true, fromDay: TODAY, toDay: TOMORROW }]);
     await moveVia(ONE.name, TODAY, 'Heavy B', TOMORROW);
-    // Another move, refused as stale: its line is said meanwhile.
-    await moveVia(TWO.name, TODAY, 'Heavy B', TOMORROW);
-    const stale = MOVE_REFUSAL_COPY.not_found({
-      name: TWO.name,
-      workout: 'Heavy B',
-      to: 'tomorrow',
-      on: 'today',
-      home: false,
-    }).line;
-    await waitFor(() => expect(status()).toBe(stale));
+    // Something said from outside Move a day during the wait: Rename clears the bar (C-1).
+    fireEvent.click(screen.getByRole('button', { name: renameLabel(VIEW.name) }));
     reread(reRead(true));
     await frames();
-    expect(status()).toBe(stale);
+    expect(status()).toBe('');
     expect(moveBack()).toBeNull();
   });
 
@@ -904,7 +899,12 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     );
     await moveVia(ONE.name, TOMORROW, 'Heavy B', TODAY);
     await waitFor(() =>
-      expect(status()).toBe(withPointer(backOnText(said(ONE, 'Heavy B', 'tomorrow', 'today')))),
+      expect(status()).toBe(
+        withPointer(
+          backOnText(said(ONE, 'Heavy B', 'tomorrow', 'today')),
+          moveToWeekdayLabel(TOMORROW),
+        ),
+      ),
     );
     expect(moveBack()!.textContent).toBe(moveToWeekdayLabel(TOMORROW));
     fireEvent.click(moveBack()!);
@@ -962,6 +962,9 @@ describe('keepAboveBar: the focused control clears a bar that grew (P2b)', () =>
     const bar = document.createElement('div');
     document.body.replaceChildren(bar);
     (document.activeElement as HTMLElement | null)?.blur();
+    // <body>'s bottom is the document's, below the bar's top: only the guard stops a scroll (C-6).
+    rect(bar, 500, 600);
+    rect(document.body, 0, 2000);
     const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
     keepAboveBar(bar);
     expect(scrollBy).not.toHaveBeenCalled();

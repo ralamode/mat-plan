@@ -56,17 +56,19 @@ export function useStatusLine() {
   const [status, setStatus] = useState<Status>({ message: '', tone: 'status' });
   const count = useRef(0);
   const report = useCallback<Report>((message, tone = 'status', action, spoken) => {
-    count.current += 1;
+    const mine = ++count.current;
     setStatus(action ? { message: '', tone, action } : { message: '', tone });
     if (message)
-      requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        // A later report (a clear included) wins: never bring back a line, or its button, after it.
+        if (count.current !== mine) return;
         setStatus({
           message,
           tone,
           ...(spoken ? { spoken } : {}),
           ...(action ? { action } : {}),
-        }),
-      );
+        });
+      });
   }, []);
   const seq = useCallback(() => count.current, []);
   return { status, report, seq };
