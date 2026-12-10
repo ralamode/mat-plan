@@ -13,7 +13,7 @@ import {
 
 import { schema } from '../../client';
 import type { HouseholdScope } from '../../scope';
-import type { Executor } from '../executor';
+import { setLocalLockTimeout, type Executor } from '../executor';
 import { insertWorkoutOwnedBy, liveTemplateBlockIn } from '../ownership';
 import { refuse } from './refuse';
 
@@ -40,7 +40,9 @@ import { refuse } from './refuse';
  *   workouts, or a weekday named holds `MAX_DAY_SLOTS`; C35, judged before the name), `name_taken`.
  * - One transaction, locking the target program's block first, as every writer of a program does
  *   (lane guide invariant 12), so a copy and a save of the target cannot interleave. The source is
- *   read in one statement (not locked), so a save of the source in another program is seen whole.
+ *   read in one statement, so a save of the source in another program is seen whole, and its
+ *   workout row is locked `FOR KEY SHARE` there, so a removal of the source mid-call answers
+ *   `not_found`, never a raw 23503 (the comment at that read says why the lock cannot deadlock).
  */
 export async function copyWorkout(
   exec: Executor,
@@ -52,6 +54,9 @@ export async function copyWorkout(
   const draft = parsed.data;
 
   return exec.transaction(async (tx) => {
+    // Every lock wait below is bounded: a stuck holder cannot keep this request queued
+    // (`setLocalLockTimeout`; past `LOCK_TIMEOUT` it throws 55P03, which reaches `error.tsx`).
+    await setLocalLockTimeout(tx);
     const [target] = await tx
       .select({ id: schema.programBlocks.id })
       .from(schema.programBlocks)
@@ -79,8 +84,19 @@ export async function copyWorkout(
 
     // The source in ONE statement: its row, its live items in order and their live quantities, so a
     // save of the source committing meanwhile (another program, not locked here) is seen whole or
-    // not at all. Not `FOR SHARE` on the source's block: a copy P→Q and a copy Q→P would each hold
-    // their target's lock and wait on the other's.
+    // not at all.
+    //
+    // 🔴 **`FOR KEY SHARE OF workouts`: a removal of the source mid-call answers `not_found`, never a
+    // 23503.** A removal locks the source's workout `FOR UPDATE` before it deletes it (the erasure
+    // core's `PROGRAM_LOCK_ORDER`; the household grain's `LOCK_ORDER`). Read plainly, the row the
+    // removal is about to delete is seen, and the insert's foreign key (`copied_from_workout_id`)
+    // then fails once the removal commits. With the lock this read waits for the removal; under READ
+    // COMMITTED it re-checks the row, finds it gone, and returns nothing. If the copy locks first, the
+    // removal waits for it, and its `ON DELETE SET NULL` clears the new copy's provenance after.
+    // **The workout row only, never its block** (`OF workouts`; the outer joins could not be locked
+    // anyway): `KEY SHARE` conflicts only with a delete or a key change, which no program writer
+    // makes (a save is `NO KEY UPDATE`), so a copy P→Q and a copy Q→P, each holding its target's
+    // block, cannot wait on each other. `FOR SHARE` on the source's block would deadlock them.
     const sourceRows = await tx
       .select({
         id: schema.workouts.id,
@@ -129,7 +145,8 @@ export async function copyWorkout(
           liveTemplateBlockIn(scope),
         ),
       )
-      .orderBy(asc(schema.prescriptions.idx), asc(schema.prescriptionQuantities.slot));
+      .orderBy(asc(schema.prescriptions.idx), asc(schema.prescriptionQuantities.slot))
+      .for('key share', { of: schema.workouts });
     const source = sourceRows[0];
     if (!source) return refuse(PROGRAM_REFUSAL.not_found);
     type Item = NonNullable<(typeof sourceRows)[number]['item']>;

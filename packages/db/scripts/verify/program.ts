@@ -183,6 +183,7 @@ export async function verifyProgram(ctx: VerifyContext): Promise<void> {
   await verifyReorderPrograms(ctx);
   await verifyCaps();
   await verifyNewItemLocksTheHousehold();
+  await verifyCopyWorkoutLocksTheSource();
   await verifySeedFixturesUseTheirLibrary();
 }
 
@@ -3896,6 +3897,76 @@ async function verifyNewItemLocksTheHousehold(): Promise<void> {
   });
   console.log(
     '✓ FAM-1 newItem: the household row is read FOR KEY SHARE (an erasure mid-call is not_found)',
+  );
+}
+
+/**
+ * `copyWorkout` reads the source workout's row FOR KEY SHARE, so a removal of the source mid-call
+ * answers `not_found`, never a 23503; and it sets `lock_timeout` itself, so that wait is bounded.
+ * As for `newItem`, the wait is unprovable on PGlite's one connection and the lock MODE is not: a
+ * locking read takes RowShareLock on the table, a plain SELECT does not. 🔴 Nothing in this
+ * transaction may take RowShareLock on `workouts` but that read: the source is inserted directly,
+ * with no item (a `prescriptions` insert's foreign-key check on its workout takes RowShareLock on
+ * `workouts`) and no provenance (so no self-reference check), and the copy is REFUSED `name_taken`,
+ * after the source read and before its own insert, whose `copied_from_workout_id` check would lock
+ * the table too and hide a missing lock (mutation 670). The precondition below pins that.
+ */
+async function verifyCopyWorkoutLocksTheSource(): Promise<void> {
+  await rolledBack(async (tx) => {
+    const { scope } = await capsHousehold(tx);
+    const program = await mustCreate(tx, scope, 'Copy lock program');
+    const [block] = await tx
+      .select({ id: schema.programBlocks.id })
+      .from(schema.programBlocks)
+      .where(eq(schema.programBlocks.publicId, program));
+    const [source] = await tx
+      .insert(schema.workouts)
+      .values({
+        publicId: newId(),
+        clientId: newId(),
+        blockId: block!.id,
+        name: 'Copy lock source',
+      })
+      .returning({ publicId: schema.workouts.publicId });
+    const workoutLocks = async () =>
+      (
+        (
+          await tx.execute(
+            sql`select mode from pg_locks where locktype = 'relation' and relation = 'workouts'::regclass and pid = pg_backend_pid()`,
+          )
+        ).rows as Array<{ mode: string }>
+      ).some((l) => l.mode === 'RowShareLock');
+    assert.equal(
+      await workoutLocks(),
+      false,
+      'FAM-1 copyWorkout: the lock proof starts with no RowShareLock on workouts (nothing hides a missing lock)',
+    );
+    const { set: timeoutSet, result } = await lockTimeoutSetBy(tx, () =>
+      copyWorkout(asTx(tx), scope, {
+        clientId: newId(),
+        workoutPublicId: source!.publicId,
+        toProgramPublicId: program,
+        name: 'Copy lock source',
+        weekdays: [],
+        label: null,
+      }),
+    );
+    assert.deepEqual(
+      result,
+      { ok: false, reason: PROGRAM_REFUSAL.name_taken },
+      'FAM-1 copyWorkout: the lock proof is refused name_taken (no insert takes a foreign-key lock)',
+    );
+    assert.ok(
+      await workoutLocks(),
+      'FAM-1 copyWorkout: the source workout is read FOR KEY SHARE, so a removal mid-call is not_found',
+    );
+    assert.ok(
+      timeoutSet,
+      'FAM-1 copyWorkout: it sets lock_timeout, so a wait on the source or its target is bounded',
+    );
+  });
+  console.log(
+    '✓ FAM-1 copyWorkout: the source workout is read FOR KEY SHARE under lock_timeout (a removal mid-call is not_found)',
   );
 }
 
