@@ -3,7 +3,8 @@
 Tech debt. Nothing on the screen changes, and no code changes. The 8 KiB tolerance is unchanged.
 
 - Since #962's paste, `main` grew +6,647 B on `/design/program`, +3,270 B on
-  `/programs/[programId]` and +867 to +909 B on every other route. The starter screen's own growth (#983) on `/design/program` (about 2.8 KiB) would take that row past the 8 KiB tolerance,
+  `/programs/[programId]` and +867 to +909 B on every other route. The starter screen's own
+  growth (#983, about 2.8 KiB on `/design/program`) would take that row past the 8 KiB tolerance,
   so the baseline is reset from main first, per `check-bundle-size.mjs` § Refreshing the baseline.
 - Every PR merged since #962 is accounted for: each one's CI "Bundle size" measurement against the
   baseline at its base, summed per route, comes to main's drift exactly. #975, #977, #979 and
@@ -13,7 +14,8 @@ Tech debt. Nothing on the screen changes, and no code changes. The 8 KiB toleran
 ## The reset, attributed (bytes, first-load uncompressed JS)
 
 `Baseline` is #962's file. `main` is #984's last PR run (48613586623), built on `0e2c5ea1` plus
-#984, which is `main` at `b68c788b`. Every row adds up: baseline + drift = main.
+#984, which is `main` at `b68c788b`. Every row adds up: baseline + drift = main. The new baseline
+is this PR's own measurement, CI run 48619236743, which equals `main` on every row.
 
 | Route                                                                               | Baseline (#962) |      main | Drift since #962, by PR          |
 | ----------------------------------------------------------------------------------- | --------------: | --------: | -------------------------------- |
@@ -41,7 +43,12 @@ Tech debt. Nothing on the screen changes, and no code changes. The 8 KiB toleran
   `THEME_STORAGE_KEY` from it). Measured: a local production build of `main`, byte-identical to
   CI's, and the same build with the setup screen using the label's literal instead, which shrank
   every route by 838 B (`/design/program` by 833 B). The other 29 B are small `lib/constants.ts`
-  values the setup screen also reads. Fifteen of the sixteen routes never show this copy.
+  values the setup screen also reads. Fifteen of the sixteen routes never show this copy, so
+  **the 838 B is avoidable**, not growth the feature needed. It is pasted rather than held, so the
+  next screen is not blocked; the Tech-Debt (Beta 1) row "Every route loads the sign-in page's
+  copy (838 B) because the setup screen reads one link label from SIGN_IN_COPY in
+  lib/constants.ts" moves the object to its own module, which shrinks those routes again (inside
+  the tolerance, so with no refresh of its own).
 - **#978, +3,377 B more on `/design/program`.** The household setup screen itself (its form,
   results and privacy lines), which the design preview renders.
 - **#981, +2,403 B on `/design/program` and `/programs/[programId]`.** The Put-on dialog's weekday
