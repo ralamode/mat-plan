@@ -10,6 +10,6 @@ every set opens as it does today.
   longer uses (its prescription moved from lb to kg since) is never shown in the new unit's field.
   That field shows the prescription, the ✓ stores the prescription's load, and the row says what it
   held and what the ✓ will store ("Logged as 25 pounds before the workout changed to kilograms.
-  ✓ logs 12.5 kilograms."), the second sentence only while the load is left empty. The proof that the
+  Tap ✓ to log 12.5 kilograms."), or, once a load is typed, "Tap ✓ to log what you typed." The proof that the
   day screen ignores Beta 1's unbuilt read keys now excuses this one key, and checks that the screen
   reads it.

@@ -671,9 +671,13 @@ export function useRow(
               ? {
                   was: heldWas,
                   canPutBack: unticked ? sameText(text, textOf(item, unticked.values)) : false,
-                  // What an empty load field's ✓ stores, the prescription's (E2): said only while
-                  // that field is empty (lane/day-page/held-unit-after-reload).
-                  logs: !unticked && text.quantity.trim() === '' ? prescribedLoad : null,
+                  // What the ✓ stores: an empty load field's is the prescription's (E2), a typed
+                  // one is what was typed (lane/day-page/held-unit-after-reload).
+                  logs: unticked
+                    ? null
+                    : text.quantity.trim() === ''
+                      ? prescribedLoad
+                      : DAY_COPY.typedLoad,
                 }
               : null,
         }

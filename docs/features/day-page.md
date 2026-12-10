@@ -161,8 +161,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     is left out** (#962 E2, the frozen `rowWriteSchema` rule): `textOf` leaves that field blank,
     so it shows the prescription's placeholder and the ✓ stores the prescription's load in the
     item's unit (or is refused as `missing` where the prescription has no load); the row's own other-unit line names the load it dropped ("Logged as 25 pounds
-    before the workout changed to kilograms. ✓ logs 12.5 kilograms.", `readHeld`; the second
-    sentence only while the load field is empty, maintainer 2026-12-10), never "Tap ✓ to put it
+    before the workout changed to kilograms. Tap ✓ to log 12.5 kilograms.", `readHeld`; once a load
+    is typed, "Tap ✓ to log what you typed.", so the line keeps its length; maintainer
+    2026-12-10), never "Tap ✓ to put it
     back". The
     seeded quantity sets `filledUnit`, so a unit change after the page opened clears it, as after
     an un-tick this visit. This is NOT H9 (invariant 14), which refuses an empty load only for an un-tick
