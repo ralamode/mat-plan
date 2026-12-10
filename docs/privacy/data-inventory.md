@@ -46,10 +46,12 @@ only way a notice about minors' health data is worth anything.
 > days, or to the erasure's restore window), and no branch of production outlives 7 days from its
 > data's point. Three new rows describe a restore sitting that no runner performs yet (`OPS-3` PR
 > 4b): the held branch with compute, the ledger file a restore reads, the restore's in-memory copy.
-> ⚠️ **notice.md is stale until `OPS-3` PR 2n** in three sentences: the program-removal record's
-> period after an athlete erasure, "deleted once the restore windows above have passed", and the
-> removal record "kept until the restore window covering the removal has passed". No deletion
-> sitting for a household other than the maintainer's runs before 2n merges.
+> 🔴 **§8 re-read 2026-12-10 for `OPS-3` PR 2n**: notice.md now states §8's periods (7 days and 6
+> hours after the apply, at every grain, in "Deleting your data" and a retention-table row), the
+> household entry's signer mark and target state, the restore sitting's fields, who may ask for a
+> household to be put back ([plan](../plans/ops-3-restore-drill.md) § 5), and that the restore is
+> not built yet. It also discloses the ordinary item removal's entry, which it had not named. No
+> column, reader or processor changes.
 > 🔴 **§7 re-read 2026-12-04 for Sentry's build telemetry** (#909): `withSentryConfig` now sets
 > `telemetry: false`, so the bundler plugin no longer reports each production build's configuration
 > to sentry.io. Sentry receives less; that report never carried personal data. No new processor,
