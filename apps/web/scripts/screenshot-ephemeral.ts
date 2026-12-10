@@ -63,6 +63,7 @@ import {
 } from '../e2e/steps';
 import { captureScreenshot, routeSlug } from './capture';
 import { DAY_COPY, PROGRAM_COPY } from '../components/day/day-copy';
+import { ONBOARDING_COPY } from '../components/onboarding/onboarding-copy';
 import {
   BUILDER_COPY,
   EDITOR_COPY,
@@ -408,6 +409,9 @@ const STATES = {
   // Beta 1 P1 — the Put on dialog asking for days, on the preview route (its fake carries Change
   // days): one athlete ticked, Monday picked (see INTERACTIONS).
   'put-on-days': null,
+  // Beta 1 O-8 — the starter screen after a tap when the household already has a copy, on the
+  // preview route (`fixture=starter-existed`): "Open your copy" in the button's place (see INTERACTIONS).
+  'starter-have-copy': null,
   // V1-9b B2-ii — Clear this day's dialog, armed, and the banner after a clear. Both exist only
   // after taps on today's page, so the capture logs a practice and drives them (see INTERACTIONS).
   'clear-day-dialog': null,
@@ -594,6 +598,11 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await dialog.waitFor();
     await dialog.getByRole('checkbox', { checked: false, disabled: false }).first().check();
     await dialog.getByRole('checkbox', { name: new RegExp(`^${weekdayName(1)}: `) }).check();
+  },
+  /** Beta 1 O-8 — from `/design/program?screen=starter&fixture=starter-existed`: tap the copy button. */
+  'starter-have-copy': async (page) => {
+    await page.getByRole('button', { name: ONBOARDING_COPY.makeCopy, exact: true }).click();
+    await page.getByRole('link', { name: ONBOARDING_COPY.starter.openCopy, exact: true }).waitFor();
   },
   /** V1-9b B2-ii — log a practice, open Clear this day, type the word: the armed dialog. */
   'clear-day-dialog': async (page) => {
