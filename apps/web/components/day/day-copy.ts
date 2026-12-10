@@ -156,6 +156,8 @@ export const DAY_COPY = {
     notDue: (workout: string, home: string, day: string) =>
       `${workout} isn’t due on ${home} any more, so it stays on ${day}.`,
     changed: 'The week changed somewhere else. It now shows the latest; nothing was moved.',
+    /** A Move back whose answer was lost, once a re-read shows it can't be offered: it may have landed. */
+    unconfirmed: 'Couldn’t confirm the move back. The page now shows where it is.',
   },
   /** A day inside the move line's sentences: "today", "tomorrow", or the date. */
   daySaid: (day: string, today: string) =>

@@ -248,7 +248,7 @@ describe('a move home’s Move back (the move left the workout’s first due day
     expect(screen.queryByRole('button', { name: /Move back/ })).toBeNull();
   });
 
-  it('a dropped Move back whose offer a later re-read withdraws says the week changed, not "try again"', async () => {
+  it('a dropped Move back whose offer a later re-read withdraws says it couldn’t confirm, not "try again"', async () => {
     const p = fixture('today-with-occurrences');
     const { rerender } = show(p, later(p), [{ ok: true, fromDay: p.day, toDay: later(p) }]);
     await tap('Move Heavy B');
@@ -257,7 +257,7 @@ describe('a move home’s Move back (the move left the workout’s first due day
     expect(group(DAY_COPY.moveLine.failed)).toBeTruthy();
     // The lost answer had landed: the next re-read has Heavy B home again, so nothing to offer.
     rerender(p);
-    expect(group(DAY_COPY.moveLine.changed)).toBeTruthy();
+    expect(group(DAY_COPY.moveLine.unconfirmed)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Move back/ })).toBeNull();
   });
 

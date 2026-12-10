@@ -214,7 +214,7 @@ export function useMoveToast({
   if (line.said !== null) text = line.said;
   else if (!moved) text = '';
   // A dropped Move back whose offer a later re-read withdrew (it may have landed): no "try again".
-  else if (line.failed) text = offer ? DAY_COPY.moveLine.failed : DAY_COPY.moveLine.changed;
+  else if (line.failed) text = offer ? DAY_COPY.moveLine.failed : DAY_COPY.moveLine.unconfirmed;
   else if (moved.fromDay === moved.toDay)
     text = [DAY_COPY.moveLine.already(moved.workout, day(moved.toDay))]
       .concat(moved.input.reason ? [DAY_COPY.moveLine.reasonNotSaved] : [])
