@@ -1875,10 +1875,13 @@ counts two halves, own and foreign** (V4):
 
 - **own** (a row of H's): the household is told who and offered the alternative
   (`runbooks.md:3182-3192`), and on an explicit yes the hand transaction runs it. The entry's outcome
-  is `refused: asked again`, with its 30-day bound (lane/erasure/refused-removal-bound).
+  is `refused: asked again`, with its 30-day bound, the bound set for a refused program removal
+  (lane/erasure/refused-removal-bound); _proposed_ for workout and item entries in place of today's
+  "deleted at once", the maintainer's before 3c-ii merges.
 - **foreign** (any other household's row): `held: maintainer`, the household told nothing until
   every stop reads 0 (`:2991-2993`, `:3158-3160`), as `remove-programs` does. The typed refusal says
-  which half, never whose row; the ledger records neither.
+  which half, never whose row; the ledger records neither. **When both halves are non-zero, foreign
+  wins**: `held: maintainer`, and the household is told nothing yet (a P6 case each grain).
 
 So after 3c the hand transactions are the told-and-accepted own cases only, and every request that
 changes nobody's data runs a script.
@@ -1891,11 +1894,15 @@ changes nobody's data runs a script.
   inventory sentences for their entries (R3c-6).
 - **3c-iii, the two name replacements** (`db/priv-3-3c-iii-replace-names`): `rename-item` (Q12,
   R3c-4) and `clear-copy-names` (R3c-5), a small core and gate skeleton of their own, P6e and P6f,
-  their entry proofs, the day writer's name lock (pending erasure-28), and the runbook's Q12 section
-  and step 5a's "clear that name".
+  their entry proofs, and the runbook's Q12 section and step 5a's "clear that name".
+- **Before 3c-iii, contract-shapes' integration PR** (lane/erasure/rename-key-share, erasure-28): the
+  log path's name read takes `FOR KEY SHARE` (R3c-4 "A log in flight"). 3c-iii names it as a
+  dependency.
 
 3c-ii needs 3c-i. 3c-iii builds only on shapes already on `main` (`movementRefsIntoHousehold`,
-`newItemSchema`, the 3b-ii gates), so it needs neither and may go first; whichever of 3c-ii and
+`newItemSchema`, the 3b-ii gates) and that integration PR, so it needs neither 3c PR and may go
+first; **whichever of 3c-ii and 3c-iii lands first carries `notice.md:361`'s field sentence** for its
+own entries (R3c-6), and whichever of 3c-ii and
 3c-iii lands second adds its variables to the other's one-target check, which is derived from
 `ERASURE_TARGET_ENV`, not typed per entry (C8). _Rejected:_ one PR (well over 1k lines, most of it
 proofs, as 3b's panel found for 3b).
@@ -1917,9 +1924,10 @@ WHERE w.public_id = $1 AND b.household_id = H AND b.kind = 'template'`, again af
   (`workout_id = W AND block_id = B`), `block_day_workouts` (`workout_id = W AND block_id = B`),
   `workouts` (`id = W AND block_id = B`, exactly 1). Its tables are typed as a scope map that
   `satisfies` a record over `PROGRAM_GRAPH`'s tables minus `program_blocks` (C5), so a table added to
-  `PROGRAM_GRAPH` does not compile until the workout grain scopes it. **`block_id = B` in the two
-  child predicates is implied by the composite keys** (`(workout_id, block_id)`, migrations 0023:73
-  and 0025:84): it stays as defence in depth with no mutation, as R3b-2's implied conjuncts do (X9).
+  `PROGRAM_GRAPH` does not compile until the workout grain scopes it. **`block_id = B` is implied
+  three times**: in the two child predicates by the composite keys (`(workout_id, block_id)`,
+  migrations 0023:73 and 0025:84), and in `workouts`' own by its primary key `id = W`. Each stays as
+  defence in depth with no mutation, as R3b-2's implied conjuncts do (X9).
 - **Checks** (`WORKOUT_PREFLIGHT_CHECKS`, refusals in both modes, no `deleted_at` filter), each own
   and foreign: `targets`, `sessions`, `entries` (any profile, hidden rows included), and `copies` in
   another household (foreign only; a copy inside H is kept, below). `programRefsRows`
@@ -1932,9 +1940,8 @@ WHERE w.public_id = $1 AND b.household_id = H AND b.kind = 'template'`, again af
   open assignments, for the operator to tell the household who and each adult on their own channel;
   `remove-workout`'s digest covers those assignments' ids (R3c-3), so an athlete put on between the dry
   run and the apply refuses as a change ("a new answer to get", `runbooks.md:3188-3192`). The ids are
-  read after the block lock. _Unverified:_ that `putOn` and `takeOff` wait at the block (R3b-4 found
-  them cycle-free against block-first, which does not say they take it); 3c-ii states it from
-  `put-on.ts`, or reads the assignments `FOR SHARE`.
+  read after the block lock, which `putOn` and `takeOff` both wait at: they call `lockProgram`, the
+  block `FOR NO KEY UPDATE` (`writers/program/assign.ts:25-34`, `take-off.ts:41`).
 - **A copy inside H is kept**, its link cleared by the `SET NULL` key and its `copied_from_program_name`
   left, and listed in `copiesKept` (R3b-3's rule). A copy inside the same program counts too.
 - **Lock scope** (C1/D5): `rowsFor` throws for a table outside the grain's graph (`erase.ts:443-447`),
@@ -2062,7 +2069,8 @@ preview, the apply and the post-commit read (X6, V7, C8); its mutations are the 
 - **Apply**, one transaction, `setLocalTimeouts(tx, '60s')`: `pg_advisory_xact_lock(
 ADVISORY_LOCK.householdItems, hashint8(H))` first, as `newItem` takes it (`writers/locks.ts:10-13`),
   so no item is made with the new name meanwhile; then the `movements` row `FOR UPDATE`; then H's
-  entries of M, `SELECT … ORDER BY id FOR UPDATE` (D7: `clearDay` locks a day's entries by id,
+  entries of M, `SELECT … ORDER BY id FOR UPDATE OF entries` (the join to `profiles` locks no
+  profile row, which `clearDay` and `lockAthletes` take first; D7: `clearDay` locks a day's entries by id,
   `writers/hide.ts:585-591`); the stops again, **the near-twin check included, after the advisory lock**
   (C3: `newItem`'s order, `new-item.ts:103-113`); the digest; `UPDATE movements SET name, slug` where
   the name `IS DISTINCT FROM` the new one (0 or 1); `UPDATE entries SET movement_name … RETURNING id`
@@ -2072,26 +2080,36 @@ ADVISORY_LOCK.householdItems, hashint8(H))` first, as `newItem` takes it (`write
   server-side rename bumps it under ADR 0010 §5's client-clock LWW is settled in 3c-iii.
 - **The restatement:** `EXPECT_RENAMED_ROWS` (the rows changed) and `EXPECT_RENAME`, a digest over the
   household id, the item id, **the exact new name** (not its slug, which folds case and spaces, X4) and
-  the sorted ids of the entries the apply changes (X2), so a re-typed name that differs, or a
+  the sorted `public_id`s of the entries the apply changes (X2), sorted by the one function both modes
+  call, as `removalDigest` does (`erasure-gates.ts:1010-1016`), so a re-typed name that differs, or a
   same-count swap of whose logs change, refuses.
-- **A log in flight** (X1/D2): the day writer reads `movements.name` unlocked (`row-steps.ts:167-172`)
-  and the revive rewrites `movement_name` with no lock on M (`log-row.ts:417-424`), so a log that read
-  the old name can land after the commit. **Pending erasure-28** (recommended): 3c-iii makes both read
-  the name `FOR KEY SHARE`, so the rename's `FOR UPDATE` waits for in-flight writers and later ones read
-  the new name, proved with two connections for both interleavings. If the answer is no, the guard is
-  procedural instead: a second dry run reading 0, after the app's request timeout, before the entry
-  closes. Either way the post-commit read is a report, not the guard.
+- **A log in flight** (X1/D2): `rowItem` reads `movements.name` unlocked (`row-steps.ts:167-172`), and
+  `logRow`'s revive reuses that read (`log-row.ts:344`, `:417-424`), so a log that read the old name can
+  land after the commit. **Decided (lane/erasure/rename-key-share, erasure-28):** contract-shapes'
+  integration PR, before 3c-iii, makes the log path's read take `FOR KEY SHARE` as an opt-in on
+  `rowItem`, taken only by `logRow`'s one call (`:252`), which precedes every entry lock (`:410`), so
+  `logRow` locks M, then the entry, the rename's order. **`amendRow` never takes it**: it locks its
+  entry first (`amend-row.ts:71`) and calls `rowItem` after (`:89`), so a lock there would deadlock
+  against the rename; it uses only `trackingType` and never writes `movement_name`. The revive takes
+  no second lock. The rename keeps its explicit `FOR UPDATE` on M (a plain name `UPDATE` does not
+  conflict with `KEY SHARE`), so in-flight logs drain and later ones read the new name. P6e proves it
+  with two connections: a log in flight then the rename, the rename then a log, and an amend against
+  the rename in both orders, neither aborting. The post-commit read is a report, not the guard.
 - **A re-run** takes a fresh dry run (its digest names the stragglers) and writes only the entries
   still differing. A run whose new name equals M's current name changes no `movements` row, and
   refuses unless `EXPECT_RENAME_RERUN=yes` is set and the operator has read an earlier `renamed`
-  apply on the ledger (V6: an old name pasted at the prompt would otherwise rewrite every log to it).
+  apply on the ledger (V6: an old name pasted at the prompt would otherwise rewrite every log to it);
+  `EXPECT_RENAME_RERUN=yes` with a new name that differs from M's refuses, so it cannot stay set by
+  habit.
 - **A `23505`** on the `UPDATE movements` (another row took the slug meanwhile) prints a fixed
   sentence through the redacted catch, never the key: pick another name and start again.
 - **Its ledger entry** takes `remove-programs`' shape (V2): the household's `public_id`, the item's,
   the existing `target: item <public_id> renamed`, the new name (neutral by construction), the
-  `EXPECT_RENAME` digest, the adult and child counts told, the outcome, the target host and the dates.
-  A whole-database restore replays `rename-item` from it, and a replayed name that differs refuses on
-  the digest. **A per-household restore refuses on a `renamed` line** (`restore/ledger.ts:532-539`,
+  `EXPECT_RENAME` digest, the adult and child counts told (the child count is new to an item entry:
+  _proposed_, the maintainer's before 3c-iii merges), the outcome, the target host and the dates. A
+  whole-database restore replays `rename-item` from it with a fresh dry run, since entries logged or
+  erased since the restore point change the digest; the operator compares the typed name with the
+  ledger's recorded name before the apply. **A per-household restore refuses on a `renamed` line** (`restore/ledger.ts:532-539`,
   `runbooks.md:2513`), and the runbook says so.
 
 ### R3c-5. `clear-copy-names` (3c-iii)
@@ -2110,12 +2128,15 @@ workouts, `FOR NO KEY UPDATE` (a non-key write, so a log's `KEY SHARE` is not st
   other copies refuses. **Before the apply, the operator reads each id back against the
   `remove-programs` entry's `<public_id> clear the name` answers**, on the pinned host.
 - **The ledger** (V1): the apply records `cleared: <date>` against those answers on the
-  `remove-programs` entry, and that entry's 7 days 6 hours run from its last apply. An entry with an
-  unrun "clear the name" is kept until it runs.
+  `remove-programs` entry, and that entry's 7 days 6 hours run from its last apply. _Proposed, the
+  maintainer's before 3c-iii merges:_ an entry with an unrun "clear the name" is kept until it runs,
+  or until that copy is removed (its answer is then moot and the entry closes); and entries holding
+  such an answer, recorded since 3b-ii (2026-12-10), are held from this plan's date rather than
+  deleted at 7 days 6 hours before the script exists (a runbook sentence in the first 3c PR).
 - **When:** at step 5a when the answer is already in, or later when it arrives; not "in the same
-  sitting". **No branch is cut**: the write nulls one column the household asked to clear, and a branch
-  would hold the very text being cleared; inventory's branch sentence (`data-inventory.md:1276`) says
-  so (V8).
+  sitting". _Proposed:_ **no branch is cut**: the write nulls one column the household asked to clear,
+  and a branch would hold the very text being cleared; inventory's branch sentence
+  (`data-inventory.md:1276`) says so (V8).
 
 _Rejected:_ an optional list on `remove-programs`, applied in its transaction. It adds a mode to
 that entry, and an answer that comes after the removal still needs a path. The name is the
@@ -2144,14 +2165,18 @@ branch and holds it 3 days.
 
 **Notice and inventory** (V2, V1, V8), each sentence the maintainer's before its PR merges:
 
-- **3c-ii:** `notice.md:361`'s record gains the household's identifier, whether the removal ran, and
-  where; `data-inventory.md:1302-1307`'s item entry takes `remove-programs`' fields and outcomes, and
-  its "deleted at once on a refusal" becomes `refused: asked again` (30 days) for an own refusal and
-  `held: maintainer` for a foreign one; §8 gains a dated re-read line (`:26-64`), and `:1315` adds the
-  workout grain's kept copies.
-- **3c-iii:** `notice.md:326-328` offers "clear the name" as a third choice for a kept copy; §8 records
-  the `cleared:` date and the uncleared-entry retention (R3c-5) and the rename entry's shape (R3c-4);
-  `:1276` says a late clear cuts no branch.
+- **Whichever of 3c-ii and 3c-iii lands first:** `notice.md:361`'s record gains the household's
+  identifier, whether the removal or rename ran, and where, for its own entries; the second adds its
+  own if the first's sentence does not already cover them.
+- **3c-ii:** a `notice.md:361` retention sentence (a refused removal is kept until the household
+  answers, at most 30 days after it is asked again); `data-inventory.md:1302-1307`'s item entry takes
+  `remove-programs`' fields and outcomes, and its "deleted at once on a refusal" becomes `refused:
+asked again` (30 days) for an own refusal and `held: maintainer` for a foreign one; §8 gains a dated
+  re-read line (`:26-64`), and `:1315` adds the workout grain's kept copies.
+- **3c-iii:** `notice.md:326-328` offers "clear the name" as a third choice for a kept copy, and a
+  `notice.md:361` retention sentence (an answer to clear a name is kept until the name is cleared);
+  §8 records the `cleared:` date and the uncleared-entry retention (R3c-5) and the rename entry's
+  shape (R3c-4); `:1276` says a late clear cuts no branch.
 
 ### R3c-7. Migration (c)'s `workout_moves`
 
@@ -2175,7 +2200,7 @@ in both modes.**
   guard the in-walk `prescriptions_movement_id…`, so they are P6d-only; the "in-walk keys are NO
   ACTION" assertion (`verify/erasure.ts:309-318`) is carried over, since the item walk deletes only H's
   prescriptions and B's must abort `23503`. The same for `WORKOUT_EDGES`. `verifyLocks` asserts each
-  grain's list is `['program_blocks', ...derived from the parent tables]`, with a lock-only scope
+  new grain's list is `['program_blocks', ...derived from the parent tables]`, with a lock-only scope
   `walkOf` cannot reach, and pins `replace-names.ts`'s locks from source; the advisory key equals
   `newItem`'s, read from `pg_locks` (`verify/program.ts:4437`) (D7).
 - **Text columns (3c-iii, V5/D8):** an exact-set proof over every `text` column of the athlete-grain
@@ -2205,7 +2230,8 @@ in both modes.**
   different exact name on the digest (X4); a same-count swap of whose entry changes (X2); a re-run
   with the old name and no `EXPECT_RENAME_RERUN` (V6). A late old-spelling entry plus a note holding
   the new name: the re-run fixes the entry and the note does not stop it (C2/D3). Two connections, a
-  log in flight then the rename, and the rename then a log (X1). Errors carrying sentinel names in
+  log in flight then the rename, the rename then a log, and an amend against the rename in
+  both orders, none aborting (X1, round 2's N1). Errors carrying sentinel names in
   their message and cause, and a forced `23505`, print none of them (X6).
 - **P6f, the copy names (3c-iii):** the listed copies lose their name, nothing else changes; a copy
   still linked, B's copy and a mistyped id refuse by position; one already cleared refuses with its own
@@ -2234,7 +2260,7 @@ them, with 846 and 865 (call text) and 280-283 (helper and context), and names e
 | `packages/db/scripts/corrections/registry.ts`, `erasure-gates.ts`, `README.md` | 3c-ii     | EDIT   | `remove-workout`, `remove-item`; target variables; digests                         |
 | `packages/db/src/erasure/replace-names.ts`                                     | 3c-iii    | NEW    | `renameItem`, `clearCopyNames`                                                     |
 | `packages/db/scripts/corrections/registry.ts`, `erasure-gates.ts`, `README.md` | 3c-iii    | EDIT   | `rename-item`, `clear-copy-names`, their gate skeleton                             |
-| `packages/db/src/writers/day/row-steps.ts`, `log-row.ts` (outside the lane)    | 3c-iii    | EDIT   | the name read `FOR KEY SHARE`, pending erasure-28                                  |
+| `packages/db/src/writers/day/row-steps.ts`, `log-row.ts` (contract-shapes)     | before    | EDIT   | the log path's name read `FOR KEY SHARE`, opt-in (erasure-28); not `amendRow`      |
 | `packages/db/scripts/verify/erasure.ts`, `scripts/mutations/`                  | 3c-ii/iii | EDIT   | the entry proofs, text columns, P6e, P6f; mutations                                |
 | `docs/runbooks.md`, `docs/privacy/notice.md`, `data-inventory.md`              | 3c-ii/iii | EDIT   | R3c-6                                                                              |
 | `docs/features/erasure.md`, `docs/architecture.md`                             | each      | EDIT   | the grains (3c-i), the entries (3c-ii), the name replacements (3c-iii)             |
@@ -2273,37 +2299,54 @@ its own request, before any code exists). Every P2 and NIT below is one sentence
 is folded in rather than filed (rule/review-leftovers); nothing goes to the Tech-Debt sheet from this
 round beyond the row R3c-2 already names for 3c-i.
 
-| Finding                                                                                | Sev     | Verdict      | Where it went                                                                    |
-| -------------------------------------------------------------------------------------- | ------- | ------------ | -------------------------------------------------------------------------------- |
-| X1 = D2, C "also": a log in flight                                                     | P1      | holds        | R3c-4 "A log in flight"; erasure-28 for the two writer files; P6e two-connection |
-| X2: whose logs change not bound                                                        | P1      | holds        | R3c-4 restatement digest over entry ids; "Who is affected"; P6e swap             |
-| X3 = D6b, V1: copy list and its ledger                                                 | P1      | holds        | R3c-5 digest, read-back, `cleared:`, retention; P6f                              |
-| X4 = D6a: digest over the slug                                                         | P1      | holds        | R3c-4 restatement hashes the exact name; P6e                                     |
-| X5: in-place edit inside the workout                                                   | P1      | rejected     | 3b-ii precedent; R3c-3 and Alternatives; the assignments are bound (V3)          |
-| X6 = V7: text through the runner                                                       | P1      | holds        | R3c-4 gate skeleton and `redactedFailure`; R3c-3; P6e sentinel proof             |
-| X7: target masks a catalog alias                                                       | P1      | holds        | R3c-4 M removed before `existingItem`; P6e                                       |
-| X8: dry run with a blocker                                                             | P1 → P2 | held, folded | R3c-3 "no digest and no apply values"; entry proofs                              |
-| X9: composite-key-implied conjuncts                                                    | P1 → P2 | held, folded | R3c-1 graph; R3c-8 mutations                                                     |
-| X10: name checks weaker than the app's                                                 | P2      | folded       | with C3                                                                          |
-| V2: entry shape; notice                                                                | P1      | holds        | R3c-3 entry; R3c-4 ledger; R3c-6 notice and inventory                            |
-| V3: telling not bound to the apply                                                     | P1      | holds        | R3c-1 assignments; R3c-3 digest; R3c-4 counts                                    |
-| V4: own and foreign merged                                                             | P1      | holds        | R3c-0 halves; every check; P6c, P6d                                              |
-| V5 = D8: free-text search and drift                                                    | P1      | holds        | R3c-4 search widened; R3c-8 text-column proof                                    |
-| V6: old name pasted as the new                                                         | P2      | folded       | R3c-4 re-run; P6e                                                                |
-| V8: notice and inventory undercounted                                                  | P2      | folded       | R3c-6; R3c-5 "No branch"                                                         |
-| D1: M not resolved inside H                                                            | P1      | holds        | R3c-4 resolve; P6e                                                               |
-| C1 = D5: block lock outside the graphs                                                 | P1      | holds        | R3c-1 lock-scope map; R3c-2; R3c-8 `verifyLocks`                                 |
-| C2 = D3: re-run refused, count undefined                                               | P1      | holds        | R3c-4 `IS DISTINCT FROM`, spelling without the new name, re-run; P6e             |
-| C3: name checks and near-twin placement                                                | P1      | holds        | R3c-4 `newItemSchema`, check after the lock, `library`; P6e                      |
-| D4: item owner check, sibling fixture                                                  | P2      | folded       | R3c-2 `ITEM_OWNER`; P6d                                                          |
-| D7: rename's locks unordered, unpinned                                                 | P2      | folded       | R3c-4 entries by id; R3c-8 `verifyLocks`, `pg_locks`                             |
-| C4: two `foreign` shapes                                                               | P2      | folded       | R3c-2 `foreign-prescriptions`; R3c-4 `movementRefsIntoHousehold`; R3c-0          |
-| C5: two catalog proofs cannot fail                                                     | P2      | folded       | R3c-1 `satisfies`; R3c-8 edge assertions                                         |
-| C6: fixtures the mutations need                                                        | P2      | folded       | P6c sibling and hidden W; R3c-8 regenerated patches                              |
-| C7: `programRefsRows` at a cost                                                        | P2      | folded       | R3c-1 checks; R3c-8 patch list                                                   |
-| C8: runbook and split loose ends                                                       | P2      | folded       | R3c-0 derived target list; R3c-4 gate skeleton; R3c-5; R3c-6 branch rule         |
-| D NITs: create replay; saveWorkout wait; `FOR NO KEY UPDATE`; `23505`; one-target rule | NIT     | folded       | R3c-1 "Left as it is"; R3c-2 lock; R3c-5; R3c-4; R3c-4 input                     |
-| C also: `instanceof` chain; `updated_at`                                               | NIT     | folded       | R3c-1; R3c-4 apply                                                               |
+| Finding                                                                                | Sev     | Verdict      | Where it went                                                                |
+| -------------------------------------------------------------------------------------- | ------- | ------------ | ---------------------------------------------------------------------------- |
+| X1 = D2, C "also": a log in flight                                                     | P1      | holds        | R3c-4 "A log in flight"; erasure-28: contract-shapes' PR; P6e two-connection |
+| X2: whose logs change not bound                                                        | P1      | holds        | R3c-4 restatement digest over entry ids; "Who is affected"; P6e swap         |
+| X3 = D6b, V1: copy list and its ledger                                                 | P1      | holds        | R3c-5 digest, read-back, `cleared:`, retention; P6f                          |
+| X4 = D6a: digest over the slug                                                         | P1      | holds        | R3c-4 restatement hashes the exact name; P6e                                 |
+| X5: in-place edit inside the workout                                                   | P1      | rejected     | 3b-ii precedent; R3c-3 and Alternatives; the assignments are bound (V3)      |
+| X6 = V7: text through the runner                                                       | P1      | holds        | R3c-4 gate skeleton and `redactedFailure`; R3c-3; P6e sentinel proof         |
+| X7: target masks a catalog alias                                                       | P1      | holds        | R3c-4 M removed before `existingItem`; P6e                                   |
+| X8: dry run with a blocker                                                             | P1 → P2 | held, folded | R3c-3 "no digest and no apply values"; entry proofs                          |
+| X9: composite-key-implied conjuncts                                                    | P1 → P2 | held, folded | R3c-1 graph; R3c-8 mutations                                                 |
+| X10: name checks weaker than the app's                                                 | P2      | folded       | with C3                                                                      |
+| V2: entry shape; notice                                                                | P1      | holds        | R3c-3 entry; R3c-4 ledger; R3c-6 notice and inventory                        |
+| V3: telling not bound to the apply                                                     | P1      | holds        | R3c-1 assignments; R3c-3 digest; R3c-4 counts                                |
+| V4: own and foreign merged                                                             | P1      | holds        | R3c-0 halves; every check; P6c, P6d                                          |
+| V5 = D8: free-text search and drift                                                    | P1      | holds        | R3c-4 search widened; R3c-8 text-column proof                                |
+| V6: old name pasted as the new                                                         | P2      | folded       | R3c-4 re-run; P6e                                                            |
+| V8: notice and inventory undercounted                                                  | P2      | folded       | R3c-6; R3c-5 "No branch"                                                     |
+| D1: M not resolved inside H                                                            | P1      | holds        | R3c-4 resolve; P6e                                                           |
+| C1 = D5: block lock outside the graphs                                                 | P1      | holds        | R3c-1 lock-scope map; R3c-2; R3c-8 `verifyLocks`                             |
+| C2 = D3: re-run refused, count undefined                                               | P1      | holds        | R3c-4 `IS DISTINCT FROM`, spelling without the new name, re-run; P6e         |
+| C3: name checks and near-twin placement                                                | P1      | holds        | R3c-4 `newItemSchema`, check after the lock, `library`; P6e                  |
+| D4: item owner check, sibling fixture                                                  | P2      | folded       | R3c-2 `ITEM_OWNER`; P6d                                                      |
+| D7: rename's locks unordered, unpinned                                                 | P2      | folded       | R3c-4 entries by id; R3c-8 `verifyLocks`, `pg_locks`                         |
+| C4: two `foreign` shapes                                                               | P2      | folded       | R3c-2 `foreign-prescriptions`; R3c-4 `movementRefsIntoHousehold`; R3c-0      |
+| C5: two catalog proofs cannot fail                                                     | P2      | folded       | R3c-1 `satisfies`; R3c-8 edge assertions                                     |
+| C6: fixtures the mutations need                                                        | P2      | folded       | P6c sibling and hidden W; R3c-8 regenerated patches                          |
+| C7: `programRefsRows` at a cost                                                        | P2      | folded       | R3c-1 checks; R3c-8 patch list                                               |
+| C8: runbook and split loose ends                                                       | P2      | folded       | R3c-0 derived target list; R3c-4 gate skeleton; R3c-5; R3c-6 branch rule     |
+| D NITs: create replay; saveWorkout wait; `FOR NO KEY UPDATE`; `23505`; one-target rule | NIT     | folded       | R3c-1 "Left as it is"; R3c-2 lock; R3c-5; R3c-4; R3c-4 input                 |
+| C also: `instanceof` chain; `updated_at`                                               | NIT     | folded       | R3c-1; R3c-4 apply                                                           |
+
+Round 2 at `19cbb323`, the same three Fable lenses on the fix diff only (Codex's findings
+re-checked by them). Every round-1 finding closed; two new P1s, both holding, and nine P2s or notes,
+each a phrase or a sentence, folded:
+
+| Finding                                                                             | Sev  | Verdict | Where it went                                                                                            |
+| ----------------------------------------------------------------------------------- | ---- | ------- | -------------------------------------------------------------------------------------------------------- |
+| db-safety N1 = correctness N1: the name lock deadlocks `amendRow`                   | P1   | holds   | R3c-4 "A log in flight": opt-in on `logRow`'s read only, as erasure-28's answer requires; P6e amend case |
+| privacy N1: notice false in the allowed order; new retentions only in the inventory | P1   | holds   | R3c-0 order; R3c-6 first-lander carries `:361`, a retention sentence per PR                              |
+| privacy N2: "clear the name" answers expire before 3c-iii                           | P2   | folded  | R3c-5, proposed hold, the maintainer's                                                                   |
+| privacy N3: uncleared entry with no exit; mixed refusal                             | P2   | folded  | R3c-5 exit; R3c-0 foreign wins                                                                           |
+| privacy N4: retention sentences read as decided                                     | P2   | folded  | R3c-0, R3c-4 ledger, R3c-5 marked _proposed_                                                             |
+| db-safety N2: `FOR UPDATE OF entries`                                               | P2   | folded  | R3c-4 apply                                                                                              |
+| db-safety N3: `workouts`' own `block_id = B`                                        | P2   | folded  | R3c-1 graph                                                                                              |
+| db-safety: `put-on.ts`; the `FOR SHARE` alternative                                 | note | folded  | R3c-1 assignments, the _Unverified_ resolved                                                             |
+| correctness N2: replay cannot match the entry-id digest                             | P2   | folded  | R3c-4 ledger: fresh dry run, name compared                                                               |
+| correctness: digest id; `EXPECT_RENAME_RERUN` with another name; "new grain's"      | note | folded  | R3c-4; R3c-8                                                                                             |
 
 ## Goal
 
