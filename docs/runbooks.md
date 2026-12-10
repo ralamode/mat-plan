@@ -2884,7 +2884,10 @@ run each copy or item removal step 1 recorded, from that section's step 2. For a
 steps 5 and 5a are the verification steps that section runs up to.
 
 **5a. Remove the programs the household answered "remove" for.** One run per household, every
-"remove" in one list. At the hidden prompt, give the ledger's "remove" answers: the programs'
+"remove" in one list. **In a sitting of its own** (an adult's household answering later, a `held:
+maintainer` cleared, a `waiting` entry from before), step 2's rules apply first: merges to `main`
+frozen and no `migrate.yml` run in progress, the household id and the direct string by hidden
+prompt, and the `target:` compared with the host the ledger recorded. At the hidden prompt, give the ledger's "remove" answers: the programs'
 `public_id`s on one line, separated by spaces, never the dry run's `removable` lines. **Join them
 on one line before pasting:** `read` takes the first line only, and the shell runs every later line
 as a command, so the rest of the ids land in its history. If that happens, delete those history
@@ -2906,13 +2909,17 @@ answers`, each id must be one the ledger records as "remove", and every "remove"
 - **The copies it keeps.** Under `COPIES KEPT`, each id is a workout in another of the household's
   programs copied from a listed program's: it stays, its link back is cleared, and it keeps the name
   of the program it came from. Ask the household for each, if step 1 did not: keep it as it is,
-  clear that name (the hand program case's `UPDATE`, after the apply), or remove the program it is
+  clear that name (recorded now; the name is cleared by `PRIV-3` 3c's script, which also scripts
+  Q12's rename: the hand case's `UPDATE` is keyed by report (3), which finds nothing once this apply
+  has cleared the link), or remove the program it is
   in (its own request). Record each answer by the copy's id.
 - `NOT FOUND: N of M program(s) are not this household's (position(s) …)`: an id already removed,
   mistyped, or not this household's. Stop and check those positions against the ledger.
 - **A `pre-flight (…)` line**: someone's data refers to a listed program (`assignments`, `targets`,
-  `sessions`, `entries`), or another household holds a copy of its workout (`copies`). Take the
-  program out of the list, and run the hand program case's STOP 1 for it, as step 3 says for a `no`:
+  `sessions`, `entries`), or another household holds a copy of its workout (`copies`). The line
+  names the check, not the program: with more than one in the list, dry-run each id alone (read-only)
+  to find the one that prints it. Take that program out of the list, and run the hand program case's
+  STOP 1 for it, as step 3 says for a `no`:
   - **STOP 1 is not 0:** another household's row. It goes to the maintainer only. Tell the household
     nothing, start no clock, and record `held: maintainer`; step 5a runs for the program once the
     maintainer's correction has cleared that row.
@@ -2939,7 +2946,9 @@ maintainer` and `refused: asked again`.
 
 No `✓ erased` line and no refusal: the outcome is `unknown`. Dry run again in the same shell: it
 counts as committed only when the `target:` is the same, it prints `production pin: yes` and no `migration check:` line, and it says
-`NOT FOUND` for every position (`M of M`). Found: nothing committed; start again at the dry run.
+`NOT FOUND` for every position (`M of M`). Found: nothing committed; start again at the dry run, and
+if that later dry run says `NOT FOUND` for every position, the first apply landed late (a `COMMIT`
+delivered after the interrupt): it counts as committed.
 
 Then `unset ERASE_HOUSEHOLD_PUBLIC_ID ERASE_REMOVE_PROGRAMS PROD_DB PROD_DB_PASSWORD`, close the
 shell, lift the merge freeze, and record the outcome in the removal's ledger entry (below). Then run

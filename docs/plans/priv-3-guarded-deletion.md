@@ -1774,6 +1774,14 @@ a run's kept copies are recorded once, on its first entry; the sweep refuses eve
 Left for `OPS-3` PR 2: a held or refused entry's target line (a `pending` target refuses a restore of
 that household while it lasts).
 
+**Final-head pass on Fable (db-safety, security):** round 1 had run those two lenses on Opus, and an
+erasure path earns Fable. No P0 or P1. Taken (runbook): step 5a in a sitting of its own applies step
+2's rules (freeze, no `migrate.yml` run, values by hidden prompt, the ledger's host); a `pre-flight`
+line names the check, not the program, so each id is dry-run alone to find it; a "clear that name"
+answer is recorded and the write left to 3c (the hand `UPDATE` is keyed by report (3), which finds
+nothing once the link is cleared); step 5a's read-back counts a late `COMMIT`. Filed: `erase-athlete`'s
+counts-only run still prints its digest and apply values (security, outside this diff, from #942).
+
 ### Review-response log (refresh · PR 3b)
 
 > Panel 2026-12-08 at `40770890e`, all Fable plus Codex: db-safety 0·3·5, correctness 0·5·3,

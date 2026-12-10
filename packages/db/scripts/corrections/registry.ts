@@ -1617,7 +1617,7 @@ function householdTarget(scope: HouseholdScope | null): ErasureTarget {
 }
 
 /**
- * What differs between the three erasures; everything else is `runHouseholdErasure`. The name stays
+ * What differs between the four erasures; everything else is `runHouseholdErasure`. The name stays
  * (`PRIV-3` R3-3): a rename would regenerate every registry patch.
  */
 type HouseholdErasure = {
@@ -1625,7 +1625,7 @@ type HouseholdErasure = {
   /** `'the seeded household'`, `'the household'`, `'the athlete'` or `'the program list'`, in refusals. */
   subject: string;
   productionOnly: boolean;
-  /** Passed to the core (R3-3): `HOUSEHOLD_GRAIN`, or the athlete the entry was given. */
+  /** Passed to the core (R3-3): `HOUSEHOLD_GRAIN`, the athlete, or the program list it was given. */
   grain: ErasureGrain;
   /** A refusal of the entry's own input, raised after the target gate (2b: the id's parse). */
   targetIssue?: string | null;
@@ -1664,7 +1664,7 @@ const DRY_RUN_TRANSACTION = {
 } as const;
 
 /**
- * 🔴 **The one apply skeleton both household erasures run** (`PRIV-3` 2b, R2b-2; R0's body moved
+ * 🔴 **The one apply skeleton every household erasure runs** (`PRIV-3` 2b, R2b-2; R0's body moved
  * here). Any refusal rolls everything back.
  *
  * ```text
