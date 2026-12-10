@@ -251,8 +251,10 @@ ALTER TABLE entry_set_quantities ADD COLUMN no_copy boolean;
   behind the same promotion gate. The lock becomes `LOCK TABLE entries, entry_sets,
 entry_set_quantities`, the writers' order (`log-row.ts` inserts the entry first; `amendRow` takes
   `FOR UPDATE OF entries` before it updates sets). The `42703` window now covers **every `entries`
-  insert** (a ✓, a weigh-in, a check-in), not only set inserts. M10's catalog read adds the column. Proof:
-  its catalog shape, and an `entries` insert that omits it stores NULL; mutation `790`.
+  insert** (a ✓, a weigh-in, a check-in), not only set inserts. M10's catalog read adds the column. Since (a) now locks `entries`, its lock timeout is `'2s'`, the
+  value this plan gives a letter that locks a table a logging write uses. Proof:
+  its catalog shape, and an `entries` insert that omits it stores NULL; mutations `790` (an SQL default)
+  and `791` (a Drizzle-side default, which only the insert proof sees).
 
 ### (d) `beta1_g1_1d_admissions` — the admissions table
 
@@ -741,7 +743,7 @@ ALTER TABLE program_assignment_weekdays ADD CONSTRAINT program_assignment_weekda
 - **Mutations:** `776` makes the bounds `'[)'` (a shared last day is accepted, and the proof goes
   red); `777` drops the `deleted_at` predicate (the soft-deleted proof goes red).
 
-**Numbers:** `760`–`790` used, from the board's blocks `760`–`779` and `780`–`799` (2026-12-01; `789` and `790` taken by (a)'s amendments, 2026-12-09 and 2026-12-10); `791`–`799` spare. Retired numbers are kept.
+**Numbers:** `760`–`791` used, from the board's blocks `760`–`779` and `780`–`799` (2026-12-01; `789`–`791` taken by (a)'s amendments, 2026-12-09 and 2026-12-10); `792`–`799` spare. Retired numbers are kept.
 
 ## Maintainer steps (routed through the board)
 

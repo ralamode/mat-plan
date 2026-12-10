@@ -18,9 +18,11 @@
 -- LOCKS: an explicit ACCESS EXCLUSIVE on entries, then entry_sets, then entry_set_quantities, the order
 -- logRow writes them (the entry in log-row.ts, then insertEntrySetRows), so the migration cannot
 -- deadlock against a writer holding one and waiting for the next. Held to commit; entries' ADD COLUMN
--- is catalog-only (no CHECK, no scan), and the hold is the two quantity tables' short scans (production's row counts are in the PR,
--- not here: a dated fact does not belong in a forward-only file). lock_timeout 5s: a 55P03 leaves the
--- file pending, which opens the deploy window below, so failing fast matters less than applying.
+-- is catalog-only (no CHECK, no scan), and the hold is entry_sets' and entry_set_quantities' short
+-- scans (production's row counts are in the PR, not here: a dated fact does not belong in a
+-- forward-only file). lock_timeout 2s (the plan's value for a letter that locks a table every logging
+-- write and day read uses): a 55P03 queues those for at most 2s per lock, and behind the promotion gate
+-- a failed apply only costs a re-dispatch.
 --
 -- DEPLOY WINDOW: the OLD app works on either schema; the NEW app needs this applied first. Until it
 -- applies, Drizzle's insert names every column, so every entries insert fails 42703 (every logging
@@ -33,7 +35,7 @@
 -- Re-dispatch the workflow that failed (migrate.yml or migrate-preview.yml) at once, on a SHA that
 -- contains this file; nothing else merges while it is pending (docs/runbooks.md → "A pending
 -- migration wedges prod"). If its build was promoted, roll Vercel back first.
-SET lock_timeout = '5s';--> statement-breakpoint
+SET lock_timeout = '2s';--> statement-breakpoint
 SET statement_timeout = '60s';--> statement-breakpoint
 LOCK TABLE "entries", "entry_sets", "entry_set_quantities" IN ACCESS EXCLUSIVE MODE;--> statement-breakpoint
 ALTER TABLE "entries" ADD COLUMN "amended_at" timestamp with time zone;--> statement-breakpoint

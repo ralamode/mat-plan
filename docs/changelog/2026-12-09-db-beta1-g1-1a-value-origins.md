@@ -11,8 +11,10 @@ No screen changes; nothing writes the new columns yet.
   row was last amended (set by the amend, cleared by the revive), so a replayed ✓ can answer that the
   row changed since.
   `db:verify` proves each CHECK refuses `'unknown'`, set `0` and a FALSE `no_copy` by name, accepts every
-  member, sets `1` and `2` and NULL, and equals `VALUE_ORIGINS` both ways; mutations `760`, `761`,
-  `789` and `790` prove those proofs can fail.
-- **Docs:** the privacy inventory names the five columns (§1a, §2, §6, re-review trigger 3), the
+  member, sets `1` and `2` and NULL, and equals `VALUE_ORIGINS` both ways, and that `amended_at` has no
+  default and an `entries` insert that leaves it out stores NULL; mutations `760`, `761`, `789`, `790`
+  and `791` prove those proofs can fail.
+- **Docs:** the privacy inventory names the six columns (§1a, §2, §6, re-review trigger 3), the
   program contract's owed list drops line `1a` and its guide records the proof, and the chunk 1 plan
-  records the `no_copy` CHECK.
+  records the `no_copy` CHECK and the `amended_at` amendment, the runbook names `0033`'s deploy window,
+  and the architecture diagram shows `entries.amended_at`.

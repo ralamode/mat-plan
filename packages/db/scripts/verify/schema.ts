@@ -3087,7 +3087,7 @@ async function verifyChunk1a({ A_SCOPE }: VerifyContext): Promise<void> {
       .limit(1);
     assert.ok(set && quantity, 'chunk 1 (a): a logged set and quantity exist to probe');
 
-    // An insert that does not name `amended_at` (what every deployed writer sends) stores NULL.
+    // An insert that leaves `amended_at` to DEFAULT (what every deployed writer sends) stores NULL.
     const blockId = await mkTemplateBlock(asTx(tx), A_SCOPE, 'chunk-1a');
     const {
       amendedAt: _amendedAt,
