@@ -9,10 +9,18 @@ import { householdScopeForScript } from '../../src/writers/household-scope-scrip
 import { seedTargetIssue } from '../corrections/erasure-gates';
 import { CorrectionRefusal, redactedFailure } from '../corrections/redact';
 import {
+  assertCleared,
+  isEndpointLabel,
+  LEDGER_GRAINS,
+  type LedgerClearance,
+  type LedgerGrain,
+} from './ledger';
+import {
   CATALOG_DEPENDENTS,
   CATALOG_GLOBAL_ONLY,
   CATALOG_KEYS,
   COPIED_TABLES,
+  LEDGER_GRAIN_TABLES,
   RESTORE_COLUMN_TYPES,
   RESTORE_NAME,
   RESTORE_PLAN,
@@ -29,10 +37,13 @@ import {
  *   catalog row that names something else, and an id above a sequence; then inserts, graph reversed;
  *   then re-extracts from the target and compares every `copy` table with the source.
  *
- * **What this module does not do** (PR 4a, 4b): read the environment, open a connection, check the
- * ledger or the migration journal, gate the target, or decide `COMMIT`. A dry run and `--apply` are
- * the same calls; the caller rolls back or commits. Each function needs a transaction: both set
- * `SET LOCAL` timeouts and `TimeZone = 'UTC'` first, and `setLocalTimeouts` throws outside one.
+ * **What this module does not do**: read the environment, open a connection, read the ledger or the
+ * migration journal, gate the target, or decide `COMMIT` (the runner, `scripts/restore/run.ts`). But
+ * {@link copyHousehold} copies nothing without a `LedgerClearance`, which only the ledger check
+ * (`ledger.ts`'s `clearRestore`) constructs, for exactly this extract's ids and source. A dry run and
+ * `--apply` are the same calls; the caller rolls back or commits. Each function needs a transaction:
+ * both set `SET LOCAL` timeouts and `TimeZone = 'UTC'` first, and `setLocalTimeouts` throws outside
+ * one.
  *
  * **Byte-faithful by construction.** Rows travel as Postgres's own JSON text and are never parsed in
  * JS: a JS `Date` cuts `timestamptz` to milliseconds (and `updated_at` is the token LWW and the
@@ -44,9 +55,10 @@ import {
  * exported function throws goes through `redactedFailure` here, because the inserts bind a whole
  * table's rows and drizzle puts bound parameters in its error message, `params` and `cause`.
  *
- * ⚠️ **The source's isolation is the caller's.** The extract is about 30 statements; on a source with
- * writers, READ COMMITTED could see a child row its parent read missed. The held branch has no
- * writers; PR 4b's runner opens the source read-only (and should open it `REPEATABLE READ`).
+ * **The source is read in one snapshot, read-only.** The extract is about 30 statements; on a source
+ * with writers, READ COMMITTED could see a child row its parent read missed. The held branch has no
+ * writers, and the extract refuses unless its transaction is `REPEATABLE READ` (or `SERIALIZABLE`)
+ * and read-only, so a caller cannot forget either.
  *
  * ⚠️ **Restored rows keep their old `updated_at`.** A v1.5 sync keyed on it would not see them as
  * changed; that is a constraint on sync's design, not something this module fixes.
@@ -79,10 +91,21 @@ export type OutsideRows = {
   readonly json: string;
 };
 
-/** What `extractHousehold` read from the source. Holds a household's data: never print it. */
+/**
+ * 🔴 What `extractHousehold` read from the source. Holds a household's data: never print it. The
+ * value `extractHousehold` returns prints counts only through `JSON.stringify` and `console.log`
+ * (`countsOnly`); a spread copy does not keep that.
+ */
 export type HouseholdExtract = {
   readonly householdPublicId: string;
   readonly householdId: number;
+  /** The source's endpoint label, as the caller derived it from the URL it reads (ledger `source:`). */
+  readonly sourceLabel: string;
+  /**
+   * Every public id the copy would bring back, by ledger grain (`LEDGER_GRAIN_TABLES`), canonical,
+   * read in SQL: what the ledger check is run against, and what the copy compares the clearance with.
+   */
+  readonly ids: Readonly<Record<LedgerGrain, readonly string[]>>;
   /** The `copy` tables, in `HOUSEHOLD_GRAPH` order. */
   readonly tables: readonly ExtractedTable[];
   readonly outside: readonly OutsideRows[];
@@ -222,6 +245,44 @@ async function prepare(exec: Reads): Promise<void> {
   await exec.execute(sql`SELECT set_config('TimeZone', 'UTC', true)`);
 }
 
+/** The isolation levels that read every statement of a transaction from one snapshot. */
+const SNAPSHOT_ISOLATION: readonly string[] = ['repeatable read', 'serializable'];
+
+/**
+ * {@link prepare}, for the source: refuses unless the caller's transaction reads one snapshot and
+ * cannot write (Tech-Debt (Beta 1) "The restore's copy runs with no ledger evidence…", item 3).
+ */
+async function prepareSource(exec: Reads): Promise<void> {
+  const [s] = rowsOf<{ ro: string; iso: string }>(
+    await exec.execute(sql`
+      SELECT current_setting('transaction_read_only') AS ro,
+             current_setting('transaction_isolation') AS iso`),
+  );
+  if (s.ro !== 'on') throw new RestoreRefusal("the source's transaction is not read-only");
+  if (!SNAPSHOT_ISOLATION.includes(s.iso)) {
+    throw new RestoreRefusal("the source's transaction is not REPEATABLE READ");
+  }
+  await prepare(exec);
+}
+
+/**
+ * `extract`, made to print counts only: `toJSON` and Node's inspect hook, not enumerable, so the
+ * object's own fields are unchanged (item 4).
+ */
+function countsOnly(extract: HouseholdExtract): HouseholdExtract {
+  const view = () => ({
+    tables: Object.fromEntries(extract.tables.map((t) => [t.table, t.rows])),
+    outside: extract.outside.length,
+  });
+  Object.defineProperties(extract, {
+    toJSON: { value: view },
+    [Symbol.for('nodejs.util.inspect.custom')]: {
+      value: () => `HouseholdExtract ${JSON.stringify(view())}`,
+    },
+  });
+  return Object.freeze(extract);
+}
+
 /** One table's rows of the household, as text: the extract and the compare read through this. */
 async function rowsAsText(
   exec: Reads,
@@ -261,15 +322,23 @@ async function householdIdOf(exec: Reads, publicId: string): Promise<number | nu
 export function extractHousehold(
   source: Reads,
   householdPublicId: string,
+  sourceLabel: string,
 ): Promise<HouseholdExtract> {
-  return redacted(() => extract(source, householdPublicId));
+  return redacted(async () => countsOnly(await extract(source, householdPublicId, sourceLabel)));
 }
 
-async function extract(source: Reads, householdPublicId: string): Promise<HouseholdExtract> {
+async function extract(
+  source: Reads,
+  householdPublicId: string,
+  sourceLabel: string,
+): Promise<HouseholdExtract> {
   if (!uuidSchema.safeParse(householdPublicId).success) {
     throw new RestoreRefusal('the household id is not a UUID');
   }
-  await prepare(source);
+  if (!isEndpointLabel(sourceLabel)) {
+    throw new RestoreRefusal("the source's label is not an endpoint label");
+  }
+  await prepareSource(source);
   const householdId = await householdIdOf(source, householdPublicId);
   if (householdId === null) throw new RestoreRefusal('the source does not hold the household');
   const scope = householdScopeForScript(householdId);
@@ -352,6 +421,17 @@ async function extract(source: Reads, householdPublicId: string): Promise<Househ
       SELECT ${schema.profiles.publicId}::text FROM ${schema.profiles}
        WHERE ${graphByName.get('profiles')!.householdRows(scope)}`),
   );
+  const grainIds = {} as Record<LedgerGrain, readonly string[]>;
+  for (const grain of LEDGER_GRAINS) {
+    const g = graphByName.get(LEDGER_GRAIN_TABLES[grain])!;
+    grainIds[grain] = Object.freeze(
+      rowsOf<{ id: string }>(
+        await source.execute(sql`
+          SELECT ${g.table}.public_id::text AS id FROM ${g.table}
+           WHERE ${g.householdRows(scope)} ORDER BY 1`),
+      ).map((r) => r.id),
+    );
+  }
   const members = rowsOf<{ role: string; hidden: boolean; n: number }>(
     await source.execute(sql`
       SELECT ${schema.householdMembers.role} AS role,
@@ -364,6 +444,8 @@ async function extract(source: Reads, householdPublicId: string): Promise<Househ
   return {
     householdPublicId,
     householdId,
+    sourceLabel,
+    ids: Object.freeze(grainIds),
     tables,
     outside,
     unkeyed,
@@ -400,22 +482,57 @@ export function extractIssue(extract: HouseholdExtract): string | null {
 
 /**
  * Copy `extract` into the target, inside the caller's transaction, after every check this module
- * owns, in this order: the household is absent (live or hidden); `extractIssue`; every row outside
- * the household reads the same `CATALOG_KEYS` key on the target; every copied id is at or below its
- * table's sequence. Then the inserts, graph reversed, ids kept, and the compare. Any failure throws,
- * and the caller rolls back.
+ * owns, in this order: `clearance` is the ledger check's own; the household is absent (live or
+ * hidden); `extractIssue`; the clearance was issued for this extract (`clearanceIssue`); every row
+ * outside the household reads the same `CATALOG_KEYS` key on the target; every copied id is at or
+ * below its table's sequence. Then the inserts, graph reversed, ids kept, and the compare. Any
+ * failure throws, and the caller rolls back.
  */
-export function copyHousehold(target: Reads, extract: HouseholdExtract): Promise<CopyReport> {
-  return redacted(() => copy(target, extract));
+export function copyHousehold(
+  target: Reads,
+  extract: HouseholdExtract,
+  clearance: LedgerClearance,
+): Promise<CopyReport> {
+  return redacted(() => copy(target, extract, clearance));
 }
 
-async function copy(target: Reads, extract: HouseholdExtract): Promise<CopyReport> {
+/**
+ * Why `clearance` does not cover `extract`, or `null`: the ledger was checked for another household,
+ * another source, or other ids at some grain (item 6: an empty or short id list must not clear a
+ * longer one). Compared as sets of canonical ids, grain by grain. Pure.
+ */
+export function clearanceIssue(
+  clearance: LedgerClearance,
+  extract: HouseholdExtract,
+): string | null {
+  if (clearance.household !== extract.householdPublicId) {
+    return 'the ledger was checked for another household';
+  }
+  if (clearance.source !== extract.sourceLabel) {
+    return 'the ledger was checked for another source';
+  }
+  for (const grain of LEDGER_GRAINS) {
+    const cleared = new Set(clearance.extract[grain]);
+    const read = new Set(extract.ids[grain]);
+    if (cleared.size !== read.size || [...read].some((id) => !cleared.has(id))) {
+      return `the ledger was checked against other ${grain} ids than the extract holds`;
+    }
+  }
+  return null;
+}
+
+async function copy(
+  target: Reads,
+  extract: HouseholdExtract,
+  clearance: LedgerClearance,
+): Promise<CopyReport> {
+  assertCleared(clearance);
   await prepare(target);
 
   if ((await householdIdOf(target, extract.householdPublicId)) !== null) {
     throw new RestoreRefusal('the target already holds the household (live or hidden)');
   }
-  const issue = extractIssue(extract);
+  const issue = extractIssue(extract) ?? clearanceIssue(clearance, extract);
   if (issue) throw new RestoreRefusal(issue);
 
   for (const o of extract.outside) {
