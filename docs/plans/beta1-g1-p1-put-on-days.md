@@ -109,8 +109,8 @@ Lenses: `ux-reviewer` (once, all three sub-lenses, before implementation, on the
 was drawn from) and `correctness-reviewer` (product code, on the diff). No external read: this row
 of AGENTS.md → Review by risk owes none.
 
-> Panel cost: ux 75k · 1m21s (a first run was cut off by the usage limit and re-run).
-> Models: high-stakes no · ux: opus.
+> Panel cost: ux 75k · 1m21s (a first run was cut off by the usage limit and re-run); correctness 104k · 3m37s.
+> Models: high-stakes no · ux: opus · correctness: opus.
 
 ⚠️ This plan was committed with the code, not before it. The proposal was reviewed before
 implementation; the line count put it over the plan threshold only once built.
@@ -128,3 +128,17 @@ implementation; the line count put it over the plan threshold only once built.
 | S6      | "All N program days" promises more than a fixed list              | **accepted**; the week-editor warning deferred  | The shortcut names its days, "Every program day (Mon, Tue, …)". The warning is out of scope                                                                      |
 | N1–N5   | Intro, effect line, "rest", a list, a full stop                   | **accepted** (N5 moot: no new string reuses it) | `DAYS_COPY.putOnIntro`; `notTheirDay`; "rest"; a `<ul>`                                                                                                          |
 | Outside | The day grid clips at 200% zoom (already so in the week editor)   | **held for tech debt**                          | A row in the sheet's Tech-Debt tab: `DaysFieldset` needs a container query at 200% zoom                                                                          |
+
+### Correctness (round 1, on the diff)
+
+No P0 or P1. The live path (no `changeDays`) was checked to send and show exactly what it did.
+
+| #    | Finding (short)                                                                           | Verdict                                 | Resolution                                                                                                                            |
+| ---- | ----------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| P2-1 | The start-line test passed without the day filter (Monday is the next workout either way) | **held at P2, fixed** (test only)       | It picks Wednesday; a probe with the filter removed goes red                                                                          |
+| P2-2 | "Monday first" could not tell from Sunday first (Sunday is a rest day)                    | **held at P2, fixed** (test only)       | The no-workout program's case taps Sunday, then Monday, and expects `[1, 0]`                                                          |
+| P2-3 | No test for the no-workout program or for back-on plus new                                | **held at P2, fixed** (tests only)      | Two cases added                                                                                                                       |
+| P2-4 | With no workout on a day its checkbox read "Monday: "                                     | **held at P2, fixed** (one line)        | `dayWorkoutsLabel` names the day alone when it has no workout                                                                         |
+| P2-5 | Nothing fails CI if `changeDays` is wired before the all-seven check goes                 | **held at P2, outside this PR's files** | Tech-Debt row "No test fails if changeDays is wired live while putOnAction still refuses fewer than seven weekdays" (contract-shapes) |
+| P2-6 | A test title claimed a send it does not make; the e2e day locator had no `exact`          | **held at P2, fixed** (one line each)   | Renamed; `exact: true`                                                                                                                |
+| Also | A picked day that became a rest day under the open sheet would still be sent              | **fixed** (one line)                    | `pickedDays` leaves rest days out                                                                                                     |

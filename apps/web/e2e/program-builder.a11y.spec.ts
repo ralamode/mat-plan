@@ -157,7 +157,7 @@ test('the Put-on dialog asking for days meets the a11y bar at 360px (Beta 1 spec
   const monday = view.week[1].map(
     (slot) => view.workouts.find((w) => w.workoutPublicId === slot.workoutPublicId)!.name,
   );
-  await dialog.getByRole('checkbox', { name: dayWorkoutsLabel(1, monday) }).check();
+  await dialog.getByRole('checkbox', { name: dayWorkoutsLabel(1, monday), exact: true }).check();
   await expectNoAxeViolations(page, 'Put-on dialog with days');
   await expectTapTargets(page, 'Put-on dialog with days');
   await expectNoOverflowWithin(dialog, 'Put-on dialog with days');

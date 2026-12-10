@@ -184,7 +184,8 @@ export function PutOn({
   const restDays = new Set(
     programDays.length ? MONDAY_FIRST.filter((d) => !program.week[d].length) : [],
   );
-  const pickedDays = MONDAY_FIRST.filter((d) => days.has(d));
+  // A day picked before the week changed under the sheet and made it a rest day is not sent.
+  const pickedDays = MONDAY_FIRST.filter((d) => days.has(d) && !restDays.has(d));
   const allPicked = programDays.every((d) => days.has(d));
   const daysName = fresh.length === 1 ? fresh[0]! : null;
   // Workouts none of the picked days has: what this pick leaves out of their week (UX S1).

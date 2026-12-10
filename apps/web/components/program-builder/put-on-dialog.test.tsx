@@ -456,7 +456,7 @@ describe('Put on with chosen days (Beta 1 spec P1)', () => {
   const monday = () => day(dayWorkoutsLabel(1, workoutsOf(1)));
   const wednesday = () => day(dayWorkoutsLabel(3, workoutsOf(3)));
 
-  it('asks for no days until Change days is wired: every weekday is sent, as before', () => {
+  it('asks for no days until Change days is wired (the send of all seven: the test above)', () => {
     page();
     openDialog();
     expect(within(dialog()).queryByRole('group', { name: daysLegend(null) })).toBeNull();
@@ -537,12 +537,13 @@ describe('Put on with chosen days (Beta 1 spec P1)', () => {
     openDialog();
     fireEvent.click(box(adult.name));
     expect(within(dialog()).getByText(DAYS_COPY.pickToSee)).toBeTruthy();
-    // Today (the fixture's Saturday) has workouts, but not on the picked Monday.
-    fireEvent.click(monday());
-    const nextMonday = addDays(familyProgram.today, 2);
+    // Today (the fixture's Saturday) has workouts, but not on the picked Wednesday. Unfiltered,
+    // the first workout would be Monday's: Wednesday's proves the line counts picked days only.
+    fireEvent.click(wednesday());
+    const nextWednesday = addDays(familyProgram.today, 4);
     expect(
       within(dialog()).getByText(
-        startEffectText('today', [], { day: nextMonday, workouts: workoutsOf(1) }, true),
+        startEffectText('today', [], { day: nextWednesday, workouts: workoutsOf(3) }, true),
       ),
     ).toBeTruthy();
     fireEvent.click(day(dayWorkoutsLabel(6, workoutsOf(6))));
@@ -559,6 +560,43 @@ describe('Put on with chosen days (Beta 1 spec P1)', () => {
     fireEvent.click(keep(1));
     await waitFor(() => expect(all.putOn).toHaveBeenCalled());
     expect(vi.mocked(all.putOn!).mock.calls[0]![0].weekdays).toEqual([...WEEKDAYS]);
+  });
+
+  it('a program with no workout yet: every day can be picked, no shortcut, sent Monday first', async () => {
+    const empty = {
+      ...familyProgram,
+      week: { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] },
+    };
+    const all = daysPage(empty);
+    openDialog();
+    fireEvent.click(box(adult.name));
+    const sunday = day(dayWorkoutsLabel(0, []));
+    expect(sunday.getAttribute('aria-disabled')).toBeNull();
+    expect(within(dialog()).queryByRole('button', { name: everyProgramDayLabel([]) })).toBeNull();
+    fireEvent.click(sunday);
+    fireEvent.click(day(dayWorkoutsLabel(1, [])));
+    fireEvent.click(start(1));
+    await waitFor(() => expect(all.putOn).toHaveBeenCalled());
+    // Sunday was tapped first: sent Monday first, so Sunday is last.
+    expect(vi.mocked(all.putOn!).mock.calls[0]![0].weekdays).toEqual([1, 0]);
+  });
+
+  it('someone back on and someone new: the days are asked for the new one and sent for both', async () => {
+    const all = daysPage(familyProgramAfterTakeOff);
+    openDialog();
+    const off = familyProgramAfterTakeOff.athletes.find((a) => a.lastDay)!;
+    fireEvent.click(box(off.name));
+    fireEvent.click(box(adult.name));
+    expect(daysGroup(adult.name)).toBeTruthy();
+    fireEvent.click(monday());
+    expect(within(dialog()).getByText(startingOnDaysText([adult.name], [1]))).toBeTruthy();
+    fireEvent.click(start(1));
+    await waitFor(() => expect(all.putOn).toHaveBeenCalled());
+    const sent = vi.mocked(all.putOn!).mock.calls[0]![0];
+    expect(sent.weekdays).toEqual([1]);
+    expect(new Set(sent.profilePublicIds)).toEqual(
+      new Set([off.profilePublicId, adult.profilePublicId]),
+    );
   });
 
   it('two new people share one list of days, and are told so', () => {

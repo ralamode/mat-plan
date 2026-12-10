@@ -37,9 +37,9 @@ const shortDays = (days: readonly number[]) => formatList(days.map((d) => weekda
 
 /** The day fieldset's legend: one new person's name, or "Their days". */
 export const daysLegend = (name: string | null) => (name ? `${name}’s days` : DAYS_COPY.theirDays);
-/** A day the program has a workout on, as the checkbox is read: "Monday: Strength". */
+/** A day as its checkbox is read: "Monday: Strength", or "Monday" when it has no workout. */
 export const dayWorkoutsLabel = (day: number, workouts: readonly string[]) =>
-  `${weekdayName(day)}: ${formatList(workouts)}`;
+  workouts.length ? `${weekdayName(day)}: ${formatList(workouts)}` : weekdayName(day);
 /** A day it has none on: inactive, and said why. */
 export const dayRestLabel = (day: number) => `${weekdayName(day)}: no workout in this program`;
 /** The shortcut names the days it picks (UX S6): a later day added to the week is not one of them. */
