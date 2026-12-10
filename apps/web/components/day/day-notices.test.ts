@@ -7,7 +7,14 @@ import {
 } from '@mat-plan/shared/program/fixtures';
 import { describe, expect, it } from 'vitest';
 
-import { dayPageView, lookAheadFallsBack, offersProgramsLink, startsTomorrow } from './day-notices';
+import {
+  dayPageView,
+  lookAheadFallsBack,
+  nothingLoggedNotice,
+  offersProgramsLink,
+  restNotice,
+  startsTomorrow,
+} from './day-notices';
 
 /** What the day page shows around the screen (FAM-1 12c; maintainer, 2026-11-17). */
 
@@ -109,5 +116,51 @@ describe('startsTomorrow (D46)', () => {
   it('only for an athlete on no program today: never and yes do not say it', () => {
     expect(startsTomorrow({ ...today, onProgram: ON_PROGRAM.never })).toBe(false);
     expect(startsTomorrow({ ...today, onProgram: ON_PROGRAM.yes })).toBe(false);
+  });
+});
+
+/** `plan` with every workout moved away to the next day (P4; chunk 3a L1-3). */
+function movedAwayFrom(plan: DayPlan): DayPlan {
+  const moved = structuredClone(plan);
+  // Every program's: the day is left with nothing due on it.
+  moved.movedAway = moved.workouts
+    .filter((w) => w.programPublicId && w.workoutPublicId)
+    .map((w) => ({
+      programPublicId: w.programPublicId!,
+      workoutPublicId: w.workoutPublicId!,
+      name: w.name,
+      fromDay: moved.day,
+      toDay: addDays(moved.day, 1),
+      firstDueDay: moved.day,
+    }));
+  moved.workouts = [];
+  expect(moved.movedAway.length).toBeGreaterThan(0);
+  return moved;
+}
+
+describe('a day whose workout moved away (P4; chunk 3a L1-3)', () => {
+  it('its program is not resting: no "Rest day" beside the "moved to" line', () => {
+    // Control: with nothing moved, the same emptied day is a rest day.
+    const emptied = { ...structuredClone(tomorrowReadOnly), workouts: [] };
+    expect(restNotice(emptied)?.allRest).toBe(true);
+    const moved = movedAwayFrom(tomorrowReadOnly);
+    const rest = restNotice(moved);
+    expect(rest?.allRest ?? false).toBe(false);
+    // A program left resting (one with nothing due that day) may still be named; a moved one never.
+    for (const program of moved.programs.filter((p) =>
+      moved.movedAway!.some((m) => m.programPublicId === p.programPublicId),
+    ))
+      expect(rest?.text ?? '').not.toContain(program.name);
+  });
+
+  it('a past day that shows only logged rows does not say "nothing logged"', () => {
+    const past = { ...structuredClone(closedDayLoggedOnly), workouts: [] };
+    expect(nothingLoggedNotice(past)).not.toBeNull();
+    expect(nothingLoggedNotice(movedAwayFrom(closedDayLoggedOnly))).toBeNull();
+  });
+
+  it('a future day with nothing left on it: no Coming up', () => {
+    expect(dayPageView(tomorrowReadOnly, page({ future: true })).notice).toBe('comingUp');
+    expect(dayPageView(movedAwayFrom(tomorrowReadOnly), page({ future: true })).notice).toBeNull();
   });
 });
