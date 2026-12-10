@@ -372,6 +372,22 @@ describe('the athlete list keeps its place through a switch, and shows the marke
     expect({ landed, fallback }).toEqual({ landed: [200], fallback: [200] });
   });
 
+  it('a marked row outside the kept offset is revealed before the first paint too', () => {
+    const { unmount } = render(on(5));
+    scrollList(200);
+    unmount();
+
+    const seen: number[] = [];
+    render(
+      <>
+        {on(0)}
+        <BeforePaint seen={seen} />
+      </>,
+    );
+    // Row 0 spans 0–62, above the kept 200: a passive reveal would paint it out of view first.
+    expect(seen).toEqual([0]);
+  });
+
   it("the fallback's rail keeps it too", () => {
     const { unmount } = render(on(0));
     scrollList(200);
