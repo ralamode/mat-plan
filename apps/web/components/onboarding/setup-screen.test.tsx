@@ -178,6 +178,35 @@ describe('SetupScreen', () => {
     expect(setupHousehold).not.toHaveBeenCalled();
   });
 
+  it('focuses the retry callout even when the next frame comes before the callout renders', async () => {
+    // A frame callback that runs at once is the worst case of a loaded machine: before React has
+    // rendered the callout. Focus has to wait for the callout itself, not for a frame.
+    vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => {
+      run(0);
+      return 0;
+    });
+    try {
+      mount(() => Promise.resolve(SETUP_RESULTS.retry));
+      fireEvent.change(field(), { target: { value: 'Home team' } });
+      fireEvent.click(submit());
+      const callout = await screen.findByText(COPY.retry);
+      await waitFor(() => expect(document.activeElement).toBe(callout));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  // Pins behaviour the old code also had when it won the race; it guards the effect's key.
+  it('a second retry in a row moves focus back to the callout', async () => {
+    mount(() => Promise.resolve(SETUP_RESULTS.retry));
+    fireEvent.change(field(), { target: { value: 'Home team' } });
+    fireEvent.click(submit());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByText(COPY.retry)));
+    field().focus();
+    fireEvent.click(submit());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByText(COPY.retry)));
+  });
+
   it('retry shows the callout, focuses it, keeps the name, and resends the same clientId', async () => {
     let answer: SetupResult = SETUP_RESULTS.retry;
     const { setupHousehold } = mount(() => Promise.resolve(answer));
