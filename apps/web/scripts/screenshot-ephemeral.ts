@@ -335,7 +335,7 @@ const STATES = {
   'bodyweight-far-note': seedClosedDays,
   'bodyweight-far-note-unit': seedClosedDays,
   // BETA1-G1 3a L2-1 — today's logged weight and its change since the weigh-in before (L12):
-  // folded to one line on arrival, the change its detail; then opened, the line under the row.
+  // folded to one line on arrival (the weight only, for now); then opened, the line under the row.
   'bodyweight-change': seedWeightChange,
   'bodyweight-change-open': seedWeightChange,
   // V1-24 3b-bw — the editor with its field emptied (the ✓ named Clear), and the row after the clear.
@@ -1062,12 +1062,10 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await section.getByRole('group', { name: /^Check the number/ }).waitFor();
   },
   'bodyweight-change': async (page) => {
-    // BETA1-G1 3a L2-1: the folded line, its detail the change since the weigh-in before.
+    // BETA1-G1 3a L2-1: the folded line, which keeps only the weight for now (the change line as
+    // its detail is held for L1-6's narrow layout).
     const section = page.getByRole('region', { name: BODYWEIGHT_COPY.heading });
-    await section
-      .getByRole('heading')
-      .getByRole('button', { name: /Since / })
-      .waitFor();
+    await section.getByRole('heading').getByRole('button', { expanded: false }).waitFor();
   },
   'bodyweight-change-open': async (page) => {
     // BETA1-G1 3a L2-1: opened, the change line under the logged row.

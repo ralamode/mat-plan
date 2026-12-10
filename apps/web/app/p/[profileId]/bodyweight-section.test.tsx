@@ -638,12 +638,12 @@ describe('BodyweightSection — the change since the weigh-in before (BETA1-G1 3
     expect(changeLine()).toBeNull();
   });
 
-  it("folded, the line is the section line's detail; open, it describes Change", () => {
+  it('folded, the line stays out of the section line (held for L1-6); open, it describes Change', () => {
     render(section({ logged: [weight(70.9)], prior: prior() }));
     const line = WEIGH_IN_COPY.since('Tue', '+0.4 lb', WEIGH_IN_COPY.more('0.4 lb'));
     expect(
       screen.getByRole('heading', { level: 2 }).querySelector('button')!.getAttribute('aria-label'),
-    ).toBe(`${BODYWEIGHT_COPY.heading}, ${line}, ${shown(weight(70.9))}`);
+    ).toBe(`${BODYWEIGHT_COPY.heading}, ${shown(weight(70.9))}`);
     openFolded();
     const change = screen.getByRole('button', {
       name: changeLabel(BODYWEIGHT_COPY.changeSubject, shown(weight(70.9))),

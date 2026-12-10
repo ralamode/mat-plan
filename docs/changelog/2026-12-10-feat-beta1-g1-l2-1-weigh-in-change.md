@@ -8,9 +8,11 @@
     unit)", and never converts it.
   - The line shows on every day with one logged weight, read-only days included. Two weights on
     one day still show as a problem to resolve, with no line.
-  - When the weigh-in section folds to one line, the line carries the change too. Screen readers
-    hear it as the Change button's description, and after a ✓ the announcement names the weight
-    and its change: "Bodyweight logged: 72 lb. Since Wed: +1.5 lb (1.5 lb more)".
+  - Screen readers hear it as the Change button's description, and after a ✓ the announcement
+    names the weight and its change: "Bodyweight logged: 72 lb. Since Wed: +1.5 lb (1.5 lb more)".
+  - When the section folds to one line, that line still shows only the weight for now: on a 320px
+    phone with large text the folded line is too narrow to carry the change as well, so the change
+    joins it once that layout is fixed.
   - The wording is the same plain difference on every profile, a child's included: no goal, rate
     or "cut" wording, and no figure but the difference.
   - A browser test checks the line on the live page with and without a weigh-in before, and at

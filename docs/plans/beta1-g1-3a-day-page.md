@@ -280,6 +280,14 @@ goes in `day-page.md`. Files: `set-table.tsx`, `row-parts.tsx`, `workout-card.ts
 gutter is not the day screen's: it is `PAGE_COLUMN_BOX_CLASS` (`lib/constants.ts`), applied in
 `components/layout/app-shell.tsx`, so narrowing it changes every page, as the prototype does (R10).
 
+_Amended 2026-12-10 (board `lane/day-page-2/folded-detail-held`): L1-6 also lays out the folded
+section line (`collapsed-line.tsx`) at 20rem. At 320 px with 200% text its text column is about
+35 px beside the count, so "Bodyweight" wraps a letter at a time; L2-1 (#1010) measured the line at
+1186 px with its change line as the `detail`, and held the detail back. L1-6 stacks the line's
+parts at `narrow:`, then passes L2-1's change line as Bodyweight's `detail` again
+(`bodyweight-section.tsx`, a one-line seat-2 hunk) with a folded check at 320 px and 200% text in
+`bodyweight-receipt.spec.ts`._
+
 **The arithmetic, written into `day-page.md` with the rules.** L1-6 takes the prototype's whole
 enlarged-text rule set at 20rem (`index.html:2125-2145`), not the fields alone: the page's side
 padding to 0.5rem and the workout band's `-mx-4 px-4` with it (`PAGE_COLUMN_BOX_CLASS` and

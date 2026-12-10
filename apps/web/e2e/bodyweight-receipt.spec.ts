@@ -29,8 +29,8 @@ import {
  * e2e database is fresh per run, so one athlete per run is this file's cost per test.)
  *
  * With L12's change line on each logged weight (BETA1-G1 3a, L2-1): "First weigh-in" with none before,
- * else the change since yesterday's, on the row, in the ✓'s announcement, describing Change, and in
- * the folded line.
+ * else the change since yesterday's, on the row, in the ✓'s announcement and describing Change. Not
+ * in the folded line yet (board `lane/day-page-2/folded-detail-held`).
  *
  * Covered elsewhere: every copy state, the archived refusal and the island's focus rules
  * (`bodyweight-section.test.tsx`, `single-value-live.test.tsx`); 360px and axe (`a11y.spec.ts`).
@@ -117,11 +117,12 @@ test('log with ✓, change, clear with a blank ✓, then re-enter, with focus at
   const sinceAgain = gainSince(AGAIN, YESTERDAY, isoDaysAgo(1));
   await expect(status).toHaveText(announcedLog(AGAIN, sinceAgain));
   // A fresh server render agrees: the writes reached the rows, not only the client. Coming back to
-  // a logged day, the weight is one line that shows it, with its change (FAM-1 12c-iii; L12).
+  // a logged day, the weight is one line that shows it (FAM-1 12c-iii); its change line is inside,
+  // not the folded line's detail yet (board `lane/day-page-2/folded-detail-held`).
   await page.reload({ waitUntil: 'networkidle' });
   await expect(
     section.getByRole('heading').getByRole('button', { expanded: false }),
-  ).toHaveAccessibleName(`${BODYWEIGHT_COPY.heading}, ${sinceAgain}, ${shownWeight(AGAIN)}`);
+  ).toHaveAccessibleName(`${BODYWEIGHT_COPY.heading}, ${shownWeight(AGAIN)}`);
 
   // ── Yesterday: clear it, and its re-entry shows no hint (nothing before it) ────────────────
   await page.goto(`${route}?d=${isoDaysAgo(1)}`, { waitUntil: 'networkidle' });
