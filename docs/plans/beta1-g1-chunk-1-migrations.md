@@ -127,8 +127,8 @@ one-letter-per-migration list governs, and those two would ship as four PRs.
 - **Each migration's SQL:**
   - a header with the why, the locks and the row counts;
   - `SET lock_timeout` and `SET statement_timeout = '60s'`, each followed by a breakpoint. The lock
-    timeout is `'5s'`, except `'2s'` for (f), (h)–(i), (j) and (l)–(m), which lock a table a live
-    read or a logging write uses;
+    timeout is `'5s'`, except `'2s'` for (a) (since its 2026-12-10 amendment), (f), (h)–(i), (j) and
+    (l)–(m), which lock a table a live read or a logging write uses;
   - Squawk's output pasted in the PR;
   - each `-- squawk-ignore` directly above its statement, with its reason on the line above it,
     never inline ([lessons.md](../lessons.md)).
@@ -791,9 +791,9 @@ Every lock estimate above is against these sizes. M3 is re-run only before (b), 
 | (l)–(m) fails in `migrate.yml` on an overlap and blocks the queue                                   | M7 first. An overlap is the retryable case: a guarded correction fixes the rows, then the workflow is re-dispatched. An unavailable extension is the permanent case (§ The queue). An applied migration is never edited |
 | The extension can't be created by a migrator's role, and the pending batch fails                    | M2 on a Neon branch with that role, in production and preview. If it fails, (l)–(m) doesn't exist                                                                                                                       |
 | A migration from another queue lands between letters                                                | Only lane A writes migrations for Beta 1 (milestone). Each letter regenerates on top of `main`                                                                                                                          |
-| Lock waits on a table a live read or logging uses                                                   | Deploy windows; `lock_timeout` of 2 s for (f), (h)–(i), (j) and (l)–(m), 5 s elsewhere, so a blocked DDL fails fast rather than queueing writes behind it                                                               |
+| Lock waits on a table a live read or logging uses                                                   | Deploy windows; `lock_timeout` of 2 s for (a), (f), (h)–(i), (j) and (l)–(m), 5 s elsewhere, so a blocked DDL fails fast rather than queueing writes behind it                                                          |
 | The build from a merge serves before its migration applies (`42703` on every insert into the table) | Windows for (a), (b) and (e); M10 confirms the apply; if it fails, roll Vercel back and re-dispatch (§ The queue)                                                                                                       |
-| (a) or (j) deadlocks against a writer                                                               | Both lock `entry_sets` before `entry_set_quantities`, the writers' order, stated in each header                                                                                                                         |
+| (a) or (j) deadlocks against a writer                                                               | Both lock `entry_sets` before `entry_set_quantities` ((a) takes `entries` first), the writers' order, stated in each header                                                                                             |
 
 **Rollback:** every expand letter, (a)–(e), is undone by omission, because no deployed code
 needs to stop reading it. The contract letters are undone by a forward migration: (f)/(g) and (j)/(k)
