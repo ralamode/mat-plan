@@ -1,6 +1,6 @@
 # Privacy notice — mat-plan
 
-**Last updated: 2026-12-10. This is a beta.**
+**Last updated: 2026-12-11. This is a beta.**
 
 mat-plan is a training log for young athletes. It records what a child did in a session — the
 movements, the sets and reps, the weight lifted, and their bodyweight when they weigh in. That is
@@ -346,7 +346,10 @@ a program keeps a record of its own: the internal identifier of the household an
 removed, and of each copied workout we kept with your answer, and whether it was removed. It is
 deleted 7 days and 6 hours after the removal. If we had to ask you again, the record is kept until
 you answer or the 30 days are up: if the program is then kept, the record is deleted straight away;
-if it is removed, 7 days and 6 hours after that.
+if it is removed, 7 days and 6 hours after that. If you asked us to clear the name of the program a
+kept copy came from, the record is kept until we have cleared it, and deleted 7 days and 6 hours
+after that; if the copy is removed instead, it is deleted then, or 7 days and 6 hours after the
+program's removal if that is later.
 
 **A program, a workout or a movement you typed can't be deleted in the app, but the household owner
 can ask and it is removed.** First we tell you which athletes it affects, and offer a change that
@@ -459,6 +462,7 @@ read and approved it)_.
 the fresh start, covering every re-review above.
 **2026-12-01:** "Technical bits" now says the database keeps the time each thing was saved and, where it applies, last changed and hidden _(the maintainer approved it)_. A deletion request is confirmed on the email thread the signed consent form was exchanged on, not "the channel your invitation came through": invitations now come from the sign-in provider, and replies to them are not known to reach anyone. A request may still arrive at the address under "Asking for anything". An adult athlete asking about their own profile confirms from the address they first wrote from, twice, and the owner confirms which profile is theirs. "Everything here is entered by you" now excepts what is recorded automatically. The household's name is said to be "Home" until setup asks for one _(maintainer, 2026-12-01)_.
 **2026-12-10:** re-reviewed against the deletion record's new format and the restore it serves: every record of a deletion or removal is kept 7 days and 6 hours, the household's record says which sign-in signed the consent form, who may ask for a deleted household to be put back once that is built, and that today a deletion cannot be undone. Later the same day: everything about a person in the record kept when one athlete is erased is listed, the 3-day copy after removing one program, workout or movement is said not to be a way to undo it, and the contact address and this section now come before the change history _(the maintainer approved it)_.
+**2026-12-11:** re-reviewed against keeping a program removal's record until a kept copy's "clear the name" answer has run, rather than deleting it 7 days and 6 hours after the removal. Nothing new is kept in it.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
@@ -468,6 +472,13 @@ direction of understating what the app protects.
 **This notice must be reviewed again when** a new company starts receiving data, a retention period
 changes, a new kind of information starts being stored, sign-in goes live, or anything is made
 publicly visible. The engineering triggers are in [data-inventory.md](./data-inventory.md).
+
+## What changed on 11 December 2026
+
+- **The record of removing a program alongside an athlete is kept longer when it is still waiting
+  to clear a name.** If you asked us to clear the name of the program a kept copy came from, the
+  record is kept until we have done it, rather than deleted 7 days and 6 hours after the removal.
+  Nothing new is kept in it.
 
 ## What changed on 10 December 2026
 

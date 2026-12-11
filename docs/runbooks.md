@@ -1606,9 +1606,11 @@ something else on the two sides; an id above production's sequence; any differen
 Output names tables, counts, hosts and states, never a value: it still describes one family, so it
 stays on the terminal.
 
-**Who may ask** (a precondition, like the deletion's): the deletion's own verified requester, on
-**the channel recorded in the household's ledger entry**, never on the address the request came
-from. A valid consent withdrawal is never reversed on another adult's request. A **re-signed
+**Who may ask** (a precondition, like the deletion's): **the adult who signed the household's
+consent form**, on **the channel recorded in the household's ledger entry** (that form's email
+thread, where the deletion was confirmed), never on the address the request came from, as
+[notice.md](./privacy/notice.md) → "What remains afterwards" tells the family. A valid consent
+withdrawal is never reversed on another adult's request. A **re-signed
 consent form** is on file **before the line is marked `reversing`**, so before any `--apply` (the
 deletion removed the old one; the notice tells the family to sign again first). A household is never
 put back unbound while a form is awaited.
@@ -2604,13 +2606,13 @@ item's) is written this way:
   hides a target. **An id followed by a state word reads as a target line too**: write answers as
   `keep` or `remove` and an outcome in its own field, never `<id> removed`.
 
-| State       | When                                                                                                                                                                    |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pending`   | Nothing is removed yet: the request is recorded and waiting, the outcome is `unknown` until its read-back, or a removal is `refused: asked again` or `held: maintainer` |
-| `removed`   | The apply committed (outcome `committed`, or `unknown` read back as committed)                                                                                          |
-| `renamed`   | A typed item's name was replaced on its logs (Q12); the item still exists                                                                                               |
-| `reversing` | Household only: a restore is authorised on the verified channel and not yet read back. Written with the date and the channel before the restore's dry run               |
-| `reversed`  | Household only: the restore's `--apply` printed its commit line and a dry run since refused "already present". Written with the commit time                             |
+| State       | When                                                                                                                                                                                                |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pending`   | Nothing is removed yet: the request is recorded and waiting, the outcome is `unknown` until its read-back, or a removal is `refused: asked again` or `held: maintainer`                             |
+| `removed`   | The apply committed (outcome `committed`, or `unknown` read back as committed)                                                                                                                      |
+| `renamed`   | A typed item's name was replaced on its logs (Q12); the item still exists                                                                                                                           |
+| `reversing` | Household only: a restore is authorised on the verified channel, with the re-signed consent form on file, and not yet read back. Written with the date and the channel before the restore's dry run |
+| `reversed`  | Household only: the restore's `--apply` printed its commit line and a dry run since refused "already present". Written with the commit time                                                         |
 
 A cancelled or withdrawn request's entry is deleted when its grain says so; one that is kept for
 its restore branch (`cancelled after the (d) repoint`) stays `pending`, since nothing it names was
@@ -2648,7 +2650,12 @@ the kind of thing someone asking to be deleted does not expect to be kept. It is
   its data was taken from (§ "Cut a Neon RESTORE branch"), and a branch can be cut from a point at
   most 6 hours back (Neon's point-in-time window), so after that no copy can bring the target back
   and the entry protects against nothing. A `pending` entry is kept as its grain's procedure says,
-  then 7 days and 6 hours after any apply. **A household request cancelled before anything was
+  then 7 days and 6 hours after any apply. **An entry holding a `<public_id> clear the name` answer
+  that has not run is kept** until that name is cleared (`PRIV-3` 3c's `clear-copy-names` writes
+  `cleared: <date>` against the answer; then 7 days and 6 hours after that apply) or that copy is
+  removed (the answer is moot; then as the entry's own apply says). This holds every such entry
+  written since `PRIV-3` 3b-ii (2026-12-10): none is deleted by date while its answer waits
+  _(maintainer, 2026-12-10, `lane/erasure/3c-retention`)_. **A household request cancelled before anything was
   written** (in the 7-day pause, before the (d) repoint) has its entry deleted then; a `cancelled
 after the (d) repoint` entry is deleted 6 hours after its restore branch's recorded expiry (7 days after the last repoint pair's `COMMIT`).
   Keep only a dateless count if you want to know how many deletions have been run.
@@ -3081,7 +3088,8 @@ answers`, each id must be one the ledger records as "remove", and every "remove"
 - **The copies it keeps.** Under `COPIES KEPT`, each id is a workout in another of the household's
   programs copied from a listed program's: it stays, its link back is cleared, and it keeps the name
   of the program it came from. Ask the household for each, if step 1 did not: keep it as it is,
-  clear that name (recorded now; the name is cleared by `PRIV-3` 3c's script, which also scripts
+  clear that name (recorded now, and the entry is kept until it runs; the name is cleared by
+  `PRIV-3` 3c's script, which also scripts
   Q12's rename: the hand case's `UPDATE` is keyed by report (3), which finds nothing once this apply
   has cleared the link), or remove the program it is
   in (its own request). Record each answer by the copy's id.
@@ -3628,7 +3636,9 @@ counts as keep, and the entry is deleted), then as this section's program case; 
 one until step 5a has run for it, then as `committed`. **A hold has a limit:** when the maintainer's
 correction has not let step 5a run within 7 days of the request's answer, the household is told only
 that the program could not be removed yet, and asked again (keep it, or wait); from then it is
-`refused: asked again`, with its 30 days. A `withdrawn` entry is deleted then.
+`refused: asked again`, with its 30 days. A `withdrawn` entry is deleted then. **An entry holding a
+`clear the name` answer that has not run** is kept until the name is cleared or that copy is
+removed (§ "The deletion ledger" → Retention).
 An entry an athlete erasure's step 1 opened is marked `follows an athlete erasure` with that request's date, and holds nothing of the athlete's (never the profile's `public_id`). **Never who was on the program
 or trained on it** (reports (1) and (2) are told, not answered): that is the record the removal deletes.
 No names, no `profile_id`, no Clerk ids.
