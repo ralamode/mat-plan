@@ -21,7 +21,7 @@ const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh }) }));
 
 import { createFakeProgramActions, type FakeProgramState } from '@/app/design/program/fakes';
-import { ARRIVAL_MS, noteArrival, takeArrivalAthlete } from '@/lib/arrival';
+import { ARRIVAL_MS, noteArrival, takeArrival, takeArrivalAthlete } from '@/lib/arrival';
 import { APP_HOME_PATH } from '@/lib/constants';
 
 import {
@@ -636,7 +636,11 @@ describe('Put on, opened from an athlete’s day (Beta 1 crossing 2, the starter
     expect(within(dialog()).queryByText(cameFromDayText())).toBeNull();
   };
   afterEach(() => {
-    takeArrivalAthlete(withKid.programPublicId); // drop any half a case left
+    // Drop any half a case left, for either program a case notes.
+    for (const id of [withKid.programPublicId, adultProgramWithCopy.programPublicId]) {
+      takeArrival(id);
+      takeArrivalAthlete(id);
+    }
   });
 
   it('🔴 names them on the trigger, ticks them on opening, says why, and Start puts them on', async () => {
@@ -650,8 +654,9 @@ describe('Put on, opened from an athlete’s day (Beta 1 crossing 2, the starter
     fireEvent.click(start(1));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(vi.mocked(all.putOn!).mock.calls[0]![0].profilePublicIds).toEqual([kid.profilePublicId]);
-    // Put on: no longer offered, so the trigger is today's again (here, the line: everyone is on).
+    // Put on: no longer offered, so the trigger is today's again (Adult One is still offered).
     expect(screen.queryByRole('button', { name: putOnNameLabel(kid.name) })).toBeNull();
+    expect(plain()).toBeTruthy();
   });
 
   it('they can be unticked; the next opening ticks them again, while they are still on nothing', () => {
@@ -681,16 +686,24 @@ describe('Put on, opened from an athlete’s day (Beta 1 crossing 2, the starter
     expectTodaysSheet();
   });
 
-  it('someone who keeps another program, or is on this one, is today’s sheet', () => {
+  it('someone who keeps another program is today’s sheet, and sees what they keep', () => {
     arrive(adult.profilePublicId); // keeps Adult One’s program: they see what they keep
     page({}, withKid);
     expectTodaysSheet();
     expect(within(dialog()).getByText(keepsText(adult.keeps))).toBeTruthy();
-    cleanup();
-    const onIt = familyProgram.candidates.find((c) => c.on)!;
-    arrive(onIt.profilePublicId);
-    page({}, withKid);
+  });
+
+  it('someone taken off today (on it, and offered to put back on) is today’s sheet', () => {
+    const off = familyProgramAfterTakeOff.athletes.find((a) => a.lastDay)!;
+    const view = {
+      ...familyProgramAfterTakeOff,
+      candidates: [...familyProgramAfterTakeOff.candidates, kid],
+    };
+    noteArrival(view.programPublicId, 'Copied.', { athletePublicId: off.profilePublicId });
+    page({}, view);
     expectTodaysSheet();
+    expect(box(off.name)).toHaveProperty('checked', false);
+    expect(within(dialog()).getByText(lastDayText(off.lastDay!, view.today))).toBeTruthy();
   });
 
   it('an expired note, a reload and another program’s note are today’s sheet', () => {

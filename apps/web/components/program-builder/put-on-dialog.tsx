@@ -317,7 +317,8 @@ export function PutOn({
           ref={trigger}
           type="button"
           variant={program.athletes.length ? 'outline' : 'default'}
-          className="h-auto min-h-11 whitespace-normal"
+          // A name can be one 40-character word: it wraps anywhere, as the rows below do.
+          className={cn('h-auto min-h-11 whitespace-normal', NAME_WRAP_CLASS)}
           aria-haspopup="dialog"
           onClick={openDialog}
         >
