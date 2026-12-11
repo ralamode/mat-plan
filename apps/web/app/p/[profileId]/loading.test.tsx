@@ -8,7 +8,12 @@ import { yesterdayHalfDone } from '@mat-plan/shared/program/fixtures';
 
 import { AthleteSwitcher } from '@/components/day/athlete-switcher';
 import type { NavRailAthlete } from '@/components/layout/nav-rail';
-import { forgetRail, RememberRail } from '@/components/layout/nav-rail-memory';
+import {
+  DayNavTodayRowSkeleton,
+  forgetRail,
+  RememberedSwitcher,
+  RememberRail,
+} from '@/components/layout/nav-rail-memory';
 import {
   ATHLETE_SWITCHER_LABEL,
   athleteEditPath,
@@ -302,5 +307,39 @@ describe('the shape follows the route being opened', () => {
     const day = renderToString(<Loading />);
     expect(day).toContain('h-16 w-full');
     expect(day).not.toContain('h-9 w-56');
+  });
+});
+
+/**
+ * The two components' own day-path gates, rendered directly: through the fallback `ShapeForRoute`
+ * draws them on the day page's path only, so no case above reaches the gates, and deleting either
+ * would pass every one of them.
+ */
+describe("the switcher row's and the Today row's own gates, off the day page", () => {
+  it.each([
+    ['Rename', athleteEditPath(A.id)],
+    ['the routine editor', athleteRoutinePath(A.id)],
+  ])('%s: the switcher is its placeholder, even with the athlete remembered', (_, pathname) => {
+    remember([A, B]);
+    opening(A, pathname);
+    render(<RememberedSwitcher placeholder={<p>placeholder</p>} />);
+    expect(switcher()).toBeNull();
+    expect(screen.getByText('placeholder')).toBeTruthy();
+    // The control: the same memory on the day page's path draws the row.
+    cleanup();
+    opening(A);
+    render(<RememberedSwitcher placeholder={<p>placeholder</p>} />);
+    expect(switcher()).not.toBeNull();
+  });
+
+  it.each([
+    ['Rename', athleteEditPath(A.id)],
+    ['the routine editor', athleteRoutinePath(A.id)],
+  ])('%s with one `d`: no Today row', (_, pathname) => {
+    opening(A, pathname, 'd=2026-12-02');
+    expect(renderToString(<DayNavTodayRowSkeleton />)).toBe('');
+    // The control: the same query on the day page's path draws it.
+    opening(A, athletePath(A.id), 'd=2026-12-02');
+    expect(renderToString(<DayNavTodayRowSkeleton />)).not.toBe('');
   });
 });
