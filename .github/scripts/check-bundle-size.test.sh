@@ -273,6 +273,11 @@ expect "invisible characters become ?" 0 'label: bidi ? and ? and ?, zw ?, sep ?
 fresh; grow "$PROFILE_CHUNK" 8193; LBL=true; z=; for _ in $(seq 1 25); do z+="$zws"; done
 event "Bundle growth \`/p/[profileId]\`: $z"
 expect "25 zero-width spaces are not a reason" 1 'its body has no line'
+fresh; grow "$PROFILE_CHUNK" 8193; LBL=true; z=; for _ in $(seq 1 25); do z+="$(printf '\343\205\244')"; done
+event "Bundle growth \`/p/[profileId]\`: $z"
+expect "25 Hangul fillers (letters that render blank) are not a reason" 1 'its body has no line'
+fresh; grow "$PROFILE_CHUNK" 8193; LBL=true; event "$(printf 'Bundle growth `/p/[profileId]`:\t%s\t' "$WHY")"
+expect "a tab around the reason is trimmed, not printed" 0 "label: $WHY"
 fresh; grow "$PROFILE_CHUNK" 8193; LBL=true; event "Bundle growth \`/p/[profileId]\`: a b c d e f g h i j k l m n o p q r s"
 expect "19 letters with spaces between are not a reason" 1 'its body has no line'
 fresh; grow "$PROFILE_CHUNK" 8193; LBL=true

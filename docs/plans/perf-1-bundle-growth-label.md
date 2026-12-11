@@ -71,8 +71,10 @@ bundle-growth-accepted label: <the reason>`; the table's delta cell reads `+8.0 
    printed only when the label is set and the row is accepted, so text from an unlabelled PR never
    reaches the run's output. Every character a person cannot see or that reorders text becomes `?` when
    the line is read (`\p{Cc}`, `\p{Cf}` — bidi marks, overrides and isolates, zero-width
-   characters, the BOM, tag characters — `\p{Co}`, `\p{Cs}`, `\p{Cn}`, U+2028, U+2029; diff
-   round 1). It is cut to 300 code points (with `…`), so a surrogate pair is never split, `##[` becomes `## [`
+   characters, the BOM, tag characters — `\p{Co}`, `\p{Cs}`, `\p{Cn}`, U+2028, U+2029, and
+   every default-ignorable code point, which takes in the Hangul fillers, letters that render
+   blank; diff round 1 and its re-check). U+2800 (braille blank) is left as is: it is a symbol,
+   so it never counts toward the 20 letters. It is cut to 300 code points (with `…`), so a surrogate pair is never split, `##[` becomes `## [`
    (the runner's older command syntax matches `##[` anywhere in a line), and then the existing
    `esc` (`%`, CR, LF, `|`). The table and the status line name rows and deltas only.
 7. **Where the label and body come from, and when they are read.** The label comes from the job's
@@ -241,3 +243,14 @@ any fix.
   inline-code `<!--`" (Tech-Debt (Beta 1)). It fails closed; only the hint misleads.
 - **Rejected:** a time bound on the large-body cases (a wall-clock assertion would be flaky on
   shared runners; a quadratic regression at 65,536 lines would take minutes, which the job shows).
+
+### Re-check of the round-1 fix (Opus, 2026-12-11): correctness P0 0 · P1 1 · P2 1; security P0 0 · P1 0 · P2 1
+
+- **Closed:** the ambient-label seal, the `\p{Cf}`-class characters, and every one-line P2 (each
+  reverted in a probe copy, each turning its case red).
+- **Still open, held at P1 (correctness P1, security P2):** the Hangul fillers (U+3164, U+FFA0,
+  U+115F, U+1160) are letters that render blank, so 25 of them passed the minimum and the warning
+  read blank. That is the same property the round-1 P1 was held for. Fixed:
+  `\p{Default_Ignorable_Code_Point}` joins `INVISIBLE`, with a case for 25 fillers.
+- **P2, a one-line fix:** a tab after the colon printed as `?`, because the replace ran before the
+  trim. Now trimmed first, with a case.

@@ -61,8 +61,8 @@
  *     that qualifies for a row wins. The body is read from GITHUB_EVENT_PATH (never an `env:` value
  *     or a `${{ }}` expression), and only when a row is past the budget. The reason is printed in
  *     ONE place, the accepted row's `::warning::` line: every character a person cannot see or
- *     that reorders text (controls, format and bidi characters, zero-width, tags, separators) as
- *     `?`, cut to 300 code points, `##[` broken, then escaped; the table and status line mark
+ *     that reorders text (controls, format and bidi characters, zero-width, tags, separators,
+ *     default-ignorables such as the Hangul fillers) as `?`, cut to 300 code points, `##[` broken, then escaped; the table and status line mark
  *     the row accepted and never print it, and an unlabelled PR's body is never printed. A
  *     reviewer reads those warnings at the head being shipped, not the rendered body (review-pr,
  *     dimension 11). The label and the body are read from the event: add or edit, then push. A
@@ -111,9 +111,11 @@ const ATTRIBUTION_PREFIX = 'Bundle growth';
 const MIN_REASON_CHARS = 20;
 const MAX_REASON_CHARS = 300;
 /** What a person cannot see or that can reorder text: controls, format characters (bidi marks and
- * overrides, zero-width characters, the BOM, tag characters), private use, unassigned, surrogates
- * and the line and paragraph separators. Each becomes `?` when a line is read. */
-const INVISIBLE = /[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Cn}\p{Zl}\p{Zp}]/gu;
+ * overrides, zero-width characters, the BOM, tag characters), private use, unassigned, surrogates,
+ * the line and paragraph separators, and every default-ignorable code point (the Hangul fillers,
+ * which are letters that render blank; variation selectors; the combining grapheme joiner). Each
+ * becomes `?` when a line is read. */
+const INVISIBLE = /[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Cn}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu;
 const STATS_KEYS = ['firstLoadChunkPaths', 'firstLoadUncompressedJsBytes', 'route'];
 const GLOBAL_ERROR_PAGE = '/_global-error/page';
 const SKIP_NOTICE =
@@ -363,6 +365,7 @@ function readAttributions(eventPath) {
     const row = raw.slice(at + prefix.length, end);
     const reason = raw
       .slice(end + 2)
+      .trim()
       .replace(INVISIBLE, '?')
       .trim();
     const visible = reason.match(/[\p{L}\p{N}]/gu)?.length ?? 0;
