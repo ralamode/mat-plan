@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import {
+  BODYWEIGHT_BOUNDS,
+  BODYWEIGHT_UNITS,
   DEFAULT_BODYWEIGHT_UNIT,
   excludedWordsIn,
   IMPLAUSIBLE_BODYWEIGHT_MESSAGE,
+  QUANTITY_DECIMALS,
   SURE_GRACE_MS,
 } from '@mat-plan/shared';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -23,6 +26,7 @@ import {
   BODYWEIGHT_COPY,
   changeLabel,
   CLOSED_DAY_NOTICE,
+  INPUT_CLASS,
   LAST_TIME_PREFIX,
 } from '@/lib/constants';
 import type { LastBodyweightDTO } from '@/lib/dal/entries';
@@ -104,6 +108,28 @@ describe('BodyweightSection — its states', () => {
     expect(field().required).toBe(false);
     expect(logButton().getAttribute('data-variant')).toBe('outline');
     expect(screen.queryByText(new RegExp(`^${LAST_TIME_PREFIX}`))).toBeNull();
+  });
+
+  it('at narrow: the field keeps room for the widest weight: its digits in ch, plus the input’s padding and border', () => {
+    // The class types the widest weight's length and INPUT_CLASS's px-3 + border by hand (Tailwind
+    // needs a literal). This ties both to the constants they come from, so a change to the bounds,
+    // the decimals or the input's padding fails here instead of leaving a stale minimum (wider than
+    // needed forces wraps nobody needs; narrower clips, which the e2e's WIDEST_WEIGHT also catches).
+    const widestChars = Math.max(
+      ...BODYWEIGHT_UNITS.map(
+        (unit) => String(BODYWEIGHT_BOUNDS[unit].max).length + 1 + QUANTITY_DECIMALS,
+      ),
+    );
+    expect(widestChars, '500.000').toBe(7);
+    const inputClasses = INPUT_CLASS.split(' ');
+    expect(inputClasses, 'px-3 is the 1.5rem: 0.75rem each side').toContain('px-3');
+    expect(inputClasses, 'border is the 2px: 1px each side').toContain('border');
+    render(section());
+    const wrapperClasses = field().parentElement!.className.split(' ');
+    // `ch` is the wrapper's font, so the wrapper and the input must share a size for 7ch to be the input's.
+    expect(inputClasses, 'the input is text-base').toContain('text-base');
+    expect(wrapperClasses, 'the wrapper is text-base, as the input is').toContain('text-base');
+    expect(wrapperClasses).toContain(`narrow:min-w-[calc(${widestChars}ch+1.5rem+2px)]`);
   });
 
   it('the ✓ fills while a weight waits to be sent, and goes back to outline when emptied (3b-life-b B3)', () => {
@@ -360,6 +386,8 @@ describe('BodyweightSection — the note before a far weigh-in (BETA1-G1 3a L2-2
   it('"Fix the number" saves nothing and puts the caret at the end of the field', async () => {
     render(section({ last: LAST }));
     await tick(FAR.typed);
+    // The caret away from the end first: jsdom leaves it there after typing, so only Fix can put it back.
+    field().setSelectionRange(0, 0);
     fireEvent.click(fixButton());
     expect(logBodyweightAction).not.toHaveBeenCalled();
     expect(note()).toBeNull();
@@ -531,6 +559,19 @@ describe('BodyweightSection — the note before a far weigh-in (BETA1-G1 3a L2-2
     expect(note()).not.toBeNull();
   });
 
+  it('the gap rounds as the change line after the save does: 54.85 against 60 is 5.2 lb', async () => {
+    // 60 − 54.85 is 5.1499… in floating point; the line rounds the exact 5.15 to 5.2, so must this.
+    render(section({ last: { value: 60, unit: 'lb', day: LAST.day } }));
+    await tick('54.85');
+    expect(note()!.textContent).toContain(
+      WEIGH_IN_COPY.checkNumber(
+        formatValueUnit(54.85, 'lb'),
+        formatValueUnit(5.2, 'lb'),
+        WEIGH_IN_COPY.refDay(noteWhen(DAY, LAST.day), formatValueUnit(60, 'lb')),
+      ),
+    );
+  });
+
   it('a reference in kg is measured in the unit typed, and named as it was logged', async () => {
     const inKg: LastBodyweightDTO = { value: 32.2, unit: 'kg', day: LAST.day };
     render(section({ last: inKg }));
@@ -679,6 +720,18 @@ describe('BodyweightSection — the change since the weigh-in before (BETA1-G1 3
         WEIGH_IN_COPY.sinceOther('Tue', '70.5 lb'),
       ]),
     );
+  });
+
+  it('a stored ✓ on text the field cannot read says only "Bodyweight logged", no number or line', async () => {
+    // Unreachable while the server parses as the form does (it refuses this); the mocked action
+    // stores it anyway, so the bare announcement is what a parser drift would be heard as.
+    render(section({ last: PRIOR }));
+    fireEvent.change(field(), { target: { value: '70.1234' } });
+    await act(async () => {
+      fireEvent.click(logButton());
+    });
+    expect(logBodyweightAction).toHaveBeenCalledOnce();
+    expect(statusText()).toBe(BODYWEIGHT_COPY.announcedLogged);
   });
 
   // One wording for every profile kind (spec L17, § Delta 6), so the section takes no kind: what

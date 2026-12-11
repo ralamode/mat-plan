@@ -391,6 +391,10 @@ The shapes those lanes agree on, the fakes and the preview route are
    per-household advisory lock (FAM-1 caps, C35), which reads only the row's `id` as the lock's key.
    No writer writes a household row through either.
 
+   `admissionInHousehold(scope)` (Beta 1 G1 chunk 1 (d)) is a third, for `admissions`. Its one
+   consumer is the erasure graph. An unused create admission has `household_id` NULL, so it matches
+   no household; only the admit correction's purge removes it.
+
 2. **Ownership is proven by `public_id`, resolved inside the transaction.** Never trust an internal
    `bigint` id from a request. This is the BOLA/IDOR seam and it is why writers take
    `profilePublicId`, not `profileId`.
@@ -1038,8 +1042,9 @@ in the [V1-9b plan](../plans/v1-9b-delete-and-restore.md); `delete-and-restore.m
   `useParams()` inside `[profileId]/loading.tsx`, and the switcher row drawn from it
   (`RememberedSwitcher` in `nav-rail-memory.tsx`) reads `usePathname()` there too, as does the
   choice of the fallback's shape by route (`ShapeForRoute`, in the same module); a
-  dynamic param would suspend all three and the fallback escalate to `app/p/loading.tsx`, which has
-  no rail.
+  dynamic param would suspend all three. The outer `app/p/loading.tsx` reads `usePathname()` too
+  (`FrameForRoute`, same module), so it would suspend as well, and nothing sits above it: no
+  fallback at all, the old page left up with no busy state.
 
 - **Server Actions are not HTTP routes and cannot be tested as such.** Test them as plain async
   functions with Clerk's `auth()` and Drizzle mocked. Async Server Components need Playwright, not

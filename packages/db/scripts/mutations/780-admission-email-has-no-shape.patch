@@ -1,0 +1,13 @@
+diff --git a/packages/db/migrations/0034_beta1_g1_1d_admissions.sql b/packages/db/migrations/0034_beta1_g1_1d_admissions.sql
+index 70a4d4a4..90ad559e 100644
+--- a/packages/db/migrations/0034_beta1_g1_1d_admissions.sql
++++ b/packages/db/migrations/0034_beta1_g1_1d_admissions.sql
+@@ -39,7 +39,7 @@ CREATE TABLE "admissions" (
+ 	"household_id" bigint,
+ 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+ 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+-	CONSTRAINT "admissions_email_shape_check" CHECK ("admissions"."email" = lower("admissions"."email") AND "admissions"."email" ~ '^[!-~]+@[!-~]+$'),
++	CONSTRAINT "admissions_email_shape_check" CHECK ("admissions"."email" = lower("admissions"."email")),
+ 	CONSTRAINT "admissions_used_pair_check" CHECK (("admissions"."used_at" IS NULL) = ("admissions"."used_client_id" IS NULL)),
+ 	CONSTRAINT "admissions_unused_has_email_check" CHECK ("admissions"."used_at" IS NOT NULL OR "admissions"."email" IS NOT NULL),
+ 	CONSTRAINT "admissions_used_cleared_check" CHECK ("admissions"."used_at" IS NULL OR ("admissions"."email" IS NULL AND "admissions"."household_id" IS NOT NULL)),

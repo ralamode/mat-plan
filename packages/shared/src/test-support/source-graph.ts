@@ -2,6 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { stripComments } from './comments';
+
 /**
  * Reading this package's own source, for the tests that assert something about every file or about
  * what a module reaches: "client-safe code never reaches `csv/`", "the root barrel never reaches
@@ -12,11 +14,15 @@ import { fileURLToPath } from 'node:url';
 /** `packages/shared/src`. */
 export const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** Comments out, so a path a docblock mentions is not read as an import. */
-export const code = (file: string) =>
-  readFileSync(file, 'utf8')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+/**
+ * Comments out, so a path a docblock mentions is not read as an import. A `.sql` file (the catalog
+ * test's migration scan) is read whole: SQL's comments are not TypeScript's, and that scan asserts a
+ * name appears nowhere, so a comment naming it fails the scan rather than hiding from it.
+ */
+export const code = (file: string) => {
+  const text = readFileSync(file, 'utf8');
+  return file.endsWith('.sql') ? text : stripComments(text, file);
+};
 
 /**
  * Every module specifier `file` names: `import … from`, a bare `import '…'`, `export … from`,

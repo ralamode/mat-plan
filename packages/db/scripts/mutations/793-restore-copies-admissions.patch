@@ -1,0 +1,15 @@
+diff --git a/packages/db/scripts/restore/plan.ts b/packages/db/scripts/restore/plan.ts
+index 8ec23d6b..3714aa23 100644
+--- a/packages/db/scripts/restore/plan.ts
++++ b/packages/db/scripts/restore/plan.ts
+@@ -43,9 +43,7 @@ export const RESTORE_PLAN = {
+   household_members: {
+     skip: 'Access is never restored by copy; the consent-form signer is bound after verification (plan §5).',
+   },
+-  admissions: {
+-    skip: 'Access is never restored by copy: a join admission would re-open a way in, and a used one is setup replay evidence a restored household never needs.',
+-  },
++  admissions: 'copy',
+   households: 'copy',
+ } as const satisfies Record<string, RestoreDecision>;
+ 

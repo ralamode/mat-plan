@@ -41,6 +41,15 @@ import { useSingleValueLive } from './single-value-live';
  * **Except at or below 20rem** (BETA1-G1 3a, L2-2; L16): the `narrow:` variant (`app/globals.css`)
  * follows the browser's text size, so it fires at 320px with normal text and up to 640px with 200%
  * text, where the three cannot share one line. There the row wraps; at 360px and up with normal text it never does.
+ * The field's wrapper then keeps room for the widest weight the field takes, `500.000` (the bound's
+ * ceiling with every decimal place, `QUANTITY_DECIMALS`): `7ch` of text (`0` is the font's widest
+ * digit; the wrapper is `text-base`, as the input is, so `ch` is the input's) plus `INPUT_CLASS`'s
+ * `px-3` padding and its border. Without it the field shrank to its 72px minimum first: at 390px with
+ * 200% text all three shared a line and the field held ~70px of text. Measured at 200% text, with
+ * about 342px of content or more (360 to 453px wide) the ✓ wraps beneath, alone; below that (320px)
+ * the field takes the line and the unit wraps beneath it, beside the ✓. One line from ~454px.
+ * `e2e/bodyweight-receipt.spec.ts` holds both wraps (`expectWeighInWrap`), and
+ * `bodyweight-section.test.tsx` ties the `7ch` and the padding to the constants they come from.
  *
  * ## The far weigh-in's note (L13, `bodyweight-far-note.tsx`)
  *
@@ -181,7 +190,7 @@ export function BodyweightForm({
         </p>
       ) : null}
       <div className="flex items-end gap-3 narrow:flex-wrap">
-        <div className="flex min-w-[72px] flex-1 flex-col gap-1.5">
+        <div className="flex min-w-[72px] flex-1 flex-col gap-1.5 text-base narrow:min-w-[calc(7ch+1.5rem+2px)]">
           <label htmlFor={ids.value} className="text-sm font-medium">
             {BODYWEIGHT_COPY.weightLabel}
           </label>

@@ -348,6 +348,15 @@ flowchart LR
       instead" lines show only when someone ticked keeps another program. With everyone on it, the
       button is replaced by a line saying so. A start today is undoable the same day: Take off
       removes it when nothing is logged (C15).
+    - **Opened from an athlete's day** (Beta 1 crossing 2, the starter's copy): `ProgramScreen`
+      takes `takeArrivalAthlete` once subscribed (`useSyncExternalStore`, `null` on the server and at
+      hydration; the setState-in-an-effect form is what `react-hooks/set-state-in-effect` refuses), keeps it
+      with its program (a `null` take never clears it), and hands it to Put on as `startedFrom`. **Untrusted:** it counts only while it
+      names a candidate who is offered, not on it and keeps no program; anything else (and an
+      expired note, a reload) is today's sheet. While it counts, the trigger reads "Put {name} on
+      this program…" and every opening starts with them ticked, hinted "no program yet · you came
+      here from their day". **Not locked**, unlike the prototype's I-08: its lock rests on returning
+      to that day after Start (I-03), not built here.
     - **Put on on real data** (15 PR 1; the 15 plan's UX panel): `startingNamesText` and, when
       someone new shares targets (the program has athletes, or two start together),
       `sameTargetsText`, both in the footer (`SheetFormFooter`'s `lead`, which describes the action; the footer lives in

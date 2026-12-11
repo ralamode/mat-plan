@@ -1,0 +1,12 @@
+diff --git a/packages/db/migrations/0034_beta1_g1_1d_admissions.sql b/packages/db/migrations/0034_beta1_g1_1d_admissions.sql
+index 70a4d4a4..3b5f2113 100644
+--- a/packages/db/migrations/0034_beta1_g1_1d_admissions.sql
++++ b/packages/db/migrations/0034_beta1_g1_1d_admissions.sql
+@@ -42,7 +42,6 @@ CREATE TABLE "admissions" (
+ 	CONSTRAINT "admissions_email_shape_check" CHECK ("admissions"."email" = lower("admissions"."email") AND "admissions"."email" ~ '^[!-~]+@[!-~]+$'),
+ 	CONSTRAINT "admissions_used_pair_check" CHECK (("admissions"."used_at" IS NULL) = ("admissions"."used_client_id" IS NULL)),
+ 	CONSTRAINT "admissions_unused_has_email_check" CHECK ("admissions"."used_at" IS NOT NULL OR "admissions"."email" IS NOT NULL),
+-	CONSTRAINT "admissions_used_cleared_check" CHECK ("admissions"."used_at" IS NULL OR ("admissions"."email" IS NULL AND "admissions"."household_id" IS NOT NULL)),
+ 	CONSTRAINT "admissions_used_before_expiry_check" CHECK ("admissions"."used_at" IS NULL OR "admissions"."used_at" <= "admissions"."expires_at")
+ );--> statement-breakpoint
+ ALTER TABLE "admissions" ADD CONSTRAINT "admissions_household_id_households_id_fk" FOREIGN KEY ("household_id") REFERENCES "public"."households"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint

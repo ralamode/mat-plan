@@ -239,6 +239,85 @@ export const householdMembers = pgTable(
   ],
 );
 
+/** At most one unused create admission per email (spec K13, plan § (d) D4). Joins are left out. */
+export const ADMISSION_LIVE_CREATE_EMAIL_UNIQUE_INDEX = 'uq_admissions_live_create_email';
+/** The setup replay's lookup, and its race backstop (spec § Replay contract, RG10). */
+export const ADMISSION_USED_CLIENT_ID_UNIQUE_INDEX = 'uq_admissions_used_client_id';
+
+/**
+ * Beta 1 G1 chunk 1 (d) — who may set up a household, or join one (spec K13, § Delta 4). **Ships
+ * dark:** no writer or reader until chunk 2w's admit correction and `setupHousehold`. Plan:
+ * `docs/plans/beta1-g1-chunk-1-migrations.md` § (d).
+ *
+ * **Two kinds, told apart by state, with no kind column.** A _create_ admission is unused with
+ * `household_id` NULL: its email may set up a new household. A _join_ admission is issued with
+ * `household_id` already set, and is reserved: G1 writes none, and no CHECK forbids one (§ Delta 4).
+ *
+ * **The state is enforced, not trusted.** Using an admission clears the email and records the
+ * household in the same write (K13), so a used row never keeps an invitee's address. An unused row
+ * always has one. `used_at` and `used_client_id` are set together.
+ *
+ * **The email is stored lower-case, in printable ASCII, as one unbroken token with an `@`,** so the
+ * live-create key compares like with like: no no-break or zero-width space can make two live rows of
+ * what reads as one address, and the `lower()` arm's outcome does not depend on the ctype. An
+ * address with a non-ASCII local part is refused at invite time (sign-in is Google-only). Verifying
+ * the address is Clerk's job, not this CHECK's.
+ *
+ * **An admission is used no later than it expires** (`used_at <= expires_at`). The bound on how far
+ * ahead `expires_at` may be set is the admit correction's (chunk 2w), not the table's.
+ *
+ * **No `public_id`, no `client_id`, no `deleted_at`:** an admission never leaves the server, no
+ * offline client writes one (ADR 0010 §5 does not apply), and it is hard-deleted, by the admit
+ * correction's weekly purge (once 30 days past expiry) or with its household (`HOUSEHOLD_GRAPH`).
+ * `used_client_id` is the setup call's own client id, unique and NOT partial (ADR 0008 3.4).
+ *
+ * ⚠️ **An unused create admission belongs to no household,** so no household erasure reaches it; only
+ * the purge does. The household FK is `ON DELETE NO ACTION`: a delete that misses this table aborts.
+ */
+export const admissions = pgTable(
+  'admissions',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    email: text('email'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    usedClientId: uuid('used_client_id'),
+    householdId: bigint('household_id', { mode: 'number' }).references(() => households.id),
+    createdAt: timestamps.createdAt,
+    updatedAt: timestamps.updatedAt,
+  },
+  (t) => [
+    // `[!-~]` is printable ASCII, U+0021 to U+007E (a bracket range is by code point under any
+    // collation): `''`, any space or tab, a no-break space (U+00A0) and a zero-width space (U+200B)
+    // are all refused. NULL passes: a used row holds none.
+    check(
+      'admissions_email_shape_check',
+      sql`${t.email} = lower(${t.email}) AND ${t.email} ~ '^[!-~]+@[!-~]+$'`,
+    ),
+    check('admissions_used_pair_check', sql`(${t.usedAt} IS NULL) = (${t.usedClientId} IS NULL)`),
+    check(
+      'admissions_unused_has_email_check',
+      sql`${t.usedAt} IS NOT NULL OR ${t.email} IS NOT NULL`,
+    ),
+    check(
+      'admissions_used_cleared_check',
+      sql`${t.usedAt} IS NULL OR (${t.email} IS NULL AND ${t.householdId} IS NOT NULL)`,
+    ),
+    // Used no later than it expires (decision 6, 2026-12-11). NULL passes: an unused row.
+    check(
+      'admissions_used_before_expiry_check',
+      sql`${t.usedAt} IS NULL OR ${t.usedAt} <= ${t.expiresAt}`,
+    ),
+    // An expired, unused admission still holds the key, deliberately: the correction's fresh-admission
+    // flag replaces it in one transaction (K13), and a partial index cannot name now().
+    uniqueIndex(ADMISSION_LIVE_CREATE_EMAIL_UNIQUE_INDEX)
+      .on(t.email)
+      .where(sql`${t.usedAt} IS NULL AND ${t.householdId} IS NULL`),
+    uniqueIndex(ADMISSION_USED_CLIENT_ID_UNIQUE_INDEX).on(t.usedClientId),
+    index('idx_admissions_household').on(t.householdId), // covers the FK
+  ],
+);
+
 export const profiles = pgTable(
   'profiles',
   {

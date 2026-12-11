@@ -668,6 +668,13 @@ export const PUT_ON_COPY = {
 export const NO_PROGRAM_YET_LINE = `${PUT_ON_COPY.noProgramYet.charAt(0).toUpperCase()}${PUT_ON_COPY.noProgramYet.slice(1)}`;
 
 export const putOnTitle = (program: string) => `Put someone on ${program}`;
+/**
+ * The page was opened from an athlete's not-on-a-program day (the starter's copy, Beta 1 crossing
+ * 2): the trigger names them, and their row in the sheet says why they are ticked. "Came here",
+ * never "started": the sheet's Start and "Starting:" would read it as already on it (UX P2).
+ */
+export const putOnNameLabel = (name: string) => `Put ${name} on this program…`;
+export const cameFromDayText = () => `${PUT_ON_COPY.noProgramYet} · you came here from their day`;
 export const keepsText = (programs: readonly string[]) =>
   programs.length ? `keeps ${formatList(programs)}` : PUT_ON_COPY.noProgramYet;
 export const candidateOnLabel = (name: string, hint: string) => `${name}, ${hint}`;

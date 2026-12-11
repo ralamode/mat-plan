@@ -43,6 +43,9 @@ export const RESTORE_PLAN = {
   household_members: {
     skip: 'Access is never restored by copy; the consent-form signer is bound after verification (plan §5).',
   },
+  admissions: {
+    skip: 'Access is never restored by copy: a join admission would re-open a way in, and a used one is setup replay evidence a restored household never needs.',
+  },
   households: 'copy',
 } as const satisfies Record<string, RestoreDecision>;
 

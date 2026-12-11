@@ -2,6 +2,8 @@ import { globSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { stripComments } from '../../../packages/shared/src/test-support/comments';
+
 /**
  * Source-text scanning shared by the guards that assert an invariant across every file, rather than
  * over one module's behaviour (AUTH-1 1b-bis).
@@ -12,18 +14,17 @@ import { fileURLToPath } from 'node:url';
  * this module is what a future author will read when they reach for it.
  *
  * `code()` lands here because the same helper had **five** copies, which `docs/tech-debt.md` records;
- * AGENTS.md makes the second occurrence the trigger to extract. The copies convert as the PRs that
- * touch them land, rather than in one sweep nobody reviews.
+ * AGENTS.md makes the second occurrence the trigger to extract. The comment stripping under it is
+ * `packages/shared/src/test-support/comments.ts`, the one copy this app, `packages/shared` and
+ * `packages/db` all read; why it parses rather than pattern-matches is in its docblock.
  */
 
 /** `apps/web`. Derived from this file, not `process.cwd()`, so it holds wherever the runner starts. */
 export const WEB_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** Comments out, strings kept — good enough for matching calls and directives in this app's source. */
+/** Comments out, strings kept: matching calls and directives in this app's source. */
 export function code(file: string): string {
-  return readFileSync(file, 'utf8')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+  return stripComments(readFileSync(file, 'utf8'), file);
 }
 
 /**

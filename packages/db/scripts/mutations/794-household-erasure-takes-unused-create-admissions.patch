@@ -1,0 +1,16 @@
+diff --git a/packages/db/src/erasure/graph.ts b/packages/db/src/erasure/graph.ts
+index 478966ce..ca855004 100644
+--- a/packages/db/src/erasure/graph.ts
++++ b/packages/db/src/erasure/graph.ts
+@@ -277,7 +277,10 @@ export const HOUSEHOLD_GRAPH: readonly HouseholdGraphTable[] = [
+   { table: schema.householdMembers, householdRows: (s) => householdMemberInHousehold(s) },
+   // Beta 1 G1 chunk 1 (d): a used admission and a join admission name the household. An unused
+   // create admission names none, and only the admit correction's purge removes it (K13).
+-  { table: schema.admissions, householdRows: (s) => admissionInHousehold(s) },
++  {
++    table: schema.admissions,
++    householdRows: (s) => sql`(${admissionInHousehold(s)} OR ${schema.admissions.householdId} IS NULL)`,
++  },
+   { table: schema.households, householdRows: (s) => householdRowIs(s) },
+ ];
+ 

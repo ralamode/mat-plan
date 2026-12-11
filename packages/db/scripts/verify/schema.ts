@@ -66,6 +66,8 @@ import {
 } from '../../src/queries/program-assignments';
 import { programDayRows } from '../../src/queries/program-day';
 import {
+  ADMISSION_LIVE_CREATE_EMAIL_UNIQUE_INDEX,
+  ADMISSION_USED_CLIENT_ID_UNIQUE_INDEX,
   ASSIGNMENT_OPEN_UNIQUE_INDEX,
   ASSIGNMENT_ORDER_UNIQUE_INDEX,
   ASSIGNMENT_START_UNIQUE_INDEX,
@@ -141,6 +143,7 @@ export async function verifySchema(ctx: VerifyContext): Promise<void> {
   await verifyTechDebtChecks(ctx);
   await verifyStep1();
   await verifyChunk1a(ctx);
+  await verifyChunk1d();
 }
 
 // The marker the migration puts on the line above its typing statement.
@@ -3181,5 +3184,156 @@ async function verifyChunk1a({ A_SCOPE }: VerifyContext): Promise<void> {
   await assertCheckCoversConst('entry_set_quantities_value_origin_check', VALUE_ORIGINS);
   console.log(
     "✓ chunk 1 (a): the six new columns (five origins, entries.amended) are nullable with no default, and an entries insert that omits amended stores NULL; 'unknown', set 0, no_copy FALSE and amended FALSE are refused by name, every VALUE_ORIGINS member, sets 1 and 2 and NULL accepted; both origin CHECKs equal VALUE_ORIGINS both ways",
+  );
+}
+
+// ── Beta 1 G1 chunk 1 (d): the admissions table ─────────────────────────────────────────────────
+
+/** The table's columns, with catalog type and nullability. No default except the two timestamps. */
+const CHUNK_1D_COLUMNS = [
+  ['email', 'text', 'YES'],
+  ['expires_at', 'timestamp with time zone', 'NO'],
+  ['used_at', 'timestamp with time zone', 'YES'],
+  ['used_client_id', 'uuid', 'YES'],
+  ['household_id', 'bigint', 'YES'],
+] as const;
+
+/**
+ * Migration (d) (`docs/plans/beta1-g1-chunk-1-migrations.md` § (d), spec K13 and § Delta 4). Every
+ * CHECK refuses one bad row per arm, by name; each bad row violates only that CHECK (and were one to
+ * violate two, Postgres would report the first by name). Then the two keys: a second live
+ * create admission for one email is refused, while a join and a create admission for one email
+ * coexist (the predicate leaves joins out); and one `used_client_id` is refused twice. The erasure
+ * side (P1, P2 and P7 with a planted row) is `verify/erasure.ts`'s.
+ *
+ * No writer exists yet (chunk 2w's), so the probes insert directly, inside {@link rolledBack}.
+ */
+async function verifyChunk1d(): Promise<void> {
+  for (const [column, type, nullable] of CHUNK_1D_COLUMNS) {
+    assert.deepEqual(
+      await columnCatalogShape('admissions', column),
+      { data_type: type, is_nullable: nullable, column_default: null },
+      `chunk 1 (d): admissions.${column} is ${nullable === 'YES' ? 'a nullable' : 'a NOT NULL'} ${type} with no default`,
+    );
+  }
+
+  await rolledBack(async (tx) => {
+    const [household] = await tx
+      .select({ id: schema.households.id })
+      .from(schema.households)
+      .orderBy(schema.households.id)
+      .limit(1);
+    assert.ok(household, 'chunk 1 (d): a household exists to probe');
+    const expiresAt = new Date(Date.now() + 86_400_000);
+    const used = { usedAt: new Date(), email: null, householdId: household.id };
+    const add = (v: Partial<typeof schema.admissions.$inferInsert>) =>
+      tx.insert(schema.admissions).values({ expiresAt, ...v });
+
+    // The email's shape: lower-case, printable ASCII, and one unbroken token with an '@'. An unused
+    // create row each. The no-break space (U+00A0) and zero-width space (U+200B) rows are the reason
+    // the class is `[!-~]`, not `\S`: `\S` accepts a zero-width space under any ctype, and a no-break
+    // space under a C or libc one, PGlite's (decision 5, 2026-12-11). Keep both rows.
+    await expectRejectedBy(
+      'admissions_email_shape_check',
+      () => add({ email: 'Invitee@example.test' }),
+      tx,
+    );
+    for (const email of ['', 'a b@c', 'a@b\t', 'nobody', 'a\u00a0b@c', 'a\u200b@c']) {
+      await expectRejectedBy('admissions_email_shape_check', () => add({ email }), tx);
+    }
+    // The used pair, both ways. Each row is otherwise a valid used row (or a valid unused one).
+    await expectRejectedBy(
+      'admissions_used_pair_check',
+      () => add({ ...used, usedClientId: null }),
+      tx,
+    );
+    await expectRejectedBy(
+      'admissions_used_pair_check',
+      () => add({ email: 'pair@example.test', usedClientId: newId() }),
+      tx,
+    );
+    // An unused row with no email.
+    await expectRejectedBy('admissions_unused_has_email_check', () => add({}), tx);
+    // A used row that kept its email, and a used row with no household.
+    await expectRejectedBy(
+      'admissions_used_cleared_check',
+      () => add({ ...used, usedClientId: newId(), email: 'kept@example.test' }),
+      tx,
+    );
+    await expectRejectedBy(
+      'admissions_used_cleared_check',
+      () => add({ ...used, usedClientId: newId(), householdId: null }),
+      tx,
+    );
+    // A row used after it expired (decision 6, 2026-12-11).
+    await expectRejectedBy(
+      'admissions_used_before_expiry_check',
+      () =>
+        add({ ...used, usedClientId: newId(), expiresAt: new Date(used.usedAt.getTime() - 1000) }),
+      tx,
+    );
+    // The household FK.
+    await expectRejectedBy(
+      'admissions_household_id_households_id_fk',
+      () => add({ ...used, usedClientId: newId(), householdId: -1 }),
+      tx,
+    );
+
+    // Each kind is storable: a create admission, a join admission, a used one; and an ASCII address
+    // with punctuation, and a row used at the very instant it expires (the bound is inclusive).
+    const clientId = newId();
+    await assert.doesNotReject(
+      tx.transaction(async () => {
+        await add({ email: 'invitee@example.test' });
+        await add({ email: 'joiner@example.test', householdId: household.id });
+        await add({ ...used, usedClientId: clientId });
+        await add({ email: "o'neil.a+b_c-d@sub.example.test" });
+        await add({ ...used, usedClientId: newId(), expiresAt: used.usedAt });
+      }),
+      'chunk 1 (d): a create, a join and a used admission are each storable, as are an ASCII address with punctuation and a row used as it expires',
+    );
+
+    // The email key: a second live create admission for one email is refused, an expired one included
+    // (D4: the correction replaces it in one transaction); a join for that email coexists.
+    await expectRejectedBy(
+      ADMISSION_LIVE_CREATE_EMAIL_UNIQUE_INDEX,
+      () => add({ email: 'invitee@example.test' }),
+      tx,
+    );
+    await add({ email: 'expired@example.test', expiresAt: new Date(Date.now() - 86_400_000) });
+    await expectRejectedBy(
+      ADMISSION_LIVE_CREATE_EMAIL_UNIQUE_INDEX,
+      () => add({ email: 'expired@example.test' }),
+      tx,
+    );
+    await assert.doesNotReject(
+      tx.transaction(async () => {
+        await add({ email: 'invitee@example.test', householdId: household.id });
+      }),
+      'chunk 1 (d): a join admission and a create admission for one email coexist',
+    );
+
+    // The client id key, not partial: one used_client_id is refused twice.
+    await expectRejectedBy(
+      ADMISSION_USED_CLIENT_ID_UNIQUE_INDEX,
+      () => add({ ...used, usedClientId: clientId }),
+      tx,
+    );
+    // …and the key carries no predicate (ADR 0008 3.4). The refusal above passes under a partial
+    // index too (`WHERE used_client_id IS NOT NULL` still holds both rows), so the definition is read.
+    const [clientIdKey] = (
+      await tx.execute(
+        sql`select indexdef from pg_indexes where indexname = ${ADMISSION_USED_CLIENT_ID_UNIQUE_INDEX}`,
+      )
+    ).rows as { indexdef: string }[];
+    assert.equal(
+      clientIdKey?.indexdef,
+      `CREATE UNIQUE INDEX ${ADMISSION_USED_CLIENT_ID_UNIQUE_INDEX} ON public.admissions USING btree (used_client_id)`,
+      'chunk 1 (d): the used_client_id key is unique on the column alone, with no WHERE',
+    );
+  });
+
+  console.log(
+    '✓ chunk 1 (d): admissions has its five columns as specified; each CHECK refuses one bad row per arm by name (an upper-case email, an empty one, an inner space, a trailing tab, no @, a no-break space, a zero-width space; used_at without the client id and the reverse; an unused row with no email; a used row that kept its email or has no household; a row used after it expired), and the FK refuses an unknown household; a create, a join and a used admission are storable, as are an ASCII address with punctuation and a row used as it expires; a second live create admission for one email is refused (an expired one too), a join for it coexists; one used_client_id is refused twice, by a key with no WHERE',
   );
 }
