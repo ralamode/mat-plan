@@ -68,6 +68,12 @@ export type AmendAsk = {
  * hint and any error sit beneath. This is the one full statement of that argument; the receipts, the
  * a11y spec and the screenshot script point here.
  *
+ * **Except at or below 20rem** (BETA1-G1 3a R7c, carried by L2-3; L16): the `narrow:` variant
+ * (`app/globals.css`) follows the browser's text size, so it fires at 320px with normal text (where
+ * the line still fits, ~221px of ~254) and up to 640px with 200% text, where it cannot: the field
+ * fell to ~50px, hiding the number, and the ✕ spilled past the section. There the field keeps 6rem
+ * beside its unit and the line wraps, so the ✓ and ✕ drop beneath it.
+ *
  * ## The unit is text, never a picker
  *
  * A two-option picker beside the number is one thumb-drag from turning `84.5 lb` into `84.5 kg`.
@@ -372,8 +378,10 @@ export function SingleValueAmend({
       ))}
       <input type="hidden" name="seenValue" value={logged.value} readOnly />
 
-      {/* The field's `flex-1 min-w-0` keeps the ✓ and ✕ on this line (the docblock's width math). */}
-      <div className="flex items-center gap-2">
+      {/* The field's `flex-1 min-w-0` keeps the ✓ and ✕ on this line (the docblock's width math),
+          except at `narrow:` (20rem, the browser's text size included; BETA1-G1 3a R7c): there the
+          field keeps 6rem, so the ✓ and ✕ wrap under it instead of squeezing the number away. */}
+      <div className="flex items-center gap-2 narrow:flex-wrap">
         <label htmlFor={ids.value} className="sr-only">
           {fieldLabel}
         </label>
@@ -397,7 +405,7 @@ export function SingleValueAmend({
           readOnly={busy}
           aria-invalid={valueErr ? true : undefined}
           aria-describedby={describedBy}
-          className={`${INPUT_CLASS} min-w-0 flex-1`}
+          className={`${INPUT_CLASS} min-w-0 flex-1 narrow:min-w-[6rem]`}
         />
         <span aria-hidden="true" className="text-base">
           {logged.unit}

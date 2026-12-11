@@ -1,25 +1,47 @@
 'use client';
 
-import { parseTypedWeight } from '@mat-plan/shared';
+import { isBodyweightUnit, parseTypedWeight } from '@mat-plan/shared';
 
 import { AMEND_COPY, AMEND_ERROR_COPY, BODYWEIGHT_COPY } from '@/lib/constants';
 import type { LoggedBodyweight } from '@/lib/entries/activity-totals';
 
 import { INITIAL_ACTION_STATE } from './action-state';
 import { editBodyweightAction } from './actions';
-import { SingleValueAmend } from './single-value-amend';
+import {
+  FAR_SAVE_ATTR,
+  FarWeighInNote,
+  useFarWeighIn,
+  type WeighInReference,
+} from './bodyweight-far-note';
+import { type AmendAsk, SingleValueAmend } from './single-value-amend';
 
 /**
  * Change an already-logged bodyweight (V1-24 PR 1b), or clear it with a blank ✓ (3b-bw, plan W5).
  * The editor itself is `SingleValueAmend`, shared with practice since 3b-life; its docblock holds the
  * reasoning. This wrapper is bodyweight's: a decimal keypad, the unit posted as a guard (the bound is
  * per unit, and the writer pins it), and the form action's envelope mapped to the editor's outcome.
+ *
+ * ## The far weigh-in's note runs on Change too (BETA1-G1 3a L2-3; L13, Q7)
+ *
+ * The same hook and element as the first log (`bodyweight-far-note.tsx`), asked through the editor's
+ * `ask` (R7), never a second copy: typing clears it, the ✓'s grace, Fix first as `type="button"`,
+ * "Save N lb" storing at once. Measured from `reference`, the weigh-in BEFORE the day, so the row
+ * being edited is skipped, as the prototype's `prevSame` does: fixing yesterday's 97.9 to 77.9
+ * against Tuesday's 77.5 is near, and saves at once.
+ * - **Never asked about the value already stored** (Change, then ✓ with nothing edited): the editor
+ *   closes at once on that, so a note there would question a number nobody typed.
+ * - **No "Did you mean kg?"**: Change's unit is text, not a picker (`single-value-amend.tsx`), so the
+ *   sentence would point at a control that is not there.
+ * - **The note stays while a save is in flight AND while the editor holds** for the saved value:
+ *   focus is on its Save, and unmounting it then would drop focus to `<body>` until Change arrives.
+ *   It goes when the editor closes, or when the field's text changes under it (a revalidated value).
  */
 export function BodyweightAmend({
   profileId,
   logged,
   canClear,
   describedBy,
+  reference,
 }: {
   profileId: string;
   logged: LoggedBodyweight;
@@ -27,7 +49,45 @@ export function BodyweightAmend({
   canClear: boolean;
   /** The change line's id (L12, BETA1-G1 3a L2-1), which describes Change (R7b). */
   describedBy?: string;
+  /**
+   * The weigh-in before the day, which L13's note measures a changed weight from (L2-3). `null` for
+   * none, or when it was not read: then nothing asks, and Change is as before.
+   */
+  reference: WeighInReference | null;
 }) {
+  const far = useFarWeighIn(reference);
+  const unit = isBodyweightUnit(logged.unit) ? logged.unit : null;
+  const ask: AmendAsk | undefined =
+    reference && unit
+      ? {
+          holds: (text, submitter) => {
+            // The note's own "Save N lb" is the answer (Q6); stores at once.
+            if (submitter?.hasAttribute(FAR_SAVE_ATTR)) return false;
+            // The stored value, ✓'d unedited, closes the editor; it is never questioned.
+            if (parseTypedWeight(text) === logged.value) return false;
+            return far.holds(text, unit);
+          },
+          clear: far.clear,
+          // Kept on screen past the result: the docblock's last rule.
+          settled: () => {},
+          render: ({ textId, pending, focusField }) =>
+            far.note ? (
+              <FarWeighInNote
+                key={far.note.key}
+                note={{ ...far.note, otherUnit: null }}
+                textId={textId}
+                tickLabel={BODYWEIGHT_COPY.saveLabel}
+                pending={pending}
+                onFix={() => {
+                  // Back to the field, the caret after the number, and nothing saved.
+                  focusField();
+                  far.clear();
+                }}
+              />
+            ) : null,
+        }
+      : undefined;
+
   return (
     <SingleValueAmend
       logged={logged}
@@ -37,6 +97,7 @@ export function BodyweightAmend({
       inputMode="decimal"
       parse={parseTypedWeight}
       describedBy={describedBy}
+      ask={ask}
       hiddenFields={{ profileId, entryId: logged.entryId, unit: logged.unit }}
       submit={async (formData) => {
         const result = await editBodyweightAction(INITIAL_ACTION_STATE, formData);

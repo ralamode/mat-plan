@@ -157,7 +157,9 @@ async function clearFrom(page: Page, value: string): Promise<void> {
  * cannot pass as a fit. Chromium only: the suite's only browser.
  *
  * On an athlete it creates, as the test above: the reference must be the one weigh-in it logged.
- * Once saved, L12's change line (L2-1) is measured at the same width and text size.
+ * Once saved, L12's change line (L2-1) is measured at the same width and text size. Then L2-3: the
+ * same note on Change, fitting inside the logged row's editor, and a fix back to a near weight stored
+ * at once (the reference is the weigh-in before the day, never the row being changed).
  */
 test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   page,
@@ -287,6 +289,54 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   await expectDescribesChange(page, FAR, sinceFar);
   await expectSectionFits(page, 'the logged weigh-in and its change line at 320px, 200% text');
   await expectNoAxeViolations(page, 'the logged weigh-in and its change line at 320px, 200% text');
+
+  // ── L2-3: the same note on Change, measured from yesterday's, never from the row being changed ─
+  const editor = section.getByLabel(AMEND_COPY.valueLabel(DEFAULT_BODYWEIGHT_UNIT), {
+    exact: true,
+  });
+  const amendTick = section.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel, exact: true });
+  const FARTHER = '90';
+  await changeWeight(page, FAR).click();
+  await editor.fill(FARTHER);
+  await amendTick.click();
+  const changeNote = section.getByRole('group', {
+    name: noteFor(FARTHER, Number(FARTHER) - Number(REFERENCE)),
+    exact: true,
+  });
+  await expect(changeNote).toBeFocused();
+  await expect(section.getByRole('alert')).toHaveCount(0);
+  await expect(loggedWeight(page, FAR)).toBeVisible();
+  // Inside Change's editor, which sits in the logged row's padding: narrower than the first log's.
+  await expectSectionFits(page, 'Change with its note at 320px, 200% text');
+  // The editor's line wraps at this size (R7c): the typed number is not squeezed out of its field.
+  expect(
+    await editor.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth),
+    'the typed weight fits the Change field',
+  ).toBe(true);
+  const changeSave = section.getByRole('button', {
+    name: WEIGH_IN_COPY.saveValue(shownWeight(FARTHER)),
+    exact: true,
+  });
+  for (const [label, button] of [
+    ['Fix', fix],
+    ['Save', changeSave],
+  ] as const) {
+    await button.scrollIntoViewIfNeeded();
+    const box = (await button.boundingBox())!;
+    expect(box.height, `${label} on Change is at least 44px tall`).toBeGreaterThanOrEqual(
+      MIN_TAP_TARGET_PX,
+    );
+  }
+  await expectNoAxeViolations(page, 'Change with its note at 320px, 200% text');
+
+  // Fixing the far 77.9 back to a near weight is stored at once: yesterday's 70 is the reference.
+  const FIXED = '70.4';
+  await editor.fill(FIXED);
+  await expect(changeNote).toHaveCount(0);
+  await amendTick.click();
+  await expect(loggedWeight(page, FIXED)).toBeVisible({ timeout: 15_000 });
+  await expect(status).toHaveText(BODYWEIGHT_COPY.announcedChanged(shownWeight(FIXED)));
+  await expect(changeWeight(page, FIXED)).toBeFocused();
 });
 
 /**
