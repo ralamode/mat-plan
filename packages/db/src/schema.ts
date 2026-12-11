@@ -257,8 +257,14 @@ export const ADMISSION_USED_CLIENT_ID_UNIQUE_INDEX = 'uq_admissions_used_client_
  * household in the same write (K13), so a used row never keeps an invitee's address. An unused row
  * always has one. `used_at` and `used_client_id` are set together.
  *
- * **The email is stored lower-case and as one unbroken token with an `@`,** so the live-create key
- * compares like with like. Verifying the address is Clerk's job, not this CHECK's.
+ * **The email is stored lower-case, in printable ASCII, as one unbroken token with an `@`,** so the
+ * live-create key compares like with like: no no-break or zero-width space can make two live rows of
+ * what reads as one address, and `lower()` on ASCII does not depend on the database's ctype. An
+ * address with a non-ASCII local part is refused at invite time (sign-in is Google-only). Verifying
+ * the address is Clerk's job, not this CHECK's.
+ *
+ * **An admission is used no later than it expires** (`used_at <= expires_at`). The bound on how far
+ * ahead `expires_at` may be set is the admit correction's (chunk 2w), not the table's.
  *
  * **No `public_id`, no `client_id`, no `deleted_at`:** an admission never leaves the server, no
  * offline client writes one (ADR 0010 §5 does not apply), and it is hard-deleted, by the admit
@@ -281,11 +287,11 @@ export const admissions = pgTable(
     updatedAt: timestamps.updatedAt,
   },
   (t) => [
-    // `\S` reaches Postgres as written (standard_conforming_strings), so `''`, an inner space and a
-    // trailing tab are all refused. NULL passes: a used row holds none.
+    // `[!-~]` is printable ASCII, U+0021 to U+007E: `''`, any space or tab, a no-break space
+    // (U+00A0) and a zero-width space (U+200B) are all refused. NULL passes: a used row holds none.
     check(
       'admissions_email_shape_check',
-      sql`${t.email} = lower(${t.email}) AND ${t.email} ~ '^\\S+@\\S+$'`,
+      sql`${t.email} = lower(${t.email}) AND ${t.email} ~ '^[!-~]+@[!-~]+$'`,
     ),
     check('admissions_used_pair_check', sql`(${t.usedAt} IS NULL) = (${t.usedClientId} IS NULL)`),
     check(
@@ -295,6 +301,11 @@ export const admissions = pgTable(
     check(
       'admissions_used_cleared_check',
       sql`${t.usedAt} IS NULL OR (${t.email} IS NULL AND ${t.householdId} IS NOT NULL)`,
+    ),
+    // Used no later than it expires (decision 6, 2026-12-11). NULL passes: an unused row.
+    check(
+      'admissions_used_before_expiry_check',
+      sql`${t.usedAt} IS NULL OR ${t.usedAt} <= ${t.expiresAt}`,
     ),
     // An expired, unused admission still holds the key, deliberately: the correction's fresh-admission
     // flag replaces it in one transaction (K13), and a partial index cannot name now().

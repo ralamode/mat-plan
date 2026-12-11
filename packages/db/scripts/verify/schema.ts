@@ -3229,13 +3229,15 @@ async function verifyChunk1d(): Promise<void> {
     const add = (v: Partial<typeof schema.admissions.$inferInsert>) =>
       tx.insert(schema.admissions).values({ expiresAt, ...v });
 
-    // The email's shape: lower-case, and one unbroken token with an '@'. An unused create row each.
+    // The email's shape: lower-case, printable ASCII, and one unbroken token with an '@'. An unused
+    // create row each. The no-break space (U+00A0) and zero-width space (U+200B) rows are the reason
+    // the class is `[!-~]`, not `\S`: `\S` accepts both (decision 5, 2026-12-11).
     await expectRejectedBy(
       'admissions_email_shape_check',
       () => add({ email: 'Invitee@example.test' }),
       tx,
     );
-    for (const email of ['', 'a b@c', 'a@b\t', 'nobody']) {
+    for (const email of ['', 'a b@c', 'a@b\t', 'nobody', 'a\u00a0b@c', 'a\u200b@c']) {
       await expectRejectedBy('admissions_email_shape_check', () => add({ email }), tx);
     }
     // The used pair, both ways. Each row is otherwise a valid used row (or a valid unused one).
@@ -3262,6 +3264,13 @@ async function verifyChunk1d(): Promise<void> {
       () => add({ ...used, usedClientId: newId(), householdId: null }),
       tx,
     );
+    // A row used after it expired (decision 6, 2026-12-11).
+    await expectRejectedBy(
+      'admissions_used_before_expiry_check',
+      () =>
+        add({ ...used, usedClientId: newId(), expiresAt: new Date(used.usedAt.getTime() - 1000) }),
+      tx,
+    );
     // The household FK.
     await expectRejectedBy(
       'admissions_household_id_households_id_fk',
@@ -3269,15 +3278,18 @@ async function verifyChunk1d(): Promise<void> {
       tx,
     );
 
-    // Each kind is storable: a create admission, a join admission, a used one.
+    // Each kind is storable: a create admission, a join admission, a used one; and an ASCII address
+    // with punctuation, and a row used at the very instant it expires (the bound is inclusive).
     const clientId = newId();
     await assert.doesNotReject(
       tx.transaction(async () => {
         await add({ email: 'invitee@example.test' });
         await add({ email: 'joiner@example.test', householdId: household.id });
         await add({ ...used, usedClientId: clientId });
+        await add({ email: "o'neil.a+b_c-d@sub.example.test" });
+        await add({ ...used, usedClientId: newId(), expiresAt: used.usedAt });
       }),
-      'chunk 1 (d): a create, a join and a used admission are each storable',
+      'chunk 1 (d): a create, a join and a used admission are each storable, as are an ASCII address with punctuation and a row used as it expires',
     );
 
     // The email key: a second live create admission for one email is refused, an expired one included
@@ -3321,6 +3333,6 @@ async function verifyChunk1d(): Promise<void> {
   });
 
   console.log(
-    '✓ chunk 1 (d): admissions has its five columns as specified; each CHECK refuses one bad row per arm by name (an upper-case email, an empty one, an inner space, a trailing tab, no @; used_at without the client id and the reverse; an unused row with no email; a used row that kept its email or has no household), and the FK refuses an unknown household; a create, a join and a used admission are storable; a second live create admission for one email is refused (an expired one too), a join for it coexists; one used_client_id is refused twice, by a key with no WHERE',
+    '✓ chunk 1 (d): admissions has its five columns as specified; each CHECK refuses one bad row per arm by name (an upper-case email, an empty one, an inner space, a trailing tab, no @, a no-break space, a zero-width space; used_at without the client id and the reverse; an unused row with no email; a used row that kept its email or has no household; a row used after it expired), and the FK refuses an unknown household; a create, a join and a used admission are storable, as are an ASCII address with punctuation and a row used as it expires; a second live create admission for one email is refused (an expired one too), a join for it coexists; one used_client_id is refused twice, by a key with no WHERE',
   );
 }

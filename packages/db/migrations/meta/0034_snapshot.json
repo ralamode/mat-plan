@@ -341,7 +341,7 @@
       "checkConstraints": {
         "admissions_email_shape_check": {
           "name": "admissions_email_shape_check",
-          "value": "\"admissions\".\"email\" = lower(\"admissions\".\"email\") AND \"admissions\".\"email\" ~ '^\\S+@\\S+$'"
+          "value": "\"admissions\".\"email\" = lower(\"admissions\".\"email\") AND \"admissions\".\"email\" ~ '^[!-~]+@[!-~]+$'"
         },
         "admissions_used_pair_check": {
           "name": "admissions_used_pair_check",
@@ -354,6 +354,10 @@
         "admissions_used_cleared_check": {
           "name": "admissions_used_cleared_check",
           "value": "\"admissions\".\"used_at\" IS NULL OR (\"admissions\".\"email\" IS NULL AND \"admissions\".\"household_id\" IS NOT NULL)"
+        },
+        "admissions_used_before_expiry_check": {
+          "name": "admissions_used_before_expiry_check",
+          "value": "\"admissions\".\"used_at\" IS NULL OR \"admissions\".\"used_at\" <= \"admissions\".\"expires_at\""
         }
       },
       "isRLSEnabled": false

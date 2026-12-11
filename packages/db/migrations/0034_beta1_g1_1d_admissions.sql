@@ -5,9 +5,10 @@
 --   admissions: an email that may set up a household (a CREATE admission: unused, household_id NULL),
 --   or, reserved and not written at G1, join one (a JOIN admission: household_id set while unused).
 --   The two kinds are told apart by state; no CHECK forbids a household on an unused row (§ Delta 4).
---   Four CHECKs hold the state: the email is lower-case and one unbroken token with an '@'; used_at
---   and used_client_id are set together; an unused row has an email; a used row has no email and has a
---   household (using it clears the invitee's address in the same write, K13).
+--   Five CHECKs hold the state: the email is lower-case, printable ASCII ([!-~], so no no-break or
+--   zero-width space) and one unbroken token with an '@'; used_at and used_client_id are set together;
+--   an unused row has an email; a used row has no email and has a household (using it clears the
+--   invitee's address in the same write, K13); a row is used no later than it expires.
 --   uq_admissions_live_create_email: at most one unused create admission per email. Joins are left out
 --   by the predicate, and an expired unused row still holds the key (D4: the correction replaces it).
 --   uq_admissions_used_client_id: unique and NOT partial, like every new client id (ADR 0008 3.4).
@@ -38,10 +39,11 @@ CREATE TABLE "admissions" (
 	"household_id" bigint,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "admissions_email_shape_check" CHECK ("admissions"."email" = lower("admissions"."email") AND "admissions"."email" ~ '^\S+@\S+$'),
+	CONSTRAINT "admissions_email_shape_check" CHECK ("admissions"."email" = lower("admissions"."email") AND "admissions"."email" ~ '^[!-~]+@[!-~]+$'),
 	CONSTRAINT "admissions_used_pair_check" CHECK (("admissions"."used_at" IS NULL) = ("admissions"."used_client_id" IS NULL)),
 	CONSTRAINT "admissions_unused_has_email_check" CHECK ("admissions"."used_at" IS NOT NULL OR "admissions"."email" IS NOT NULL),
-	CONSTRAINT "admissions_used_cleared_check" CHECK ("admissions"."used_at" IS NULL OR ("admissions"."email" IS NULL AND "admissions"."household_id" IS NOT NULL))
+	CONSTRAINT "admissions_used_cleared_check" CHECK ("admissions"."used_at" IS NULL OR ("admissions"."email" IS NULL AND "admissions"."household_id" IS NOT NULL)),
+	CONSTRAINT "admissions_used_before_expiry_check" CHECK ("admissions"."used_at" IS NULL OR "admissions"."used_at" <= "admissions"."expires_at")
 );--> statement-breakpoint
 ALTER TABLE "admissions" ADD CONSTRAINT "admissions_household_id_households_id_fk" FOREIGN KEY ("household_id") REFERENCES "public"."households"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "uq_admissions_live_create_email" ON "admissions" USING btree ("email") WHERE "admissions"."used_at" IS NULL AND "admissions"."household_id" IS NULL;--> statement-breakpoint
