@@ -360,6 +360,8 @@ describe('BodyweightSection — the note before a far weigh-in (BETA1-G1 3a L2-2
   it('"Fix the number" saves nothing and puts the caret at the end of the field', async () => {
     render(section({ last: LAST }));
     await tick(FAR.typed);
+    // The caret away from the end first: jsdom leaves it there after typing, so only Fix can put it back.
+    field().setSelectionRange(0, 0);
     fireEvent.click(fixButton());
     expect(logBodyweightAction).not.toHaveBeenCalled();
     expect(note()).toBeNull();
