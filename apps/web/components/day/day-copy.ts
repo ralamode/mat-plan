@@ -94,6 +94,8 @@ export const DAY_COPY = {
   /** A number of reps in a sentence: `8 reps`, `1 rep`. */
   repsCount: (count: number) => plural(count, { one: '1 rep', other: `${count} reps` }),
   noPrevious: 'none',
+  /** L15: PREVIOUS for a set logged with no load beside a weight column ("no weight × 15"). */
+  noWeight: 'no weight',
   addSet: '+ Add set',
   /** "+ Add set" for a screen reader, which hears several on one page: which item it adds to. */
   addSetTo: (name: string) => `Add set to ${name}`,
@@ -109,8 +111,14 @@ export const DAY_COPY = {
   asSet: (n: number) => `as set ${n}`,
   copied: 'copied',
   copiedFrom: (n: number) => `copied from set ${n}`,
-  /** L7: the control that removes a set, named for its row ({@link DAY_COPY.setLabel}'s words). */
-  removeSet: (item: string, n: number) => `Remove ${DAY_COPY.setLabel(item, n)}`,
+  /**
+   * L7 (chunk 3a L1-5): an added set never logged, removed by the control in "+ Add set"'s place:
+   * its visible text, its accessible name (the item and that nothing is lost), and what is said
+   * (the prototype's `day.removeSet`, `day.removeSetLabel`, `day.announce.setRemoved`).
+   */
+  removeSet: (n: number) => `Remove set ${n}`,
+  removeSetLabel: (item: string, n: number) => `Remove set ${n} of ${item}, not logged yet`,
+  setRemoved: (item: string, n: number) => `Set ${n} of ${item} removed.`,
   /** L11: adds an extra to the day. */
   addExtra: '+ Add an extra',
   /**

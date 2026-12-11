@@ -73,6 +73,7 @@ export const WorkoutCard = memo(function WorkoutCard({
   future,
   saving = false,
   busy = false,
+  stored = false,
   firstDueDay,
   moveControl,
   staysText,
@@ -94,6 +95,8 @@ export const WorkoutCard = memo(function WorkoutCard({
   saving?: boolean;
   /** A row of it has work not saved yet: "Collapse" is not offered (12c-iii §4). */
   busy?: boolean;
+  /** A row of it holds a stored entry this visit (`setRowStored`): the workout is started. */
+  stored?: boolean;
   /** K14's day for this occurrence: `moved.firstDueDay`, else the page's day. */
   firstDueDay: string;
   /** The page's Move day control (crossing 1); `undefined` until the integration PR hands one. */
@@ -120,7 +123,7 @@ export const WorkoutCard = memo(function WorkoutCard({
         : DAY_COPY.progress(done, total);
   const items = useItemsShownThisVisit(workout);
   const labels = supersetLabels(items);
-  const started = useStarted(workout, done > 0, saving);
+  const started = useStarted(workout, stored, saving);
   const movedHereId = `${headingId}-moved`;
   const movedHere = workout.moved
     ? DAY_COPY.movedHere(formatDayShort(workout.moved.fromDay))
@@ -349,16 +352,19 @@ function useItemsShownThisVisit(workout: DayWorkout): DayItem[] {
 }
 
 /**
- * Whether the workout is started (RG38: a row logged or un-ticked), shows a row logged
- * (`shownLogged`), or has a ✓ in flight (`saving`). **A started workout stays started for the
- * visit:** a ✓ un-ticked again leaves a hidden entry, which still counts as started, and the read
- * says so only after `refresh()`. **A ✓ in flight is not latched:** one that fails stored nothing,
- * so the workout can still move and the control comes back (correctness review, L1-3).
+ * Whether the workout is started (RG38: a row logged or un-ticked), has a row that stored an entry
+ * this visit (`storedThisVisit`, each row's own report), or has a prescribed set's ✓ in flight
+ * (`saving`). **A started workout stays started for the visit:** a ✓ un-ticked again leaves a
+ * hidden entry, which still counts as started, and the read says so only after `refresh()`. **A ✓
+ * in flight is not latched:** one that fails stored nothing, so the workout can still move and the
+ * control comes back (correctness review, L1-3). Latching on what a row shows logged, as this did
+ * before L1-5, latched an extra or added set's ✓ at the tap, since its save never sets `saving`.
  */
-function useStarted(workout: DayWorkout, shownLogged: boolean, saving: boolean): boolean {
-  // A row shown logged counts once its save has landed: the ✓ shows at the tap, before the answer.
+function useStarted(workout: DayWorkout, storedThisVisit: boolean, saving: boolean): boolean {
+  // A row counts once a write of it has landed (`stored`, reported by the row), never at the tap:
+  // a ✓ that fails stored nothing, an extra or added set's included, whose ✓ never sets `saving`.
   const stored =
-    (shownLogged && !saving) ||
+    storedThisVisit ||
     workout.items.some((item) => item.rows.some((row) => row.logged !== null || row.unticked));
   const [was, setWas] = useState(stored);
   if (stored && !was) setWas(true);
