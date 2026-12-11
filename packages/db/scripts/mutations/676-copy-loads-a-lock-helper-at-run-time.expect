@@ -1,0 +1,1 @@
+FAM-1 copyWorkout: it loads no module at run time, so its static imports are all it can call

@@ -359,6 +359,17 @@ path and **creating** the deliberate one.
       but is not in your filters."). A filter that hid a match and turned the button loud would
       invite the permanent duplicate invariant 4 exists to prevent.
 
+16. **`existingOnly`: listed movements only** (Beta 1 chunk 3a's R2, for the day page's "Add an
+    extra", which stores a movement id and cannot make one, K9). A third arm of the props union
+    (invariant 12): single mode, whose `onPick` takes only `{ kind: 'existing' }`, so the caller
+    has no typed branch to write. `offersTyped` is false, so no "Use as typed" and no hint; the
+    footer is Close alone; the placeholder is the search's label (`COPY.searchLabel`), not the
+    invitation to type a new movement; and a query that finds nothing shows `COPY.statusNoMatches`
+    as a line above All movements, because the status region is read aloud only and "Use as typed"
+    is the only visible no-match sign elsewhere (UX P1-1, the prototype's "No item matches.").
+    On a phone, Enter with nothing to pick puts the keyboard away even with nothing listed, so the
+    tree beneath shows. Tests: `movement-picker.test.tsx`, "existingOnly".
+
 ## Traps
 
 - ⚠️ **Under forced colours, focus is `globals.css`'s, not this component's.** One unlayered rule
