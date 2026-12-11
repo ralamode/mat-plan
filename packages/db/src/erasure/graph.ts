@@ -5,6 +5,7 @@ import * as schema from '../schema';
 import type { HouseholdScope } from '../scope';
 import type { PreflightCheck, ProgramPreflightCheck } from './preflight';
 import {
+  admissionInHousehold,
   householdMemberInHousehold,
   householdRowIs,
   inHousehold,
@@ -274,6 +275,9 @@ export const HOUSEHOLD_GRAPH: readonly HouseholdGraphTable[] = [
   { table: schema.movements, householdRows: (s) => movementInHousehold(s) },
   { table: schema.profiles, householdRows: (s) => inHousehold(s) },
   { table: schema.householdMembers, householdRows: (s) => householdMemberInHousehold(s) },
+  // Beta 1 G1 chunk 1 (d): a used admission and a join admission name the household. An unused
+  // create admission names none, and only the admit correction's purge removes it (K13).
+  { table: schema.admissions, householdRows: (s) => admissionInHousehold(s) },
   { table: schema.households, householdRows: (s) => householdRowIs(s) },
 ];
 

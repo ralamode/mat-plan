@@ -324,6 +324,16 @@ export function householdMemberInHousehold(scope: HouseholdScope) {
 }
 
 /**
+ * `admissions.household_id = <scope>` — every admission that names this household: a used one (the
+ * household it set up) and a join one (Beta 1 G1 chunk 1 (d)). Prefixed per the convention above.
+ * Its one consumer is the erasure graph. ⚠️ An unused CREATE admission has `household_id` NULL, so
+ * it matches no household: only the admit correction's purge removes it (spec K13).
+ */
+export function admissionInHousehold(scope: HouseholdScope) {
+  return eq(schema.admissions.householdId, scope.householdId);
+}
+
+/**
  * AUTH-1 1b — bind a Clerk account to a household. **Ships dark: nothing reads the row until 1c.**
  *
  * 🔴 **This lives HERE, not in the `writers/household-members.ts` the plan proposed.** A scoped
