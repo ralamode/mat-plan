@@ -1,21 +1,33 @@
-import { BODYWEIGHT_UNITS, DEFAULT_BODYWEIGHT_UNIT } from '@mat-plan/shared';
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { BODYWEIGHT_UNITS, DEFAULT_BODYWEIGHT_UNIT, PRACTICE_MINUTES_MAX } from '@mat-plan/shared';
+import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { WEIGH_IN_COPY } from '../components/day/weigh-in-copy';
-import { AMEND_COPY, BODYWEIGHT_COPY, LAST_TIME_PREFIX, MIN_TAP_TARGET_PX } from '../lib/constants';
+import {
+  AMEND_COPY,
+  athleteRoutinePath,
+  BODYWEIGHT_COPY,
+  LAST_TIME_PREFIX,
+  MIN_TAP_TARGET_PX,
+  PRACTICE_COPY,
+  ROUTINE_COPY,
+} from '../lib/constants';
 import { formatValueUnit } from '../lib/entries/format-value-unit';
 import { noteWhen, sinceWhen } from '../lib/entries/last-time';
+import { LIFE_ACTIVITIES } from '../lib/life/life-activities';
 
-import { expectNoAxeViolations, expectNoOverflowWithin } from './a11y-checks';
+import { expectNoAxeViolations, expectNoOverflowWithin, expectTapTargets } from './a11y-checks';
 import {
   addAthlete,
   bodyweightSection,
   changeWeight,
   escapeRegExp,
   isoDaysAgo,
+  lifeSection,
   logBodyweight,
   loggedWeight,
+  logPractice,
   openCollapsed,
+  practiceChange,
   shownWeight,
 } from './steps';
 
@@ -157,7 +169,9 @@ async function clearFrom(page: Page, value: string): Promise<void> {
  * cannot pass as a fit. Chromium only: the suite's only browser.
  *
  * On an athlete it creates, as the test above: the reference must be the one weigh-in it logged.
- * Once saved, L12's change line (L2-1) is measured at the same width and text size.
+ * Once saved, L12's change line (L2-1) is measured at the same width and text size. Then L2-3: the
+ * same note on Change, fitting inside the logged row's editor, and a fix back to a near weight stored
+ * at once (the reference is the weigh-in before the day, never the row being changed).
  */
 test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   page,
@@ -176,18 +190,7 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   await logBodyweight(page, REFERENCE);
 
   // ── Today, at 320px with the browser's text at 200% ───────────────────────────────────────
-  await page.setViewportSize(SMALLEST_VIEWPORT);
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 2 * BROWSER_TEXT_PX } });
-  await page.goto(route, { waitUntil: 'networkidle' });
-  expect(
-    await page.evaluate(() => getComputedStyle(document.documentElement).fontSize),
-    'the browser text setting is at 200%',
-  ).toBe(`${2 * BROWSER_TEXT_PX}px`);
-  expect(
-    await page.evaluate(() => matchMedia('(max-width: 20rem)').matches),
-    "the form's narrow layout sees the setting",
-  ).toBe(true);
+  await openAtDoubleText(page, route);
 
   const when = noteWhen(isoDaysAgo(0), yesterday);
   const ref = WEIGH_IN_COPY.refDay(when, shownWeight(REFERENCE));
@@ -242,7 +245,11 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   await expect(loggedWeight(page, FAR)).toHaveCount(0);
 
   // L16's layout, with the note open: nothing in the section spills past its box or the screen.
-  await expectSectionFits(page, 'the weigh-in with its note at 320px, 200% text');
+  await expectSectionFits(
+    page,
+    bodyweightSection(page),
+    'the weigh-in with its note at 320px, 200% text',
+  );
   expect(
     await field.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth),
     'the typed weight fits its field',
@@ -285,8 +292,113 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
 
   // ── L12's change line, at 320px with 200% text: on the row, describing Change, and fitting ──
   await expectDescribesChange(page, FAR, sinceFar);
-  await expectSectionFits(page, 'the logged weigh-in and its change line at 320px, 200% text');
+  await expectSectionFits(
+    page,
+    bodyweightSection(page),
+    'the logged weigh-in and its change line at 320px, 200% text',
+  );
   await expectNoAxeViolations(page, 'the logged weigh-in and its change line at 320px, 200% text');
+
+  // ── L2-3: the same note on Change, measured from yesterday's, never from the row being changed ─
+  const editor = section.getByLabel(AMEND_COPY.valueLabel(DEFAULT_BODYWEIGHT_UNIT), {
+    exact: true,
+  });
+  const amendTick = section.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel, exact: true });
+  const FARTHER = '90';
+  await changeWeight(page, FAR).click();
+  await editor.fill(FARTHER);
+  await amendTick.click();
+  const changeNote = section.getByRole('group', {
+    name: noteFor(FARTHER, Number(FARTHER) - Number(REFERENCE)),
+    exact: true,
+  });
+  await expect(changeNote).toBeFocused();
+  await expect(section.getByRole('alert')).toHaveCount(0);
+  await expect(loggedWeight(page, FAR)).toBeVisible();
+  // Inside Change's editor, which sits in the logged row's padding: narrower than the first log's.
+  await expectChangeLineFits(page, '320px, 200% text', weighInChange(page));
+  const changeSave = section.getByRole('button', {
+    name: WEIGH_IN_COPY.saveValue(shownWeight(FARTHER)),
+    exact: true,
+  });
+  const [changeNoteBox, changeFixBox, changeSaveBox] = await Promise.all(
+    [changeNote, fix, changeSave].map(async (l) => (await l.boundingBox())!),
+  );
+  for (const [label, box] of [
+    ['Fix', changeFixBox],
+    ['Save', changeSaveBox],
+  ] as const) {
+    expect(box.height, `${label} on Change is at least 44px tall`).toBeGreaterThanOrEqual(
+      MIN_TAP_TARGET_PX,
+    );
+    expect(box.x, `${label} on Change starts inside the note`).toBeGreaterThanOrEqual(
+      changeNoteBox.x,
+    );
+    expect(box.x + box.width, `${label} on Change ends inside the note`).toBeLessThanOrEqual(
+      changeNoteBox.x + changeNoteBox.width + 1,
+    );
+  }
+  expect(changeSaveBox.y, 'Save on Change sits below Fix').toBeGreaterThanOrEqual(
+    changeFixBox.y + changeFixBox.height,
+  );
+  await expectNoAxeViolations(page, 'Change with its note at 320px, 200% text');
+  // The commonest phone width at the same text size: one line would leave the field ~41px there.
+  await page.setViewportSize({ width: 390, height: SMALLEST_VIEWPORT.height });
+  await expectChangeLineFits(page, '390px, 200% text', weighInChange(page));
+
+  // Fixing the far 77.9 back to a near weight is stored at once: yesterday's 70 is the reference.
+  const FIXED = '70.4';
+  await editor.fill(FIXED);
+  await expect(changeNote).toHaveCount(0);
+  await amendTick.click();
+  await expect(loggedWeight(page, FIXED)).toBeVisible({ timeout: 15_000 });
+  await expect(status).toHaveText(BODYWEIGHT_COPY.announcedChanged(shownWeight(FIXED)));
+  await expect(changeWeight(page, FIXED)).toBeFocused();
+});
+
+/**
+ * **The practice row's Change at 320px and 390px with 200% text** (BETA1-G1 3a L16, R7c). Change is
+ * the weigh-in's shared editor (`single-value-amend.tsx`), so its `narrow:` line is the same one the
+ * test above holds; but practice's unit (`min`) is wider than `lb` and its row sits in the Life
+ * section, so that measurement does not cover it. Change is opened, then given the largest legal
+ * minutes. It lives in this file because seat 2's e2e files are this one and `log-bodyweight.spec.ts`,
+ * and this one holds the 200% setup and the line checks it shares.
+ *
+ * On an athlete it creates, as the tests above. A new athlete's routine is strength only
+ * (`NEUTRAL_DEFAULT_KEYS`), so it adds Wrestling practice first, or the page has no Life section.
+ */
+test("the practice row's Change fits 320px and 390px at 200% text", async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
+  const route = await addKid(page, 'PRACTICE-320', testInfo);
+  const athleteId = route.split('/')[2]!;
+  await page.goto(athleteRoutinePath(athleteId), { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: `+ ${LIFE_ACTIVITIES[0].label}`, exact: true }).click();
+  await page.getByRole('button', { name: ROUTINE_COPY.save, exact: true }).click();
+  await expect(page.locator('form').getByRole('status')).toHaveText(ROUTINE_COPY.saved);
+
+  await openAtDoubleText(page, route);
+  await logPractice(page); // asserts the logged row
+  const life = lifeSection(page);
+  await practiceChange(page).click();
+  const change: ChangeEditor = {
+    name: "practice's Change",
+    section: life,
+    field: life.getByLabel(PRACTICE_COPY.fieldLabel, { exact: true }),
+    save: life.getByRole('button', { name: PRACTICE_COPY.saveLabel, exact: true }),
+    cancel: life.getByRole('button', { name: PRACTICE_COPY.cancelLabel, exact: true }),
+  };
+  await expect(change.field).toBeFocused();
+  await change.field.fill(String(PRACTICE_MINUTES_MAX));
+  await expectChangeLineFits(page, '320px, 200% text', change);
+  await expectTapTargets(page, "practice's Change at 320px, 200% text");
+  await expectNoAxeViolations(page, "practice's Change at 320px, 200% text");
+  await page.setViewportSize({ width: 390, height: SMALLEST_VIEWPORT.height });
+  await expectChangeLineFits(page, '390px, 200% text', change);
+
+  // The ✕ the layout keeps outermost works at this size: nothing saved, focus back on Change.
+  await change.cancel.click();
+  await expect(change.field).toHaveCount(0);
+  await expect(practiceChange(page)).toBeFocused();
 });
 
 /**
@@ -321,10 +433,90 @@ async function expectDescribesChange(page: Page, value: string, line: string): P
   ).toContain(lineId);
 }
 
-/** L16: nothing in the weigh-in section spills past its box or the screen's right edge. */
-async function expectSectionFits(page: Page, label: string): Promise<void> {
+/** An open Change editor (`single-value-amend.tsx`), as `expectChangeLineFits` measures it. */
+type ChangeEditor = {
+  /** How a failure names it. */
+  name: string;
+  /** The day page's section the row sits in, measured for spills. */
+  section: Locator;
+  field: Locator;
+  save: Locator;
+  cancel: Locator;
+};
+
+/** The logged weigh-in's Change, open. */
+function weighInChange(page: Page): ChangeEditor {
   const section = bodyweightSection(page);
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  return {
+    name: 'Change with its note',
+    section,
+    field: section.getByLabel(AMEND_COPY.valueLabel(DEFAULT_BODYWEIGHT_UNIT), { exact: true }),
+    save: section.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel, exact: true }),
+    cancel: section.getByRole('button', { name: BODYWEIGHT_COPY.cancelLabel, exact: true }),
+  };
+}
+
+/**
+ * Change's field line at `narrow:` (BETA1-G1 3a R7c, `single-value-amend.tsx`): nothing spills, the
+ * typed number fits its field, the unit stays beside the number, and the ✓ ✕ wrap beneath it with
+ * the ✕ at the outer edge, so a thumb that misses the edge cancels rather than saves.
+ */
+async function expectChangeLineFits(page: Page, size: string, change: ChangeEditor): Promise<void> {
+  await expectSectionFits(page, change.section, `${change.name} at ${size}`);
+  expect(
+    await change.field.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth),
+    `${size}: the typed number fits the field (${change.name})`,
+  ).toBe(true);
+  const [field, unit, tick, cancel] = await Promise.all(
+    [
+      change.field,
+      change.field.locator('xpath=following-sibling::span[1]'),
+      change.save,
+      change.cancel,
+    ].map(async (l) => (await l.boundingBox())!),
+  );
+  const middle = (b: { y: number; height: number }) => b.y + b.height / 2;
+  expect(
+    Math.abs(middle(field) - middle(unit)),
+    `${size}: the unit sits beside the number`,
+  ).toBeLessThanOrEqual(2);
+  expect(tick.y, `${size}: the ✓ wraps beneath the field`).toBeGreaterThanOrEqual(
+    field.y + field.height,
+  );
+  expect(cancel.x, `${size}: the ✕ is outermost`).toBeGreaterThan(tick.x);
+  expect(
+    cancel.x + cancel.width,
+    `${size}: the ✕ ends at the field's right edge`,
+  ).toBeGreaterThanOrEqual(unit.x + unit.width - 1);
+}
+
+/**
+ * Load `route` at 320px with the browser's own text setting at 200% (the file's far-note test says
+ * why it is the CDP setting and not a root `font-size`), and assert both took, so a setting that
+ * silently failed to apply cannot pass as a fit.
+ */
+async function openAtDoubleText(page: Page, route: string): Promise<void> {
+  await page.setViewportSize(SMALLEST_VIEWPORT);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 2 * BROWSER_TEXT_PX } });
+  await page.goto(route, { waitUntil: 'networkidle' });
+  expect(
+    await page.evaluate(() => getComputedStyle(document.documentElement).fontSize),
+    'the browser text setting is at 200%',
+  ).toBe(`${2 * BROWSER_TEXT_PX}px`);
+  expect(
+    await page.evaluate(() => matchMedia('(max-width: 20rem)').matches),
+    "the form's narrow layout sees the setting",
+  ).toBe(true);
+}
+
+/** L16: nothing in `section` spills past its box or the screen's right edge. */
+async function expectSectionFits(page: Page, section: Locator, label: string): Promise<void> {
+  // Every running animation settled: a cancelled one (a transition a re-render replaced) rejects
+  // `finished` with an AbortError, and has settled all the same.
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+  );
   await expectNoOverflowWithin(section, label);
   const spills = await section.evaluate((root) => {
     const right = Math.min(root.getBoundingClientRect().right, window.innerWidth);

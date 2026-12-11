@@ -343,6 +343,9 @@ const STATES = {
   // folded to one line on arrival (the weight only, for now); then opened, the line under the row.
   'bodyweight-change': seedWeightChange,
   'bodyweight-change-open': seedWeightChange,
+  // BETA1-G1 3a L2-3 — the same note on Change: today's weight changed to one far from the weigh-in
+  // two days back, then ✓; the note shows under Change's field.
+  'bodyweight-change-far-note': seedWeightChange,
   // V1-24 3b-bw — the editor with its field emptied (the ✓ named Clear), and the row after the clear.
   // Interaction states on top of the already-logged fixture.
   'bodyweight-clear-armed': seedAlreadyLogged,
@@ -1143,6 +1146,14 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await openBodyweight(page);
     const section = page.getByRole('region', { name: BODYWEIGHT_COPY.heading });
     await section.getByText(/^Since /).waitFor();
+  },
+  'bodyweight-change-far-note': async (page) => {
+    // BETA1-G1 3a L2-3: Change, a weight far from the fixture's 84.5 lb two days back, then ✓.
+    await openBodyweight(page);
+    await page.getByRole('button', { name: changePrefix(BODYWEIGHT_COPY.changeSubject) }).click();
+    await page.getByLabel(AMEND_WEIGHT_FIELD).fill('93');
+    await page.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel, exact: true }).click();
+    await page.getByRole('group', { name: /^Check the number/ }).waitFor();
   },
 };
 

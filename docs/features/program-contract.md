@@ -848,9 +848,10 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
   CI runs 46570495340 and 46575326291). The import pins hold it off the barrel and out of
   `apps/web` and `packages/db` (`program-imports.test.ts`). **Beta 1's write schemas follow the
   same rule** (`/program/writes`, PR 2): in the barrel, six of them cost every program and day route
-  480–612 B (the difference between #876's two heads, CI runs 46667906236 and 46676049891). ⚠️ Read
-  a PR's bundle delta against `main`, not against `.github/bundle-baseline.json`: the baseline lags
-  `main`, and #876 first misread `main`'s drift (about 2 KiB) as its own. A write's types go in the
+  480–612 B (the difference between #876's two heads, CI runs 46667906236 and 46676049891). The bundle
+  check compares a PR with its base (`main` for a PR into `main`), built in the same CI run (#1013;
+  `check-bundle-size.mjs`'s header), so the delta it reports is the PR's own; the committed baseline it replaced lagged `main`, and #876 first misread `main`'s drift
+  (about 2 KiB) as its own. A write's types go in the
   barrel as `export type`, its schemas on the subpath; `read-shapes.test.ts` keeps every registered
   input and result off the root barrel, FAM-1's frozen list aside.
 - **`packages/shared`'s `tsc` project checks its own files and tests** ([AGENTS.md](../../AGENTS.md)

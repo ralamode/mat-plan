@@ -360,8 +360,8 @@ test('a prefetch-flagged request still goes through the proxy (SEC-1)', async ({
   // `next-router-prefetch` "never reaches the server". **That claim was wrong**, and wrong in the
   // direction that matters: it told the next author SEC-1's actual header was not attacker-settable.
   //
-  // What is true, read off the installed Next 16.4.3: `next-router-prefetch` is in `FLIGHT_HEADERS`
-  // (`client/components/app-router-headers.js:104-110`), and `server/web/adapter.js:147-157` deletes
+  // What is true, read off the installed Next 16.5.0: `next-router-prefetch` is in `FLIGHT_HEADERS`
+  // (`client/components/app-router-headers.js:128-134`), and `server/web/adapter.js:152-160` deletes
   // those from the request — under the comment **"Headers should only be stripped for middleware"**.
   // So it is invisible INSIDE `proxy()`, which is why an echo probe from there reports `false`.
   // ⚠️ **The matcher sees it.** `shared/lib/router/utils/middleware-route-matcher.js:20` evaluates

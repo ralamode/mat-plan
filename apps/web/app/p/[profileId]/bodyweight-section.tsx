@@ -151,6 +151,8 @@ export function BodyweightSection({
                   logged={logged[0]!}
                   canClear={writable}
                   describedBy={change?.id}
+                  // L13 on Change (L2-3): the weigh-in before the day, so the edited row is skipped.
+                  reference={prior?.weighIn ? weighInReference(prior.weighIn, day) : null}
                 />
               ) : undefined
             }

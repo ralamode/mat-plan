@@ -52,9 +52,10 @@ import { athleteEditPath, athletePath, NAV_RAIL_COPY } from '@/lib/constants';
  * during its first switch. A shell given an empty list (the last athlete archived) and the picker
  * (`/p`, every state) overwrite it.
  *
- * **Focus.** Enter on a rail link removes the focused node, and Next 16.4.6 leaves focus on `<body>`
- * (`layout-router.js`: "resetting focus on navigation is deferred"). So a module flag records whether
- * focus was last inside the rail, from DOCUMENT-level listeners installed once from an effect:
+ * **Focus.** Enter on a rail link removes the focused node, and Next 16.5.0 leaves focus on `<body>`
+ * (`layout-router.js:153-154`: "resetting focus on navigation is deferred"). So a module flag
+ * records whether focus was last inside the rail, from DOCUMENT-level listeners installed once from
+ * an effect:
  * `focusin` sets it to whether the target is in the rail; a `focusout` from the rail to nowhere
  * (`relatedTarget` null) clears it unless the node it left was removed, which is checked a
  * microtask later. Document-level rather than on the `<nav>`, because the `<nav>` is replaced on

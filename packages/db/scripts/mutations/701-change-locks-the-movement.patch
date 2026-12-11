@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/day/amend-row.ts b/packages/db/src/writers/day/amend-row.ts
+index 872928ef..679c3287 100644
+--- a/packages/db/src/writers/day/amend-row.ts
++++ b/packages/db/src/writers/day/amend-row.ts
+@@ -89,6 +89,7 @@ export async function amendRow(
+     const { trackingType } = await rowItem(tx, scope, {
+       prescription: { id: entry.prescriptionId },
+       workoutId: workout.id,
++      lockMovement: 'key share',
+     });
+ 
+     // 7 — the values, against the row as it was LOGGED (A5; contract C28): each typed quantity in the
