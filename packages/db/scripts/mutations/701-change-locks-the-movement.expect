@@ -1,0 +1,1 @@
+rename-key-share: Change never locks the movement (its entry lock comes first; a rename’s order is the reverse)

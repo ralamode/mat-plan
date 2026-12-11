@@ -44,9 +44,9 @@ const nextConfig: NextConfig = {
  * Consequence worth knowing: with upload disabled, the DSN is the ONLY credential Sentry needs.
  *
  * BUILD TELEMETRY IS OFF, for the reason Clerk's is above. Sentry's bundler plugin defaults
- * `telemetry` to true (`@sentry/bundler-plugins` 11.19.0, `core/options-mapping.js`) and, after each
- * production compile, reports the build's configuration to sentry.io. It carries no user data, but
- * an SDK deciding on its own what to send to a vendor is the trade this file already declines.
+ * `telemetry` to true (`@sentry/bundler-plugins` 11.23.0, `core/options-mapping.js:16`) and, after
+ * each production compile, reports the build's configuration to sentry.io. It carries no user data,
+ * but an SDK deciding on its own what to send to a vendor is the trade this file already declines.
  */
 export default withSentryConfig(nextConfig, {
   sourcemaps: { disable: true },

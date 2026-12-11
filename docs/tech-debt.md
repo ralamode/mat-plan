@@ -248,8 +248,8 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
 ### Keyboard focus after a switch from the day page's athlete switcher falls to the page body (added 2026-11-30)
 
 - **What & why it's debt:** Enter on an athlete in the day page's switcher row (below `lg`) removes
-  the focused link with the page, and Next 16.4.6 leaves focus on `<body>`. #851 restores focus after
-  a switch, but only for the nav rail: its flag is set by focus inside the `<nav>` named
+  the focused link with the page, and Next (16.5.0) leaves focus on `<body>`. #851 restores focus
+  after a switch, but only for the nav rail: its flag is set by focus inside the `<nav>` named
   `NAV_RAIL_COPY.label` (`components/layout/nav-rail-memory.tsx`). The switcher row is now drawn from
   the same memory during the switch (`RememberedSwitcher` in `nav-rail-memory.tsx`), so there is a marked
   link to restore to; nothing restores to it.

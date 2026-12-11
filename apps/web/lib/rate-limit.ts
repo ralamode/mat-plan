@@ -299,7 +299,7 @@ async function check(limiter: Ratelimit | null, userId: string): Promise<LimitCh
   if (!limiter) return { allowed: true, reason: 'unconfigured' };
   try {
     const { success, reason } = await limiter.limit(userId);
-    // 🔴 **A timeout RESOLVES, it does not throw.** With `timeout` set, `@upstash/ratelimit` 2.2.0
+    // 🔴 **A timeout RESOLVES, it does not throw.** With `timeout` set, `@upstash/ratelimit` 2.2.4
     // races Redis against a timer that answers `{ success: true, reason: 'timeout' }`. Read as `ok`,
     // a hanging Redis would be indistinguishable from a healthy one; it is the dead-limiter case.
     if (reason === 'timeout') return { allowed: true, reason: 'limiter-error' };
