@@ -1,9 +1,9 @@
 diff --git a/packages/db/migrations/0034_beta1_g1_1d_admissions.sql b/packages/db/migrations/0034_beta1_g1_1d_admissions.sql
-index ee515bf2..f8338300 100644
+index 70a4d4a4..26ff1a6b 100644
 --- a/packages/db/migrations/0034_beta1_g1_1d_admissions.sql
 +++ b/packages/db/migrations/0034_beta1_g1_1d_admissions.sql
-@@ -44,6 +44,6 @@ CREATE TABLE "admissions" (
- 	CONSTRAINT "admissions_used_cleared_check" CHECK ("admissions"."used_at" IS NULL OR ("admissions"."email" IS NULL AND "admissions"."household_id" IS NOT NULL))
+@@ -46,6 +46,6 @@ CREATE TABLE "admissions" (
+ 	CONSTRAINT "admissions_used_before_expiry_check" CHECK ("admissions"."used_at" IS NULL OR "admissions"."used_at" <= "admissions"."expires_at")
  );--> statement-breakpoint
  ALTER TABLE "admissions" ADD CONSTRAINT "admissions_household_id_households_id_fk" FOREIGN KEY ("household_id") REFERENCES "public"."households"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 -CREATE UNIQUE INDEX "uq_admissions_live_create_email" ON "admissions" USING btree ("email") WHERE "admissions"."used_at" IS NULL AND "admissions"."household_id" IS NULL;--> statement-breakpoint
