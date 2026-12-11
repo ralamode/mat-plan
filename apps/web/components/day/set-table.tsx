@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 import { useDay } from './day-context';
 import { ChangeInput, hasRowStatus, RowStatus } from './change-parts';
 import { DAY_COPY } from './day-copy';
-import { fieldsOf, fieldText, valueParts, type RowField } from './row-values';
+import { fieldsOf, fieldText, previousParts, type RowField } from './row-values';
 import { changeRowProps, useChange } from './use-change';
 import { useReports } from './use-reports';
 import { itemKeyOf, rowAccess, rowName, useRow, type ShownReport } from './use-row';
@@ -46,6 +46,10 @@ import {
  *   row beyond the page's data is there the button is gone, so there is never a gap of unlogged
  *   sets (maintainer, 2026-11-16). An added row that is never ticked is gone on reload, as typed
  *   text is.
+ * - **"Remove set n"** (Beta 1 L7; chunk 3a L1-5) takes "+ Add set"'s place while that row is the
+ *   last set and nothing of it is or may be stored (`useRow`'s `removable`): it removes the row,
+ *   says so, and focus goes to "+ Add set", back in its place. A set ticked and then un-ticked was
+ *   stored, so it gets none (its ✓ re-ticks it); nor does one whose ✓ came back unsure.
  * - **A row shown this visit stays for the visit** (D20): the page's data lists a writable day's
  *   prescribed sets plus those *logged* beyond them, so un-ticking an extra set drops it from the
  *   data; it keeps its row here, un-ticked, so it can be ticked back.
@@ -73,12 +77,17 @@ export function SetItem({
   const addedFocus = useRef<HTMLInputElement | null>(null);
   /** Set when "+ Add set" is pressed: the added row's first field takes focus once it is shown. */
   const focusAdded = useRef(false);
+  const addSetRef = useRef<HTMLButtonElement | null>(null);
+  /** Set when "Remove set n" is pressed: "+ Add set" takes focus once it is back (L7). */
+  const focusAddSet = useRef(false);
   const fields = fieldsOf(item);
   const { canWrite: writable, canLog } = rowAccess(day.readOnly, workout, item);
 
   // What each row reports: whether it shows a message, and what it shows (logged or not, PERF-3 1a).
   const [withMessage, reportMessage] = useReports<number, true>();
   const [shown, reportShown] = useReports<number, boolean>();
+  // Which rows could be removed: never logged, nothing in flight (L7, `useRow`'s `removable`).
+  const [removable, reportRemovable] = useReports<number, true>();
   // The sets this visit keeps beyond the page's data: every set the page has shown logged (so an
   // un-ticked one keeps its row when the data drops it), and every set added here. A set the page
   // listed but never logged is not kept: if the program cuts it, it goes.
@@ -104,6 +113,10 @@ export function SetItem({
   // The next set past the highest shown: the rows need not run without a gap.
   const nextSet = Math.max(0, ...rows.map((r) => r.set)) + 1;
   const canAdd = canLog && !pendingExtra && nextSet <= MAX_SETS_PER_MOVEMENT;
+  // L7: the last set, when it is an added one this visit that nothing has stored.
+  const last = rows.at(-1);
+  const removeSet =
+    writable && last && !fromPage.has(last.set) && removable.has(last.set) ? last.set : null;
   // Every row as it shows now, so the card changes in the same paint as the row it waits on (a ✓,
   // an un-tick, a refusal); a row that has not reported shows its prop (day-page.md invariant 26).
   const allDone = rows.length > 0 && rows.every((r) => shown.get(r.set) ?? r.logged !== null);
@@ -116,8 +129,13 @@ export function SetItem({
   const noteUnit = useOtherUnitNote(item);
   const noteId = useId();
 
-  // The added row's first field takes focus once it is on screen, and only then.
+  // The added row's first field takes focus once it is on screen, and only then; after a Remove,
+  // "+ Add set" does, once it is back.
   useEffect(() => {
+    if (focusAddSet.current) {
+      focusAddSet.current = false;
+      addSetRef.current?.focus();
+    }
     if (!focusAdded.current) return;
     focusAdded.current = false;
     addedFocus.current?.focus();
@@ -172,14 +190,33 @@ export function SetItem({
               onTint={onTint}
               onMessage={reportMessage}
               onShown={reportShown}
+              onRemovable={reportRemovable}
               unitNote={noteUnit ? { id: noteId, unit: noteUnit } : undefined}
               focusRef={row.set === nextSet - 1 && !fromPage.has(row.set) ? addedFocus : undefined}
             />
           ))}
         </tbody>
       </table>
-      {canAdd ? (
+      {/* Two elements, keyed apart: focus moves to "+ Add set" (it is not the same button renamed). */}
+      {removeSet !== null ? (
         <Button
+          key="remove-set"
+          type="button"
+          variant="ghost"
+          className={cn('mt-1 px-2', ON_TINT_BUTTON_FOCUS_CLASS)}
+          aria-label={DAY_COPY.removeSetLabel(item.name, removeSet)}
+          onClick={() => {
+            focusAddSet.current = true;
+            setKept(new Set([...kept].filter((set) => set !== removeSet)));
+            day.announce(DAY_COPY.setRemoved(item.name, removeSet));
+          }}
+        >
+          {DAY_COPY.removeSet(removeSet)}
+        </Button>
+      ) : canAdd ? (
+        <Button
+          key="add-set"
+          ref={addSetRef}
           type="button"
           variant="ghost"
           className={cn('mt-1 px-2', ON_TINT_BUTTON_FOCUS_CLASS)}
@@ -225,6 +262,7 @@ function SetRow({
   onTint,
   onMessage,
   onShown,
+  onRemovable,
   unitNote,
   focusRef,
 }: {
@@ -239,6 +277,8 @@ function SetRow({
   onMessage: (set: number, has: true | undefined) => void;
   /** Reports what this row shows (logged or not), so the card's "all done" look follows it. */
   onShown: ShownReport;
+  /** Reports whether this row could be removed (L7): never logged, nothing in flight. */
+  onRemovable: (set: number, removable: true | undefined) => void;
   /** The item's other-unit note, when it shows: a logged row in its unit points at it (`rowUnitLine`). */
   unitNote?: UnitNote;
   focusRef?: React.RefObject<HTMLInputElement | null>;
@@ -265,11 +305,18 @@ function SetRow({
     onMessage(set, true);
     return () => onMessage(set, undefined);
   }, [hasMessage, onMessage, set]);
+  // Before the paint too, so "Remove set n" never shows for a commit while its row is saving.
+  const { removable } = r;
+  useLayoutEffect(() => {
+    if (!removable) return;
+    onRemovable(set, true);
+    return () => onRemovable(set, undefined);
+  }, [removable, onRemovable, set]);
   const shownValues = r.logged ?? r.kept;
   // The second line: Change's or a message (`status`), then the other-unit line when the row has one.
   const unitLine = rowUnitLine(r, errorId, unitNote);
   const changeFields = change.fields;
-  const previous = row.previous ? valueParts(row.previous) : null;
+  const previous = row.previous ? previousParts(item, row.previous) : null;
 
   return (
     <>

@@ -343,6 +343,9 @@ const STATES = {
   // folded to one line on arrival (the weight only, for now); then opened, the line under the row.
   'bodyweight-change': seedWeightChange,
   'bodyweight-change-open': seedWeightChange,
+  // BETA1-G1 3a L2-3 — the same note on Change: today's weight changed to one far from the weigh-in
+  // two days back, then ✓; the note shows under Change's field.
+  'bodyweight-change-far-note': seedWeightChange,
   // V1-24 3b-bw — the editor with its field emptied (the ✓ named Clear), and the row after the clear.
   // Interaction states on top of the already-logged fixture.
   'bodyweight-clear-armed': seedAlreadyLogged,
@@ -391,6 +394,9 @@ const STATES = {
   // (the ✓ and its numbers follow the tap at once), still dashed and busy until the save lands.
   // Interaction-only, as `day-set-saving`.
   'day-tap-kept': null,
+  // Beta 1 L7 (chunk 3a L1-5) — "+ Add set" pressed on the first set card: the added row, and
+  // "Remove set n" in the button's place. Interaction-only: an added row is never stored.
+  'day-remove-set': null,
   // Round 3 on #180 — a save the plausibility bound REJECTS: the alert under the field, the typed value
   // and the chosen unit still there (React 19's form reset used to wipe both). Interaction-only.
   'bodyweight-rejected': null,
@@ -849,6 +855,16 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
       await last.elementHandle(),
     );
   },
+  'day-remove-set': async (page) => {
+    const addSet = page.getByRole('button', { name: /^Add set to / }).first();
+    if ((await addSet.count()) === 0) {
+      throw new Error('day-remove-set: no set card with "+ Add set" on this day; pass a ?d=');
+    }
+    await addSet.click();
+    const remove = page.getByRole('button', { name: /^Remove set \d+ of / }).first();
+    await remove.waitFor();
+    await remove.evaluate((el) => el.closest('li')?.scrollIntoView({ block: 'center' }));
+  },
   'switcher-switch-held': async (page) => {
     const switcher = page.locator(`nav[aria-label="${ATHLETE_SWITCHER_LABEL}"]`);
     if (!(await switcher.isVisible())) return;
@@ -1106,6 +1122,14 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await openBodyweight(page);
     const section = page.getByRole('region', { name: BODYWEIGHT_COPY.heading });
     await section.getByText(/^Since /).waitFor();
+  },
+  'bodyweight-change-far-note': async (page) => {
+    // BETA1-G1 3a L2-3: Change, a weight far from the fixture's 84.5 lb two days back, then ✓.
+    await openBodyweight(page);
+    await page.getByRole('button', { name: changePrefix(BODYWEIGHT_COPY.changeSubject) }).click();
+    await page.getByLabel(AMEND_WEIGHT_FIELD).fill('93');
+    await page.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel, exact: true }).click();
+    await page.getByRole('group', { name: /^Check the number/ }).waitFor();
   },
 };
 

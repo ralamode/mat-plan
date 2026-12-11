@@ -52,7 +52,7 @@ lane-o-onboarding-and-ops:
 
 # Beta 1, gate 1 — the first invited family
 
-> **Status: signed off by the maintainer, 2026-11-30; two Deltas the same day (§ Delta 2, then § Delta 1), a third that changes only the lanes' file lists (§ Delta 3), a fourth on 2026-12-01 for admission (§ Delta 4), and a fifth the same day for chunk 1's merged letters and five launch answers (§ Delta 5); a sixth on 2026-12-09 for the contract freeze (§ Delta 6); a seventh on 2026-12-10 for what the freeze left owed (§ Delta 7).** Panelled by eight lenses, with a
+> **Status: signed off by the maintainer, 2026-11-30; two Deltas the same day (§ Delta 2, then § Delta 1), a third that changes only the lanes' file lists (§ Delta 3), a fourth on 2026-12-01 for admission (§ Delta 4), and a fifth the same day for chunk 1's merged letters and five launch answers (§ Delta 5); a sixth on 2026-12-09 for the contract freeze (§ Delta 6); a seventh on 2026-12-10 for what the freeze left owed (§ Delta 7); an eighth on 2026-12-11 for the thin slice's share of the live ✓ (§ Delta 8).** Panelled by eight lenses, with a
 > second pass by the four whose findings reshaped it. The maintainer answered the three questions the
 > panel raised, and every finding is reconciled (§ Review-response log). This is the
 > engineering spec for the first household outside the maintainer's own. It executes a product scope
@@ -64,6 +64,29 @@ lane-o-onboarding-and-ops:
 > items: no profile is tied to a login, no age rule is added, and no athlete is pinned to a household
 > (the setup screen binds a login, as AUTH-1 does). `IMPORT-1` and `MCP-1` come after Beta 1.
 > Streaks (`MOT-1`) are gate 2, and read this spec's move facts._
+
+## Delta 2026-12-11 (8) — the thin slice carries the live ✓'s origins and copy
+
+**Source.** Chunk 2's plan ([beta1-g1-chunk-2-thin-slice.md](../plans/beta1-g1-chunk-2-thin-slice.md),
+its panel's architecture lens). The chunk table already gives the thin slice "origin (L3), copy
+forward (L4) and untick across a reload (L5)" (row 2), and the milestone's slice 1 gives it
+"origins recomputed; the un-ticked read". § Delta 7 decision 3 and row 2w still named the live
+writer's half 2w's. This block settles it for the thin slice; each changed body line is marked
+⚠️ _Changed 2026-12-11, see § Delta 8._
+
+_Roadmap alignment (2026-12-11): advances Beta 1's first gate. No shape, refusal word, check order
+or constant changes; only which chunk builds the live half. `ID-1`'s keep-open items are untouched._
+
+1. **The live ✓ and Change derive origins in chunk 2, not 2w.** `fillRowWithOrigins` with the held
+   row and `rowCopy`, and `rowOrigins` on Change (owed line P80), and the day read's `logged.origins`
+   and `unticked` (P78) are chunk 2's three PRs. Row 2w keeps "origins recomputed (L3)" for the
+   writers it builds (the extras); `entries.amended` and the `applied: false` replay (P79, RG37)
+   stay 2w's.
+2. **A held row is an un-tick's, never a cleared day's.** The read lists `unticked`, and the ✓
+   keeps a held origin, only for a hidden entry with no `hide_reason`. A day cleared with "Clear
+   day" (`hide_reason = 'clear_day'`) comes back through its own Restore; its rows open empty after a
+   reload, and a ✓ over one revives it with origins worked out as for a new ✓. L5 covers an
+   un-tick, as it says.
 
 ## Delta 2026-12-10 (7) — what the freeze left owed: "amended since" as a stored fact, and L5's held unit
 
@@ -119,8 +142,9 @@ the privacy inventory gains its line with that migration, as every column's does
    G1a copies no quantity (L4). On a row carrying `unticked`, the client sends the held numbers:
    one sent unchanged keeps its held origin (L5), a changed one is `typed`; one left out is filled
    as above, never from the held row. The derivation is the shared origin helper's
-   (`fillRowWithOrigins`), which the preview's fake calls now and 2w's writer will call; `copied`
-   joins it with 2w (owed line, with the equal case). **G1b's weights** follow the rest of L2's
+   (`fillRowWithOrigins`), which the preview's fake calls now and chunk 2's writer will call. `copied`
+   joined the helper in #1009 (`rowCopy`, the equal case included); the live writer's half is
+   chunk 2's (owed line P80) ⚠️ _Changed 2026-12-11, see § Delta 8._ **G1b's weights** follow the rest of L2's
    list (a copied weight, the target, last time's, bodyweight, or none), which G1b's Delta states
    for the writer. The docblock now says so.
 4. **The shared e2e and tooling helpers that import lane names are the contract owner's** (#962
@@ -166,7 +190,10 @@ the privacy inventory gains its line with that migration, as every column's does
     lane P reads the athlete through, and its order against `takeArrival`'s take-once. Lane P treats the id as untrusted: it
     matches it against the page's own candidates, else shows today's sheet; expiry and a reload fall
     back the same way. "Open your copy" notes the arrival too. No athlete id goes in a URL. The
-    milestone's crossing 2 gains these steps.
+    milestone's crossing 2 gains these steps. _Done 2026-12-11 (#1027):_ `noteArrival`'s options
+    carry `athletePublicId?`, and lane P reads it with `takeArrivalAthlete`, a take of its own:
+    neither take clears the other half, so the two may run in either order, and a new note
+    replaces both.
 
 **Cross-lane impact** (the freeze's rule for a change after the frozen commit). No shape, word,
 fixture, named result or fake answer changes. Lane L: decision 2 (its ✓ over an un-ticked row
@@ -2044,7 +2071,7 @@ VALIDATE go in separate PRs (AGENTS.md).
 | 0   | ⚠️ _Changed 2026-11-30, see § Delta 1 and § Delta 2 (four items left it)._ **The contract:** K4–K7, K9, K11–K13 as shapes and fixtures; the copy deck; the case-table groundwork and its first case; the ADR 0007 amendment (dated weekdays, moves as facts); moving `lib/dal/day/`, the row actions and `lib/dal/program/` into `day-writers.md` and `program-writers.md`, so the contract owner's writer PRs don't edit a lane's guide; the six docs fixes in § Out of scope; the constants with their values (K8, K12); The Daily Five as a `World` constant, after the maintainer confirms its definition; the case-table spike (the real runner on PGlite, as `db:verify` uses, with a test seam on the DAL's client, which `lib/dal/recording-db.ts` says no test has today) | 11    | Every lane reads it. Beta 0's contract changed 36 times after its freeze                                                                                               |
 | 1   | ⚠️ _Changed 2026-11-30, see § Deltas 1 and 5._ **G1a migrations, one at a time:** (a) value origin columns, nullable only; (b) weekday `effective_from` and `effective_to`, with the new unique key; (c) `workout_moves`; (d) `admissions`; (e) `program_blocks.starter_slug`; then, after the G1 writers deploy, (f) the dated origin CHECK NOT VALID and (g) its VALIDATE; (h) dropping the old weekday unique key (contract)                                                                                                                                                                                                                                                                                                                                                    | 10–11 | Expand, then contract. (a) precedes the thin slice; (b) P1; (c) P3; (d) O1; (e) O2; (f) only once every writer sets an origin; (h) only once nothing reads the old key |
 | 2   | **The thin slice:** a reps item end to end, from fixture to fake to real action to the day page, with origin (L3), copy forward (L4) and untick across a reload (L5). Both runners green                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 2–3   | The contract is proved on one real path before anything widens it                                                                                                      |
-| 2w  | ⚠️ _Changed 2026-11-30, see § Delta 2._ **G1a writers and actions, the contract owner:** weekdays in the resolver and the ✓ check (P1); `moveWorkout` and `changeDays`, with no Undo (P2, P3); `addExtra`, `removeExtra`, `restoreExtra` (L11); origins recomputed (L3); `setupHousehold` and the admission correction with its purge and, from § Delta 4, its Clerk invitation step (O1, K13); `copyStarter`, with the starter constant and O2's tests (O2). ⚠️ _Changed 2026-12-10, see § Delta 7._ Each writer writes its RG case's steps when it takes the case off pending                                                                                                                                                                                                    | 7–11  | The serial path: each lane's screen waits for its writer. The order within it follows the lanes' order book                                                            |
+| 2w  | ⚠️ _Changed 2026-11-30, see § Delta 2._ **G1a writers and actions, the contract owner:** weekdays in the resolver and the ✓ check (P1); `moveWorkout` and `changeDays`, with no Undo (P2, P3); `addExtra`, `removeExtra`, `restoreExtra` (L11); origins recomputed (L3) for these writers (the ✓'s and Change's are chunk 2's ⚠️ _Changed 2026-12-11, see § Delta 8._); `setupHousehold` and the admission correction with its purge and, from § Delta 4, its Clerk invitation step (O1, K13); `copyStarter`, with the starter constant and O2's tests (O2). ⚠️ _Changed 2026-12-10, see § Delta 7._ Each writer writes its RG case's steps when it takes the case off pending                                                                                                     | 7–11  | The serial path: each lane's screen waits for its writer. The order within it follows the lanes' order book                                                            |
 | 3a  | **Logging G1a, lane L (screens):** L4–L7, L11, L12 (Simple), L13, L15, L16, L17 for G1a's two weigh-in strings, and P4's two lines on the day page (L14 shipped in #887) ⚠️ _Changed 2026-12-10, see § Delta 7._                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | 5–7   | ⚠️ _Changed 2026-11-30, see § Delta 1._ After chunk 2                                                                                                                  |
 | 4a  | ⚠️ _Changed 2026-11-30, see § Delta 2._ **Programs G1a, lane P (screens):** Put on with days (P1), the Move day and Change days sheets, and the move toast's Move back (P2), the missed-workout sheet (P3), the picker's View (P8)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | 3–5   | ⚠️ _Changed 2026-11-30, see § Delta 1._ After 2w's writers for each sheet                                                                                              |
 | 5a  | ⚠️ _Changed 2026-11-30, see § Delta 1._ **Onboarding and ops, lane O (screens and docs):** the setup and not-linked-yet screens (O1), the starter screen (O2), O3's and O4's tests, O5's runbooks, tester guide and incident page                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 4–6   | O5's restore drill is the maintainer's and can start now. O1 needs migration 1d                                                                                        |

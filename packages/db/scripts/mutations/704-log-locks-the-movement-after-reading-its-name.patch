@@ -1,0 +1,20 @@
+diff --git a/packages/db/src/writers/day/row-steps.ts b/packages/db/src/writers/day/row-steps.ts
+index 24e57fbc..0aae123b 100644
+--- a/packages/db/src/writers/day/row-steps.ts
++++ b/packages/db/src/writers/day/row-steps.ts
+@@ -195,7 +195,14 @@ export async function rowItem(
+     .from(schema.movements)
+     .where(and(eq(schema.movements.id, prescription.movementId), movementIsAvailableTo(scope)))
+     .limit(1);
+-  const [movement] = await (args.lockMovement ? movementRead.for(args.lockMovement) : movementRead);
++  const [movement] = await movementRead;
++  if (args.lockMovement) {
++    await exec
++      .select({ id: schema.movements.id })
++      .from(schema.movements)
++      .where(eq(schema.movements.id, prescription.movementId))
++      .for(args.lockMovement);
++  }
+   if (!movement) refuse(ROW_REFUSAL.not_found);
+   return {
+     prescription: {

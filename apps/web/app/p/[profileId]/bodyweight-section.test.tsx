@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import {
+  BODYWEIGHT_BOUNDS,
+  BODYWEIGHT_UNITS,
   DEFAULT_BODYWEIGHT_UNIT,
   excludedWordsIn,
   IMPLAUSIBLE_BODYWEIGHT_MESSAGE,
+  QUANTITY_DECIMALS,
   SURE_GRACE_MS,
 } from '@mat-plan/shared';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -23,6 +26,7 @@ import {
   BODYWEIGHT_COPY,
   changeLabel,
   CLOSED_DAY_NOTICE,
+  INPUT_CLASS,
   LAST_TIME_PREFIX,
 } from '@/lib/constants';
 import type { LastBodyweightDTO } from '@/lib/dal/entries';
@@ -104,6 +108,28 @@ describe('BodyweightSection — its states', () => {
     expect(field().required).toBe(false);
     expect(logButton().getAttribute('data-variant')).toBe('outline');
     expect(screen.queryByText(new RegExp(`^${LAST_TIME_PREFIX}`))).toBeNull();
+  });
+
+  it('at narrow: the field keeps room for the widest weight: its digits in ch, plus the input’s padding and border', () => {
+    // The class types the widest weight's length and INPUT_CLASS's px-3 + border by hand (Tailwind
+    // needs a literal). This ties both to the constants they come from, so a change to the bounds,
+    // the decimals or the input's padding fails here instead of leaving a stale minimum (wider than
+    // needed forces wraps nobody needs; narrower clips, which the e2e's WIDEST_WEIGHT also catches).
+    const widestChars = Math.max(
+      ...BODYWEIGHT_UNITS.map(
+        (unit) => String(BODYWEIGHT_BOUNDS[unit].max).length + 1 + QUANTITY_DECIMALS,
+      ),
+    );
+    expect(widestChars, '500.000').toBe(7);
+    const inputClasses = INPUT_CLASS.split(' ');
+    expect(inputClasses, 'px-3 is the 1.5rem: 0.75rem each side').toContain('px-3');
+    expect(inputClasses, 'border is the 2px: 1px each side').toContain('border');
+    render(section());
+    const wrapperClasses = field().parentElement!.className.split(' ');
+    // `ch` is the wrapper's font, so the wrapper and the input must share a size for 7ch to be the input's.
+    expect(inputClasses, 'the input is text-base').toContain('text-base');
+    expect(wrapperClasses, 'the wrapper is text-base, as the input is').toContain('text-base');
+    expect(wrapperClasses).toContain(`narrow:min-w-[calc(${widestChars}ch+1.5rem+2px)]`);
   });
 
   it('the ✓ fills while a weight waits to be sent, and goes back to outline when emptied (3b-life-b B3)', () => {
@@ -360,6 +386,8 @@ describe('BodyweightSection — the note before a far weigh-in (BETA1-G1 3a L2-2
   it('"Fix the number" saves nothing and puts the caret at the end of the field', async () => {
     render(section({ last: LAST }));
     await tick(FAR.typed);
+    // The caret away from the end first: jsdom leaves it there after typing, so only Fix can put it back.
+    field().setSelectionRange(0, 0);
     fireEvent.click(fixButton());
     expect(logBodyweightAction).not.toHaveBeenCalled();
     expect(note()).toBeNull();
@@ -531,6 +559,19 @@ describe('BodyweightSection — the note before a far weigh-in (BETA1-G1 3a L2-2
     expect(note()).not.toBeNull();
   });
 
+  it('the gap rounds as the change line after the save does: 54.85 against 60 is 5.2 lb', async () => {
+    // 60 − 54.85 is 5.1499… in floating point; the line rounds the exact 5.15 to 5.2, so must this.
+    render(section({ last: { value: 60, unit: 'lb', day: LAST.day } }));
+    await tick('54.85');
+    expect(note()!.textContent).toContain(
+      WEIGH_IN_COPY.checkNumber(
+        formatValueUnit(54.85, 'lb'),
+        formatValueUnit(5.2, 'lb'),
+        WEIGH_IN_COPY.refDay(noteWhen(DAY, LAST.day), formatValueUnit(60, 'lb')),
+      ),
+    );
+  });
+
   it('a reference in kg is measured in the unit typed, and named as it was logged', async () => {
     const inKg: LastBodyweightDTO = { value: 32.2, unit: 'kg', day: LAST.day };
     render(section({ last: inKg }));
@@ -679,6 +720,18 @@ describe('BodyweightSection — the change since the weigh-in before (BETA1-G1 3
         WEIGH_IN_COPY.sinceOther('Tue', '70.5 lb'),
       ]),
     );
+  });
+
+  it('a stored ✓ on text the field cannot read says only "Bodyweight logged", no number or line', async () => {
+    // Unreachable while the server parses as the form does (it refuses this); the mocked action
+    // stores it anyway, so the bare announcement is what a parser drift would be heard as.
+    render(section({ last: PRIOR }));
+    fireEvent.change(field(), { target: { value: '70.1234' } });
+    await act(async () => {
+      fireEvent.click(logButton());
+    });
+    expect(logBodyweightAction).toHaveBeenCalledOnce();
+    expect(statusText()).toBe(BODYWEIGHT_COPY.announcedLogged);
   });
 
   // One wording for every profile kind (spec L17, § Delta 6), so the section takes no kind: what
@@ -1002,6 +1055,249 @@ describe('BodyweightSection — Change, Save and Clear (plan W5, W6)', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       AMEND_ERROR_COPY.notFound(BODYWEIGHT_COPY.noun),
     );
+  });
+});
+
+describe('BodyweightSection — the far weigh-in note on Change (BETA1-G1 3a L2-3; L13, Q7, L16)', () => {
+  /** The weigh-in before the day: the note's reference, never the row being changed. */
+  const PRIOR: LastBodyweightDTO = { value: 70.9, unit: 'lb', day: '2026-09-29' };
+  const W = weight(71, 'entry-a');
+  const refLine = WEIGH_IN_COPY.refDay(noteWhen(DAY, PRIOR.day), formatValueUnit(70.9, 'lb'));
+  const FAR = { typed: '77.9', shown: formatValueUnit(77.9, 'lb'), gap: formatValueUnit(7, 'lb') };
+  const SAVE = BODYWEIGHT_COPY.saveLabel;
+  const amendInput = () =>
+    screen.queryByLabelText(AMEND_COPY.valueLabel(W.unit)) as HTMLInputElement | null;
+  const changeButton = (w: LoggedBodyweight = W) =>
+    screen.getByRole('button', { name: changeLabel(BODYWEIGHT_COPY.changeSubject, shown(w)) });
+  const note = () => screen.queryByRole('group', { name: /^Check the number/ });
+  /** The note's own text, without its buttons' names. */
+  const noteText = () =>
+    document.getElementById(note()!.getAttribute('aria-labelledby')!)!.textContent;
+  const farSave = () => screen.getByRole('button', { name: WEIGH_IN_COPY.saveValue(FAR.shown) });
+  const fixButton = () => screen.getByRole('button', { name: WEIGH_IN_COPY.fixNumber });
+  const sentValue = () =>
+    (vi.mocked(editBodyweightAction).mock.calls[0]![1] as FormData).get('value');
+  /** The section as the page renders a logged weight: with the weigh-in before it (R4). */
+  const changed = (logged: LoggedBodyweight = W, before: LastBodyweightDTO | null = PRIOR) =>
+    section({ logged: [logged], prior: { weighIn: before } });
+  const open = (w: LoggedBodyweight = W) => {
+    openFolded();
+    fireEvent.click(changeButton(w));
+  };
+  const tick = async (value?: string) => {
+    if (value !== undefined) fireEvent.change(amendInput()!, { target: { value } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: SAVE }));
+    });
+  };
+  let now = 1_000_000;
+  beforeEach(() => {
+    now = 1_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.mocked(editBodyweightAction).mockReset();
+  });
+
+  it('a far ✓ sends nothing and asks, measured from the weigh-in before the day', async () => {
+    render(changed());
+    open();
+    await tick(FAR.typed);
+    expect(editBodyweightAction).not.toHaveBeenCalled();
+    const group = note()!;
+    expect(noteText()).toBe(WEIGH_IN_COPY.checkNumber(FAR.shown, FAR.gap, refLine));
+    // L16: the note takes focus, the live region stays quiet, and it is a question, not an error.
+    expect(document.activeElement).toBe(group);
+    expect(statusText()).toBe('');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(amendInput()!.getAttribute('aria-describedby')!.split(' ')).toContain(
+      group.getAttribute('aria-labelledby'),
+    );
+    const [fix, save] = within(group).getAllByRole('button');
+    expect([fix, save]).toEqual([fixButton(), farSave()]);
+    expect(fix!.getAttribute('type')).toBe('button');
+  });
+
+  it('never suggests the other unit: Change has no unit picker to switch', async () => {
+    render(changed());
+    open();
+    // 32 lb is far from 70.9 lb, and near it in kg: the first log would add "Did you mean kg?".
+    await tick('32');
+    expect(noteText()).toBe(
+      WEIGH_IN_COPY.checkNumber(formatValueUnit(32, 'lb'), formatValueUnit(38.9, 'lb'), refLine),
+    );
+  });
+
+  it('a ✓ within the grace is ignored; a ✓ on the same value after it is sent', async () => {
+    render(changed());
+    open();
+    await tick(FAR.typed);
+    now += SURE_GRACE_MS - 1;
+    await tick();
+    expect(editBodyweightAction).not.toHaveBeenCalled();
+    now += 1;
+    await tick();
+    expect(editBodyweightAction).toHaveBeenCalledOnce();
+    expect(sentValue()).toBe(FAR.typed);
+  });
+
+  it('"Save N lb" is sent at once, keeps focus until the saved weight arrives, then focus goes to Change', async () => {
+    let resolve!: (r: { ok: true; error: null }) => void;
+    vi.mocked(editBodyweightAction).mockImplementationOnce(
+      () => new Promise((r) => (resolve = r as typeof resolve)),
+    );
+    const { rerender } = render(changed());
+    open();
+    await tick(FAR.typed);
+    // As a tap does: jsdom's click moves no focus.
+    farSave().focus();
+    await act(async () => {
+      fireEvent.click(farSave());
+    });
+    expect(editBodyweightAction).toHaveBeenCalledOnce();
+    expect(sentValue()).toBe(FAR.typed);
+    // In flight: a second tap sends nothing, and focus stays on Save.
+    expect(farSave().getAttribute('aria-busy')).toBe('true');
+    await act(async () => {
+      fireEvent.click(farSave());
+    });
+    expect(editBodyweightAction).toHaveBeenCalledOnce();
+    // Landed, waiting for the saved weight: the note stays, so focus never falls to <body>.
+    await act(async () => resolve({ ok: true, error: null }));
+    expect(document.activeElement).toBe(farSave());
+    expect(document.activeElement).not.toBe(document.body);
+    const after = weight(77.9, 'entry-a');
+    rerender(changed(after));
+    expect(note()).toBeNull();
+    expect(amendInput()).toBeNull();
+    expect(statusText()).toBe(BODYWEIGHT_COPY.announcedChanged(shown(after)));
+    expect(document.activeElement).toBe(changeButton(after));
+  });
+
+  it('a refusal hides the note, as on the first log, and a retry of the same number is not asked again', async () => {
+    // One that does not revalidate (a rate limit, a lost session): the field keeps the number.
+    vi.mocked(editBodyweightAction).mockResolvedValueOnce({
+      ok: false,
+      error: AMEND_ERROR_COPY.staleWrite,
+    });
+    render(changed());
+    open();
+    await tick(FAR.typed);
+    await act(async () => {
+      fireEvent.click(farSave());
+    });
+    expect(screen.getByRole('alert').textContent).toBe(AMEND_ERROR_COPY.staleWrite);
+    expect(note()).toBeNull();
+    expect(amendInput()!.value).toBe(FAR.typed);
+    now += SURE_GRACE_MS;
+    await tick();
+    expect(editBodyweightAction).toHaveBeenCalledTimes(2);
+    expect(note()).toBeNull();
+  });
+
+  it('a reopen after "Save N lb" landed shows no note, and focus is on the field', async () => {
+    const { rerender } = render(changed());
+    open();
+    await tick(FAR.typed);
+    await act(async () => {
+      fireEvent.click(farSave());
+    });
+    const after = weight(77.9, 'entry-a');
+    rerender(changed(after));
+    fireEvent.click(changeButton(after));
+    // The reopened field holds the saved 77.9, the very text the note was about.
+    expect(amendInput()!.value).toBe(FAR.typed);
+    expect(note()).toBeNull();
+    expect(document.activeElement).toBe(amendInput());
+  });
+
+  it('"Fix the number" sends nothing and puts the caret at the end of the field', async () => {
+    render(changed());
+    open();
+    await tick(FAR.typed);
+    // The caret away from the end first, so only Fix can put it back there.
+    amendInput()!.setSelectionRange(0, 0);
+    fireEvent.click(fixButton());
+    expect(editBodyweightAction).not.toHaveBeenCalled();
+    expect(note()).toBeNull();
+    expect(document.activeElement).toBe(amendInput());
+    expect([amendInput()!.selectionStart, amendInput()!.selectionEnd]).toEqual([
+      FAR.typed.length,
+      FAR.typed.length,
+    ]);
+  });
+
+  it('is tied to its number: typing clears it, and a near value is sent at once', async () => {
+    render(changed());
+    open();
+    await tick(FAR.typed);
+    fireEvent.change(amendInput()!, { target: { value: '71.4' } });
+    expect(note()).toBeNull();
+    await tick();
+    expect(editBodyweightAction).toHaveBeenCalledOnce();
+    expect(sentValue()).toBe('71.4');
+  });
+
+  it('fixing a stored far weight to a near one is sent at once: the edited row is not the reference', async () => {
+    const wrong = weight(97.9, 'entry-a');
+    render(changed(wrong));
+    open(wrong);
+    await tick('71.2');
+    expect(note()).toBeNull();
+    expect(editBodyweightAction).toHaveBeenCalledOnce();
+  });
+
+  it('the stored weight ✓’d unedited is never questioned, even when it is far', async () => {
+    const stored = weight(77.9, 'entry-a');
+    render(changed(stored));
+    open(stored);
+    await tick();
+    expect(note()).toBeNull();
+    // The editor's own rule: a save of the stored value closes at once.
+    expect(amendInput()).toBeNull();
+    expect(document.activeElement).toBe(changeButton(stored));
+  });
+
+  it('Escape from the note cancels to Change, and a reopen does not bring it back', async () => {
+    render(changed());
+    open();
+    await tick(FAR.typed);
+    fireEvent.keyDown(note()!, { key: 'Escape' });
+    expect(amendInput()).toBeNull();
+    expect(document.activeElement).toBe(changeButton());
+    fireEvent.click(changeButton());
+    expect(note()).toBeNull();
+    // Asked again: the earlier note was not an answer to this open.
+    await tick(FAR.typed);
+    expect(editBodyweightAction).not.toHaveBeenCalled();
+    expect(note()).not.toBeNull();
+  });
+
+  it('a blank ✓ clears without being asked', async () => {
+    render(changed());
+    open();
+    fireEvent.change(amendInput()!, { target: { value: '' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: BODYWEIGHT_COPY.clearLabel }));
+    });
+    expect(note()).toBeNull();
+    expect(editBodyweightAction).toHaveBeenCalledOnce();
+  });
+
+  it('with no weigh-in before the day, or none read, nothing asks', async () => {
+    render(changed(W, null));
+    open();
+    await tick(FAR.typed);
+    expect(note()).toBeNull();
+    expect(editBodyweightAction).toHaveBeenCalledOnce();
+    cleanup();
+    vi.mocked(editBodyweightAction).mockClear();
+    render(section({ logged: [W] }));
+    open();
+    await tick(FAR.typed);
+    expect(note()).toBeNull();
+    expect(editBodyweightAction).toHaveBeenCalledOnce();
   });
 });
 

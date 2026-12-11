@@ -146,6 +146,13 @@ function DayBody({ plan, actions, moveControl }: DayScreenProps) {
   // tap (`shownProgress`). Only the stable setter goes in the context: a report re-renders this
   // section and the one workout whose numbers changed, never every row.
   const [shown, setRowShown] = useReports<string, boolean>();
+  // The rows that hold a stored entry this visit, so a workout is "started" once a write landed, not
+  // at the tap (a ✓ that fails stored nothing).
+  const [stored, setStored] = useState<ReadonlySet<string>>(() => new Set());
+  const setRowStored = useCallback(
+    (rowKey: string) => setStored((was) => toggled(was, rowKey, true)),
+    [],
+  );
   // 12c-iii: work typed or added but not saved, which "Collapse" must never hide.
   const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
   const setRowBusy = useCallback(
@@ -196,6 +203,7 @@ function DayBody({ plan, actions, moveControl }: DayScreenProps) {
       setRowPending,
       setRowShown,
       setRowBusy,
+      setRowStored,
       // The notice takes focus, which reads it; the live region would say it a second time.
       closeDay: () => setClosed(true),
       // A reload after midnight would show the new today: the day is pinned first (a `closed_day`
@@ -215,6 +223,7 @@ function DayBody({ plan, actions, moveControl }: DayScreenProps) {
       setRowPending,
       setRowShown,
       setRowBusy,
+      setRowStored,
       router,
     ],
   );
@@ -234,6 +243,7 @@ function DayBody({ plan, actions, moveControl }: DayScreenProps) {
   // A write in flight, a Change typed and not saved, or an added set not ticked (12c-iii §4).
   const busyIn = (workoutKey: string) =>
     [...inFlight.keys(), ...busy].some((key) => rowIsIn(workoutKey, key));
+  const storedIn = (workoutKey: string) => [...stored].some((key) => rowIsIn(workoutKey, key));
 
   return (
     <DayContext value={day}>
@@ -279,6 +289,7 @@ function DayBody({ plan, actions, moveControl }: DayScreenProps) {
                 notSaved={notSavedIn(key)}
                 saving={saving}
                 busy={busyIn(key)}
+                stored={storedIn(key)}
                 firstDueDay={workout.moved?.firstDueDay ?? plan.day}
                 moveControl={moveControl}
                 staysText={staysText}

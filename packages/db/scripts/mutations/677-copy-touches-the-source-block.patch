@@ -1,0 +1,15 @@
+diff --git a/packages/db/src/writers/program/copy-workout.ts b/packages/db/src/writers/program/copy-workout.ts
+index 2d10f6ba..ba6984cd 100644
+--- a/packages/db/src/writers/program/copy-workout.ts
++++ b/packages/db/src/writers/program/copy-workout.ts
+@@ -256,6 +256,10 @@ export async function copyWorkout(
+         label: draft.label,
+       });
+     }
++    await tx
++      .update(schema.programBlocks)
++      .set({ name: source.programName })
++      .where(eq(schema.programBlocks.id, source.blockId));
+ 
+     return { ok: true as const, workoutPublicId: made.publicId };
+   });
