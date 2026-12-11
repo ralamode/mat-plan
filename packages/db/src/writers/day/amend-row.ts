@@ -84,9 +84,7 @@ export async function amendRow(
     if (!workout.live) refuse(ROW_REFUSAL.program_changed);
 
     // 5 · 6 — the prescription, pinned to that workout, and its movement (`rowItem`, as a ✓).
-    //     A purged one is `program_changed`, as the fake's removed item. 🔴 The movement unlocked: the
-    //     entry is already locked (step 2), so locking the movement now would invert a rename's
-    //     order and could deadlock; Change never writes the name.
+    //     A purged one is `program_changed`, as the fake's removed item.
     if (entry.prescriptionId === null) refuse(ROW_REFUSAL.program_changed);
     const { trackingType } = await rowItem(tx, scope, {
       prescription: { id: entry.prescriptionId },
