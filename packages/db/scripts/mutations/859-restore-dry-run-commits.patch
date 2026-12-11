@@ -1,0 +1,12 @@
+diff --git a/packages/db/scripts/restore/run.ts b/packages/db/scripts/restore/run.ts
+index 393630e9..821d19f3 100644
+--- a/packages/db/scripts/restore/run.ts
++++ b/packages/db/scripts/restore/run.ts
+@@ -310,7 +310,6 @@ async function run(
+       // The schema could change under the copy (migrate.yml runs on every push to main).
+       const after = await journalIssue(tx, 'target');
+       if (after) throw new RestoreRefusal(`after the copy, ${after}`);
+-      if (!inputs.apply) throw new DryRun();
+     });
+   } catch (err) {
+     if (!(err instanceof DryRun)) throw err;

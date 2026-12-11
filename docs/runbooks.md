@@ -1609,7 +1609,9 @@ stays on the terminal.
 **Who may ask** (a precondition, like the deletion's): the deletion's own verified requester, on
 **the channel recorded in the household's ledger entry**, never on the address the request came
 from. A valid consent withdrawal is never reversed on another adult's request. A **re-signed
-consent form** is on file before the bind (the deletion removed the old one).
+consent form** is on file **before the line is marked `reversing`**, so before any `--apply` (the
+deletion removed the old one; the notice tells the family to sign again first). A household is never
+put back unbound while a form is awaited.
 
 **The ledger decides** (§ "The deletion ledger" → "How an entry is written"). The household's own
 `target:` line must be `reversing`, its entry must carry a `source:` line naming the branch read,
@@ -1627,17 +1629,20 @@ own procedure first, or the household is not restored).
 3. **The ledger file:** an export outside the repository and any synced or backed-up folder, written
    under `umask 077`, deleted after. On the household's entry add `source: <endpoint label>`, read
    from **the held branch's own** console page (the `ep-…` id alone, never `-pooler`). Once the
-   request is verified, mark the household's line `reversing`, with the date and the channel.
+   request is verified **and the re-signed form is on file**, mark the household's line
+   `reversing`, with the date and the channel. Both marks go on the ledger itself, then export it:
+   the file is a copy for the runner, never the place a mark is made.
 4. **One shell.** Read each value by hidden prompt and pass it inline, never `export`ed: the
    household's `public_id` from the ledger; the held branch's direct string; production's direct
    string; the ledger file's path. No comment goes inside these blocks (see "Delete a household",
-   step 2).
+   step 2). Paste the lines **one line at a time**, pressing Enter after each, then the value at the
+   blank prompt: pasted as a block, `read -s` reads nothing and the variable stays empty.
 
    ```sh
    read -rs RESTORE_HOUSEHOLD_PUBLIC_ID
    read -rs RESTORE_SOURCE_URL
    read -rs PROD_DB
-   read -r RESTORE_LEDGER
+   read -rs RESTORE_LEDGER
    ```
 
 5. **Dry run.** The header must show the held branch as `source:`, production as `target:` and
@@ -1651,15 +1656,18 @@ own procedure first, or the household is not restored).
 <time>`. **Then run the dry run again: it must refuse "already holds the household".** Only then
    mark the line `reversed`, with that time. A failure that is not a refusal has an unknown outcome:
    the line stays `reversing` until a dry run settles it ("already holds" means it committed).
-7. **Remove compute from the held branch**, lift the freeze, and run
+7. **Remove compute from the held branch**, delete the ledger export and any child branch cut for a
+   remedy (below), lift the freeze, and run
    `unset RESTORE_HOUSEHOLD_PUBLIC_ID RESTORE_SOURCE_URL PROD_DB RESTORE_LEDGER`. Clear the scrollback.
 8. **Review the corrections** in the **Applied** table dated after the branch's cut, one by one:
    the table holds dates, not scopes. A data fix whose scope is every household is re-run from its
    dry run. `household-claim`, `create-household` and every erasure are **never** re-run here.
 
-**Remedies for two refusals.** A journal that differs: cut a child of the held branch, run
-`db:migrate` with that child's string inline, add the child's own `source:` line, and read from the
-child (it keeps its parent's expiry). A jsonb `'null'`: normalise it on such a child.
+**Remedies for two refusals.** A **`source:`** journal that differs: cut a child of the held branch,
+run `db:migrate` with that child's string inline, add the child's own `source:` line, and read from
+the child (it keeps its parent's expiry). A jsonb `'null'`: normalise it on such a child. A
+`target:` journal that differs, before or after the copy, has no remedy here: production's schema
+moved, so the sitting stops and starts again at step 1.
 
 ### The bind
 
