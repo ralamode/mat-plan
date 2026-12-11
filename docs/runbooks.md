@@ -3940,8 +3940,9 @@ since it expired (notice, inventory §8). Each run also does this, by hand:
    this address did:** a parent invited at one address is often re-invited at another (sign-in is
    Google-only, and an address outside printable ASCII is refused), and a used admission keeps no
    email to link the two. Read the thread: if the signer was admitted at any other address, or the
-   form is the one on file for any household, **keep it**; if that is unclear, keep it and ask the
-   maintainer. Otherwise delete the form from Drive and then from Drive's trash, and the thread from
+   form is the one on file for any household, **keep it**. A thread that never mentions another
+   address is not proof: check the signer's name against the owners of every live household (Clerk
+   dashboard → Users) first. If it is still unclear, keep it and ask the maintainer. Otherwise delete the form from Drive and then from Drive's trash, and the thread from
    the mailbox _(maintainer, 2026-12-11, #1022 decision 4)_. Note the date in the ops notes, never
    the address.
 
