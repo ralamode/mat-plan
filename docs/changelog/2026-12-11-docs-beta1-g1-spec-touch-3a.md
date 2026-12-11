@@ -10,5 +10,5 @@
   - Spec § Delta 7, decision 11: the arrival note's optional athlete shipped in #1027, and the
     decision names how the programs lane reads it (`takeArrivalAthlete`, its own take, in either
     order).
-  - `docs/features/program-contract.md`: the bundle check compares a PR with `main` built in the
+  - `docs/features/program-contract.md`: the bundle check compares a PR with its base (`main` for a PR into `main`) built in the
     same CI run (#1013); the line no longer points at the removed baseline file.
