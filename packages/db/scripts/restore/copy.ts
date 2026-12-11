@@ -421,17 +421,7 @@ async function extract(
       SELECT ${schema.profiles.publicId}::text FROM ${schema.profiles}
        WHERE ${graphByName.get('profiles')!.householdRows(scope)}`),
   );
-  const grainIds = {} as Record<LedgerGrain, readonly string[]>;
-  for (const grain of LEDGER_GRAINS) {
-    const g = graphByName.get(LEDGER_GRAIN_TABLES[grain])!;
-    grainIds[grain] = Object.freeze(
-      rowsOf<{ id: string }>(
-        await source.execute(sql`
-          SELECT ${g.table}.public_id::text AS id FROM ${g.table}
-           WHERE ${g.householdRows(scope)} ORDER BY 1`),
-      ).map((r) => r.id),
-    );
-  }
+  const grainIds = await grainIdsOf(source, scope);
   const members = rowsOf<{ role: string; hidden: boolean; n: number }>(
     await source.execute(sql`
       SELECT ${schema.householdMembers.role} AS role,
@@ -445,7 +435,7 @@ async function extract(
     householdPublicId,
     householdId,
     sourceLabel,
-    ids: Object.freeze(grainIds),
+    ids: grainIds,
     tables,
     outside,
     unkeyed,
@@ -455,6 +445,41 @@ async function extract(
     holdsSeedId: seedTargetIssue(ids.map((r) => r.id)) !== null,
     members,
   };
+}
+
+/**
+ * `scope`'s public ids on `exec`, by ledger grain (`LEDGER_GRAIN_TABLES`), canonical text, sorted:
+ * the extract's `ids` on the source, and what the copy wrote on the target.
+ */
+async function grainIdsOf(
+  exec: Reads,
+  scope: HouseholdScope,
+): Promise<Readonly<Record<LedgerGrain, readonly string[]>>> {
+  const grainIds = {} as Record<LedgerGrain, readonly string[]>;
+  for (const grain of LEDGER_GRAINS) {
+    const g = graphByName.get(LEDGER_GRAIN_TABLES[grain])!;
+    grainIds[grain] = Object.freeze(
+      rowsOf<{ id: string }>(
+        await exec.execute(sql`
+          SELECT ${g.table}.public_id::text AS id FROM ${g.table}
+           WHERE ${g.householdRows(scope)} ORDER BY 1`),
+      ).map((r) => r.id),
+    );
+  }
+  return Object.freeze(grainIds);
+}
+
+/** The first grain at which two id lists differ as sets, or `null`. */
+function grainWithOtherIds(
+  a: Readonly<Record<LedgerGrain, readonly string[]>>,
+  b: Readonly<Record<LedgerGrain, readonly string[]>>,
+): LedgerGrain | null {
+  for (const grain of LEDGER_GRAINS) {
+    const inA = new Set(a[grain]);
+    const inB = new Set(b[grain]);
+    if (inA.size !== inB.size || [...inB].some((id) => !inA.has(id))) return grain;
+  }
+  return null;
 }
 
 /**
@@ -511,14 +536,8 @@ export function clearanceIssue(
   if (clearance.source !== extract.sourceLabel) {
     return 'the ledger was checked for another source';
   }
-  for (const grain of LEDGER_GRAINS) {
-    const cleared = new Set(clearance.extract[grain]);
-    const read = new Set(extract.ids[grain]);
-    if (cleared.size !== read.size || [...read].some((id) => !cleared.has(id))) {
-      return `the ledger was checked against other ${grain} ids than the extract holds`;
-    }
-  }
-  return null;
+  const grain = grainWithOtherIds(clearance.extract, extract.ids);
+  return grain && `the ledger was checked against other ${grain} ids than the extract holds`;
 }
 
 async function copy(
@@ -590,20 +609,31 @@ async function copy(
       SELECT * FROM jsonb_populate_recordset(NULL::${g.table}, ${t.json}::jsonb)`);
   }
 
-  return compareWithSource(target, extract);
+  return compareWithSource(target, extract, clearance);
 }
 
 /**
  * Re-extract from the target and compare each `copy` table with the source: row count and text, byte
- * for byte. 🔴 Walks `RESTORE_PLAN` on its own, never the insert loop's list, so a loop that skips a
+ * for byte; and the public ids written, by grain, with the ledger's clearance. 🔴 Walks `RESTORE_PLAN` on its own, never the insert loop's list, so a loop that skips a
  * table cannot agree with itself. Throws on any difference.
  */
-async function compareWithSource(target: Reads, extract: HouseholdExtract): Promise<CopyReport> {
+async function compareWithSource(
+  target: Reads,
+  extract: HouseholdExtract,
+  clearance: LedgerClearance,
+): Promise<CopyReport> {
   const householdId = await householdIdOf(target, extract.householdPublicId);
   if (householdId !== extract.householdId) {
     throw new RestoreRefusal('the copied household row is not on the target under its id');
   }
   const scope = householdScopeForScript(householdId);
+  // What the ledger cleared is checked against what was WRITTEN, read back in SQL, not only against
+  // the extract's own `ids` (Codex P1-2, #1008): an extract whose `ids` leave out a row its tables
+  // hold would otherwise clear a ledger that never saw that row.
+  const written = grainWithOtherIds(clearance.extract, await grainIdsOf(target, scope));
+  if (written) {
+    throw new RestoreRefusal(`the rows written hold other ${written} ids than the ledger cleared`);
+  }
   const tables: { table: string; rows: number; match: boolean }[] = [];
   for (const [name, decision] of Object.entries(RESTORE_PLAN)) {
     if (decision !== 'copy') continue;

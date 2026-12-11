@@ -110,14 +110,14 @@ const PINNED_PORT = '5432';
 /** The `sslmode`s that make `pg` open TLS, whose SNI names the host the digest checks. */
 const PINNED_SSLMODES: readonly string[] = ['require', 'verify-full'];
 
-const PIN_REFUSAL =
+export const PIN_REFUSAL =
   "the target host is not production's pinned host (a copy of production on another host passes every other check); nothing erased";
 
 /**
  * Why a target that `--apply` (or a production-only read) would act on is not production, or `null`
  * (CX2). Fixed text only: the host is never echoed. Reads `process.env` for `pg`'s fallbacks.
  */
-function pinnedHostIssue(url: string): string | null {
+export function pinnedHostIssue(url: string): string | null {
   // `pg-connection-string` re-encodes a string holding whitespace or a malformed `%` escape and
   // resolves it against a base host, so it would dial a different host than the one parsed here.
   if (/\s/.test(url) || /%(?![0-9a-f]{2})/i.test(url)) {

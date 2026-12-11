@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 
+import { sql } from 'drizzle-orm';
+
 import { createDb, createDbPool } from '../src/client';
+import { rowsOf } from '../src/writers/executor';
+import { RestoreRefusal } from './restore/copy';
 import {
   failureLine,
   headerLines,
@@ -86,18 +90,28 @@ const sourcePool = createDbPool(inputs.sourceUrl ?? '', {
   onConnect: (client) => client.query('SET default_transaction_read_only = on'),
 });
 const targetPool = createDbPool(inputs.targetUrl ?? '');
-// An idle client's error is emitted on the pool; unhandled, Node prints it with its message.
-sourcePool.on('error', () => console.error(FIXED_CRASH));
-targetPool.on('error', () => console.error(FIXED_CRASH));
+// An idle client's error is emitted on the pool; unhandled, Node prints it with its message. The run
+// goes on, so this is not the crash text: the last line says what happened.
+const DROPPED = '  a connection dropped; the outcome line decides';
+sourcePool.on('error', () => console.error(DROPPED));
+targetPool.on('error', () => console.error(DROPPED));
 const source = createDb(sourcePool);
 const target = createDb(targetPool);
 
 const sides: RestoreSides = {
   readSource: (fn) =>
-    source.transaction((tx) => fn(tx), {
-      isolationLevel: 'repeatable read',
-      accessMode: 'read only',
-    }),
+    source.transaction(
+      async (tx) => {
+        // The session default `onConnect` set, read back: the transaction's own mode is the extract's.
+        const [r] = rowsOf<{ ro: string }>(
+          await tx.execute(sql`SELECT current_setting('default_transaction_read_only') AS ro`),
+        );
+        if (r.ro !== 'on')
+          throw new RestoreRefusal('the source session is not read-only by default');
+        return fn(tx);
+      },
+      { isolationLevel: 'repeatable read', accessMode: 'read only' },
+    ),
   writeTarget: (fn) => target.transaction((tx) => fn(tx)),
 };
 

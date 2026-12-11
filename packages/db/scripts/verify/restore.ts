@@ -920,6 +920,28 @@ async function verifyLedgerEvidence(
     }),
   );
 
+  // Codex P1-2 (#1008): the clearance is checked against the rows WRITTEN, not only the extract's
+  // own `ids`. An extract whose `ids` leave out an athlete its tables hold clears a ledger that never
+  // saw that athlete; the copy must refuse after the inserts, reading the target in SQL.
+  const shortIds = { ...extract.ids, athlete: extract.ids.athlete.slice(1) };
+  assert.ok(extract.ids.athlete.length > 0, 'OPS-3 4b: the fixture holds an athlete');
+  await rolledBack(async (sp) => {
+    await refusalOf(
+      copyHousehold(
+        asTx(sp),
+        { ...extract, ids: shortIds },
+        clearRestore(ledgerFor(publicId), {
+          household: publicId,
+          extract: shortIds,
+          source: SOURCE_LABEL,
+        }),
+      ),
+      'an extract whose ids leave out a row its tables hold',
+      fixtureTexts,
+      /the rows written hold other athlete ids than the ledger cleared/,
+    );
+  }, tx);
+
   // Item 3: the source is read in one snapshot, read-only; and its label is an endpoint label.
   await refusalOf(
     readOnly(tx, (sp) => extractHousehold(asTx(sp), publicId, 'not a label')),
@@ -950,9 +972,15 @@ function rehearsalUrls(database: string) {
 /**
  * The two sides on one PGlite. The source is the proof's snapshot, which holds H; the target is a
  * savepoint in which H is first erased (as production is after the deletion), committed only when
- * the runner's callback returns. `erase: false` is a target that already holds H.
+ * the runner's callback returns. `erase: false` is a target that already holds H. `before` runs on the
+ * target after the erasure and before the runner's callback (a journal row, a trigger).
  */
-function rehearsalSides(tx: VerifyTx, H: HouseholdScope, erase: boolean): RestoreSides {
+function rehearsalSides(
+  tx: VerifyTx,
+  H: HouseholdScope,
+  erase: boolean,
+  before?: (sp: VerifyTx) => Promise<unknown>,
+): RestoreSides {
   return {
     readSource: (fn) => readOnly(tx, (sp) => fn(asTx(sp))),
     writeTarget: (fn) =>
@@ -963,16 +991,28 @@ function rehearsalSides(tx: VerifyTx, H: HouseholdScope, erase: boolean): Restor
             grain: HOUSEHOLD_GRAIN,
           });
         }
+        await before?.(sp);
         return fn(asTx(sp));
       }),
   };
 }
+
+/** A journal row the checkout does not have: the schema changed under the run. */
+const foreignJournalRow = (sp: VerifyTx, hash: string) =>
+  sp.execute(sql`
+    INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES (${hash}, 9999999999999)`);
 
 /** Sides that fail the proof if the runner opens either: a gate must refuse first. */
 const unopened: RestoreSides = {
   readSource: () => assert.fail('OPS-3 4b: a gate refusal opened the source'),
   writeTarget: () => assert.fail('OPS-3 4b: a gate refusal opened the target'),
 };
+
+/** `sides` with a target that fails the proof if opened: a refusal on the source side came first. */
+const targetUnopened = (sides: RestoreSides): RestoreSides => ({
+  ...sides,
+  writeTarget: () => assert.fail('OPS-3 4b: a source-side refusal opened the target'),
+});
 
 /**
  * The runner (`restore/run.ts`) end to end on PGlite: the gates, the ledger's refusal before a
@@ -1049,13 +1089,52 @@ async function verifyRunner(): Promise<void> {
       ),
     );
 
-    // Before the reversal is written, the ledger refuses (the drill's step 3).
+    // Each side's connected database is the one its URL names (db-safety lens, #1008).
+    const otherDb = rehearsalUrls(`${database}_other`);
+    await refused(
+      'a source connected to another database than its URL names',
+      /^source: the connected database is not the one the URL names/,
+      restoreHousehold(
+        inputs({ sourceUrl: otherDb.source }),
+        targetUnopened(rehearsalSides(tx, H, true)),
+        log,
+      ),
+    );
+    await refused(
+      'a target connected to another database than its URL names',
+      /^target: the connected database is not the one the URL names/,
+      restoreHousehold(inputs({ targetUrl: otherDb.target }), rehearsalSides(tx, H, true), log),
+    );
+
+    // A source journal row the checkout does not have refuses before the target is opened.
+    await refused(
+      'a source whose migration journal differs',
+      /^source: the database has/,
+      restoreHousehold(
+        inputs(),
+        targetUnopened({
+          ...rehearsalSides(tx, H, true),
+          readSource: async (fn) => {
+            let out: unknown;
+            await rolledBack(async (sp) => {
+              await foreignJournalRow(sp, 'verify-ops-3-source');
+              await sp.execute(sql`SET LOCAL transaction_read_only = on`);
+              out = await fn(asTx(sp));
+            }, tx);
+            return out as never;
+          },
+        }),
+        log,
+      ),
+    );
+
+    // Before the reversal is written, the ledger refuses (the drill's step 3), before the target.
     await refused(
       'a restore whose ledger line is still removed',
       /the household's line is removed, not reversing/,
       restoreHousehold(
         inputs({ ledgerText: ledgerFor(publicId).replace('reversing', 'removed') }),
-        rehearsalSides(tx, H, true),
+        targetUnopened(rehearsalSides(tx, H, true)),
         log,
       ),
     );
@@ -1063,19 +1142,33 @@ async function verifyRunner(): Promise<void> {
     // A journal row the checkout does not have refuses on the target.
     await refused(
       'a target whose migration journal differs',
-      /target: the database has/,
+      /^target: the database has/,
       restoreHousehold(
         inputs(),
-        {
-          ...rehearsalSides(tx, H, true),
-          writeTarget: (fn) =>
-            tx.transaction(async (sp) => {
-              await sp.execute(sql`
-                INSERT INTO drizzle.__drizzle_migrations (hash, created_at)
-                VALUES ('verify-ops-3', 9999999999999)`);
-              return fn(asTx(sp));
-            }),
-        },
+        rehearsalSides(tx, H, true, (sp) => foreignJournalRow(sp, 'verify-ops-3')),
+        log,
+      ),
+    );
+
+    // The schema changes under the copy (migrate.yml applies on a push to main): the journal is
+    // read again after the copy, inside the same transaction.
+    await refused(
+      'a target whose journal changes during the copy',
+      /^after the copy, target: the database has/,
+      restoreHousehold(
+        inputs(),
+        rehearsalSides(tx, H, true, async (sp) => {
+          await sp.execute(sql`
+            CREATE FUNCTION ops3_probe_journal() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+              INSERT INTO drizzle.__drizzle_migrations (hash, created_at)
+              VALUES ('verify-ops-3-mid-copy', 9999999999999);
+              RETURN NULL;
+            END $$`);
+          await sp.execute(sql`
+            CREATE TRIGGER ops3_probe_journal AFTER INSERT ON ${schema.households}
+               FOR EACH ROW EXECUTE FUNCTION ops3_probe_journal()`);
+        }),
         log,
       ),
     );
@@ -1127,6 +1220,6 @@ async function verifyRunner(): Promise<void> {
     );
   });
   console.log(
-    "✓ OPS-3 4b: the runner refuses a target off the pin, one endpoint, a pooled host, a ledger line not reversing and a journal mismatch before writing; a dry run leaves nothing; --apply restores H with no membership; the re-run refuses 'already present'; nothing printed holds a value",
+    "✓ OPS-3 4b: the runner refuses a target off the pin, one endpoint, a pooled host, a connected database the URL does not name (each side), a source journal mismatch and a ledger line not reversing before the target is opened, a target journal mismatch before the copy and one that changes during it; a dry run leaves nothing; --apply restores H with no membership; the re-run refuses 'already present'; nothing printed holds a value",
   );
 }

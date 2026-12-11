@@ -5,7 +5,10 @@ import {
   erasureTargetIssue,
   isPreviewTarget,
   migrationIssue,
+  PIN_REFUSAL,
   PINNED_ENV_FALLBACKS,
+  pinnedHostIssue,
+  PRODUCTION_PIN_PREFIX,
   productionPinLine,
 } from '../corrections/erasure-gates';
 import { CorrectionRefusal, redactedFailure } from '../corrections/redact';
@@ -38,8 +41,9 @@ import { RESTORE_NAME } from './plan';
  *
  * 🔴 **Nothing printed holds a value.** Lines name tables, counts, hosts and states; a failure is a
  * refusal (fixed text) or `redactedFailure`'s SQLSTATE and constraint. The hosts are printed because
- * the operator must see which databases are read and written (the erasure's step 3 does the same);
- * never the user, the password or a parameter.
+ * the operator must see which databases are read and written (the erasure's step 3 does the same),
+ * and only when one is a Neon endpoint host (`isEndpointHost`): a mispasted id or password in the
+ * host slot is not printed. Never the user, the password or a parameter.
  */
 
 /** The environment variables the runner reads (plan §2). Distinct from the erasure's and the claim's. */
@@ -53,6 +57,30 @@ export const RESTORE_ENV = {
 /** The suffix `erasureTargetIssue`'s messages carry, swapped for the restore's own. */
 const ERASED_SUFFIX = /; nothing erased$/;
 
+/**
+ * The environment the runner refuses to start in: `pg`'s fallbacks the pin refuses, and `PGSSLMODE`
+ * (security lens, #1008), so no setting outside the two URLs decides how either side connects.
+ */
+export const RESTORE_REFUSED_ENV: readonly string[] = [...PINNED_ENV_FALLBACKS, 'PGSSLMODE'];
+
+/**
+ * A Neon endpoint's direct host (`ep-<…>.<region…>.neon.tech`), or a rehearsal one under the reserved
+ * `.invalid` (the pin's `REHEARSAL_DB_HOST` and the proofs' source). On a Neon host the TLS SNI names
+ * the endpoint label, so the label the gate reads is the endpoint Neon routes to. Matched on the URL's
+ * raw host, lower-cased: a `%` escape or a trailing dot does not match.
+ */
+const ENDPOINT_HOSTS = [/^ep-[a-z0-9-]+(\.[a-z0-9-]+)*\.neon\.tech$/, /^ep-[a-z0-9-]+\.invalid$/];
+
+/** Whether `url`'s host is a Neon endpoint host (or a rehearsal one): `ENDPOINT_HOSTS`. */
+export function isEndpointHost(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return ENDPOINT_HOSTS.some((re) => re.test(host));
+  } catch {
+    return false;
+  }
+}
+
 /** A Neon host's endpoint label: its first DNS label, lower case (`ep-…`, or `ep-…-pooler`). */
 export function endpointLabelOf(url: string): string | null {
   try {
@@ -63,17 +91,54 @@ export function endpointLabelOf(url: string): string | null {
   }
 }
 
-/** The host to print, or a fixed word: never the user, the password, the port or a parameter. */
+/**
+ * The host to print, or fixed text: only a Neon endpoint host (`isEndpointHost`) is printed, so an id
+ * or a password pasted into the host slot never is (Codex, #1008). Never the user, the password, the
+ * port or a parameter.
+ */
 export function printableHost(url: string): string {
+  return isEndpointHost(url)
+    ? new URL(url).hostname.toLowerCase()
+    : '(not a Neon endpoint host: not printed)';
+}
+
+/** The pin line for the header: `productionPinLine`, or fixed text when the URL does not parse. */
+function headerPinLine(url: string): string {
   try {
-    return decodeURIComponent(new URL(url).hostname).toLowerCase() || '(none)';
+    return productionPinLine(url);
   } catch {
-    return '(unparseable)';
+    return `${PRODUCTION_PIN_PREFIX}no (unparseable)`;
   }
 }
 
-const sided = (side: 'source' | 'target', issue: string) =>
-  `${side}: ${issue.replace(ERASED_SUFFIX, '')}`;
+/**
+ * Why the source URL's shape lets it read another endpoint than its host names, or `null` (security
+ * lens and Codex, #1008). The pin's own shape rules (`pinnedHostIssue`: only `sslmode` and
+ * `channel_binding`, each once and unescaped; `sslmode` `require` or `verify-full`; port 5432; a
+ * password that names no endpoint; no whitespace or malformed `%`), with the host compare left out:
+ * `pinnedHostIssue` reaches `PIN_REFUSAL` only after every shape rule has passed, so that answer
+ * means "well-shaped, not production". Then a Neon endpoint host (`isEndpointHost`), whose SNI
+ * names the label the ledger's `source:` and the endpoint compare read.
+ */
+function sourceUrlIssue(url: string): string | null {
+  const shape = pinnedHostIssue(url);
+  if (shape !== null && shape !== PIN_REFUSAL) return shape;
+  return isEndpointHost(url)
+    ? null
+    : 'the source host is not a Neon endpoint host (ep-….neon.tech)';
+}
+
+/** An erasure gate's message as the restore's, on one side: the source's never says "target". */
+const sided = (side: 'source' | 'target', issue: string) => {
+  const own = issue.replace(ERASED_SUFFIX, '');
+  return `${side}: ${
+    side === 'source'
+      ? own
+          .replace(/the target URL/g, 'the source URL')
+          .replace('--apply does not allow', 'the restore does not allow')
+      : own
+  }`;
+};
 
 /**
  * Why this pair of URLs must not be read and written, or `null` (plan §2, "The gate matrix"); the
@@ -82,8 +147,9 @@ const sided = (side: 'source' | 'target', issue: string) =>
  * `pg`'s fallbacks.
  *
  * - target: production by the pin, the preview refused (`erasureTargetIssue`, `productionOnly`);
- * - source: a remote, named database, not the preview;
- * - both: no `-pooler` host; none of `PINNED_ENV_FALLBACKS` set (the source's connection reads them
+ * - source: a remote, named database, not the preview, shaped like the pin's URLs on a Neon
+ *   endpoint host (`sourceUrlIssue`);
+ * - both: no `-pooler` host; none of `RESTORE_REFUSED_ENV` set (the source's connection reads them
  *   too); different endpoints, by the first DNS label with `-pooler` stripped.
  */
 export function restoreGateIssue(
@@ -97,7 +163,7 @@ export function restoreGateIssue(
   if (urls.source === undefined || urls.source === '') {
     return `${RESTORE_ENV.source} is not set`;
   }
-  const fallback = PINNED_ENV_FALLBACKS.find((name) => (env[name] ?? '') !== '');
+  const fallback = RESTORE_REFUSED_ENV.find((name) => (env[name] ?? '') !== '');
   if (fallback) return `${fallback} is set in the environment: unset it and run again`;
   const target = erasureTargetIssue(urls.target, observed.target, {
     apply: true,
@@ -110,6 +176,8 @@ export function restoreGateIssue(
   });
   if (source) return sided('source', source);
   if (isPreviewTarget(urls.source)) return `source: the source is the preview database`;
+  const shape = sourceUrlIssue(urls.source);
+  if (shape) return sided('source', shape);
   const sourceLabel = endpointLabelOf(urls.source);
   const targetLabel = endpointLabelOf(urls.target);
   if (sourceLabel === null || targetLabel === null) {
@@ -170,7 +238,7 @@ export function headerLines(
     `  inputs set: ${set.join(', ') || '(none)'}`,
     `  source: ${inputs.sourceUrl ? printableHost(inputs.sourceUrl) : '(unset)'} (read-only)`,
     `  target: ${inputs.targetUrl ? printableHost(inputs.targetUrl) : '(unset)'}`,
-    `  ${inputs.targetUrl ? productionPinLine(inputs.targetUrl) : 'production pin: no (unset)'}`,
+    `  ${inputs.targetUrl ? headerPinLine(inputs.targetUrl) : `${PRODUCTION_PIN_PREFIX}no (unset)`}`,
   ];
 }
 
