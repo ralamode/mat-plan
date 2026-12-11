@@ -87,8 +87,6 @@ or constant changes; only which chunk builds the live half. `ID-1`'s keep-open i
    day" (`hide_reason = 'clear_day'`) comes back through its own Restore; its rows open empty after a
    reload, and a ✓ over one revives it with origins worked out as for a new ✓. L5 covers an
    un-tick, as it says.
-3. **The register gains two capabilities** (the desk, 2026-12-11): `amended-replay` (RG37) and
-   `copied-fill` (RG07, RG20), so each PR flips one capability with the cases it finishes.
 
 ## Delta 2026-12-10 (7) — what the freeze left owed: "amended since" as a stored fact, and L5's held unit
 
