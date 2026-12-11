@@ -1,0 +1,1 @@
+rename-key-share: rowItem without lockMovement takes no lock (Change, which locks its entry first, calls it so)

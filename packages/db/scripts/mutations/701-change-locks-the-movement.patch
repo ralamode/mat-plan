@@ -1,8 +1,8 @@
 diff --git a/packages/db/src/writers/day/amend-row.ts b/packages/db/src/writers/day/amend-row.ts
-index ec613530..783258fb 100644
+index 872928ef..679c3287 100644
 --- a/packages/db/src/writers/day/amend-row.ts
 +++ b/packages/db/src/writers/day/amend-row.ts
-@@ -91,6 +91,7 @@ export async function amendRow(
+@@ -89,6 +89,7 @@ export async function amendRow(
      const { trackingType } = await rowItem(tx, scope, {
        prescription: { id: entry.prescriptionId },
        workoutId: workout.id,
