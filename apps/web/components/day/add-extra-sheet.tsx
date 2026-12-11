@@ -8,6 +8,7 @@ import {
   type ExtraResult,
 } from '@mat-plan/shared';
 import { useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import { MovementPicker, type MovementPickerProps } from '@/components/movements/movement-picker';
 import { Button } from '@/components/ui/button';
@@ -122,10 +123,17 @@ export function AddExtra({
     if (pending || !picked || !write) return;
     const read = readExtra(picked.trackingType, picked.unitDefault, text);
     if (!read.ok) {
-      setErrors(read.errors);
-      setMessage('');
       const first = shownFields.find((f) => read.errors[f]);
-      if (first) fieldRefs[first].current?.focus();
+      const field = first ? fieldRefs[first].current : null;
+      // Focus moving to the field reads its new description. Focus already ON it (Enter in its
+      // only field) moves nowhere, and the error line is not live: the footer's region says it.
+      const here = field !== null && field === document.activeElement;
+      // Committed before focus moves, so the field is described by its error when it arrives.
+      flushSync(() => {
+        setErrors(read.errors);
+        setMessage(here && first ? (read.errors[first] ?? '') : '');
+      });
+      if (field && !here) field.focus();
       return;
     }
     setErrors({});

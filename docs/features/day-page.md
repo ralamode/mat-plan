@@ -511,7 +511,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       the day is today and writable, and `onProgram` is `yes` (K9's `not_scheduled`). Where both
       are handed in and Add is not offered on a day that is open or coming, one why-line says why
       (yesterday, a future day, today off a program); a locked or archived day gets none. **Remove**
-      needs `removeExtra` and a writable day; **Undo** needs `restoreExtra`. `pinned()` in
+      needs `removeExtra` and a writable day; **Undo**'s button needs `restoreExtra` and a writable
+      day (a day that closes keeps the "removed" line, with no button). `pinned()` in
       `day-screen.tsx` passes each extras write through only when it is handed in.
     - **Two sheets, never at once:** the picker closes on a pick and the details sheet opens once
       the picker's history entry is gone (`afterSheetEntry`, at most 400 ms); "Change item" goes back
@@ -520,8 +521,11 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     - **Focus** (the plan's table): Add → the new card (`li tabindex=-1`) once it is listed, the
       result said from the sheet's `onReturned`; Cancel → the opener; Remove keeps focus
       (`aria-disabled`) for the round trip, then Undo; Undo → the restored card; Undo withdrawn
-      under focus (a refusal for good) → the Extras heading (`tabindex=-1`). A hand-off is made
-      only while focus is "nowhere" (`isNowhere`) or inside the section.
+      under focus (a refusal for good) → the Extras heading (`tabindex=-1`); a `closed_day`, to
+      Remove or Undo → the day's closed notice (`closeDay`). A hand-off is made only while focus is
+      "nowhere" (`isNowhere`) or inside the section. A field error in the details sheet moves focus
+      to its field once the error is committed (`flushSync`), so the field is described by it;
+      where focus is already on that field (Enter in it), the footer's live message says it.
     - **Undo** is for the last extra removed, until the next extras write (an Add or another
       Remove) or the page is left (`DayBody`'s key). A retry resends its `clientId`.
     - **Yesterday's limit is said at the button:** where `whyYesterday` shows, each Remove is

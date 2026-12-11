@@ -5,6 +5,7 @@ import { useId, useRef } from 'react';
 
 import type { MovementPickerProps } from '@/components/movements/movement-picker';
 import { Button } from '@/components/ui/button';
+import { PENDING_CLASS } from '@/components/ui/pending-class';
 import { UndoLine } from '@/components/undo-line';
 import { FOCUS_TARGET_CLASS, NAME_WRAP_CLASS } from '@/lib/constants';
 import type { MovementPickerData } from '@/lib/movements/movement-option';
@@ -31,7 +32,8 @@ import { EXTRAS_UNDO_ATTR, UNDO_AT, useExtras } from './use-extras';
  * | The why-line         | `addExtra` and the picker are handed in, and Add is not offered on a day that is   |
  * |                      | open or coming: yesterday, a future day, or today off a program (I-07)             |
  * | Remove               | `removeExtra` is handed in and the day is writable                                |
- * | Undo                 | `restoreExtra` is handed in, after a Remove                                       |
+ * | Undo                 | `restoreExtra` is handed in, after a Remove, while the day is writable and the    |
+ * |                      | Remove is still undoable; otherwise its "removed" line stays, with no button      |
  *
  * So the live page, which hands in none of the three and lists no `extras` until chunk 2w, renders
  * nothing here. Headings: the day's section is an `h2`, so Extras is an `h3`, as a workout is, and
@@ -64,6 +66,9 @@ export function ExtrasSection({
   const removable = Boolean(actions.removeExtra) && !readOnly;
   const { gone } = extras;
   const undoShown = Boolean(gone && actions.restoreExtra);
+  // A day that closed (`closeDay()`, or a read that came back not writable) takes Undo with it, as
+  // it takes Remove: `restoreExtra` would only answer `closed_day` (the Move line's `backDay` rule).
+  const undoable = Boolean(gone && !gone.dead && !readOnly);
   if (!listed.length && !undoShown && !canAdd && !why) return null;
 
   const headingId = `${base}-heading`;
@@ -117,7 +122,7 @@ export function ExtrasSection({
                 undoLabel={EXTRA_COPY.undoLabel(gone.extra.name)}
                 messageId={`${base}-removed`}
                 pending={extras.undoing}
-                onUndo={gone.dead ? undefined : () => void extras.undo()}
+                onUndo={undoable ? () => void extras.undo() : undefined}
               />
               <FailureLine
                 copy={failureAt(UNDO_AT)}
@@ -202,7 +207,7 @@ function ExtraCard({
           type="button"
           variant="outline"
           size="lg"
-          className="self-start"
+          className={cn('self-start', PENDING_CLASS)}
           aria-label={EXTRA_COPY.removeLabel(extra.name)}
           aria-describedby={described || undefined}
           // `aria-disabled`, never `disabled`: focus stays on it for the round trip.

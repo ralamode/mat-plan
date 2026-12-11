@@ -43,6 +43,8 @@ const fixture = (name: Name) => structuredClone(PENDING_DAY_PLAN_FIXTURES[name])
 const PICKER = { options: pickerOptions };
 const PUSH_UPS = 'Push-ups';
 const CLIP = 'Watch one technique clip';
+/** A `count` item: one field, "How many". */
+const CHEST_PASS = 'Medicine ball chest pass';
 
 type ExtraWrites = Required<Pick<DayActions, 'addExtra' | 'removeExtra' | 'restoreExtra'>>;
 
@@ -62,9 +64,14 @@ function mount(
   const start = fixture(name);
   options.change?.(start);
   const spies = {} as { [K in keyof ExtraWrites]: ReturnType<typeof vi.fn<ExtraWrites[K]>> };
-  const control = { failNext: () => {} };
+  const control = {
+    failNext: () => {},
+    /** A fresh read of the day, as `reload` would bring. */
+    reRead: (_next: (plan: DayPlan) => DayPlan) => {},
+  };
   function Harness() {
     const [plan, setPlan] = useState(start);
+    control.reRead = (next) => act(() => setPlan(next));
     const [actions] = useState(() => {
       const fake = createFakeDayActions(start, setPlan, pendingDaySeed(name));
       control.failNext = () => fake.failNext();
@@ -279,6 +286,25 @@ describe('Add an extra', () => {
     expect(fieldOf(EXTRA_COPY.sets).getAttribute('aria-invalid')).toBeNull();
   });
 
+  it('Enter in the only field with a bad number: the field is marked and its error is said', async () => {
+    const { spies } = mount('extras-after-remove');
+    await pick(CHEST_PASS);
+    type(EXTRA_COPY.howMany, '0');
+    const field = fieldOf(EXTRA_COPY.howMany);
+    // Enter in a field submits its form; focus does not move, so nothing would read the new error.
+    act(() => field.focus());
+    await act(async () => void fireEvent.submit(field.closest('form')!));
+    expect(spies.addExtra).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(field);
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(describedTexts(field)).toEqual([EXTRA_COPY.oneHint, EXTRA_COPY.err.howMany]);
+    const live = within(dialog())
+      .getAllByRole('status')
+      .map((s) => s.textContent)
+      .join(' ');
+    expect(live).toContain(EXTRA_COPY.err.howMany);
+  });
+
   it('a refusal shows in the sheet, which stays open; the retry resends the same attempt', async () => {
     const { spies, control } = mount('extras-after-remove');
     await pick(PUSH_UPS);
@@ -394,5 +420,28 @@ describe('Remove and Undo', () => {
     expect(document.activeElement).toBe(
       within(extras()).getByRole('heading', { level: 3, name: EXTRA_COPY.heading }),
     );
+  });
+
+  it('an Undo the closed day refuses: the day closes, and no Remove or Undo is left', async () => {
+    const closed: ExtraResult = { ok: false, reason: ROW_REFUSAL.closed_day };
+    mount('extras-today', { wrap: () => ({ restoreExtra: async () => closed }) });
+    await click(removeOf(PUSH_UPS));
+    await click(within(extras()).getByRole('button', { name: EXTRA_COPY.undoLabel(PUSH_UPS) }));
+    expect(within(extras()).queryAllByRole('button', { name: /^Remove/ })).toHaveLength(0);
+    expect(within(extras()).queryByRole('button', { name: /^Undo/ })).toBeNull();
+    expect(within(extras()).getByText(EXTRA_COPY.removed(PUSH_UPS))).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('group', { name: DAY_COPY.closed }));
+  });
+
+  it('a day that closes by another way takes Undo with it, and leaves the line', async () => {
+    const { control } = mount('extras-today');
+    await click(removeOf(PUSH_UPS));
+    expect(
+      within(extras()).getByRole('button', { name: EXTRA_COPY.undoLabel(PUSH_UPS) }),
+    ).toBeTruthy();
+    control.reRead((plan) => ({ ...plan, writable: false }));
+    expect(within(extras()).queryByRole('button', { name: /^Undo/ })).toBeNull();
+    expect(within(extras()).queryAllByRole('button', { name: /^Remove/ })).toHaveLength(0);
+    expect(within(extras()).getByText(EXTRA_COPY.removed(PUSH_UPS))).toBeTruthy();
   });
 });

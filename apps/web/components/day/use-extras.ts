@@ -121,7 +121,12 @@ export function useExtras(section: RefObject<HTMLElement | null>) {
       reload();
       return;
     }
-    if (result.reason === ROW_REFUSAL.closed_day) return closeDay();
+    if (result.reason === ROW_REFUSAL.closed_day) {
+      // For good, as the refusals below: nothing is left to undo, and Undo's button goes. Focus is
+      // `closeDay`'s: the day's closed notice takes it, as after any write the closed day refuses.
+      setGone({ ...now, dead: true });
+      return closeDay();
+    }
     const copy = extraRefusalCopy(result.reason, now.extra.name);
     // A retry keeps Undo (and its `clientId`); any other refusal leaves nothing to undo.
     // Undo's button goes with it, so focus goes to the Extras heading (the focus table).
