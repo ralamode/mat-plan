@@ -314,7 +314,9 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   not pin that download. It is the vendor that issued the token, so it is accepted, not mitigated. The
   mitigation, if ever needed, is a secret-free prior step that fetches the binary against a committed
   sha256 and passes `path_to_claude_code_executable`. A `claude-code-action` bump is its own PR and
-  is re-verified by hand ([runbooks.md](../docs/runbooks.md) → `CLAUDE_CODE_OAUTH_TOKEN`, step 6).
+  is re-verified by hand ([runbooks.md](../docs/runbooks.md) → `CLAUDE_CODE_OAUTH_TOKEN`, step 6):
+  before merge while the workflow is active; while it is dormant (no secret set), at activation,
+  across every pin since the last one read (the runbook's carve-out).
 - **Accepted residual: `signin-drift.yml` runs live, unpinned third-party JavaScript on `main`**
   _(the maintainer approved the check, 2026-11-20)_. Its weekly run loads production `/sign-in`, so
   Clerk's CDN script executes in Chromium on a runner whose Actions cache scope is `main`'s, and
