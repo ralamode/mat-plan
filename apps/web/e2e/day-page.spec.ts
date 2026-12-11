@@ -524,6 +524,55 @@ test.describe('Change on real data', () => {
     );
   });
 
+  test('a ✓ just after a Change saved keeps the set logged; one well after it un-ticks (L6)', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await openSupersetDay(page);
+    const [, partner] = await supersetItems(page);
+    await ensureLogged(page, partner);
+    const button = setTick(page, partner);
+    /**
+     * Changes the reps, then taps the ✓ `afterMs` after the "Changed" line appears, timed in the
+     * page (a test-side wait would add a round trip of its own), and answers what the ✓ shows
+     * two frames after the tap.
+     */
+    async function changeThenTap(afterMs: number): Promise<string | null> {
+      const reps = Number(await repsField(page, partner).inputValue());
+      await repsField(page, partner).fill(String(reps + 1));
+      await button.evaluate((el, ms) => {
+        const card = el.closest('li')!;
+        const shows = () => /^Changed .* → /m.test(card.innerText);
+        const w = window as unknown as { lateTap?: Promise<string | null> };
+        w.lateTap = new Promise((resolve) => {
+          const observer = new MutationObserver(() => {
+            if (!shows()) return;
+            observer.disconnect();
+            setTimeout(() => {
+              (el as HTMLElement).click();
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve(el.getAttribute('aria-pressed'))),
+              );
+            }, ms);
+          });
+          observer.observe(card, { subtree: true, childList: true, characterData: true });
+        });
+      }, afterMs);
+      await leaveRow(page);
+      return page.evaluate(
+        () => (window as unknown as { lateTap: Promise<string | null> }).lateTap,
+      );
+    }
+
+    // Inside the grace (`LATE_GRACE_MS`, 700 ms): the ✓ confirms what the Change saved.
+    expect(await changeThenTap(300), 'a ✓ 300 ms after the Change landed').toBe('true');
+    await settled(button, true);
+    // Well past it: the ✓ is an un-tick again.
+    expect(await changeThenTap(1500), 'a ✓ 1500 ms after the Change landed').toBe('false');
+    await settled(button, false);
+    await ensureLogged(page, partner);
+  });
+
   test('a blank keeps the old number and says so (plan §8)', async ({ page }) => {
     await openSupersetDay(page);
     const [, partner] = await supersetItems(page);

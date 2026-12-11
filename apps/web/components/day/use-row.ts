@@ -305,6 +305,23 @@ export function useRow(
   const tapKept = keptTap !== null;
   /** Not quiet: a write in flight, or a tap kept behind one. */
   const busy = pending !== null || tapKept;
+  /**
+   * The row holds a stored entry, or has this visit: a ✓ or re-tick that landed, a Change, an
+   * un-tick (its entry is hidden, not gone), or the page's data showing one. Latched for the visit,
+   * so a set that was ever stored is never "not logged yet" again (L7's Remove set), and reported
+   * once to the day, which starts the workout on it (the card's Move day line).
+   */
+  const holdsEntry = settled !== null || unticked !== null;
+  const [wasStored, setWasStored] = useState(holdsEntry);
+  if (holdsEntry && !wasStored) setWasStored(true);
+  const stored = holdsEntry || wasStored;
+  /**
+   * A ✓ of this row got an answer that does not say nothing was stored: `retry` (a dropped
+   * connection included, `settle`) or `own_hidden`. The entry may exist, so the row is never offered
+   * as "not logged yet" (L7's Remove set) for the rest of the visit; "Try again" resends the same
+   * `clientId`, which settles it (UX review of L1-5, P1-1).
+   */
+  const [unsure, setUnsure] = useState(false);
   /** What the row holds through a ✓ or un-tick and the tap kept behind it. */
   const through: RowValues | null =
     pending?.write === 'tick'
@@ -393,6 +410,11 @@ export function useRow(
   /** A read-only day shows no message: there is nothing left to retry. */
   const shownError = canWrite ? error : null;
   const notSaved = shownError?.counts === true;
+
+  const { setRowStored } = day;
+  useLayoutEffect(() => {
+    if (stored) setRowStored(rowKey);
+  }, [stored, rowKey, setRowStored]);
 
   // 12c-iii: any message on the row (a refused un-tick's Reload, a failed ✓) keeps its workout from
   // offering "Collapse": nothing failed is ever behind a line.
@@ -494,6 +516,9 @@ export function useRow(
     // (`SetRow` reports that from a layout effect too): reported here, it would tint the card for
     // one commit with the message on screen (day-page.md invariant 26).
     if (write === 'tick') reportShown(false);
+    if (write === 'tick' && (reason === ROW_REFUSAL.retry || reason === ROW_REFUSAL.own_hidden)) {
+      setUnsure(true);
+    }
     // A tap kept behind a refused save is dropped, never sent (PERF-3 PR 3, U5, review P1-1 and
     // P2-1). The row then shows what that tap asked for, so it does not count as "not saved" and
     // does not ask to try again, which would log what the person had just undone; a save whose
@@ -843,6 +868,11 @@ export function useRow(
     kept: logged ? null : busy ? through : !hasField && unticked ? unticked.values : null,
     /** Not quiet: a write in flight or a tap kept behind one (the dashed ✓, "Saving…"). */
     pending: busy,
+    /**
+     * L7: nothing of this row is or may be stored, and nothing is in flight or kept: a set added
+     * this visit and never logged, which its set table may offer to remove.
+     */
+    removable: !stored && !unsure && !busy && logged === null,
     /** A Change is saving: the one write whose ✓ is `aria-disabled` (a tap then is dropped). */
     amending: pending?.write === 'amend',
     /** The stored entry, for Change; `null` while a ✓ or un-tick is in flight. */

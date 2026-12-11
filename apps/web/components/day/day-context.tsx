@@ -41,6 +41,12 @@ export type DayContextValue = {
    * set not ticked), or none any more, so its workout does not offer "Collapse" over it (12c-iii).
    */
   setRowBusy(rowKey: string, busy: boolean): void;
+  /**
+   * A row reports, once, that it holds a stored entry this visit: a ✓ or re-tick that landed, a
+   * Change, an un-tick, or the page's data showing one. Never un-reported: an un-ticked entry is
+   * still stored (RG38). Read by the workout's "started" (the card's Move day line).
+   */
+  setRowStored(rowKey: string): void;
   /** The first `closed_day` turns the whole screen read-only. */
   closeDay(): void;
   /** Re-reads the page's data, keeping every row's typed text. */
