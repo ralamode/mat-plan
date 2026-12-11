@@ -360,7 +360,9 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
  * **The practice row's Change at 320px and 390px with 200% text** (BETA1-G1 3a L16, R7c). Change is
  * the weigh-in's shared editor (`single-value-amend.tsx`), so its `narrow:` line is the same one the
  * test above holds; but practice's unit (`min`) is wider than `lb` and its row sits in the Life
- * section, so that measurement does not cover it. The editor is opened on the widest legal minutes.
+ * section, so that measurement does not cover it. Change is opened, then given the largest legal
+ * minutes. It lives in this file because seat 2's e2e files are this one and `log-bodyweight.spec.ts`,
+ * and this one holds the 200% setup and the line checks it shares.
  *
  * On an athlete it creates, as the tests above. A new athlete's routine is strength only
  * (`NEUTRAL_DEFAULT_KEYS`), so it adds Wrestling practice first, or the page has no Life section.
