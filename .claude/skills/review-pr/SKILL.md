@@ -209,7 +209,10 @@ with no rule citation is taste. Mark it P2, or drop it.
     the PR (not budgeted: its size is in a warning and the status line). **Growth the PR causes needs
     a reason in its body** (what grew, and why that cost is worth it); growth with no stated reason is
     a P2, and growth the diff does not explain (no new dependency, client component or route) is a
-    question to the author before shipit. The timings are not measured, so look
+    question to the author before shipit. **With the `bundle-growth-accepted` label**, a row past
+    the budget passes on a line in the body: read the reasons the "Bundle size" step's warnings
+    quote at the head being shipped (not the rendered body, which can hide text), check each
+    against the diff, and read the deltas there. A line covers its row's whole delta on every push. The timings are not measured, so look
     for the causes: client JS where RSC works, unbounded queries on a hot path (`profile_id, date`),
     layout shift from late content, images without `next/image`. **A performance claim nobody
     measured reads _not measured_**, in the PR and in the review, never "faster" or "no impact".

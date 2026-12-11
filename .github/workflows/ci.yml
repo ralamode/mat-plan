@@ -440,13 +440,16 @@ jobs:
 
       # ── Bundle size (PERF-1 (b); what it measures and the modes: the script's header) ──────
       # No `if:` on purpose: the script decides what a skipped Build or base build means, so a
-      # skipped build can never look like a passing guard.
+      # skipped build can never look like a passing guard. The `bundle-growth-accepted` label plus
+      # one body line per grown row accepts that row's growth (the header); the script reads the
+      # body from $GITHUB_EVENT_PATH, so it never passes through an expression here.
       - name: Bundle size (PERF-1; .github/scripts/check-bundle-size.mjs)
         env:
           BUILD_OUTCOME: ${{ steps.build.outcome }}
           BASE_BUILD_OUTCOME: ${{ steps.base_build.outcome }}
           BASE_SHA: ${{ steps.base.outputs.sha }}
           SKIP_BUNDLE_BASE: ${{ contains(github.event.pull_request.labels.*.name, 'ci-skip-bundle-base') }}
+          BUNDLE_GROWTH_ACCEPTED: ${{ contains(github.event.pull_request.labels.*.name, 'bundle-growth-accepted') }}
         run: node .github/scripts/check-bundle-size.mjs --base-next-dir "$RUNNER_TEMP/bundle-base/apps/web/.next"
 
   e2e:
