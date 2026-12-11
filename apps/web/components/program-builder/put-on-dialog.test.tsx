@@ -8,27 +8,31 @@ import {
   WEEKDAYS,
 } from '@mat-plan/shared';
 import {
+  adultProgramWithCopy,
   familyProgram,
   familyProgramAfterTakeOff,
   fixtureIds,
 } from '@mat-plan/shared/program/fixtures';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { useState } from 'react';
+import { StrictMode, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh }) }));
 
 import { createFakeProgramActions, type FakeProgramState } from '@/app/design/program/fakes';
+import { ARRIVAL_MS, noteArrival, takeArrivalAthlete } from '@/lib/arrival';
 import { APP_HOME_PATH } from '@/lib/constants';
 
 import {
   backOnText,
+  cameFromDayText,
   candidateOnLabel,
   keepLabel,
   keepsText,
   orderHintText,
   PUT_ON_COPY,
+  putOnNameLabel,
   putOnTitle,
   sameTargetsText,
   startedText,
@@ -608,5 +612,101 @@ describe('Put on with chosen days (Beta 1 spec P1)', () => {
     fireEvent.click(box(second.name));
     expect(daysGroup(null)).toBeTruthy();
     expect(within(dialog()).getByText(DAYS_COPY.sameForAll)).toBeTruthy();
+  });
+});
+
+describe('Put on, opened from an athlete’s day (Beta 1 crossing 2, the starter’s copy)', () => {
+  // Lane P's test athletes are a30–a39 (`fixtures/lanes.ts`): an athlete on no program at all.
+  const kid = {
+    profilePublicId: fixtureIds.athlete('a31'),
+    name: 'New Kid',
+    on: false,
+    keeps: [] as string[],
+  };
+  const withKid: ProgramView = { ...familyProgram, candidates: [...familyProgram.candidates, kid] };
+  const arrive = (athletePublicId: string, now?: number) =>
+    noteArrival(withKid.programPublicId, 'Family program copied.', { athletePublicId, now });
+  const named = () => screen.getByRole('button', { name: putOnNameLabel(kid.name) });
+  const plain = () => screen.getByRole('button', { name: PUT_ON_COPY.open });
+  /** Today's sheet: the plain trigger, and nobody ticked who is offered (the two not on it). */
+  const expectTodaysSheet = () => {
+    fireEvent.click(plain());
+    expect(box(kid.name)).toHaveProperty('checked', false);
+    expect(box(adult.name)).toHaveProperty('checked', false);
+    expect(within(dialog()).queryByText(cameFromDayText())).toBeNull();
+  };
+  afterEach(() => {
+    takeArrivalAthlete(withKid.programPublicId); // drop any half a case left
+  });
+
+  it('🔴 names them on the trigger, ticks them on opening, says why, and Start puts them on', async () => {
+    arrive(kid.profilePublicId);
+    const all = page({}, withKid);
+    fireEvent.click(named());
+    expect(box(kid.name)).toHaveProperty('checked', true);
+    expect(box(kid.name).getAttribute('aria-disabled')).toBeNull();
+    expect(within(dialog()).getByText(cameFromDayText())).toBeTruthy();
+    expect(within(dialog()).getByText(startingNamesText([kid.name]))).toBeTruthy();
+    fireEvent.click(start(1));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(vi.mocked(all.putOn!).mock.calls[0]![0].profilePublicIds).toEqual([kid.profilePublicId]);
+    // Put on: no longer offered, so the trigger is today's again (here, the line: everyone is on).
+    expect(screen.queryByRole('button', { name: putOnNameLabel(kid.name) })).toBeNull();
+  });
+
+  it('they can be unticked; the next opening ticks them again, while they are still on nothing', () => {
+    arrive(kid.profilePublicId);
+    page({}, withKid);
+    fireEvent.click(named());
+    fireEvent.click(box(kid.name));
+    expect(box(kid.name)).toHaveProperty('checked', false);
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(named());
+    expect(box(kid.name)).toHaveProperty('checked', true);
+  });
+
+  it('kept through StrictMode’s second effect, whose take is empty', () => {
+    arrive(kid.profilePublicId);
+    render(
+      <StrictMode>
+        <ProgramScreen program={withKid} actions={actions()} />
+      </StrictMode>,
+    );
+    expect(named()).toBeTruthy();
+  });
+
+  it('untrusted: an id that is none of the page’s candidates is today’s sheet', () => {
+    arrive(fixtureIds.athlete('a32'));
+    page({}, withKid);
+    expectTodaysSheet();
+  });
+
+  it('someone who keeps another program, or is on this one, is today’s sheet', () => {
+    arrive(adult.profilePublicId); // keeps Adult One’s program: they see what they keep
+    page({}, withKid);
+    expectTodaysSheet();
+    expect(within(dialog()).getByText(keepsText(adult.keeps))).toBeTruthy();
+    cleanup();
+    const onIt = familyProgram.candidates.find((c) => c.on)!;
+    arrive(onIt.profilePublicId);
+    page({}, withKid);
+    expectTodaysSheet();
+  });
+
+  it('an expired note, a reload and another program’s note are today’s sheet', () => {
+    arrive(kid.profilePublicId, Date.now() - ARRIVAL_MS - 1);
+    page({}, withKid);
+    expectTodaysSheet();
+    cleanup();
+    // A reload: the module is empty, so nothing is taken.
+    page({}, withKid);
+    expectTodaysSheet();
+    cleanup();
+    noteArrival(adultProgramWithCopy.programPublicId, 'Copied.', {
+      athletePublicId: kid.profilePublicId,
+    });
+    page({}, withKid);
+    expectTodaysSheet();
+    expect(takeArrivalAthlete(adultProgramWithCopy.programPublicId)).toBe(kid.profilePublicId);
   });
 });

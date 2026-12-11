@@ -26,12 +26,14 @@ import { deviceToday } from '@/lib/date';
 import { cn } from '@/lib/utils';
 
 import {
+  cameFromDayText,
   candidateOnLabel,
   fromText,
   keepLabel,
   keepsText,
   orderHintText,
   PUT_ON_COPY,
+  putOnNameLabel,
   putOnTitle,
   backOnText,
   sameTargetsText,
@@ -116,12 +118,22 @@ function firstWorkoutDay(program: ProgramView, day: string, days: ReadonlySet<We
  * everyone ticked new (`AssignDraft.weekdays` is the same for every athlete put on); someone ticked
  * back on keeps their own days, which the writer leaves as they were. It starts with no day picked
  * (the accepted prototype), and a day the program has no workout on cannot be picked.
+ *
+ * **Opened from an athlete's day** (Beta 1 crossing 2; the prototype's I-08): `startedFrom` is the
+ * athlete the starter's copy named (`takeArrivalAthlete`). Untrusted: it counts only while it names
+ * one of this page's candidates who is on no program at all and is offered here; anything else is
+ * today's sheet, as are an expired note and a reload. While it counts, the trigger names them and
+ * every opening starts with them ticked, their row saying why. **They can be unticked:** the
+ * prototype's lock rests on its return to that day after Start (I-03), which is not built, so here
+ * it would protect nothing and the only way out would be a reload (UX P1, 2026-12-11). Once they
+ * are put on, they are no longer offered, and the sheet is today's again.
  */
 export function PutOn({
   program,
   putOn,
   takeOffWired,
   chooseDays,
+  startedFrom = null,
   onStatus,
 }: {
   program: ProgramView;
@@ -130,6 +142,8 @@ export function PutOn({
   takeOffWired: boolean;
   /** Whether to ask for days (spec P1): the page passes whether Change days is wired. */
   chooseDays: boolean;
+  /** The athlete whose day opened this page (the starter's copy); untrusted, matched here. */
+  startedFrom?: string | null;
   onStatus: (message: string) => void;
 }) {
   const router = useRouter();
@@ -157,6 +171,11 @@ export function PutOn({
   const offered = (c: ProgramView['candidates'][number]) =>
     !held.has(c.profilePublicId) && (!c.on || !!lastDays.get(c.profilePublicId));
   const addable = program.candidates.filter(offered);
+  // The athlete whose day opened the page, while they are on no program and offered here (I-08,
+  // narrowed to the prototype's own condition: someone who keeps a program sees what they keep).
+  const fromDay = startedFrom
+    ? addable.find((c) => c.profilePublicId === startedFrom && !c.on && !c.keeps.length)
+    : undefined;
   const ticked = program.candidates.filter((c) => picked.has(c.profilePublicId));
   // Ticked and on it (taken off today): putting them on keeps them on, from today (C15).
   const back = ticked.filter((c) => c.on).map((c) => c.name);
@@ -200,7 +219,7 @@ export function PutOn({
     !!dayFilter && !effectWorkouts.length && !!workoutsOn(program, from, null).length;
 
   function openDialog() {
-    setPicked(new Set());
+    setPicked(new Set(fromDay ? [fromDay.profilePublicId] : []));
     setDays(new Set());
     setDaysError(null);
     setWhen('today');
@@ -302,7 +321,7 @@ export function PutOn({
           aria-haspopup="dialog"
           onClick={openDialog}
         >
-          {PUT_ON_COPY.open}
+          {fromDay ? putOnNameLabel(fromDay.name) : PUT_ON_COPY.open}
         </Button>
       ) : (
         <p
@@ -378,7 +397,9 @@ export function PutOn({
                   ? lastDay
                     ? lastDayText(lastDay, program.today)
                     : PUT_ON_COPY.onIt
-                  : keepsText(c.keeps.filter((name) => name !== program.name));
+                  : c === fromDay
+                    ? cameFromDayText()
+                    : keepsText(c.keeps.filter((name) => name !== program.name));
               return (
                 <label
                   key={c.profilePublicId}
