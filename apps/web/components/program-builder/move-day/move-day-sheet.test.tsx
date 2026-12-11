@@ -2,6 +2,7 @@
 import {
   addDays,
   MOVE_REASON,
+  MOVE_REASON_LABELS,
   MOVE_WORKOUT_REFUSALS,
   PROGRAM_REFUSAL,
   type MoveWorkout,
@@ -28,8 +29,10 @@ import { SHEET_COPY } from '@/components/ui/sheet';
 import { BUILDER_COPY } from '../builder-text';
 import {
   alreadyHasText,
+  atTheBottomText,
+  backOnText,
   hereNowText,
-  MOVE_REASON_LABELS,
+  MOVE_BACK_COPY,
   MOVE_REFUSAL_COPY,
   MOVE_SHEET_COPY,
   moveActionText,
@@ -37,8 +40,9 @@ import {
   moveDayLabel,
   moveDaySaid,
   movedFromText,
-  movedText,
+  movedLineText,
   moveSheetTitle,
+  moveToWeekdayLabel,
   notListedYetText,
   nothingToMoveText,
   startedStaysText,
@@ -148,7 +152,7 @@ describe('Move day, over the preview fake (BETA1-G1 P2a)', () => {
     expect(within(which()).queryByRole('radio', { name: /Evening stretch/ })).toBeNull();
   });
 
-  it('picks, moves and sends exactly the input; the sheet closes and says how to put it back', async () => {
+  it('picks, moves and sends exactly the input; the sheet closes and the bar offers Move back', async () => {
     const calls = fakePage();
     open();
     pickWhich(TODAY, 'Heavy B');
@@ -166,20 +170,12 @@ describe('Move day, over the preview fake (BETA1-G1 P2a)', () => {
         toDay: TOMORROW,
       },
     ]);
+    // A first move: the fake's re-read carries `canMoveBack`, so the page offers Move back (P2b).
+    const said = { name: NAME, workout: 'Heavy B', from: 'today', to: 'tomorrow' };
     await waitFor(() =>
-      expect(status()).toBe(
-        movedText(
-          {
-            workout: 'Heavy B',
-            fromDay: TODAY,
-            toDay: TOMORROW,
-            firstDueDay: TODAY,
-            today: TODAY,
-          },
-          false,
-        ),
-      ),
+      expect(status()).toBe(`${movedLineText(said)} ${atTheBottomText(MOVE_BACK_COPY.moveBack)}`),
     );
+    expect(screen.getByRole('button', { name: new RegExp(`^${MOVE_BACK_COPY.moveBack} to`) }));
     expect(document.activeElement).toBe(trigger());
     expect(refresh).toHaveBeenCalled();
   });
@@ -213,13 +209,14 @@ describe('Move day, over the preview fake (BETA1-G1 P2a)', () => {
     submit();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls[1]).toMatchObject({ firstDueDay: TODAY, toDay: TODAY });
+    // A move home from the sheet: "back on", and the button names where it goes (P2b).
     await waitFor(() =>
       expect(status()).toBe(
-        movedText(
-          { workout: 'Heavy B', fromDay: TOMORROW, toDay: TODAY, firstDueDay: TODAY, today: TODAY },
-          false,
-        ),
+        `${backOnText({ name: NAME, workout: 'Heavy B', from: 'tomorrow', to: 'today' })} ${atTheBottomText(moveToWeekdayLabel(TOMORROW))}`,
       ),
+    );
+    expect(screen.getByRole('button', { name: /^Move to/ }).textContent).toBe(
+      moveToWeekdayLabel(TOMORROW),
     );
     open();
     // Not moved any more: no "moved from" under today's Heavy B.
@@ -417,6 +414,17 @@ describe('Move day: a fixed `from` (the day card, crossing 1)', () => {
     );
     fireEvent.click(within(sheet).getByRole('button', { name: /^Move to/ }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
+    // P2b: what the caller needs to offer Move back and to word its own line.
+    expect(onDone.mock.calls[0]![0]).toMatchObject({
+      stale: false,
+      moved: {
+        workoutPublicId: heavyB.workoutPublicId,
+        firstDueDay: TODAY,
+        workout: 'Heavy B',
+        fromDay: TODAY,
+        toDay: TOMORROW,
+      },
+    });
     expect(move.mock.calls).toEqual([
       [
         {
@@ -601,4 +609,56 @@ describe('Move day: the clientId', () => {
     const ids = move.mock.calls.map(([input]) => input.clientId);
     expect(new Set(ids).size).toBe(4);
   });
+});
+
+describe('Move day: what `onDone` hands out (P2b)', () => {
+  const heavyB = () =>
+    athleteOne.occurrences!.find((o) => o.name === 'Heavy B' && o.onDay === TODAY)!;
+  function moveWith(result: MoveWorkoutResult) {
+    const onDone = vi.fn();
+    const move = vi.fn().mockResolvedValue(result);
+    function Card() {
+      const [isOpen, setOpen] = useState(true);
+      const back = useRef<HTMLElement | null>(null);
+      return (
+        <MoveDaySheet
+          open={isOpen}
+          onOpenChange={setOpen}
+          returnFocusTo={back}
+          staleFocusTo={back}
+          athlete={{ profilePublicId: ONE, name: NAME }}
+          today={TODAY}
+          occurrences={athleteOne.occurrences}
+          from={{ workoutPublicId: heavyB().workoutPublicId, firstDueDay: TODAY }}
+          moveWorkout={move}
+          onDone={onDone}
+        />
+      );
+    }
+    render(<Card />);
+    const sheet = screen.getByRole('dialog', { name: moveSheetTitle({ workout: 'Heavy B' }) });
+    fireEvent.click(
+      within(within(sheet).getByRole('group', { name: MOVE_SHEET_COPY.to })).getByRole('radio', {
+        name: moveDayLabel(TOMORROW, TODAY),
+      }),
+    );
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Move to/ }));
+    return onDone;
+  }
+
+  it('no `moved` on a success that moved nothing', async () => {
+    const onDone = moveWith({ ok: true, fromDay: TOMORROW, toDay: TOMORROW });
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(onDone.mock.calls[0]![0]).not.toHaveProperty('moved');
+  });
+
+  it.each(MOVE_WORKOUT_REFUSALS.filter((r) => r !== 'retry' && r !== 'limit_reached'))(
+    'no `moved` on a refusal (%s)',
+    async (reason) => {
+      const onDone = moveWith({ ok: false, reason });
+      await waitFor(() => expect(onDone).toHaveBeenCalled());
+      expect(onDone.mock.calls[0]![0]).toMatchObject({ stale: true });
+      expect(onDone.mock.calls[0]![0]).not.toHaveProperty('moved');
+    },
+  );
 });

@@ -6,7 +6,7 @@ import {
   type RowRefusal,
 } from '@mat-plan/shared';
 
-import { weekdayName } from '@/lib/date';
+import { formatDayShort, weekdayName } from '@/lib/date';
 import {
   ATHLETE_SWITCHER_LABEL,
   NOT_SAVED_RELOAD,
@@ -140,6 +140,28 @@ export const DAY_COPY = {
   /** P2: the toast's way back after a move, and its name with the day it goes back to. */
   moveBack: MOVE_BACK,
   moveBackLabel: (day: string) => `${MOVE_BACK} to ${day}`,
+  /**
+   * P2: the line after a move from a card, and after its Move back (chunk 3a L1-3b; the
+   * prototype's `change.move` and `undone.move`). Days are `daySaid`'s. Its own words, not the
+   * sheet's, whose "use Move a day again" would contradict the Move back beside it.
+   */
+  moveLine: {
+    moved: (workout: string, from: string, to: string) => `Moved ${workout} from ${from} to ${to}.`,
+    back: (workout: string, day: string) => `${workout} is back on ${day}.`,
+    already: (workout: string, day: string) => `${workout} is already on ${day}. Nothing changed.`,
+    reasonNotSaved: 'The reason wasn’t saved.',
+    failed: 'Couldn’t move it back. Check the connection and try again.',
+    started: (workout: string, day: string) =>
+      `${workout} has been started, so it stays on ${day}.`,
+    notDue: (workout: string, home: string, day: string) =>
+      `${workout} isn’t due on ${home} any more, so it stays on ${day}.`,
+    changed: 'The week changed somewhere else. It now shows the latest; nothing was moved.',
+    /** A Move back whose answer was lost, once a re-read shows it can't be offered: it may have landed. */
+    unconfirmed: 'Couldn’t confirm the move back. The page now shows where it is.',
+  },
+  /** A day inside the move line's sentences: "today", "tomorrow", or the date. */
+  daySaid: (day: string, today: string) =>
+    day === today ? 'today' : day === addDays(today, 1) ? 'tomorrow' : formatDayShort(day),
   /** A row logged against a prescription the program has since changed (D7; v12's wording). */
   loggedAgainst: (text: string) => `Logged rows were against ${text}.`,
   superset: (letter: string) => `Superset ${letter}`,

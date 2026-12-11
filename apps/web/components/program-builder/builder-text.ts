@@ -197,6 +197,13 @@ export const EDITOR_COPY = {
   chooseUnit: 'Choose…',
   instructions: 'Instructions',
   instructionsHint: 'Shown with the item, every time.',
+  // Counts live only in the number boxes (maintainer, 2026-12-06): a count written here goes
+  // stale when the boxes change. "Here" rather than "above": the hint is read as the field's
+  // description, with no layout to point at.
+  instructionsSetsRepsHint:
+    'Shown with the item, every time. No set or rep counts here; for a split, write “half the sets”.',
+  instructionsSetsHint:
+    'Shown with the item, every time. No set counts here; for a split, write “half the sets”.',
   rest: 'Rest',
   restPlaceholder: 'e.g. 90 s after each round',
   supersetIntro: `A superset is items done back to back. Tap “${LINK_NEXT}” under an item; add a third the same way.`,
@@ -213,6 +220,13 @@ export const EDITOR_COPY = {
   alreadyLast: 'Already last.',
   nameTaken: 'A workout with this name is already in this program.',
 } as const;
+
+/** The instructions field's hint: it names the counts the card's own boxes hold, and no others. */
+export function instructionsHint(fields: { readonly sets: boolean; readonly reps: boolean }) {
+  if (fields.sets && fields.reps) return EDITOR_COPY.instructionsSetsRepsHint;
+  if (fields.sets) return EDITOR_COPY.instructionsSetsHint;
+  return EDITOR_COPY.instructionsHint;
+}
 
 /** The program page's bar after a workout's Save, once the editor has gone (`arrival.ts`). */
 export const workoutSavedText = (workout: string) => `${workout} saved.`;

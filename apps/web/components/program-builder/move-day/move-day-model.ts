@@ -175,3 +175,56 @@ export function stillOn(occurrences: readonly Occurrence[], picked: Occurrence):
     .map((o) => o.programName);
   return [...new Set(names)];
 }
+
+/**
+ * **Whether the page offers Move back after a move** (BETA1-G1 P2b; spec P2's toast rule;
+ * `dayMoveSchema`'s docblock, `day-shapes.ts`). One function, so the program page's bar and the day
+ * card's toast decide it the same way (spec § Delta 6, decision 10). Three answers, because a move
+ * whose `fromDay` is the first due day (Move back would be a move home) is decided by the re-read's
+ * `canMoveBack`, which is not known until the page has re-read:
+ *
+ * 1. The receipt's `fromDay` equals its `toDay` (nothing moved): `no`.
+ * 2. Its `fromDay` is the request's `firstDueDay`: the re-read entry with the request's workout and
+ *    first due day, the receipt's `fromDay` and its `toDay`. Found with `canMoveBack`: `yes`; found
+ *    without: `no`; not found (the list from before the move, or none): `wait`. The missed
+ *    workout's window and "still due at home" are facts the flag carries.
+ * 3. Otherwise a plain Move back: `yes` to the receipt's `fromDay` when it is today or later (never
+ *    a past day), else `no`.
+ */
+export type MoveBackOffer = { kind: 'yes'; toDay: string } | { kind: 'no' } | { kind: 'wait' };
+
+export function moveBackOffer(
+  request: { workoutPublicId: string; firstDueDay: string },
+  receipt: { fromDay: string; toDay: string },
+  occurrences: readonly Occurrence[] | undefined,
+  today: string,
+): MoveBackOffer {
+  if (receipt.fromDay === receipt.toDay) return { kind: 'no' };
+  if (receipt.fromDay === request.firstDueDay) {
+    const entry = occurrences?.find(
+      (o) =>
+        o.workoutPublicId === request.workoutPublicId &&
+        o.firstDueDay === request.firstDueDay &&
+        o.fromDay === receipt.fromDay &&
+        o.onDay === receipt.toDay,
+    );
+    if (!entry) return { kind: 'wait' };
+    return entry.canMoveBack ? { kind: 'yes', toDay: receipt.fromDay } : { kind: 'no' };
+  }
+  return receipt.fromDay >= today ? { kind: 'yes', toDay: receipt.fromDay } : { kind: 'no' };
+}
+
+/**
+ * **The "Moved" lines under an athlete's row** (P2b): one program's moved entries on today or
+ * later, in the list's order. Each names the workout's own day (`firstDueDay`), never a chained
+ * move's middle day: the row describes where the workout belongs and where it is now.
+ */
+export function movedOn(
+  occurrences: readonly Occurrence[] | undefined,
+  programPublicId: string,
+  today: string,
+): Occurrence[] {
+  return (occurrences ?? []).filter(
+    (o) => o.programPublicId === programPublicId && isMoved(o) && o.onDay >= today,
+  );
+}

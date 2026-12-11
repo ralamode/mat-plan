@@ -68,6 +68,9 @@ const section = (overrides: Partial<Props> = {}) => (
 );
 
 const statusText = () => screen.getByRole('status').textContent;
+/** A ✓'s announcement for a first weigh-in (A-05, L2-1): the weight, then "First weigh-in". */
+const announcedFirst = (value: string) =>
+  WEIGH_IN_COPY.announce(WEIGH_IN_COPY.logged(value), [WEIGH_IN_COPY.first]);
 const clientId = () =>
   document.querySelector<HTMLInputElement>('input[name="clientId"]')?.value ?? null;
 const logButton = () => screen.getByRole('button', { name: BODYWEIGHT_COPY.logLabel });
@@ -205,14 +208,14 @@ describe('BodyweightSection — the ✓ (plan W3, W6)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('a log announces "Bodyweight logged" and hands focus to Change once the row arrives', async () => {
+  it('a log announces the weight it logged and hands focus to Change once the row arrives', async () => {
     const { rerender } = render(section());
     fireEvent.change(field(), { target: { value: '84.5' } });
     await act(async () => {
       fireEvent.click(logButton());
     });
     expect(logBodyweightAction).toHaveBeenCalledOnce();
-    expect(statusText()).toBe(BODYWEIGHT_COPY.announcedLogged);
+    expect(statusText()).toBe(announcedFirst('84.5 lb'));
     const w = weight(84.5);
     rerender(section({ logged: [w] }));
     expect(document.activeElement).toBe(
@@ -575,6 +578,144 @@ describe('BodyweightSection — the note before a far weigh-in (BETA1-G1 3a L2-2
   });
 });
 
+describe('BodyweightSection — the change since the weigh-in before (BETA1-G1 3a L2-1; L12, L17)', () => {
+  /** The day before `DAY` (a Wednesday): a Tuesday, which "Last time" leaves unsaid. */
+  const PRIOR: LastBodyweightDTO = { value: 70.5, unit: 'lb', day: '2026-09-29' };
+  const prior = (weighIn: LastBodyweightDTO | null = PRIOR) => ({ weighIn });
+  const changeLine = () => document.getElementById('log-bw-change');
+
+  it('reads "Since Tue: +0.4 lb (0.4 lb more)" under a gain, with its sign and in words', () => {
+    render(section({ logged: [weight(70.9)], prior: prior(), writable: false }));
+    // The prototype's example, pinned once: the short weekday for the day before, a "+" sign.
+    expect(changeLine()?.textContent).toBe('Since Tue: +0.4 lb (0.4 lb more)');
+  });
+
+  it('a loss takes a true minus sign, and no change reads "the same" with no sign', () => {
+    render(section({ logged: [weight(70.1)], prior: prior(), writable: false }));
+    expect(changeLine()?.textContent).toBe(
+      WEIGH_IN_COPY.since('Tue', '\u22120.4 lb', WEIGH_IN_COPY.less('0.4 lb')),
+    );
+    cleanup();
+    render(section({ logged: [weight(70.5)], prior: prior(), writable: false }));
+    expect(changeLine()?.textContent).toBe(WEIGH_IN_COPY.since('Tue', '0 lb', WEIGH_IN_COPY.same));
+  });
+
+  it('names the date from a week back', () => {
+    render(
+      section({
+        logged: [weight(70.9)],
+        prior: prior({ ...PRIOR, day: '2026-09-20' }),
+        writable: false,
+      }),
+    );
+    expect(changeLine()?.textContent).toBe(
+      WEIGH_IN_COPY.since('Sep 20', '+0.4 lb', WEIGH_IN_COPY.more('0.4 lb')),
+    );
+  });
+
+  it('"First weigh-in" only for a real none; nothing at all when the weigh-in before was not read', () => {
+    render(section({ logged: [weight(70.9)], prior: prior(null), writable: false }));
+    expect(changeLine()?.textContent).toBe(WEIGH_IN_COPY.first);
+    cleanup();
+    render(section({ logged: [weight(70.9)], writable: false }));
+    expect(changeLine()).toBeNull();
+    expect(screen.queryByText(WEIGH_IN_COPY.first)).toBeNull();
+  });
+
+  it('another unit shows the weigh-in before as logged, never converted or subtracted', () => {
+    render(
+      section({
+        logged: [weight(70.9)],
+        prior: prior({ value: 32, unit: 'kg', day: PRIOR.day }),
+        writable: false,
+      }),
+    );
+    expect(changeLine()?.textContent).toBe(WEIGH_IN_COPY.sinceOther('Tue', '32 kg'));
+  });
+
+  it('two weights on a day are a problem to resolve, not a change: no line', () => {
+    render(section({ logged: [weight(70.9), weight(709)], prior: prior(), writable: false }));
+    expect(changeLine()).toBeNull();
+  });
+
+  it('folded, the line stays out of the section line (held for L1-6); open, it describes Change', () => {
+    render(section({ logged: [weight(70.9)], prior: prior() }));
+    const line = WEIGH_IN_COPY.since('Tue', '+0.4 lb', WEIGH_IN_COPY.more('0.4 lb'));
+    expect(
+      screen.getByRole('heading', { level: 2 }).querySelector('button')!.getAttribute('aria-label'),
+    ).toBe(`${BODYWEIGHT_COPY.heading}, ${shown(weight(70.9))}`);
+    openFolded();
+    const change = screen.getByRole('button', {
+      name: changeLabel(BODYWEIGHT_COPY.changeSubject, shown(weight(70.9))),
+    });
+    const by = change.getAttribute('aria-describedby')!;
+    expect(by).toBe(changeLine()!.id);
+    expect(document.getElementById(by)?.textContent).toBe(line);
+  });
+
+  it('the ✓ announces the weight and the same line the logged row then shows (A-05)', async () => {
+    const { rerender } = render(section({ last: PRIOR }));
+    fireEvent.change(field(), { target: { value: '70.9' } });
+    await act(async () => {
+      fireEvent.click(logButton());
+    });
+    rerender(section({ logged: [weight(70.9)], prior: prior() }));
+    const line = changeLine()!.textContent!;
+    expect(line).toBe(WEIGH_IN_COPY.since('Tue', '+0.4 lb', WEIGH_IN_COPY.more('0.4 lb')));
+    expect(statusText()).toBe(WEIGH_IN_COPY.announce(WEIGH_IN_COPY.logged('70.9 lb'), [line]));
+  });
+
+  it('typed in kg against an lb weigh-in, the ✓ says "another unit" too', async () => {
+    render(section({ last: PRIOR }));
+    fireEvent.change(screen.getByLabelText(BODYWEIGHT_COPY.unitLabel), {
+      target: { value: 'kg' },
+    });
+    fireEvent.change(field(), { target: { value: '32' } });
+    await act(async () => {
+      fireEvent.click(logButton());
+    });
+    expect(statusText()).toBe(
+      WEIGH_IN_COPY.announce(WEIGH_IN_COPY.logged('32 kg'), [
+        WEIGH_IN_COPY.sinceOther('Tue', '70.5 lb'),
+      ]),
+    );
+  });
+
+  // One wording for every profile kind (spec L17, § Delta 6), so the section takes no kind: what
+  // renders here is what a child's profile shows.
+  describe('L17: the rendered line stays a plain difference, for a child', () => {
+    const figures = (line: string) => line.match(/\d+(?:[.,]\d+)?/g) ?? [];
+    const rendered = (value: number) => {
+      render(section({ logged: [weight(value)], prior: prior(), writable: false }));
+      const el = changeLine()!;
+      const out = { text: el.textContent!, className: el.className, children: el.children.length };
+      cleanup();
+      return out;
+    };
+
+    for (const [label, value, allowed] of [
+      ['a loss', 68.5, ['68.5', '70.5', '2']],
+      ['a gain', 72.5, ['72.5', '70.5', '2']],
+    ] as const) {
+      it(`${label}: no excluded word, no percentage, no figure but the weight, its reference and their difference`, () => {
+        const { text } = rendered(value);
+        expect(excludedWordsIn(text)).toEqual([]);
+        expect(text).not.toMatch(/%|percent/i);
+        expect(figures(text).filter((f) => !(allowed as readonly string[]).includes(f))).toEqual(
+          [],
+        );
+      });
+    }
+
+    it('a loss and a gain look alike: one colour whichever way it went', () => {
+      const [loss, gain] = [rendered(68.5), rendered(72.5)];
+      expect(loss.className).toBe(gain.className);
+      // Plain text, no element inside it: a coloured sign or word would be a child.
+      expect([loss.children, gain.children]).toEqual([0, 0]);
+    });
+  });
+});
+
 describe('BodyweightSection — Change, Save and Clear (plan W5, W6)', () => {
   const W = weight(84.5, 'entry-a');
   const amendInput = () =>
@@ -695,7 +836,7 @@ describe('BodyweightSection — Change, Save and Clear (plan W5, W6)', () => {
     await act(async () => {
       fireEvent.click(logButton());
     });
-    expect(statusText()).toBe(BODYWEIGHT_COPY.announcedLogged);
+    expect(statusText()).toBe(announcedFirst('85 lb'));
   });
 
   it('the field after a clear is described by the cleared line, so arriving focus reads it', async () => {
@@ -721,7 +862,7 @@ describe('BodyweightSection — Change, Save and Clear (plan W5, W6)', () => {
     });
     rerender(section({ logged: [weight(84.5)] }));
     rerender(section({ logged: [] })); // another phone cleared it
-    expect(statusText()).toBe(BODYWEIGHT_COPY.announcedLogged);
+    expect(statusText()).toBe(announcedFirst('84.5 lb'));
     expect(field().getAttribute('aria-describedby')?.split(' ') ?? []).not.toContain(statusId);
   });
 

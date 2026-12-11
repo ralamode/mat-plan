@@ -6,6 +6,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNod
 
 import { Announcer } from '@/components/ui/announcer';
 import { Callout } from '@/components/ui/callout';
+import type { MovementPickerProps } from '@/components/movements/movement-picker';
+import type { MovementPickerData } from '@/lib/movements/movement-option';
 import { NAME_WRAP_CLASS, NOTICE_CLASS } from '@/lib/constants';
 import { deviceToday } from '@/lib/date';
 import { cn } from '@/lib/utils';
@@ -14,10 +16,12 @@ import { type Announcement, nextAnnouncements } from './announcements';
 import { DayContext, type DayContextValue } from './day-context';
 import { DAY_COPY } from './day-copy';
 import { nothingLoggedNotice, restNotice } from './day-notices';
+import { MoveBackLine } from './move-back-line';
 import { MovedAwayNotice } from './moved-line';
 import type { RowWriteKind } from './row-values';
 import { shownProgress } from './shown-progress';
 import { rowIsIn, workoutKeyOf } from './use-row';
+import { DayMoveContext, useMoveToast } from './use-move-toast';
 import { useReports } from './use-reports';
 import { WorkoutCard } from './workout-card';
 
@@ -46,6 +50,20 @@ export type DayScreenProps = {
    * until `moveWorkout`'s integration PR hands lane P's sheet in; then no card shows the line.
    */
   moveControl?: ReactNode;
+  /**
+   * **What "Add an extra"'s picker lists** (Beta 1 crossing 3; chunk 3a's R3, for L1-4): the
+   * household's movements, as the program builder's picker reads them. The preview harness passes
+   * its `picker-options` fixture now; the live page passes the real read at `addExtra`'s Gate B
+   * (crossing 3 step 4). Omitted, no extra can be picked, so L1-4 offers "Add an extra" only when
+   * both this and `actions.addExtra` are handed in.
+   */
+  picker?: MovementPickerData;
+  /**
+   * "How to" for a library row in that picker (CAT-3 P16). ⚠️ A function, so the live page (a
+   * Server Component) cannot pass it: step 4 binds the loader in a client module, as the builder's
+   * workout editor does.
+   */
+  howTo?: MovementPickerProps['howTo'];
 };
 
 /**
@@ -84,16 +102,21 @@ function pinned(actions: DayActions, plan: Pick<DayPlan, 'day' | 'today'>): DayA
     retickRow: (input) => (pin(), actions.retickRow(input)),
     ...(actions.amendRow ? { amendRow: (input) => (pin(), actions.amendRow!(input)) } : {}),
     ...(actions.reorderPrograms ? { reorderPrograms: actions.reorderPrograms } : {}),
+    ...(actions.moveWorkout
+      ? { moveWorkout: (input) => (pin(), actions.moveWorkout!(input)) }
+      : {}),
   };
 }
 
-export function DayScreen({ plan, actions, moveControl }: DayScreenProps) {
+export function DayScreen({ plan, actions, moveControl, picker, howTo }: DayScreenProps) {
   return (
     <DayBody
       key={`${plan.profilePublicId}/${plan.day}`}
       plan={plan}
       actions={actions}
       moveControl={moveControl}
+      picker={picker}
+      howTo={howTo}
     />
   );
 }
@@ -196,6 +219,10 @@ function DayBody({ plan, actions, moveControl }: DayScreenProps) {
     ],
   );
 
+  // P2: the line after a move from a card, with Move back (L1-3b). Its writes are the day's.
+  const { announce, reload, actions: dayActions } = day;
+  const move = useMoveToast({ plan, actions: dayActions, readOnly, announce, reload });
+
   const many = plan.programs.length > 1;
   const rest = restNotice(plan);
   const nothingLogged = nothingLoggedNotice(plan);
@@ -210,53 +237,57 @@ function DayBody({ plan, actions, moveControl }: DayScreenProps) {
 
   return (
     <DayContext value={day}>
-      <section aria-labelledby={headingId} className="flex flex-col gap-4">
-        <h2 id={headingId} className="sr-only">
-          {DAY_COPY.heading}
-        </h2>
-        {closed ? (
-          <Callout ref={closedRef} messageId={`${headingId}-closed`} message={DAY_COPY.closed} />
-        ) : null}
-        {/* The prototype's order: anything moved away, the rest line, then the cards (P4). */}
-        <MovedAwayNotice plan={plan} programName={programName} />
-        {rest ? (
-          <p
-            className={cn(
-              rest.allRest ? NOTICE_CLASS : 'text-muted-foreground text-sm',
-              NAME_WRAP_CLASS,
-            )}
-          >
-            {rest.text}
-          </p>
-        ) : null}
-        {/* The notice box, as the all-rest line: it is then the only thing in the section. */}
-        {nothingLogged ? <p className={NOTICE_CLASS}>{nothingLogged}</p> : null}
-        {plan.workouts.map((workout, index) => {
-          const key = workoutKeyOf(workout, index);
-          // Numbers, not an object, so the memoised card re-renders only when they change.
-          // `saving`: a save that can change whether it is done; "Done ✓" waits for it (PERF-3 1b).
-          const { done, total, saving } = shownProgress(workout, key, shown, inFlight);
-          return (
-            <WorkoutCard
-              key={key}
-              workout={workout}
-              workoutKey={key}
-              future={plan.future}
-              headingId={`${headingId}-w${index}`}
-              programName={programName(workout.programPublicId)}
-              done={done}
-              total={total}
-              notSaved={notSavedIn(key)}
-              saving={saving}
-              busy={busyIn(key)}
-              firstDueDay={workout.moved?.firstDueDay ?? plan.day}
-              moveControl={moveControl}
-              staysText={staysText}
-            />
-          );
-        })}
-        <Announcer messages={said.held} />
-      </section>
+      <DayMoveContext value={move.context}>
+        <section aria-labelledby={headingId} className="flex flex-col gap-4">
+          <h2 id={headingId} className="sr-only">
+            {DAY_COPY.heading}
+          </h2>
+          {closed ? (
+            <Callout ref={closedRef} messageId={`${headingId}-closed`} message={DAY_COPY.closed} />
+          ) : null}
+          {/* The prototype's order: the change line, anything moved away, the rest line, then the
+            cards (P2, P4). */}
+          {move.line ? <MoveBackLine line={move.line} /> : null}
+          <MovedAwayNotice plan={plan} programName={programName} />
+          {rest ? (
+            <p
+              className={cn(
+                rest.allRest ? NOTICE_CLASS : 'text-muted-foreground text-sm',
+                NAME_WRAP_CLASS,
+              )}
+            >
+              {rest.text}
+            </p>
+          ) : null}
+          {/* The notice box, as the all-rest line: it is then the only thing in the section. */}
+          {nothingLogged ? <p className={NOTICE_CLASS}>{nothingLogged}</p> : null}
+          {plan.workouts.map((workout, index) => {
+            const key = workoutKeyOf(workout, index);
+            // Numbers, not an object, so the memoised card re-renders only when they change.
+            // `saving`: a save that can change whether it is done; "Done ✓" waits for it (PERF-3 1b).
+            const { done, total, saving } = shownProgress(workout, key, shown, inFlight);
+            return (
+              <WorkoutCard
+                key={key}
+                workout={workout}
+                workoutKey={key}
+                future={plan.future}
+                headingId={`${headingId}-w${index}`}
+                programName={programName(workout.programPublicId)}
+                done={done}
+                total={total}
+                notSaved={notSavedIn(key)}
+                saving={saving}
+                busy={busyIn(key)}
+                firstDueDay={workout.moved?.firstDueDay ?? plan.day}
+                moveControl={moveControl}
+                staysText={staysText}
+              />
+            );
+          })}
+          <Announcer messages={said.held} />
+        </section>
+      </DayMoveContext>
     </DayContext>
   );
 }

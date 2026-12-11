@@ -1036,8 +1036,10 @@ in the [V1-9b plan](../plans/v1-9b-delete-and-restore.md); `delete-and-restore.m
   Turning on PPR or `cacheComponents` has a second re-check, outside the write path: the nav rail's
   memory (`components/layout/nav-rail-memory.tsx`, [plan](../plans/td-nav-rail-memory.md)) reads
   `useParams()` inside `[profileId]/loading.tsx`, and the switcher row drawn from it
-  (`RememberedSwitcher` in `nav-rail-memory.tsx`) reads `usePathname()` there too; a dynamic param would
-  suspend both and the fallback escalate to `app/p/loading.tsx`, which has no rail.
+  (`RememberedSwitcher` in `nav-rail-memory.tsx`) reads `usePathname()` there too, as does the
+  choice of the fallback's shape by route (`ShapeForRoute`, in the same module); a
+  dynamic param would suspend all three and the fallback escalate to `app/p/loading.tsx`, which has
+  no rail.
 
 - **Server Actions are not HTTP routes and cannot be tested as such.** Test them as plain async
   functions with Clerk's `auth()` and Drizzle mocked. Async Server Components need Playwright, not

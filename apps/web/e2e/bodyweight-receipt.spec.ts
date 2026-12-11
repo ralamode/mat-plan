@@ -1,16 +1,17 @@
-import { DEFAULT_BODYWEIGHT_UNIT, PROFILE_KIND, PROFILE_KIND_LABELS } from '@mat-plan/shared';
-import { expect, test, type Page } from '@playwright/test';
+import { BODYWEIGHT_UNITS, DEFAULT_BODYWEIGHT_UNIT } from '@mat-plan/shared';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
+import { WEIGH_IN_COPY } from '../components/day/weigh-in-copy';
+import { AMEND_COPY, BODYWEIGHT_COPY, LAST_TIME_PREFIX, MIN_TAP_TARGET_PX } from '../lib/constants';
+import { formatValueUnit } from '../lib/entries/format-value-unit';
+import { noteWhen, sinceWhen } from '../lib/entries/last-time';
+
+import { expectNoAxeViolations, expectNoOverflowWithin } from './a11y-checks';
 import {
-  ADD_ATHLETE_PATH,
-  AMEND_COPY,
-  ATHLETE_FORM_COPY,
-  BODYWEIGHT_COPY,
-  LAST_TIME_PREFIX,
-} from '../lib/constants';
-import {
+  addAthlete,
   bodyweightSection,
   changeWeight,
+  escapeRegExp,
   isoDaysAgo,
   logBodyweight,
   loggedWeight,
@@ -25,7 +26,11 @@ import {
  * the app restores it; Athlete Two's history is what `export-csv.spec.ts` reads. A new athlete also
  * makes a retry start clean: the name carries the attempt, so a retry gets a fresh, empty athlete
  * instead of reading what the first attempt left. (`MAX_HOUSEHOLD_ATHLETES` bounds the household; the
- * e2e database is fresh per run, so one athlete per run is the whole cost.)
+ * e2e database is fresh per run, so one athlete per run is this file's cost per test.)
+ *
+ * With L12's change line on each logged weight (BETA1-G1 3a, L2-1): "First weigh-in" with none before,
+ * else the change since yesterday's, on the row, in the ✓'s announcement and describing Change. Not
+ * in the folded line yet (board `lane/day-page-2/folded-detail-held`).
  *
  * Covered elsewhere: every copy state, the archived refusal and the island's focus rules
  * (`bodyweight-section.test.tsx`, `single-value-live.test.tsx`); 360px and axe (`a11y.spec.ts`).
@@ -34,15 +39,7 @@ test('log with ✓, change, clear with a blank ✓, then re-enter, with focus at
   page,
 }, testInfo) => {
   test.setTimeout(90_000);
-  const name = `3B-BW ${testInfo.workerIndex}-${testInfo.retry} ${Date.now().toString(36)}`;
-  await page.goto(ADD_ATHLETE_PATH, { waitUntil: 'networkidle' });
-  await page
-    .getByRole('radio', { name: new RegExp(`^${PROFILE_KIND_LABELS[PROFILE_KIND.kid]}`) })
-    .check();
-  await page.getByLabel(ATHLETE_FORM_COPY.nameLabel).fill(name);
-  await page.getByRole('button', { name: ATHLETE_FORM_COPY.add }).click();
-  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
-  const route = new URL(page.url()).pathname;
+  const route = await addKid(page, '3B-BW', testInfo);
 
   const section = bodyweightSection(page);
   const field = section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true });
@@ -53,7 +50,9 @@ test('log with ✓, change, clear with a blank ✓, then re-enter, with focus at
   await page.goto(`${route}?d=${isoDaysAgo(1)}`, { waitUntil: 'networkidle' });
   await expect(section.getByText(new RegExp(`^${LAST_TIME_PREFIX}`))).toHaveCount(0); // nothing before it
   await logBodyweight(page, YESTERDAY);
-  await expect(status).toHaveText(BODYWEIGHT_COPY.announcedLogged);
+  // L12 with none before: "First weigh-in", under the row and after the weight it announces.
+  await expect(status).toHaveText(announcedLog(YESTERDAY, WEIGH_IN_COPY.first));
+  await expect(section.getByText(WEIGH_IN_COPY.first, { exact: true })).toBeVisible();
 
   // ── Today: "Last time" with no day suffix, then ✓ ──────────────────────────────────────────
   await page.goto(route, { waitUntil: 'networkidle' });
@@ -62,7 +61,11 @@ test('log with ✓, change, clear with a blank ✓, then re-enter, with focus at
   ).toBeVisible();
   const FIRST = '71.2';
   await logBodyweight(page, FIRST); // asserts the logged row and focus on Change
-  await expect(status).toHaveText(BODYWEIGHT_COPY.announcedLogged);
+  // L12 with one before: the change since yesterday's, announced with the weight and describing
+  // the Change that now holds focus.
+  const sinceFirst = gainSince(FIRST, YESTERDAY, isoDaysAgo(1));
+  await expect(status).toHaveText(announcedLog(FIRST, sinceFirst));
+  await expectDescribesChange(page, FIRST, sinceFirst);
 
   // ── Change: opens selected, so one digit replaces the value; ✕ and Escape hand focus back ────
   await changeWeight(page, FIRST).click();
@@ -91,6 +94,8 @@ test('log with ✓, change, clear with a blank ✓, then re-enter, with focus at
   await expect(loggedWeight(page, CORRECTED)).toBeVisible({ timeout: 15_000 });
   await expect(status).toHaveText(BODYWEIGHT_COPY.announcedChanged(shownWeight(CORRECTED)));
   await expect(changeWeight(page, CORRECTED)).toBeFocused();
+  // The line follows the corrected weight: it is read from the row, not kept from the ✓.
+  await expectDescribesChange(page, CORRECTED, gainSince(CORRECTED, YESTERDAY, isoDaysAgo(1)));
 
   // ── Clear: the ✓ is named Clear while the field is empty, and the line says what happened ───────
   await changeWeight(page, CORRECTED).click();
@@ -109,9 +114,11 @@ test('log with ✓, change, clear with a blank ✓, then re-enter, with focus at
   // ── Re-enter: a fresh client id, so the cleared row's is never replayed ─────────────────────
   const AGAIN = '72';
   await logBodyweight(page, AGAIN);
-  await expect(status).toHaveText(BODYWEIGHT_COPY.announcedLogged);
+  const sinceAgain = gainSince(AGAIN, YESTERDAY, isoDaysAgo(1));
+  await expect(status).toHaveText(announcedLog(AGAIN, sinceAgain));
   // A fresh server render agrees: the writes reached the rows, not only the client. Coming back to
-  // a logged day, the weight is one line that shows it (FAM-1 12c-iii).
+  // a logged day, the weight is one line that shows it (FAM-1 12c-iii). Its change line is inside,
+  // not the folded line's detail yet, board `lane/day-page-2/folded-detail-held`.
   await page.reload({ waitUntil: 'networkidle' });
   await expect(
     section.getByRole('heading').getByRole('button', { expanded: false }),
@@ -135,4 +142,216 @@ async function clearFrom(page: Page, value: string): Promise<void> {
   await expect(section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true })).toBeVisible({
     timeout: 15_000,
   });
+}
+
+/**
+ * **BETA1-G1 3a, L2-e — the note before a far weigh-in, live, and at 320px with 200% text** (spec
+ * L13, and L16 on the weigh-in). The note's rules are unit-tested beside `bodyweight-far-note.tsx`;
+ * this is the live page's proof: the action is never called for a held ✓, focus and the live region
+ * do what L16 says, and the open note fits the narrowest width at the largest text.
+ *
+ * **200% text is the browser's own font-size setting**, Chromium's `Page.setFontSizes` over CDP
+ * (standard 32), as the 3a plan says: a root `font-size` override leaves media queries at 16px, so
+ * the form's `max-width: 20rem` wrap would never be reached the way a person's setting reaches it.
+ * The test asserts the root is 32px before measuring, so a setting that silently failed to apply
+ * cannot pass as a fit. Chromium only: the suite's only browser.
+ *
+ * On an athlete it creates, as the test above: the reference must be the one weigh-in it logged.
+ * Once saved, L12's change line (L2-1) is measured at the same width and text size.
+ */
+test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  const route = await addKid(page, 'L2-E', testInfo);
+  const section = bodyweightSection(page);
+  const field = section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true });
+  const tick = section.getByRole('button', { name: BODYWEIGHT_COPY.logLabel, exact: true });
+  const status = section.getByRole('status');
+
+  // ── The reference: yesterday's weigh-in ────────────────────────────────────────────────────
+  const REFERENCE = '70';
+  const yesterday = isoDaysAgo(1);
+  await page.goto(`${route}?d=${yesterday}`, { waitUntil: 'networkidle' });
+  await logBodyweight(page, REFERENCE);
+
+  // ── Today, at 320px with the browser's text at 200% ───────────────────────────────────────
+  await page.setViewportSize(SMALLEST_VIEWPORT);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 2 * BROWSER_TEXT_PX } });
+  await page.goto(route, { waitUntil: 'networkidle' });
+  expect(
+    await page.evaluate(() => getComputedStyle(document.documentElement).fontSize),
+    'the browser text setting is at 200%',
+  ).toBe(`${2 * BROWSER_TEXT_PX}px`);
+  expect(
+    await page.evaluate(() => matchMedia('(max-width: 20rem)').matches),
+    "the form's narrow layout sees the setting",
+  ).toBe(true);
+
+  const when = noteWhen(isoDaysAgo(0), yesterday);
+  const ref = WEIGH_IN_COPY.refDay(when, shownWeight(REFERENCE));
+  const noteFor = (value: string, diff: number) =>
+    WEIGH_IN_COPY.checkNumber(
+      shownWeight(value),
+      formatValueUnit(diff, DEFAULT_BODYWEIGHT_UNIT),
+      ref,
+    );
+  const fix = section.getByRole('button', { name: WEIGH_IN_COPY.fixNumber, exact: true });
+
+  // ── A number that fits only the other unit: 32 lb is far from 70 lb, and 32 kg is not ──────
+  const IN_KG = '32';
+  await field.fill(IN_KG);
+  // The caret away from the end, so only Fix can put it back there (a script focus restores it).
+  await field.evaluate((el: HTMLInputElement) => el.setSelectionRange(0, 0));
+  await tick.click();
+  // What a screen reader hears: the ✓ glyph is hidden and the button's own name read in its place.
+  // Chromium's name joins the screen-reader-only span with a space before the closing period.
+  const [beforeTick, afterTick] = WEIGH_IN_COPY.otherUnit(OTHER_UNIT).split('✓');
+  const kgNote = section.getByRole('group', {
+    name: new RegExp(
+      `^${escapeRegExp(`${noteFor(IN_KG, Number(REFERENCE) - Number(IN_KG))} ${beforeTick}${BODYWEIGHT_COPY.logLabel}`)}\\s?` +
+        `${escapeRegExp(afterTick!)}$`,
+    ),
+  });
+  await expect(kgNote).toBeFocused();
+  await expect(section.getByRole('alert')).toHaveCount(0);
+  // Fix: back to the field, the caret after the number, nothing saved.
+  await fix.click();
+  await expect(kgNote).toHaveCount(0);
+  await expect(field).toBeFocused();
+  expect(
+    await field.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd]),
+    'the caret sits after the number',
+  ).toEqual([IN_KG.length, IN_KG.length]);
+
+  // ── A far number in the unit picked: the ✓ stores nothing and the note takes focus ────────
+  const FAR = '77.9';
+  await field.fill(FAR);
+  await tick.click();
+  const farDiff = Math.round((Number(FAR) - Number(REFERENCE)) * 10) / 10;
+  const note = section.getByRole('group', { name: noteFor(FAR, farDiff), exact: true });
+  await expect(note).toBeFocused();
+  await expect(section.getByRole('alert')).toHaveCount(0);
+  // L16: a soft note takes focus and the region stays quiet; the field is described by the note.
+  await expect(status).toHaveText('');
+  expect(
+    (await field.getAttribute('aria-describedby'))?.split(' '),
+    'the field is described by the note',
+  ).toContain(await note.getAttribute('aria-labelledby'));
+  await expect(loggedWeight(page, FAR)).toHaveCount(0);
+
+  // L16's layout, with the note open: nothing in the section spills past its box or the screen.
+  await expectSectionFits(page, 'the weigh-in with its note at 320px, 200% text');
+  expect(
+    await field.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth),
+    'the typed weight fits its field',
+  ).toBe(true);
+  // The two answers: Fix first, Save second, stacked, each inside the note and at least 44px tall.
+  const save = section.getByRole('button', {
+    name: WEIGH_IN_COPY.saveValue(shownWeight(FAR)),
+    exact: true,
+  });
+  const [noteBox, fixBox, saveBox] = await Promise.all(
+    [note, fix, save].map(async (l) => (await l.boundingBox())!),
+  );
+  for (const [label, box] of [
+    ['Fix', fixBox],
+    ['Save', saveBox],
+  ] as const) {
+    expect(box.height, `${label} is at least 44px tall`).toBeGreaterThanOrEqual(MIN_TAP_TARGET_PX);
+    expect(box.x, `${label} starts inside the note`).toBeGreaterThanOrEqual(noteBox.x);
+    expect(box.x + box.width, `${label} ends inside the note`).toBeLessThanOrEqual(
+      noteBox.x + noteBox.width + 1,
+    );
+  }
+  expect(saveBox.y, 'Save sits below Fix').toBeGreaterThanOrEqual(fixBox.y + fixBox.height);
+  await expectNoAxeViolations(page, 'the far weigh-in note at 320px, 200% text');
+
+  // ── Typing clears the note: it was about that number ──────────────────────────────────────
+  await field.fill(`${FAR}5`);
+  await expect(note).toHaveCount(0);
+  await field.fill(FAR);
+  await tick.click();
+  await expect(note).toBeFocused();
+
+  // ── "Save 77.9 lb" stores at once, says so, and hands focus to Change ─────────────────────
+  await save.click();
+  await expect(loggedWeight(page, FAR)).toBeVisible({ timeout: 15_000 });
+  const sinceFar = gainSince(FAR, REFERENCE, yesterday);
+  await expect(status).toHaveText(announcedLog(FAR, sinceFar));
+  await expect(changeWeight(page, FAR)).toBeFocused();
+  await expect(note).toHaveCount(0);
+
+  // ── L12's change line, at 320px with 200% text: on the row, describing Change, and fitting ──
+  await expectDescribesChange(page, FAR, sinceFar);
+  await expectSectionFits(page, 'the logged weigh-in and its change line at 320px, 200% text');
+  await expectNoAxeViolations(page, 'the logged weigh-in and its change line at 320px, 200% text');
+});
+
+/**
+ * The change line L12 shows for a gain (each one this file logs): "Since Wed: +0.7 lb (0.7 lb
+ * more)". Built from the copy and the numbers, never from the app's `weighInChange`, so a wrong
+ * sign or rounding there fails here (the day's name is `sinceWhen`'s, pinned in `last-time.test.ts`).
+ */
+function gainSince(value: string, before: string, beforeDay: string): string {
+  const diff = Math.round((Number(value) - Number(before)) * 10) / 10;
+  expect(diff, 'this helper only spells a gain').toBeGreaterThan(0);
+  const amount = formatValueUnit(diff, DEFAULT_BODYWEIGHT_UNIT);
+  return WEIGH_IN_COPY.since(
+    sinceWhen(isoDaysAgo(0), beforeDay),
+    `+${amount}`,
+    WEIGH_IN_COPY.more(amount),
+  );
+}
+
+/** The ✓'s announcement (A-05): the weight logged, then its change line. */
+const announcedLog = (value: string, line: string) =>
+  WEIGH_IN_COPY.announce(WEIGH_IN_COPY.logged(shownWeight(value)), [line]);
+
+/** The change line is on the row, visible, and it is what describes `value`'s Change. */
+async function expectDescribesChange(page: Page, value: string, line: string): Promise<void> {
+  const shownLine = bodyweightSection(page).getByText(line, { exact: true });
+  await expect(shownLine).toBeVisible();
+  const lineId = await shownLine.getAttribute('id');
+  expect(lineId, 'the change line has an id to be described by').toBeTruthy();
+  expect(
+    (await changeWeight(page, value).getAttribute('aria-describedby'))?.split(' '),
+    'Change is described by the change line',
+  ).toContain(lineId);
+}
+
+/** L16: nothing in the weigh-in section spills past its box or the screen's right edge. */
+async function expectSectionFits(page: Page, label: string): Promise<void> {
+  const section = bodyweightSection(page);
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  await expectNoOverflowWithin(section, label);
+  const spills = await section.evaluate((root) => {
+    const right = Math.min(root.getBoundingClientRect().right, window.innerWidth);
+    // A screen-reader-only element (the live status) is clipped to 1px: its text's box can run past
+    // the edge while nothing shows, so it is no spill.
+    return [...root.querySelectorAll('*')]
+      .filter((el) => !el.closest('.sr-only'))
+      .filter((el) => el.getBoundingClientRect().right > right + 1)
+      .map((el) => `<${el.tagName.toLowerCase()}> "${(el.textContent ?? '').trim().slice(0, 40)}"`);
+  });
+  expect(spills, `${label}: past the right edge`).toEqual([]);
+}
+
+/** The narrowest width L16 measures (the spec's 320px; the app's contract is 360). */
+const SMALLEST_VIEWPORT = { width: 320, height: 780 };
+/** The browser's default text size, which 200% doubles. */
+const BROWSER_TEXT_PX = 16;
+/** The unit a weigh-in is not logged in by default, which "Did you mean kg?" names. */
+const OTHER_UNIT = BODYWEIGHT_UNITS.find((u) => u !== DEFAULT_BODYWEIGHT_UNIT)!;
+
+/**
+ * Add a kid athlete named for the test and the attempt, and return its day page's path. A retry
+ * gets a fresh, empty athlete instead of reading what the first attempt left.
+ */
+async function addKid(page: Page, prefix: string, testInfo: TestInfo): Promise<string> {
+  const name = `${prefix} ${testInfo.workerIndex}-${testInfo.retry} ${Date.now().toString(36)}`;
+  await addAthlete(page, name);
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+  return new URL(page.url()).pathname;
 }

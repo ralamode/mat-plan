@@ -1,0 +1,1 @@
+FAM-1 copyWorkout: it runs no raw SQL, so every lock it takes is a .for( the pin above reads

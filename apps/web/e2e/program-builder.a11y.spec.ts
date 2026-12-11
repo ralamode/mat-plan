@@ -21,9 +21,11 @@ import {
 import {
   dayWorkoutsLabel,
   daysLegend,
+  MOVE_BACK_COPY,
   MOVE_SHEET_COPY,
   moveADayLabel,
   moveDayLabel,
+  movedLineText,
   moveSheetTitle,
   whichLabel,
 } from '../components/program-builder/move-copy';
@@ -214,6 +216,82 @@ test('Move a day meets the a11y bar at 360px: its rows and its sheet (Beta 1 spe
   await expectNoAxeViolations(page, 'Move day sheet');
   await expectTapTargets(page, 'Move day sheet');
   await expectNoOverflowWithin(dialog, 'Move day sheet');
+});
+
+test('the bar with Move back meets the a11y bar at 360px and 195px (Beta 1 spec P2, P2b)', async ({
+  page,
+}) => {
+  const fixture = 'occurrences-two-programs';
+  const view = PREVIEW_PROGRAM_VIEWS[fixture];
+  const [athlete] = view.athletes;
+  const tomorrow = addDays(view.today, 1);
+  await page.goto(previewHref({ screen: 'program', fixture, failNext: false }));
+  const trigger = page.getByRole('button', { name: moveADayLabel(athlete!.name), exact: true });
+  // A plain move: Conditioning, already moved onto today, moves on to tomorrow.
+  await trigger.click();
+  const dialog = page.getByRole('dialog', { name: moveSheetTitle({ name: athlete!.name }) });
+  await dialog
+    .getByRole('group', { name: MOVE_SHEET_COPY.which })
+    .getByRole('radio', { name: whichLabel(view.today, view.today, 'Conditioning'), exact: true })
+    .check();
+  await dialog
+    .getByRole('group', { name: MOVE_SHEET_COPY.to })
+    .getByRole('radio', { name: moveDayLabel(tomorrow, view.today), exact: true })
+    .check();
+  await dialog.getByRole('button', { name: /^Move to/ }).click();
+  await expect(dialog).toBeHidden();
+
+  const back = page.getByRole('button', { name: new RegExp(`^${MOVE_BACK_COPY.moveBack} to`) });
+  await expect(back).toBeVisible();
+  // The visible line is the live region's aria-hidden twin; the bar is the sticky block holding both.
+  const line = page.getByText(
+    movedLineText({ name: athlete!.name, workout: 'Conditioning', from: 'today', to: 'tomorrow' }),
+    { exact: true },
+  );
+  const bar = page.locator('div.sticky', { has: back });
+  await expect(trigger).toBeFocused();
+  await expectNoAxeViolations(page, 'the bar with Move back');
+  await expectTapTargets(page, 'the bar with Move back');
+  await expectNoHorizontalOverflow(page, 'the bar with Move back');
+  let [l, b] = [await line.boundingBox(), await back.boundingBox()];
+  expect(l && b && b.x >= l.x + l.width && b.y < l.y + l.height, 'Move back beside the line').toBe(
+    true,
+  );
+  // The row's Moved line, the workout's own day first.
+  await expect(page.getByRole('listitem').filter({ hasText: /^Moved: Conditioning/ })).toHaveCount(
+    1,
+  );
+
+  // 200% zoom on a 390px phone: the button stacks under the line, and the bar grows over nothing.
+  await page.setViewportSize({ width: 195, height: 422 });
+  await expectNoHorizontalOverflow(page, 'the bar with Move back at 195px');
+  [l, b] = [await line.boundingBox(), await back.boundingBox()];
+  expect(l && b && b.y >= l.y + l.height - 1, 'Move back under the line at 195px').toBe(true);
+  await expect(trigger).toBeFocused();
+  await expect
+    .poll(
+      async () => {
+        const [t, r] = [await trigger.boundingBox(), await bar.boundingBox()];
+        return !!t && !!r && t.y + t.height <= r.y;
+      },
+      { message: 'the focused trigger clears the bar at 195px' },
+    )
+    .toBe(true);
+
+  // At 360×640, a control near the bottom, focused, scrolls clear of the bar at its real height.
+  await page.setViewportSize({ width: NARROW_VIEWPORT.width, height: 640 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const last = page.getByRole('region', { name: BUILDER_COPY.week }).getByRole('button').last();
+  await last.focus();
+  await expect
+    .poll(
+      async () => {
+        const [c, r] = [await last.boundingBox(), await bar.boundingBox()];
+        return !!c && !!r && c.y + c.height <= r.y;
+      },
+      { message: 'a focused control near the bottom clears the bar at 360×640' },
+    )
+    .toBe(true);
 });
 
 test('all four pages pass axe at desktop width, with the rail', async ({ page }) => {

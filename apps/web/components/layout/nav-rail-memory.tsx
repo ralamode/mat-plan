@@ -3,16 +3,17 @@
 import { Skeleton } from '@/components/ui/skeleton';
 
 import { useParams, usePathname, useSearchParams } from 'next/navigation';
-import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useSyncExternalStore, type ReactNode } from 'react';
 
 import {
+  ATHLETES_LABEL_ID,
   NavRail,
   toNavRailAthletes,
   type NavRailAthlete,
   type NavRailCurrent,
 } from '@/components/layout/nav-rail';
 import { AthleteSwitcherLinks } from '@/components/day/athlete-switcher';
-import { athletePath, NAV_RAIL_COPY } from '@/lib/constants';
+import { athleteEditPath, athletePath, NAV_RAIL_COPY } from '@/lib/constants';
 
 /**
  * The nav rail's memory: the rail keeps its athletes through a switch between athletes.
@@ -73,6 +74,22 @@ import { athletePath, NAV_RAIL_COPY } from '@/lib/constants';
  * it. A click on the rail link that already has focus fires no `focusin`, so it is not restored
  * either.
  *
+ * **The athlete list's scroll offset.** From about nine athletes on a laptop the list scrolls
+ * inside the rail, and every rail is a new `<ul>` at offset 0, so a parent who scrolled to athlete
+ * 12 and clicked saw the list jump to the top twice (the fallback's rail, then the landed one). The tab remembers one
+ * more number: the list's last `scrollTop`, recorded by a document-level capture `scroll` listener
+ * installed with the focus listeners (`scroll` does not bubble; capture sees it). Each rail's mount
+ * then `placeRailList()`s: the remembered offset, then the athlete row marked `aria-current`, if
+ * any, brought into the list's view by the least scroll (`nearest`; a row taller than the list is
+ * aligned by its top, where the name is). Only the LIST scrolls, by `scrollTop`: never
+ * `scrollIntoView`, which would scroll the document too. In a LAYOUT effect, because a route change
+ * runs passive effects after paint and the list would show at the top for a frame; the focus
+ * restore stays passive, so the order is offset, row, then focus (`preventScroll`). Programs and
+ * Settings mark no athlete row, so they only keep the offset: a sidebar does not move when one of
+ * its links is clicked. A hard load has no offset; it reveals the marked row unless the parent
+ * scrolled the server-rendered list before hydration. Below `lg` the rail is `display: none`, the
+ * list's `clientHeight` is 0, and nothing is touched. `forgetRail()` forgets the offset too.
+ *
  * ⚠️ **The `cacheComponents` premise.** `useParams()` here is read inside a Suspense fallback. That
  * is free today; under `cacheComponents` a dynamic param not covered by `generateStaticParams`
  * suspends, and this fallback would escalate to `app/p/loading.tsx` (no rail). It is on
@@ -100,7 +117,9 @@ const getSnapshot = () => remembered;
 const getServerSnapshot = () => null;
 
 let focusWasInRail = false;
-let trackingFocus = false;
+let tracking = false;
+/** The athlete list's last `scrollTop` in this tab, or `null` before the list has scrolled. */
+let listScrollTop: number | null = null;
 
 /** The rail's `<nav>`, found by its accessible name: the one selector the e2e uses too. */
 function isRailNav(node: Element | null): boolean {
@@ -111,10 +130,44 @@ function isInRail(target: EventTarget | null): boolean {
   return target instanceof Element && isRailNav(target.closest('nav'));
 }
 
-/** Idempotent, and never removed: the listeners live as long as the tab, as the memory does. */
-function trackRailFocus() {
-  if (trackingFocus) return;
-  trackingFocus = true;
+/** The rail's scrolling athlete list, found by the label id `NavRail` gives it. */
+const RAIL_LIST_SELECTOR = `ul[aria-labelledby="${ATHLETES_LABEL_ID}"]`;
+
+function isRailList(target: EventTarget | null): target is HTMLElement {
+  return target instanceof HTMLElement && target.matches(RAIL_LIST_SELECTOR) && isInRail(target);
+}
+
+/**
+ * Puts the mounted rail's athlete list where the parent left it, then brings the marked athlete row
+ * into the list's view. Scrolls the list only, never the document; see the docblock above.
+ */
+function placeRailList() {
+  const nav = Array.from(document.querySelectorAll('nav')).find(isRailNav);
+  const list = nav?.querySelector<HTMLElement>(RAIL_LIST_SELECTOR);
+  if (!list || list.clientHeight === 0) return;
+  if (listScrollTop !== null) list.scrollTop = listScrollTop;
+  // A hard load: the parent scrolled the server-rendered list before hydration. Theirs wins.
+  else if (list.scrollTop !== 0) return;
+  // The athlete row only: on Programs and Settings the marked link sits in the list below.
+  const row = list.querySelector<HTMLElement>(':scope > li > [aria-current="page"]');
+  if (!row) return;
+  const box = list.getBoundingClientRect();
+  const rowBox = row.getBoundingClientRect();
+  if (rowBox.top < box.top || rowBox.height > box.height) {
+    list.scrollTop -= box.top - rowBox.top;
+  } else if (rowBox.bottom > box.bottom) {
+    list.scrollTop += rowBox.bottom - box.bottom;
+  }
+}
+
+/**
+ * Installs the rail's document-level listeners: `focusin`, `pointerdown` and `focusout` for the
+ * focus flag, and the capture `scroll` listener for the list's offset. Idempotent, and never
+ * removed: the listeners live as long as the tab, as the memory does.
+ */
+function trackRail() {
+  if (tracking) return;
+  tracking = true;
   document.addEventListener('focusin', (event) => {
     focusWasInRail = isInRail(event.target);
   });
@@ -123,6 +176,14 @@ function trackRailFocus() {
   document.addEventListener('pointerdown', () => {
     focusWasInRail = false;
   });
+  // `scroll` does not bubble, so the list's own scrolling is seen in the capture phase.
+  document.addEventListener(
+    'scroll',
+    (event) => {
+      if (isRailList(event.target)) listScrollTop = event.target.scrollTop;
+    },
+    { capture: true, passive: true },
+  );
   document.addEventListener('focusout', (event) => {
     if (event.relatedTarget !== null || !isInRail(event.target)) return;
     const left = event.target as Element;
@@ -147,6 +208,7 @@ function restoreRailFocus() {
 /** Clears the memory (and the focus flag). The sign-out button, the sign-in page and tests call it. */
 export function forgetRail() {
   focusWasInRail = false;
+  listScrollTop = null;
   setRemembered(null);
 }
 
@@ -161,9 +223,14 @@ export function RememberRail({ athletes }: { athletes: readonly NavRailAthlete[]
     setRemembered(toNavRailAthletes(athletes));
   }, [athletes]);
 
+  // Mount only, before paint: the landed rail's list keeps its place and shows the marked row.
+  useLayoutEffect(() => {
+    trackRail();
+    placeRailList();
+  }, []);
+
   // Mount only: the landed rail takes focus back from `<body>` after a keyboard switch.
   useEffect(() => {
-    trackRailFocus();
     restoreRailFocus();
   }, []);
 
@@ -189,10 +256,14 @@ export function RememberedRail({
   const memory = useRememberedAthletes();
   const show = memory !== null;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!show) return;
-    trackRailFocus();
-    restoreRailFocus();
+    trackRail();
+    placeRailList();
+  }, [show]);
+
+  useEffect(() => {
+    if (show) restoreRailFocus();
   }, [show]);
 
   if (memory === null) return placeholder;
@@ -250,9 +321,10 @@ export function ForgetRail() {
  * (`inertCurrent`): it would only start the same request again.
  *
  * 🔴 **Only on the day page itself.** That `loading.tsx` is also the fallback for `/edit` and
- * `/routine`, which have no switcher row, so the row is drawn only when the pathname is the
- * athlete's day page; anywhere else it is the placeholder, as before. Off the `[profileId]` segment
- * there is no athlete to mark, so that is the placeholder too.
+ * `/routine`, which have no switcher row. `ShapeForRoute` (below) draws this component only on the
+ * day page's path, and the same check here is a second line of defence: anywhere else it is the
+ * placeholder. Off the `[profileId]` segment there is no athlete to mark, so that is the placeholder
+ * too.
  *
  * 🔴 **Here, in the rail's module, not a sibling file.** As a sibling it was a second client
  * reference from `loading.tsx`, and the build gave that fallback its own chunk, duplicating this
@@ -264,9 +336,7 @@ export function ForgetRail() {
 export function RememberedSwitcher({ placeholder }: { placeholder: ReactNode }) {
   const memory = useRememberedAthletes();
   const pathname = usePathname();
-  if (memory?.profileId === undefined || pathname !== athletePath(memory.profileId)) {
-    return placeholder;
-  }
+  if (memory?.profileId === undefined || !onDayPage(pathname, memory.profileId)) return placeholder;
   return (
     <AthleteSwitcherLinks
       athletes={memory.athletes.map((a) => ({ profilePublicId: a.id, name: a.name }))}
@@ -298,7 +368,7 @@ export function RememberedSwitcher({ placeholder }: { placeholder: ReactNode }) 
  * does, and the page then moves up into reserved space, never down past a finger.
  *
  * 🔴 **Gated on the pathname**, as `RememberedSwitcher` is: the same fallback serves `/edit` and
- * `/routine`, which have no day nav.
+ * `/routine`, which have no day nav (and `ShapeForRoute` draws neither component there).
  *
  * Sizes in rem, as the link's are, so the bar follows a larger root text size with it.
  *
@@ -310,11 +380,50 @@ export function DayNavTodayRowSkeleton() {
   const params = useParams<{ profileId?: string }>();
   const pathname = usePathname();
   const search = useSearchParams();
-  if (params.profileId === undefined || pathname !== athletePath(params.profileId)) return null;
+  if (params.profileId === undefined || !onDayPage(pathname, params.profileId)) return null;
   if (search.getAll('d').length !== 1) return null;
   return (
     <div className="flex justify-end">
       <Skeleton className="h-11 w-16" />
     </div>
   );
+}
+
+/** Whether `pathname` is the athlete's day page: the one check this module's three readers share. */
+function onDayPage(pathname: string, profileId: string): boolean {
+  return pathname === athletePath(profileId);
+}
+
+/**
+ * Picks the athlete fallback's shape (`[profileId]/loading.tsx` → "One fallback, three shapes") by
+ * the route being opened.
+ *
+ * The day page's shape only on the day page's own path, and Rename's only on Rename's. Any other
+ * route under the athlete (the unlinked routine editor today, a new child route later) gets `other`,
+ * a header-only shape: content that arrives below a reserved header moves nothing already on
+ * screen, so it is never worse than no fallback, where the day page's shape would jump.
+ *
+ * The param and the pathname carry the same raw segment (an upper-case id included), so the two
+ * compare exactly. A server render (a typed URL) reads the request's path, so the shape is right
+ * before hydration too.
+ *
+ * 🔴 **Here, beside `RememberedSwitcher`, for its reason:** as a sibling file of `loading.tsx` it
+ * was a second client reference and got its own chunk: +16.3 KiB first load on `/edit` and
+ * `/routine`, +20.7 KiB on `/p/[profileId]` (CI's bundle gate, 2026-12-10).
+ */
+export function ShapeForRoute({
+  day,
+  rename,
+  other,
+}: {
+  day: ReactNode;
+  rename: ReactNode;
+  other: ReactNode;
+}) {
+  const profileId = useParams<{ profileId?: string }>().profileId;
+  const pathname = usePathname();
+  if (profileId === undefined) return other;
+  if (onDayPage(pathname, profileId)) return day;
+  if (pathname === athleteEditPath(profileId)) return rename;
+  return other;
 }

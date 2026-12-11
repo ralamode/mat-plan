@@ -479,9 +479,10 @@ export type DayRow = z.infer<typeof dayRowSchema>;
  * set, origin `copied`, unless it equals what the field would show
  * anyway (then the base below) or that set is marked never-copy (then the rest of the list); else
  * the prescription's, `prescribed`. The writer answers `bad_value` for a number left out where no
- * source has one. G1a copies no quantity; G1b's weights follow the rest of L2's list (G1b's Delta). ⚠️ The `copied` source is 2w's: the live writer fills from the prescription only,
- * and 2w adds `copied` in `fillRowWithOrigins` (`value-origins.ts`), the one place the origin rule
- * lives (spec § Delta 7, decision 3). So an empty ✓ on a prescribed row sends `{ quantities: [] }`,
+ * source has one. G1a copies no quantity; G1b's weights follow the rest of L2's list (G1b's Delta). The rule is `rowCopy` and
+ * `fillRowWithOrigins` (`value-origins.ts`), the one place it lives (spec § Delta 7, decision 3),
+ * and the preview's fake follows it. ⚠️ The live writer fills from the prescription only until 2w
+ * calls them (owed line P80). So an empty ✓ on a prescribed row sends `{ quantities: [] }`,
  * and the result's `values` says what was written. A ✓ on a row that carries `unticked` sends the
  * held numbers: one sent unchanged keeps its held origin (L5), a changed one is `typed`, and one
  * left out is filled as above, never from the held row. ⚠️ A held quantity in a unit the item no

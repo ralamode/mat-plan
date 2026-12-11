@@ -71,6 +71,12 @@ only way a notice about minors' health data is worth anything.
 > the notice's "Today we cannot use it to put a household back" becomes the drilled date, and its
 > 6-hour point-in-time figure (stated twice) is re-checked against Neon unknown (e), in the same PR,
 > with the maintainer's sign-off.
+> 🔴 **§8 re-read 2026-12-10 for the notice follow-ups (#1001):** the athlete entry above now names
+> its full-copy field (delivered on a date, or declined), as the runbook records it, and notice.md's
+> athlete record sentence names every field in the entry about a person (how the request was
+> confirmed, the dates, the full copy, the outcome). notice.md also says the 3-day copy after an item
+> removal cannot bring the item back, and that a removal that is part of an athlete's erasure, within
+> 4 days of it, is held by the erasure's own copy (runbooks.md → "No second restore branch"). Nothing stored changes.
 > 🔴 **§7 re-read 2026-12-04 for Sentry's build telemetry** (#909): `withSentryConfig` now sets
 > `telemetry: false`, so the bundler plugin no longer reports each production build's configuration
 > to sentry.io. Sentry receives less; that report never carried personal data. No new processor,
@@ -1317,7 +1323,8 @@ programs the dry run listed as only that athlete's, each with the household's ke
 (program `public_id`s and answers only, never a name or an internal id, never a copy's or an item's
 answer; erasure-9 Q2); the outcome (`committed`, `unknown` and its reconciliation, or
 `cancelled`); the apply's restore point; the target host; the apply's `production pin: yes` line and
-the checkout's commit; the verifying channel and the dates; and no Clerk ids unless the adult athlete
+the checkout's commit; the verifying channel and the dates; the full copy, delivered on a date or
+declined; and no Clerk ids unless the adult athlete
 also asked for their sign-in account to go. Never the athlete's name or the id tail the dry run
 prints to compare with the request, and never the requester's Clerk id, which is read at a hidden
 prompt to check the household and not kept, and never the dry run's `removable` marks. **A withdrawn request** (`cancelled`, at
