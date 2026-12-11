@@ -13,7 +13,7 @@ import {
   type NavRailCurrent,
 } from '@/components/layout/nav-rail';
 import { AthleteSwitcherLinks } from '@/components/day/athlete-switcher';
-import { athletePath, NAV_RAIL_COPY } from '@/lib/constants';
+import { athleteEditPath, athletePath, NAV_RAIL_COPY } from '@/lib/constants';
 
 /**
  * The nav rail's memory: the rail keeps its athletes through a switch between athletes.
@@ -117,7 +117,7 @@ const getSnapshot = () => remembered;
 const getServerSnapshot = () => null;
 
 let focusWasInRail = false;
-let trackingFocus = false;
+let tracking = false;
 /** The athlete list's last `scrollTop` in this tab, or `null` before the list has scrolled. */
 let listScrollTop: number | null = null;
 
@@ -160,10 +160,14 @@ function placeRailList() {
   }
 }
 
-/** Idempotent, and never removed: the listeners live as long as the tab, as the memory does. */
-function trackRailFocus() {
-  if (trackingFocus) return;
-  trackingFocus = true;
+/**
+ * Installs the rail's document-level listeners: `focusin`, `pointerdown` and `focusout` for the
+ * focus flag, and the capture `scroll` listener for the list's offset. Idempotent, and never
+ * removed: the listeners live as long as the tab, as the memory does.
+ */
+function trackRail() {
+  if (tracking) return;
+  tracking = true;
   document.addEventListener('focusin', (event) => {
     focusWasInRail = isInRail(event.target);
   });
@@ -221,7 +225,7 @@ export function RememberRail({ athletes }: { athletes: readonly NavRailAthlete[]
 
   // Mount only, before paint: the landed rail's list keeps its place and shows the marked row.
   useLayoutEffect(() => {
-    trackRailFocus();
+    trackRail();
     placeRailList();
   }, []);
 
@@ -254,7 +258,7 @@ export function RememberedRail({
 
   useLayoutEffect(() => {
     if (!show) return;
-    trackRailFocus();
+    trackRail();
     placeRailList();
   }, [show]);
 
@@ -317,9 +321,10 @@ export function ForgetRail() {
  * (`inertCurrent`): it would only start the same request again.
  *
  * 🔴 **Only on the day page itself.** That `loading.tsx` is also the fallback for `/edit` and
- * `/routine`, which have no switcher row, so the row is drawn only when the pathname is the
- * athlete's day page; anywhere else it is the placeholder, as before. Off the `[profileId]` segment
- * there is no athlete to mark, so that is the placeholder too.
+ * `/routine`, which have no switcher row. `ShapeForRoute` (below) draws this component only on the
+ * day page's path, and the same check here is a second line of defence: anywhere else it is the
+ * placeholder. Off the `[profileId]` segment there is no athlete to mark, so that is the placeholder
+ * too.
  *
  * 🔴 **Here, in the rail's module, not a sibling file.** As a sibling it was a second client
  * reference from `loading.tsx`, and the build gave that fallback its own chunk, duplicating this
@@ -331,9 +336,7 @@ export function ForgetRail() {
 export function RememberedSwitcher({ placeholder }: { placeholder: ReactNode }) {
   const memory = useRememberedAthletes();
   const pathname = usePathname();
-  if (memory?.profileId === undefined || pathname !== athletePath(memory.profileId)) {
-    return placeholder;
-  }
+  if (memory?.profileId === undefined || !onDayPage(pathname, memory.profileId)) return placeholder;
   return (
     <AthleteSwitcherLinks
       athletes={memory.athletes.map((a) => ({ profilePublicId: a.id, name: a.name }))}
@@ -365,7 +368,7 @@ export function RememberedSwitcher({ placeholder }: { placeholder: ReactNode }) 
  * does, and the page then moves up into reserved space, never down past a finger.
  *
  * 🔴 **Gated on the pathname**, as `RememberedSwitcher` is: the same fallback serves `/edit` and
- * `/routine`, which have no day nav.
+ * `/routine`, which have no day nav (and `ShapeForRoute` draws neither component there).
  *
  * Sizes in rem, as the link's are, so the bar follows a larger root text size with it.
  *
@@ -377,11 +380,50 @@ export function DayNavTodayRowSkeleton() {
   const params = useParams<{ profileId?: string }>();
   const pathname = usePathname();
   const search = useSearchParams();
-  if (params.profileId === undefined || pathname !== athletePath(params.profileId)) return null;
+  if (params.profileId === undefined || !onDayPage(pathname, params.profileId)) return null;
   if (search.getAll('d').length !== 1) return null;
   return (
     <div className="flex justify-end">
       <Skeleton className="h-11 w-16" />
     </div>
   );
+}
+
+/** Whether `pathname` is the athlete's day page: the one check this module's three readers share. */
+function onDayPage(pathname: string, profileId: string): boolean {
+  return pathname === athletePath(profileId);
+}
+
+/**
+ * Picks the athlete fallback's shape (`[profileId]/loading.tsx` → "One fallback, three shapes") by
+ * the route being opened.
+ *
+ * The day page's shape only on the day page's own path, and Rename's only on Rename's. Any other
+ * route under the athlete (the unlinked routine editor today, a new child route later) gets `other`,
+ * a header-only shape: content that arrives below a reserved header moves nothing already on
+ * screen, so it is never worse than no fallback, where the day page's shape would jump.
+ *
+ * The param and the pathname carry the same raw segment (an upper-case id included), so the two
+ * compare exactly. A server render (a typed URL) reads the request's path, so the shape is right
+ * before hydration too.
+ *
+ * 🔴 **Here, beside `RememberedSwitcher`, for its reason:** as a sibling file of `loading.tsx` it
+ * was a second client reference and got its own chunk: +16.3 KiB first load on `/edit` and
+ * `/routine`, +20.7 KiB on `/p/[profileId]` (CI's bundle gate, 2026-12-10).
+ */
+export function ShapeForRoute({
+  day,
+  rename,
+  other,
+}: {
+  day: ReactNode;
+  rename: ReactNode;
+  other: ReactNode;
+}) {
+  const profileId = useParams<{ profileId?: string }>().profileId;
+  const pathname = usePathname();
+  if (profileId === undefined) return other;
+  if (onDayPage(pathname, profileId)) return day;
+  if (pathname === athleteEditPath(profileId)) return rename;
+  return other;
 }

@@ -98,7 +98,7 @@ flowchart LR
 | `apps/web/components/ui/use-attempt.ts`                                 | `useAttempt()` (one write's attempt; a late answer is dropped), `focusField`, `isSameTap` (the double-tap guards) and `holdUnderThumb` (a moved control kept under the thumb, clear of a bottom bar), shared by the name forms, the workout editor and the week editor. Shared UI since BETA1-G1 chunk 0 PR 13.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `apps/web/components/ui/field-label.tsx`                                | A field's label with "(optional)" (`OPTIONAL_LABEL`, `lib/constants.ts`). Shared UI since BETA1-G1 chunk 0 PR 13.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `apps/web/components/program-builder/workout-editor-screen.tsx`         | `WorkoutEditorScreen({ draft, picker, actions, program? })`: the cards, one Save, and the save bar with its status line.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `apps/web/components/program-builder/item-card.tsx`                     | One item's card: fields by type, a unit select, instructions, Up, Down, Remove; the link to the next card; the group's rest.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `apps/web/components/program-builder/item-card.tsx`                     | One item's card: fields by type, a unit select, instructions (its hint, `instructionsHint`, names only the counts the card has boxes for: counts live in the boxes, never in the text), Up, Down, Remove; the link to the next card; the group's rest.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `apps/web/components/program-builder/editor-draft.ts`                   | The editor's typed draft (`toCards`) and `readDraft`: every refusal the writer would make, per field, before Save calls.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `apps/web/components/program-builder/item-picker/item-picker.tsx`       | "Add items": the movement picker's multi mode, the selection's summary, "Add n items" and the new-item form. Its test holds that searching runs no action until Create is tapped (CAT-3 P6's caller side).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `apps/web/components/program-builder/supersets.ts`                      | `normalizeSupersets`, after every move, remove, link and unlink. The letters are the contract's `supersetLabels`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -395,10 +395,13 @@ flowchart LR
     - **The gate is `actions.moveWorkout`**, as Put on's days are gated on `changeDays`: live, it
       is absent until chunk 2w wires it; the preview's fake carries it. The trigger shows on an
       athlete who has started (`since <= today`) and has no `lastDay`.
-    - 🔴 **Nothing outside the sheet's content renders from `occurrences`.** The pending-render proof
-      (`app/design/program/pending-render.test.tsx`) renders the page with and without the list and
-      requires the same HTML; the sheet's content is unmounted while closed. So never hide, disable
-      or count on the trigger from the list (`[]` or absent).
+    - 🔴 **Outside the sheet's content, only the rows' "Moved" lines render from `occurrences`,
+      and they read moved entries only** (P2b). The pending-render proof
+      (`app/design/program/pending-render.test.tsx`) exempts `athletes[].occurrences` for this
+      screen alone (`PROGRAM_SCREEN_READS`), still strips every key below it the rows do not read,
+      and requires a list cut to its unmoved entries to render as no list at all; the sheet's
+      content is unmounted while closed. So never hide, disable or count on the trigger from the
+      list (`[]` or absent).
     - **Absent `occurrences` is "not known yet"**: the sheet says so with Close only, never
       "nothing coming up".
     - **A day or an entry the write is sure to refuse is text saying why, never a choice**
@@ -411,6 +414,28 @@ flowchart LR
     - **Focus after close:** the row's trigger on a success or Cancel; the section's heading on a
       stale answer (the row may leave). The line is said from `Sheet`'s `onReturned`, never in the
       closing tick, while the page is still `aria-hidden`.
+
+21. **Move back after a move** (BETA1-G1 P2b; [plan](../plans/beta1-g1-p2b-move-back.md)):
+    - **One function decides the offer**, `moveBackOffer` in `move-day/move-day-model.ts` (spec
+      P2's toast rule, "both toasts decide it the same way"): a plain move's from the receipt, a
+      first move's (its `fromDay` is the first due day) from the re-read entry's `canMoveBack`. The
+      day card's toast takes the same function at crossing 1; never a second copy.
+    - **The line and its action are set together** (`report(message, tone, action, spoken)` in
+      `status-line.tsx`): the cleared frame already carries the action, so a report that passes the
+      same action `key` keeps the button's node and focus (Move back's retry), and any report
+      without one removes it. The line is always the bar's first child, so the live region never
+      remounts when a button appears.
+    - **A first move's line waits for the re-read**, or `MOVE_BACK_WAIT_MS`, with the bar cleared
+      at once. It is said at most once, and never if anything was said meanwhile (`seq()`) or Move a
+      day was opened again. After any Move back answer but a retry the move is forgotten, so a
+      re-read can never re-say its line.
+    - **The button acts on the move it was made for** (`run` closes over it, with a `clientId`
+      minted once per move); an answer that lands after a newer move refreshes and says nothing.
+      **No Move back after a Move back**: its line names the day it left instead.
+    - **The bar never covers the focused control**: its measured height is `--status-bar-h` (set
+      from script; the production CSP blocks it in server markup), the scroll margin every
+      focusable child takes; when it grows, `keepAboveBar` lifts the focused control clear, except
+      `<body>`, the bar's own button and anything in a dialog.
 
 ## Traps
 

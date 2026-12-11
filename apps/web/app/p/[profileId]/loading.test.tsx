@@ -159,16 +159,6 @@ describe('the placeholder, wherever memory cannot be trusted for this row', () =
     expectPlaceholder();
   });
 
-  it.each([
-    ['/edit', athleteEditPath],
-    ['/routine', athleteRoutinePath],
-  ])('the same fallback serving %s, which has no switcher row', (_, pathFor) => {
-    remember([A, B]);
-    opening(A, pathFor(A.id));
-    render(<Loading />);
-    expectPlaceholder();
-  });
-
   it('after forgetRail() (sign-out, the sign-in page): the placeholder, and a mounted skeleton follows at once', () => {
     remember([A, B]);
     opening(A);
@@ -223,18 +213,94 @@ describe('the Today row, from the URL', () => {
     expect(lastIsTodayRow()).toBe(false);
   });
 
-  it.each([
-    ['/edit', athleteEditPath],
-    ['/routine', athleteRoutinePath],
-  ])('the same fallback serving %s with a `d`: no row (it has no day nav)', (_, pathFor) => {
-    opening(A, pathFor(A.id), 'd=2026-12-02');
-    render(<Loading />);
-    expect(headerStack().childElementCount).toBe(WITH_PLACEHOLDER);
-  });
-
   it('a server render: the row is there (the route is dynamic, so the query is known)', () => {
     opening(A, athletePath(A.id), 'd=2026-12-02');
     const html = renderToString(<Loading />);
     expect(html).toContain('justify-end');
+  });
+});
+
+/**
+ * **One fallback, three shapes** (`ShapeForRoute`, `nav-rail-memory.tsx`). This file also serves Rename and the routine
+ * editor (Next streams it whenever a navigation enters an athlete from outside, such as Settings →
+ * Rename), so it draws the shape of the route being opened: the day page's on the day page's path
+ * only, Rename's on Rename's, and a header (back link and heading) on any other path. The bars'
+ * heights against the landed page are `e2e/athlete-skeleton.spec.ts`'s to measure.
+ */
+describe('the shape follows the route being opened', () => {
+  /** The skeleton's blocks after the screen-reader "Loading…", each as its child count. */
+  const blocks = () => {
+    const out: number[] = [];
+    for (let el = headerStack(); el; el = el.nextElementSibling!) {
+      out.push(el.childElementCount);
+      if (!el.nextElementSibling) break;
+    }
+    return out;
+  };
+  /** Rename: the header's three bars (back link, heading, kind), then the form's two blocks. */
+  const RENAME = [3, 2];
+  /** Any other route: the header's two bars and nothing below. */
+  const HEADER_ONLY = [2];
+  /** The day page: its header stack, the notice bar, its two sections. */
+  const DAY = [WITH_PLACEHOLDER, 0, 2];
+
+  it('the day page keeps the day shape (the baseline the routes below must differ from)', () => {
+    opening(A);
+    render(<Loading />);
+    expect(blocks()).toEqual(DAY);
+  });
+
+  it.each([
+    ['no memory, no `d`', [], ''],
+    // Memory that would draw the day's switcher row, and a `d` that would add its Today row.
+    ['two remembered athletes and a `d`', [A, B], 'd=2026-12-02'],
+  ])('Rename (%s): the Rename shape, no switcher, no Today row', (_, remembered, search) => {
+    if (remembered.length) remember(remembered);
+    opening(A, athleteEditPath(A.id), search);
+    render(<Loading />);
+    expect(blocks()).toEqual(RENAME);
+    expect(switcher()).toBeNull();
+    expect(headerStack().closest('main')!.querySelectorAll('.justify-end')).toHaveLength(0);
+  });
+
+  it('Rename from Settings (`?from=/settings`): the query does not change the shape', () => {
+    opening(A, athleteEditPath(A.id), 'from=/settings');
+    render(<Loading />);
+    expect(blocks()).toEqual(RENAME);
+  });
+
+  it('an upper-case id in the URL: the param and the path carry the same segment', () => {
+    const upper = A.id.toUpperCase();
+    nav.params = { profileId: upper };
+    nav.pathname = athleteEditPath(upper);
+    render(<Loading />);
+    expect(blocks()).toEqual(RENAME);
+    cleanup();
+    nav.pathname = athletePath(upper);
+    render(<Loading />);
+    expect(blocks()).toEqual(DAY);
+  });
+
+  it.each([
+    ['the routine editor', (id: string) => athleteRoutinePath(id)],
+    ['a route this file does not know', (id: string) => `${athletePath(id)}/program`],
+  ])('%s: the header only, never the day shape', (_, pathFor) => {
+    remember([A, B]);
+    opening(A, pathFor(A.id), 'd=2026-12-02');
+    render(<Loading />);
+    expect(blocks()).toEqual(HEADER_ONLY);
+    expect(switcher()).toBeNull();
+  });
+
+  it('a server render draws the shape of the path the hooks report', () => {
+    opening(A, athleteEditPath(A.id));
+    const rename = renderToString(<Loading />);
+    expect(rename).toContain('h-9 w-56');
+    expect(rename).not.toContain('h-16 w-full');
+
+    opening(A, athletePath(A.id));
+    const day = renderToString(<Loading />);
+    expect(day).toContain('h-16 w-full');
+    expect(day).not.toContain('h-9 w-56');
   });
 });

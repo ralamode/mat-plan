@@ -68,9 +68,12 @@ function Harness({
   onPick = vi.fn(),
   recentIds,
   alreadyIn,
+  existingOnly = false,
 }: {
   options?: readonly MovementOptionDTO[];
   multi?: boolean;
+  /** Listed movements only (R2): the single-mode arm "Add an extra" mounts. */
+  existingOnly?: boolean;
   onPick?: (picked: unknown) => void;
   recentIds?: readonly string[];
   alreadyIn?: { ids: ReadonlySet<string>; label: string };
@@ -111,6 +114,8 @@ function Harness({
             footerAction: <button type="button">Add {selected.length}</button>,
           }}
         />
+      ) : existingOnly ? (
+        <MovementPicker {...common} existingOnly onPick={onPick} />
       ) : (
         <MovementPicker {...common} onPick={onPick} />
       )}
@@ -297,6 +302,28 @@ describe('the panel (P7; panel rows 11 to 13, 17)', () => {
     back();
     expect(screen.getByText(COPY.noneFit)).toBeTruthy();
     expect(fitRegion()).toBeNull();
+  });
+
+  it('existingOnly: a query that matches nothing under a filter says so on screen too (R2)', () => {
+    /** "No matches." outside the status region, which is read aloud only. */
+    const shown = () =>
+      screen
+        .queryAllByText(COPY.statusNoMatches)
+        .filter((el) => el.closest('[role="status"]') === null);
+    render(<Harness existingOnly />);
+    open();
+    withLats();
+    // The filtered branch, not the unfiltered fallback: one filter is on.
+    expect(filtersButton().getAttribute('aria-label')).toBe(COPY.filtersName(1));
+    type('qxqx zzvv');
+    expect(shown()).toHaveLength(1);
+    // Control: the default single mode leaves it to the status (and "Use as typed").
+    cleanup();
+    render(<Harness />);
+    open();
+    withLats();
+    type('qxqx zzvv');
+    expect(shown()).toHaveLength(0);
   });
 
   it('nothing fits, and an unread library row is still listed above the line (CAT-3 PR 2 review)', () => {

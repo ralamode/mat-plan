@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 import {
   droppedText,
   EDITOR_COPY,
+  instructionsHint,
   linkLabel,
   linkText,
   moveLabel,
@@ -259,7 +260,7 @@ export function ItemCard({
         <NameField
           id={fieldId(id, 'notes')}
           label={EDITOR_COPY.instructions}
-          hint={EDITOR_COPY.instructionsHint}
+          hint={instructionsHint(fields)}
           value={card.notes}
           max={FREE_TEXT_NOTE_MAX}
           onChange={(value) => onChange('notes', value)}

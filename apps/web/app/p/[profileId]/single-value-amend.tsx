@@ -121,6 +121,7 @@ export function SingleValueAmend({
   hiddenFields,
   submit,
   ask,
+  describedBy: changeDescribedBy,
 }: {
   logged: { entryId: string; value: number; unit: Unit };
   /** False for an archived athlete: Change stays, a clear does not (plan W5). */
@@ -136,6 +137,11 @@ export function SingleValueAmend({
   submit: (formData: FormData) => Promise<AmendOutcome>;
   /** Asks before a save is sent (R7); absent, every ✓ is sent as before. */
   ask?: AmendAsk;
+  /**
+   * Ids of lines that describe the closed Change button (BETA1-G1 3a, R7b: the weigh-in's change
+   * since last time, L12). Absent, Change has no `aria-describedby`, as before.
+   */
+  describedBy?: string;
 }) {
   const live = useSingleValueLive();
   const shown = formatValueUnit(logged.value, logged.unit);
@@ -318,6 +324,7 @@ export function SingleValueAmend({
           setEditing(true);
         }}
         aria-label={changeLabel(copy.changeSubject, shown)}
+        aria-describedby={changeDescribedBy || undefined}
       >
         {AMEND_COPY.change}
       </Button>
