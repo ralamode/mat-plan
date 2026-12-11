@@ -1113,13 +1113,10 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
   'bodyweight-change-far-note': async (page) => {
     // BETA1-G1 3a L2-3: Change, a weight far from the fixture's 84.5 lb two days back, then ✓.
     await openBodyweight(page);
-    const section = page.getByRole('region', { name: BODYWEIGHT_COPY.heading });
-    await section
-      .getByRole('button', { name: changePrefix(BODYWEIGHT_COPY.changeSubject) })
-      .click();
-    await section.getByLabel(AMEND_WEIGHT_FIELD).fill('93');
-    await section.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel, exact: true }).click();
-    await section.getByRole('group', { name: /^Check the number/ }).waitFor();
+    await page.getByRole('button', { name: changePrefix(BODYWEIGHT_COPY.changeSubject) }).click();
+    await page.getByLabel(AMEND_WEIGHT_FIELD).fill('93');
+    await page.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel, exact: true }).click();
+    await page.getByRole('group', { name: /^Check the number/ }).waitFor();
   },
 };
 
