@@ -2793,9 +2793,9 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     second delete path.
   - **Mistakes and fraud:** `OPS-3`'s restore tool ([plan](./plans/ops-3-restore-drill.md); built,
     not yet drilled) is the operator's break-glass for a **household** deletion made by mistake or
-    obtained by fraud, on the notice's terms: within the 7 days, asked by the consent-form signer. It
-    does not put back one athlete, so for decision 3 the pause and its confirmation are the whole
-    protection. A restore from a backup holds every family's data, so it is never self-serve.
+    obtained by fraud, on the notice's terms: within the 7 days the restore point is held after the
+    erase, asked by the consent-form signer. It does not put back one athlete, so for decision 3 the
+    pause and its confirmation are the whole protection. A restore from a backup holds every family's data, so it is never self-serve.
   - **Decided** _(maintainer, 2026-12-10)_:
     1. **Only the household owner can delete the household.** Another adult can delete their own data,
        or unlink it from the household, but not the household (CRUD-1's Q6 and its roles table
