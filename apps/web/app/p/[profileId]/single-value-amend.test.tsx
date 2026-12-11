@@ -34,12 +34,15 @@ function Harness({
   log,
   withAsk = true,
   value = LOGGED.value,
+  describedBy,
 }: {
   submit: (formData: FormData) => Promise<AmendOutcome>;
   log: Log;
   withAsk?: boolean;
   /** The row's stored value: a rerender with another one is another device's correction arriving. */
   value?: number;
+  /** R7b: the ids that describe the closed Change button. */
+  describedBy?: string;
 }) {
   const [asked, setAsked] = useState<string | null>(null);
   const ask: AmendAsk = {
@@ -83,6 +86,7 @@ function Harness({
         hiddenFields={{ entryId: LOGGED.entryId }}
         submit={submit}
         ask={withAsk ? ask : undefined}
+        describedBy={describedBy}
       />
     </SingleValueLive>
   );
@@ -251,5 +255,27 @@ describe('SingleValueAmend — a question before a save (R7)', () => {
     await tick();
     expect(sent(submit)).toEqual([ASKED]);
     expect(question()).toBeNull();
+  });
+});
+
+describe('SingleValueAmend — a line that describes Change (R7b)', () => {
+  const change = () => screen.getByRole('button', { name: /change/i });
+
+  it('Change is described by the ids passed, and by nothing without them', () => {
+    const submit = vi.fn(async () => ({ ok: true }) as AmendOutcome);
+    const { unmount } = render(
+      <>
+        <p id="since-line">Since Tue: +0.4 lb (0.4 lb more)</p>
+        <Harness submit={submit} log={[]} describedBy="since-line" />
+      </>,
+    );
+    expect(change().getAttribute('aria-describedby')).toBe('since-line');
+    // No jest-dom here: the IDREF is resolved by hand.
+    expect(document.getElementById(change().getAttribute('aria-describedby')!)?.textContent).toBe(
+      'Since Tue: +0.4 lb (0.4 lb more)',
+    );
+    unmount();
+    render(<Harness submit={submit} log={[]} />);
+    expect(change().hasAttribute('aria-describedby')).toBe(false);
   });
 });
