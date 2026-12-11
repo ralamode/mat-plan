@@ -1993,7 +1993,9 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   only, gated through `lib/env.ts`, CSP updated. **(b)** A client-bundle size budget per route that
   fails CI when exceeded, so a dependency's cost is seen in the PR that adds it. **Before Beta 1.**
   Needs a plan (touches CI). **(b) is built** ([plan](./plans/perf-1-bundle-size.md)): the `quality`
-  job's "Bundle size" step, `.github/scripts/check-bundle-size.mjs`. (a) is still open.
+  job's "Bundle size" step, `.github/scripts/check-bundle-size.mjs`; since 2026-12-11 it compares
+  each PR with its base's build in the same run, not a committed baseline
+  ([plan](./plans/perf-1-bundle-guard-vs-main.md)). (a) is still open.
 
 - **PERF-2 — Lighthouse CI on the main app pages.** _(maintainer, 2026-11-13.)_ Lab scores for the
   pages V1-12 already scans with axe (`/`, Today, the routine editor), as a trend and a regression
