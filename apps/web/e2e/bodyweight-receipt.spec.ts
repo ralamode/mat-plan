@@ -46,7 +46,8 @@ import {
  * e2e database is fresh per run, so one athlete per run is this file's cost per test.)
  *
  * With L12's change line on each logged weight (BETA1-G1 3a, L2-1): "First weigh-in" with none before,
- * else the change since yesterday's, on the row, in the ✓'s announcement and describing Change. Not
+ * else the change since yesterday's, on the row, in the ✓'s announcement and describing Change; and
+ * "First weigh-in" again once yesterday's is cleared, since a cleared weigh-in is no "one before". Not
  * in the folded line yet (board `lane/day-page-2/folded-detail-held`).
  *
  * Covered elsewhere: every copy state, the archived refusal and the island's focus rules
@@ -140,6 +141,9 @@ test('log with ✓, change, clear with a blank ✓, then re-enter, with focus at
   await expect(
     section.getByRole('heading').getByRole('button', { expanded: false }),
   ).toHaveAccessibleName(`${BODYWEIGHT_COPY.heading}, ${shownWeight(AGAIN)}`);
+  // Opened, the fresh render's change line is still the one since yesterday's.
+  await openCollapsed(section, BODYWEIGHT_COPY.heading);
+  await expectDescribesChange(page, AGAIN, sinceAgain);
 
   // ── Yesterday: clear it, and its re-entry shows no hint (nothing before it) ────────────────
   await page.goto(`${route}?d=${isoDaysAgo(1)}`, { waitUntil: 'networkidle' });
@@ -147,6 +151,13 @@ test('log with ✓, change, clear with a blank ✓, then re-enter, with focus at
   await clearFrom(page, YESTERDAY);
   await expect(field).toBeFocused();
   await expect(section.getByText(new RegExp(`^${LAST_TIME_PREFIX}`))).toHaveCount(0);
+
+  // ── Today again: with yesterday's cleared, today's weigh-in is the first ───────────────────
+  // A cleared weigh-in is no "one before": the line says so on the row and describes Change.
+  await page.goto(route, { waitUntil: 'networkidle' });
+  await openCollapsed(section, BODYWEIGHT_COPY.heading);
+  await expectDescribesChange(page, AGAIN, WEIGH_IN_COPY.first);
+  await expect(section.getByText(sinceAgain, { exact: true })).toHaveCount(0);
 });
 
 async function clearFrom(page: Page, value: string): Promise<void> {
@@ -198,13 +209,6 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   await openAtDoubleText(page, route);
 
   const when = noteWhen(isoDaysAgo(0), yesterday);
-  const ref = WEIGH_IN_COPY.refDay(when, shownWeight(REFERENCE));
-  const noteFor = (value: string, diff: number) =>
-    WEIGH_IN_COPY.checkNumber(
-      shownWeight(value),
-      formatValueUnit(diff, DEFAULT_BODYWEIGHT_UNIT),
-      ref,
-    );
   const fix = section.getByRole('button', { name: WEIGH_IN_COPY.fixNumber, exact: true });
 
   // ── A number that fits only the other unit: 32 lb is far from 70 lb, and 32 kg is not ──────
@@ -218,7 +222,7 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   const [beforeTick, afterTick] = WEIGH_IN_COPY.otherUnit(OTHER_UNIT).split('✓');
   const kgNote = section.getByRole('group', {
     name: new RegExp(
-      `^${escapeRegExp(`${noteFor(IN_KG, Number(REFERENCE) - Number(IN_KG))} ${beforeTick}${BODYWEIGHT_COPY.logLabel}`)}\\s?` +
+      `^${escapeRegExp(`${farNoteName(IN_KG, REFERENCE, when)} ${beforeTick}${BODYWEIGHT_COPY.logLabel}`)}\\s?` +
         `${escapeRegExp(afterTick!)}$`,
     ),
   });
@@ -237,8 +241,7 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   const FAR = '77.9';
   await field.fill(FAR);
   await tick.click();
-  const farDiff = Math.round((Number(FAR) - Number(REFERENCE)) * 10) / 10;
-  const note = section.getByRole('group', { name: noteFor(FAR, farDiff), exact: true });
+  const note = section.getByRole('group', { name: farNoteName(FAR, REFERENCE, when), exact: true });
   await expect(note).toBeFocused();
   await expect(section.getByRole('alert')).toHaveCount(0);
   // L16: a soft note takes focus and the region stays quiet; the field is described by the note.
@@ -314,7 +317,7 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   await editor.fill(FARTHER);
   await amendTick.click();
   const changeNote = section.getByRole('group', {
-    name: noteFor(FARTHER, Number(FARTHER) - Number(REFERENCE)),
+    name: farNoteName(FARTHER, REFERENCE, when),
     exact: true,
   });
   await expect(changeNote).toBeFocused();
@@ -405,19 +408,9 @@ test('a second ✓ inside the grace saves nothing, and a ✓ after it saves, on 
   page.on('request', (request) => {
     if (request.method() === 'POST' && request.headers()['next-action']) sent += 1;
   });
-  const ref = WEIGH_IN_COPY.refDay(noteWhen(isoDaysAgo(0), yesterday), shownWeight(REFERENCE));
+  const when = noteWhen(isoDaysAgo(0), yesterday);
   const noteFor = (value: string) =>
-    section.getByRole('group', {
-      name: WEIGH_IN_COPY.checkNumber(
-        shownWeight(value),
-        formatValueUnit(
-          Math.round((Number(value) - Number(REFERENCE)) * 10) / 10,
-          DEFAULT_BODYWEIGHT_UNIT,
-        ),
-        ref,
-      ),
-      exact: true,
-    });
+    section.getByRole('group', { name: farNoteName(value, REFERENCE, when), exact: true });
   /**
    * Tap `button` twice with the page's clock stopped, and check the note stays after the second.
    * Returns the instant the clock is stopped at, which is the note's.
@@ -520,7 +513,7 @@ test("the practice row's Change fits 320px and 390px at 200% text", async ({ pag
  * sign or rounding there fails here (the day's name is `sinceWhen`'s, pinned in `last-time.test.ts`).
  */
 function gainSince(value: string, before: string, beforeDay: string): string {
-  const diff = Math.round((Number(value) - Number(before)) * 10) / 10;
+  const diff = tenth(Number(value) - Number(before));
   expect(diff, 'this helper only spells a gain').toBeGreaterThan(0);
   const amount = formatValueUnit(diff, DEFAULT_BODYWEIGHT_UNIT);
   return WEIGH_IN_COPY.since(
@@ -529,6 +522,22 @@ function gainSince(value: string, before: string, beforeDay: string): string {
     WEIGH_IN_COPY.more(amount),
   );
 }
+
+/**
+ * The far weigh-in note's name (L13): `value` set against `reference`, the weigh-in logged on
+ * `when` (as `noteWhen` says it). The difference is unsigned and to a tenth, as the note words it;
+ * built from the copy and the numbers, never from the app's `judgeWeighIn`, as `gainSince` is.
+ */
+function farNoteName(value: string, reference: string, when: string): string {
+  return WEIGH_IN_COPY.checkNumber(
+    shownWeight(value),
+    formatValueUnit(tenth(Math.abs(Number(value) - Number(reference))), DEFAULT_BODYWEIGHT_UNIT),
+    WEIGH_IN_COPY.refDay(when, shownWeight(reference)),
+  );
+}
+
+/** A difference to a tenth, the precision the change line and the far note show. */
+const tenth = (n: number) => Math.round(n * 10) / 10;
 
 /** The ✓'s announcement (A-05): the weight logged, then its change line. */
 const announcedLog = (value: string, line: string) =>
