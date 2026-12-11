@@ -18,7 +18,8 @@ import AthleteLoading from './[profileId]/loading';
  * into an athlete: at `lg`, Household settings → Rename did in most runs, because the rail's
  * prefetches of the day pages tip the router to it (`FrameForRoute` in `nav-rail-memory.tsx` has
  * the probe). Anywhere under `/p` but `/p` itself it renders exactly what that file renders, rail
- * and shape by route, so the frame is the same whichever file Next picks.
+ * and shape by route, so on an athlete's route the frame is the same whichever file Next picks
+ * (`/p/new` gets the rail and a header only, not its own file's form shape).
  */
 export default function Loading() {
   return (

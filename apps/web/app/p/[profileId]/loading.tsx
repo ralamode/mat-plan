@@ -16,8 +16,9 @@ import { RenameSkeleton } from './edit/rename-skeleton';
  * the fallback for everything under `p/`, and `/p` itself renders no rail while `/p/[profileId]`
  * renders one. A single fallback has to be wrong for one of them, and at `lg` "wrong" means the
  * content column jumps 32px when the page resolves — on the very interaction the rail adds, since
- * clicking an athlete in the rail unmounts it and streams this. Next uses the NEAREST `loading.tsx`,
- * so a second one here lets each route reserve its own frame.
+ * clicking an athlete in the rail unmounts it and streams this. Next USUALLY streams the nearest
+ * `loading.tsx`, so a second one here lets each route reserve its own frame; when it streams the
+ * outer one instead, that file renders this one (`FrameForRoute` in `nav-rail-memory.tsx`).
  *
  * ⚠️ **`busy` with no `athletes`**, deliberately: a Suspense fallback cannot await the household.
  * Since 2026-11-30 the reserved column draws the rail from this tab's memory

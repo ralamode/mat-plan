@@ -93,7 +93,8 @@ import { APP_HOME_PATH, athleteEditPath, athletePath, NAV_RAIL_COPY } from '@/li
  *
  * ⚠️ **The `cacheComponents` premise.** `useParams()` here is read inside a Suspense fallback. That
  * is free today; under `cacheComponents` a dynamic param not covered by `generateStaticParams`
- * suspends, and this fallback would escalate to `app/p/loading.tsx` (no rail). It is on
+ * suspends, and so would `app/p/loading.tsx`, which reads the path (`FrameForRoute`): no fallback
+ * at all, since nothing sits above it. It is on
  * `docs/features/write-path.md`'s "turning on PPR or `cacheComponents`" re-check list.
  * The switcher row's `usePathname()` (`RememberedSwitcher`) rests on the same premise.
  */
@@ -447,7 +448,9 @@ export function ShapeForRoute({
  * streamed the nearer one (production build, 2026-12-11). Below `lg` the rail is hidden and its
  * links are not prefetched, so the nearer file shows most of the time, but not always: at 820px it
  * streamed the outer one in 1 run of 5. So the outer file draws the athlete's frame itself on any
- * path but `/p`, and the choice of file stops mattering.
+ * path but `/p`, and on an athlete's route the choice of file stops mattering. ⚠️ Not on `/p/new`:
+ * its own `new/loading.tsx` draws the form's shape, the outer file only the header-only `other`
+ * shape (with the rail, which is the part that moved the column).
  *
  * `usePathname`, as `ShapeForRoute` reads it: on a server render it is the request's path, so a
  * typed URL gets the right frame before hydration too.

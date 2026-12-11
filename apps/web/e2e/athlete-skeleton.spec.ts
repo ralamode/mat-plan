@@ -37,6 +37,8 @@ import {
  * prefetches of the day pages tip the router to it (`FrameForRoute` in `nav-rail-memory.tsx`). That file drew the picker's skeleton with no rail,
  * so `<main>` sat at left 304, width 672, and jumped to 256 / 1024 when Rename landed; it now draws
  * the athlete's fallback on an athlete's URL. The bars' tops alone would not see that jump.
+ * ⚠️ **Not deterministic:** with the fix reverted this case fails only when Next happens to stream
+ * the outer file (4 runs of 5, measured). The guard that always fails is `app/p/loading.test.tsx`.
  */
 
 const editPath = athleteEditPath(SEED_PROFILE_PUBLIC_ID);
