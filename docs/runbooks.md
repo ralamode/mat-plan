@@ -3895,8 +3895,7 @@ every 30 days otherwise. It is stated in inventory §8 and the notice with migra
 3. **On request,** remove an entry at once, as `notice.md` promises, once the request is confirmed
    from the address on the entry. Never say whether some other address is on the waitlist.
 
-⛔ **Before first use,** the notice and inventory §8 state this rule (with migration (d)); until
-then the notice's "ask and you will be told" stays true.
+The notice and inventory §8 have stated this rule since 2026-12-11 (with migration (d)).
 
 ---
 
