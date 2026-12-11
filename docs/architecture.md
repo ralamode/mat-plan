@@ -502,7 +502,7 @@ sequenceDiagram
   end
   W->>DB: workout: templateBlockIn(scope) ∧ programBlockOfProfile
   W->>DB: prescription IN that workout + live quantities
-  W->>DB: movement available to the household
+  W->>DB: movement available to the household, FOR KEY SHARE (its name is copied)
   W->>DB: scheduledOn(block, workout, weekday of the day)
   Note over W: set and values: fillRowValues(prescribedTarget) → else bad_value
   W->>DB: INSERT session ON CONFLICT DO NOTHING → re-select exactly one
