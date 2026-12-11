@@ -8,7 +8,7 @@ describe('stripComments', () => {
     expect(stripComments(src)).toBe(['', 'const a = 1; ', ' const b = 2;'].join('\n'));
   });
 
-  it('takes out a docblock that closes the file (the end-of-file token carries its JSDoc)', () => {
+  it('takes out a docblock that closes the file', () => {
     expect(stripComments('a();\n\n/** A dangling docblock. */\n')).toBe('a();\n\n\n');
   });
 
