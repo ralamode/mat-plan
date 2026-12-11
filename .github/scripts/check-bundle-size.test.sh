@@ -81,7 +81,7 @@ fresh() {
   n=$((n + 1)); p="$tmp/c$n"; bp="$tmp/b$n"; cp -R "$t" "$p"; cp -R "$t" "$bp"
   c="$p/apps/web/.next/static/chunks"; bc="$bp/apps/web/.next/static/chunks"
   pn="$p/apps/web/.next"; bn="$bp/apps/web/.next"
-  EV=pull_request; BO=success; BBO=success; SKIP=; BS="$BASE_SHA_GREEN"; CI=
+  EV=pull_request; BO=success; BBO=success; SKIP=; BS="$BASE_SHA_GREEN"; CI=; EVF=; LBL=
   XARGS=(--base-next-dir "$bn")
 }
 # json <file> <js mutating x> : edit a fixture JSON file
@@ -100,9 +100,12 @@ droproute() {
 }
 # expect <name> <exit> <text> : run the guard in $p; a text starting with ! must NOT appear
 expect() {
-  out="$(cd "$p" && env -u GITHUB_ACTIONS -u GITHUB_STEP_SUMMARY GITHUB_EVENT_NAME="$EV" \
+  # The runner's own event and label never reach a case: CI runs this suite inside a real PR or push.
+  out="$(cd "$p" && env -u GITHUB_ACTIONS -u GITHUB_STEP_SUMMARY -u GITHUB_EVENT_PATH \
+    -u BUNDLE_GROWTH_ACCEPTED GITHUB_EVENT_NAME="$EV" \
     BUILD_OUTCOME="$BO" BASE_BUILD_OUTCOME="$BBO" SKIP_BUNDLE_BASE="$SKIP" BASE_SHA="$BS" \
-    ${CI:+GITHUB_ACTIONS=true} node "$guard" --summary "$p/summary.md" ${XARGS[@]+"${XARGS[@]}"} 2>&1)"
+    ${CI:+GITHUB_ACTIONS=true} ${EVF:+GITHUB_EVENT_PATH="$EVF"} ${LBL:+BUNDLE_GROWTH_ACCEPTED="$LBL"} \
+    node "$guard" --summary "$p/summary.md" ${XARGS[@]+"${XARGS[@]}"} 2>&1)"
   code=$?
   if [ "${3#!}" != "$3" ]; then grep -qF -- "${3#!}" <<<"$out" && hit=0 || hit=1
   else { [ -z "$3" ] || grep -qF -- "$3" <<<"$out"; } && hit=1 || hit=0; fi
@@ -111,6 +114,12 @@ expect() {
     [ -n "${GITHUB_ACTIONS:-}" ] && printf '::error::check-bundle-size self-test: %s (want exit %s, got %s)\n' "$1" "$2" "$code"
     fails=$((fails + 1))
   else printf '✓ %s\n' "$1"; fi
+}
+# event <body> : a pull_request event file for this case; EVF names it. `null` writes a JSON null
+# (a PR with no description). The label is LBL=true, as CI sets BUNDLE_GROWTH_ACCEPTED.
+event() {
+  EVF="$p/event.json"
+  node -e 'const [f, b] = process.argv.slice(1); require("fs").writeFileSync(f, JSON.stringify({ pull_request: { body: b === "null" ? null : b, labels: [] } }))' "$EVF" "$1"
 }
 grow() { head -c "$2" /dev/zero >>"$c/$1"; }
 growbase() { head -c "$2" /dev/zero >>"$bc/$1"; }
@@ -187,6 +196,90 @@ expect "label: never says pass" 0 '!**pass**'
 fresh; SKIP=true; grow "$PROFILE_CHUNK" 8193; expect "label + a base that built: still compared" 1 '+8,193 B'
 fresh; SKIP=true; BBO=skipped; expect "label + a skipped base build still fails closed" 2 "the base's build outcome is skipped"
 fresh; SKIP=1; BBO=failure; expect "only SKIP_BUNDLE_BASE=true is the label" 2 "the base's build outcome is failure"
+
+# ── The bundle-growth-accepted label and the body's attribution lines ─────────────────────────────
+WHY='the extras section and its writes, needed on first paint'
+fresh; grow "$PROFILE_CHUNK" 8193; event "Bundle growth \`/p/[profileId]\`: $WHY"; LBL=true
+expect "label + a line for the grown row: accepted" 0 "::warning::bundle: /p/[profileId] +8.0 KiB (+8,193 B; 10,600 → 18,793); past the budget +8.0 KiB, accepted under the bundle-growth-accepted label: $WHY"
+expect "accepted: the table marks the row" 0 '| /p/[profileId] | 10600 | 18793 | +8.0 KiB, accepted |'
+expect "accepted: the status line" 0 'Bundle size: **growth accepted**, 1 row(s) past +8.0 KiB'
+expect "accepted: never says pass" 0 '!**pass**'
+expect "accepted: no error" 0 '!::error::'
+insummary "accepted: the summary names the row and its delta" '/p/[profileId] (+8.0 KiB)'
+grep -qF -- "$WHY" "$p/summary.md" && { printf '✗ the reason reached the step summary\n'; fails=$((fails + 1)); } \
+  || printf '✓ the reason is not in the step summary\n'
+fresh; grow "$PROFILE_CHUNK" 8193; event "Some summary text."; LBL=true
+expect "the label alone accepts nothing" 1 'the PR has the bundle-growth-accepted label, but its body has no line "Bundle growth `/p/[profileId]`: <what grew and why>"'
+fresh; grow "$PROFILE_CHUNK" 8193; event "Bundle growth \`/p/[profileId]\`: $WHY"
+expect "a line alone accepts nothing" 1 'the PR body attributes it; add the bundle-growth-accepted label, then push'
+expect "unlabelled: the reason is never printed" 1 "!$WHY"
+fresh; grow "$PROFILE_CHUNK" 8193; event "Bundle growth \`/p/[profileId]\`: $WHY"; LBL=1
+expect "only BUNDLE_GROWTH_ACCEPTED=true is the label" 1 'the PR body attributes it'
+fresh; grow "$PROFILE_CHUNK" 8193; event 'no line here'
+expect "neither: the error says how" 1 'if this growth is intended, add the bundle-growth-accepted label'
+fresh; grow "$PROFILE_CHUNK" 8193; LBL=true
+expect "no event file: the row fails, with the existing error" 1 "budget +8.0 KiB against the base's build. the PR has the bundle-growth-accepted label"
+fresh; grow "$PROFILE_CHUNK" 8193; grow app/lazy.js 8193; event "- Bundle growth \`/p/[profileId]\`: $WHY"; LBL=true
+expect "two rows past, one attributed: fails" 1 '::error::bundle: (lazy client chunks) +8.0 KiB'
+expect "two rows past: the attributed one is a warning" 1 '::warning::bundle: /p/[profileId] +8.0 KiB'
+expect "two rows past: the status counts both" 1 '1 row(s) grew past +8.0 KiB against the base'"'"'s build ('"${BASE_SHA_GREEN:0:12}"', Next 16.4.5) and are not accepted (1 more accepted'
+fresh; grow "$PROFILE_CHUNK" 8193; grow app/lazy.js 8193; LBL=true
+event "$(printf '* Bundle growth `/p/[profileId]`: %s\r\n\t+ Bundle growth `(lazy client chunks)`: the add sheets, loaded once Add shows' "$WHY")"
+expect "CRLF body, list markers, the lazy row attributed: accepted" 0 'Bundle size: **growth accepted**, 2 row(s) past'
+fresh; grow "$PROFILE_CHUNK" 8193; event "Bundle growth \`/privacy\`: $WHY"; LBL=true
+expect "a line for a different row does not count" 1 '::error::bundle: /p/[profileId]'
+fresh; grow "$PROFILE_CHUNK" 8193; event 'Bundle growth `/p/[profileId]`: too short'; LBL=true
+expect "a reason under 20 characters does not count" 1 'its body has no line'
+fresh; grow "$PROFILE_CHUNK" 8193; event "Bundle growth /p/[profileId]: $WHY"; LBL=true
+expect "the row without backticks does not count" 1 'its body has no line'
+fresh; grow "$PROFILE_CHUNK" 8193; event "bundle growth \`/p/[profileId]\`: $WHY"; LBL=true
+expect "another casing does not count" 1 'its body has no line'
+fresh; grow "$PROFILE_CHUNK" 8193; event "$(printf '<!--\nBundle growth `/p/[profileId]`: %s\n-->' "$WHY")"; LBL=true
+expect "a line inside an HTML comment does not count" 1 'its body has no line'
+fresh; grow "$PROFILE_CHUNK" 8193; event "$(printf 'text <!-- a --> more\n<!--\nBundle growth `/p/[profileId]`: %s' "$WHY")"; LBL=true
+expect "a line after an unclosed comment does not count" 1 'its body has no line'
+fresh; grow "$PROFILE_CHUNK" 8193; event "$(printf '<!-- x -->\nBundle growth `/p/[profileId]`: %s' "$WHY")"; LBL=true
+expect "a line after a closed comment counts" 0 'Bundle size: **growth accepted**'
+fresh; grow "$PROFILE_CHUNK" 8193; event "$(printf '```\nBundle growth `/p/[profileId]`: %s\n```' "$WHY")"; LBL=true
+expect "a line inside a code fence counts (a reader can see it)" 0 'Bundle size: **growth accepted**'
+fresh; grow "$PROFILE_CHUNK" 8193; event null; LBL=true
+expect "a null body with the label: fails" 1 'its body has no line'
+fresh; grow "$PROFILE_CHUNK" 8193; LBL=true
+event "$(printf 'Bundle growth `/p/[profileId]`: short\nBundle growth `/p/[profileId]`: first reason that qualifies, it counts\nBundle growth `/p/[profileId]`: second reason, which is ignored')"
+expect "the first line that qualifies wins" 0 'label: first reason that qualifies, it counts'
+expect "a later line is not printed" 0 '!second reason'
+fresh; grow "$PROFILE_CHUNK" 8193; event 'Bundle growth `/p/[profileId]`: a|b %0A ::error::injected and more'; LBL=true
+expect "a reason is escaped in the annotation" 0 'label: a\|b %250A ::error::injected and more'
+fresh; grow "$PROFILE_CHUNK" 8193; event 'Bundle growth `/p/[profileId]`: masks it ##[add-mask]FAIL and ##[stop-commands]t'; LBL=true
+expect "##[ in a reason is broken" 0 'label: masks it ## [add-mask]FAIL and ## [stop-commands]t'
+grep -qF '##[' <<<"$out" && { printf '✗ a raw ##[ reached the log\n'; fails=$((fails + 1)); } || printf '✓ no raw ##[ in the log\n'
+fresh; grow "$PROFILE_CHUNK" 8193; event "$(printf 'Bundle growth `/p/[profileId]`: bidi ‮ and ⁦ and tab\there and esc \033[31m')"; LBL=true
+expect "control and bidi characters become ?" 0 'label: bidi ? and ? and tab?here and esc ?[31m'
+fresh; grow "$PROFILE_CHUNK" 8193; event "Bundle growth \`/p/[profileId]\`: $(printf 'x%.0s' $(seq 1 400))"; LBL=true
+expect "a reason past 300 characters is cut" 0 "label: $(printf 'x%.0s' $(seq 1 300))…"
+fresh; grow "$PROFILE_CHUNK" 8193; LBL=true
+node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ pull_request: { body: "\n".repeat(65536) + "Bundle growth `/p/[profileId]`: after a long run of empty lines", labels: [] } }))' "$p/event.json"; EVF="$p/event.json"
+expect "a 65,536-line body is parsed" 0 'Bundle size: **growth accepted**'
+fresh; grow "$PROFILE_CHUNK" 8193; LBL=true
+node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ pull_request: { body: "<!--".repeat(16000), labels: [] } }))' "$p/event.json"; EVF="$p/event.json"
+expect "a body of repeated <!-- is parsed" 1 'its body has no line'
+# Read only when a row is past the budget; then an unreadable or misshapen event is exit 2.
+fresh; EVF="$tmp/no-such-event.json"; LBL=true; expect "within the budget, the event is never read" 0 'Bundle size: **pass**'
+fresh; grow "$PROFILE_CHUNK" 8193; EVF="$tmp/no-such-event.json"; LBL=true
+expect "past the budget, an unreadable event: cannot measure" 2 'cannot read the pull_request event'
+fresh; grow "$PROFILE_CHUNK" 8193; EVF="$p/event.json"; printf '{"pull_request":{"body":1}}' >"$EVF"
+expect "a body that is not a string or null" 2 'pull_request.body is neither a string nor null'
+fresh; grow "$PROFILE_CHUNK" 8193; EVF="$p/event.json"; printf '{"ref":"refs/heads/main"}' >"$EVF"
+expect "an event with no pull_request" 2 'the event has no pull_request object'
+# A push never reads the label or the event.
+fresh; EV=push; BS=; BBO=; XARGS=(); grow "$PROFILE_CHUNK" 9000; EVF="$tmp/no-such-event.json"; LBL=true
+expect "push: the event is not read" 0 'Bundle size: **reported**'
+# Sealed: the runner's own event and label (a labelled PR, or main's push payload) change no case.
+fresh; grow "$PROFILE_CHUNK" 8193
+printf '{"pull_request":{"body":"Bundle growth `/p/[profileId]`: an ambient line from the runner","labels":[]}}' >"$tmp/ambient-pr.json"
+GITHUB_EVENT_PATH="$tmp/ambient-pr.json" BUNDLE_GROWTH_ACCEPTED=true expect "a labelled ambient event changes nothing" 1 '+8,193 B'
+printf '{"ref":"refs/heads/main"}' >"$tmp/ambient-push.json"
+GITHUB_EVENT_PATH="$tmp/ambient-push.json" expect "a push-shaped ambient event changes nothing" 1 'if this growth is intended'
 
 # ── Acceptance 7: a push reports and does not gate; other events refuse ──────────────────────────
 fresh; EV=push; BS=; BBO=; XARGS=(); grow "$PROFILE_CHUNK" 9000

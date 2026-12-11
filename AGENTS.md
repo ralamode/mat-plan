@@ -381,6 +381,9 @@ movement picker.
   replays the old event** ([lessons](./docs/lessons.md) → GitHub / PRs). The labels: `ci-skip-e2e`,
   `ci-skip-bundle-base` (only when `main` itself does not build: the bundle-size check's header),
   `docs-skip-feature-map`, `docs-skip-changelog` ([the rule](./docs/changelog/README.md)).
+  One more label is read the same way but skips nothing: `bundle-growth-accepted`, with one
+  body line per grown row, turns that row's bundle-size failure into a warning (the bundle-size
+  check's header).
   The audit never reports **could not check, not retryable** as a pass; the rule is in
   [SECURITY.md](./.github/SECURITY.md) → Supply chain ([plan](./docs/plans/sec-5-verify-in-ci.md)).
   **`@claude review` is NOT a gate** (one advisory comment; `.github/workflows/claude-review.yml`).
