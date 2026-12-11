@@ -5,7 +5,8 @@
 - **Why:** while Rename loaded, the screen showed the placeholder for the list of athletes, with no
   side menu, then jumped sideways by the menu's width when Rename appeared. On a laptop the app
   fetches each athlete's page ahead of time from the side menu, and that changed which of two
-  placeholders the browser used. Phones were not affected because they don't show the side menu.
+  placeholders the browser used. It happened in most tries on a laptop. On a narrower tablet, where
+  the side menu is hidden, the wrong placeholder showed now and then too, as bars of the wrong shape.
 - **What changed:**
   - The outer placeholder now draws the athlete's frame (the side menu, and Rename's or the day
     page's shape) for every address under the athlete list except the list itself, so it no

@@ -33,8 +33,8 @@ import {
  * Rename by URL. The tap waits for Settings' prefetch of Rename to settle, as a parent's would.
  *
  * **At 1280px too, and the column's box as well as the bars' tops.** There Next streams the OUTER
- * `app/p/loading.tsx`, every run, because the rail's prefetches of the day pages tip the router to
- * it (`FrameForRoute` in `nav-rail-memory.tsx`). That file drew the picker's skeleton with no rail,
+ * `app/p/loading.tsx` in most runs (4 of 5 on main; 1 of 5 at 820px), because the rail's
+ * prefetches of the day pages tip the router to it (`FrameForRoute` in `nav-rail-memory.tsx`). That file drew the picker's skeleton with no rail,
  * so `<main>` sat at left 304, width 672, and jumped to 256 / 1024 when Rename landed; it now draws
  * the athlete's fallback on an athlete's URL. The bars' tops alone would not see that jump.
  */

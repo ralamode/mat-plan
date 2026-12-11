@@ -441,11 +441,13 @@ export function ShapeForRoute({
  * subtree, and Next does not always stream the nearer `[profileId]/loading.tsx` on a navigation
  * into an athlete. Which one it streams follows what the router has prefetched: at `lg`, where the
  * rail is visible on Household settings and its athlete links (the day pages) are prefetched, a
- * held Settings → Rename streamed the OUTER file every run, the picker's skeleton with no rail, and
- * the column jumped sideways by the rail's width when Rename landed; with those day-page prefetches
- * blocked, the same navigation streamed the nearer one (production build, 2026-12-11). Below `lg`
- * the rail is hidden, nothing prefetches its links, and the nearer file shows. So the outer file
- * draws the athlete's frame on an athlete's URL itself, and the choice of file stops mattering.
+ * held Settings → Rename streamed the OUTER file in most runs (4 of 5, and 4 of 4 with the prefetches
+ * allowed in an earlier set), the picker's skeleton with no rail, and the column jumped sideways by
+ * the rail's width when Rename landed; with those day-page prefetches blocked, the same navigation
+ * streamed the nearer one (production build, 2026-12-11). Below `lg` the rail is hidden and its
+ * links are not prefetched, so the nearer file shows most of the time, but not always: at 820px it
+ * streamed the outer one in 1 run of 5. So the outer file draws the athlete's frame itself on any
+ * path but `/p`, and the choice of file stops mattering.
  *
  * `usePathname`, as `ShapeForRoute` reads it: on a server render it is the request's path, so a
  * typed URL gets the right frame before hydration too.

@@ -23,7 +23,7 @@ import Loading from './loading';
  * The outer athlete fallback (`app/p/loading.tsx`) draws the athlete's frame on an athlete's URL.
  *
  * Next streams this file, not `[profileId]/loading.tsx`, on some navigations into an athlete (at
- * `lg`, Household settings → Rename, every run: `FrameForRoute` in `nav-rail-memory.tsx`). It drew
+ * `lg`, Household settings → Rename, in most runs: `FrameForRoute` in `nav-rail-memory.tsx`). It drew
  * the picker's skeleton there, with no rail, so the column jumped sideways when the page landed.
  * jsdom has no layout, so this tier proves the markup: on an athlete's URL it is the inner file's,
  * byte for byte; on `/p` it is the picker's, with no rail. The geometry at 1280px is

@@ -15,7 +15,7 @@ import AthleteLoading from './[profileId]/loading';
  *
  * 🔴 **But this file still fronts athlete routes sometimes, so on one it draws the athlete's
  * fallback.** Next streams this outer boundary, not `[profileId]/loading.tsx`, on some navigations
- * into an athlete: at `lg`, Household settings → Rename did, every run, because the rail's
+ * into an athlete: at `lg`, Household settings → Rename did in most runs, because the rail's
  * prefetches of the day pages tip the router to it (`FrameForRoute` in `nav-rail-memory.tsx` has
  * the probe). Anywhere under `/p` but `/p` itself it renders exactly what that file renders, rail
  * and shape by route, so the frame is the same whichever file Next picks.
