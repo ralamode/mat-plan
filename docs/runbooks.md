@@ -2675,8 +2675,8 @@ the kind of thing someone asking to be deleted does not expect to be kept. It is
   (its copies go with it; then deleted with the household's own entry, never before it). This holds
   every such entry written since `PRIV-3` 3b-ii (2026-12-10): none is deleted by date while its
   answer waits _(maintainer, 2026-12-10, `lane/erasure/3c-retention`)_. ⚠️ **The hold has no date
-  limit** while `clear-copy-names` is not built: that is the decision as approved, and whether it
-  gets one (as `held: maintainer` and `refused: asked again` do) is with the maintainer. **A household request cancelled before anything was
+  limit** while `clear-copy-names` is not built: it stays open until 3c-iii ships _(maintainer,
+  2026-12-11)_. **A household request cancelled before anything was
   written** (in the 7-day pause, before the (d) repoint) has its entry deleted then; a `cancelled
 after the (d) repoint` entry is deleted 6 hours after its restore branch's recorded expiry (7 days after the last repoint pair's `COMMIT`).
   Keep only a dateless count if you want to know how many deletions have been run.

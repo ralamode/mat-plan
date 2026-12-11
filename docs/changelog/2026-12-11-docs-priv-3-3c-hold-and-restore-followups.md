@@ -6,11 +6,11 @@
     while the script that clears the name has not been written yet: the answer would have been lost
     before it could run. Now the entry is kept until the name is cleared (then 7 days and 6 hours
     after that) or the copy is removed. This covers every such answer recorded since the program
-    removal shipped on 2026-12-10, has no date limit yet (the maintainer decides one), and ends
+    removal shipped on 2026-12-10, has no date limit until the name-clearing script ships (the maintainer's decision), and ends
     early if the answer is withdrawn or the household is erased. Nothing new is kept in the entry.
   - The privacy notice says so, lists "clear the name" among the choices with the fact that it
     cannot be done yet, and adds a "What changed on 11 December 2026" entry.
-  - The restore runbook (awaiting the maintainer's confirmation): a deleted household may be put
+  - The restore runbook (confirmed by the maintainer): a deleted household may be put
     back only when the adult who signed its consent form both asked for the deletion and asks for
     it back, which meets both the plan's "the deletion's verified requester" and the notice's "the
     adult who signed". A deletion another owner asked for is not put back by this procedure. The
