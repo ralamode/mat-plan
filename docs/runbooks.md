@@ -3935,10 +3935,15 @@ The notice and inventory §8 have stated this rule since 2026-12-11 (with migrat
 The rule: an unused admission is deleted at a weekly clean-up, by hand, once 30 days have passed
 since it expired (notice, inventory §8). Each run also does this, by hand:
 
-1. **For each purged address whose household was never set up** (no Clerk account for it holds a
-   membership in `household_members`), delete its signed consent form from Drive and then from
-   Drive's trash, and its consent-form email thread from the mailbox _(maintainer, 2026-12-11,
-   #1022 decision 4)_. Note the date in the ops notes, never the address.
+1. **For each address the dry run lists, before the apply,** find its signed consent form and its
+   consent-form email thread. ⛔ **Ask whether the form's signer set up a household, not whether
+   this address did:** a parent invited at one address is often re-invited at another (sign-in is
+   Google-only, and an address outside printable ASCII is refused), and a used admission keeps no
+   email to link the two. Read the thread: if the signer was admitted at any other address, or the
+   form is the one on file for any household, **keep it**; if that is unclear, keep it and ask the
+   maintainer. Otherwise delete the form from Drive and then from Drive's trash, and the thread from
+   the mailbox _(maintainer, 2026-12-11, #1022 decision 4)_. Note the date in the ops notes, never
+   the address.
 
 ---
 
