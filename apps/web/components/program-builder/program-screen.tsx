@@ -1,11 +1,11 @@
 'use client';
 
 import type { ProgramActions, ProgramView } from '@mat-plan/shared';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { NAME_WRAP_CLASS, NAV_LINK_CLASS } from '@/lib/constants';
 
-import { takeArrival } from '@/lib/arrival';
+import { takeArrival, takeArrivalAthlete } from '@/lib/arrival';
 import { BUILDER_COPY, usedByText } from './builder-text';
 import { ProgramHeader } from './program-header';
 import { PROGRAMS_PATH } from '@/lib/program-routes';
@@ -37,6 +37,10 @@ import { BuilderLink } from './route-link';
  * saved workout is listed, and the bar says it was saved. Only if focus is on `<body>`, where the
  * editor's unmounted Save left it; a page opened any other way moves nothing.
  *
+ * **Arriving from the starter's copy with an athlete** (Beta 1 crossing 2): the note's athlete is
+ * kept for the page's life and handed to Put on, which matches it against its own candidates
+ * (untrusted, `put-on-dialog.tsx`), through `useArrivedAthlete` below. A `null` take never clears it.
+ *
  * **The bar can carry a button** (BETA1-G1 P2b: Move back after a move). The line is always the
  * bar's first child, so its live region never remounts when a button appears; below 20rem of bar
  * (200% text on a phone) the button stacks under the line. **The bar never covers the focused
@@ -62,6 +66,33 @@ export function keepAboveBar(bar: HTMLElement) {
   if (bar.contains(at) || at.closest('[role="dialog"]')) return;
   const over = at.getBoundingClientRect().bottom - bar.getBoundingClientRect().top;
   if (over > 0) window.scrollBy(0, over + ABOVE_BAR_PX);
+}
+
+/**
+ * The athlete the starter's copy named for this program (`takeArrivalAthlete`), kept for this
+ * screen's life, keyed by program. The note is per-document module state that exists only on the
+ * client (the server's copy is empty), so it is read through `useSyncExternalStore`: `null` on the
+ * server and at hydration, then taken once the store is subscribed. A second subscribe (StrictMode,
+ * or a remount of the same store) takes `null` and keeps what it has. Untrusted: `PutOn` matches it.
+ */
+function useArrivedAthlete(programPublicId: string): string | null {
+  const [kept] = useState(() => new Map<string, string>());
+  const subscribe = useCallback(
+    (changed: () => void) => {
+      const athlete = takeArrivalAthlete(programPublicId);
+      if (athlete) {
+        kept.set(programPublicId, athlete);
+        changed();
+      }
+      return () => {};
+    },
+    [kept, programPublicId],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => kept.get(programPublicId) ?? null,
+    () => null,
+  );
 }
 
 export function ProgramScreen({ program, actions }: ProgramScreenProps) {
@@ -92,6 +123,7 @@ export function ProgramScreen({ program, actions }: ProgramScreenProps) {
     if (!at || at === document.body) document.getElementById(WORKOUTS_HEADING_ID)?.focus();
     report(said);
   }, [programPublicId, report]);
+  const startedFrom = useArrivedAthlete(programPublicId);
   return (
     // Controls scroll clear of the status bar when focused near the bottom: its measured height,
     // and 7rem (a two-line message and the iPhone's home bar) until the first measure.
@@ -121,6 +153,7 @@ export function ProgramScreen({ program, actions }: ProgramScreenProps) {
         chooseDays={!!actions.changeDays}
         // Move a day shows once `moveWorkout` is wired (chunk 2w; the preview's fake has it).
         moveWorkout={actions.moveWorkout}
+        startedFrom={startedFrom}
         onStatus={report}
         statusSeq={seq}
       />
