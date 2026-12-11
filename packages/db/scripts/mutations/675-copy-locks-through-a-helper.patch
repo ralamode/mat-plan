@@ -1,0 +1,20 @@
+diff --git a/packages/db/src/writers/program/copy-workout.ts b/packages/db/src/writers/program/copy-workout.ts
+index 2d10f6ba..8f3b0688 100644
+--- a/packages/db/src/writers/program/copy-workout.ts
++++ b/packages/db/src/writers/program/copy-workout.ts
+@@ -15,6 +15,7 @@ import { schema } from '../../client';
+ import type { HouseholdScope } from '../../scope';
+ import { setLocalLockTimeout, type Executor } from '../executor';
+ import { insertWorkoutOwnedBy, liveTemplateBlockIn } from '../ownership';
++import { lockProgram } from './assign';
+ import { refuse } from './refuse';
+ 
+ /**
+@@ -154,6 +155,7 @@ export async function copyWorkout(
+       .for('key share', { of: schema.workouts });
+     const source = sourceRows[0];
+     if (!source) return refuse(PROGRAM_REFUSAL.not_found);
++    await lockProgram(tx, scope, draft.toProgramPublicId);
+     type Item = NonNullable<(typeof sourceRows)[number]['item']>;
+     type Quantity = NonNullable<(typeof sourceRows)[number]['quantity']>;
+     const items: Array<{ item: Item; quantities: Quantity[] }> = [];

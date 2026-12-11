@@ -1,7 +1,13 @@
-import { DayNavTodayRowSkeleton, RememberedSwitcher } from '@/components/layout/nav-rail-memory';
+import {
+  DayNavTodayRowSkeleton,
+  RememberedSwitcher,
+  ShapeForRoute,
+} from '@/components/layout/nav-rail-memory';
 import { AppShell } from '@/components/layout/app-shell';
 import { LoadingStatus } from '@/components/layout/loading-announcer';
 import { Skeleton } from '@/components/ui/skeleton';
+
+import { RenameSkeleton } from './edit/rename-skeleton';
 
 /**
  * The day subtree's Suspense fallback (`UI-5`).
@@ -28,8 +34,20 @@ import { Skeleton } from '@/components/ui/skeleton';
  * is trusted even when it is stale elsewhere:** another athlete added, archived or renamed on
  * another phone still draws the row as this tab last saw it, so the page can move on landing. From
  * four athletes to three, where the pills stop wrapping, it moves 52px up where the old 44px bar
- * happened to match. 🔴 **Gated on the pathname** because this fallback also serves `/edit` and
- * `/routine`, which have no switcher row: drawing one there would trade one jump for another.
+ * happened to match. 🔴 **Gated on the pathname:** this fallback also serves `/edit` and
+ * `/routine`, which have no switcher row. `ShapeForRoute` (below) now draws the day shape on the
+ * day page's path only, so the switcher's own gate is a second line of defence.
+ *
+ * **One fallback, three shapes** (`ShapeForRoute` in `nav-rail-memory.tsx`). Next streams this file, not a nearer one,
+ * when a navigation enters an athlete from outside it at phone and tablet widths: Settings → Rename
+ * streams it (measured on a production build with the navigation held, 2026-12-10; at 1280px Next
+ * streams `app/p/loading.tsx` instead). Until then it always drew the day page, so Rename replaced a
+ * switcher bar, two day-nav bars, a notice and two sections with a kind line, a field and Save,
+ * each at a different height. It now draws the day page's shape on the day page's path, Rename's
+ * (`edit/rename-skeleton.tsx`) on Rename's, and a header (back link and heading) on any other path.
+ * ⚠️ **Not a `loading.tsx` per route** while this file exists: a nested one never showed, because
+ * Next stops at this outer boundary. Moving the day page into a route group `(day)/` lets a nested
+ * one show (probed); that moves the day page's own files, so it is a separate change.
  */
 export default function Loading() {
   return (
@@ -47,19 +65,32 @@ export default function Loading() {
         nothing under a finger. Then the sections. A frame that reserves the wrong shape buys
         nothing over reserving none.
       */}
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-11 w-32" />
-        <Skeleton className="h-9 w-48" />
-        <RememberedSwitcher placeholder={<Skeleton className="h-11 w-48 lg:hidden" />} />
-        <Skeleton className="h-11 w-full" />
-        <Skeleton className="h-11 w-full" />
-        <DayNavTodayRowSkeleton />
-      </div>
-      <Skeleton className="h-16 w-full" />
-      <div className="flex flex-col gap-3">
-        <Skeleton className="h-11 w-full" />
-        <Skeleton className="h-11 w-full" />
-      </div>
+      <ShapeForRoute
+        day={
+          <>
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-11 w-32" />
+              <Skeleton className="h-9 w-48" />
+              <RememberedSwitcher placeholder={<Skeleton className="h-11 w-48 lg:hidden" />} />
+              <Skeleton className="h-11 w-full" />
+              <Skeleton className="h-11 w-full" />
+              <DayNavTodayRowSkeleton />
+            </div>
+            <Skeleton className="h-16 w-full" />
+            <div className="flex flex-col gap-3">
+              <Skeleton className="h-11 w-full" />
+              <Skeleton className="h-11 w-full" />
+            </div>
+          </>
+        }
+        rename={<RenameSkeleton />}
+        other={
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-11 w-32" />
+            <Skeleton className="h-9 w-48" />
+          </div>
+        }
+      />
     </AppShell>
   );
 }

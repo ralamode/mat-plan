@@ -61,6 +61,7 @@ const ROOTS = [
   'app/p/page.tsx',
   'app/p/loading.tsx',
   'app/settings/layout.tsx',
+  'app/settings/loading.tsx',
   'app/settings/page.tsx',
   'app/sign-in/layout.tsx',
   'app/sign-in/[[...rest]]/page.tsx',
