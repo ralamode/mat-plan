@@ -2,6 +2,7 @@
 
 import {
   hasSetRows,
+  LATE_GRACE_MS,
   newId,
   ROW_REFUSAL,
   slotQuantity,
@@ -232,6 +233,12 @@ export function useRow(
   const [toSay, setToSay] = useState<{ text: string } | null>(null);
   /** When the last tap was accepted (its `event.timeStamp`): a double tap is ignored (decided 2). */
   const lastTap = useRef(Number.NEGATIVE_INFINITY);
+  /**
+   * When this row's last Change landed (`performance.now()`, the clock `event.timeStamp` reads), so
+   * a ✓ just after it confirms the set rather than un-ticking it (L6's grace, `press`). Only a
+   * Change that succeeded sets it, and the ✓ it excuses clears it: one grace per Change.
+   */
+  const changeLanded = useRef(Number.NEGATIVE_INFINITY);
 
   const fromPlan = row.logged;
   // When the page's data changes this row (a reload, another phone), an old message no longer
@@ -449,6 +456,7 @@ export function useRow(
     );
     setPending(null);
     if (result.ok) {
+      changeLanded.current = performance.now();
       setOverride({
         kind: 'amended',
         entryPublicId: result.entryPublicId,
@@ -691,6 +699,13 @@ export function useRow(
    * (PERF-3 PR 3): one slot, so a second tap that undoes it clears it. During a Change's save it is
    * dropped, keyboard included. `at` is the tap's own `event.timeStamp` (a stamp from before the
    * last accepted one, which a browser never sends, is never a double tap).
+   *
+   * **L6's grace** (Beta 1 spec § Delta 1; chunk 3a L1-5): a tap on a logged set less than
+   * `LATE_GRACE_MS` after its Change landed confirms what the Change saved and does nothing else:
+   * typing a number into a logged set, then its ✓, is one gesture, and must not un-tick it. It is
+   * judged after the double-tap window and counts as the last tap, so a tap just after it is a double
+   * tap, not an un-tick. A tap stamped before the landing (it was made while the Change saved) is
+   * inside the grace too. Nothing is said: the row has not changed.
    */
   async function press(at: number) {
     if (!canWrite) return;
@@ -698,6 +713,10 @@ export function useRow(
     const since = at - lastTap.current;
     if (since >= 0 && since < TICK_DOUBLE_TAP_MS) return;
     lastTap.current = at;
+    if (logged !== null && !busy && at - changeLanded.current < LATE_GRACE_MS) {
+      changeLanded.current = Number.NEGATIVE_INFINITY;
+      return;
+    }
     if (busy) {
       // 🔴 The last tap wins. The SLOT is read as it is now (`keptNow`): after the effect has sent
       // a kept tap and before the next render, the closure still shows that tap kept, and a tap
