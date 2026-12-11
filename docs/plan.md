@@ -2782,6 +2782,57 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   Until this ships, `SECURITY.md`'s "defined retention/delete path" is unmet, and this paragraph is the
   record that the gap is known.
 
+<a id="del-1"></a>
+
+- **DEL-1 — the household owner deletes the household from the app, with 7 days to cancel.**
+  _(maintainer, 2026-12-10; after Beta 1's invite work; not scoped.)_ Today a family asks by email:
+  the maintainer confirms on the consent-form thread, waits out a 7-day pause, then runs `PRIV-3`'s
+  guarded scripts ([runbooks.md](./runbooks.md) → "Delete a household and everyone in it";
+  [notice.md](./privacy/notice.md) → "Deleting your data"). This row moves the asking and the pause
+  into the app, behind step-up, which is where the [CRUD-1 spec](./specs/crud-1-fix-it-yourself.md)
+  already puts household deletion (Out of scope: "beta-1 → Beta 1, behind step-up").
+  - **The shape:** the owner confirms in Household settings, and the household is pending for 7 days.
+    Nothing is removed during the pause, and signing in offers **Cancel deletion**. When the pause
+    ends, the erase runs automatically through the `PRIV-3` core: the same proved table list, never a
+    second delete path.
+  - **Mistakes and fraud:** `OPS-3`'s restore tool ([plan](./plans/ops-3-restore-drill.md); built,
+    not yet drilled) is the operator's break-glass for a **household** deletion made by mistake or
+    obtained by fraud, on the notice's terms: within the 7 days the restore point is held after the
+    erase, asked by the consent-form signer. It does not put back one athlete, so for decision 3 the
+    pause and its confirmation are the whole protection. A restore from a backup holds every family's data, so it is never self-serve.
+  - **Decided** _(maintainer, 2026-12-10; this wording approved 2026-12-11)_:
+    1. **Only the household owner can delete the household.** Another adult can delete their own data,
+       or unlink it from the household, but not the household (CRUD-1's Q6 and its roles table
+       already make deleting an athlete or the household an owner act). In the app, the adult's half
+       waits for `ID-1`: knowing which profile is a login's own, and that it is an adult's, is that
+       row's one policy (keep-open items 1 and 5). Until then it stays the notice's request by email,
+       and unlinking must be squared with CRUD-1's "a transfer is an owner act at both ends".
+    2. **Before confirming, an adult who deletes is told what happens to the children's data.**
+    3. **Deleting one athlete gets the same 7-day pause.** This answers CRUD-1's Q11 (the spec's Q11
+       cell is updated when this row is planned).
+  - **Open, for a refine-idea session with the maintainer:**
+    1. Who may cancel during the pause when the owner is not the consent-form signer. The notice ties
+       putting a household back to the signer, so the two rules must agree.
+    2. The step-up re-confirmation: what the owner proves again before confirming.
+    3. The scheduled job that runs the erase. It is the app's first automated write to production, so
+       it gets its own plan and the security lens.
+    4. Who is told that a deletion is pending, and by what channel, and whether another member or a
+       second owner sees it or can cancel it.
+  - **Kept as they are:** an adult athlete's own erasure, which the owner is told about and cannot
+    cancel (the notice's rule); deletion stays web-only for a native client
+    ([ADR 0010](./decisions/0010-api-transports.md), household admin); the owner check goes through
+    `getHouseholdScope()`, and "unlink from the household" is built so as not to foreclose `ID-1`'s
+    athlete who leaves a household with their history (its keep-open items 1, 2, 4 and 5). The
+    pending state is keyed on the household or the profile's own id, never on a login or on
+    `(household_id, profile)` (items 3 and 4).
+  - **Owes when it is planned:** a plan with its panel (a new screen, a pending state in the schema,
+    auth, a runner: the plan threshold), the UX panel before any screen, and the notice and the
+    [data inventory](./privacy/data-inventory.md) updated in the same PR as the behaviour: the email
+    confirmation and the pause change, and the pending state is a new stored fact. The plan says,
+    for each step of the runbook outside the database (the ledger, the restore point, the sign-in
+    accounts, the signed form, the full copy, the questions asked first, the day-7 re-confirm),
+    whether the job does it, an operator still does, or the notice changes.
+
 ## AUDIT-1 — baseline audit fix queue ([report](./audits/2026-09-30-baseline.md))
 
 `review-pr` in audit mode over the whole repo at `78ec41a` (2026-09-30): **2 P0 · 5 P1 · 7 P2**, plus

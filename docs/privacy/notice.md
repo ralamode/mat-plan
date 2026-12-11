@@ -1,6 +1,6 @@
 # Privacy notice — mat-plan
 
-**Last updated: 2026-12-10. This is a beta.**
+**Last updated: 2026-12-11. This is a beta.**
 
 mat-plan is a training log for young athletes. It records what a child did in a session — the
 movements, the sets and reps, the weight lifted, and their bodyweight when they weigh in. That is
@@ -324,8 +324,9 @@ request: every athlete in the app was added by someone using the app.
 
 - a program only that athlete was ever on;
 - a workout copied out of such a program into another of your programs, which keeps its own copy of
-  the instructions and targets and the name of the program it came from, so you can keep it or have
-  the program it was copied into removed too;
+  the instructions and targets and the name of the program it came from, so you can keep it, ask us
+  to clear that name (we cannot do that yet: until we can, the name stays on the copy), or have the
+  program it was copied into removed too;
 - a movement your household typed that only that athlete's log, or a program you chose to remove,
   used.
 
@@ -346,7 +347,12 @@ a program keeps a record of its own: the internal identifier of the household an
 removed, and of each copied workout we kept with your answer, and whether it was removed. It is
 deleted 7 days and 6 hours after the removal. If we had to ask you again, the record is kept until
 you answer or the 30 days are up: if the program is then kept, the record is deleted straight away;
-if it is removed, 7 days and 6 hours after that.
+if it is removed, 7 days and 6 hours after that. If you asked us to clear the name of the program a
+kept copy came from, the record is kept until we have cleared it, and deleted 7 days and 6 hours
+after that. We cannot clear it yet, so for now that record has no end date. If the copy is removed,
+or you take the answer back, it is deleted then, or 7 days and 6 hours after the program's removal
+if that is later; if your whole household is deleted, it is deleted with your household's own
+record.
 
 **A program, a workout or a movement you typed can't be deleted in the app, but the household owner
 can ask and it is removed.** First we tell you which athletes it affects, and offer a change that
@@ -358,7 +364,7 @@ that touches nobody's data first. When the removal is part of an athlete's erasu
 days of it, no new copy is made: the one saved before the erasure already holds what is removed, and it is deleted 7 days
 after the erasure.
 
-The removal keeps a short record: the internal identifier of what was removed (and, for a rename, the new name), how we confirmed the request, your answers and the dates, and no one's name. It is deleted 7 days and 6 hours after the removal, longer than that copy is kept, so that it outlasts every backup copy we keep that could still hold what was removed.
+The removal keeps a short record: the internal identifier of what was removed (and, for a rename, the new name), how we confirmed the request, your answers and the dates, and no one's name. It is deleted 7 days and 6 hours after the removal, longer than that copy is kept, so that it outlasts every backup copy we keep that could still hold what was removed. If you asked us to clear the name a kept copy of a removed program carries, the record is kept as the erasure section above describes.
 
 What athletes logged keeps its names: a workout's name as it was on the day, the movement
 names, the targets as they were prescribed and the name of a group of exercises stay on their logs,
@@ -396,16 +402,17 @@ both of the steps below stay in place:
   use it to put a household back:** it is a copy of every family's data, so restoring it would also
   undo every other family's changes since it was made. Until a way to put back one household on its
   own is built and tested, the confirmation and the 7-day pause above are the protection. Once that is built, **a deleted household is put back within those 7 days only if the adult who signed its consent
-  form asks**: we confirm it on the email thread that form was exchanged on and wait for the reply
+  form asks, and only for a deletion that adult asked for**: we confirm it on the email thread that form was exchanged on and wait for the reply
   there, exactly as for a deletion, and they sign the consent form again first. Only that adult's
   sign-in gets access back; anyone else gets access again only if that adult invites them. A household deleted because its consent was withdrawn is never put back because someone else asked, and an adult athlete's own erasure stays erased if the household is put back. What is
   being built puts back a whole household, not one athlete.
 - **A short record of the deletion itself.** So that if a backup ever has to be restored, your
   deletion is applied again rather than quietly undone. It holds an internal identifier for your
   household, your login ids, which of them signed the consent form and whether each was deleted or
-  kept, how we confirmed the request, the dates, whether you took a full copy, and whether the
+  kept, whether the adult who signed or another owner asked for the deletion, how we confirmed the
+  request, the dates, whether you took a full copy, and whether the
   deletion has been done — **no names**. If your household is ever put back, it also holds when and
-  on which email thread that was asked, and which backup it was restored from. It is kept outside
+  on which email thread that was asked and when the consent form came back signed again, and which backup it was restored from. It is kept outside
   the source code and the database. It is deleted **7 days and 6 hours** after the deletion (or
   after your household was put back): by then we have deleted the restore point, and the database
   provider's own point-in-time history reaches back only 6 hours. If you cancel before we have changed anything, the record is deleted then; if you cancel after that, it is kept until the backup made for the deletion is deleted, plus 6 hours.
@@ -459,6 +466,7 @@ read and approved it)_.
 the fresh start, covering every re-review above.
 **2026-12-01:** "Technical bits" now says the database keeps the time each thing was saved and, where it applies, last changed and hidden _(the maintainer approved it)_. A deletion request is confirmed on the email thread the signed consent form was exchanged on, not "the channel your invitation came through": invitations now come from the sign-in provider, and replies to them are not known to reach anyone. A request may still arrive at the address under "Asking for anything". An adult athlete asking about their own profile confirms from the address they first wrote from, twice, and the owner confirms which profile is theirs. "Everything here is entered by you" now excepts what is recorded automatically. The household's name is said to be "Home" until setup asks for one _(maintainer, 2026-12-01)_.
 **2026-12-10:** re-reviewed against the deletion record's new format and the restore it serves: every record of a deletion or removal is kept 7 days and 6 hours, the household's record says which sign-in signed the consent form, who may ask for a deleted household to be put back once that is built, and that today a deletion cannot be undone. Later the same day: everything about a person in the record kept when one athlete is erased is listed, the 3-day copy after removing one program, workout or movement is said not to be a way to undo it, and the contact address and this section now come before the change history _(the maintainer approved it)_.
+**2026-12-11:** re-reviewed against keeping a program removal's record until a kept copy's "clear the name" answer has run, rather than deleting it 7 days and 6 hours after the removal; the choice to clear that name is listed, with the fact that we cannot do it yet. Nothing new is kept in that record. The household's deletion record now says whether the signer or another owner asked, and a household is put back only for a deletion the signer asked for _(the maintainer approved it)_.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
@@ -468,6 +476,18 @@ direction of understating what the app protects.
 **This notice must be reviewed again when** a new company starts receiving data, a retention period
 changes, a new kind of information starts being stored, sign-in goes live, or anything is made
 publicly visible. The engineering triggers are in [data-inventory.md](./data-inventory.md).
+
+## What changed on 11 December 2026
+
+- **The record of removing a program is kept longer when it is still waiting to clear a name.** If
+  you asked us to clear the name of the program a kept copy came from, the record is kept until we
+  have done it, rather than deleted 7 days and 6 hours after the removal. We cannot clear names yet.
+  This also applies to answers given since 10 December 2026. Nothing new is kept in it.
+- **When you are asked about a copied workout, you can ask us to clear the name of the program it
+  came from.**
+- **The record of a household's deletion now says whether the adult who signed the consent form or
+  another owner asked for it.** Only a deletion the signer asked for can be put back, at the
+  signer's request.
 
 ## What changed on 10 December 2026
 
