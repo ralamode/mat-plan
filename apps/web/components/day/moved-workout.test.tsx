@@ -190,6 +190,37 @@ describe("the card's Move day line (crossing 1)", () => {
     expect(within(workout('Heavy A')).queryByText(/^Started /)).toBeNull();
   });
 
+  it('a ✓ that fails on an added set stored nothing either: the control comes back', async () => {
+    const plan = fixture('move-destination');
+    const control = show(plan, 'move-destination', <Probe />);
+    const bench = () => card('Heavy A', 'DB bench press');
+    const item = plan.workouts
+      .find((w) => w.name === 'Heavy A')!
+      .items.find((i) => i.name === 'DB bench press')!;
+    const added = Math.max(...item.rows.map((r) => r.set)) + 1;
+    await press(within(bench()).getByRole('button', { name: DAY_COPY.addSetTo('DB bench press') }));
+    // An added set's ✓ never holds "Done ✓" (`saving`), so only its landed write may start it.
+    control.failNext();
+    await press(
+      within(bench()).getByRole('button', {
+        name: DAY_COPY.logLabel(DAY_COPY.setLabel('DB bench press', added)),
+      }),
+    );
+    expect(control.actions.logRow).toHaveBeenCalledTimes(1);
+    expect(control.actions.logRow.mock.calls[0]![0].set).toBe(added);
+    expect(within(workout('Heavy A')).getByRole('button', { name: /^Move Heavy A/ })).toBeTruthy();
+    expect(within(workout('Heavy A')).queryByText(/^Started /)).toBeNull();
+
+    // Control: the same ✓ landing starts it.
+    await press(
+      within(bench()).getByRole('button', {
+        name: DAY_COPY.logLabel(DAY_COPY.setLabel('DB bench press', added)),
+      }),
+    );
+    expect(control.actions.logRow).toHaveBeenCalledTimes(2);
+    expect(within(workout('Heavy A')).queryByRole('button', { name: /^Move Heavy A/ })).toBeNull();
+  });
+
   it('says why it stays for a workout started before the visit (a held un-tick or a logged row)', () => {
     const plan = fixture('move-destination');
     const heavy = plan.workouts.find((w) => w.name === 'Heavy A')!;

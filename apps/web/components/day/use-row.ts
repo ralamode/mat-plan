@@ -2,6 +2,7 @@
 
 import {
   hasSetRows,
+  LATE_GRACE_MS,
   newId,
   ROW_REFUSAL,
   slotQuantity,
@@ -102,6 +103,26 @@ type RowError = {
 };
 
 const RETRY: RowResult = { ok: false, reason: ROW_REFUSAL.retry };
+
+/**
+ * Whether a ✓ refused for this reason says THIS ATTEMPT stored nothing (L7's Remove set). Only these
+ * leave a never-stored row removable: `retry` and `own_hidden` may have stored it (a lost answer, a
+ * hidden entry under this attempt's id), and `slot_taken` says the set IS logged, by another phone
+ * (correctness review of L1-5, P1-1). It is not a promise that the slot is empty: the writer judges
+ * `program_changed`, `not_scheduled` and `bad_value` before it looks at the slot, so another phone's
+ * set may be there; each of those asks for a reload, which shows it. A `Record`, so a new refusal
+ * word is a compile break here, never removable by default.
+ */
+const NOTHING_STORED: Record<RowRefusal, boolean> = {
+  program_changed: true,
+  not_scheduled: true,
+  closed_day: true,
+  bad_value: true,
+  not_found: true,
+  slot_taken: false,
+  own_hidden: false,
+  retry: false,
+};
 
 async function settle(write: () => Promise<RowResult>): Promise<RowResult> {
   try {
@@ -232,6 +253,12 @@ export function useRow(
   const [toSay, setToSay] = useState<{ text: string } | null>(null);
   /** When the last tap was accepted (its `event.timeStamp`): a double tap is ignored (decided 2). */
   const lastTap = useRef(Number.NEGATIVE_INFINITY);
+  /**
+   * When this row's last Change landed (`performance.now()`, the clock `event.timeStamp` reads), so
+   * a ✓ just after it confirms the set rather than un-ticking it (L6's grace, `press`). Only a
+   * Change that succeeded sets it, and the ✓ it excuses clears it: one grace per Change.
+   */
+  const changeLanded = useRef(Number.NEGATIVE_INFINITY);
 
   const fromPlan = row.logged;
   // When the page's data changes this row (a reload, another phone), an old message no longer
@@ -298,6 +325,24 @@ export function useRow(
   const tapKept = keptTap !== null;
   /** Not quiet: a write in flight, or a tap kept behind one. */
   const busy = pending !== null || tapKept;
+  /**
+   * The row holds a stored entry, or has this visit: a ✓ or re-tick that landed, a Change, an
+   * un-tick (its entry is hidden, not gone), or the page's data showing one. Latched for the visit,
+   * so a set that was ever stored is never "not logged yet" again (L7's Remove set), and reported
+   * once to the day, which starts the workout on it (the card's Move day line).
+   */
+  const holdsEntry = settled !== null || unticked !== null;
+  const [wasStored, setWasStored] = useState(holdsEntry);
+  if (holdsEntry && !wasStored) setWasStored(true);
+  const stored = holdsEntry || wasStored;
+  /**
+   * A ✓ of this row got an answer that does not say nothing was stored (`NOTHING_STORED`): `retry`
+   * (a dropped connection included, `settle`), `own_hidden` or `slot_taken`. The entry may exist (or
+   * does, on another phone), so the row is never offered
+   * as "not logged yet" (L7's Remove set) for the rest of the visit; "Try again" resends the same
+   * `clientId`, which settles it (UX review of L1-5, P1-1).
+   */
+  const [unsure, setUnsure] = useState(false);
   /** What the row holds through a ✓ or un-tick and the tap kept behind it. */
   const through: RowValues | null =
     pending?.write === 'tick'
@@ -387,6 +432,11 @@ export function useRow(
   const shownError = canWrite ? error : null;
   const notSaved = shownError?.counts === true;
 
+  const { setRowStored } = day;
+  useLayoutEffect(() => {
+    if (stored) setRowStored(rowKey);
+  }, [stored, rowKey, setRowStored]);
+
   // 12c-iii: any message on the row (a refused un-tick's Reload, a failed ✓) keeps its workout from
   // offering "Collapse": nothing failed is ever behind a line.
   const { setRowBusy } = day;
@@ -449,6 +499,7 @@ export function useRow(
     );
     setPending(null);
     if (result.ok) {
+      changeLanded.current = performance.now();
       setOverride({
         kind: 'amended',
         entryPublicId: result.entryPublicId,
@@ -486,6 +537,7 @@ export function useRow(
     // (`SetRow` reports that from a layout effect too): reported here, it would tint the card for
     // one commit with the message on screen (day-page.md invariant 26).
     if (write === 'tick') reportShown(false);
+    if (write === 'tick' && !NOTHING_STORED[reason]) setUnsure(true);
     // A tap kept behind a refused save is dropped, never sent (PERF-3 PR 3, U5, review P1-1 and
     // P2-1). The row then shows what that tap asked for, so it does not count as "not saved" and
     // does not ask to try again, which would log what the person had just undone; a save whose
@@ -691,6 +743,14 @@ export function useRow(
    * (PERF-3 PR 3): one slot, so a second tap that undoes it clears it. During a Change's save it is
    * dropped, keyboard included. `at` is the tap's own `event.timeStamp` (a stamp from before the
    * last accepted one, which a browser never sends, is never a double tap).
+   *
+   * **L6's grace** (Beta 1 spec § Delta 1; chunk 3a L1-5): a tap on a logged set less than
+   * `LATE_GRACE_MS` after its Change landed confirms what the Change saved and does nothing else:
+   * typing a number into a logged set, then its ✓, is one gesture, and must not un-tick it. It is
+   * judged after the double-tap window and counts as the last tap, so a tap just after it is a double
+   * tap, not an un-tick. A tap stamped before the landing (it was made while the Change saved) is
+   * inside the grace too, by the same 700 ms: a stamp further back is not a tap on this Change
+   * (correctness review of L1-5, P2-3). Nothing is said: the row has not changed.
    */
   async function press(at: number) {
     if (!canWrite) return;
@@ -698,6 +758,11 @@ export function useRow(
     const since = at - lastTap.current;
     if (since >= 0 && since < TICK_DOUBLE_TAP_MS) return;
     lastTap.current = at;
+    const sinceChange = at - changeLanded.current;
+    if (logged !== null && !busy && Math.abs(sinceChange) < LATE_GRACE_MS) {
+      changeLanded.current = Number.NEGATIVE_INFINITY;
+      return;
+    }
     if (busy) {
       // 🔴 The last tap wins. The SLOT is read as it is now (`keptNow`): after the effect has sent
       // a kept tap and before the next render, the closure still shows that tap kept, and a tap
@@ -824,6 +889,11 @@ export function useRow(
     kept: logged ? null : busy ? through : !hasField && unticked ? unticked.values : null,
     /** Not quiet: a write in flight or a tap kept behind one (the dashed ✓, "Saving…"). */
     pending: busy,
+    /**
+     * L7: nothing of this row is or may be stored, and nothing is in flight or kept: a set added
+     * this visit and never logged, which its set table may offer to remove.
+     */
+    removable: !stored && !unsure && !busy && logged === null,
     /** A Change is saving: the one write whose ✓ is `aria-disabled` (a tap then is dropped). */
     amending: pending?.write === 'amend',
     /** The stored entry, for Change; `null` while a ✓ or un-tick is in flight. */

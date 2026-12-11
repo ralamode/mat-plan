@@ -391,6 +391,9 @@ const STATES = {
   // (the ✓ and its numbers follow the tap at once), still dashed and busy until the save lands.
   // Interaction-only, as `day-set-saving`.
   'day-tap-kept': null,
+  // Beta 1 L7 (chunk 3a L1-5) — "+ Add set" pressed on the first set card: the added row, and
+  // "Remove set n" in the button's place. Interaction-only: an added row is never stored.
+  'day-remove-set': null,
   // Round 3 on #180 — a save the plausibility bound REJECTS: the alert under the field, the typed value
   // and the chosen unit still there (React 19's form reset used to wipe both). Interaction-only.
   'bodyweight-rejected': null,
@@ -848,6 +851,16 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
         el?.getAttribute('aria-pressed') === 'false' && el.getAttribute('aria-busy') === 'true',
       await last.elementHandle(),
     );
+  },
+  'day-remove-set': async (page) => {
+    const addSet = page.getByRole('button', { name: /^Add set to / }).first();
+    if ((await addSet.count()) === 0) {
+      throw new Error('day-remove-set: no set card with "+ Add set" on this day; pass a ?d=');
+    }
+    await addSet.click();
+    const remove = page.getByRole('button', { name: /^Remove set \d+ of / }).first();
+    await remove.waitFor();
+    await remove.evaluate((el) => el.closest('li')?.scrollIntoView({ block: 'center' }));
   },
   'switcher-switch-held': async (page) => {
     const switcher = page.locator(`nav[aria-label="${ATHLETE_SWITCHER_LABEL}"]`);
