@@ -1,21 +1,40 @@
-import { BODYWEIGHT_UNITS, DEFAULT_BODYWEIGHT_UNIT } from '@mat-plan/shared';
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import {
+  BODYWEIGHT_BOUNDS,
+  BODYWEIGHT_UNITS,
+  DEFAULT_BODYWEIGHT_UNIT,
+  PRACTICE_MINUTES_MAX,
+  QUANTITY_DECIMALS,
+  SURE_GRACE_MS,
+} from '@mat-plan/shared';
+import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { WEIGH_IN_COPY } from '../components/day/weigh-in-copy';
-import { AMEND_COPY, BODYWEIGHT_COPY, LAST_TIME_PREFIX, MIN_TAP_TARGET_PX } from '../lib/constants';
+import {
+  AMEND_COPY,
+  athleteRoutinePath,
+  BODYWEIGHT_COPY,
+  LAST_TIME_PREFIX,
+  MIN_TAP_TARGET_PX,
+  PRACTICE_COPY,
+  ROUTINE_COPY,
+} from '../lib/constants';
 import { formatValueUnit } from '../lib/entries/format-value-unit';
 import { noteWhen, sinceWhen } from '../lib/entries/last-time';
+import { LIFE_ACTIVITIES } from '../lib/life/life-activities';
 
-import { expectNoAxeViolations, expectNoOverflowWithin } from './a11y-checks';
+import { expectNoAxeViolations, expectNoOverflowWithin, expectTapTargets } from './a11y-checks';
 import {
   addAthlete,
   bodyweightSection,
   changeWeight,
   escapeRegExp,
   isoDaysAgo,
+  lifeSection,
   logBodyweight,
   loggedWeight,
+  logPractice,
   openCollapsed,
+  practiceChange,
   shownWeight,
 } from './steps';
 
@@ -29,7 +48,8 @@ import {
  * e2e database is fresh per run, so one athlete per run is this file's cost per test.)
  *
  * With L12's change line on each logged weight (BETA1-G1 3a, L2-1): "First weigh-in" with none before,
- * else the change since yesterday's, on the row, in the ✓'s announcement and describing Change. Not
+ * else the change since yesterday's, on the row, in the ✓'s announcement and describing Change; and
+ * "First weigh-in" again once yesterday's is cleared, since a cleared weigh-in is no "one before". Not
  * in the folded line yet (board `lane/day-page-2/folded-detail-held`).
  *
  * Covered elsewhere: every copy state, the archived refusal and the island's focus rules
@@ -123,6 +143,9 @@ test('log with ✓, change, clear with a blank ✓, then re-enter, with focus at
   await expect(
     section.getByRole('heading').getByRole('button', { expanded: false }),
   ).toHaveAccessibleName(`${BODYWEIGHT_COPY.heading}, ${shownWeight(AGAIN)}`);
+  // Opened, the fresh render's change line is still the one since yesterday's.
+  await openCollapsed(section, BODYWEIGHT_COPY.heading);
+  await expectDescribesChange(page, AGAIN, sinceAgain);
 
   // ── Yesterday: clear it, and its re-entry shows no hint (nothing before it) ────────────────
   await page.goto(`${route}?d=${isoDaysAgo(1)}`, { waitUntil: 'networkidle' });
@@ -130,6 +153,13 @@ test('log with ✓, change, clear with a blank ✓, then re-enter, with focus at
   await clearFrom(page, YESTERDAY);
   await expect(field).toBeFocused();
   await expect(section.getByText(new RegExp(`^${LAST_TIME_PREFIX}`))).toHaveCount(0);
+
+  // ── Today again: with yesterday's cleared, today's weigh-in is the first ───────────────────
+  // A cleared weigh-in is no "one before": the line says so on the row and describes Change.
+  await page.goto(route, { waitUntil: 'networkidle' });
+  await openCollapsed(section, BODYWEIGHT_COPY.heading);
+  await expectDescribesChange(page, AGAIN, WEIGH_IN_COPY.first);
+  await expect(section.getByText(sinceAgain, { exact: true })).toHaveCount(0);
 });
 
 async function clearFrom(page: Page, value: string): Promise<void> {
@@ -159,7 +189,9 @@ async function clearFrom(page: Page, value: string): Promise<void> {
  * On an athlete it creates, as the test above: the reference must be the one weigh-in it logged.
  * Once saved, L12's change line (L2-1) is measured at the same width and text size. Then L2-3: the
  * same note on Change, fitting inside the logged row's editor, and a fix back to a near weight stored
- * at once (the reference is the weigh-in before the day, never the row being changed).
+ * at once (the reference is the weigh-in before the day, never the row being changed). Each field's
+ * width is checked with `WIDEST_WEIGHT` typed in it, not with the shorter weights the flow saves;
+ * Change's editor at 320px with `WIDEST_WEIGHT_TWO_PLACES`, which says why.
  */
 test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   page,
@@ -178,27 +210,9 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   await logBodyweight(page, REFERENCE);
 
   // ── Today, at 320px with the browser's text at 200% ───────────────────────────────────────
-  await page.setViewportSize(SMALLEST_VIEWPORT);
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 2 * BROWSER_TEXT_PX } });
-  await page.goto(route, { waitUntil: 'networkidle' });
-  expect(
-    await page.evaluate(() => getComputedStyle(document.documentElement).fontSize),
-    'the browser text setting is at 200%',
-  ).toBe(`${2 * BROWSER_TEXT_PX}px`);
-  expect(
-    await page.evaluate(() => matchMedia('(max-width: 20rem)').matches),
-    "the form's narrow layout sees the setting",
-  ).toBe(true);
+  await openAtDoubleText(page, route);
 
   const when = noteWhen(isoDaysAgo(0), yesterday);
-  const ref = WEIGH_IN_COPY.refDay(when, shownWeight(REFERENCE));
-  const noteFor = (value: string, diff: number) =>
-    WEIGH_IN_COPY.checkNumber(
-      shownWeight(value),
-      formatValueUnit(diff, DEFAULT_BODYWEIGHT_UNIT),
-      ref,
-    );
   const fix = section.getByRole('button', { name: WEIGH_IN_COPY.fixNumber, exact: true });
 
   // ── A number that fits only the other unit: 32 lb is far from 70 lb, and 32 kg is not ──────
@@ -212,7 +226,7 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   const [beforeTick, afterTick] = WEIGH_IN_COPY.otherUnit(OTHER_UNIT).split('✓');
   const kgNote = section.getByRole('group', {
     name: new RegExp(
-      `^${escapeRegExp(`${noteFor(IN_KG, Number(REFERENCE) - Number(IN_KG))} ${beforeTick}${BODYWEIGHT_COPY.logLabel}`)}\\s?` +
+      `^${escapeRegExp(`${farNoteName(IN_KG, REFERENCE, when)} ${beforeTick}${BODYWEIGHT_COPY.logLabel}`)}\\s?` +
         `${escapeRegExp(afterTick!)}$`,
     ),
   });
@@ -231,8 +245,7 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   const FAR = '77.9';
   await field.fill(FAR);
   await tick.click();
-  const farDiff = Math.round((Number(FAR) - Number(REFERENCE)) * 10) / 10;
-  const note = section.getByRole('group', { name: noteFor(FAR, farDiff), exact: true });
+  const note = section.getByRole('group', { name: farNoteName(FAR, REFERENCE, when), exact: true });
   await expect(note).toBeFocused();
   await expect(section.getByRole('alert')).toHaveCount(0);
   // L16: a soft note takes focus and the region stays quiet; the field is described by the note.
@@ -244,11 +257,11 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   await expect(loggedWeight(page, FAR)).toHaveCount(0);
 
   // L16's layout, with the note open: nothing in the section spills past its box or the screen.
-  await expectSectionFits(page, 'the weigh-in with its note at 320px, 200% text');
-  expect(
-    await field.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth),
-    'the typed weight fits its field',
-  ).toBe(true);
+  await expectSectionFits(
+    page,
+    bodyweightSection(page),
+    'the weigh-in with its note at 320px, 200% text',
+  );
   // The two answers: Fix first, Save second, stacked, each inside the note and at least 44px tall.
   const save = section.getByRole('button', {
     name: WEIGH_IN_COPY.saveValue(shownWeight(FAR)),
@@ -270,9 +283,27 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   expect(saveBox.y, 'Save sits below Fix').toBeGreaterThanOrEqual(fixBox.y + fixBox.height);
   await expectNoAxeViolations(page, 'the far weigh-in note at 320px, 200% text');
 
-  // ── Typing clears the note: it was about that number ──────────────────────────────────────
-  await field.fill(`${FAR}5`);
+  // ── Typing clears the note: it was about that number. The widest weight fits the field ────
+  await field.fill(WIDEST_WEIGHT);
   await expect(note).toHaveCount(0);
+  await expectSectionFits(page, section, 'the weigh-in with the widest weight at 320px, 200% text');
+  expect(
+    await field.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth),
+    `320px: the widest weight (${WIDEST_WEIGHT}) fits its field`,
+  ).toBe(true);
+  // Where the row wraps (bodyweight-form.tsx's docblock): at 320px the field takes the line, and
+  // the unit and the ✓ wrap beneath it, side by side.
+  await expectWeighInWrap(page, '320px, 200% text', { unitBeneath: true });
+  // At 390px the three once shared a line and the field held ~70px of text: the commonest phone.
+  await page.setViewportSize({ width: 390, height: SMALLEST_VIEWPORT.height });
+  await expectSectionFits(page, section, 'the weigh-in with the widest weight at 390px, 200% text');
+  expect(
+    await field.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth),
+    `390px: the widest weight (${WIDEST_WEIGHT}) fits its field`,
+  ).toBe(true);
+  // At 390px the unit stays beside the field and the ✓ wraps beneath them, alone.
+  await expectWeighInWrap(page, '390px, 200% text', { unitBeneath: false });
+  await page.setViewportSize(SMALLEST_VIEWPORT);
   await field.fill(FAR);
   await tick.click();
   await expect(note).toBeFocused();
@@ -287,7 +318,11 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
 
   // ── L12's change line, at 320px with 200% text: on the row, describing Change, and fitting ──
   await expectDescribesChange(page, FAR, sinceFar);
-  await expectSectionFits(page, 'the logged weigh-in and its change line at 320px, 200% text');
+  await expectSectionFits(
+    page,
+    bodyweightSection(page),
+    'the logged weigh-in and its change line at 320px, 200% text',
+  );
   await expectNoAxeViolations(page, 'the logged weigh-in and its change line at 320px, 200% text');
 
   // ── L2-3: the same note on Change, measured from yesterday's, never from the row being changed ─
@@ -297,17 +332,25 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   const amendTick = section.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel, exact: true });
   const FARTHER = '90';
   await changeWeight(page, FAR).click();
+  // The editor's field is narrower than the first log's. At 320px it holds every weight to two
+  // places, not WIDEST_WEIGHT (`WIDEST_WEIGHT_TWO_PLACES` says why); 390px below types the widest.
+  await editor.fill(WIDEST_WEIGHT_TWO_PLACES);
+  await expectChangeLineFits(
+    page,
+    `320px, 200% text, ${WIDEST_WEIGHT_TWO_PLACES} typed`,
+    weighInChange(page),
+  );
   await editor.fill(FARTHER);
   await amendTick.click();
   const changeNote = section.getByRole('group', {
-    name: noteFor(FARTHER, Number(FARTHER) - Number(REFERENCE)),
+    name: farNoteName(FARTHER, REFERENCE, when),
     exact: true,
   });
   await expect(changeNote).toBeFocused();
   await expect(section.getByRole('alert')).toHaveCount(0);
   await expect(loggedWeight(page, FAR)).toBeVisible();
   // Inside Change's editor, which sits in the logged row's padding: narrower than the first log's.
-  await expectChangeLineFits(page, '320px, 200% text');
+  await expectChangeLineFits(page, '320px, 200% text', weighInChange(page));
   const changeSave = section.getByRole('button', {
     name: WEIGH_IN_COPY.saveValue(shownWeight(FARTHER)),
     exact: true,
@@ -335,16 +378,161 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   await expectNoAxeViolations(page, 'Change with its note at 320px, 200% text');
   // The commonest phone width at the same text size: one line would leave the field ~41px there.
   await page.setViewportSize({ width: 390, height: SMALLEST_VIEWPORT.height });
-  await expectChangeLineFits(page, '390px, 200% text');
+  await expectChangeLineFits(page, '390px, 200% text', weighInChange(page));
+  await editor.fill(WIDEST_WEIGHT);
+  await expect(changeNote).toHaveCount(0);
+  await expectChangeLineFits(page, `390px, 200% text, ${WIDEST_WEIGHT} typed`, weighInChange(page));
 
   // Fixing the far 77.9 back to a near weight is stored at once: yesterday's 70 is the reference.
   const FIXED = '70.4';
   await editor.fill(FIXED);
-  await expect(changeNote).toHaveCount(0);
   await amendTick.click();
   await expect(loggedWeight(page, FIXED)).toBeVisible({ timeout: 15_000 });
   await expect(status).toHaveText(BODYWEIGHT_COPY.announcedChanged(shownWeight(FIXED)));
   await expect(changeWeight(page, FIXED)).toBeFocused();
+});
+
+/**
+ * **L13's two ✓ timing rules, live: a ✓ inside the grace is ignored, and a ✓ after it stores** (spec
+ * K8; `SURE_GRACE_MS`). A double tap on ✓ is not an answer to the note, so it must save nothing; a
+ * later ✓ on the same number is one, so it must save it. Both on the first log (`bodyweight-form.tsx`)
+ * and on Change (`bodyweight-amend.tsx` through the shared editor), which ask through two call sites
+ * of the same hook. The fake-clock unit tests in `bodyweight-section.test.tsx` hold the boundary to
+ * the millisecond; this holds the wiring: what reaches the server.
+ *
+ * **What it counts:** every Server Action POST from today's page. The held ✓ sends nothing (the count
+ * is unchanged after the double tap), and the ✓ after the grace sends exactly one.
+ *
+ * **The clock:** Playwright's, installed before the page loads and left running at real speed, so the
+ * page behaves as usual. For the double tap the page's `Date.now()` is stopped (`setFixedTime`; its
+ * timers keep running), so the note and the second ✓ read the same instant however slow the runner
+ * is: real-time taps "straight after" flake on a busy machine (docs/lessons.md). `setSystemTime` then
+ * restarts it exactly `SURE_GRACE_MS` later, the first instant the grace lets a ✓ through, without a
+ * real one-second wait and without firing the page's timers early.
+ *
+ * At the default viewport: 320px at 200% text is the test above's. On an athlete it creates, as the
+ * tests above.
+ */
+test('a second ✓ inside the grace saves nothing, and a ✓ after it saves, on the first log and on Change', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  await page.clock.install();
+  const route = await addKid(page, 'L13-GRACE', testInfo);
+  const section = bodyweightSection(page);
+  const field = section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true });
+  const tick = section.getByRole('button', { name: BODYWEIGHT_COPY.logLabel, exact: true });
+  const status = section.getByRole('status');
+
+  // ── The reference: yesterday's weigh-in ────────────────────────────────────────────────────
+  const REFERENCE = '70';
+  const yesterday = isoDaysAgo(1);
+  await page.goto(`${route}?d=${yesterday}`, { waitUntil: 'networkidle' });
+  await logBodyweight(page, REFERENCE);
+
+  // ── Today: from here on, every Server Action the page sends is counted ─────────────────────
+  await page.goto(route, { waitUntil: 'networkidle' });
+  let sent = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.headers()['next-action']) sent += 1;
+  });
+  const when = noteWhen(isoDaysAgo(0), yesterday);
+  const noteFor = (value: string) =>
+    section.getByRole('group', { name: farNoteName(value, REFERENCE, when), exact: true });
+  /**
+   * Tap `button` twice with the page's clock stopped, and check the note stays after the second.
+   * Returns the instant the clock is stopped at, which is the note's.
+   */
+  const doubleTap = async (button: Locator, note: Locator, label: string): Promise<number> => {
+    const at = await page.evaluate(() => Date.now());
+    await page.clock.setFixedTime(at);
+    await button.click();
+    await expect(note).toBeFocused();
+    await button.click();
+    await expect(note, `${label}: the note stays after the second ✓`).toBeVisible();
+    return at;
+  };
+
+  // ── The first log: a ✓ and a second ✓ at once store nothing ───────────────────────────────
+  const FAR = '77.9';
+  await field.fill(FAR);
+  const firstNoteAt = await doubleTap(tick, noteFor(FAR), 'the first log');
+  expect(sent, 'the first log: the held ✓ sent nothing').toBe(0);
+  await expect(loggedWeight(page, FAR)).toHaveCount(0);
+  await expect(field).toHaveValue(FAR);
+
+  // ── …and a ✓ after the grace, on the same number, stores it ───────────────────────────────
+  await page.clock.setSystemTime(firstNoteAt + SURE_GRACE_MS);
+  await tick.click();
+  await expect(loggedWeight(page, FAR)).toBeVisible({ timeout: 15_000 });
+  await expect(status).toHaveText(announcedLog(FAR, gainSince(FAR, REFERENCE, yesterday)));
+  await expect(noteFor(FAR)).toHaveCount(0);
+  expect(sent, 'the first log: one save, from the ✓ after the grace').toBe(1);
+
+  // ── Change: the same two rules, through the shared editor ─────────────────────────────────
+  const editor = section.getByLabel(AMEND_COPY.valueLabel(DEFAULT_BODYWEIGHT_UNIT), {
+    exact: true,
+  });
+  const amendTick = section.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel, exact: true });
+  const FARTHER = '90';
+  await changeWeight(page, FAR).click();
+  await editor.fill(FARTHER);
+  const changeNoteAt = await doubleTap(amendTick, noteFor(FARTHER), 'Change');
+  expect(sent, 'Change: the held ✓ sent nothing').toBe(1);
+  await expect(loggedWeight(page, FAR)).toBeVisible();
+  await expect(editor).toHaveValue(FARTHER);
+
+  await page.clock.setSystemTime(changeNoteAt + SURE_GRACE_MS);
+  await amendTick.click();
+  await expect(loggedWeight(page, FARTHER)).toBeVisible({ timeout: 15_000 });
+  await expect(status).toHaveText(BODYWEIGHT_COPY.announcedChanged(shownWeight(FARTHER)));
+  await expect(changeWeight(page, FARTHER)).toBeFocused();
+  expect(sent, 'Change: one more save, from the ✓ after the grace').toBe(2);
+});
+
+/**
+ * **The practice row's Change at 320px and 390px with 200% text** (BETA1-G1 3a L16, R7c). Change is
+ * the weigh-in's shared editor (`single-value-amend.tsx`), so its `narrow:` line is the same one the
+ * test above holds; but practice's unit (`min`) is wider than `lb` and its row sits in the Life
+ * section, so that measurement does not cover it. Change is opened, then given the largest legal
+ * minutes. It lives in this file because seat 2's e2e files are this one and `log-bodyweight.spec.ts`,
+ * and this one holds the 200% setup and the line checks it shares.
+ *
+ * On an athlete it creates, as the tests above. A new athlete's routine is strength only
+ * (`NEUTRAL_DEFAULT_KEYS`), so it adds Wrestling practice first, or the page has no Life section.
+ */
+test("the practice row's Change fits 320px and 390px at 200% text", async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
+  const route = await addKid(page, 'PRACTICE-320', testInfo);
+  const athleteId = route.split('/')[2]!;
+  await page.goto(athleteRoutinePath(athleteId), { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: `+ ${LIFE_ACTIVITIES[0].label}`, exact: true }).click();
+  await page.getByRole('button', { name: ROUTINE_COPY.save, exact: true }).click();
+  await expect(page.locator('form').getByRole('status')).toHaveText(ROUTINE_COPY.saved);
+
+  await openAtDoubleText(page, route);
+  await logPractice(page); // asserts the logged row
+  const life = lifeSection(page);
+  await practiceChange(page).click();
+  const change: ChangeEditor = {
+    name: "practice's Change",
+    section: life,
+    field: life.getByLabel(PRACTICE_COPY.fieldLabel, { exact: true }),
+    save: life.getByRole('button', { name: PRACTICE_COPY.saveLabel, exact: true }),
+    cancel: life.getByRole('button', { name: PRACTICE_COPY.cancelLabel, exact: true }),
+  };
+  await expect(change.field).toBeFocused();
+  await change.field.fill(String(PRACTICE_MINUTES_MAX));
+  await expectChangeLineFits(page, '320px, 200% text', change);
+  await expectTapTargets(page, "practice's Change at 320px, 200% text");
+  await expectNoAxeViolations(page, "practice's Change at 320px, 200% text");
+  await page.setViewportSize({ width: 390, height: SMALLEST_VIEWPORT.height });
+  await expectChangeLineFits(page, '390px, 200% text', change);
+
+  // The ✕ the layout keeps outermost works at this size: nothing saved, focus back on Change.
+  await change.cancel.click();
+  await expect(change.field).toHaveCount(0);
+  await expect(practiceChange(page)).toBeFocused();
 });
 
 /**
@@ -353,7 +541,7 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
  * sign or rounding there fails here (the day's name is `sinceWhen`'s, pinned in `last-time.test.ts`).
  */
 function gainSince(value: string, before: string, beforeDay: string): string {
-  const diff = Math.round((Number(value) - Number(before)) * 10) / 10;
+  const diff = tenth(Number(value) - Number(before));
   expect(diff, 'this helper only spells a gain').toBeGreaterThan(0);
   const amount = formatValueUnit(diff, DEFAULT_BODYWEIGHT_UNIT);
   return WEIGH_IN_COPY.since(
@@ -362,6 +550,25 @@ function gainSince(value: string, before: string, beforeDay: string): string {
     WEIGH_IN_COPY.more(amount),
   );
 }
+
+/**
+ * The far weigh-in note's name (L13): `value` set against `reference`, the weigh-in logged on
+ * `when` (as `noteWhen` says it). The difference is unsigned and to a tenth, as the note words it;
+ * built from the copy and the numbers, never from the app's `judgeWeighIn`, like `gainSince`.
+ */
+function farNoteName(value: string, reference: string, when: string): string {
+  return WEIGH_IN_COPY.checkNumber(
+    shownWeight(value),
+    formatValueUnit(tenth(Math.abs(Number(value) - Number(reference))), DEFAULT_BODYWEIGHT_UNIT),
+    WEIGH_IN_COPY.refDay(when, shownWeight(reference)),
+  );
+}
+
+/**
+ * A difference to a tenth, as the change line and the far note show it: in whole thousandths (a
+ * weight's three places), a half away from zero. Written here, never imported from the app.
+ */
+const tenth = (n: number) => (Math.sign(n) * Math.round(Math.abs(Math.round(n * 1000)) / 100)) / 10;
 
 /** The ✓'s announcement (A-05): the weight logged, then its change line. */
 const announcedLog = (value: string, line: string) =>
@@ -379,27 +586,46 @@ async function expectDescribesChange(page: Page, value: string, line: string): P
   ).toContain(lineId);
 }
 
+/** An open Change editor (`single-value-amend.tsx`), as `expectChangeLineFits` measures it. */
+type ChangeEditor = {
+  /** How a failure names it. */
+  name: string;
+  /** The day page's section the row sits in, measured for spills. */
+  section: Locator;
+  field: Locator;
+  save: Locator;
+  cancel: Locator;
+};
+
+/** The logged weigh-in's Change, open. */
+function weighInChange(page: Page): ChangeEditor {
+  const section = bodyweightSection(page);
+  return {
+    name: 'Change with its note',
+    section,
+    field: section.getByLabel(AMEND_COPY.valueLabel(DEFAULT_BODYWEIGHT_UNIT), { exact: true }),
+    save: section.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel, exact: true }),
+    cancel: section.getByRole('button', { name: BODYWEIGHT_COPY.cancelLabel, exact: true }),
+  };
+}
+
 /**
  * Change's field line at `narrow:` (BETA1-G1 3a R7c, `single-value-amend.tsx`): nothing spills, the
  * typed number fits its field, the unit stays beside the number, and the ✓ ✕ wrap beneath it with
  * the ✕ at the outer edge, so a thumb that misses the edge cancels rather than saves.
  */
-async function expectChangeLineFits(page: Page, size: string): Promise<void> {
-  const section = bodyweightSection(page);
-  await expectSectionFits(page, `Change with its note at ${size}`);
-  const editor = section.getByLabel(AMEND_COPY.valueLabel(DEFAULT_BODYWEIGHT_UNIT), {
-    exact: true,
-  });
+async function expectChangeLineFits(page: Page, size: string, change: ChangeEditor): Promise<void> {
+  await expectSectionFits(page, change.section, `${change.name} at ${size}`);
   expect(
-    await editor.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth),
-    `${size}: the typed weight fits the Change field`,
+    await change.field.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth),
+    `${size}: the typed number fits the field (${change.name})`,
   ).toBe(true);
   const [field, unit, tick, cancel] = await Promise.all(
     [
-      editor,
-      editor.locator('xpath=following-sibling::span[1]'),
-      section.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel, exact: true }),
-      section.getByRole('button', { name: BODYWEIGHT_COPY.cancelLabel, exact: true }),
+      change.field,
+      change.field.locator('xpath=following-sibling::span[1]'),
+      change.save,
+      change.cancel,
     ].map(async (l) => (await l.boundingBox())!),
   );
   const middle = (b: { y: number; height: number }) => b.y + b.height / 2;
@@ -417,9 +643,28 @@ async function expectChangeLineFits(page: Page, size: string): Promise<void> {
   ).toBeGreaterThanOrEqual(unit.x + unit.width - 1);
 }
 
-/** L16: nothing in the weigh-in section spills past its box or the screen's right edge. */
-async function expectSectionFits(page: Page, label: string): Promise<void> {
-  const section = bodyweightSection(page);
+/**
+ * Load `route` at 320px with the browser's own text setting at 200% (the file's far-note test says
+ * why it is the CDP setting and not a root `font-size`), and assert both took, so a setting that
+ * silently failed to apply cannot pass as a fit.
+ */
+async function openAtDoubleText(page: Page, route: string): Promise<void> {
+  await page.setViewportSize(SMALLEST_VIEWPORT);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 2 * BROWSER_TEXT_PX } });
+  await page.goto(route, { waitUntil: 'networkidle' });
+  expect(
+    await page.evaluate(() => getComputedStyle(document.documentElement).fontSize),
+    'the browser text setting is at 200%',
+  ).toBe(`${2 * BROWSER_TEXT_PX}px`);
+  expect(
+    await page.evaluate(() => matchMedia('(max-width: 20rem)').matches),
+    "the form's narrow layout sees the setting",
+  ).toBe(true);
+}
+
+/** L16: nothing in `section` spills past its box or the screen's right edge. */
+async function expectSectionFits(page: Page, section: Locator, label: string): Promise<void> {
   // Every running animation settled: a cancelled one (a transition a re-render replaced) rejects
   // `finished` with an AbortError, and has settled all the same.
   await page.evaluate(() =>
@@ -442,6 +687,56 @@ async function expectSectionFits(page: Page, label: string): Promise<void> {
 const SMALLEST_VIEWPORT = { width: 320, height: 780 };
 /** The browser's default text size, which 200% doubles. */
 const BROWSER_TEXT_PX = 16;
+/**
+ * Where the unlogged weigh-in row's controls land once it wraps at large text: the ✓ always on a
+ * line below the field, and the unit select either beside the field or beneath it with the ✓. A
+ * field just wide enough to put the ✓ back on its line still fits the widest weight, so the fit
+ * checks alone would not notice the layout bodyweight-form.tsx describes going stale.
+ */
+async function expectWeighInWrap(
+  page: Page,
+  label: string,
+  { unitBeneath }: { unitBeneath: boolean },
+) {
+  const section = bodyweightSection(page);
+  const [fieldBox, unitBox, tickBox] = await Promise.all(
+    [
+      section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true }),
+      section.getByLabel(BODYWEIGHT_COPY.unitLabel, { exact: true }),
+      section.getByRole('button', { name: BODYWEIGHT_COPY.logLabel, exact: true }),
+    ].map(async (l) => (await l.boundingBox())!),
+  );
+  const fieldBottom = fieldBox.y + fieldBox.height;
+  expect(tickBox.y, `${label}: the ✓ wraps beneath the field`).toBeGreaterThanOrEqual(fieldBottom);
+  if (unitBeneath) {
+    expect(unitBox.y, `${label}: the unit wraps beneath the field`).toBeGreaterThanOrEqual(
+      fieldBottom,
+    );
+    expect(tickBox.y, `${label}: the ✓ sits on the unit's line`).toBeLessThan(
+      unitBox.y + unitBox.height,
+    );
+  } else {
+    expect(unitBox.y, `${label}: the unit stays on the field's line`).toBeLessThan(fieldBottom);
+  }
+}
+
+/**
+ * The widest weight a weight field takes in its default unit: the bound's ceiling with every decimal
+ * place a weight may carry (`QUANTITY_DECIMALS`), so `500.000`. Geist's digits are proportional and
+ * `0` is the widest, so this is wider than `499.999`. A field width checked with a shorter weight (the
+ * flow's `77.9`) passes on a field too narrow for a weight the form would save (WCAG 1.4.4; the 3a
+ * plan's rule for L1-7, the widest value each field takes). Leading zeros aside, which `PLAIN_DECIMAL`
+ * allows and nobody types, no weight is wider.
+ */
+const WIDEST_WEIGHT = `${BODYWEIGHT_BOUNDS[DEFAULT_BODYWEIGHT_UNIT].max}.${'0'.repeat(QUANTITY_DECIMALS)}`;
+/**
+ * The widest weight to two places, `500.00`: what Change's editor is held to at 320px with 200% text.
+ * There its field has 129px of text room and `500.000` needs 133. The fix is a per-caller minimum
+ * width on the shared editor (`single-value-amend.tsx`, whose line wraps the ✓ ✕ at 390px by ~9px),
+ * which the contract owner holds as a sheet row: "Change's editor hides the last digit of a
+ * three-decimal weight at 320px with 200% text" (board `lane/day-page-2/widest-weight-narrow`).
+ */
+const WIDEST_WEIGHT_TWO_PLACES = `${BODYWEIGHT_BOUNDS[DEFAULT_BODYWEIGHT_UNIT].max}.00`;
 /** The unit a weigh-in is not logged in by default, which "Did you mean kg?" names. */
 const OTHER_UNIT = BODYWEIGHT_UNITS.find((u) => u !== DEFAULT_BODYWEIGHT_UNIT)!;
 

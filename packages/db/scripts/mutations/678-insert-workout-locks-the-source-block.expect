@@ -1,0 +1,1 @@
+FAM-1 copyWorkout: insertWorkoutOwnedBy locks only the target block FOR SHARE
