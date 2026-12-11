@@ -272,10 +272,11 @@ CREATE TABLE admissions (
   household_id bigint REFERENCES households(id),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT admissions_email_shape_check CHECK (email = lower(email) AND email ~ '^\S+@\S+$'),
+  CONSTRAINT admissions_email_shape_check CHECK (email = lower(email) AND email ~ '^[!-~]+@[!-~]+$'),
   CONSTRAINT admissions_used_pair_check CHECK ((used_at IS NULL) = (used_client_id IS NULL)),
   CONSTRAINT admissions_unused_has_email_check CHECK (used_at IS NOT NULL OR email IS NOT NULL),
-  CONSTRAINT admissions_used_cleared_check CHECK (used_at IS NULL OR (email IS NULL AND household_id IS NOT NULL))
+  CONSTRAINT admissions_used_cleared_check CHECK (used_at IS NULL OR (email IS NULL AND household_id IS NOT NULL)),
+  CONSTRAINT admissions_used_before_expiry_check CHECK (used_at IS NULL OR used_at <= expires_at)
 );
 CREATE UNIQUE INDEX uq_admissions_live_create_email ON admissions (email) WHERE used_at IS NULL AND household_id IS NULL;
 CREATE UNIQUE INDEX uq_admissions_used_client_id ON admissions (used_client_id);
@@ -288,6 +289,13 @@ CREATE INDEX idx_admissions_household ON admissions (household_id);
   lower-case and one unbroken token with an `@`. The old `lower(btrim(…))` form let `''`, a trailing
   tab and an inner space through (the correctness lens probed it). Verifying an address is still
   Clerk's job.
+  - _Amended 2026-12-11 (maintainer, decision 5 on #1022's review):_ the pattern's class is printable
+    ASCII, `[!-~]`, not `\S`. `\S` accepts a no-break space and a zero-width space, so two live
+    invitations could exist for what reads as one address, and `lower()` beyond ASCII depends on the
+    database's ctype. Cost: an address with a non-ASCII local part is refused at invite time.
+- **An admission is used no later than it expires** _(amended 2026-12-11, maintainer, decision 6)_:
+  `used_at <= expires_at`, inclusive. How far ahead `expires_at` may be set stays the admit
+  correction's bound (chunk 2w), not the table's.
 - **The used state is enforced, not trusted.** Using an admission clears the email and records the
   household in the same write (K13). A used row that kept its email would keep an invitee's address
   past its use, and the CHECK refuses that.
@@ -310,17 +318,20 @@ CREATE INDEX idx_admissions_household ON admissions (household_id);
 - **Proofs (`verify/schema.ts`):**
   - **every CHECK, one bad row per arm:**
     - the email shape: an upper-case letter; and, for the pattern arm, `''`, `'a b@c'`,
-      `'a@b\t'` and `'nobody'`;
+      `'a@b\t'`, `'nobody'`, a no-break space and a zero-width space;
     - the used pair: `used_at` without the client id, and the reverse;
     - an unused row with no email;
     - a used row that kept its email, and a used row with no household;
+    - a row used after it expired (and, stored: a row used at the instant it expires);
   - **the email key:** a second live create admission for one email is refused. **A join admission
     and a create admission for one email coexist** (the predicate leaves joins out);
   - **the client id key:** two rows with one `used_client_id` are refused;
   - **erasure:** P1, P2 and P7 stay green with a fixture row.
 - **Mutations:** `762` drops `household_id IS NULL` from the key's predicate (the coexist proof goes
   red); `763` drops `admissions_used_cleared_check`; `764` drops the `lower` arm; `780` drops the
-  pattern arm; `781` drops `uq_admissions_used_client_id`.
+  pattern arm; `781` drops `uq_admissions_used_client_id`. From (d)'s review: `793`–`795`; from
+  decisions 5 and 6 (2026-12-11): `796` puts the class back to `\S`, `797` drops
+  `admissions_used_before_expiry_check`, `798` makes its bound exclusive.
 
 ### (b) `beta1_g1_1b_weekday_dates` — the weekday dates, the change-id stamps and the backfill
 
@@ -747,7 +758,7 @@ ALTER TABLE program_assignment_weekdays ADD CONSTRAINT program_assignment_weekda
 - **Mutations:** `776` makes the bounds `'[)'` (a shared last day is accepted, and the proof goes
   red); `777` drops the `deleted_at` predicate (the soft-deleted proof goes red).
 
-**Numbers:** `760`–`795` used, from the board's blocks `760`–`779` and `780`–`799` (2026-12-01; `789`–`792` taken by (a)'s amendments and review, 2026-12-09 and 2026-12-10; `793`–`795` by (d)'s review, 2026-12-11); `796`–`799` spare. Retired numbers are kept.
+**Numbers:** `760`–`798` used, from the board's blocks `760`–`779` and `780`–`799` (2026-12-01; `789`–`792` taken by (a)'s amendments and review, 2026-12-09 and 2026-12-10; `793`–`795` by (d)'s review and `796`–`798` by its decisions 5 and 6, 2026-12-11); `799` spare. Retired numbers are kept.
 
 ## Maintainer steps (routed through the board)
 
