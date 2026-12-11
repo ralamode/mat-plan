@@ -226,6 +226,16 @@ expect "two rows past: the status counts both" 1 '1 row(s) grew past +8.0 KiB ag
 fresh; grow "$PROFILE_CHUNK" 8193; grow app/lazy.js 8193; LBL=true
 event "$(printf '* Bundle growth `/p/[profileId]`: %s\r\n\t+ Bundle growth `(lazy client chunks)`: the add sheets, loaded once Add shows' "$WHY")"
 expect "CRLF body, list markers, the lazy row attributed: accepted" 0 'Bundle size: **growth accepted**, 2 row(s) past'
+fresh; grow "$PROFILE_CHUNK" 8193; event "$(printf 'intro\rBundle growth `/p/[profileId]`: %s' "$WHY")"; LBL=true
+expect "a CR-only body is split" 0 'Bundle size: **growth accepted**'
+fresh; grow "$PROFILE_CHUNK" 8193; event "-Bundle growth \`/p/[profileId]\`: $WHY"; LBL=true
+expect "a list marker with no space after it does not count" 1 'its body has no line'
+fresh; grow "$PROFILE_CHUNK" 8193; event "**Bundle growth** \`/p/[profileId]\`: $WHY"; LBL=true
+expect "a bold prefix does not count" 1 'its body has no line'
+for empty in '<!-->' '<!--->'; do
+  fresh; grow "$PROFILE_CHUNK" 8193; event "$(printf '%s text\nBundle growth `/p/[profileId]`: %s' "$empty" "$WHY")"; LBL=true
+  expect "$empty is an empty comment" 0 'Bundle size: **growth accepted**'
+done
 fresh; grow "$PROFILE_CHUNK" 8193; event "Bundle growth \`/privacy\`: $WHY"; LBL=true
 expect "a line for a different row does not count" 1 '::error::bundle: /p/[profileId]'
 fresh; grow "$PROFILE_CHUNK" 8193; event 'Bundle growth `/p/[profileId]`: too short'; LBL=true
@@ -253,8 +263,21 @@ expect "a reason is escaped in the annotation" 0 'label: a\|b %250A ::error::inj
 fresh; grow "$PROFILE_CHUNK" 8193; event 'Bundle growth `/p/[profileId]`: masks it ##[add-mask]FAIL and ##[stop-commands]t'; LBL=true
 expect "##[ in a reason is broken" 0 'label: masks it ## [add-mask]FAIL and ## [stop-commands]t'
 grep -qF '##[' <<<"$out" && { printf '✗ a raw ##[ reached the log\n'; fails=$((fails + 1)); } || printf '✓ no raw ##[ in the log\n'
-fresh; grow "$PROFILE_CHUNK" 8193; event "$(printf 'Bundle growth `/p/[profileId]`: bidi ‮ and ⁦ and tab\there and esc \033[31m')"; LBL=true
-expect "control and bidi characters become ?" 0 'label: bidi ? and ? and tab?here and esc ?[31m'
+# Invisible characters, built from octal bytes so the test source holds none (hooks.test.sh's way):
+# U+202E, U+2066, U+200F, U+200B, U+2028, U+E0041 (a tag character).
+rlo="$(printf '\342\200\256')"; lri="$(printf '\342\201\246')"; rlm="$(printf '\342\200\217')"
+zws="$(printf '\342\200\213')"; lsep="$(printf '\342\200\250')"; tag="$(printf '\363\240\201\201')"
+fresh; grow "$PROFILE_CHUNK" 8193; LBL=true
+event "$(printf 'Bundle growth `/p/[profileId]`: bidi %s and %s and %s, zw %s, sep %s, tag %s, tab\there and esc \033[31m' "$rlo" "$lri" "$rlm" "$zws" "$lsep" "$tag")"
+expect "invisible characters become ?" 0 'label: bidi ? and ? and ?, zw ?, sep ?, tag ?, tab?here and esc ?[31m'
+fresh; grow "$PROFILE_CHUNK" 8193; LBL=true; z=; for _ in $(seq 1 25); do z+="$zws"; done
+event "Bundle growth \`/p/[profileId]\`: $z"
+expect "25 zero-width spaces are not a reason" 1 'its body has no line'
+fresh; grow "$PROFILE_CHUNK" 8193; LBL=true; event "Bundle growth \`/p/[profileId]\`: a b c d e f g h i j k l m n o p q r s"
+expect "19 letters with spaces between are not a reason" 1 'its body has no line'
+fresh; grow "$PROFILE_CHUNK" 8193; LBL=true
+event "Bundle growth \`/p/[profileId]\`: $(node -e 'process.stdout.write("twenty-five letters are here ok " + "\u{1F600}".repeat(400))')"
+expect "the cut counts code points, never splitting a pair" 0 "$(node -e 'const r = "twenty-five letters are here ok " + "\u{1F600}".repeat(400); process.stdout.write("label: " + [...r].slice(0, 300).join("") + "…")')"
 fresh; grow "$PROFILE_CHUNK" 8193; event "Bundle growth \`/p/[profileId]\`: $(printf 'x%.0s' $(seq 1 400))"; LBL=true
 expect "a reason past 300 characters is cut" 0 "label: $(printf 'x%.0s' $(seq 1 300))…"
 fresh; grow "$PROFILE_CHUNK" 8193; LBL=true
@@ -280,6 +303,8 @@ printf '{"pull_request":{"body":"Bundle growth `/p/[profileId]`: an ambient line
 GITHUB_EVENT_PATH="$tmp/ambient-pr.json" BUNDLE_GROWTH_ACCEPTED=true expect "a labelled ambient event changes nothing" 1 '+8,193 B'
 printf '{"ref":"refs/heads/main"}' >"$tmp/ambient-push.json"
 GITHUB_EVENT_PATH="$tmp/ambient-push.json" expect "a push-shaped ambient event changes nothing" 1 'if this growth is intended'
+fresh; grow "$PROFILE_CHUNK" 8193; event "Bundle growth \`/p/[profileId]\`: $WHY"
+BUNDLE_GROWTH_ACCEPTED=true expect "an ambient label changes nothing" 1 'the PR body attributes it'
 
 # ── Acceptance 7: a push reports and does not gate; other events refuse ──────────────────────────
 fresh; EV=push; BS=; BBO=; XARGS=(); grow "$PROFILE_CHUNK" 9000

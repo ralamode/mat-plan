@@ -53,24 +53,26 @@ bundle-growth-accepted label: <the reason>`; the table's delta cell reads `+8.0 
 3. **A line alone accepts nothing.** A line, no label: exit 1, and the error says to add the
    `bundle-growth-accepted` label and push.
 4. **Each row needs its own line.** Two rows past the budget, one attributed: exit 1; the attributed
-   row is a warning and the other an error, and the `**FAIL**` status counts both ("1 row(s) not
-   accepted, 1 accepted"). A line naming a different row does not count, and the
+   row is a warning and the other an error, and the `**FAIL**` status counts both ("1 row(s) grew past … and are not
+   accepted (1 more accepted under the `bundle-growth-accepted` label)"). A line naming a different row does not count, and the
    `(lazy client chunks)` row is attributed like any route.
 5. **What counts as a line.** The body is split on CRLF, CR or LF (the web editor stores CRLF). A
    line, after optional spaces or tabs and an optional `-`, `*` or `+` list marker, is
    ``Bundle growth `<row>`: <reason>``: the route name as Next reports it (the table shows it
-   escaped), inside backticks since `(lazy client chunks)` has spaces, and a reason of at least 20
-   characters after trimming. Not counted: a shorter reason, the row without backticks, another
+   escaped), inside backticks since `(lazy client chunks)` has spaces, and a reason holding at least
+   20 letters or digits once the characters in 6 are replaced (diff round 1). Not counted: a shorter reason, the row without backticks, another
    casing of `Bundle growth`, and any line inside an HTML comment (`<!--` to the next `-->`, or to
-   the end when unclosed), which the rendered description hides. A line inside a code fence or a
+   the end when unclosed; `<!-->` and `<!--->` are empty comments), which the rendered description hides. A line inside a code fence or a
    `<details>` block counts: a reader can open it, and § Docs points the reviewer at the warnings,
    which quote what was accepted. Of several lines for one row, the first that qualifies wins.
 6. **The reason is printed only where it is data, only when accepted, and bounded.** The reason
    appears in exactly one place: the row's `::warning::` line, which the runner parses as a
    workflow command from its leading `::`, so the reason after it is the command's message. It is
    printed only when the label is set and the row is accepted, so text from an unlabelled PR never
-   reaches the run's output. It is cut to 300 characters (with `…`), control characters and the
-   bidirectional-text controls (U+202A–U+202E, U+2066–U+2069) become `?`, `##[` becomes `## [`
+   reaches the run's output. Every character a person cannot see or that reorders text becomes `?` when
+   the line is read (`\p{Cc}`, `\p{Cf}` — bidi marks, overrides and isolates, zero-width
+   characters, the BOM, tag characters — `\p{Co}`, `\p{Cs}`, `\p{Cn}`, U+2028, U+2029; diff
+   round 1). It is cut to 300 code points (with `…`), so a surrogate pair is never split, `##[` becomes `## [`
    (the runner's older command syntax matches `##[` anywhere in a line), and then the existing
    `esc` (`%`, CR, LF, `|`). The table and the status line name rows and deltas only.
 7. **Where the label and body come from, and when they are read.** The label comes from the job's
@@ -219,3 +221,23 @@ one lens round plus fix-only re-checks)._
 | P2-3 | Risks overstated what the label protects on fork and Dependabot PRs.                                                                                                                                           | taken      | Risks reworded; the header says the label never goes in `dependabot.yml`. The fork check is in Alternatives, not done.                                                                        |
 | P2-4 | HTML comments are not the only text a reader cannot see (`<details>`).                                                                                                                                         | taken      | Dimension 11 reads the quoted reasons in the warnings, not the rendered body.                                                                                                                 |
 | —    | Outside the diff: `quality`'s checkout keeps the token (`persist-credentials` unset) while PR code runs.                                                                                                       | filed      | Tech-Debt (Beta 1) row: "quality's checkout keeps the job token on disk while the PR's code runs".                                                                                            |
+
+### Diff round 1 (Opus, 2026-12-11): correctness P0 0 · P1 1 · P2 6; security P0 0 · P1 0 · P2 1
+
+Verdicts are in the PR's "Diff round 1 — verdicts" comment, each checked against the code before
+any fix.
+
+- **Correctness P1-1 (holds):** the ambient-label half of the self-test's seal had no case that
+  could fail. A case now sets the ambient label with the case's own line and no `LBL`; removing the
+  `-u` turns it red (probed).
+- **Security P2-1 and correctness P2-2 (held at P1, raised):** zero-width characters, bidi marks
+  and tag characters passed the sanitizer and filled the 20-character minimum, so an accepted
+  warning could read blank. That is the warning dimension 11 tells the reviewer to trust. Fixed:
+  Acceptance 5 and 6 above, with cases for each character kind and for 25 zero-width spaces alone.
+- **P2s fixed as one-line changes:** a CR-only body case, a code-point cut, `<!-->` and `<!--->`
+  as empty comments, the list-marker space and bold-prefix cases, and the test's bidi characters
+  built from octal bytes.
+- **Filed:** "The growth label's comment stripper hides a visible line after `--!>` or an
+  inline-code `<!--`" (Tech-Debt (Beta 1)). It fails closed; only the hint misleads.
+- **Rejected:** a time bound on the large-body cases (a wall-clock assertion would be flaky on
+  shared runners; a quadratic regression at 65,536 lines would take minutes, which the job shows).

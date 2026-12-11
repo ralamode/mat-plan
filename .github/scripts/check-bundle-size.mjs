@@ -57,11 +57,12 @@
  *     earlier step can forge it) AND the PR body has a line for that row,
  *     `Bundle growth \`<row>\`: <what grew and why>`: the route as Next names it (or
  *     `(lazy client chunks)`), in backticks, after optional spaces and a `-`/`*`/`+` marker, with a
- *     reason of at least 20 characters. Lines inside HTML comments do not count; the first line
+ *     reason holding at least 20 letters or digits. Lines inside HTML comments do not count; the first line
  *     that qualifies for a row wins. The body is read from GITHUB_EVENT_PATH (never an `env:` value
  *     or a `${{ }}` expression), and only when a row is past the budget. The reason is printed in
- *     ONE place, the accepted row's `::warning::` line, cut to 300 characters, control and
- *     bidirectional characters as `?`, `##[` broken, then escaped; the table and status line mark
+ *     ONE place, the accepted row's `::warning::` line: every character a person cannot see or
+ *     that reorders text (controls, format and bidi characters, zero-width, tags, separators) as
+ *     `?`, cut to 300 code points, `##[` broken, then escaped; the table and status line mark
  *     the row accepted and never print it, and an unlabelled PR's body is never printed. A
  *     reviewer reads those warnings at the head being shipped, not the rendered body (review-pr,
  *     dimension 11). The label and the body are read from the event: add or edit, then push. A
@@ -109,6 +110,10 @@ const ACCEPT_LABEL = 'bundle-growth-accepted';
 const ATTRIBUTION_PREFIX = 'Bundle growth';
 const MIN_REASON_CHARS = 20;
 const MAX_REASON_CHARS = 300;
+/** What a person cannot see or that can reorder text: controls, format characters (bidi marks and
+ * overrides, zero-width characters, the BOM, tag characters), private use, unassigned, surrogates
+ * and the line and paragraph separators. Each becomes `?` when a line is read. */
+const INVISIBLE = /[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Cn}\p{Zl}\p{Zp}]/gu;
 const STATS_KEYS = ['firstLoadChunkPaths', 'firstLoadUncompressedJsBytes', 'route'];
 const GLOBAL_ERROR_PAGE = '/_global-error/page';
 const SKIP_NOTICE =
@@ -317,7 +322,7 @@ function stripComments(text) {
     const open = text.indexOf('<!--', i);
     if (open === -1) return out + text.slice(i);
     out += text.slice(i, open);
-    const close = text.indexOf('-->', open + 4);
+    const close = text.indexOf('-->', open + 2); // `<!-->` and `<!--->` are empty comments
     if (close === -1) return out;
     i = close + 3;
   }
@@ -326,7 +331,8 @@ function stripComments(text) {
 /**
  * The body's attribution lines, from the pull_request event file the runner writes. Read only when
  * a row is past the budget. A line is `Bundle growth \`<row>\`: <reason>`, after optional spaces or
- * tabs and a `-`/`*`/`+` list marker, with a reason of at least MIN_REASON_CHARS; HTML comments are
+ * tabs and a `-`/`*`/`+` list marker; its reason has INVISIBLE characters as `?` and holds at least
+ * MIN_REASON_CHARS letters or digits; HTML comments are
  * removed first, and the first line that qualifies for a row wins. A line split and `indexOf`
  * only: no regex that can backtrack over a 65,536-character body. Returns Map<row, reason>.
  */
@@ -355,21 +361,28 @@ function readAttributions(eventPath) {
     const end = raw.indexOf('`:', at + prefix.length);
     if (end === -1) continue;
     const row = raw.slice(at + prefix.length, end);
-    const reason = raw.slice(end + 2).trim();
-    if (!row || row.includes('`') || reason.length < MIN_REASON_CHARS) continue;
+    const reason = raw
+      .slice(end + 2)
+      .replace(INVISIBLE, '?')
+      .trim();
+    const visible = reason.match(/[\p{L}\p{N}]/gu)?.length ?? 0;
+    if (!row || row.includes('`') || visible < MIN_REASON_CHARS) continue;
     if (!lines.has(row)) lines.set(row, reason);
   }
   return lines;
 }
 
 /**
- * A reason for the accepted row's `::warning::` line, the one place it is printed: cut to
- * MAX_REASON_CHARS; control and bidirectional-text characters become `?`; `##[` is broken (the
- * runner's older command syntax matches it anywhere in a line); then `esc`.
+ * A reason for the accepted row's `::warning::` line, the one place it is printed. INVISIBLE
+ * characters are already `?` (readAttributions). Cut to MAX_REASON_CHARS code points, so a
+ * surrogate pair is never split; `##[` is broken (the runner's older command syntax matches it
+ * anywhere in a line); then `esc`.
  */
 const reasonText = (r) => {
-  const cut = r.length > MAX_REASON_CHARS ? `${r.slice(0, MAX_REASON_CHARS)}…` : r;
-  return esc(cut.replace(/[\p{Cc}\u202A-\u202E\u2066-\u2069]/gu, '?').replace(/##\[/g, '## ['));
+  const points = [...r];
+  const cut =
+    points.length > MAX_REASON_CHARS ? `${points.slice(0, MAX_REASON_CHARS).join('')}…` : r;
+  return esc(cut.replace(/##\[/g, '## ['));
 };
 
 function compare(before, after, baseSha, { labelled, eventPath }) {
@@ -407,7 +420,7 @@ function compare(before, after, baseSha, { labelled, eventPath }) {
       }
       const line = `${ATTRIBUTION_PREFIX} \`${esc(r.route)}\`: <what grew and why>`;
       const hint = labelled
-        ? `the PR has the ${ACCEPT_LABEL} label, but its body has no line "${line}" (a reason of at least ${MIN_REASON_CHARS} characters); add it, then push`
+        ? `the PR has the ${ACCEPT_LABEL} label, but its body has no line "${line}" (a reason with at least ${MIN_REASON_CHARS} letters or digits); add it, then push`
         : reason !== undefined
           ? `the PR body attributes it; add the ${ACCEPT_LABEL} label, then push`
           : `if this growth is intended, add the ${ACCEPT_LABEL} label and the line "${line}" to the PR body, then push`;
