@@ -1,4 +1,9 @@
-import { BODYWEIGHT_UNITS, DEFAULT_BODYWEIGHT_UNIT, PRACTICE_MINUTES_MAX } from '@mat-plan/shared';
+import {
+  BODYWEIGHT_UNITS,
+  DEFAULT_BODYWEIGHT_UNIT,
+  PRACTICE_MINUTES_MAX,
+  SURE_GRACE_MS,
+} from '@mat-plan/shared';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { WEIGH_IN_COPY } from '../components/day/weigh-in-copy';
@@ -354,6 +359,114 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   await expect(loggedWeight(page, FIXED)).toBeVisible({ timeout: 15_000 });
   await expect(status).toHaveText(BODYWEIGHT_COPY.announcedChanged(shownWeight(FIXED)));
   await expect(changeWeight(page, FIXED)).toBeFocused();
+});
+
+/**
+ * **L13's two ✓ timing rules, live: a ✓ inside the grace is ignored, and a ✓ after it stores** (spec
+ * K8; `SURE_GRACE_MS`). A double tap on ✓ is not an answer to the note, so it must save nothing; a
+ * later ✓ on the same number is one, so it must save it. Both on the first log (`bodyweight-form.tsx`)
+ * and on Change (`bodyweight-amend.tsx` through the shared editor), which ask through two call sites
+ * of the same hook. The fake-clock unit tests in `bodyweight-section.test.tsx` hold the boundary to
+ * the millisecond; this holds the wiring: what reaches the server.
+ *
+ * **What it counts:** every Server Action POST from today's page. The held ✓ sends nothing (the count
+ * is unchanged after the double tap), and the ✓ after the grace sends exactly one.
+ *
+ * **The clock:** Playwright's, installed before the page loads and left running at real speed, so the
+ * page behaves as usual. For the double tap the page's `Date.now()` is stopped (`setFixedTime`; its
+ * timers keep running), so the note and the second ✓ read the same instant however slow the runner
+ * is: real-time taps "straight after" flake on a busy machine (docs/lessons.md). `setSystemTime` then
+ * restarts it exactly `SURE_GRACE_MS` later, the first instant the grace lets a ✓ through, without a
+ * real one-second wait and without firing the page's timers early.
+ *
+ * At the default viewport: 320px at 200% text is the test above's. On an athlete it creates, as the
+ * tests above.
+ */
+test('a second ✓ inside the grace saves nothing, and a ✓ after it saves, on the first log and on Change', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  await page.clock.install();
+  const route = await addKid(page, 'L13-GRACE', testInfo);
+  const section = bodyweightSection(page);
+  const field = section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true });
+  const tick = section.getByRole('button', { name: BODYWEIGHT_COPY.logLabel, exact: true });
+  const status = section.getByRole('status');
+
+  // ── The reference: yesterday's weigh-in ────────────────────────────────────────────────────
+  const REFERENCE = '70';
+  const yesterday = isoDaysAgo(1);
+  await page.goto(`${route}?d=${yesterday}`, { waitUntil: 'networkidle' });
+  await logBodyweight(page, REFERENCE);
+
+  // ── Today: from here on, every Server Action the page sends is counted ─────────────────────
+  await page.goto(route, { waitUntil: 'networkidle' });
+  let sent = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.headers()['next-action']) sent += 1;
+  });
+  const ref = WEIGH_IN_COPY.refDay(noteWhen(isoDaysAgo(0), yesterday), shownWeight(REFERENCE));
+  const noteFor = (value: string) =>
+    section.getByRole('group', {
+      name: WEIGH_IN_COPY.checkNumber(
+        shownWeight(value),
+        formatValueUnit(
+          Math.round((Number(value) - Number(REFERENCE)) * 10) / 10,
+          DEFAULT_BODYWEIGHT_UNIT,
+        ),
+        ref,
+      ),
+      exact: true,
+    });
+  /**
+   * Tap `button` twice with the page's clock stopped, and check the note stays after the second.
+   * Returns the instant the clock is stopped at, which is the note's.
+   */
+  const doubleTap = async (button: Locator, note: Locator, label: string): Promise<number> => {
+    const at = await page.evaluate(() => Date.now());
+    await page.clock.setFixedTime(at);
+    await button.click();
+    await expect(note).toBeFocused();
+    await button.click();
+    await expect(note, `${label}: the note stays after the second ✓`).toBeVisible();
+    return at;
+  };
+
+  // ── The first log: a ✓ and a second ✓ at once store nothing ───────────────────────────────
+  const FAR = '77.9';
+  await field.fill(FAR);
+  const firstNoteAt = await doubleTap(tick, noteFor(FAR), 'the first log');
+  expect(sent, 'the first log: the held ✓ sent nothing').toBe(0);
+  await expect(loggedWeight(page, FAR)).toHaveCount(0);
+  await expect(field).toHaveValue(FAR);
+
+  // ── …and a ✓ after the grace, on the same number, stores it ───────────────────────────────
+  await page.clock.setSystemTime(firstNoteAt + SURE_GRACE_MS);
+  await tick.click();
+  await expect(loggedWeight(page, FAR)).toBeVisible({ timeout: 15_000 });
+  await expect(status).toHaveText(announcedLog(FAR, gainSince(FAR, REFERENCE, yesterday)));
+  await expect(noteFor(FAR)).toHaveCount(0);
+  expect(sent, 'the first log: one save, from the ✓ after the grace').toBe(1);
+
+  // ── Change: the same two rules, through the shared editor ─────────────────────────────────
+  const editor = section.getByLabel(AMEND_COPY.valueLabel(DEFAULT_BODYWEIGHT_UNIT), {
+    exact: true,
+  });
+  const amendTick = section.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel, exact: true });
+  const FARTHER = '90';
+  await changeWeight(page, FAR).click();
+  await editor.fill(FARTHER);
+  const changeNoteAt = await doubleTap(amendTick, noteFor(FARTHER), 'Change');
+  expect(sent, 'Change: the held ✓ sent nothing').toBe(1);
+  await expect(loggedWeight(page, FAR)).toBeVisible();
+  await expect(editor).toHaveValue(FARTHER);
+
+  await page.clock.setSystemTime(changeNoteAt + SURE_GRACE_MS);
+  await amendTick.click();
+  await expect(loggedWeight(page, FARTHER)).toBeVisible({ timeout: 15_000 });
+  await expect(status).toHaveText(BODYWEIGHT_COPY.announcedChanged(shownWeight(FARTHER)));
+  await expect(changeWeight(page, FARTHER)).toBeFocused();
+  expect(sent, 'Change: one more save, from the ✓ after the grace').toBe(2);
 });
 
 /**
