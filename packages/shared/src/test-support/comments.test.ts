@@ -56,6 +56,13 @@ describe('stripComments', () => {
     expect(stripComments('const n = <number>x; // c', 'n.ts')).toBe('const n = <number>x; ');
   });
 
+  it('caches by file name as well as text, so one text read as TS and as TSX keeps both answers', () => {
+    const text = 'const e = <p>see // this</p>;';
+    expect(stripComments(text, 'e.tsx')).toBe(text);
+    expect(stripComments(text, 'e.ts')).not.toBe(text);
+    expect(stripComments(text, 'e.tsx')).toBe(text);
+  });
+
   it('refuses a file outside the JS/TS family', () => {
     expect(() => stripComments('a { color: red } /* c */', 'globals.css')).toThrow(
       /globals\.css is not a JS or TS source file/,

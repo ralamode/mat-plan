@@ -17,6 +17,9 @@ import ts from 'typescript';
  * the file, and code on both sides of an inline comment joins as the regex copies joined it
  * (`f(/* x *\/ a)` reads `f( a)`).
  *
+ * Memoized by file name and text: the scope guards read about 600 files in about 20 tests, and a
+ * parse per read took `scope.test.ts` from under half a second to 16 on CI (#1033's review).
+ *
  * `fileName` picks the grammar (`.tsx`/`.jsx` parse JSX; a `<T>x` cast is TS only). A name outside
  * the JS/TS family throws: CSS and SQL have other comment rules, and parsing them as TypeScript
  * would remove the wrong text without a word.
@@ -25,6 +28,9 @@ export function stripComments(text: string, fileName = 'source.ts'): string {
   if (!SOURCE_FILE.test(fileName)) {
     throw new Error(`stripComments: ${fileName} is not a JS or TS source file`);
   }
+  const key = `${fileName}\0${text}`;
+  const known = STRIPPED.get(key);
+  if (known !== undefined) return known;
   const file = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, false);
   // Keyed by start: an empty node (an empty list, a token error recovery inserted) reports the
   // next token's trivia as its own, so the same comment can be found twice.
@@ -50,8 +56,12 @@ export function stripComments(text: string, fileName = 'source.ts'): string {
     out += text.slice(at, start) + text.slice(start, end).replace(/[^\n]/g, '');
     at = end;
   }
-  return out + text.slice(at);
+  out += text.slice(at);
+  STRIPPED.set(key, out);
+  return out;
 }
+
+const STRIPPED = new Map<string, string>();
 
 const SOURCE_FILE = /\.[cm]?[jt]sx?$/;
 
