@@ -284,6 +284,19 @@ export async function lockTimeoutSetBy<T>(
   return { set: await lockTimeoutIsBound(tx), result };
 }
 
+/**
+ * A source file's code with its comments out, for a proof that pins calls from the source text
+ * (the copy's lock pin): prose such as "a CSV import (…)" in a docblock must not read as a call.
+ * The line-comment rule is `apps/web/test/source-scan.ts`'s `code()`, which this package cannot
+ * import: a `//` after `:` or a quote is kept, so a URL in a string survives, but a ` //` inside a
+ * string loses the rest of its line. A block comment counts only where it opens a line (Prettier
+ * puts every one there), so a `/*` inside a `//` comment (a glob such as `writers/program/*`)
+ * cannot remove the code after it.
+ */
+export function codeOf(src: string): string {
+  return src.replace(/^[ \t]*\/\*[\s\S]*?\*\//gm, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+}
+
 // CHECK ↔ shared-const parity: each DB text-enum CHECK definition must list EVERY member of
 // its shared const (pins the schema CHECKs to the single source of truth — one can't drift
 // from the other without this failing). V1-2 extends this from input_shape to the movement

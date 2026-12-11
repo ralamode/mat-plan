@@ -127,6 +127,7 @@ import { resolveDayPlan } from '../../src/queries/day/day-plan';
 import {
   asDb,
   asTx,
+  codeOf,
   lockTimeoutSetBy,
   orFail,
   plantLegacyGlobals,
@@ -3969,9 +3970,10 @@ async function verifyCopyWorkoutLocksTheSource(): Promise<void> {
       'FAM-1 copyWorkout: it sets lock_timeout, so a wait on the source or its target is bounded',
     );
 
-    const copySrc = readFileSync(
-      new URL('../../src/writers/program/copy-workout.ts', import.meta.url),
-      'utf8',
+    // Every source pin below reads CODE, comments out (`codeOf`): a docblock's prose ("a CSV
+    // import (…)") is not a call, and a `.for(` in a comment is not a lock.
+    const copySrc = codeOf(
+      readFileSync(new URL('../../src/writers/program/copy-workout.ts', import.meta.url), 'utf8'),
     );
     const body = copySrc.slice(copySrc.indexOf('export async function copyWorkout('));
     const txStart = body.indexOf('exec.transaction(');
@@ -3990,13 +3992,25 @@ async function verifyCopyWorkoutLocksTheSource(): Promise<void> {
       [".for('no key update')", ".for('key share', { of: schema.workouts })"],
       'FAM-1 copyWorkout: it locks the target block FOR NO KEY UPDATE, then the source workout row FOR KEY SHARE, and nothing else',
     );
-    // That list reads query-builder `.for(` calls only. Two other ways to take a lock stay out of the
-    // file, or the list above could pass with a lock on the source's block: raw SQL (`FOR SHARE` in a
-    // `tx.execute(sql…)`, mutation 674) and a first-party helper that locks (`lockProgram`, mutation
-    // 675; 676 loads it at run time). The helpers below were each read for locks:
-    // `insertWorkoutOwnedBy` reads the TARGET block `FOR SHARE`, which this transaction already
-    // holds `FOR NO KEY UPDATE`, so it adds no wait; `setLocalLockTimeout` runs raw SQL in
-    // executor.ts, a `set_config`, not a lock. A new import here is judged for its locks first.
+    // That list reads query-builder `.for(` calls only. Every other way to take a row lock stays
+    // out of the file, or the list above could pass with a lock on the source's block:
+    // - a write that locks the rows it touches: an UPDATE or DELETE, or an upsert's DO UPDATE
+    //   (mutation 677: rewriting the source block's name takes NO KEY UPDATE on it). The copy
+    //   only inserts, and an insert takes only FOR KEY SHARE on the rows its foreign keys name,
+    //   which conflicts with no save or copy;
+    // - raw SQL: `FOR SHARE` in a `tx.execute(sql…)` (mutation 674), or in a subquery built with
+    //   the `sql` tag under any local name (mutation 679: `sql as q`);
+    // - a first-party helper that locks (`lockProgram`, mutation 675; 676 loads it at run time).
+    //   The helpers below were each read for locks: `insertWorkoutOwnedBy` reads the TARGET block
+    //   `FOR SHARE`, which this transaction already holds `FOR NO KEY UPDATE`, so it adds no wait,
+    //   and that is pinned from its own body below (mutation 678); `liveTemplateBlockIn` is a WHERE
+    //   condition; `setLocalLockTimeout` runs a `set_config`, not a lock; `refuse` builds a result.
+    //   A new import here is judged for its locks first.
+    assert.deepEqual(
+      copySrc.match(/\.(?:update|delete|onConflictDoUpdate)\(/g) ?? [],
+      [],
+      'FAM-1 copyWorkout: it updates and deletes no row, so no write takes a row lock the .for( list cannot see',
+    );
     assert.ok(
       !/\.execute\(|\bsql\s*`|\bsql\.raw\(/.test(copySrc),
       'FAM-1 copyWorkout: it runs no raw SQL, so every lock it takes is a .for( the pin above reads',
@@ -4005,29 +4019,56 @@ async function verifyCopyWorkoutLocksTheSource(): Promise<void> {
       !/\bimport\s*\(|\brequire\s*\(/.test(copySrc),
       'FAM-1 copyWorkout: it loads no module at run time, so its static imports are all it can call',
     );
-    // Every binding a relative import brings in: named, `type`, default or `* as` (that one keeps
-    // its `* as`, so it can never match the list).
-    assert.deepEqual(
-      [...copySrc.matchAll(/^import\s+([^;]*?)\s+from\s+'\.[^']*';/gm)]
-        .flatMap((m) =>
-          m[1]!
-            .replace(/^type\s+/, '')
-            .replace(/[{}]/g, '')
-            .split(','),
-        )
+    // Each binding as `name@module`, every module (named, `type`, default or `* as`; an alias keeps
+    // its `as`, so a renamed binding never matches): a list of names alone would pass
+    // `import { refuse } from './assign'`.
+    const imports = [...copySrc.matchAll(/^import\s+([^;]*?)\s+from\s+'([^']+)';/gm)].flatMap((m) =>
+      m[1]!
+        .replace(/^type\s+/, '')
+        .replace(/[{}]/g, '')
+        .split(',')
         .map((name) => name.replace(/^\s*type\s+/, '').trim())
         .filter(Boolean)
-        .sort(),
+        .map((name) => `${name}@${m[2]}`),
+    );
+    assert.deepEqual(
+      imports.filter((i) => /^sql\b/.test(i)),
+      [],
+      'FAM-1 copyWorkout: it imports no sql tag, under any name, so no raw SQL hides from the check above',
+    );
+    assert.deepEqual(
+      imports.filter((i) => i.includes('@.')).sort(),
       [
-        'Executor',
-        'HouseholdScope',
-        'insertWorkoutOwnedBy',
-        'liveTemplateBlockIn',
-        'refuse',
-        'schema',
-        'setLocalLockTimeout',
+        'Executor@../executor',
+        'HouseholdScope@../../scope',
+        'insertWorkoutOwnedBy@../ownership',
+        'liveTemplateBlockIn@../ownership',
+        'refuse@./refuse',
+        'schema@../../client',
+        'setLocalLockTimeout@../executor',
       ],
       'FAM-1 copyWorkout: it calls no first-party helper but the ones read for locks (a lock helper such as lockProgram could lock the source block unseen)',
+    );
+    // The one helper above that locks: its body's locks are pinned too, so a lock added there
+    // (`FOR SHARE` on the copy's source read, which joins the source's block: copy P→Q and Q→P
+    // deadlock) cannot reach the copy unseen.
+    const ownershipSrc = codeOf(
+      readFileSync(new URL('../../src/writers/ownership.ts', import.meta.url), 'utf8'),
+    );
+    const helperStart = ownershipSrc.indexOf('export async function insertWorkoutOwnedBy(');
+    const helper = ownershipSrc.slice(helperStart, ownershipSrc.indexOf('\n}\n', helperStart));
+    assert.ok(
+      helperStart !== -1 && helper.includes('copiedFrom'),
+      'FAM-1 copyWorkout: the lock pin finds insertWorkoutOwnedBy’s body',
+    );
+    assert.deepEqual(
+      {
+        locks: helper.match(/\.for\([^)]*\)/g),
+        writes: helper.match(/\.(?:update|delete|onConflictDoUpdate)\(/g) ?? [],
+        rawSql: /\.execute\(|\bsql\s*`|\bsql\.raw\(/.test(helper),
+      },
+      { locks: [".for('share')"], writes: [], rawSql: false },
+      'FAM-1 copyWorkout: insertWorkoutOwnedBy locks only the target block FOR SHARE (never the source’s block)',
     );
   });
   console.log(
