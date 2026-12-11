@@ -32,9 +32,11 @@ import { type AmendAsk, SingleValueAmend } from './single-value-amend';
  *   closes at once on that, so a note there would question a number nobody typed.
  * - **No "Did you mean kg?"**: Change's unit is text, not a picker (`single-value-amend.tsx`), so the
  *   sentence would point at a control that is not there.
- * - **The note stays while a save is in flight AND while the editor holds** for the saved value:
- *   focus is on its Save, and unmounting it then would drop focus to `<body>` until Change arrives.
- *   It goes when the editor closes, or when the field's text changes under it (a revalidated value).
+ * - **After a save that landed, the note stays while the editor holds** for the saved value: focus is
+ *   on its Save, and unmounting it then would drop focus to `<body>` until Change arrives. It goes
+ *   when the editor closes, or when the field's text changes under it (a revalidated value). So
+ *   `settled` does nothing here, and the hiding is `submit`'s: **a refusal hides it at once**, as on
+ *   the first log, keeping its answer, so a ✓ that retries the same number stores without asking.
  */
 export function BodyweightAmend({
   profileId,
@@ -68,7 +70,7 @@ export function BodyweightAmend({
             return far.holds(text, unit);
           },
           clear: far.clear,
-          // Kept on screen past the result: the docblock's last rule.
+          // A landed save keeps it through the hold; `submit` hides it on a refusal (the docblock).
           settled: () => {},
           render: ({ textId, pending, focusField }) =>
             far.note ? (
@@ -102,6 +104,8 @@ export function BodyweightAmend({
       submit={async (formData) => {
         const result = await editBodyweightAction(INITIAL_ACTION_STATE, formData);
         if (result.ok) return { ok: true };
+        // A refusal: the note gives way to it, as on the first log (`far.dismiss` keeps its answer).
+        far.dismiss();
         const field = result.fieldErrors?.value?.[0];
         // A zod refusal on a field this editor does not show (a tampered `unit` or `seenValue`, or a
         // stale bundle) has no "errors below" to point at; say what is true instead.

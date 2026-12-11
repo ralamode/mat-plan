@@ -1122,6 +1122,43 @@ describe('BodyweightSection — the far weigh-in note on Change (BETA1-G1 3a L2-
     expect(document.activeElement).toBe(changeButton(after));
   });
 
+  it('a refusal hides the note, as on the first log, and a retry of the same number is not asked again', async () => {
+    // One that does not revalidate (a rate limit, a lost session): the field keeps the number.
+    vi.mocked(editBodyweightAction).mockResolvedValueOnce({
+      ok: false,
+      error: AMEND_ERROR_COPY.staleWrite,
+    });
+    render(changed());
+    open();
+    await tick(FAR.typed);
+    await act(async () => {
+      fireEvent.click(farSave());
+    });
+    expect(screen.getByRole('alert').textContent).toBe(AMEND_ERROR_COPY.staleWrite);
+    expect(note()).toBeNull();
+    expect(amendInput()!.value).toBe(FAR.typed);
+    now += SURE_GRACE_MS;
+    await tick();
+    expect(editBodyweightAction).toHaveBeenCalledTimes(2);
+    expect(note()).toBeNull();
+  });
+
+  it('a reopen after "Save N lb" landed shows no note, and focus is on the field', async () => {
+    const { rerender } = render(changed());
+    open();
+    await tick(FAR.typed);
+    await act(async () => {
+      fireEvent.click(farSave());
+    });
+    const after = weight(77.9, 'entry-a');
+    rerender(changed(after));
+    fireEvent.click(changeButton(after));
+    // The reopened field holds the saved 77.9, the very text the note was about.
+    expect(amendInput()!.value).toBe(FAR.typed);
+    expect(note()).toBeNull();
+    expect(document.activeElement).toBe(amendInput());
+  });
+
   it('"Fix the number" sends nothing and puts the caret at the end of the field', async () => {
     render(changed());
     open();

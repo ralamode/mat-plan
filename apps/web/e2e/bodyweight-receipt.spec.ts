@@ -307,27 +307,35 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   await expect(section.getByRole('alert')).toHaveCount(0);
   await expect(loggedWeight(page, FAR)).toBeVisible();
   // Inside Change's editor, which sits in the logged row's padding: narrower than the first log's.
-  await expectSectionFits(page, 'Change with its note at 320px, 200% text');
-  // The editor's line wraps at this size (R7c): the typed number is not squeezed out of its field.
-  expect(
-    await editor.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth),
-    'the typed weight fits the Change field',
-  ).toBe(true);
+  await expectChangeLineFits(page, '320px, 200% text');
   const changeSave = section.getByRole('button', {
     name: WEIGH_IN_COPY.saveValue(shownWeight(FARTHER)),
     exact: true,
   });
-  for (const [label, button] of [
-    ['Fix', fix],
-    ['Save', changeSave],
+  const [changeNoteBox, changeFixBox, changeSaveBox] = await Promise.all(
+    [changeNote, fix, changeSave].map(async (l) => (await l.boundingBox())!),
+  );
+  for (const [label, box] of [
+    ['Fix', changeFixBox],
+    ['Save', changeSaveBox],
   ] as const) {
-    await button.scrollIntoViewIfNeeded();
-    const box = (await button.boundingBox())!;
     expect(box.height, `${label} on Change is at least 44px tall`).toBeGreaterThanOrEqual(
       MIN_TAP_TARGET_PX,
     );
+    expect(box.x, `${label} on Change starts inside the note`).toBeGreaterThanOrEqual(
+      changeNoteBox.x,
+    );
+    expect(box.x + box.width, `${label} on Change ends inside the note`).toBeLessThanOrEqual(
+      changeNoteBox.x + changeNoteBox.width + 1,
+    );
   }
+  expect(changeSaveBox.y, 'Save on Change sits below Fix').toBeGreaterThanOrEqual(
+    changeFixBox.y + changeFixBox.height,
+  );
   await expectNoAxeViolations(page, 'Change with its note at 320px, 200% text');
+  // The commonest phone width at the same text size: one line would leave the field ~41px there.
+  await page.setViewportSize({ width: 390, height: SMALLEST_VIEWPORT.height });
+  await expectChangeLineFits(page, '390px, 200% text');
 
   // Fixing the far 77.9 back to a near weight is stored at once: yesterday's 70 is the reference.
   const FIXED = '70.4';
@@ -371,10 +379,52 @@ async function expectDescribesChange(page: Page, value: string, line: string): P
   ).toContain(lineId);
 }
 
+/**
+ * Change's field line at `narrow:` (BETA1-G1 3a R7c, `single-value-amend.tsx`): nothing spills, the
+ * typed number fits its field, the unit stays beside the number, and the ✓ ✕ wrap beneath it with
+ * the ✕ at the outer edge, so a thumb that misses the edge cancels rather than saves.
+ */
+async function expectChangeLineFits(page: Page, size: string): Promise<void> {
+  const section = bodyweightSection(page);
+  await expectSectionFits(page, `Change with its note at ${size}`);
+  const editor = section.getByLabel(AMEND_COPY.valueLabel(DEFAULT_BODYWEIGHT_UNIT), {
+    exact: true,
+  });
+  expect(
+    await editor.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth),
+    `${size}: the typed weight fits the Change field`,
+  ).toBe(true);
+  const [field, unit, tick, cancel] = await Promise.all(
+    [
+      editor,
+      editor.locator('xpath=following-sibling::span[1]'),
+      section.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel, exact: true }),
+      section.getByRole('button', { name: BODYWEIGHT_COPY.cancelLabel, exact: true }),
+    ].map(async (l) => (await l.boundingBox())!),
+  );
+  const middle = (b: { y: number; height: number }) => b.y + b.height / 2;
+  expect(
+    Math.abs(middle(field) - middle(unit)),
+    `${size}: the unit sits beside the number`,
+  ).toBeLessThanOrEqual(2);
+  expect(tick.y, `${size}: the ✓ wraps beneath the field`).toBeGreaterThanOrEqual(
+    field.y + field.height,
+  );
+  expect(cancel.x, `${size}: the ✕ is outermost`).toBeGreaterThan(tick.x);
+  expect(
+    cancel.x + cancel.width,
+    `${size}: the ✕ ends at the field's right edge`,
+  ).toBeGreaterThanOrEqual(unit.x + unit.width - 1);
+}
+
 /** L16: nothing in the weigh-in section spills past its box or the screen's right edge. */
 async function expectSectionFits(page: Page, label: string): Promise<void> {
   const section = bodyweightSection(page);
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  // Every running animation settled: a cancelled one (a transition a re-render replaced) rejects
+  // `finished` with an AbortError, and has settled all the same.
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+  );
   await expectNoOverflowWithin(section, label);
   const spills = await section.evaluate((root) => {
     const right = Math.min(root.getBoundingClientRect().right, window.innerWidth);

@@ -69,10 +69,14 @@ export type AmendAsk = {
  * a11y spec and the screenshot script point here.
  *
  * **Except at or below 20rem** (BETA1-G1 3a R7c, carried by L2-3; L16): the `narrow:` variant
- * (`app/globals.css`) follows the browser's text size, so it fires at 320px with normal text (where
- * the line still fits, ~221px of ~254) and up to 640px with 200% text, where it cannot: the field
- * fell to ~50px, hiding the number, and the ✕ spilled past the section. There the field keeps 6rem
- * beside its unit and the line wraps, so the ✓ and ✕ drop beneath it.
+ * (`app/globals.css`) follows the browser's text size, so it fires at 320px with normal text and up to
+ * 640px with 200% text. At 320px with 200% text the row has ~222px (288 less the row's border and
+ * `px-4`), and the ✓ ✕ alone are 192: on one line the field fell to ~50px, hiding the number, and the
+ * ✕ spilled past the section. So at `narrow:` the line may wrap, and does only when the field, at its
+ * own width, cannot share it: the ✓ ✕ (one flex item, `InlineEditActions`) drop beneath, right-aligned
+ * so the ✕ stays at the outer edge, and the field grows beside its unit. Measured (Chromium, 200%):
+ * the field is ~179px at 320 and ~249px at 390, the unit on its line. `bodyweight-receipt.spec.ts`
+ * holds the line to that at both widths.
  *
  * ## The unit is text, never a picker
  *
@@ -380,8 +384,8 @@ export function SingleValueAmend({
 
       {/* The field's `flex-1 min-w-0` keeps the ✓ and ✕ on this line (the docblock's width math),
           except at `narrow:` (20rem, the browser's text size included; BETA1-G1 3a R7c): there the
-          field keeps 6rem, so the ✓ and ✕ wrap under it instead of squeezing the number away. */}
-      <div className="flex items-center gap-2 narrow:flex-wrap">
+          ✓ ✕ wrap beneath the field and its unit when they cannot share the line, at the right. */}
+      <div className="flex items-center gap-2 narrow:flex-wrap narrow:justify-end">
         <label htmlFor={ids.value} className="sr-only">
           {fieldLabel}
         </label>
@@ -405,7 +409,7 @@ export function SingleValueAmend({
           readOnly={busy}
           aria-invalid={valueErr ? true : undefined}
           aria-describedby={describedBy}
-          className={`${INPUT_CLASS} min-w-0 flex-1 narrow:min-w-[6rem]`}
+          className={`${INPUT_CLASS} min-w-0 flex-1`}
         />
         <span aria-hidden="true" className="text-base">
           {logged.unit}
