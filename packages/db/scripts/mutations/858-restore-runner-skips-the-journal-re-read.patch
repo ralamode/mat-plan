@@ -1,11 +1,11 @@
 diff --git a/packages/db/scripts/restore/run.ts b/packages/db/scripts/restore/run.ts
-index 393630e9..88ebb687 100644
+index 661a4b07..78b8de74 100644
 --- a/packages/db/scripts/restore/run.ts
 +++ b/packages/db/scripts/restore/run.ts
-@@ -308,8 +308,6 @@ async function run(
-       if (journal) throw new RestoreRefusal(journal);
+@@ -309,8 +309,6 @@ async function run(
        report = await copyHousehold(tx, extract, clearance);
-       // The schema could change under the copy (migrate.yml runs on every push to main).
+       // The schema could change under the copy (migrate.yml runs on every push to main). This sees
+       // committed migrations only: one still running is the runbook's merge freeze's to stop.
 -      const after = await journalIssue(tx, 'target');
 -      if (after) throw new RestoreRefusal(`after the copy, ${after}`);
        if (!inputs.apply) throw new DryRun();
