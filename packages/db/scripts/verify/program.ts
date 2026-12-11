@@ -3995,8 +3995,9 @@ async function verifyCopyWorkoutLocksTheSource(): Promise<void> {
     // That list reads query-builder `.for(` calls only. Every other way to take a row lock stays
     // out of the file, or the list above could pass with a lock on the source's block:
     // - a write that locks the rows it touches: an UPDATE or DELETE, or an upsert's DO UPDATE
-    //   (mutation 677: touching the source block's `updated_at` takes NO KEY UPDATE on it). The
-    //   copy only inserts, and a plain insert locks no existing row;
+    //   (mutation 677: rewriting the source block's name takes NO KEY UPDATE on it). The copy
+    //   only inserts, and an insert takes only FOR KEY SHARE on the rows its foreign keys name,
+    //   which conflicts with no save or copy;
     // - raw SQL: `FOR SHARE` in a `tx.execute(sql…)` (mutation 674), or in a subquery built with
     //   the `sql` tag under any local name (mutation 679: `sql as q`);
     // - a first-party helper that locks (`lockProgram`, mutation 675; 676 loads it at run time).
