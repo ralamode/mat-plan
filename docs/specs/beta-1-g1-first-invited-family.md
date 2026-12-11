@@ -119,8 +119,9 @@ the privacy inventory gains its line with that migration, as every column's does
    G1a copies no quantity (L4). On a row carrying `unticked`, the client sends the held numbers:
    one sent unchanged keeps its held origin (L5), a changed one is `typed`; one left out is filled
    as above, never from the held row. The derivation is the shared origin helper's
-   (`fillRowWithOrigins`), which the preview's fake calls now and 2w's writer will call; `copied`
-   joins it with 2w (owed line, with the equal case). **G1b's weights** follow the rest of L2's
+   (`fillRowWithOrigins`), which the preview's fake calls now and 2w's writer will call. `copied`
+   joined the helper in #1009 (`rowCopy`, the equal case included); the live writer's half is
+   still 2w's (owed line P80) _(updated 2026-12-11)_. **G1b's weights** follow the rest of L2's
    list (a copied weight, the target, last time's, bodyweight, or none), which G1b's Delta states
    for the writer. The docblock now says so.
 4. **The shared e2e and tooling helpers that import lane names are the contract owner's** (#962
@@ -166,7 +167,10 @@ the privacy inventory gains its line with that migration, as every column's does
     lane P reads the athlete through, and its order against `takeArrival`'s take-once. Lane P treats the id as untrusted: it
     matches it against the page's own candidates, else shows today's sheet; expiry and a reload fall
     back the same way. "Open your copy" notes the arrival too. No athlete id goes in a URL. The
-    milestone's crossing 2 gains these steps.
+    milestone's crossing 2 gains these steps. _Done 2026-12-11 (#1027):_ `noteArrival`'s options
+    carry `athletePublicId?`, and lane P reads it with `takeArrivalAthlete`, a take of its own:
+    neither take clears the other half, so the two may run in either order, and a new note
+    replaces both.
 
 **Cross-lane impact** (the freeze's rule for a change after the frozen commit). No shape, word,
 fixture, named result or fake answer changes. Lane L: decision 2 (its ✓ over an un-ticked row
