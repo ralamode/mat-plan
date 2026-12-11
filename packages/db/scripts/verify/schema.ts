@@ -3231,7 +3231,8 @@ async function verifyChunk1d(): Promise<void> {
 
     // The email's shape: lower-case, printable ASCII, and one unbroken token with an '@'. An unused
     // create row each. The no-break space (U+00A0) and zero-width space (U+200B) rows are the reason
-    // the class is `[!-~]`, not `\S`: `\S` accepts both (decision 5, 2026-12-11).
+    // the class is `[!-~]`, not `\S`: `\S` accepts a zero-width space under any ctype, and a no-break
+    // space under a C or libc one, PGlite's (decision 5, 2026-12-11). Keep both rows.
     await expectRejectedBy(
       'admissions_email_shape_check',
       () => add({ email: 'Invitee@example.test' }),

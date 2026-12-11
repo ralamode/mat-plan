@@ -259,7 +259,7 @@ export const ADMISSION_USED_CLIENT_ID_UNIQUE_INDEX = 'uq_admissions_used_client_
  *
  * **The email is stored lower-case, in printable ASCII, as one unbroken token with an `@`,** so the
  * live-create key compares like with like: no no-break or zero-width space can make two live rows of
- * what reads as one address, and `lower()` on ASCII does not depend on the database's ctype. An
+ * what reads as one address, and the `lower()` arm's outcome does not depend on the ctype. An
  * address with a non-ASCII local part is refused at invite time (sign-in is Google-only). Verifying
  * the address is Clerk's job, not this CHECK's.
  *
@@ -287,8 +287,9 @@ export const admissions = pgTable(
     updatedAt: timestamps.updatedAt,
   },
   (t) => [
-    // `[!-~]` is printable ASCII, U+0021 to U+007E: `''`, any space or tab, a no-break space
-    // (U+00A0) and a zero-width space (U+200B) are all refused. NULL passes: a used row holds none.
+    // `[!-~]` is printable ASCII, U+0021 to U+007E (a bracket range is by code point under any
+    // collation): `''`, any space or tab, a no-break space (U+00A0) and a zero-width space (U+200B)
+    // are all refused. NULL passes: a used row holds none.
     check(
       'admissions_email_shape_check',
       sql`${t.email} = lower(${t.email}) AND ${t.email} ~ '^[!-~]+@[!-~]+$'`,

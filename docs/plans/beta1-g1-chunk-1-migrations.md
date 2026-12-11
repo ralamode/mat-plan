@@ -290,12 +290,14 @@ CREATE INDEX idx_admissions_household ON admissions (household_id);
   tab and an inner space through (the correctness lens probed it). Verifying an address is still
   Clerk's job.
   - _Amended 2026-12-11 (maintainer, decision 5 on #1022's review):_ the pattern's class is printable
-    ASCII, `[!-~]`, not `\S`. `\S` accepts a no-break space and a zero-width space, so two live
-    invitations could exist for what reads as one address, and `lower()` beyond ASCII depends on the
-    database's ctype. Cost: an address with a non-ASCII local part is refused at invite time.
+    ASCII, `[!-~]`, not `\S`. `\S` accepts a zero-width space under any ctype (and a no-break space
+    under a C or libc one), so two live invitations could exist for what reads as one address, and
+    `lower()` beyond ASCII depends on the database's ctype. Cost: an address with a non-ASCII local part is refused at invite time.
 - **An admission is used no later than it expires** _(amended 2026-12-11, maintainer, decision 6)_:
   `used_at <= expires_at`, inclusive. How far ahead `expires_at` may be set stays the admit
-  correction's bound (chunk 2w), not the table's.
+  correction's bound (chunk 2w), not the table's. The 2w writer stamps and guards in one statement
+  from one clock (`SET used_at = now() … WHERE expires_at >= now()`) and maps zero rows to its typed
+  refusal: an app clock ahead of the database's would otherwise throw `23514` at the last moment.
 - **The used state is enforced, not trusted.** Using an admission clears the email and records the
   household in the same write (K13). A used row that kept its email would keep an invitee's address
   past its use, and the CHECK refuses that.
