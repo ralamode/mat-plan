@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Self-test for check-bundle-size.mjs (PERF-1 (b)). Offline: every case is a fake project in a
-# `mktemp -d` git repo, with real chunk files of known sizes and the small `.next` JSON the guard
-# reads. Expected numbers are literals, never computed by the guard (docs/lessons.md → "THE
-# RECURRING ONE"). Plan: docs/plans/perf-1-bundle-size.md → Test plan.
+# Self-test for check-bundle-size.mjs (PERF-1 (b)). Offline: every case is two fake projects, the
+# PR's and its base's, copies of one `mktemp -d` git repo, with real chunk files of known sizes and
+# the small `.next` JSON the guard reads. Expected numbers are literals, never computed by the guard (docs/lessons.md → "THE
+# RECURRING ONE"). Plans: docs/plans/perf-1-bundle-size.md → Test plan, and
+# docs/plans/perf-1-bundle-guard-vs-main.md → Acceptance (the comparison with the base's build).
 #
 #   bash .github/scripts/check-bundle-size.test.sh
 set -uo pipefail
@@ -68,55 +69,39 @@ done
 printf '%s]' "$stats" >"$nx/diagnostics/route-bundle-stats.json"
 # The /p/[profileId] chunk, by name, for the cases that grow or shrink it.
 for i in "${!ROUTES[@]}"; do [ "${ROUTES[$i]}" = "/p/[profileId]" ] && PROFILE_CHUNK="r$i.js"; done
-cat >"$t/.github/bundle-baseline.json" <<'EOF'
-{
-  "next": "16.4.5",
-  "routes": {
-    "(lazy client chunks)": 100,
-    "/": 1000,
-    "/_not-found": 1000,
-    "/design/program": 1000,
-    "/design/tokens": 1000,
-    "/p": 1000,
-    "/p/[profileId]": 10600,
-    "/p/[profileId]/edit": 1000,
-    "/p/[profileId]/routine": 1000,
-    "/p/new": 1000,
-    "/privacy": 1000,
-    "/programs": 1000,
-    "/programs/[programId]": 1000,
-    "/programs/[programId]/workouts/[workoutId]": 1000,
-    "/programs/[programId]/workouts/new": 1000,
-    "/settings": 1000,
-    "/sign-in/[[...rest]]": 1000
-  }
-}
-EOF
+# Every row of the template, as the guard measures it: 1,000 B a route (600 + 400), 10,600 B on
+# /p/[profileId] (600 + 10,000), 100 B of lazy chunks.
 g() { git -C "$t" -c user.name=t -c user.email=t@example.invalid "$@"; }
-git init -q "$t" && printf 'x\n' >"$t/README.md"
-g add README.md && g commit -qm 'before the baseline'
-BASE_NONE="$(g rev-parse HEAD)"
-g add .github && g commit -qm 'baseline'
+git init -q "$t" && g add -A && g commit -qm 'the base'
 BASE_SHA_GREEN="$(g rev-parse HEAD)"
 
-# fresh: a copy of the template in $p (cwd for the guard), with the default env reset.
+# fresh: the PR's project in $p (cwd for the guard) and the base's in $bp, both copies of the template
+# (so the base folder's HEAD is BASE_SHA_GREEN); the default env reset to a pull_request.
 fresh() {
-  n=$((n + 1)); p="$tmp/c$n"; cp -R "$t" "$p"; c="$p/apps/web/.next/static/chunks"
-  BO=success; BS="$BASE_SHA_GREEN"; CI=; XARGS=()
-}
-# setb <route> <bytes|delete> : edit the PR's working-tree baseline
-setb() {
-  node -e 'const fs=require("fs"),f=process.argv[1],b=JSON.parse(fs.readFileSync(f));
-    if (process.argv[3]==="delete") delete b.routes[process.argv[2]]; else b.routes[process.argv[2]]=Number(process.argv[3]);
-    fs.writeFileSync(f, JSON.stringify(b))' "$p/.github/bundle-baseline.json" "$1" "$2"
+  n=$((n + 1)); p="$tmp/c$n"; bp="$tmp/b$n"; cp -R "$t" "$p"; cp -R "$t" "$bp"
+  c="$p/apps/web/.next/static/chunks"; bc="$bp/apps/web/.next/static/chunks"
+  pn="$p/apps/web/.next"; bn="$bp/apps/web/.next"
+  EV=pull_request; BO=success; BBO=success; SKIP=; BS="$BASE_SHA_GREEN"; CI=
+  XARGS=(--base-next-dir "$bn")
 }
 # json <file> <js mutating x> : edit a fixture JSON file
 json() {
   node -e 'const fs=require("fs"),f=process.argv[1]; let x=JSON.parse(fs.readFileSync(f)); x=(new Function("x", process.argv[2]+"; return x"))(x); fs.writeFileSync(f, JSON.stringify(x))' "$1" "$2"
 }
+# addroute <.next dir> <route> : one more page, loading only shared.js (600 B)
+addroute() {
+  json "$1/server/app-paths-manifest.json" "x[$(node -e 'console.log(JSON.stringify(process.argv[1]+"/page"))' "$2")] = 'x'"
+  json "$1/diagnostics/route-bundle-stats.json" "x.push({route: $(node -e 'console.log(JSON.stringify(process.argv[1]))' "$2"), firstLoadUncompressedJsBytes: 1, firstLoadChunkPaths: ['.next/static/chunks/shared.js']})"
+}
+# droproute <.next dir> <route>
+droproute() {
+  json "$1/server/app-paths-manifest.json" "delete x[$(node -e 'console.log(JSON.stringify(process.argv[1]+"/page"))' "$2")]"
+  json "$1/diagnostics/route-bundle-stats.json" "x = x.filter((r) => r.route !== $(node -e 'console.log(JSON.stringify(process.argv[1]))' "$2"))"
+}
 # expect <name> <exit> <text> : run the guard in $p; a text starting with ! must NOT appear
 expect() {
-  out="$(cd "$p" && env -u GITHUB_ACTIONS -u GITHUB_STEP_SUMMARY BUILD_OUTCOME="$BO" BASE_SHA="$BS" \
+  out="$(cd "$p" && env -u GITHUB_ACTIONS -u GITHUB_STEP_SUMMARY GITHUB_EVENT_NAME="$EV" \
+    BUILD_OUTCOME="$BO" BASE_BUILD_OUTCOME="$BBO" SKIP_BUNDLE_BASE="$SKIP" BASE_SHA="$BS" \
     ${CI:+GITHUB_ACTIONS=true} node "$guard" --summary "$p/summary.md" ${XARGS[@]+"${XARGS[@]}"} 2>&1)"
   code=$?
   if [ "${3#!}" != "$3" ]; then grep -qF -- "${3#!}" <<<"$out" && hit=0 || hit=1
@@ -128,94 +113,137 @@ expect() {
   else printf '✓ %s\n' "$1"; fi
 }
 grow() { head -c "$2" /dev/zero >>"$c/$1"; }
-# insummary <name> <text> : the step summary file of the last run has <text> (Acceptance 2)
+growbase() { head -c "$2" /dev/zero >>"$bc/$1"; }
+# insummary <name> <text> : the step summary file of the last run has <text>
 insummary() {
   if grep -qF -- "$2" "$p/summary.md" 2>/dev/null; then printf '✓ %s\n' "$1"
   else printf '✗ %s: want "%s" in the summary file\n' "$1" "$2"; fails=$((fails + 1)); fi
 }
 
-# ── Pass, and the boundary ─────────────────────────────────────────────────────────────────────────
-fresh; expect "equal to baseline, real 20-key manifest" 0 '| / | 1000 | 1000 | 0 |'
-expect "the summary file is written too" 0 'Bundle size: **pass**'
+# ── Acceptance 1–2: compared with the base's build; the boundary ──────────────────────────────────
+fresh; expect "equal to the base, real 20-key manifest" 0 '| / | 1000 | 1000 | 0 |'
+expect "pass is in the status line" 0 'Bundle size: **pass**'
 insummary "the summary file has the table" '| / | 1000 | 1000 | 0 |'
+insummary "the summary names the base" "the base's build (${BASE_SHA_GREEN:0:12}"
 fresh; grow "$PROFILE_CHUNK" 8192; expect "+8192 is on the boundary and passes" 0 '| /p/[profileId] | 10600 | 18792 | +8.0 KiB |'
-fresh; head -c 1808 /dev/zero >"$c/$PROFILE_CHUNK"; expect "-8192 is on the boundary and passes" 0 '| /p/[profileId] | 10600 | 2408 | -8.0 KiB |'
-
-# ── Over budget, either way ───────────────────────────────────────────────────────────────────────
 fresh; grow "$PROFILE_CHUNK" 8193
-expect "+8193 on /p/[profileId] fails" 1 '::error::bundle: /p/[profileId] +8.0 KiB (+8,193 B; 10,600 → 18,793); budget ±8.0 KiB'
-fresh; head -c 1807 /dev/zero >"$c/$PROFILE_CHUNK"; expect "-8193 fails: re-baseline" 1 're-baseline'
+expect "+8193 on /p/[profileId] fails" 1 "::error::bundle: /p/[profileId] +8.0 KiB (+8,193 B; 10,600 → 18,793); budget +8.0 KiB against the base's build"
 fresh; grow app/lazy.js 8193
 expect "dynamic()-only chunk grows 8193, no route moves" 1 '::error::bundle: (lazy client chunks) +8.0 KiB (+8,193 B; 100 → 8,293)'
 fresh; grow app/lazy.js 8193; expect "dynamic()-only growth moves no route" 1 '!::error::bundle: /p/'
+# The point of the change: growth already on main is not this PR's. Both builds carry +20,000 B.
+fresh; grow "$PROFILE_CHUNK" 20000; growbase "$PROFILE_CHUNK" 20000
+expect "growth the base already has is not this PR's" 0 '| /p/[profileId] | 30600 | 30600 | 0 |'
+fresh; growbase "$PROFILE_CHUNK" 20000; grow "$PROFILE_CHUNK" 28193
+expect "on a grown base, the PR's own +8193 still fails" 1 '+8,193 B; 30,600 → 38,793'
 # A regrouping (#798): the shared chunk becomes one copy per route. The files on disk grow 9,000 B,
 # past the budget, but no route loads more and no lazy chunk moves, so it passes.
 fresh; rm "$c/shared.js"
 for i in "${!ROUTES[@]}"; do head -c 600 /dev/zero >"$c/s$i.js"; done
-json "$p/apps/web/.next/diagnostics/route-bundle-stats.json" 'x.forEach((r, i) => { r.firstLoadChunkPaths = r.firstLoadChunkPaths.map((q) => q.endsWith("/shared.js") ? `.next/static/chunks/s${i}.js` : q); })'
+json "$pn/diagnostics/route-bundle-stats.json" 'x.forEach((r, i) => { r.firstLoadChunkPaths = r.firstLoadChunkPaths.map((q) => q.endsWith("/shared.js") ? `.next/static/chunks/s${i}.js` : q); })'
 expect "a regrouping that duplicates shared code across routes passes" 0 '| (lazy client chunks) | 100 | 100 | 0 |'
 # A symlink in first-load to a lazy chunk: compared by real path, so the chunk leaves the lazy row.
 fresh; ln -s app/lazy.js "$c/alias.js"
-json "$p/apps/web/.next/diagnostics/route-bundle-stats.json" 'x[0].firstLoadChunkPaths.push(".next/static/chunks/alias.js")'
+json "$pn/diagnostics/route-bundle-stats.json" 'x[0].firstLoadChunkPaths.push(".next/static/chunks/alias.js")'
 expect "a first-load symlink to a lazy chunk takes it out of the lazy row" 0 '| (lazy client chunks) | 100 | 0 | -100 B |'
 
-# ── Cannot measure: stats, shape, paths, count, inputs ────────────────────────────────────────────
-fresh; rm "$p/apps/web/.next/diagnostics/route-bundle-stats.json"
-expect "stats file missing" 2 'route-bundle-stats.json'
-fresh; printf '[]' >"$p/apps/web/.next/diagnostics/route-bundle-stats.json"; expect "stats file is []" 2 'no routes'
-fresh; json "$p/apps/web/.next/diagnostics/route-bundle-stats.json" 'x[0].extra = 1'
+# ── Acceptance 3: a shrink passes ─────────────────────────────────────────────────────────────────
+fresh; head -c 1000 /dev/zero >"$c/$PROFILE_CHUNK"
+expect "-9000 passes (no committed headroom to hide growth in)" 0 '| /p/[profileId] | 10600 | 1600 | -8.8 KiB |'
+
+# ── Acceptance 4: new and gone routes are flagged, not failed ─────────────────────────────────────
+fresh; addroute "$pn" /extra
+expect "a route new in the PR is a warning" 0 '::warning::bundle: /extra is new in this PR (600 B); nothing to compare it with'
+expect "a new route is in the status line" 0 'New, not budgeted: /extra (600 B).'
+expect "a new route is in the table" 0 '| /extra | — | 600 | new |'
+fresh; droproute "$pn" /privacy
+expect "a route gone in the PR is a notice" 0 '::notice::bundle: /privacy is gone in this PR (was 1,000 B)'
+expect "a gone route is in the table" 0 '| /privacy | 1000 | — | gone |'
+
+# ── Acceptance 5: fail closed when the base was not measured ──────────────────────────────────────
+fresh; BS=; expect "BASE_SHA empty on a pull_request" 2 'BASE_SHA is empty on a pull_request'
+fresh; XARGS=(); expect "no --base-next-dir on a pull_request" 2 '--base-next-dir is required'
+fresh; XARGS=(--base-next-dir "$pn"); expect "the base is this PR's own .next" 2 "this PR's own .next"
+fresh; ln -s "$pn" "$tmp/same$n"; XARGS=(--base-next-dir "$tmp/same$n")
+expect "the base is this PR's own .next through a symlink" 2 "this PR's own .next"
+fresh; XARGS=(--base-next-dir "$tmp/nowhere"); expect "the base's .next does not exist" 2 "the base's build: no"
+fresh; git -C "$bp" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m 'not the base'
+expect "the base folder is not at BASE_SHA" 2 'the base folder is at'
+fresh; BS=0000000000000000000000000000000000000001; expect "BASE_SHA names a missing commit" 2 "cannot read the base folder's commit"
+for o in skipped failure cancelled ''; do
+  fresh; BBO="$o"; expect "BASE_BUILD_OUTCOME=${o:-empty} fails closed" 2 "the base's build outcome is ${o:-(empty)}"
+done
+fresh; rm "$bn/diagnostics/route-bundle-stats.json"
+expect "a refusal on the base's side names the base's build" 2 "the base's build: cannot read route-bundle-stats.json"
+fresh; rm "$pn/diagnostics/route-bundle-stats.json"
+expect "a refusal on the PR's side names the PR's build" 2 "this PR's build: cannot read route-bundle-stats.json"
+fresh; XARGS=(--base-next-dir); expect "--base-next-dir with no value" 2 '--base-next-dir needs a value'
+
+# ── Acceptance 6: the ci-skip-bundle-base label ───────────────────────────────────────────────────
+fresh; SKIP=true; BBO=failure; rm -rf "$bn"
+expect "label + a failed base build: not compared, a warning" 0 '::warning::bundle: not compared'
+insummary "label: the summary says not compared" 'Bundle size: **not compared**'
+expect "label: never says pass" 0 '!**pass**'
+fresh; SKIP=true; grow "$PROFILE_CHUNK" 8193; expect "label + a base that built: still compared" 1 '+8,193 B'
+fresh; SKIP=true; BBO=skipped; expect "label + a skipped base build still fails closed" 2 "the base's build outcome is skipped"
+fresh; SKIP=1; BBO=failure; expect "only SKIP_BUNDLE_BASE=true is the label" 2 "the base's build outcome is failure"
+
+# ── Acceptance 7: a push reports and does not gate; other events refuse ──────────────────────────
+fresh; EV=push; BS=; BBO=; XARGS=(); grow "$PROFILE_CHUNK" 9000
+expect "push: reported, not compared, even past the budget" 0 'Bundle size: **reported**'
+expect "push: the sizes table" 0 '| /p/[profileId] | 19600 |'
+fresh; EV=push; BS=; BBO=; XARGS=(); rm "$pn/diagnostics/framework.json"
+expect "push: cannot measure is still exit 2" 2 "main's build: cannot read framework.json"
+fresh; EV=; expect "GITHUB_EVENT_NAME empty" 2 'GITHUB_EVENT_NAME is (empty)'
+fresh; EV=workflow_dispatch; expect "another event" 2 'the guard runs on pull_request or push'
+
+# ── The Next version ──────────────────────────────────────────────────────────────────────────────
+fresh; printf '{"name":"Next.js","version":"16.5.0"}' >"$pn/diagnostics/framework.json"
+expect "a different Next in the PR is printed" 0 'Next 16.4.5 → 16.5.0'
+expect "a different Next: the table is still drawn" 0 '| / | 1000 | 1000 | 0 |'
+
+# ── Cannot measure: stats, shape, paths, count, inputs (the PR's build) ──────────────────────────
+fresh; printf '[]' >"$pn/diagnostics/route-bundle-stats.json"; expect "stats file is []" 2 'no routes'
+fresh; json "$pn/diagnostics/route-bundle-stats.json" 'x[0].extra = 1'
 expect "an extra key" 2 'must have exactly ['
-fresh; json "$p/apps/web/.next/diagnostics/route-bundle-stats.json" 'x[3].chunks = x[3].firstLoadChunkPaths; delete x[3].firstLoadChunkPaths'
+fresh; json "$pn/diagnostics/route-bundle-stats.json" 'x[3].chunks = x[3].firstLoadChunkPaths; delete x[3].firstLoadChunkPaths'
 expect "a renamed key" 2 'must have exactly ['
-fresh; json "$p/apps/web/.next/diagnostics/route-bundle-stats.json" 'x[0].firstLoadChunkPaths.push(".next/static/chunks/gone.js")'
+fresh; json "$pn/diagnostics/route-bundle-stats.json" 'x[0].firstLoadChunkPaths.push(".next/static/chunks/gone.js")'
 expect "chunk path missing on disk" 2 '.next/static/chunks/gone.js'
 fresh; head -c 5 /dev/zero >"$p/apps/web/x.js"
-json "$p/apps/web/.next/diagnostics/route-bundle-stats.json" 'x[0].firstLoadChunkPaths.push(".next/static/../../x.js")'
+json "$pn/diagnostics/route-bundle-stats.json" 'x[0].firstLoadChunkPaths.push(".next/static/../../x.js")'
 expect "chunk path escapes .next/static (../)" 2 'outside .next/static'
 fresh; head -c 5 /dev/zero >"$p/outside.js"; ln -s "$p/outside.js" "$c/link.js"
-json "$p/apps/web/.next/diagnostics/route-bundle-stats.json" 'x[0].firstLoadChunkPaths.push(".next/static/chunks/link.js")'
+json "$pn/diagnostics/route-bundle-stats.json" 'x[0].firstLoadChunkPaths.push(".next/static/chunks/link.js")'
 expect "chunk path escapes .next/static (symlink)" 2 'outside .next/static'
-fresh; json "$p/apps/web/.next/server/app-paths-manifest.json" 'x["/extra/page"] = "app/extra/page.js"'
+fresh; json "$pn/server/app-paths-manifest.json" 'x["/extra/page"] = "app/extra/page.js"'
 expect "manifest /page count != stats rows (a route Next skipped)" 2 'count'
-fresh; rm "$p/apps/web/.next/server/app-paths-manifest.json"; expect "manifest missing" 2 'app-paths-manifest.json'
-fresh; rm "$p/apps/web/.next/diagnostics/framework.json"; expect "framework.json missing" 2 'framework.json'
-fresh; rm "$p/.github/bundle-baseline.json"; expect "baseline missing" 2 'baseline'
-fresh; printf '{' >"$p/.github/bundle-baseline.json"; expect "baseline malformed" 2 'baseline'
-fresh; printf '{"next":"16.4.5","routes":{}}' >"$p/.github/bundle-baseline.json"
-expect "baseline routes {}" 2 'baseline'
-
-# ── New or gone rows ───────────────────────────────────────────────────────────────────────────────
-fresh; json "$p/apps/web/.next/server/app-paths-manifest.json" 'x["/extra/page"] = "app/extra/page.js"'
-json "$p/apps/web/.next/diagnostics/route-bundle-stats.json" 'x.push({route: "/extra", firstLoadUncompressedJsBytes: 1, firstLoadChunkPaths: [".next/static/chunks/shared.js"]})'
-expect "a row new to the build" 1 'add it'
-fresh; json "$p/apps/web/.next/server/app-paths-manifest.json" 'delete x["/privacy/page"]'
-json "$p/apps/web/.next/diagnostics/route-bundle-stats.json" 'x = x.filter((r) => r.route !== "/privacy")'
-expect "a row gone from the build" 1 'remove it'
-
-# ── The Next stamp, and the PR's baseline against the base's ──────────────────────────────────────
-fresh; printf '{"name":"Next.js","version":"16.5.0"}' >"$p/apps/web/.next/diagnostics/framework.json"
-expect "Next stamp != framework version, within tolerance: noted" 0 'Next 16.4.5 → 16.5.0'
-expect "Next stamp != framework version: the table is still drawn" 0 '| / | 1000 | 1000 | 0 |'
-fresh; grow "$PROFILE_CHUNK" 9000; setb "/p/[profileId]" 19600
-expect "PR raised a baseline to the measurement: warned" 0 '::warning::bundle: baseline for /p/[profileId] raised by +8.8 KiB in this PR'
-expect "PR raised a baseline: its own section" 0 '### Baseline changed in this PR'
-expect "PR raised a baseline: vs main's column shows the growth" 0 "| /p/[profileId] | 19600 | 19600 | 0 | +8.8 KiB |"
-fresh; setb "/" 1257; expect "PR padded a baseline by NOISE_BYTES + 1" 1 "must equal this run's measurement within 256 B"
-# Once any row changes, EVERY row must be the measurement: a stale row beside a changed one fails.
-fresh; grow "$PROFILE_CHUNK" 4000; setb "/" 1001; expect "a stale row beside a changed one fails" 1 "baseline for /p/[profileId] is"
-fresh; setb "/" 1256; expect "a changed baseline within NOISE_BYTES of the measurement passes (CI build noise)" 0 'raised by +256 B in this PR'
-fresh; setb "/" 743; expect "a changed baseline NOISE_BYTES + 1 below the measurement fails" 1 "must equal this run's measurement within 256 B"
-fresh; BS="$BASE_NONE"; expect "base has no baseline file" 0 'baseline introduced'
-fresh; BS="$BASE_NONE"; setb "/" 2000; expect "an introduced baseline must be the measurement" 1 "must equal this run's measurement within 256 B"
-fresh; BS=0000000000000000000000000000000000000001; expect "BASE_SHA names a missing commit" 2 'cannot read the base'
-fresh; BS=; expect "BASE_SHA empty (push): no vs main's column" 0 "!vs main's baseline"
-fresh; BS=; setb "/" 1001; expect "BASE_SHA empty (push): no baseline-change check" 0 '| / | 1001 | 1000 | -1 B |'
+fresh; rm "$pn/server/app-paths-manifest.json"; expect "manifest missing" 2 'app-paths-manifest.json'
+fresh; rm "$pn/diagnostics/framework.json"; expect "framework.json missing" 2 'framework.json'
+fresh; json "$pn/diagnostics/route-bundle-stats.json" 'x.push(x[0])'
+expect "a duplicate route" 2 'repeats the route /'
+fresh; json "$pn/build-manifest.json" 'delete x.polyfillFiles'
+expect "polyfillFiles missing" 2 'polyfillFiles'
+fresh; json "$pn/build-manifest.json" 'x.polyfillFiles = "static/chunks/polyfill.js"'
+expect "polyfillFiles not an array" 2 'polyfillFiles'
+fresh; json "$pn/diagnostics/route-bundle-stats.json" 'x[0].firstLoadChunkPaths = []'
+expect "an empty firstLoadChunkPaths" 2 'must be a non-empty string[]'
+fresh; printf '{"name":"Next.js","version":16}' >"$pn/diagnostics/framework.json"
+expect "a non-string framework version" 2 'framework.json has no string version'
+fresh; json "$pn/server/app-paths-manifest.json" 'x["/k/page"] = "x"'
+json "$pn/diagnostics/route-bundle-stats.json" 'x.push({route: "constructor", firstLoadUncompressedJsBytes: 1, firstLoadChunkPaths: [".next/static/chunks/shared.js"]})'
+expect "a route named constructor is refused" 2 'must be a string that starts with /'
+fresh; json "$pn/server/app-paths-manifest.json" 'x["/k/page"] = "x"'
+json "$pn/diagnostics/route-bundle-stats.json" 'x.push({route: "(lazy client chunks)", firstLoadUncompressedJsBytes: 1, firstLoadChunkPaths: [".next/static/chunks/shared.js"]})'
+expect "a route cannot overwrite the (lazy client chunks) row" 2 'must be a string that starts with /'
+fresh; XARGS=(--next-dir); expect "--next-dir with no value" 2 '--next-dir needs a value'
 
 # ── The Build step's outcome ──────────────────────────────────────────────────────────────────────
-fresh; BO=skipped; rm -rf "$p/apps/web/.next"
+fresh; BO=skipped; BBO=skipped; rm -rf "$pn" "$bn"
 expect "BUILD_OUTCOME=skipped" 0 '::notice::bundle size not measured (docs/tooling-only change (changed-scopes.mjs)); job still reports success.'
-fresh; BO=skipped; expect "skipped never says pass" 0 '!pass'
+fresh; BO=skipped; BBO=skipped; expect "skipped never says pass" 0 '!pass'
 insummary "skipped: the summary still has a status line" 'Bundle size: **not measured**'
+fresh; EV=push; BS=; XARGS=(); BO=skipped; expect "skipped on a push: not measured" 0 'Bundle size: **not measured**'
 fresh; BO=failure; expect "BUILD_OUTCOME=failure" 2 'cannot measure'
 insummary "cannot measure: the summary still has a status line" 'Bundle size: **could not measure**'
 fresh; BO=cancelled; expect "BUILD_OUTCOME=cancelled" 2 'cannot measure'
@@ -223,55 +251,22 @@ fresh; BO=; expect "BUILD_OUTCOME empty locally: measures" 0 '| / | 1000 | 1000 
 fresh; BO=; CI=1; expect "BUILD_OUTCOME empty on CI: miswired step" 2 'BUILD_OUTCOME is empty on CI'
 fresh; CI=1; expect "on CI with an outcome: measures" 0 '| / | 1000 | 1000 | 0 |'
 
-# ── The baseline's next stamp ─────────────────────────────────────────────────────────────────────
-fresh; json "$p/.github/bundle-baseline.json" 'x.next = "16.4.6"'
-expect "a changed next stamp is warned" 1 "baseline's next stamp changed: 16.4.5 → 16.4.6"
-expect "a changed next stamp must be the build's version" 1 "baseline's next is 16.4.6 but this build is 16.4.5"
-
-# ── More shape refusals ───────────────────────────────────────────────────────────────────────────
-fresh; json "$p/apps/web/.next/diagnostics/route-bundle-stats.json" 'x.push(x[0])'
-expect "a duplicate route" 2 'repeats the route /'
-fresh; json "$p/apps/web/.next/build-manifest.json" 'delete x.polyfillFiles'
-expect "polyfillFiles missing" 2 'polyfillFiles'
-fresh; json "$p/apps/web/.next/build-manifest.json" 'x.polyfillFiles = "static/chunks/polyfill.js"'
-expect "polyfillFiles not an array" 2 'polyfillFiles'
-fresh; json "$p/apps/web/.next/diagnostics/route-bundle-stats.json" 'x[0].firstLoadChunkPaths = []'
-expect "an empty firstLoadChunkPaths" 2 'must be a non-empty string[]'
-fresh; printf '{"name":"Next.js","version":16}' >"$p/apps/web/.next/diagnostics/framework.json"
-expect "a non-string framework version" 2 'framework.json has no string version'
-fresh; setb "/" -1; expect "a negative baseline value" 2 'is not a byte count'
-fresh; setb "/" 1.5; expect "a non-integer baseline value" 2 'is not a byte count'
-fresh; json "$p/apps/web/.next/server/app-paths-manifest.json" 'x["/k/page"] = "x"'
-json "$p/apps/web/.next/diagnostics/route-bundle-stats.json" 'x.push({route: "constructor", firstLoadUncompressedJsBytes: 1, firstLoadChunkPaths: [".next/static/chunks/shared.js"]})'
-expect "a route named constructor is refused" 2 'must be a string that starts with /'
-fresh; json "$p/apps/web/.next/server/app-paths-manifest.json" 'x["/k/page"] = "x"'
-json "$p/apps/web/.next/diagnostics/route-bundle-stats.json" 'x.push({route: "(lazy client chunks)", firstLoadUncompressedJsBytes: 1, firstLoadChunkPaths: [".next/static/chunks/shared.js"]})'
-expect "a route cannot overwrite the (lazy client chunks) row" 2 'must be a string that starts with /'
-fresh; BS=; setb constructor 5; expect "a baseline entry named constructor is not taken as measured" 1 'constructor is in .github/bundle-baseline.json but was not measured; remove it'
-fresh; setb constructor 5; expect "a changed baseline's constructor entry is not compared with an inherited value" 1 '!measured function'
-fresh; XARGS=(--next-dir); expect "--next-dir with no value" 2 '--next-dir needs a value'
-
 # ── Escaping: a route name reaches the table and the annotations escaped ─────────────────────────
-# Both routes have a baseline entry, so each reaches a TABLE ROW (not only the "new row" error).
-fresh; json "$p/apps/web/.next/server/app-paths-manifest.json" 'x["/a|b%0A/page"] = "x"; x["/c/page"] = "y"'
-json "$p/apps/web/.next/diagnostics/route-bundle-stats.json" 'x.push({route: "/a|b%0A", firstLoadUncompressedJsBytes: 1, firstLoadChunkPaths: [".next/static/chunks/shared.js"]}, {route: "/c\n::warning::injected", firstLoadUncompressedJsBytes: 1, firstLoadChunkPaths: [".next/static/chunks/shared.js"]})'
-setb "/a|b%0A" 600; setb $'/c\n::warning::injected' 600
+# Both builds have /a|b%0A and the newline route, so each reaches a TABLE ROW; /n|ew%0A is new in the
+# PR only, so it reaches the warning annotation.
+fresh; for d in "$pn" "$bn"; do addroute "$d" '/a|b%0A'; addroute "$d" $'/c\n::warning::injected'; done
+addroute "$pn" '/n|ew%0A'
 expect "a route named /a|b%0A is escaped in its table row" 0 '| /a\|b%250A | 600 | 600 | 0 |'
-expect "a route named /a|b%0A is escaped in its annotation" 0 '::warning::bundle: baseline for /a\|b%250A added in this PR'
+expect "a new route's name is escaped in its annotation" 0 '::warning::bundle: /n\|ew%250A is new in this PR'
 expect "a route with a newline cannot start a workflow command" 0 '/c%0A::warning::injected'
 grep -q '^::warning::injected' <<<"$out" && { printf '✗ a newline in a route reached the log raw\n'; fails=$((fails + 1)); } \
   || printf '✓ no raw workflow command from a route name\n'
-fresh; json "$p/apps/web/.next/server/app-paths-manifest.json" 'x["/t/page"] = "x"'
-json "$p/apps/web/.next/diagnostics/route-bundle-stats.json" 'x.push({route: "/t```x", firstLoadUncompressedJsBytes: 1, firstLoadChunkPaths: [".next/static/chunks/shared.js"]})'
-setb '/t```x' 600; expect "a backtick run in a route cannot close the <details> fence" 0 '````json'
+fresh; BS='%0A::error::x'; expect "BASE_SHA is escaped in a refusal" 2 'BASE_SHA %250A::error::x'
 
 # ── Contract: the tolerance, imported (the literal once, here) ────────────────────────────────────
 out="$(node --input-type=module -e "import * as G from '$guard'; console.log(G.TOLERANCE_BYTES)" 2>&1)"
 if [ "$out" = 8192 ]; then printf '✓ TOLERANCE_BYTES is 8192, and importing runs nothing\n'
 else printf '✗ TOLERANCE_BYTES: want "8192", got\n%s\n' "$out"; fails=$((fails + 1)); fi
-out="$(node --input-type=module -e "import * as G from '$guard'; console.log(G.NOISE_BYTES)" 2>&1)"
-if [ "$out" = 256 ]; then printf '✓ NOISE_BYTES is 256\n'
-else printf '✗ NOISE_BYTES: want "256", got\n%s\n' "$out"; fails=$((fails + 1)); fi
 
 scratch_git_unchanged || fails=$((fails + 1))
 [ "$fails" -eq 0 ] && printf '\ncheck-bundle-size self-test: all passed\n' && exit 0
