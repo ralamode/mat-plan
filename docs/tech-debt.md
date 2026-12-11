@@ -115,8 +115,9 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
     the analyzer's module count (every layer, server included) is the count that matters. On that
     reading the build is about 270 modules below the next widening.
 - **Impact:** when it happens again, every route grows by about 1 KiB in a PR that did not cause
-  it. That is under the bundle gate's 8 KiB tolerance, but it reaches the next baseline refresh
-  as growth with no reason, and refreshes must explain every row.
+  it. That is under the bundle gate's 8 KiB tolerance. _(Restated 2026-12-11: it was "but it
+  reaches the next baseline refresh as growth with no reason"; the check now compares each PR with
+  its base's build, so the jump shows only in the PR that crosses the widening, as its own growth.)_
 - **Proposed fix:** none to make. Next has no setting for id length (`turbopackModuleIds` takes
   only `'named'` or `'deterministic'`), so the shortcut accepted is the bytes. To recognise it:
   compare the first module id in any chunk under `.next/static/chunks/` before and after. One digit
@@ -157,7 +158,8 @@ packages/shared/src/index.ts → … → zod`); after it, the guard is green and
   bundler now drops the barrel's other modules. `apps/web/test/client-routes-are-zod-free.test.ts`
   walks static imports, does not model that pruning, and does not list `/settings`, so one barrel
   import of a value from a zod module puts the 156 KiB back. The bundle gate would catch it, but as a
-  failing row to re-baseline, not a named import chain.
+  failing row (to re-baseline, until 2026-12-11; since then, growth against `main`), not a named
+  import chain.
 - **Proposed fix:** point `athlete-list.tsx` at `@mat-plan/shared/values`, add `/settings` to the
   guard's routes and roots, and fix whatever else in its client graph the guard then names.
 - **Severity:** low. The bundle gate still fails a regression of that size.
@@ -934,8 +936,9 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
 
 > ✅ **Closed by `PERF-1` (b)** ([plan](./plans/perf-1-bundle-size.md)): the `quality` job's "Bundle
 > size" step measures each route's first-load client JS and the client chunks no route loads first
-> (the lazy row; until 2026-11-20 it summed every chunk), compares them
-> with `.github/bundle-baseline.json`, and fails a move past the tolerance either way. What it
+> (the lazy row; until 2026-11-20 it summed every chunk), compares them with the PR's base, built
+> in the same CI run, and fails growth past the tolerance (until 2026-12-11 it compared them with
+> a committed `.github/bundle-baseline.json` and failed a move either way). What it
 > measures and does not, and the tolerance, are in `check-bundle-size.mjs`'s header.
 > **Still unmeasured:** total distinct client JS. A bundler regrouping that copies shared code into
 > several route groups (#798: the program builder's copy, ~35 KiB in four groups) costs a re-download

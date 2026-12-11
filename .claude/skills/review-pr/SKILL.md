@@ -205,11 +205,11 @@ with no rule citation is taste. Mark it P2, or drop it.
 
 11. **Performance / CWV.** The budget is AGENTS.md's (UI PR rules → web performance). CI measures only
     client JS bytes (the `quality` job's "Bundle size" step; what it measures is
-    `check-bundle-size.mjs`'s header): cite its delta and "vs main's baseline" columns, and any
-    `baseline … raised` warning. **A PR that changes `.github/bundle-baseline.json` must say why in its
-    body** (what grew, and why that cost is worth it); a raise with no stated reason is a P2, and a
-    raise the diff does not explain (no new dependency, client component or route) is a question to
-    the author before shipit. The timings are not measured, so look
+    `check-bundle-size.mjs`'s header): cite its delta against `main`'s build, and any route new in
+    the PR (not budgeted: its size is in a warning and the status line). **Growth the PR causes needs
+    a reason in its body** (what grew, and why that cost is worth it); growth with no stated reason is
+    a P2, and growth the diff does not explain (no new dependency, client component or route) is a
+    question to the author before shipit. The timings are not measured, so look
     for the causes: client JS where RSC works, unbounded queries on a hot path (`profile_id, date`),
     layout shift from late content, images without `next/image`. **A performance claim nobody
     measured reads _not measured_**, in the PR and in the review, never "faster" or "no impact".
@@ -381,8 +381,10 @@ behind, and:
     contract shape or a writer can break a disjoint caller without sharing a file with it;
   - `main`'s new commits change **the bar itself**: `package.json`, `pnpm-lock.yaml`, any
     `tsconfig*.json`, lint or test config, or a workflow. Any of those can turn a disjoint PR red.
-  - `main`'s new commits **moved bundle size** (its "Bundle size" step shows a non-zero delta), and
-    the PR moves it too: two PRs each under the budget can sum past it on `main` (PERF-1, R6).
+  - `main`'s new commits **moved bundle size** (a merged PR's "Bundle size" step showed growth), and
+    the PR moves it too: merge `main` in so the PR's delta is read against the `main` it lands on.
+    The check budgets each PR's own growth, not their sum: two PRs each under the budget can sum
+    past it on `main`, and no run catches that (`check-bundle-size.mjs`'s header).
 
 Then check `main`'s CI on the merge commit. A red one is fixed before the next merge.
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Per-route client JavaScript budget (PERF-1 (b)). Plan: docs/plans/perf-1-bundle-size.md.
+ * Per-route client JavaScript budget (PERF-1 (b)). Plans: docs/plans/perf-1-bundle-size.md, and
+ * docs/plans/perf-1-bundle-guard-vs-main.md for the comparison with the base's build.
  * ⚠️ THIS HEADER IS THE ONE HOME for what is measured, the tolerance and the exit codes; AGENTS.md
  * and review-pr point here rather than restating them.
  *
@@ -19,7 +20,7 @@
  * writer silently skips missing files. From the stats file it takes only the routes and their chunk
  * lists, and it refuses the writer's two quiet omissions with a count check against
  * `server/app-paths-manifest.json` (its `/page` keys, minus `/_global-error/page`, which Next always
- * filters out, must equal the number of rows).
+ * filters out, must equal the number of rows). Every check runs on both builds.
  *
  * WHAT IS NOT MEASURED. Core Web Vitals timings (LCP, INP, CLS: PERF-1 (a) and PERF-2), CSS, server
  * code and route handlers, and Clerk's scripts, which load from Clerk's CDN rather than
@@ -28,52 +29,47 @@
  * loads the same, but moving between them re-downloads it) and a PR that grows many routes by just
  * under the budget each are both unmeasured. Gzip is not measured either: uncompressed bytes track parse and compile cost, and an
  * exact comparison should not depend on a zlib version.
+ * Since the comparison is with the base's build (2026-12-11), growth that no single PR shows is
+ * not budgeted either: many PRs each under the budget, two PRs green against the same base that land
+ * together (no run measures their sum, and main's push run does not gate), and a new or renamed
+ * route (a rename is one route gone and one new; its size is in a warning and the status line). The
+ * push run's summary on main keeps every route's absolute size, so drift can be read afterwards.
  *
- * THE BUDGET. Each row is compared with `.github/bundle-baseline.json`. A move of more than
- * TOLERANCE_BYTES (8 KiB uncompressed, absolute) EITHER WAY fails: a shrink fails too, because
- * unclaimed headroom would later hide growth of the same size. A row new to the build, or gone from
- * it, fails. The baseline's `next` stamp records which Next produced the numbers; a different
- * framework version is printed, never gated on (the tolerance governs framework growth like any
- * other).
+ * THE BUDGET. On a pull request, CI builds the PR's base (the merge ref's first parent,
+ * `resolve-pr-base.sh`) in the same run, and each row of the PR's build is compared with the same row
+ * of the base's. Growth of more than TOLERANCE_BYTES (8 KiB uncompressed) fails. A shrink passes. A
+ * route new in the PR is a warning, a route gone a notice; neither fails. A different Next version
+ * between the two builds is printed, never gated on: a framework bump's growth counts against the
+ * budget like any other. Two builds of one source differ by a few bytes (2–4 B on three rows, PERF-1's
+ * U1, 2026-11-19), far inside the budget.
  *
- * THE BASELINE IS PR-CONTROLLED, so on a PR (`BASE_SHA` set) it is also compared with the base's
- * copy: each changed route gets a `::warning::`, and a baseline the PR changed (or introduced) must
- * EQUAL this run's measurement within NOISE_BYTES, or the step fails. That stops padding a baseline
- * to make room (by more than NOISE_BYTES, a thirty-second of the budget). Two CI builds of one app
- * source differ by a few bytes (2–4 B on three rows, PERF-1's U1, 2026-11-19), so "equal" cannot be
- * exact. The
- * only way to update it is to paste the measured JSON from the step summary's <details> block.
- * On a push (`BASE_SHA` empty) the base comparison is skipped.
- *
- * REFRESHING THE BASELINE, with its history. A refresh says which PRs moved which rows, so the next
- * one starts from known numbers rather than a bare paste:
- *   1. Attribute: for each PR merged since the last refresh, take its CI run's "Bundle size" step
- *      and the delta of each row against main at that run's base (a PR run builds the merge ref).
- *      The deltas, summed, must come to main's drift within NOISE_BYTES; a gap means a PR is
- *      missing or a run is stale. Cite each run id. The per-route, per-PR table goes in the commit
- *      body and the changelog fragment, not here.
- *   2. Push the code. The step goes red on the rows that moved ("re-baseline").
- *   3. Paste that run's <details> JSON into `.github/bundle-baseline.json` verbatim and push; green.
- *   4. Re-run CI immediately before merge. If main moved, re-paste: a stale paste is how #805
- *      shipped 164 B stale (#795 landed between its run and its merge).
- *   A row that moves by more than NOISE_BYTES without a reason in the PR is explained from
- *   `next build --analyze` before the paste, never absorbed by it.
- * Last refresh (dated summary, three lines; points at its commit):
- *   2026-12-10 (#983, run 48670523333 on its merge with main 2e4a9a2f): #998 +119 to +202 B on every
- *   route, +639 B on the day; #1004 +5.9 KiB on `/design/program` and `/programs/[programId]`, +751 B
- *   on the workout routes; #983 +2.7 KiB on `/design/program`. #997, #1007: none. Exact; its fragment.
+ * THE MODE comes from GITHUB_EVENT_NAME, which the runner sets and no step can drop:
+ *   - `pull_request`: compare with the base. It FAILS CLOSED (exit 2) when the base was not
+ *     measured: an empty BASE_SHA, no `--base-next-dir`, the base's `.next` and the PR's being one
+ *     folder, a base folder whose HEAD is not BASE_SHA, or BASE_BUILD_OUTCOME other than `success`.
+ *     The one way out is for when main itself does not build: the `ci-skip-bundle-base` label
+ *     (SKIP_BUNDLE_BASE=true; add it, then push, since labels are read from the event) turns a base
+ *     build whose outcome is `failure` into a `::warning::` and "not compared", exit 0. When the base
+ *     did build, the label changes nothing.
+ *   - `push`: measure main's build and write the sizes to the step summary; never gates (each PR was
+ *     compared with its own base).
+ *   - anything else: exit 2.
+ * The guard is PR-controlled, like every CI script (.github/SECURITY.md → Supply chain).
  *
  * Usage (CI only; there is no local script, and a local build's bytes differ from CI's):
- *   node .github/scripts/check-bundle-size.mjs [--next-dir apps/web/.next] [--summary <path>]
- *   env: BUILD_OUTCOME (steps.build.outcome), BASE_SHA (steps.base.outputs.sha), GITHUB_ACTIONS
+ *   node .github/scripts/check-bundle-size.mjs [--next-dir apps/web/.next] [--base-next-dir <dir>]
+ *        [--summary <path>]
+ *   env: GITHUB_EVENT_NAME, BUILD_OUTCOME (steps.build.outcome), BASE_SHA (steps.base.outputs.sha),
+ *        BASE_BUILD_OUTCOME (steps.base_build.outcome), SKIP_BUNDLE_BASE, GITHUB_ACTIONS
  *   `--summary` defaults to $GITHUB_STEP_SUMMARY; the summary is also printed to stdout.
- * Exit: 0 pass, or not measured (`BUILD_OUTCOME=skipped`: a docs/tooling-only change) · 1 a row over
- * budget, new or gone, or a changed baseline that is not this run's measurement · 2 cannot measure
- * (a missing or misshapen input, a chunk outside .next/static, an unreadable base, a failed Build,
- * or any unexpected throw — never a pass).
+ *   `--base-next-dir` has no default, so a step that drops it cannot compare a build with itself.
+ * Exit: 0 pass, reported (push), not measured (`BUILD_OUTCOME=skipped`: a docs/tooling-only change),
+ * or not compared under the label · 1 a row grew past the budget · 2 cannot measure (a missing or
+ * misshapen input on either build, a chunk outside .next/static, a base that was not built or is not
+ * BASE_SHA, a failed Build, an unknown event, or any unexpected throw — never a pass).
  *
  * It READS JSON FROM `.next` ONLY and never imports or requires from it. Every value that came from
- * a file is escaped before it reaches an annotation or a table cell.
+ * a file or the environment is escaped before it reaches an annotation or a table cell.
  */
 import { execFileSync } from 'node:child_process';
 import {
@@ -88,12 +84,9 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const TOLERANCE_BYTES = 8 * 1024;
-/** How far a changed baseline may sit from this run's measurement: CI's build-to-build noise, with room. */
-export const NOISE_BYTES = 256;
 const LAZY_CHUNKS_ROW = '(lazy client chunks)';
-const BASELINE_FILE = '.github/bundle-baseline.json';
+const SKIP_BASE_LABEL = 'ci-skip-bundle-base';
 const STATS_KEYS = ['firstLoadChunkPaths', 'firstLoadUncompressedJsBytes', 'route'];
-const BASELINE_KEYS = ['next', 'routes'];
 const GLOBAL_ERROR_PAGE = '/_global-error/page';
 const SKIP_NOTICE =
   '::notice::bundle size not measured (docs/tooling-only change (changed-scopes.mjs)); job still reports success.';
@@ -237,198 +230,173 @@ function measure(nextDir) {
   return { next: framework.version, routes: measured };
 }
 
-/** A baseline's `{ next, routes }`, validated. `label` names it in the message. */
-function parseBaseline(text, label) {
-  let b;
+/** `measure`, with the build's name on any refusal, so a message says which of the two it is about. */
+function measureBuild(nextDir, which) {
   try {
-    b = JSON.parse(text);
-  } catch {
-    fail(`${label} is not valid JSON`);
+    return measure(nextDir);
+  } catch (e) {
+    if (e instanceof CannotMeasure) fail(`${which}: ${e.message}`);
+    throw e;
   }
-  if (!b || typeof b !== 'object' || Array.isArray(b)) fail(`${label} is not an object`);
-  exactKeys(b, BASELINE_KEYS, label);
-  if (typeof b.next !== 'string') fail(`${label}.next is not a string`);
-  const r = b.routes;
-  if (!r || typeof r !== 'object' || Array.isArray(r) || !Object.keys(r).length) {
-    fail(`${label}.routes must be a non-empty object`);
-  }
-  for (const [k, v] of Object.entries(r)) {
-    if (!Number.isSafeInteger(v) || v < 0) fail(`${label}.routes[${esc(k)}] is not a byte count`);
-  }
-  return b;
 }
 
-/** Step 5: the base's baseline, `null` when the base has none, `undefined` on a push. */
-function readBaseBaseline(baseSha) {
-  if (!baseSha) return undefined;
+/** The PR's base, proven: a folder of its own, checked out at BASE_SHA. */
+function checkBase({ nextDir, baseNextDir, baseSha }) {
+  if (!baseSha)
+    fail('BASE_SHA is empty on a pull_request; the step must pass steps.base.outputs.sha');
+  if (!baseNextDir) fail("--base-next-dir is required on a pull_request (the base's .next)");
+  const real = (dir, which) => {
+    try {
+      return realpathSync(dir);
+    } catch {
+      return fail(`${which}: no ${esc(dir)}`);
+    }
+  };
+  if (real(nextDir, "this PR's build") === real(baseNextDir, "the base's build")) {
+    fail("--base-next-dir is this PR's own .next; the base must be built in a folder of its own");
+  }
   const git = (args) =>
-    execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  let listed;
+    execFileSync('git', ['-C', dirname(resolve(baseNextDir)), ...args], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
+  let head;
+  let want;
   try {
-    git(['cat-file', '-e', `${baseSha}^{commit}`]);
-    listed = git(['ls-tree', baseSha, '--', BASELINE_FILE]);
+    head = git(['rev-parse', 'HEAD']);
+    want = git(['rev-parse', '--verify', `${baseSha}^{commit}`]);
   } catch {
-    fail(`cannot read the base commit ${esc(baseSha)}`);
+    fail(`cannot read the base folder's commit, or BASE_SHA ${esc(baseSha)}`);
   }
-  if (!listed.trim()) return null;
-  let text;
-  try {
-    text = git(['show', `${baseSha}:${BASELINE_FILE}`]);
-  } catch {
-    fail(`cannot read the base's ${BASELINE_FILE}`);
+  if (head !== want) {
+    fail(`the base folder is at ${esc(head)}, not BASE_SHA ${esc(want)}`);
   }
-  return parseBaseline(text, `the base's ${BASELINE_FILE}`);
 }
 
 const sortRoutes = (routes) =>
-  Object.fromEntries(Object.entries(routes).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  Object.entries(routes).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+const budget = `+${(TOLERANCE_BYTES / 1024).toFixed(1)} KiB`;
 
-function run({ nextDir, buildOutcome, baseSha, onCi }) {
+/** The sizes alone: a push, or a PR whose base did not build under the label. */
+function sizesTable(after) {
+  return [
+    '| route | bytes |',
+    '| --- | --: |',
+    ...sortRoutes(after.routes).map(([route, bytes]) => `| ${esc(route)} | ${bytes} |`),
+  ];
+}
+
+function compare(before, after, baseSha) {
   const errors = [];
-  const warnings = [];
+  const notes = [];
   const out = [];
+  const rows = [];
+  const added = [];
+  for (const [route, bytes] of Object.entries(after.routes)) {
+    if (!Object.hasOwn(before.routes, route)) {
+      added.push([route, bytes]);
+      notes.push(
+        `::warning::bundle: ${esc(route)} is new in this PR (${commas(bytes)} B); nothing to compare it with`,
+      );
+      continue;
+    }
+    const delta = bytes - before.routes[route];
+    rows.push({ route, before: before.routes[route], after: bytes, delta });
+    if (delta > TOLERANCE_BYTES) {
+      errors.push(
+        `::error::bundle: ${esc(route)} ${kib(delta)} (+${commas(delta)} B; ${commas(before.routes[route])} → ${commas(bytes)}); budget ${budget} against the base's build`,
+      );
+    }
+  }
+  const gone = sortRoutes(before.routes).filter(([route]) => !Object.hasOwn(after.routes, route));
+  for (const [route, bytes] of gone) {
+    notes.push(`::notice::bundle: ${esc(route)} is gone in this PR (was ${commas(bytes)} B)`);
+  }
+
+  if (before.next !== after.next) {
+    out.push(
+      `Next ${esc(before.next)} → ${esc(after.next)} (framework growth counts against the same budget).`,
+      '',
+    );
+  }
+  out.push('| route | main | this PR | delta |', '| --- | --: | --: | --: |');
+  rows.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) || (a.route < b.route ? -1 : 1));
+  for (const r of rows)
+    out.push(`| ${esc(r.route)} | ${r.before} | ${r.after} | ${kib(r.delta)} |`);
+  for (const [route, bytes] of added.sort(([a], [b]) => (a < b ? -1 : 1))) {
+    out.push(`| ${esc(route)} | — | ${bytes} | new |`);
+  }
+  for (const [route, bytes] of gone) out.push(`| ${esc(route)} | ${bytes} | — | gone |`);
+
+  const base = `the base's build (main at ${esc(baseSha.slice(0, 12))}, Next ${esc(before.next)})`;
+  const unbudgeted = added.length
+    ? ` New, not budgeted: ${added.map(([r, b]) => `${esc(r)} (${commas(b)} B)`).join(', ')}.`
+    : '';
+  const status = errors.length
+    ? `Bundle size: **FAIL**, ${errors.length} row(s) grew past ${budget} against ${base}; see the errors (\`next analyze\` shows why a number moved).${unbudgeted}`
+    : `Bundle size: **pass**, ${rows.length} row(s) within ${budget} of ${base}.${unbudgeted}`;
+  return { code: errors.length ? 1 : 0, status, out, lines: [...notes, ...errors] };
+}
+
+function run({
+  nextDir,
+  baseNextDir,
+  buildOutcome,
+  baseBuildOutcome,
+  baseSha,
+  event,
+  skipBase,
+  onCi,
+}) {
+  if (event !== 'pull_request' && event !== 'push') {
+    fail(`GITHUB_EVENT_NAME is ${esc(event || '(empty)')}; the guard runs on pull_request or push`);
+  }
   if (buildOutcome === 'skipped') {
     console.log(SKIP_NOTICE);
     return {
       code: 0,
       status: 'Bundle size: **not measured** (docs/tooling-only change; Build skipped).',
-      out,
+      out: [],
     };
   }
   if (buildOutcome === 'failure' || buildOutcome === 'cancelled') {
     fail(`the Build step's outcome is ${esc(buildOutcome)}; there is nothing to measure`);
   }
-  if (onCi && !buildOutcome)
+  if (onCi && !buildOutcome) {
     fail('BUILD_OUTCOME is empty on CI; the step must pass steps.build.outcome');
-
-  const after = measure(nextDir);
-  const prBaseline = parseBaseline(
-    (() => {
-      try {
-        return readFileSync(BASELINE_FILE, 'utf8');
-      } catch {
-        return fail(`baseline ${BASELINE_FILE} is missing`);
-      }
-    })(),
-    `baseline ${BASELINE_FILE}`,
-  );
-  const base = readBaseBaseline(baseSha);
-  const before = prBaseline.routes;
-
-  // 5a–5b: a baseline the PR changed is reported, and must be this run's measurement.
-  const changed = [];
-  if (base !== undefined) {
-    if (base === null) changed.push(`baseline introduced in this PR (${BASELINE_FILE})`);
-    else {
-      for (const route of Object.keys({ ...base.routes, ...before }).sort()) {
-        const [was, now] = [base.routes[route], before[route]];
-        if (was === now) continue;
-        const how =
-          was === undefined
-            ? 'added'
-            : now === undefined
-              ? 'removed'
-              : now > was
-                ? `raised by ${kib(now - was)}`
-                : `lowered by ${kib(now - was)}`;
-        changed.push(`baseline for ${esc(route)} ${how} in this PR`);
-      }
-      if (base.next !== prBaseline.next) {
-        changed.push(`baseline's next stamp changed: ${esc(base.next)} → ${esc(prBaseline.next)}`);
-      }
-    }
-    for (const line of changed) warnings.push(`::warning::bundle: ${line}`);
-    if (changed.length) {
-      for (const [route, bytes] of Object.entries(before)) {
-        if (
-          Object.hasOwn(after.routes, route) &&
-          Math.abs(after.routes[route] - bytes) > NOISE_BYTES
-        ) {
-          errors.push(
-            `::error::bundle: baseline for ${esc(route)} is ${commas(bytes)} but this run measured ${commas(after.routes[route])}; a baseline changed in this PR must equal this run's measurement within ${NOISE_BYTES} B (paste the <details> block)`,
-          );
-        }
-      }
-      if (after.next !== prBaseline.next) {
-        errors.push(
-          `::error::bundle: baseline's next is ${esc(prBaseline.next)} but this build is ${esc(after.next)}; a baseline changed in this PR must equal this run's measurement`,
-        );
-      }
-    }
   }
 
-  // 6: compare each row with the PR's baseline.
-  const rows = [];
-  for (const [route, bytes] of Object.entries(after.routes)) {
-    if (!Object.hasOwn(before, route)) {
-      errors.push(
-        `::error::bundle: ${esc(route)} is new (${commas(bytes)} B); add it to ${BASELINE_FILE}`,
-      );
-      continue;
-    }
-    const delta = bytes - before[route];
-    rows.push({ route, before: before[route], after: bytes, delta });
-    if (Math.abs(delta) > TOLERANCE_BYTES) {
-      errors.push(
-        `::error::bundle: ${esc(route)} ${kib(delta)} (${delta > 0 ? '+' : '-'}${commas(Math.abs(delta))} B; ${commas(before[route])} → ${commas(bytes)}); budget ±${(TOLERANCE_BYTES / 1024).toFixed(1)} KiB${delta < 0 ? '; re-baseline: headroom would hide later growth' : ''}`,
-      );
-    }
-  }
-  for (const route of Object.keys(before)) {
-    if (!Object.hasOwn(after.routes, route)) {
-      errors.push(
-        `::error::bundle: ${esc(route)} is in ${BASELINE_FILE} but was not measured; remove it`,
-      );
-    }
+  if (event === 'push') {
+    const after = measureBuild(nextDir, "main's build");
+    return {
+      code: 0,
+      status: `Bundle size: **reported**, ${Object.keys(after.routes).length} row(s) measured on main (Next ${esc(after.next)}); a push is not compared: each PR was compared with its own base.`,
+      out: sizesTable(after),
+    };
   }
 
-  // 7: the summary.
-  if (prBaseline.next !== after.next) {
-    out.push(
-      `Next ${esc(prBaseline.next)} → ${esc(after.next)} (the baseline was measured on ${esc(prBaseline.next)}; framework growth counts against the same budget).`,
-      '',
+  if (baseBuildOutcome !== 'success') {
+    if (skipBase && baseBuildOutcome === 'failure') {
+      const after = measureBuild(nextDir, "this PR's build");
+      console.log(
+        `::warning::bundle: not compared: the base's build failed and the PR has the ${SKIP_BASE_LABEL} label`,
+      );
+      return {
+        code: 0,
+        status: `Bundle size: **not compared**: the base's build failed, and the PR has the \`${SKIP_BASE_LABEL}\` label. This PR's sizes are below.`,
+        out: sizesTable(after),
+      };
+    }
+    fail(
+      `the base's build outcome is ${esc(baseBuildOutcome || '(empty)')}; there is nothing to compare with. When main itself does not build, add the ${SKIP_BASE_LABEL} label and push.`,
     );
   }
-  const withBase = base !== undefined;
-  out.push(
-    `| route | before | after | delta |${withBase ? " vs main's baseline |" : ''}`,
-    `| --- | --: | --: | --: |${withBase ? ' --: |' : ''}`,
-  );
-  rows.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) || (a.route < b.route ? -1 : 1));
-  for (const r of rows) {
-    const vsMain = !withBase
-      ? ''
-      : base?.routes[r.route] === undefined
-        ? ' — |'
-        : ` ${kib(r.after - base.routes[r.route])} |`;
-    out.push(`| ${esc(r.route)} | ${r.before} | ${r.after} | ${kib(r.delta)} |${vsMain}`);
-  }
-  if (changed.length)
-    out.push('', '### Baseline changed in this PR', '', ...changed.map((l) => `- ${l}`));
-  const measuredJson = JSON.stringify(
-    { next: after.next, routes: sortRoutes(after.routes) },
-    null,
-    2,
-  );
-  // Longer than any backtick run in the JSON, so a route name cannot close the fence.
-  const longestRun = Math.max(0, ...(measuredJson.match(/`+/g) ?? []).map((m) => m.length));
-  const fence = '`'.repeat(Math.max(3, longestRun + 1));
-  out.push(
-    '',
-    `<details><summary>Measured baseline: paste into ${BASELINE_FILE} to re-baseline</summary>`,
-    '',
-    `${fence}json`,
-    measuredJson,
-    fence,
-    '',
-    '</details>',
-  );
-  for (const l of [...warnings, ...errors]) console.log(l);
-  const budget = `±${(TOLERANCE_BYTES / 1024).toFixed(1)} KiB`;
-  const status = errors.length
-    ? `Bundle size: **FAIL**, ${errors.length} problem(s) (budget ${budget}; see the errors; \`next analyze\` shows why a number moved).`
-    : `Bundle size: **pass**, ${Object.keys(after.routes).length} row(s) within ${budget} of ${BASELINE_FILE} (Next ${esc(after.next)}).`;
-  return { code: errors.length ? 1 : 0, status, out };
+  checkBase({ nextDir, baseNextDir, baseSha });
+  const before = measureBuild(baseNextDir, "the base's build");
+  const after = measureBuild(nextDir, "this PR's build");
+  const result = compare(before, after, baseSha);
+  for (const l of result.lines) console.log(l);
+  return result;
 }
 
 function main(argv) {
@@ -441,10 +409,15 @@ function main(argv) {
   let result;
   try {
     summaryFile = flag('--summary', summaryFile);
+    const baseNextDir = flag('--base-next-dir', '');
     result = run({
       nextDir: resolve(flag('--next-dir', 'apps/web/.next')),
+      baseNextDir: baseNextDir && resolve(baseNextDir),
       buildOutcome: process.env.BUILD_OUTCOME ?? '',
+      baseBuildOutcome: process.env.BASE_BUILD_OUTCOME ?? '',
       baseSha: process.env.BASE_SHA ?? '',
+      event: process.env.GITHUB_EVENT_NAME ?? '',
+      skipBase: process.env.SKIP_BUNDLE_BASE === 'true',
       onCi: Boolean(process.env.GITHUB_ACTIONS),
     });
   } catch (e) {

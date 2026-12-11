@@ -419,14 +419,35 @@ jobs:
           # lib/env.ts validates at build; values are non-secret CI placeholders.
           DATABASE_URL: postgres://user:pass@localhost:5432/db
 
-      # ── Bundle size (PERF-1 (b); what it measures: the script's header) ──────
-      # No `if:` on purpose: the script decides what a skipped Build means, so a skipped build can
-      # never look like a passing guard. Re-baseline by pasting the summary's <details> block.
+      # ── The base's build, for the bundle-size comparison (docs/plans/perf-1-bundle-guard-vs-main.md) ──
+      # The main this PR is merged onto (steps.base), built in a worktree outside the checkout, so a
+      # PR is judged only on its own growth. `continue-on-error` keeps a failed base build from
+      # stopping the job before the guard runs: the guard reads the outcome and fails closed, unless
+      # the PR has the `ci-skip-bundle-base` label (for when main itself does not build).
+      - name: Build the base (bundle size compares with it)
+        id: base_build
+        if: github.event_name == 'pull_request' && steps.build.outcome == 'success'
+        continue-on-error: true
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+          # As on Build: lib/env.ts validates at build; a non-secret CI placeholder.
+          DATABASE_URL: postgres://user:pass@localhost:5432/db
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/bundle-base" "$BASE_SHA"
+          cd "$RUNNER_TEMP/bundle-base"
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      # ── Bundle size (PERF-1 (b); what it measures and the modes: the script's header) ──────
+      # No `if:` on purpose: the script decides what a skipped Build or base build means, so a
+      # skipped build can never look like a passing guard.
       - name: Bundle size (PERF-1; .github/scripts/check-bundle-size.mjs)
         env:
           BUILD_OUTCOME: ${{ steps.build.outcome }}
+          BASE_BUILD_OUTCOME: ${{ steps.base_build.outcome }}
           BASE_SHA: ${{ steps.base.outputs.sha }}
-        run: node .github/scripts/check-bundle-size.mjs
+          SKIP_BUNDLE_BASE: ${{ contains(github.event.pull_request.labels.*.name, 'ci-skip-bundle-base') }}
+        run: node .github/scripts/check-bundle-size.mjs --base-next-dir "$RUNNER_TEMP/bundle-base/apps/web/.next"
 
   e2e:
     name: e2e
