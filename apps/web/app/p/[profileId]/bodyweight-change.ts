@@ -1,4 +1,4 @@
-import type { Unit } from '@mat-plan/shared';
+import { QUANTITY_DECIMALS, type Unit } from '@mat-plan/shared';
 
 import { WEIGH_IN_COPY } from '@/components/day/weigh-in-copy';
 import { formatValueUnit } from '@/lib/entries/format-value-unit';
@@ -10,7 +10,8 @@ type Weight = { value: number; unit: Unit };
 /**
  * **A logged weigh-in's change since the one before it** (BETA1-G1 3a, L2-1; spec L12 Simple; the
  * prototype's `sinceLine`, `index.html:8580-8594`): "Since Tue: +0.4 lb (0.4 lb more)", with its
- * sign AND in words, rounded to a tenth as the prototype's `signed` and `tenth` are.
+ * sign AND in words, rounded to a tenth as the prototype's `signed` and `tenth` are, by
+ * `tenthsBetween` (a half rounds away from zero, so a gain and a loss of the same size read alike).
  *
  * - **`prior` null** is a real none (the page read it and found nothing before the day, R4):
  *   "First weigh-in". The caller never passes `null` for "not read".
@@ -34,7 +35,7 @@ export function weighInChange(
   if (prior.unit !== weight.unit) {
     return WEIGH_IN_COPY.sinceOther(when, formatValueUnit(prior.value, prior.unit));
   }
-  const diff = Math.round((weight.value - prior.value) * 10) / 10;
+  const diff = tenthsBetween(weight.value, prior.value);
   const amount = formatValueUnit(Math.abs(diff), weight.unit);
   // The prototype's `signed`: a true minus sign, and no sign on zero.
   const sign = diff > 0 ? '+' : diff < 0 ? '−' : '';
@@ -45,4 +46,20 @@ export function weighInChange(
         ? WEIGH_IN_COPY.less(amount)
         : WEIGH_IN_COPY.same;
   return WEIGH_IN_COPY.since(when, `${sign}${amount}`, words);
+}
+
+/** A stored weight's places (`numeric(8,3)`), so a weight times this is a whole number. */
+const THOUSANDTHS = 10 ** QUANTITY_DECIMALS;
+const TENTH = THOUSANDTHS / 10;
+
+/**
+ * `value − prior`, rounded to a tenth with **a half away from zero**: +0.25 reads +0.3 and −0.25
+ * reads −0.3, where `Math.round` would send the loss to −0.2. Each weight is first made a whole
+ * number of thousandths (a stored weight has at most `QUANTITY_DECIMALS` places), so the
+ * difference is exact and float error cannot decide a true half: 70.55 after 70.5 is +0.1, never
+ * "the same".
+ */
+function tenthsBetween(value: number, prior: number): number {
+  const diff = Math.round(value * THOUSANDTHS) - Math.round(prior * THOUSANDTHS);
+  return (Math.sign(diff) * Math.floor((Math.abs(diff) + TENTH / 2) / TENTH)) / 10;
 }

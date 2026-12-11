@@ -681,6 +681,18 @@ describe('BodyweightSection — the change since the weigh-in before (BETA1-G1 3
     );
   });
 
+  it('a stored ✓ on text the field cannot read says only "Bodyweight logged", no number or line', async () => {
+    // Unreachable while the server parses as the form does (it refuses this); the mocked action
+    // stores it anyway, so the bare announcement is what a parser drift would be heard as.
+    render(section({ last: PRIOR }));
+    fireEvent.change(field(), { target: { value: '70.1234' } });
+    await act(async () => {
+      fireEvent.click(logButton());
+    });
+    expect(logBodyweightAction).toHaveBeenCalledOnce();
+    expect(statusText()).toBe(BODYWEIGHT_COPY.announcedLogged);
+  });
+
   // One wording for every profile kind (spec L17, § Delta 6), so the section takes no kind: what
   // renders here is what a child's profile shows.
   describe('L17: the rendered line stays a plain difference, for a child', () => {
