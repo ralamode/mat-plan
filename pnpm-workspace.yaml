@@ -20,20 +20,32 @@ catalog:
   '@types/pg': ^8.23.1
   pg: ^8.23.1
 
-# Native deps allowed to run install/build scripts (pnpm 11 blocks these by default and
-# HARD-ERRORS in CI). sharp = Next image optimization; unrs-resolver = ESLint import resolver;
-# esbuild = bundler behind drizzle-kit / tsx / pglite (needs its postinstall to fetch its binary).
+# Which packages may run an install script. pnpm 11 refuses any package not named here, and the
+# install fails (ERR_PNPM_IGNORED_BUILDS), locally and in CI; it also writes a placeholder entry for
+# it into this file. `true` lets the script run; `false` never runs it, silently. Set `true` only
+# while the locked version would build: a preinstall, install or postinstall script, a root
+# binding.gyp, or a file under .hooks/ (read the tarball, `npm pack <pkg>@<version> --dry-run`; the
+# registry's `scripts` can differ). The sure test is a fresh `CI=true pnpm install --frozen-lockfile`.
+# esbuild = bundler behind drizzle-kit / tsx / pglite (its postinstall finds the platform binary its
+# optional dependency ships, fetches it if that is missing, and checks its version).
 # @embedded-postgres/* = the throwaway Postgres binary for the ephemeral screenshot DB (its
 # postinstall rehydrates shared-lib symlinks so `postgres` can start); the platform package that
 # installs varies by OS — allow every dev/CI platform so a frozen install never hard-errors.
+# sharp and unrs-resolver: `false` since 2026-12-11. Their locked versions (0.35.x, 1.13.x) ship
+# prebuilt binaries as optional dependencies and have no install script, so `false` changes nothing
+# that runs today, and a script a later release adds never runs (with no install-time signal that it
+# was skipped: `next build` and e2e would be the first to notice). ⚠️ Never just delete an entry that
+# was `true`: an existing node_modules remembers the package as allowed, and the next install there
+# (Vercel's cached install, every local checkout) fails with ERR_PNPM_IGNORED_BUILDS and writes
+# `<pkg>: set this to true or false` into this file. Turn it to `false` instead.
 allowBuilds:
   '@embedded-postgres/darwin-arm64': true
   '@embedded-postgres/darwin-x64': true
   '@embedded-postgres/linux-arm64': true
   '@embedded-postgres/linux-x64': true
   esbuild: true
-  sharp: true
-  unrs-resolver: true
+  sharp: false
+  unrs-resolver: false
 
 # Transitive advisories we pin ahead of the upstream bump. Each entry names the advisory and the
 # path, so it can be removed the moment the parent ships a fixed range (check with `pnpm why <pkg>`).
