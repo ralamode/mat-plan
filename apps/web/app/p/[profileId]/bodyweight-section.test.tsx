@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import {
+  BODYWEIGHT_BOUNDS,
+  BODYWEIGHT_UNITS,
   DEFAULT_BODYWEIGHT_UNIT,
   excludedWordsIn,
   IMPLAUSIBLE_BODYWEIGHT_MESSAGE,
+  QUANTITY_DECIMALS,
   SURE_GRACE_MS,
 } from '@mat-plan/shared';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -23,6 +26,7 @@ import {
   BODYWEIGHT_COPY,
   changeLabel,
   CLOSED_DAY_NOTICE,
+  INPUT_CLASS,
   LAST_TIME_PREFIX,
 } from '@/lib/constants';
 import type { LastBodyweightDTO } from '@/lib/dal/entries';
@@ -104,6 +108,26 @@ describe('BodyweightSection — its states', () => {
     expect(field().required).toBe(false);
     expect(logButton().getAttribute('data-variant')).toBe('outline');
     expect(screen.queryByText(new RegExp(`^${LAST_TIME_PREFIX}`))).toBeNull();
+  });
+
+  it('at narrow: the field keeps room for the widest weight: its digits in ch, plus the input’s padding and border', () => {
+    // The class types the widest weight's length and INPUT_CLASS's px-3 + border by hand (Tailwind
+    // needs a literal). This ties both to the constants they come from, so a change to the bounds,
+    // the decimals or the input's padding fails here instead of leaving a stale minimum (wider than
+    // needed forces wraps nobody needs; narrower clips, which the e2e's WIDEST_WEIGHT also catches).
+    const widestChars = Math.max(
+      ...BODYWEIGHT_UNITS.map(
+        (unit) => String(BODYWEIGHT_BOUNDS[unit].max).length + 1 + QUANTITY_DECIMALS,
+      ),
+    );
+    expect(widestChars, '500.000').toBe(7);
+    const inputClasses = INPUT_CLASS.split(' ');
+    expect(inputClasses, 'px-3 is the 1.5rem: 0.75rem each side').toContain('px-3');
+    expect(inputClasses, 'border is the 2px: 1px each side').toContain('border');
+    render(section());
+    expect(field().parentElement!.className.split(' ')).toContain(
+      `narrow:min-w-[calc(${widestChars}ch+1.5rem+2px)]`,
+    );
   });
 
   it('the ✓ fills while a weight waits to be sent, and goes back to outline when emptied (3b-life-b B3)', () => {
