@@ -58,7 +58,7 @@ describe('the starter’s athlete, beside the message', () => {
     noteArrival(PROGRAM, 'Copied.', { athletePublicId: ATHLETE, now: 1_000 });
     expect(takeArrivalAthlete(PROGRAM, 1_000 + ARRIVAL_MS + 1)).toBeNull();
     expect(takeArrival(PROGRAM, 1_000 + ARRIVAL_MS + 1)).toBeNull();
-    // Both halves taken (stale): the note is gone, not kept for a later page.
+    // Both halves spent (stale), not kept for a later page.
     expect(takeArrivalAthlete(PROGRAM, 1_000)).toBeNull();
     noteArrival(PROGRAM, 'Copied.', { athletePublicId: ATHLETE, now: 1_000 });
     expect(takeArrivalAthlete(PROGRAM, 1_000 + ARRIVAL_MS)).toBe(ATHLETE);
