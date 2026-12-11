@@ -1,7 +1,7 @@
 # The bundle-size check compares each pull request with main, built in the same CI run
 
 _`PERF-1` (b) follow-up: the per-route client JavaScript budget stops reading a committed baseline.
-Status: **draft**, for the correctness lens (§ Review-response log)._
+Status: **reviewed** (correctness lens, 2026-12-10; § Review-response log)._
 
 ## Where this sits
 
@@ -33,7 +33,7 @@ file exists, so there is nothing to paste and nothing to go stale.
 ## Acceptance
 
 Each is a case in `.github/scripts/check-bundle-size.test.sh` (run by `pnpm guards:test` locally and
-in CI's `quality` job), except 7, which is read from the PR's own CI run.
+in CI's `quality` job), except 8, which is read from the PR's own CI run.
 
 1. **The comparison is with the base's build.** On a PR, each row is compared with the same row of the
    base's build. Both equal: pass, and the table shows `| / | 1000 | 1000 | 0 |` (route, main, this
@@ -47,17 +47,28 @@ in CI's `quality` job), except 7, which is read from the PR's own CI run.
 4. **A new or removed route passes, and is flagged.** A route the base does not have gets
    `::warning::bundle: /extra is new in this PR (600 B); nothing to compare it with`. A route the
    base has and the PR does not gets a `::notice::`. Neither fails.
-5. **Fail closed when the base was not measured.** On a PR (`BASE_SHA` set) whose Build succeeded,
-   the guard exits 2 ("could not measure", never a pass) if `BASE_BUILD_OUTCOME` is anything but
-   `success`, or if the base's `.next` is missing or misshapen. Every existing shape check runs on
-   both builds, and each message names which build it was.
-6. **A push to `main` reports and does not gate.** With `BASE_SHA` empty, the guard measures `main`'s
-   build, writes the table of sizes to the step summary, and exits 0 (2 if it cannot measure). Each
-   PR was already compared with its own base.
-7. **The cost is the base's build.** The PR's CI run shows the new "Build the base" step; its time,
-   install plus build, goes in the PR description (estimate: about 50 s, from run 48700615114's
-   Install 9 s and Build 38 s).
-8. Unchanged and still tested: a skipped Build is "not measured" (exit 0, a `::notice::`, never
+5. **Fail closed when the base was not measured.** The mode comes from `GITHUB_EVENT_NAME`, which
+   the runner sets and no step can drop. On `pull_request` the guard exits 2 ("could not measure",
+   never a pass) when any of these holds: `BASE_SHA` is empty; `--base-next-dir` is not given (it
+   has no default); the base's `.next` and the PR's resolve to the same real path; the base folder's
+   `git rev-parse HEAD` is not `BASE_SHA`; `BASE_BUILD_OUTCOME` is `skipped`, `failure`,
+   `cancelled` or empty while the PR's Build succeeded; or the base's `.next` fails any shape check.
+   Each message names the build it is about ("the base's build" / "this PR's build"). Any event
+   other than `pull_request` or `push` is exit 2 too.
+6. **A way out when `main` itself does not build.** With the `ci-skip-bundle-base` label on the PR
+   (read from the event, like `ci-skip-e2e`; add it, then push), a base build that did not succeed
+   is a `::warning::` and "not compared", exit 0. When the base did build, the label changes
+   nothing: the comparison runs.
+7. **A push to `main` reports and does not gate.** On `push` the guard measures `main`'s build,
+   writes the table of sizes to the step summary, and exits 0 (2 if it cannot measure). Each PR was
+   already compared with its own base.
+8. **The cost is the base's build, and two folders build the same bytes.** The PR's CI run shows the
+   new "Build the base" step; its time, install plus build, goes in the PR description (estimate:
+   about 50 s, from run 48700615114's Install 9 s and Build 38 s). This PR changes no app source, so
+   its own run must show every row within a few bytes of the base. That checks that building in
+   another folder bakes no path into the output (PERF-1's U1 measured 2–4 B between two builds in
+   ONE folder).
+9. Unchanged and still tested: a skipped Build is "not measured" (exit 0, a `::notice::`, never
    "pass"); every value from a file is escaped before it reaches an annotation or a table cell; the
    lazy row and the regrouping case; `TOLERANCE_BYTES` is 8192.
 
@@ -71,6 +82,7 @@ A new step between Build and Bundle size:
 - name: Build the base (bundle size compares with it)
   id: base_build
   if: github.event_name == 'pull_request' && steps.build.outcome == 'success'
+  continue-on-error: true # the guard reads the outcome and fails closed (Acceptance 5, 6)
   env:
     BASE_SHA: ${{ steps.base.outputs.sha }}
     DATABASE_URL: postgres://user:pass@localhost:5432/db
@@ -89,7 +101,11 @@ A new step between Build and Bundle size:
   holds a second lockfile.
 - The install reuses the pnpm store that Setup Node restored, and Node and pnpm are the versions the
   job set up.
-- The Bundle size step gains `BASE_BUILD_OUTCOME: ${{ steps.base_build.outcome }}` and
+- `continue-on-error` keeps a failed base build from stopping the job before the guard runs (a
+  step with no `if:` runs only after every earlier step succeeded), so the guard is the one that
+  reports it, as exit 2 or, under the label, a warning.
+- The Bundle size step gains `BASE_BUILD_OUTCOME: ${{ steps.base_build.outcome }}`,
+  `SKIP_BUNDLE_BASE: ${{ contains(github.event.pull_request.labels.*.name, 'ci-skip-bundle-base') }}` and
   `--base-next-dir "$RUNNER_TEMP/bundle-base/apps/web/.next"`. It still has no `if:`: the guard
   decides what a skipped step means.
 - No permission, secret or third-party action changes. The base's code is `main`'s, which the job
@@ -104,7 +120,8 @@ A new step between Build and Bundle size:
   removed one a notice.
 - A different Next version between the two builds is printed. It is not gated on; a framework bump's
   growth counts against the budget like any other growth, as today.
-- On a push: measure, print the table (route, bytes), exit 0.
+- The mode is `GITHUB_EVENT_NAME` (Acceptance 5). On a push: measure, print the table (route,
+  bytes), exit 0.
 - **Removed:** `.github/bundle-baseline.json`, `parseBaseline`, `readBaseBaseline` (the `git show` of
   the base's baseline), `NOISE_BYTES` and the "a changed baseline must equal this run's measurement"
   check, the `<details>` paste block, and the header's "REFRESHING THE BASELINE" procedure and
@@ -113,28 +130,34 @@ A new step between Build and Bundle size:
 
 ### What it stops measuring
 
-The committed baseline also caught slow growth: many PRs, each under 8 KiB, adding up. A
-base-relative check does not. That is a deliberate trade, and it is written into the header's
-"WHAT IS NOT MEASURED":
+The committed baseline also caught growth no single PR shows. A base-relative check does not, and
+that is a deliberate trade, written into the header's "WHAT IS NOT MEASURED":
 
-- the step summary on every push to `main` keeps the absolute size of every route, so the drift can
-  still be read after the fact;
-- in practice, the baseline did not stop that drift either: each refresh absorbed it with a paste,
-  and the tolerance was never lowered.
+- **Slow growth:** many PRs, each under 8 KiB, adding up.
+- **Two PRs that land together:** each is green against the same base, and no run ever measures
+  their sum. `main`'s push run no longer goes red on it either: it reports and does not gate.
+- **A new or renamed route** is not budgeted (a rename is one route removed and one new). Its size
+  is in a warning and in the status line, where a reviewer sees it.
+
+What is left to read it by: the step summary of every push to `main` keeps the absolute size of every
+route. In practice the baseline did not stop slow growth either: each refresh absorbed it with a
+paste, and the tolerance was never lowered. `review-pr`'s keep-up-to-date rule for bundle moves
+(two PRs summing past the budget) is reworded to say the sum is not budgeted, rather than cite a
+gate that no longer exists.
 
 ## Files
 
-| File                                                                   | Change                                                                                                                           |
-| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `.github/workflows/ci.yml`                                             | The "Build the base" step; the Bundle size step's env and argument; the comments above both.                                     |
-| `.github/scripts/check-bundle-size.mjs`                                | As above; the header rewritten for the base comparison.                                                                          |
-| `.github/scripts/check-bundle-size.test.sh`                            | A base `.next` beside the PR's in every case; the baseline cases replaced by the cases in Acceptance. No git is run any more.      |
-| `.github/bundle-baseline.json`                                         | Deleted.                                                                                                                         |
-| `AGENTS.md`                                                            | Review by risk's CI row: `.github/bundle-baseline.json` leaves the list of gate baselines.                                       |
-| `.claude/skills/review-pr/SKILL.md`                                    | Dimension 11: cite the delta against `main`; the paragraph about a PR changing the baseline goes.                                |
-| `.github/SECURITY.md`                                                  | The "bundle-size guard is PR-controlled" paragraph: two files, not three; the base build is the base's code.                     |
-| `docs/tech-debt.md`                                                    | The closed PERF-1 (b) entry's description of the comparison, restated in place with the date.                                    |
-| `docs/plans/perf-1-bundle-guard-vs-main.md`, `docs/plan.md`, fragment  | This plan, linked from the `PERF-1` row; the changelog fragment.                                                                 |
+| File                                                                  | Change                                                                                                                                                                                                         |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.github/workflows/ci.yml`                                            | The "Build the base" step; the Bundle size step's env and argument; the comments above both.                                                                                                                   |
+| `.github/scripts/check-bundle-size.mjs`                               | As above; the header rewritten for the base comparison.                                                                                                                                                        |
+| `.github/scripts/check-bundle-size.test.sh`                           | A base `.next` beside the PR's in every case; the baseline cases replaced by the cases in Acceptance; the base folder is a commit of the scratch repo.                                                         |
+| `.github/bundle-baseline.json`                                        | Deleted.                                                                                                                                                                                                       |
+| `AGENTS.md`                                                           | Review by risk's CI row: `.github/bundle-baseline.json` leaves the list of gate baselines. The skip labels list gains `ci-skip-bundle-base`.                                                                   |
+| `.claude/skills/review-pr/SKILL.md`                                   | Dimension 11: cite the delta against `main`; the paragraph about a PR changing the baseline goes. The keep-up-to-date rule for bundle moves, reworded (above).                                                 |
+| `.github/SECURITY.md`                                                 | The "bundle-size guard is PR-controlled" paragraph: two files, not three; the base build is the base's code.                                                                                                   |
+| `docs/tech-debt.md`                                                   | The closed PERF-1 (b) entry's description of the comparison, restated in place with the date; the module-id entry's "next baseline refresh" and the zod-free entry's "a failing row to re-baseline", reworded. |
+| `docs/plans/perf-1-bundle-guard-vs-main.md`, `docs/plan.md`, fragment | This plan, linked from the `PERF-1` row; the changelog fragment.                                                                                                                                               |
 
 `docs/features/program-contract.md` (≈ line 852) tells readers to read a PR's bundle delta against
 `main`, not against the baseline. After this change the delta is against `main`, so the sentence is
@@ -153,16 +176,18 @@ moot. That guide belongs to another lane; it is left for its owner (§ Open ques
 ## Risks / rollback
 
 - **Time:** about 50 s more on each PR whose Build runs (docs-only PRs skip both builds).
-- **A base that does not install with the PR's tools.** pnpm comes from the PR's `packageManager`. A
-  PR that changes pnpm's major version, with a lockfile `main`'s copy cannot satisfy, would fail the
-  base install and turn `quality` red. That is rare and loud, and the step's name says which build
-  failed.
+- **`main` does not build, or the base does not install.** Possible when two PRs, each green alone,
+  land together and break the build, or when a PR changes pnpm's version with a lockfile the base's
+  copy cannot satisfy. Every PR's `quality` then fails on the base, the fix PR included, and
+  `quality` is required. The way out is the `ci-skip-bundle-base` label, then a push
+  (Acceptance 6): the fix PR merges with its bundle "not compared", which its summary says.
 - **Two builds of one source differ by a few bytes** (2–4 B on three rows, PERF-1's U1). Far inside
   8 KiB; a shrink no longer fails, so noise cannot fail a row either way at that size.
 - **The guard is still PR-controlled,** as SECURITY.md records: a PR can edit the guard, its step or
   the new step. Unchanged residual; a diff to any of them stays a review flag.
-- **Rollback:** revert the PR. The baseline file comes back with it, at the numbers of its last
-  refresh, and the next client-code PR re-pastes it, as today.
+- **Rollback:** revert the PR. The baseline file comes back with it, but the old guard reads it as
+  "introduced" (the base has none), so every row must equal that run's measurement: the revert PR
+  pastes its own run's `<details>` JSON, as a refresh does.
 
 ## Alternatives considered
 
@@ -188,4 +213,16 @@ moot. That guide belongs to another lane; it is left for its owner (§ Open ques
 
 ## Review-response log
 
-_Pending: the correctness lens on this plan._
+### Plan round 1 (correctness lens, Opus, 2026-12-10): P0 0 · P1 3 · P2 4
+
+| Finding                                                                                                                  | Verdict                  | Change                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------ | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1-1: an empty `BASE_SHA` turns a miswired PR run into report-only, exit 0                                               | Holds                    | The mode comes from `GITHUB_EVENT_NAME`; on a PR an empty `BASE_SHA`, a missing `--base-next-dir`, one `.next` for both, or a base HEAD that is not `BASE_SHA` is exit 2 (Acceptance 5). |
+| P1-2: a base that does not build turns every PR red, the fix included, and the guard never runs                          | Holds                    | `continue-on-error` on the base build so the guard reports it; the `ci-skip-bundle-base` label as the named way out (Acceptance 6, Risks).                                               |
+| P1-3: the review rule on bundle moves and `main` going red disappear without being listed; stale wording in tech-debt.md | Holds                    | § What it stops measuring names both; Files adds `review-pr`'s rule and the two tech-debt sentences.                                                                                     |
+| P2-1: a new or renamed route is not budgeted                                                                             | Held at P2, one-line fix | Stated in § What it stops measuring; its size goes in the status line.                                                                                                                   |
+| P2-2: the noise claim is untested across two folders                                                                     | Held at P2, one-line fix | Acceptance 8 reads it from this PR's own run.                                                                                                                                            |
+| P2-3: `DATABASE_URL` is set on two steps                                                                                 | Held at P2               | Filed as a tech-debt row. A job-level `env` would also reach the test steps, which is not a one-line change.                                                                             |
+| P2-4: the rollback section is wrong                                                                                      | Held at P2, one-line fix | Rollback says the revert PR pastes its own measurement.                                                                                                                                  |
+| NIT: pnpm's version for the base                                                                                         | Taken                    | Risks no longer claims which pnpm runs the base install; either way a failed install is the label's case.                                                                                |
+| NIT: test every base outcome and a base-side shape refusal                                                               | Taken                    | Acceptance 5.                                                                                                                                                                            |
