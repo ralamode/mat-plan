@@ -24,6 +24,7 @@ import {
   renameProgramSchema,
   ROW_REFUSAL,
   rowAmendSchema,
+  rowCopy,
   rowOrigins,
   rowRetickSchema,
   rowUntickSchema,
@@ -214,7 +215,8 @@ export type FakeDay = {
 /**
  * `DayActions` over one `DayPlan` fixture. The prototype's rules:
  *
- * - ✓ logs a row. An empty ✓ on a prescribed row logs the prescription; a value that is not a number
+ * - ✓ logs a row. An empty ✓ on a prescribed row logs the prescription, except its reps, which copy
+ *   the nearest logged earlier set's when they differ (`rowCopy`, L2, R1); a value that is not a number
  *   (anything `rowWriteSchema` refuses) is `bad_value`, and so is a number the prescription cannot
  *   supply. A set past the prescribed ones is "+ Add set".
  * - A retry under the same `clientId` answers as the first call did; once its row is un-ticked that
@@ -229,8 +231,9 @@ export type FakeDay = {
  *   identical first answer. The "amended" flag is set by an amend and cleared by a revive, the
  *   stand-in for the writer's `entries.amended` flag.
  * - **Origins** (P80) are `rowOrigins`', the rule 2w's writer shares: a ✓ derives them over the
- *   row's `unticked`, an amend over the row as logged. `copied` and `last` come only from a
- *   fixture: the fake has no history to copy from.
+ *   row's `unticked`, an amend over the row as logged. Empty reps are `copied` from the set before
+ *   (`rowCopy`, R1). ⚠️ The live writer does not copy yet: it stores the prescription's reps,
+ *   `prescribed`, until 2w (owed line P80). `last` comes only from a fixture.
  * - **A slot holds at most one entry** (plan D35): a new ✓ on a set whose entry was un-ticked brings
  *   THAT entry back, as a new ✓ would have made it but for its id, and the entry answers to the new
  *   `clientId` from then on. A `clientId` an earlier revive replaced is forgotten, as the real
@@ -427,12 +430,15 @@ export function createFakeDayActions(
         // pre-check, and learns a set is taken from the database's arbiter at the insert. So a bad
         // number on a set that is already logged answers `bad_value`, not `slot_taken`.
         let row = item.rows.find((r) => r.set === write.set);
-        // Over an un-ticked set, a number sent unchanged keeps what it held (P80, L5).
+        // Over an un-ticked set, a number sent unchanged keeps what it held (P80, L5); empty reps
+        // copy the nearest logged earlier set's, unless they equal the prescription's (L2, L4, R1).
+        // ⚠️ The live writer fills from the prescription only until 2w (owed line P80).
         const filled = fillRowWithOrigins(
           item,
           write.values,
           item.target,
           row?.logged ? undefined : row?.unticked,
+          rowCopy(item, write.set),
         );
         if (!filled) return refuse(ROW_REFUSAL.bad_value);
         if (row?.logged) return refuse(ROW_REFUSAL.slot_taken);

@@ -12,6 +12,7 @@ import {
   READ_VALUE_ORIGIN,
   READ_VALUE_ORIGINS,
   readValueOriginSchema,
+  rowCopy,
   rowOrigins,
   VALUE_ORIGIN,
   VALUE_ORIGINS,
@@ -332,5 +333,130 @@ describe('rowOrigins and fillRowWithOrigins (P80)', () => {
     const bare = rowOrigins('weight_reps', logged.values, logged.values, { values: logged.values });
     expect(bare).toEqual({ quantities: [] });
     expect(originOf(bare, 'reps')).toBe(READ_VALUE_ORIGIN.unknown);
+  });
+});
+
+/**
+ * The copy forward (spec L2 and L4, § Delta 1; chunk 3a's R1): the one rule the fake, 2w's writer
+ * and the screen's placeholder read. Each case has its control beside it.
+ */
+describe('rowCopy and the copied fill (R1, L2, L4)', () => {
+  const { typed, prescribed, copied } = VALUE_ORIGIN;
+  const slot = QUANTITY_SLOT.primary;
+  const lb = (value: number) => ({ quantities: [{ slot, unit: 'lb' as const, value }] });
+  const target: PrescribedTarget = { reps: 8, quantities: [{ slot, unit: 'lb', value: 25 }] };
+  const bench = { trackingType: 'weight_reps', unit: 'lb' } as const;
+  const loggedRow = (set: number, reps: number) => ({
+    set,
+    logged: { values: { reps, ...lb(25) } },
+  });
+  const item = (
+    rows: { set: number; logged: { values: { reps?: number } & ReturnType<typeof lb> } | null }[],
+    t = target,
+  ) => ({
+    trackingType: 'weight_reps' as const,
+    target: t,
+    rows,
+  });
+
+  it('copies the nearest logged earlier set’s reps, and names that set', () => {
+    const rows = [loggedRow(1, 10), loggedRow(2, 12), { set: 3, logged: null }];
+    expect(rowCopy(item(rows), 3)).toEqual({ reps: 12, set: 2 });
+    // In any order; a later logged set is never a source.
+    expect(rowCopy(item([loggedRow(4, 6), loggedRow(2, 12), loggedRow(1, 10)]), 3)).toEqual({
+      reps: 12,
+      set: 2,
+    });
+    // Control: the first set has nothing before it.
+    expect(rowCopy(item(rows), 1)).toBeNull();
+  });
+
+  it('an un-ticked set is not a source, and the rule never looks further back', () => {
+    const rows = [loggedRow(1, 10), { set: 2, logged: null }];
+    // Set 2 is not logged, so set 3 copies set 1, the nearest LOGGED one.
+    expect(rowCopy(item(rows), 3)).toEqual({ reps: 10, set: 1 });
+    // The nearest logged set equals the prescription's 8: set 3 is `prescribed`, and set 1's 12
+    // further back is never reached (L2: no looking further back).
+    const nearestEqual = item([loggedRow(1, 12), loggedRow(2, 8)]);
+    expect(rowCopy(nearestEqual, 3)).toBeNull();
+    expect(
+      fillRowWithOrigins(bench, lb(25), target, undefined, rowCopy(nearestEqual, 3))?.origins?.reps,
+    ).toEqual({ origin: prescribed });
+  });
+
+  it('the equal case: a copy equal to the prescribed reps gives way to the base', () => {
+    // Target 8; set 1 logged 8: set 2 is `prescribed`, not `copied` (L2's equality rule).
+    expect(rowCopy(item([loggedRow(1, 8)]), 2)).toBeNull();
+    expect(
+      fillRowWithOrigins(bench, lb(25), target, undefined, rowCopy(item([loggedRow(1, 8)]), 2)),
+    ).toEqual({
+      values: { reps: 8, ...lb(25) },
+      origins: { reps: { origin: prescribed }, quantities: [{ slot, origin: typed }] },
+    });
+    // Control: with no prescribed reps, the same copy differs from the base and is taken.
+    expect(rowCopy(item([loggedRow(1, 8)], { reps: null, quantities: [] }), 2)).toEqual({
+      reps: 8,
+      set: 1,
+    });
+  });
+
+  it('a type with no reps copies nothing, even from a source row that holds reps', () => {
+    // The source row holds reps, so only the type's own fields can refuse the copy.
+    const timed = { ...item([loggedRow(1, 10)]), trackingType: 'time_sets' as const };
+    expect(rowCopy(timed, 2)).toBeNull();
+    // Control: the same rows on a type with reps copy.
+    expect(rowCopy(item([loggedRow(1, 10)]), 2)).toEqual({ reps: 10, set: 1 });
+  });
+
+  it('an empty reps field is filled from the copy, `copied` with its set; sent reps are never replaced', () => {
+    const copy = rowCopy(item([loggedRow(1, 12)]), 2);
+    expect(fillRowWithOrigins(bench, lb(25), target, undefined, copy)).toEqual({
+      values: { reps: 12, ...lb(25) },
+      origins: { reps: { origin: copied, set: 1 }, quantities: [{ slot, origin: typed }] },
+    });
+    // Control: reps typed (even equal to the copy) are typed, never the copy.
+    expect(
+      fillRowWithOrigins(bench, { reps: 12, ...lb(25) }, target, undefined, copy)?.origins?.reps,
+    ).toEqual({
+      origin: typed,
+    });
+    // Control: no copy, the prescription's.
+    expect(fillRowWithOrigins(bench, lb(25), target)?.values.reps).toBe(8);
+  });
+
+  it('a copy equal to the prescription’s reps gives way to it, however it was built', () => {
+    expect(
+      fillRowWithOrigins(bench, lb(25), target, undefined, { reps: 8, set: 1 })?.origins?.reps,
+    ).toEqual({
+      origin: prescribed,
+    });
+  });
+
+  it('with no copy and no prescribed reps, an empty reps field is refused', () => {
+    const none: PrescribedTarget = { reps: null, quantities: target.quantities };
+    expect(fillRowWithOrigins(bench, lb(25), none)).toBeNull();
+    expect(
+      fillRowWithOrigins(bench, lb(25), none, undefined, { reps: 9, set: 1 })?.values.reps,
+    ).toBe(9);
+  });
+
+  it('over an un-ticked copied set: reps sent unchanged keep `copied` and the set (RG07); left out, the copy refills', () => {
+    const held = {
+      values: { reps: 12, ...lb(25) },
+      origins: {
+        reps: { origin: copied, set: 1 },
+        quantities: [{ slot, origin: typed }],
+      } satisfies ValueOrigins,
+    };
+    expect(fillRowWithOrigins(bench, held.values, target, held, null)?.origins).toEqual(
+      held.origins,
+    );
+    // Left out, the field is filled as any empty one is, never from the held row.
+    const copy = rowCopy(item([loggedRow(1, 11)]), 2);
+    expect(fillRowWithOrigins(bench, lb(25), target, held, copy)?.origins?.reps).toEqual({
+      origin: copied,
+      set: 1,
+    });
+    expect(fillRowWithOrigins(bench, lb(25), target, held, copy)?.values.reps).toBe(11);
   });
 });

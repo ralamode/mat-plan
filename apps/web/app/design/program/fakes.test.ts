@@ -189,6 +189,39 @@ describe('the fake DayActions: ✓', () => {
     expect(dayPlanSchema.safeParse(plan()).success).toBe(true);
   });
 
+  it('an empty ✓ copies the reps of the nearest logged earlier set, unless they equal the prescription’s (R1, L2, L4)', async () => {
+    // 4 × 8 @ 25 lb, nothing logged. Set 1 typed at 12 reps; set 2's empty ✓ copies them.
+    const { actions, plan } = day(heavyASupersets);
+    const first = tick(heavyASupersets, 'DB bench press', { reps: 12, quantities: [lb(25)] });
+    succeeded(await actions.logRow(first));
+    const second = tick(plan(), 'DB bench press');
+    expect(second.set).toBe(first.set + 1);
+    succeeded(await actions.logRow(second));
+    expect(
+      itemOf(plan(), 'DB bench press').item.rows.find((r) => r.set === second.set)?.logged,
+    ).toMatchObject({
+      values: { reps: 12, quantities: [lb(25)] },
+      origins: {
+        reps: { origin: VALUE_ORIGIN.copied, set: first.set },
+        quantities: [{ slot: QUANTITY_SLOT.primary, origin: VALUE_ORIGIN.prescribed }],
+      },
+    });
+
+    // Control, the equal case: set 1 logged at the prescribed 8, so set 2 is `prescribed`.
+    const equal = day(heavyASupersets);
+    succeeded(
+      await equal.actions.logRow(
+        tick(heavyASupersets, 'DB bench press', { reps: 8, quantities: [lb(25)] }),
+      ),
+    );
+    const next = tick(equal.plan(), 'DB bench press');
+    succeeded(await equal.actions.logRow(next));
+    expect(
+      itemOf(equal.plan(), 'DB bench press').item.rows.find((r) => r.set === next.set)?.logged
+        ?.origins,
+    ).toEqual(ALL_PRESCRIBED);
+  });
+
   it('logs what was typed in place of the prescription', async () => {
     const { actions } = day(heavyASupersets);
     const write = tick(heavyASupersets, 'DB bench press', { reps: 6, quantities: [lb(30)] });
