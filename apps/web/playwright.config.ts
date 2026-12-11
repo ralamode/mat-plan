@@ -34,7 +34,7 @@ export const SIGNED_OUT_ORIGIN = `http://localhost:${SIGNED_OUT_PORT}`;
  * **Two servers, one build** (`docs/plans/td-signed-out-e2e.md`). The second is the same build with
  * the bypass disarmed, so the specs that need a genuine stranger reach it at `SIGNED_OUT_ORIGIN`.
  * Playwright starts the entries in order, each waiting for its URL, and spreads each entry's `env`
- * over `process.env` (`playwright/lib/runner/index.js:913-915`, `:943-947`, at 1.65.1).
+ * over `process.env` (`playwright/lib/runner/index.js:913-915`, `:943-947`, re-read at 1.65.2).
  *
  * Specs are `*.spec.ts` and live in `e2e/`; Vitest owns `*.test.ts` elsewhere —
  * the two runners never overlap. See docs/plans/v0-11-ci-postgres-playwright.md.
