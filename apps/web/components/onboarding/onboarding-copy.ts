@@ -22,6 +22,43 @@ export const ONBOARDING_COPY = {
   makeCopy: 'Make an editable copy',
   alreadyHave: 'You already have a copy',
   /**
+   * O-8: the starter screen (lane O's plan § O-8), from the accepted prototype's `starter.*` where
+   * it was true. ⚠️ **Never "Nobody is put on it"** (the prototype's `starter.copyHint` and
+   * `starter.copied`): the plan ships that line only once the contract owner confirms the starter's
+   * writer assigns nobody, and chunk 2w's `copyStarter` has not been written.
+   *
+   * ⚠️ **Two lines here say what the programs lane's words say** (`copying` and `failed` are
+   * `COPY_COPY`'s in `components/program-builder/builder-text.ts`; the workout line is
+   * `./starter-text.ts`'s). A lane may not import another lane's file (`test/lane-imports.test.ts`),
+   * so they are written again until a shared home holds them (a Tech-Debt (Beta 1) row); a change
+   * to one is a change to both.
+   *
+   * 🔴 **This module stays free of the `@mat-plan/shared` barrel**: the setup screen, a client
+   * component bound for `/p` (a `client-routes-are-zod-free.test.ts` root), imports it. So no
+   * `@/lib/date` here.
+   */
+  starter: {
+    readOnly: 'Read-only: make a copy to change anything.',
+    /** True of any copy: its workouts are new rows of the household's own program. */
+    copyHint: 'The copy is an ordinary program of yours, and it never changes if the starter does.',
+    /** The program page's arrival message after a first copy. */
+    copied: (name: string) => `${name} copied. It’s yours to edit.`,
+    openCopy: 'Open your copy',
+    /**
+     * The arrival message after "Open your copy": nothing was made (K11), and the copy may have
+     * been renamed since, so it neither says "copied" nor names the starter.
+     */
+    opened: 'Your copy of the starter. It’s yours to edit.',
+    /**
+     * `limit_reached`. Which cap `copyStarter` checks is chunk 2w's to name (`owed.test.ts`), so
+     * the words name the household's programs without a number; re-read when 2w names it.
+     */
+    full: 'The household can’t take another program, so nothing was copied.',
+    copying: 'Copying…',
+    /** Every other refusal, a lost response and an unknown word. */
+    failed: 'Couldn’t copy it. Try again.',
+  },
+  /**
    * O-6: the setup screen (lane O's plan, `beta1-g1-5a-onboarding-and-ops.md` § O-6), from the
    * accepted prototype's `setup.*` where it was true. 🔴 **The privacy lines are the notice's, each
    * named by its section in `docs/privacy/notice.md`**: a change to the notice re-reads them, and

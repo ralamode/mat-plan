@@ -4,7 +4,7 @@
     "(lazy client chunks)": 24460,
     "/": 532495,
     "/_not-found": 532495,
-    "/design/program": 1183578,
+    "/design/program": 1192426,
     "/design/tokens": 770970,
     "/p": 750808,
     "/p/[profileId]": 1025135,
@@ -13,10 +13,10 @@
     "/p/new": 912459,
     "/privacy": 532495,
     "/programs": 910509,
-    "/programs/[programId]": 996533,
-    "/programs/[programId]/workouts/[workoutId]": 1011177,
-    "/programs/[programId]/workouts/new": 1011177,
-    "/settings": 753903,
+    "/programs/[programId]": 1002581,
+    "/programs/[programId]/workouts/[workoutId]": 1011928,
+    "/programs/[programId]/workouts/new": 1011928,
+    "/settings": 739417,
     "/sign-in/[[...rest]]": 727258
   }
 }
