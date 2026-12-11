@@ -291,7 +291,7 @@ function useFooterHeight(node: HTMLElement | null): void {
  *
  * ⚠️ **Next integration, verified rather than assumed:** `app-router.js` patches `pushState` to copy
  * `__NA` into foreign state (`:286-292`, via `copyNextJsInternalHistoryState` at `:128-140`), and
- * its `popstate` handler full-reloads only when the landed-on entry LACKS `__NA` (`:61-73`),
+ * its `popstate` handler full-reloads only when the landed-on entry LACKS `__NA` (`:61-72`),
  * which Next's own entry does not (lines at next@16.5.0). An earlier plan called this "unverified
  * on Next 16.4"; it is verified by source, and the e2e asserts no `load` fired.
  */
