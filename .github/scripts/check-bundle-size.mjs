@@ -113,7 +113,7 @@ function readJson(file, label) {
   try {
     text = readFileSync(file, 'utf8');
   } catch {
-    fail(`cannot read ${label} (${file})`);
+    fail(`cannot read ${label} (${esc(file)})`);
   }
   try {
     return JSON.parse(text);
@@ -190,7 +190,7 @@ function measure(nextDir) {
   try {
     staticRoot = realpathSync(staticDir);
   } catch {
-    fail(`no ${staticDir}`);
+    fail(`no ${esc(staticDir)}`);
   }
   const routes = readRoutes(nextDir);
   const framework = readJson(join(nextDir, 'diagnostics/framework.json'), 'framework.json');
@@ -319,7 +319,7 @@ function compare(before, after, baseSha) {
       '',
     );
   }
-  out.push('| route | main | this PR | delta |', '| --- | --: | --: | --: |');
+  out.push('| route | base | this PR | delta |', '| --- | --: | --: | --: |');
   rows.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) || (a.route < b.route ? -1 : 1));
   for (const r of rows)
     out.push(`| ${esc(r.route)} | ${r.before} | ${r.after} | ${kib(r.delta)} |`);
@@ -328,7 +328,7 @@ function compare(before, after, baseSha) {
   }
   for (const [route, bytes] of gone) out.push(`| ${esc(route)} | ${bytes} | — | gone |`);
 
-  const base = `the base's build (main at ${esc(baseSha.slice(0, 12))}, Next ${esc(before.next)})`;
+  const base = `the base's build (${esc(baseSha.slice(0, 12))}, Next ${esc(before.next)})`;
   const unbudgeted = added.length
     ? ` New, not budgeted: ${added.map(([r, b]) => `${esc(r)} (${commas(b)} B)`).join(', ')}.`
     : '';

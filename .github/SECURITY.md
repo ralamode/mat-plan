@@ -472,7 +472,8 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
 - **The bundle-size guard is PR-controlled too** (PERF-1 (b), [plan](../docs/plans/perf-1-bundle-size.md)):
   `check-bundle-size.mjs` and its two `ci.yml` steps (the base's build, then the check) all run as
   the PR wrote them, the same residual the pin checker accepts, so **a diff to any of them is a review
-  flag**. The base's build runs `main`'s code, which the job already runs on every push, with no new
+  flag**. The base's build runs the base's code (`main`, or a stacked PR's parent branch), which CI already
+  runs on its own pushes, with no new
   permission or secret. Whether the build runs is not the PR's to decide: `run_build` comes from the
   base's copy of `changed-scopes.mjs`.
 - **Committed Claude Code settings** (`.claude/settings.json`): stricter than "only hooks that no-op

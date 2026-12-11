@@ -56,7 +56,7 @@ in CI's `quality` job), except 8, which is read from the PR's own CI run.
    Each message names the build it is about ("the base's build" / "this PR's build"). Any event
    other than `pull_request` or `push` is exit 2 too.
 6. **A way out when `main` itself does not build.** With the `ci-skip-bundle-base` label on the PR
-   (read from the event, like `ci-skip-e2e`; add it, then push), a base build that did not succeed
+   (read from the event, like `ci-skip-e2e`; add it, then push), a base build whose outcome is `failure`
    is a `::warning::` and "not compared", exit 0. When the base did build, the label changes
    nothing: the comparison runs.
 7. **A push to `main` reports and does not gate.** On `push` the guard measures `main`'s build,
@@ -165,11 +165,11 @@ moot. That guide belongs to another lane; it is left for its owner (§ Open ques
 
 ## Test plan
 
-- `bash .github/scripts/check-bundle-size.test.sh`: every case in Acceptance 1–6 and 8, each with
+- `bash .github/scripts/check-bundle-size.test.sh`: every case in Acceptance 1–7 and 9, each with
   literal expected numbers.
 - `pnpm guards:test` and `pnpm actions:check` locally.
 - The PR's own CI run is the end-to-end test: the base build runs, the summary shows the comparison
-  with `main`, and the step's time is read for Acceptance 7. A deliberate red run (a temporary +9 KiB
+  with `main`, and the step's time and the two builds' bytes are read for Acceptance 8. A deliberate red run (a temporary +9 KiB
   client import) is **not** pushed: the self-test covers the arithmetic, and a red push costs a cycle
   for no new evidence.
 
@@ -215,14 +215,25 @@ moot. That guide belongs to another lane; it is left for its owner (§ Open ques
 
 ### Plan round 1 (correctness lens, Opus, 2026-12-10): P0 0 · P1 3 · P2 4
 
-| Finding                                                                                                                  | Verdict                  | Change                                                                                                                                                                                   |
-| ------------------------------------------------------------------------------------------------------------------------ | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P1-1: an empty `BASE_SHA` turns a miswired PR run into report-only, exit 0                                               | Holds                    | The mode comes from `GITHUB_EVENT_NAME`; on a PR an empty `BASE_SHA`, a missing `--base-next-dir`, one `.next` for both, or a base HEAD that is not `BASE_SHA` is exit 2 (Acceptance 5). |
-| P1-2: a base that does not build turns every PR red, the fix included, and the guard never runs                          | Holds                    | `continue-on-error` on the base build so the guard reports it; the `ci-skip-bundle-base` label as the named way out (Acceptance 6, Risks).                                               |
-| P1-3: the review rule on bundle moves and `main` going red disappear without being listed; stale wording in tech-debt.md | Holds                    | § What it stops measuring names both; Files adds `review-pr`'s rule and the two tech-debt sentences.                                                                                     |
-| P2-1: a new or renamed route is not budgeted                                                                             | Held at P2, one-line fix | Stated in § What it stops measuring; its size goes in the status line.                                                                                                                   |
-| P2-2: the noise claim is untested across two folders                                                                     | Held at P2, one-line fix | Acceptance 8 reads it from this PR's own run.                                                                                                                                            |
-| P2-3: `DATABASE_URL` is set on two steps                                                                                 | Held at P2               | Filed as a tech-debt row. A job-level `env` would also reach the test steps, which is not a one-line change.                                                                             |
-| P2-4: the rollback section is wrong                                                                                      | Held at P2, one-line fix | Rollback says the revert PR pastes its own measurement.                                                                                                                                  |
-| NIT: pnpm's version for the base                                                                                         | Taken                    | Risks no longer claims which pnpm runs the base install; either way a failed install is the label's case.                                                                                |
-| NIT: test every base outcome and a base-side shape refusal                                                               | Taken                    | Acceptance 5.                                                                                                                                                                            |
+| Finding                                                                                                                  | Verdict                  | Change                                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------ | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1-1: an empty `BASE_SHA` turns a miswired PR run into report-only, exit 0                                               | Holds                    | The mode comes from `GITHUB_EVENT_NAME`; on a PR an empty `BASE_SHA`, a missing `--base-next-dir`, one `.next` for both, or a base HEAD that is not `BASE_SHA` is exit 2 (Acceptance 5).        |
+| P1-2: a base that does not build turns every PR red, the fix included, and the guard never runs                          | Holds                    | `continue-on-error` on the base build so the guard reports it; the `ci-skip-bundle-base` label as the named way out (Acceptance 6, Risks).                                                      |
+| P1-3: the review rule on bundle moves and `main` going red disappear without being listed; stale wording in tech-debt.md | Holds                    | § What it stops measuring names both; Files adds `review-pr`'s rule and the two tech-debt sentences.                                                                                            |
+| P2-1: a new or renamed route is not budgeted                                                                             | Held at P2, one-line fix | Stated in § What it stops measuring; its size goes in the status line.                                                                                                                          |
+| P2-2: the noise claim is untested across two folders                                                                     | Held at P2, one-line fix | Acceptance 8 reads it from this PR's own run.                                                                                                                                                   |
+| P2-3: `DATABASE_URL` is set on two steps                                                                                 | Held at P2               | Filed in the Tech-Debt (Beta 1) sheet ("CI's build-time DATABASE_URL placeholder is written on two steps…"). A job-level `env` would also reach the test steps, which is not a one-line change. |
+| P2-4: the rollback section is wrong                                                                                      | Held at P2, one-line fix | Rollback says the revert PR pastes its own measurement.                                                                                                                                         |
+| NIT: pnpm's version for the base                                                                                         | Taken                    | Risks no longer claims which pnpm runs the base install; either way a failed install is the label's case.                                                                                       |
+| NIT: test every base outcome and a base-side shape refusal                                                               | Taken                    | Acceptance 5.                                                                                                                                                                                   |
+
+### Diff round 1 (correctness lens, Opus, 2026-12-10): P0 0 · P1 0 · P2 2
+
+- **P2-1** (the DATABASE_URL row is not in `docs/tech-debt.md`): rejected. During Beta 1, rows go to
+  the Tech-Debt (Beta 1) sheet, where it was filed; the log above now names it.
+- **P2-2** (the `ci-skip-bundle-base` label did not exist): holds at P2; one-line fix, the label is
+  created.
+- **NITs**, all taken: two paths from argv escaped in refusals; the table and status say "base", not
+  "main" (a stacked PR's base is its parent branch), and so does SECURITY.md; this plan's label
+  wording and Acceptance numbers match the code; one test renamed to say what it asserts. The dates
+  stay: the fragment is named for the day it was written, the docs for the day the change lands.

@@ -122,9 +122,9 @@ insummary() {
 
 # ── Acceptance 1–2: compared with the base's build; the boundary ──────────────────────────────────
 fresh; expect "equal to the base, real 20-key manifest" 0 '| / | 1000 | 1000 | 0 |'
-expect "the summary file is written too" 0 'Bundle size: **pass**'
+expect "pass is in the status line" 0 'Bundle size: **pass**'
 insummary "the summary file has the table" '| / | 1000 | 1000 | 0 |'
-insummary "the summary names the base" "main at ${BASE_SHA_GREEN:0:12}"
+insummary "the summary names the base" "the base's build (${BASE_SHA_GREEN:0:12}"
 fresh; grow "$PROFILE_CHUNK" 8192; expect "+8192 is on the boundary and passes" 0 '| /p/[profileId] | 10600 | 18792 | +8.0 KiB |'
 fresh; grow "$PROFILE_CHUNK" 8193
 expect "+8193 on /p/[profileId] fails" 1 "::error::bundle: /p/[profileId] +8.0 KiB (+8,193 B; 10,600 → 18,793); budget +8.0 KiB against the base's build"
