@@ -125,9 +125,11 @@ describe('BodyweightSection — its states', () => {
     expect(inputClasses, 'px-3 is the 1.5rem: 0.75rem each side').toContain('px-3');
     expect(inputClasses, 'border is the 2px: 1px each side').toContain('border');
     render(section());
-    expect(field().parentElement!.className.split(' ')).toContain(
-      `narrow:min-w-[calc(${widestChars}ch+1.5rem+2px)]`,
-    );
+    const wrapperClasses = field().parentElement!.className.split(' ');
+    // `ch` is the wrapper's font, so the wrapper and the input must share a size for 7ch to be the input's.
+    expect(inputClasses, 'the input is text-base').toContain('text-base');
+    expect(wrapperClasses, 'the wrapper is text-base, as the input is').toContain('text-base');
+    expect(wrapperClasses).toContain(`narrow:min-w-[calc(${widestChars}ch+1.5rem+2px)]`);
   });
 
   it('the ✓ fills while a weight waits to be sent, and goes back to outline when emptied (3b-life-b B3)', () => {
