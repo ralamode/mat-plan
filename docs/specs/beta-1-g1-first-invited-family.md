@@ -144,7 +144,7 @@ the privacy inventory gains its line with that migration, as every column's does
    G1a copies no quantity (L4). On a row carrying `unticked`, the client sends the held numbers:
    one sent unchanged keeps its held origin (L5), a changed one is `typed`; one left out is filled
    as above, never from the held row. The derivation is the shared origin helper's
-   (`fillRowWithOrigins`), which the preview's fake calls now and 2w's writer will call. `copied`
+   (`fillRowWithOrigins`), which the preview's fake calls now and chunk 2's writer will call. `copied`
    joined the helper in #1009 (`rowCopy`, the equal case included); the live writer's half is
    chunk 2's (owed line P80) ⚠️ _Changed 2026-12-11, see § Delta 8._ **G1b's weights** follow the rest of L2's
    list (a copied weight, the target, last time's, bodyweight, or none), which G1b's Delta states
