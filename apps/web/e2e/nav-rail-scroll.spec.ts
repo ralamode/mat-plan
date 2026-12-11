@@ -27,7 +27,7 @@ import { athletePath, NAV_RAIL_COPY } from '@/lib/constants';
  *   MIDDLE of the list, clear of both edges. A kept offset leaves it there. A fix that only revealed
  *   the marked row would move it to an edge: the bottom one from offset 0 or from no memory, the
  *   top one from a stale offset below it (athlete 4's, say). So the strict check tells a kept offset
- *   from a reveal whatever the memory held before. (Scrolling it to either edge would not: from one
+ *   from any other, whatever the memory held before. (Scrolling it to either edge would not: from one
  *   side the reveal lands on the same offset.) Seed athletes 3 and 4 below it give the list room to
  *   scroll that far.
  *   It waits for the client before it scrolls: the offset listener is installed when the rail
