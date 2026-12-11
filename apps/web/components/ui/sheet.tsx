@@ -290,9 +290,10 @@ function useFooterHeight(node: HTMLElement | null): void {
  * the sheet **reopens**, which is the Android convention.
  *
  * ⚠️ **Next integration, verified rather than assumed:** `app-router.js` patches `pushState` to copy
- * `__NA` into foreign state (`:98-100`), and its `popstate` handler full-reloads only when the
- * landed-on entry LACKS `__NA` (`:61-72`) — which Next's own entry does not. An earlier plan called
- * this "unverified on Next 16.4"; it is verified by source, and the e2e asserts no `load` fired.
+ * `__NA` into foreign state (`:286-292`, via `copyNextJsInternalHistoryState` at `:128-140`), and
+ * its `popstate` handler full-reloads only when the landed-on entry LACKS `__NA` (`:61-73`),
+ * which Next's own entry does not (lines at next@16.5.0). An earlier plan called this "unverified
+ * on Next 16.4"; it is verified by source, and the e2e asserts no `load` fired.
  */
 function useBackGesture(
   open: boolean,
@@ -348,7 +349,7 @@ function useBackGesture(
    * 🔴 **Where this sheet pushed its entry, so a close can still pop it after Next rewrites it.** A
    * server action that revalidates while the sheet is open (the item picker's "+ New item", Program
    * order's arrows) makes Next's router `replaceState` the current entry with
-   * `preserveCustomHistoryState: false` (next@16.4.5 `app-router-state.js:438`, `app-router.js:96`),
+   * `preserveCustomHistoryState: false` (next@16.5.0 `app-router-state.js:527`, `app-router.js:96`),
    * which drops `sheet` and `doc`. `isOurEntry()` then reads false at close, the pop below was
    * skipped, and one Back press did nothing (proved in a browser, 2026-11-19). The URL is what that
    * rewrite keeps, so a close pops when the entry is still ours by key OR by URL. A Back press and a
