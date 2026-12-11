@@ -8,6 +8,9 @@
   - Now both weights are taken as whole thousandths (a weight is stored to three places), and a half
     rounds away from zero, so the same change reads the same either way and a true 0.05 lb is a
     tenth. The ✓'s spoken announcement uses the same line, so it changes the same way.
+  - The note that asks before a far weight is saved ("5.2 lb from yesterday's 60 lb") now rounds
+    its gap with the same rule, so it and the change line after the save never give one pair of
+    weights two different tenths.
   - A unit test now pins the rounding, and another covers the ✓'s plain "Bodyweight logged"
     announcement for a value the form cannot read, which had no test.
 - **Plan:** [the day page's 3a plan](../plans/beta1-g1-3a-day-page.md), L12 (the change line).

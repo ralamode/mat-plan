@@ -57,9 +57,14 @@ const TENTH = THOUSANDTHS / 10;
  * reads −0.3, where `Math.round` would send the loss to −0.2. Each weight is first made a whole
  * number of thousandths (a stored weight has at most `QUANTITY_DECIMALS` places), so the
  * difference is exact and float error cannot decide a true half: 70.55 after 70.5 is +0.1, never
- * "the same".
+ * "the same". A converted reference (the far note's other unit) has more places; it is rounded to
+ * a thousandth first.
+ *
+ * 🔴 **One rule for both lines about a weigh-in's gap:** the far note (`bodyweight-far-note.tsx`)
+ * takes its unsigned gap from here too, so the note before a save and the change line after it
+ * never give one pair of weights two different tenths (60 → 54.85 is 5.2 in both).
  */
-function tenthsBetween(value: number, prior: number): number {
+export function tenthsBetween(value: number, prior: number): number {
   const diff = Math.round(value * THOUSANDTHS) - Math.round(prior * THOUSANDTHS);
   return (Math.sign(diff) * Math.floor((Math.abs(diff) + TENTH / 2) / TENTH)) / 10;
 }

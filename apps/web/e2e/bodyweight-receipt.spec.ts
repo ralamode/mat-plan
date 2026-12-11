@@ -559,8 +559,11 @@ function farNoteName(value: string, reference: string, when: string): string {
   );
 }
 
-/** A difference to a tenth, the precision the change line and the far note show. */
-const tenth = (n: number) => Math.round(n * 10) / 10;
+/**
+ * A difference to a tenth, as the change line and the far note show it: in whole thousandths (a
+ * weight's three places), a half away from zero. Written here, never imported from the app.
+ */
+const tenth = (n: number) => (Math.sign(n) * Math.round(Math.abs(Math.round(n * 1000)) / 100)) / 10;
 
 /** The ✓'s announcement (A-05): the weight logged, then its change line. */
 const announcedLog = (value: string, line: string) =>

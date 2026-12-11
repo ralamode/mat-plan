@@ -531,6 +531,19 @@ describe('BodyweightSection — the note before a far weigh-in (BETA1-G1 3a L2-2
     expect(note()).not.toBeNull();
   });
 
+  it('the gap rounds as the change line after the save does: 54.85 against 60 is 5.2 lb', async () => {
+    // 60 − 54.85 is 5.1499… in floating point; the line rounds the exact 5.15 to 5.2, so must this.
+    render(section({ last: { value: 60, unit: 'lb', day: LAST.day } }));
+    await tick('54.85');
+    expect(note()!.textContent).toContain(
+      WEIGH_IN_COPY.checkNumber(
+        formatValueUnit(54.85, 'lb'),
+        formatValueUnit(5.2, 'lb'),
+        WEIGH_IN_COPY.refDay(noteWhen(DAY, LAST.day), formatValueUnit(60, 'lb')),
+      ),
+    );
+  });
+
   it('a reference in kg is measured in the unit typed, and named as it was logged', async () => {
     const inKg: LastBodyweightDTO = { value: 32.2, unit: 'kg', day: LAST.day };
     render(section({ last: inKg }));
