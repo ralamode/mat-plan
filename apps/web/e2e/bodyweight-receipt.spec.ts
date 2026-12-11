@@ -1,7 +1,9 @@
 import {
+  BODYWEIGHT_BOUNDS,
   BODYWEIGHT_UNITS,
   DEFAULT_BODYWEIGHT_UNIT,
   PRACTICE_MINUTES_MAX,
+  QUANTITY_DECIMALS,
   SURE_GRACE_MS,
 } from '@mat-plan/shared';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
@@ -187,7 +189,9 @@ async function clearFrom(page: Page, value: string): Promise<void> {
  * On an athlete it creates, as the test above: the reference must be the one weigh-in it logged.
  * Once saved, L12's change line (L2-1) is measured at the same width and text size. Then L2-3: the
  * same note on Change, fitting inside the logged row's editor, and a fix back to a near weight stored
- * at once (the reference is the weigh-in before the day, never the row being changed).
+ * at once (the reference is the weigh-in before the day, never the row being changed). Each field's
+ * width is checked with `WIDEST_WEIGHT` typed in it, not with the shorter weights the flow saves;
+ * Change's editor at 320px with `WIDEST_WEIGHT_TWO_PLACES`, which says why.
  */
 test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   page,
@@ -258,10 +262,6 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
     bodyweightSection(page),
     'the weigh-in with its note at 320px, 200% text',
   );
-  expect(
-    await field.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth),
-    'the typed weight fits its field',
-  ).toBe(true);
   // The two answers: Fix first, Save second, stacked, each inside the note and at least 44px tall.
   const save = section.getByRole('button', {
     name: WEIGH_IN_COPY.saveValue(shownWeight(FAR)),
@@ -283,9 +283,22 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   expect(saveBox.y, 'Save sits below Fix').toBeGreaterThanOrEqual(fixBox.y + fixBox.height);
   await expectNoAxeViolations(page, 'the far weigh-in note at 320px, 200% text');
 
-  // ── Typing clears the note: it was about that number ──────────────────────────────────────
-  await field.fill(`${FAR}5`);
+  // ── Typing clears the note: it was about that number. The widest weight fits the field ────
+  await field.fill(WIDEST_WEIGHT);
   await expect(note).toHaveCount(0);
+  await expectSectionFits(page, section, 'the weigh-in with the widest weight at 320px, 200% text');
+  expect(
+    await field.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth),
+    `320px: the widest weight (${WIDEST_WEIGHT}) fits its field`,
+  ).toBe(true);
+  // At 390px the three once shared a line and the field held ~70px of text: the commonest phone.
+  await page.setViewportSize({ width: 390, height: SMALLEST_VIEWPORT.height });
+  await expectSectionFits(page, section, 'the weigh-in with the widest weight at 390px, 200% text');
+  expect(
+    await field.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth),
+    `390px: the widest weight (${WIDEST_WEIGHT}) fits its field`,
+  ).toBe(true);
+  await page.setViewportSize(SMALLEST_VIEWPORT);
   await field.fill(FAR);
   await tick.click();
   await expect(note).toBeFocused();
@@ -314,6 +327,14 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   const amendTick = section.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel, exact: true });
   const FARTHER = '90';
   await changeWeight(page, FAR).click();
+  // The editor's field is narrower than the first log's. At 320px it holds every weight to two
+  // places, not WIDEST_WEIGHT (`WIDEST_WEIGHT_TWO_PLACES` says why); 390px below types the widest.
+  await editor.fill(WIDEST_WEIGHT_TWO_PLACES);
+  await expectChangeLineFits(
+    page,
+    `320px, 200% text, ${WIDEST_WEIGHT_TWO_PLACES} typed`,
+    weighInChange(page),
+  );
   await editor.fill(FARTHER);
   await amendTick.click();
   const changeNote = section.getByRole('group', {
@@ -353,11 +374,13 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   // The commonest phone width at the same text size: one line would leave the field ~41px there.
   await page.setViewportSize({ width: 390, height: SMALLEST_VIEWPORT.height });
   await expectChangeLineFits(page, '390px, 200% text', weighInChange(page));
+  await editor.fill(WIDEST_WEIGHT);
+  await expect(changeNote).toHaveCount(0);
+  await expectChangeLineFits(page, `390px, 200% text, ${WIDEST_WEIGHT} typed`, weighInChange(page));
 
   // Fixing the far 77.9 back to a near weight is stored at once: yesterday's 70 is the reference.
   const FIXED = '70.4';
   await editor.fill(FIXED);
-  await expect(changeNote).toHaveCount(0);
   await amendTick.click();
   await expect(loggedWeight(page, FIXED)).toBeVisible({ timeout: 15_000 });
   await expect(status).toHaveText(BODYWEIGHT_COPY.announcedChanged(shownWeight(FIXED)));
@@ -536,8 +559,11 @@ function farNoteName(value: string, reference: string, when: string): string {
   );
 }
 
-/** A difference to a tenth, the precision the change line and the far note show. */
-const tenth = (n: number) => Math.round(n * 10) / 10;
+/**
+ * A difference to a tenth, as the change line and the far note show it: in whole thousandths (a
+ * weight's three places), a half away from zero. Written here, never imported from the app.
+ */
+const tenth = (n: number) => (Math.sign(n) * Math.round(Math.abs(Math.round(n * 1000)) / 100)) / 10;
 
 /** The ✓'s announcement (A-05): the weight logged, then its change line. */
 const announcedLog = (value: string, line: string) =>
@@ -656,6 +682,23 @@ async function expectSectionFits(page: Page, section: Locator, label: string): P
 const SMALLEST_VIEWPORT = { width: 320, height: 780 };
 /** The browser's default text size, which 200% doubles. */
 const BROWSER_TEXT_PX = 16;
+/**
+ * The widest weight a weight field takes in its default unit: the bound's ceiling with every decimal
+ * place a weight may carry (`QUANTITY_DECIMALS`), so `500.000`. Geist's digits are proportional and
+ * `0` is the widest, so this is wider than `499.999`. A field width checked with a shorter weight (the
+ * flow's `77.9`) passes on a field too narrow for a weight the form would save (WCAG 1.4.4; the 3a
+ * plan's rule for L1-7, the widest value each field takes). Leading zeros aside, which `PLAIN_DECIMAL`
+ * allows and nobody types, no weight is wider.
+ */
+const WIDEST_WEIGHT = `${BODYWEIGHT_BOUNDS[DEFAULT_BODYWEIGHT_UNIT].max}.${'0'.repeat(QUANTITY_DECIMALS)}`;
+/**
+ * The widest weight to two places, `500.00`: what Change's editor is held to at 320px with 200% text.
+ * There its field has 129px of text room and `500.000` needs 133. The fix is a per-caller minimum
+ * width on the shared editor (`single-value-amend.tsx`, whose line wraps the ✓ ✕ at 390px by ~9px),
+ * which the contract owner holds as a sheet row: "Change's editor hides the last digit of a
+ * three-decimal weight at 320px with 200% text" (board `lane/day-page-2/widest-weight-narrow`).
+ */
+const WIDEST_WEIGHT_TWO_PLACES = `${BODYWEIGHT_BOUNDS[DEFAULT_BODYWEIGHT_UNIT].max}.00`;
 /** The unit a weigh-in is not logged in by default, which "Did you mean kg?" names. */
 const OTHER_UNIT = BODYWEIGHT_UNITS.find((u) => u !== DEFAULT_BODYWEIGHT_UNIT)!;
 
