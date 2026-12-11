@@ -1,6 +1,7 @@
-- **2026-12-11** — **PURGE-1: clearing the waitlist and expired invitations on a schedule has a
-  backlog row** ([row](../plan.md#purge-1)). Today the maintainer empties both by hand: the waitlist
-  every 30 days, and unused invitations once they are 30 days past expiry, each week. The row records
-  the maintainer's ask to make that a scheduled job, and the questions a plan must answer first:
-  where it runs, what it may delete, the consent-form step a person still has to judge, what a run
-  records and who hears when it fails, and the notice's wording afterwards. No behaviour changes yet.
+- **2026-12-11** — **PURGE-1: clearing the waitlist and unused invitations on a schedule has a
+  backlog row** ([row](../plan.md#purge-1)). The waitlist is emptied by hand every 30 days today. An
+  unused invitation's address is to be deleted at a weekly clean-up by hand once 30 days past
+  expiry, from when invitations start being recorded. The row records the maintainer's ask to make
+  the scheduled parts a job. It also lists the questions a plan must answer first: where the job
+  runs, what it may delete, the consent-form check a person still makes, what a run may print and
+  record, Clerk's side, and the notice's wording afterwards. No behaviour changes yet.
