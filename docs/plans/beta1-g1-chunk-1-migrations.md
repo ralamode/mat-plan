@@ -127,8 +127,8 @@ one-letter-per-migration list governs, and those two would ship as four PRs.
 - **Each migration's SQL:**
   - a header with the why, the locks and the row counts;
   - `SET lock_timeout` and `SET statement_timeout = '60s'`, each followed by a breakpoint. The lock
-    timeout is `'5s'`, except `'2s'` for (f), (h)–(i), (j) and (l)–(m), which lock a table a live
-    read or a logging write uses;
+    timeout is `'5s'`, except `'2s'` for (a) (since its 2026-12-10 amendment), (f), (h)–(i), (j) and
+    (l)–(m), which lock a table a live read or a logging write uses;
   - Squawk's output pasted in the PR;
   - each `-- squawk-ignore` directly above its statement, with its reason on the line above it,
     never inline ([lessons.md](../lessons.md)).
@@ -240,6 +240,25 @@ ALTER TABLE entry_set_quantities ADD COLUMN no_copy boolean;
 - **(a) edits `packages/shared/src/program/owed.test.ts:32`,** taking owed test `1a` off `todo`. That
   file is owed to `program-contract.md`, the contract owner's seam, so (a) takes the seam's slot
   through the board and updates that guide. It is the queue's one edit outside its own list.
+- **Amendment (2026-12-09, board question migrations-2, #974's round 1):** `no_copy` gets
+  `entry_set_quantities_no_copy_check CHECK (no_copy)`, in the quantities `ALTER` that already scans
+  the table: TRUE or NULL, never FALSE, as the read shape's `noCopy: true | absent`. **G1b's writer
+  clears the mark with NULL only.** Added now because every row is NULL; once a writer stores the
+  column it would cost a NOT VALID PR and a VALIDATE PR. Proof: a refusal of `false`; mutation `789`.
+- **Amendment (2026-12-10, board `lane/migrations/a-amended-at`, spec § Delta 7 decision 1):** (a) also
+  adds a nullable `entries.amended_at timestamptz` (superseded below: it is `entries.amended`, a
+  boolean, and M10 reads that name), no default, no backfill: the amend sets it, the
+  revive clears it, and a ✓ replay answers `applied: false` while it is set. Still one file and one PR,
+  behind the same promotion gate. The lock becomes `LOCK TABLE entries, entry_sets,
+entry_set_quantities`, the writers' order (`log-row.ts` inserts the entry first; `amendRow` takes
+  `FOR UPDATE OF entries` before it updates sets). The `42703` window now covers **every `entries`
+  insert** (a ✓, a weigh-in, a check-in), not only set inserts. M10's catalog read adds the column. Since (a) now locks `entries`, its lock timeout is `'2s'`, the
+  value this plan gives a letter that locks a table a logging write uses.
+- **Amendment (2026-12-10, board migrations-3, maintainer):** the column is a boolean
+  `entries.amended`, TRUE or NULL, never FALSE (`entries_amended_check`, as `no_copy`), not a
+  timestamp: the replay reads only set-or-not, so no time is kept. The revive clears it with NULL. Proof:
+  its catalog shape, an `entries` insert that omits it stores NULL, FALSE refused by name; mutations
+  `790` (no CHECK, FALSE accepted) and `791` (a Drizzle-side default, which only the insert proof sees).
 
 ### (d) `beta1_g1_1d_admissions` — the admissions table
 
@@ -728,7 +747,7 @@ ALTER TABLE program_assignment_weekdays ADD CONSTRAINT program_assignment_weekda
 - **Mutations:** `776` makes the bounds `'[)'` (a shared last day is accepted, and the proof goes
   red); `777` drops the `deleted_at` predicate (the soft-deleted proof goes red).
 
-**Numbers:** `760`–`788` used, from the board's blocks `760`–`779` and `780`–`799` (2026-12-01); `789`–`799` spare. Retired numbers are kept.
+**Numbers:** `760`–`792` used, from the board's blocks `760`–`779` and `780`–`799` (2026-12-01; `789`–`792` taken by (a)'s amendments and review, 2026-12-09 and 2026-12-10); `793`–`799` spare. Retired numbers are kept.
 
 ## Maintainer steps (routed through the board)
 
@@ -773,9 +792,9 @@ Every lock estimate above is against these sizes. M3 is re-run only before (b), 
 | (l)–(m) fails in `migrate.yml` on an overlap and blocks the queue                                   | M7 first. An overlap is the retryable case: a guarded correction fixes the rows, then the workflow is re-dispatched. An unavailable extension is the permanent case (§ The queue). An applied migration is never edited |
 | The extension can't be created by a migrator's role, and the pending batch fails                    | M2 on a Neon branch with that role, in production and preview. If it fails, (l)–(m) doesn't exist                                                                                                                       |
 | A migration from another queue lands between letters                                                | Only lane A writes migrations for Beta 1 (milestone). Each letter regenerates on top of `main`                                                                                                                          |
-| Lock waits on a table a live read or logging uses                                                   | Deploy windows; `lock_timeout` of 2 s for (f), (h)–(i), (j) and (l)–(m), 5 s elsewhere, so a blocked DDL fails fast rather than queueing writes behind it                                                               |
+| Lock waits on a table a live read or logging uses                                                   | Deploy windows; `lock_timeout` of 2 s for (a), (f), (h)–(i), (j) and (l)–(m), 5 s elsewhere, so a blocked DDL fails fast rather than queueing writes behind it                                                          |
 | The build from a merge serves before its migration applies (`42703` on every insert into the table) | Windows for (a), (b) and (e); M10 confirms the apply; if it fails, roll Vercel back and re-dispatch (§ The queue)                                                                                                       |
-| (a) or (j) deadlocks against a writer                                                               | Both lock `entry_sets` before `entry_set_quantities`, the writers' order, stated in each header                                                                                                                         |
+| (a) or (j) deadlocks against a writer                                                               | Both lock `entry_sets` before `entry_set_quantities` ((a) takes `entries` first), the writers' order, stated in each header                                                                                             |
 
 **Rollback:** every expand letter, (a)–(e), is undone by omission, because no deployed code
 needs to stop reading it. The contract letters are undone by a forward migration: (f)/(g) and (j)/(k)

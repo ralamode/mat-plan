@@ -118,11 +118,15 @@ erasure graph".
   and R4 proofs (`verify/erasure.ts`) plant the legacy rows they delete or count with
   `plantLegacyGlobals` (`verify/harness.ts`), inside their own rolled-back transaction.
 
-- **A proof of a session setting must reset it first.** The last migration and the seed leave the
-  session at `lock_timeout` 5s and `statement_timeout` 60s, the values `setLocalTimeouts` sets, and
-  PGlite has one session, so a check that reads them back passes whether or not the code set them.
-  `verifyTimeoutsHold` resets both, asserts each one was reset, and restores them afterwards;
-  mutation 335 is the case it would otherwise miss.
+- **A proof of a session setting must reset it first.** Every migration ends with a session-level
+  `SET` of both timeouts and PGlite has one session, so whatever the last migration chose would be
+  every later proof's starting point, and a check that reads them back would pass when they happen to
+  equal what `setLocalTimeouts` sets. `migratePglite` resets both right after `migrate()`, and `verifyErasure` asserts it (since
+  2026-12-10, when `0033`'s 2s moved mutation 335's first failure to P3), and `verifyTimeoutsHold`
+  still resets both itself, asserts each one was reset, and restores them afterwards. Mutation 335
+  expects the helper's own throw, whichever caller meets it first, provided that caller's assertion
+  surfaces the rejection's message, as P3's `assert.doesNotReject` does (a bare `await`, or
+  `assert.rejects` with its own message, would leave the runner no matching line).
 - `movementIsAvailableTo` and `templateBlockIn` / `liveTemplateBlockIn` look like the right leaves
   and are not: the first adds `household_id IS NULL` (the global catalog, which must survive), the
   others miss legacy blocks (`liveTemplateBlockIn` hidden ones too). The athlete report

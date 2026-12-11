@@ -23,6 +23,7 @@ import {
   type HideReason,
   PROGRAM_BLOCK_KIND,
   type RoutineConfig,
+  type ValueOrigin,
 } from '@mat-plan/shared';
 
 /**
@@ -456,6 +457,13 @@ export const entries = pgTable(
     // clear. Written by `clearDay` only, cleared by every un-hide (`UNHIDE`). Its privacy reading is
     // `data-inventory.md`'s `entries` row.
     hideReason: text('hide_reason').$type<HideReason>(), // mirrors HIDE_REASONS (nullable)
+    // Beta 1 G1 chunk 1 (a), spec § Delta 7 decision 1: whether a logged set row was amended since its
+    // ✓. TRUE or NULL, never FALSE (`entries_amended_check`, as `no_copy`): no time is kept, since the
+    // replay reads only set-or-not (board migrations-3). Set only by the set-row amend (`amendRow`),
+    // never on a weigh-in or practice entry; cleared with NULL by the revive (in its own `.set` in
+    // log-row.ts, never in the shared UNHIDE); a ✓ replay answers `applied: false` while it is TRUE.
+    // No default, no backfill: every row before the G1 writers reads "not amended".
+    amended: boolean('amended').$type<true>(),
     ...timestamps,
   },
   (t) => [
@@ -493,6 +501,7 @@ export const entries = pgTable(
     ),
     // V1-9b B2-0. Literals, as every text CHECK here (a const renders as `$1`); NULL passes `IN`.
     check(ENTRY_HIDE_REASON_CHECK, sql`${t.hideReason} in ('clear_day')`), // mirrors HIDE_REASONS
+    check('entries_amended_check', sql`${t.amended}`), // TRUE or NULL, never FALSE (chunk 1 (a))
     check(
       ENTRY_HIDE_REASON_HIDDEN_CHECK,
       sql`${t.hideReason} is null or ${t.deletedAt} is not null`,
@@ -583,6 +592,13 @@ export const entrySets = pgTable(
     isBodyweight: boolean('is_bodyweight').notNull().default(false),
     isBand: boolean('is_band').notNull().default(false),
     status: text('status').notNull().default('done'),
+    // Beta 1 G1 chunk 1 (a), spec K4: where the set's one number, its reps, came from, and the set a
+    // `copied` value was copied from (display only, one hop). Named for the value they describe (plan
+    // D2), so `entry_sets` says "reps". Nullable, no default: NULL reads `unknown` (a row logged before
+    // origins existed, or by code deployed before the G1 writers), and an old insert still succeeds.
+    // The server derives both; no write schema names an origin (`value-origins.ts`).
+    repsOrigin: text('reps_origin').$type<ValueOrigin>(), // mirrors VALUE_ORIGINS (nullable)
+    repsOriginSet: integer('reps_origin_set'),
     ...timestamps,
   },
   (t) => [
@@ -600,6 +616,14 @@ export const entrySets = pgTable(
     // applied to the five older arbiters. `write-path.md` invariant 6.
     uniqueIndex('uq_entry_sets_client_id').on(t.clientId),
     check('entry_sets_status_check', sql`${t.status} in ('done', 'skipped', 'sub_failure')`),
+    // Literals mirroring VALUE_ORIGINS (a const renders as `$1`, which DDL cannot take), pinned both
+    // ways by db:verify's `assertCheckCoversConst`. NULL passes `IN`.
+    check(
+      'entry_sets_reps_origin_check',
+      sql`${t.repsOrigin} in ('typed', 'copied', 'prescribed', 'last')`,
+    ),
+    // 1-based, as `setNumberSchema`. Its ceiling (MAX_SETS_PER_MOVEMENT) is a write bound, not stored data.
+    check('entry_sets_reps_origin_set_check', sql`${t.repsOriginSet} >= 1`),
   ],
 );
 
@@ -648,6 +672,15 @@ export const entrySetQuantities = pgTable(
     dimension: text('dimension').notNull(), // denormalized on purpose — see the composite FKs below
     unit: text('unit').notNull(),
     valueNum: numeric('value_num', { precision: 8, scale: 3 }).notNull(),
+    // Beta 1 G1 chunk 1 (a), spec K4: where `value_num` came from, and the set a `copied` value was
+    // copied from. Nullable, no default, as `entry_sets.reps_origin` (NULL reads `unknown`).
+    valueOrigin: text('value_origin').$type<ValueOrigin>(), // mirrors VALUE_ORIGINS (nullable)
+    originSet: integer('origin_set'),
+    // K4's never-copy mark (spec L9): set by the server on a kept weight it judged far above its
+    // reference. TRUE or NULL, never FALSE (`entry_set_quantities_no_copy_check`, as the read shape's
+    // `noCopy: true | absent`): NULL means the value may be copied, so a writer clears it with NULL.
+    // No G1a writer sets it (G1b's).
+    noCopy: boolean('no_copy').$type<true>(),
     ...timestamps,
   },
   (t) => [
@@ -685,6 +718,14 @@ export const entrySetQuantities = pgTable(
     check('entry_set_quantities_value_num_check', sql`${t.valueNum} >= 0`),
     // `'NaN' >= 0` is TRUE in Postgres, so the check above admits NaN (0029 NOT VALID, validated by 0031).
     check('entry_set_quantities_value_num_not_nan_check', sql`${t.valueNum} <> 'NaN'`),
+    // Mirrors VALUE_ORIGINS, as `entry_sets_reps_origin_check`.
+    check(
+      'entry_set_quantities_value_origin_check',
+      sql`${t.valueOrigin} in ('typed', 'copied', 'prescribed', 'last')`,
+    ),
+    check('entry_set_quantities_origin_set_check', sql`${t.originSet} >= 1`),
+    // TRUE or NULL: a bare boolean CHECK refuses only FALSE (NULL passes, as in every CHECK).
+    check('entry_set_quantities_no_copy_check', sql`${t.noCopy}`),
   ],
 );
 

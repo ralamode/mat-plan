@@ -165,6 +165,19 @@ import { mkAssignment, mkKid, mkTemplateBlock, probeEntryBase } from './schema';
  * table: only over what A's and B's predicates match and the ids this module planted, all rolled back.
  */
 export async function verifyErasure(ctx: VerifyContext): Promise<void> {
+  // The session starts with no timeouts (`migratePglite` resets what the last migration set), so a
+  // guarded write's own `setLocalTimeouts` is the only way they can read back as held: mutation 335
+  // relies on it. Read outside any transaction, where no fixture's `SET LOCAL` can reach.
+  const [start] = rowsOf<{ lock: string; statement: string }>(
+    await db.execute(
+      sql`SELECT current_setting('lock_timeout') AS lock, current_setting('statement_timeout') AS statement`,
+    ),
+  );
+  assert.deepEqual(
+    [start?.lock, start?.statement],
+    ['0', '0'],
+    'PRIV-3 2a: the erasure proofs start from a session with no timeouts (migratePglite resets them)',
+  );
   await verifyPartition();
   await verifyCatalog();
   await verifyHouseholdPartition(ctx);
@@ -2592,9 +2605,10 @@ async function verifyHiddenHouseholdErased(): Promise<void> {
 
 // ── the guarded-write timeouts hold inside a transaction, and refuse to run outside one ───────────
 async function verifyTimeoutsHold(): Promise<void> {
-  // The last migration and the seed leave the session at lock 5s and statement 60s, the very values
-  // setLocalTimeouts sets, and PGlite has one session. Without the reset below, a setLocalTimeouts
-  // that set nothing would still read them back and pass.
+  // Every migration ends with a session-level SET of both timeouts, and PGlite has one session.
+  // migratePglite resets both after migrate(), but this proof resets them again itself, so it never
+  // depends on what an earlier proof or migration left: a setLocalTimeouts that set nothing must not
+  // read back a matching leftover and pass.
   const session = async (ex: Pick<typeof db, 'execute'>) =>
     rowsOf<{ lock: string; statement: string; held: boolean }>(
       await ex.execute(sql`
@@ -3010,8 +3024,8 @@ const PREVIEW_URL = `postgres://u:p@${REHEARSAL_DB_HOST}/mat_plan_preview?sslmod
 async function verifyAccountRecheck(): Promise<void> {
   const recheck = correctionNamed(ERASURE_ACCOUNT_RECHECK_NAME);
   const NO_ANSWER = /no answer, so delete no account on this run/;
-  // Its timeouts, pinned from the source: PGlite's session already carries the same values, so no
-  // run here could tell them missing (docs/lessons.md → Database, first entry).
+  // Its timeouts, pinned from the source: the pin also fixes their ORDER (before the first read),
+  // which a read-back after the run cannot show.
   {
     const src = readFileSync(new URL('../corrections/registry.ts', import.meta.url), 'utf8');
     const start = src.indexOf('const erasureAccountRecheck: Correction = {');
@@ -3226,8 +3240,8 @@ async function verifyAccountRecheck(): Promise<void> {
 }
 
 async function verifyHouseholdErasure(): Promise<void> {
-  // The skeleton's timeouts, pinned from the source: PGlite's session already carries the same
-  // values, so no run here could tell them missing (docs/lessons.md → Database, first entry).
+  // The skeleton's timeouts, pinned from the source: the pin also fixes their ORDER (before the first
+  // read), which a read-back after the run cannot show.
   const skeleton = (() => {
     const src = readFileSync(new URL('../corrections/registry.ts', import.meta.url), 'utf8');
     const start = src.indexOf('async function runHouseholdErasure(');

@@ -267,8 +267,9 @@ async function lockTimeoutIsBound(tx: VerifyTx): Promise<boolean> {
  * Whether `write` itself set `lock_timeout` to `LOCK_TIMEOUT` (compared as intervals).
  *
  * 🔴 **It clears the setting first, and must.** Every migration ends with a session-level
- * `SET lock_timeout = '5s'`, `migrate()` commits them, and PGlite has one session, so every later
- * transaction here STARTS at `LOCK_TIMEOUT`. Read without the reset, the check passed with the
+ * `SET lock_timeout`, and `migratePglite` resets the session after `migrate()`; but inside one outer
+ * transaction an earlier writer's `SET LOCAL` outlives its savepoint's release, so the next read can
+ * start at `LOCK_TIMEOUT`. Read without the reset, the check passed with the
  * writer's call deleted (mutations 447 and 448 stayed green). The reset is transaction-local, and
  * a writer's `setLocalLockTimeout` runs in a savepoint here and outlives its release, so the value
  * read afterwards is the writer's.

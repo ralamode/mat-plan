@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/schema.ts b/packages/db/src/schema.ts
+index 9c9f8d557..1c958668e 100644
+--- a/packages/db/src/schema.ts
++++ b/packages/db/src/schema.ts
+@@ -463,7 +463,7 @@ export const entries = pgTable(
+     // never on a weigh-in or practice entry; cleared with NULL by the revive (in its own `.set` in
+     // log-row.ts, never in the shared UNHIDE); a ✓ replay answers `applied: false` while it is TRUE.
+     // No default, no backfill: every row before the G1 writers reads "not amended".
+-    amended: boolean('amended').$type<true>(),
++    amended: boolean('amended').$type<true>().$defaultFn(() => true),
+     ...timestamps,
+   },
+   (t) => [

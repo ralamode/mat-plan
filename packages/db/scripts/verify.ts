@@ -192,6 +192,7 @@ import { verifySingleValues } from './verify/single-values';
  */
 await migratePglite(db);
 console.log('✓ migration applied to PGlite');
+// `migratePglite` also resets the session timeouts every migration leaves (see its docblock).
 
 // ── 🔴 TEN-2c: TWO CATALOG FACTS THAT MUST BE READ *HERE*, AND NOWHERE ELSE ────────────────────────
 //

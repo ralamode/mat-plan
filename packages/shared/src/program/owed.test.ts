@@ -31,12 +31,6 @@ describe('DayPlan: owed by its consumers', () => {
   it.todo('0c: the normalizer round-trips a fixture');
 });
 
-// Beta 1 G1, chunk 0 PR 1 (docs/plans/beta1-g1-chunk-0-contract.md): owed by chunk 1's migration
-// (a), the step tagged here. The writers' and the resolver's lines are in their own owed file.
-describe('Value origins: owed by the schema chain', () => {
-  it.todo('1a: the origin member CHECK is pinned to VALUE_ORIGINS, both ways');
-});
-
 // Chunk 0 PR 3 (chunk 0 plan § Amendment, 2026-12-03): what the schema chain owes the setup and
 // starter constants. `households.name` has no CHECK today; the other typed texts are pinned to theirs.
 describe('Setup and the starter: owed by the schema chain', () => {
@@ -131,9 +125,6 @@ describe('The pending fixtures and the named results: owed by the contract owner
   // and `apps/web/app/design/program/fakes.test.ts`. What is left is the live writer's.
   it.todo(
     '2w: the day writers derive origins with `fillRowWithOrigins` (✓, over the row’s `unticked`, with `rowCopy` over the item’s logged rows) and `rowOrigins` (amend, over the row as logged), never a copy of the rule; the live ✓ stores `copied` as the fake does, the equal case included (target 8, set 1 logged 8: set 2 is `prescribed`) (PR 13, P80; spec § Delta 7, decision 3)',
-  );
-  it.todo(
-    '1a (#974): the flag `entries.amended` (TRUE or NULL, `CHECK (amended)`) the ✓ replay reads, in migration (a) (spec § Delta 7, decisions 1 and 10); a build served before the apply fails every logging insert with 42703, which (a)’s manual promotion covers',
   );
   it.todo(
     '2w: `copyStarter` names the cap behind its `limit_reached` in `copyStarterResultSchema`’s docblock; the preview’s starter fake answers it from an `atCap` seed with no cap named (PR 13, K3)',

@@ -1,0 +1,14 @@
+diff --git a/packages/db/scripts/verify/pglite.ts b/packages/db/scripts/verify/pglite.ts
+index 1650aece5..180df9d08 100644
+--- a/packages/db/scripts/verify/pglite.ts
++++ b/packages/db/scripts/verify/pglite.ts
+@@ -47,9 +47,6 @@ export async function migratePglite(db: PgliteDb): Promise<void> {
+   await migrate(db, {
+     migrationsFolder: fileURLToPath(new URL('../../migrations', import.meta.url)),
+   });
+-  await db.execute(
+-    sql`SELECT set_config('lock_timeout', '0', false), set_config('statement_timeout', '0', false)`,
+-  );
+ }
+ 
+ /**
