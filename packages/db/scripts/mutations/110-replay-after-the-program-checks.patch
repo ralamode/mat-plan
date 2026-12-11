@@ -1,8 +1,8 @@
 diff --git a/packages/db/src/writers/day/log-row.ts b/packages/db/src/writers/day/log-row.ts
-index b4f19c2a..fedb0324 100644
+index abb6c410..d92096b9 100644
 --- a/packages/db/src/writers/day/log-row.ts
 +++ b/packages/db/src/writers/day/log-row.ts
-@@ -236,11 +236,6 @@ export async function logRow(
+@@ -238,11 +238,6 @@ export async function logRow(
        day: write.day,
      });
  
@@ -14,9 +14,9 @@ index b4f19c2a..fedb0324 100644
      // 4 — the workout.
      const workout = await rowWorkout(tx, profileId, scope, { publicId: write.workoutPublicId });
      if (!workout) refuse(ROW_REFUSAL.not_found);
-@@ -251,6 +246,8 @@ export async function logRow(
-       prescription: { publicId: write.prescriptionPublicId },
+@@ -256,6 +251,8 @@ export async function logRow(
        workoutId: workout.id,
+       lockMovement: 'key share',
      });
 +    const earlier = await classifyRowHolder(tx, profileId, write);
 +    if (earlier.held) return answerHolder(tx, earlier);
