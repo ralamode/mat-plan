@@ -1876,8 +1876,8 @@ counts two halves, own and foreign** (V4):
 - **own** (a row of H's): the household is told who and offered the alternative
   (`runbooks.md:3182-3192`), and on an explicit yes the hand transaction runs it. The entry's outcome
   is `refused: asked again`, with its 30-day bound, the bound set for a refused program removal
-  (lane/erasure/refused-removal-bound); _proposed_ for workout and item entries in place of today's
-  "deleted at once", the maintainer's before 3c-ii merges.
+  (lane/erasure/refused-removal-bound), now for workout and item entries too in place of today's
+  "deleted at once": decided (lane/erasure/3c-retention, maintainer, 2026-12-10).
 - **foreign** (any other household's row): `held: maintainer`, the household told nothing until
   every stop reads 0 (`:2991-2993`, `:3158-3160`), as `remove-programs` does. The typed refusal says
   which half, never whose row; the ledger records neither. **When both halves are non-zero, foreign
@@ -2106,7 +2106,7 @@ ADVISORY_LOCK.householdItems, hashint8(H))` first, as `newItem` takes it (`write
 - **Its ledger entry** takes `remove-programs`' shape (V2): the household's `public_id`, the item's,
   the existing `target: item <public_id> renamed`, the new name (neutral by construction), the
   `EXPECT_RENAME` digest, the adult and child counts told (the child count is new to an item entry:
-  _proposed_, the maintainer's before 3c-iii merges), the outcome, the target host and the dates. A
+  decided (lane/erasure/3c-retention, maintainer, 2026-12-10)), the outcome, the target host and the dates. A
   whole-database restore replays `rename-item` from it with a fresh dry run, since entries logged or
   erased since the restore point change the digest; the operator compares the typed name with the
   ledger's recorded name before the apply. **A per-household restore refuses on a `renamed` line** (`restore/ledger.ts:532-539`,
@@ -2128,17 +2128,17 @@ workouts, `FOR NO KEY UPDATE` (a non-key write, so a log's `KEY SHARE` is not st
   other copies refuses. **Before the apply, the operator reads each id back against the
   `remove-programs` entry's `<public_id> clear the name` answers**, on the pinned host.
 - **The ledger** (V1): the apply records `cleared: <date>` against those answers on the
-  `remove-programs` entry, and that entry's 7 days 6 hours run from its last apply. _Proposed, the
-  maintainer's before 3c-iii merges:_ an entry with an unrun "clear the name" is kept until it runs,
-  or until that copy is removed (its answer is then moot and the entry closes). _Proposed, and
+  `remove-programs` entry, and that entry's 7 days 6 hours run from its last apply. _Decided (lane/erasure/3c-retention, maintainer, 2026-12-10):_ an entry with an unrun "clear the name" is kept until it runs,
+  or until that copy is removed (its answer is then moot and the entry closes). _Also decided (lane/erasure/3c-retention, maintainer, 2026-12-10), and
   time-sensitive (erasure-29, item 3):_ entries holding such an answer, recorded since 3b-ii
   (2026-12-10), are held rather than deleted at 7 days 6 hours before the script exists. **The hold,
   its `notice.md:361` sentence and its inventory edit (`data-inventory.md:1281`, §8) travel
-  together** in one docs PR, the first that carries the hold and the maintainer's before it merges,
-  so the notice is never behind what is kept (round 3's R3-1). Declined, the entry is deleted at 7
-  days 6 hours and the household is asked again once the script exists.
+  together** in one docs PR, the first that carries the hold, **live before 2026-12-17** (the desk is told
+  by 12-15 if it will not be), its notice and inventory sentences the maintainer's before it merges,
+  so the notice is never behind what is kept (round 3's R3-1). If that PR has not merged by
+  2026-12-17, the entry is deleted at 7 days 6 hours, as the notice says (round 4).
 - **When:** at step 5a when the answer is already in, or later when it arrives; not "in the same
-  sitting". _Proposed:_ **no branch is cut**: the write nulls one column the household asked to clear,
+  sitting". **No branch is cut** (decided (lane/erasure/3c-retention, maintainer, 2026-12-10)): the write nulls one column the household asked to clear,
   and a branch would hold the very text being cleared; inventory's branch sentence
   (`data-inventory.md:1276`) says so (V8).
 
@@ -2365,6 +2365,11 @@ it, so its re-check waits on the maintainer (rule/review-caps):
 | privacy R3-2: two notice sentences narrower than the plan         | P2   | folded  | R3c-6                                              |
 | db-safety: the two-connection proof's harness                     | note | folded  | P6e                                                |
 | db-safety: `take-off.ts:41`                                       | NIT  | folded  | R3c-1                                              |
+
+Round 4 at `320f0154` (pr/1006/caps raised the cap to 4), privacy on round 3's fix only: R3-1 and
+R3-2 closed, P0 0 · P1 0. One new P2, folded (one clause): if the hold's PR has not merged by
+2026-12-17, the entry is deleted at 7 days 6 hours, as the notice says. The five retention choices
+were then decided by the maintainer (lane/erasure/3c-retention), so their "proposed" marks are gone.
 
 ## Goal
 
