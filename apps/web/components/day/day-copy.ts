@@ -378,3 +378,69 @@ export function refusalCopy(reason: RowRefusal, write: RowWriteKind): RefusalCop
       return { message: STALE, reload: true };
   }
 }
+
+/**
+ * **Extras** (Beta 1 L11; chunk 3a L1-4): the section under the day's workouts, its cards, its Undo
+ * and the "Add an extra" sheet. The prototype's `extra.*` strings, word for word
+ * (`docs/prototypes/beta-1/index.html`), plus a count's field, which the prototype has no item for.
+ */
+export const EXTRA_COPY = {
+  heading: 'Extras',
+  /** Under the heading where "Add an extra" is offered. */
+  intro:
+    'Something done today that isn’t in a program. It’s logged to today and changes no program.',
+  /** Where extras are listed and each can still be removed. */
+  introOpen: 'Logged on this day, outside any program. Each can be removed while the day is open.',
+  /** Where extras are listed and none can be removed. */
+  introPast: 'Logged on this day, outside any program.',
+  /** Why "Add an extra" is not offered, on a day that is open or coming (I-07). */
+  whyYesterday: 'Extras are added to today only, so one done yesterday can’t be added now.',
+  whyFuture: 'Extras are added on the day they’re done.',
+  whyNoProgram: (name: string) => `Extras sit beside a program, and ${name} isn’t on one today.`,
+  tag: 'Extra · not in a program',
+  /** A plain ✓ extra, in place of "3 × 15". */
+  plain: 'Done',
+  add: DAY_COPY.addExtra,
+  title: 'Add an extra',
+  sub: (name: string, date: string) => `${name} · today, ${date}`,
+  changeItem: 'Change item',
+  checkOnly: 'Checked off in one tap: there is nothing to type.',
+  doneLegend: 'What was done',
+  doneHint: 'Fill in both, or leave both empty to log a plain ✓.',
+  /** A duration's or a count's one field: no sets, so nothing to pair it with. */
+  oneHint: 'Leave it empty to log a plain ✓.',
+  lead: (name: string) => `Logged to today for ${name}. It changes no program.`,
+  submit: 'Add to today',
+  sets: 'Sets',
+  reps: 'Reps',
+  seconds: 'Seconds',
+  distanceIn: (unit: string) => `Distance (${unit})`,
+  howMany: 'How many',
+  added: (item: string, what: string) => `${item} added to today as an extra: ${what}.`,
+  remove: 'Remove',
+  removeLabel: (item: string) => `Remove the extra ${item}`,
+  removed: (item: string) => `${item} removed`,
+  undoLabel: (item: string) => `Undo: put ${item} back`,
+  restored: (item: string) => `${item} is back.`,
+  err: {
+    both: 'Fill in both, or leave both empty for a plain ✓.',
+    sets: (max: number) => `Sets: a whole number from 1 to ${max}.`,
+    reps: 'Reps: a whole number.',
+    seconds: 'Seconds: a number like 22.5.',
+    distance: 'Distance: a number like 22.5.',
+    howMany: 'How many: a whole number.',
+  },
+  /** `not_scheduled` on an extra: the athlete is no longer on a program today (K9). */
+  notOnProgram: (name: string) => `Not added: ${name} isn’t on a program today any more.`,
+} as const;
+
+/**
+ * An extra's refusal (K9 answers in row words), as the sheet or the card shows it. A row's own
+ * copy, except `not_scheduled`, whose row sentence names a workout; an extra has none.
+ */
+export function extraRefusalCopy(reason: RowRefusal, name: string): RefusalCopy {
+  if (reason === ROW_REFUSAL.not_scheduled) {
+    return { message: EXTRA_COPY.notOnProgram(name), reload: true };
+  }
+  return refusalCopy(reason, 'tick');
+}

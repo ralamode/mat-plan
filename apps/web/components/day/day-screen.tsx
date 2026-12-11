@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 import { type Announcement, nextAnnouncements } from './announcements';
 import { DayContext, type DayContextValue } from './day-context';
 import { DAY_COPY } from './day-copy';
+import { ExtrasSection } from './extras-section';
 import { nothingLoggedNotice, restNotice } from './day-notices';
 import { MoveBackLine } from './move-back-line';
 import { MovedAwayNotice } from './moved-line';
@@ -105,6 +106,14 @@ function pinned(actions: DayActions, plan: Pick<DayPlan, 'day' | 'today'>): DayA
     ...(actions.moveWorkout
       ? { moveWorkout: (input) => (pin(), actions.moveWorkout!(input)) }
       : {}),
+    // Extras (L11, chunk 3a L1-4): each only when the route hands it in, so its control stays hidden.
+    ...(actions.addExtra ? { addExtra: (input) => (pin(), actions.addExtra!(input)) } : {}),
+    ...(actions.removeExtra
+      ? { removeExtra: (input) => (pin(), actions.removeExtra!(input)) }
+      : {}),
+    ...(actions.restoreExtra
+      ? { restoreExtra: (input) => (pin(), actions.restoreExtra!(input)) }
+      : {}),
   };
 }
 
@@ -121,7 +130,7 @@ export function DayScreen({ plan, actions, moveControl, picker, howTo }: DayScre
   );
 }
 
-function DayBody({ plan, actions, moveControl }: DayScreenProps) {
+function DayBody({ plan, actions, moveControl, picker, howTo }: DayScreenProps) {
   const router = useRouter();
   const headingId = useId();
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
@@ -296,6 +305,8 @@ function DayBody({ plan, actions, moveControl }: DayScreenProps) {
               />
             );
           })}
+          {/* Extras (L11), after the workouts as the prototype has them; nothing until wired. */}
+          <ExtrasSection plan={plan} picker={picker} howTo={howTo} />
           <Announcer messages={said.held} />
         </section>
       </DayMoveContext>

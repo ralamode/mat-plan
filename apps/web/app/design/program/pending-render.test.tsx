@@ -78,11 +78,13 @@ const programHtml = (program: ProgramView) => {
  * - `movedAway`: the old day's "moved to" line (chunk 3a L1-3, spec P4).
  * - `workouts[].moved`: the new day's "Moved here from", and the Move day slot's `firstDueDay`
  *   (chunk 3a L1-3, spec P4; crossing 1).
+ * - `extras`: the day's Extras section, each extra's card (chunk 3a L1-4, spec L11).
  */
 const DAY_SCREEN_READS = [
   'workouts[].items[].rows[].unticked',
   'movedAway',
   'workouts[].moved',
+  'extras',
 ] as const;
 /**
  * Below a read key, what the screen still does not read: stripped and asserted absent like any G1
@@ -90,7 +92,8 @@ const DAY_SCREEN_READS = [
  * the moves' `reason` for the shared reason labels; an away move's `fromDay` and `firstDueDay`, and
  * a moved-in one's `toDay`, are not shown at all. The moves' `canMoveBack` is read only after a
  * move, by the line's Move back (L1-3b, `components/day/move-back-line.test.tsx`), so no first
- * render reads it and it stays stripped here.
+ * render reads it and it stays stripped here. An extra's `itemPublicId` is not shown (its card names
+ * the item and acts on its entry).
  */
 const DAY_UNREAD_BELOW = [
   'workouts[].items[].rows[].unticked.origins',
@@ -101,6 +104,7 @@ const DAY_UNREAD_BELOW = [
   'workouts[].moved.toDay',
   'workouts[].moved.reason',
   'workouts[].moved.canMoveBack',
+  'extras[].itemPublicId',
 ];
 const DAY_STRIPPED = [
   ...G1_READ_PATHS.filter((path) => !(DAY_SCREEN_READS as readonly string[]).includes(path)),
@@ -143,6 +147,7 @@ describe('the shipped screens render a pending fixture as they render it without
     ['workouts[].items[].rows[].unticked', 'unticked-set'],
     ['movedAway', 'move-source'],
     ['workouts[].moved', 'move-destination'],
+    ['extras', 'extras-today'],
   ] as const)(
     'DayScreen reads each key it is excused from: removing `%s` changes `%s`',
     (path, name) => {
