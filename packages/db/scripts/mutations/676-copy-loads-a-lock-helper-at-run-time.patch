@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/program/copy-workout.ts b/packages/db/src/writers/program/copy-workout.ts
+index 2d10f6ba..d01d3e79 100644
+--- a/packages/db/src/writers/program/copy-workout.ts
++++ b/packages/db/src/writers/program/copy-workout.ts
+@@ -154,6 +154,8 @@ export async function copyWorkout(
+       .for('key share', { of: schema.workouts });
+     const source = sourceRows[0];
+     if (!source) return refuse(PROGRAM_REFUSAL.not_found);
++    const { lockProgram } = await import('./assign');
++    await lockProgram(tx, scope, draft.toProgramPublicId);
+     type Item = NonNullable<(typeof sourceRows)[number]['item']>;
+     type Quantity = NonNullable<(typeof sourceRows)[number]['quantity']>;
+     const items: Array<{ item: Item; quantities: Quantity[] }> = [];
