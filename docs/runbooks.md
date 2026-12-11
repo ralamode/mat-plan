@@ -3823,7 +3823,7 @@ A checklist, not a second "what remains" list: that list is [notice.md](./privac
 | Store                                                           | Whole household                                                                                                        | One child                                                                                                   |
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | The database, hidden rows included (inventory §1a, §5)          | Delete a household, step 4                                                                                             | Erase one athlete; its report and confirmations still apply to household-owned programs and typed movements |
-| A used admission (spec K13)                                     | Step 4, once migration (d) adds admissions to the erasure graph                                                        | Stays: it belongs to the household                                                                          |
+| A used admission (spec K13)                                     | Step 4 (migration (d) put admissions in the erasure graph)                                                             | Stays: it belongs to the household                                                                          |
 | An unused admission and a pending Clerk invitation              | Delete a household step 5b (the admission is owed by the admit correction's PR)                                        | Not touched                                                                                                 |
 | The signed form, in Drive and Drive's trash                     | Delete a household step 5b                                                                                             | Step 5: the old form; the re-signed one stays                                                               |
 | Clerk accounts and their sessions                               | Delete a household steps 0b, 5b and 6; an account kept by step 6's rule stays (deleting a user ends its sessions)      | Not touched                                                                                                 |
@@ -3855,7 +3855,7 @@ On the verified channel, with no child's name and no logged value in any message
 - The database erasure is proven only as far as each erasure runbook says of itself.
 - The stores outside the database are dashboard acts; step 7's readback is their only evidence, and
   the ledger records it.
-- Admissions are the spec's, not yet the code's. Neither the table nor the admit correction exists.
+- Admissions are only partly the code's: migration (d) added the table, and nothing writes it until the admit correction (chunk 2w).
 - The household erasure's dry run was walked once, by the maintainer, on a throwaway branch of the
   preview project where the seed household was given new ids (2026-12-05, #916: the preview holds no
   other household, and nothing in the app creates one); an agent session never runs an erasure entry

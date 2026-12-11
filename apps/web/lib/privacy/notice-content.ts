@@ -580,7 +580,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " When the\nmaintainer invites you, that address is stored in the database with the date the invitation\nexpires, so that signing in with it for the first time takes you to setup. Setting up your\nhousehold removes the address in the same step; what stays is when the invitation was used and\nwhich household it set up. If you never set up, the address is deleted 30 days after the\ninvitation expires. It is never in an export, and it is only ever an invited adult's, never a\nchild's."
+              "text": " When the\nmaintainer invites you, that address is stored in the database with the date the invitation\nexpires, so that signing in with it for the first time takes you to setup. Setting up your\nhousehold removes the address in the same step; what stays is when the invitation was used and\nwhich household it set up. If you never set up, the address is deleted at a clean-up we run by\nhand each week, once 30 days have passed since the invitation expired. It is never in an export,\nand it is only ever an invited adult's, never a child's. Nothing is stored there until invitations\nare sent this way."
             }
           ]
         }
@@ -1335,7 +1335,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
           },
           {
             "k": "text",
-            "text": ". Google is told that you signed in to this app, and gives Clerk your email address, your name, your profile picture and your account identifier. Nothing about your athletes is ever sent to Google."
+            "text": ". Google is told that you signed in to this app, and gives Clerk your email address, your name, your profile picture and your account identifier. Nothing about your athletes is sent to Google by the app or by signing in; the Drive and Gmail rows below are Google services too, and hold what those rows say."
           }
         ]
       },
@@ -1711,7 +1711,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "Held by Clerk. Removed when your invitation goes out, and otherwise within 30 days. Ask to be removed sooner and you will be."
+            "text": "Held by Clerk. Removed when your invitation goes out, and otherwise at a clean-up we run by hand every 30 days. Ask to be removed sooner and you will be."
           }
         ]
       },
@@ -1730,7 +1730,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "Until you set up your household, when it is removed, or 30 days after the invitation expires if you never do."
+            "text": "Until you set up your household, when it is removed. If you never do, at a weekly clean-up by hand once 30 days have passed since the invitation expired."
           }
         ]
       },
@@ -3354,7 +3354,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ", so that your first\nsign-in takes you to set up your household. Setting up removes it; if you never do, it is deleted\n30 days after the invitation expires. Nothing is stored there until invitations are sent this way."
+              "text": ", so that your first\nsign-in takes you to set up your household. Setting up removes it; if you never do, it is deleted\nat a weekly clean-up by hand once 30 days have passed since the invitation expired. Nothing is\nstored there until invitations are sent this way."
             }
           ]
         }
@@ -3408,13 +3408,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "A waitlist entry now has a stated limit:"
+                  "text": "A waitlist entry now has a stated rule:"
                 }
               ]
             },
             {
               "k": "text",
-              "text": " it is removed when your invitation goes out, and\notherwise within 30 days. Before, this notice said how long was not yet stated."
+              "text": " it is removed when your invitation goes out, and\notherwise at a clean-up we run by hand every 30 days. Before, this notice said how long was not\nyet stated."
             }
           ]
         }

@@ -3200,8 +3200,8 @@ const CHUNK_1D_COLUMNS = [
 
 /**
  * Migration (d) (`docs/plans/beta1-g1-chunk-1-migrations.md` § (d), spec K13 and § Delta 4). Every
- * CHECK refuses one bad row per arm, by name; each bad row breaks that CHECK alone, because Postgres
- * tests CHECKs in name order and reports the first that fails. Then the two keys: a second live
+ * CHECK refuses one bad row per arm, by name; each bad row violates only that CHECK (and were one to
+ * violate two, Postgres would report the first by name). Then the two keys: a second live
  * create admission for one email is refused, while a join and a create admission for one email
  * coexist (the predicate leaves joins out); and one `used_client_id` is refused twice. The erasure
  * side (P1, P2 and P7 with a planted row) is `verify/erasure.ts`'s.
@@ -3306,9 +3306,21 @@ async function verifyChunk1d(): Promise<void> {
       () => add({ ...used, usedClientId: clientId }),
       tx,
     );
+    // …and the key carries no predicate (ADR 0008 3.4). The refusal above passes under a partial
+    // index too (`WHERE used_client_id IS NOT NULL` still holds both rows), so the definition is read.
+    const [clientIdKey] = (
+      await tx.execute(
+        sql`select indexdef from pg_indexes where indexname = ${ADMISSION_USED_CLIENT_ID_UNIQUE_INDEX}`,
+      )
+    ).rows as { indexdef: string }[];
+    assert.equal(
+      clientIdKey?.indexdef,
+      `CREATE UNIQUE INDEX ${ADMISSION_USED_CLIENT_ID_UNIQUE_INDEX} ON public.admissions USING btree (used_client_id)`,
+      'chunk 1 (d): the used_client_id key is unique on the column alone, with no WHERE',
+    );
   });
 
   console.log(
-    '✓ chunk 1 (d): admissions has its five columns as specified; each CHECK refuses one bad row per arm by name (an upper-case email, an empty one, an inner space, a trailing tab, no @; used_at without the client id and the reverse; an unused row with no email; a used row that kept its email or has no household), and the FK refuses an unknown household; a create, a join and a used admission are storable; a second live create admission for one email is refused (an expired one too), a join for it coexists; one used_client_id is refused twice',
+    '✓ chunk 1 (d): admissions has its five columns as specified; each CHECK refuses one bad row per arm by name (an upper-case email, an empty one, an inner space, a trailing tab, no @; used_at without the client id and the reverse; an unused row with no email; a used row that kept its email or has no household), and the FK refuses an unknown household; a create, a join and a used admission are storable; a second live create admission for one email is refused (an expired one too), a join for it coexists; one used_client_id is refused twice, by a key with no WHERE',
   );
 }

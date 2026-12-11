@@ -1,0 +1,1 @@
+chunk 1 (d): the used_client_id key is unique on the column alone, with no WHERE

@@ -262,7 +262,7 @@ export const ADMISSION_USED_CLIENT_ID_UNIQUE_INDEX = 'uq_admissions_used_client_
  *
  * **No `public_id`, no `client_id`, no `deleted_at`:** an admission never leaves the server, no
  * offline client writes one (ADR 0010 §5 does not apply), and it is hard-deleted, by the admit
- * correction's purge (30 days after it expires) or with its household (`HOUSEHOLD_GRAPH`).
+ * correction's weekly purge (once 30 days past expiry) or with its household (`HOUSEHOLD_GRAPH`).
  * `used_client_id` is the setup call's own client id, unique and NOT partial (ADR 0008 3.4).
  *
  * ⚠️ **An unused create admission belongs to no household,** so no household erasure reaches it; only

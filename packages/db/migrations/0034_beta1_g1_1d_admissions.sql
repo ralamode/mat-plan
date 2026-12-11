@@ -16,7 +16,7 @@
 --
 -- LOCKS: a new, empty table, so its CHECKs and indexes scan nothing, and the indexes need no
 -- CONCURRENTLY. Adding the FK takes SHARE ROW EXCLUSIVE on households, held to commit. households is
--- written only at household setup (a maintainer-run correction today) and read by every request's
+-- written only at household setup and by a household erasure (both maintainer-run) and read by every request's
 -- scope resolve; SHARE ROW EXCLUSIVE does not block those reads. lock_timeout 5s (the plan's value for
 -- a letter that locks no table a logging write or day read waits on).
 --

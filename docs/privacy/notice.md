@@ -107,9 +107,10 @@ See "What changed on 1 November 2026".
   maintainer invites you, that address is stored in the database with the date the invitation
   expires, so that signing in with it for the first time takes you to setup. Setting up your
   household removes the address in the same step; what stays is when the invitation was used and
-  which household it set up. If you never set up, the address is deleted 30 days after the
-  invitation expires. It is never in an export, and it is only ever an invited adult's, never a
-  child's.
+  which household it set up. If you never set up, the address is deleted at a clean-up we run by
+  hand each week, once 30 days have passed since the invitation expired. It is never in an export,
+  and it is only ever an invited adult's, never a child's. Nothing is stored there until invitations
+  are sent this way.
 - **Clerk holds it too, from the invitation.** The invitation is made at Clerk, which runs the
   sign-in, so Clerk has your address before you have an account, whether or not you ever sign in.
 - **Your signed consent form is kept in Google Drive**, in the maintainer's account, not in the
@@ -194,7 +195,7 @@ Running the app means other companies handle some of your data. Each one, and wh
 | **Sentry**     | Error reports when something breaks on the server. Deliberately built to carry none of your data — see below.                                                                                                                                                                                                                                                                                                                                                                                                                |
 | **Upstash**    | **The identifier of whoever is signed in**, briefly, to stop the app being hammered. A counter that expires in minutes. ✅ **It no longer receives your IP address at all** (new in this version): the IP was only ever used to stop someone guessing the shared access code, and there is no code to guess. No name, no email, and never any training or weigh-in data.                                                                                                                                                     |
 | **Clerk**      | Runs the sign-in screen, and **sign-in is switched on**. Clerk holds your email address, your name, your profile picture, your Google account identifier and your sign-in sessions, and sees your IP address and browser on the sign-in screen and on every page once you are signed in (new in this version: no longer on the home page or this one, below). ⚠️ **And, if you join the waitlist, your email address — with no account attached to it**, submitted on Clerk's own page. Never any training or weigh-in data. |
-| **Google**     | Provides the sign-in, and **it is the only sign-in method offered — so everyone who signs in goes through Google**. Google is told that you signed in to this app, and gives Clerk your email address, your name, your profile picture and your account identifier. Nothing about your athletes is ever sent to Google.                                                                                                                                                                                                      |
+| **Google**     | Provides the sign-in, and **it is the only sign-in method offered — so everyone who signs in goes through Google**. Google is told that you signed in to this app, and gives Clerk your email address, your name, your profile picture and your account identifier. Nothing about your athletes is sent to Google by the app or by signing in; the Drive and Gmail rows below are Google services too, and hold what those rows say.                                                                                         |
 | **Drive**      | Google Drive keeps each invited household's **signed consent form**, in the maintainer's account. Nothing in the app reads or writes it. Deleted on the day the data it covers is deleted.                                                                                                                                                                                                                                                                                                                                   |
 | **Gmail**      | The mailbox at the address under "Asking for anything": **what you write to it**, your consent-form email thread, and any full copy of your data we email you. Only the maintainer reads it.                                                                                                                                                                                                                                                                                                                                 |
 | **Anthropic**  | Only source code, and only when a code review is explicitly requested on a change. Never the database.                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -241,8 +242,8 @@ Clerk's own usage reporting is switched off in this app's code rather than left 
 | **Something you "delete" in the app**                                         | ⚠️ **Hidden, not erased.** See below.                                                                                                                                  |
 | The timezone cookie                                                           | One year. ⚠️ The access-code cookie listed here previously no longer exists; a browser still holding one is cleared on its next visit.                                 |
 | **Your sign-in session** (a cookie, and the record at Clerk)                  | Held by Clerk, not by this app. Its exact length is Clerk's setting and this notice does not yet state it — ask and you will be told. Signing out ends it immediately. |
-| **A waitlist entry** (your email address, no account)                         | Held by Clerk. Removed when your invitation goes out, and otherwise within 30 days. Ask to be removed sooner and you will be.                                          |
-| **The email address you were invited at**                                     | Until you set up your household, when it is removed, or 30 days after the invitation expires if you never do.                                                          |
+| **A waitlist entry** (your email address, no account)                         | Held by Clerk. Removed when your invitation goes out, and otherwise at a clean-up we run by hand every 30 days. Ask to be removed sooner and you will be.              |
+| **The email address you were invited at**                                     | Until you set up your household, when it is removed. If you never do, at a weekly clean-up by hand once 30 days have passed since the invitation expired.              |
 | Your invitation at Clerk                                                      | Held by Clerk. Its length is Clerk's setting and this notice does not yet state it — ask and you will be told.                                                         |
 | **Your signed consent form** (in Google Drive)                                | Until the day the data it covers is deleted. For one child, the old form goes and the form re-signed without them stays.                                               |
 | What you write to us (the maintainer's mailbox)                               | While you are in the beta. Deleted when it ends or you leave.                                                                                                          |
@@ -500,13 +501,15 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
 
 - **If you are invited, the database now has a place for your email address**, so that your first
   sign-in takes you to set up your household. Setting up removes it; if you never do, it is deleted
-  30 days after the invitation expires. Nothing is stored there until invitations are sent this way.
+  at a weekly clean-up by hand once 30 days have passed since the invitation expired. Nothing is
+  stored there until invitations are sent this way.
 - **Clerk holds an invited adult's address from the invitation**, before any account exists. This
   was already true of every invitation; the notice now says so.
 - **Your signed consent form, kept in Google Drive, and the mailbox you write to are now listed**
   under "Who else it passes through", with how long each is kept.
-- **A waitlist entry now has a stated limit:** it is removed when your invitation goes out, and
-  otherwise within 30 days. Before, this notice said how long was not yet stated.
+- **A waitlist entry now has a stated rule:** it is removed when your invitation goes out, and
+  otherwise at a clean-up we run by hand every 30 days. Before, this notice said how long was not
+  yet stated.
 
 ## What changed on 10 December 2026
 

@@ -207,6 +207,22 @@ async function verifyClassification(): Promise<void> {
       [],
       'OPS-3 3: no copied table has a clerk_user_id column',
     );
+    // The access tables are pinned by name, not read back from RESTORE_PLAN: every other skip proof
+    // derives its list from the plan, so turning a skip into 'copy' would move the table into the
+    // round trip and stay green. A new skip, or a skip turned copy, is a decision (Beta 1 G1 (d)).
+    assert.deepEqual(
+      sorted(Object.keys(RESTORE_PLAN).filter((t) => !COPIED_TABLES.has(t))),
+      ['admissions', 'household_members'],
+      'OPS-3 3: RESTORE_PLAN skips exactly the access tables, admissions and household_members',
+    );
+    // …and their structural twin: no copied column holds an invited address or a setup call's id.
+    assert.deepEqual(
+      columns
+        .filter((c) => c.column === 'email' || c.column === 'used_client_id')
+        .map((c) => `${c.table}.${c.column}`),
+      [],
+      'OPS-3 3: no copied table has an email or used_client_id column',
+    );
     console.log(
       `✓ OPS-3 3: RESTORE_PLAN classifies all ${GRAPH_NAMES.length} graph tables (${COPIED_TABLES.size} copied); ${columns.length} copied columns on ${RESTORE_COLUMN_TYPES.length} reviewed types; ${needKeys.length} outward foreign keys keyed by CATALOG_KEYS`,
     );

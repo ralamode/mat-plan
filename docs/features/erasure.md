@@ -116,7 +116,7 @@ erasure graph".
     `admissions` sits just before `households`, matched by `household_id = H`
     (`admissionInHousehold`), so a used admission and a join admission go with their household. An
     unused create admission has `household_id` NULL, so no grain reaches it: the admit correction's
-    purge (chunk 2w), 30 days after it expires, is its only delete, and that correction's plan owns
+    purge (chunk 2w), run by hand each week once 30 days have passed since it expired, is its only delete, and that correction's plan owns
     the purge's proof. For an account the household delete removes, step 5b's admission line is
     owed by the same PR. Neither the athlete nor the program grain touches the table. `OPS-3`'s
     restore skips it (`RESTORE_PLAN.admissions`): access is never restored by copy, as for

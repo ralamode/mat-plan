@@ -119,7 +119,6 @@ import { type HouseholdScope } from '../../src/scope';
 import { setLocalTimeouts, type Executor } from '../../src/writers/executor';
 import { householdScopeForScript } from '../../src/writers/household-scope-script';
 import {
-  admissionInHousehold,
   householdMemberInHousehold,
   householdRowIs,
   insertHouseholdMember,
@@ -718,7 +717,8 @@ async function verifyHouseholdPartition({ A_SCOPE, B_SCOPE }: VerifyContext): Pr
       "PRIV-3 1: P7 householdMemberInHousehold(A) does not match B's member",
     );
     // Beta 1 G1 chunk 1 (d): an unused CREATE admission names no household, so no household's
-    // erasure reaches it; only the admit correction's purge does (spec K13).
+    // erasure reaches it; only the admit correction's purge does (spec K13). Read through the graph
+    // entry's own `householdRows`, which is what erasure runs, not through the predicate it wraps.
     const [createAdmission] = await tx
       .insert(schema.admissions)
       .values({
@@ -734,7 +734,10 @@ async function verifyHouseholdPartition({ A_SCOPE, B_SCOPE }: VerifyContext): Pr
         await idsMatching(
           tx,
           byName('admissions'),
-          both(eq(schema.admissions.id, createAdmission.id), admissionInHousehold(scope)),
+          both(
+            eq(schema.admissions.id, createAdmission.id),
+            byName('admissions').householdRows(scope),
+          ),
         ),
         [],
         `PRIV-3 1: P7 an unused create admission is matched by no household (${side})`,
