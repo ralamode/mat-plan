@@ -1042,8 +1042,9 @@ in the [V1-9b plan](../plans/v1-9b-delete-and-restore.md); `delete-and-restore.m
   `useParams()` inside `[profileId]/loading.tsx`, and the switcher row drawn from it
   (`RememberedSwitcher` in `nav-rail-memory.tsx`) reads `usePathname()` there too, as does the
   choice of the fallback's shape by route (`ShapeForRoute`, in the same module); a
-  dynamic param would suspend all three and the fallback escalate to `app/p/loading.tsx`, which has
-  no rail.
+  dynamic param would suspend all three. The outer `app/p/loading.tsx` reads `usePathname()` too
+  (`FrameForRoute`, same module), so it would suspend as well, and nothing sits above it: no
+  fallback at all, the old page left up with no busy state.
 
 - **Server Actions are not HTTP routes and cannot be tested as such.** Test them as plain async
   functions with Clerk's `auth()` and Drizzle mocked. Async Server Components need Playwright, not

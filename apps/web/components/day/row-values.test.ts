@@ -2,6 +2,7 @@ import { QUANTITY_SLOT, quantityCeiling, UNIT_CODES, type DayItem } from '@mat-p
 import { everyTypeOnce } from '@mat-plan/shared/program/fixtures';
 import { describe, expect, it } from 'vitest';
 
+import { DAY_COPY } from './day-copy';
 import { rowUnitLine } from './row-parts';
 
 import {
@@ -12,6 +13,7 @@ import {
   formatRowValues,
   loggedInOtherUnit,
   otherUnitLoad,
+  previousParts,
   readAmend,
   readTyped,
   sameValues,
@@ -160,6 +162,31 @@ describe('readTyped on a set with reps', () => {
     expect(formatRowValues({ quantities: [{ slot: primary, unit: 'sec', value: 30 }] })).toBe(
       '30 s',
     );
+  });
+});
+
+describe('L15: PREVIOUS never shows a bare number beside a weight column', () => {
+  const bench = item('DB bench press'); // weight × reps, in lb
+  const pushUps = item('Push-ups'); // reps
+  const repsOnly = { quantities: [], reps: 15 };
+
+  it('a set logged with reps and no load reads "no weight × 15" beside a weight column', () => {
+    expect(previousParts(bench, repsOnly)).toEqual([DAY_COPY.noWeight, '× 15']);
+    expect(previousParts({ ...bench, unit: 'kg' }, repsOnly)).toEqual([DAY_COPY.noWeight, '× 15']);
+  });
+
+  it('a bare count stays where there is no weight column (Reps), and a load is shown as logged', () => {
+    expect(previousParts(pushUps, repsOnly)).toEqual(['15']);
+    const loaded = { quantities: [{ slot: primary, unit: 'lb' as const, value: 22.5 }], reps: 10 };
+    expect(previousParts(bench, loaded)).toEqual(['22.5 lb', '× 10']);
+  });
+
+  it('time already carries its unit, and a quantity column that is not a weight never says "no weight"', () => {
+    const plank: DayItem = { ...bench, trackingType: 'time_sets', unit: 'sec' };
+    expect(
+      previousParts(plank, { quantities: [{ slot: primary, unit: 'sec', value: 30 }] }),
+    ).toEqual(['30 s']);
+    expect(previousParts(plank, repsOnly)).toEqual(['15']);
   });
 });
 

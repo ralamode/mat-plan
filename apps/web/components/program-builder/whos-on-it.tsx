@@ -127,6 +127,7 @@ export function WhosOnIt({
   putOn,
   chooseDays,
   moveWorkout,
+  startedFrom = null,
   onStatus,
   statusSeq,
 }: {
@@ -138,6 +139,8 @@ export function WhosOnIt({
   chooseDays: boolean;
   /** "Move a day": shown only when the route supplies it (chunk 2w wires it live). */
   moveWorkout: ProgramActions['moveWorkout'];
+  /** The athlete whose day opened the page (the starter's copy): `PutOn` matches it, untrusted. */
+  startedFrom?: string | null;
   /** Reports to the page's status line; `alert` for a refusal the person must act on. */
   onStatus: Report;
   /** The status line's report count (`useStatusLine`'s `seq`). */
@@ -523,6 +526,7 @@ export function WhosOnIt({
           putOn={putOn}
           takeOffWired={!!takeOff}
           chooseDays={chooseDays}
+          startedFrom={startedFrom}
           onStatus={onStatus}
         />
       ) : null}

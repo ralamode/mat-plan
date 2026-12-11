@@ -248,8 +248,8 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
 ### Keyboard focus after a switch from the day page's athlete switcher falls to the page body (added 2026-11-30)
 
 - **What & why it's debt:** Enter on an athlete in the day page's switcher row (below `lg`) removes
-  the focused link with the page, and Next 16.4.6 leaves focus on `<body>`. #851 restores focus after
-  a switch, but only for the nav rail: its flag is set by focus inside the `<nav>` named
+  the focused link with the page, and Next (16.5.0) leaves focus on `<body>`. #851 restores focus
+  after a switch, but only for the nav rail: its flag is set by focus inside the `<nav>` named
   `NAV_RAIL_COPY.label` (`components/layout/nav-rail-memory.tsx`). The switcher row is now drawn from
   the same memory during the switch (`RememberedSwitcher` in `nav-rail-memory.tsx`), so there is a marked
   link to restore to; nothing restores to it.
@@ -1134,7 +1134,14 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
   `docs/specs/v1-22-…` are known false positives — they are about other columns).
 - **Severity:** low (docs drift), and now three copies rather than twelve.
 
-### The comment-stripping `code()` test helper has TWO copies left, outside `apps/web` (found 2026-10-09, TEN-1 1d review; narrowed 2026-10-22, AUTH-1 1b-bis, and 2026-11-19)
+### The comment-stripping `code()` test helper has TWO copies left, outside `apps/web` (found 2026-10-09, TEN-1 1d review; narrowed 2026-10-22, AUTH-1 1b-bis, and 2026-11-19) — ✅ CLOSED 2026-12-11
+
+> **Closed (#1033).** `packages/shared/src/test-support/comments.ts`'s `stripComments` is the one
+> copy. It parses the file rather than pattern-matching it, so a `//` or `/*` inside a string is
+> kept. `apps/web/test/source-scan.ts`, `source-graph.ts`, `packages/db/src/scope.test.ts` and
+> `db:verify`'s copy and erasure lock pins all read it. `packages/db` and `apps/web` import it by
+> relative path, as `no-age-fields.test.ts` already imported `source-graph.ts`; `packages/shared`
+> still publishes no test-support entry.
 
 - **What & why:** the same "comments out, strings kept" `code(file)` helper was defined separately in
   **five** places. `AUTH-1` 1b-bis extracted it to **`apps/web/test/source-scan.ts`** and converted the

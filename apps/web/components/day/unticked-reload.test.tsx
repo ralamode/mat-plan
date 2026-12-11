@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { DayItem, DayPlan } from '@mat-plan/shared';
+import { ROW_REFUSAL, type DayItem, type DayPlan } from '@mat-plan/shared';
 import {
   PENDING_DAY_PLAN_FIXTURES,
   pendingDaySeed,
@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createFakeDayActions } from '@/app/design/program/fakes';
 
-import { DAY_COPY } from './day-copy';
+import { DAY_COPY, refusalCopy } from './day-copy';
 import { card, makeMount, press } from './day-test-utils';
 import { placeholderOf, spokenValues, unitSpoken } from './row-values';
 
@@ -195,6 +195,42 @@ describe('an un-ticked set after a reload (L5)', () => {
     expect(fieldOf('unticked-yesterday', unitSpoken('kg')).value).toBe('');
     await press(tickOf('unticked-yesterday'));
     expect(control.actions.logRow.mock.calls[0]![0].values).toEqual({ reps: 8, quantities: [] });
+  });
+
+  it('a refused ✓ keeps the held numbers and the other-unit line, and the retry reuses its clientId', async () => {
+    const plan = fixture('unticked-yesterday', (item) => {
+      item.unit = 'kg';
+      item.target = { ...item.target, quantities: [{ slot: 'primary', unit: 'kg', value: 12.5 }] };
+    });
+    const control = mount(plan, { seed: pendingDaySeed('unticked-yesterday'), failNext: true });
+    const line = DAY_COPY.otherUnit(unitSpoken('lb'), unitSpoken('kg'), {
+      noun: DAY_COPY.otherUnitNoun.load,
+      unticked: {
+        was: spokenValues({ quantities: [{ slot: 'primary', unit: 'lb', value: 25 }] }),
+        canPutBack: false,
+        logs: spokenValues({ quantities: [{ slot: 'primary', unit: 'kg', value: 12.5 }] }),
+      },
+    });
+    const reps = () => fieldOf('unticked-yesterday', DAY_COPY.reps.toLowerCase());
+
+    await press(tickOf('unticked-yesterday'));
+    expect(control.actions.logRow).toHaveBeenCalledTimes(1);
+    expect(
+      within(set1('unticked-yesterday')).getByText(refusalCopy(ROW_REFUSAL.retry, 'tick').message),
+    ).toBeTruthy();
+    // Still un-ticked, still holding what the read said, the dropped load still named.
+    expect(tickOf('unticked-yesterday').getAttribute('aria-pressed')).toBe('false');
+    expect(reps().value).toBe('8');
+    expect(fieldOf('unticked-yesterday', unitSpoken('kg')).value).toBe('');
+    expect(within(set1('unticked-yesterday')).getByText(line)).toBeTruthy();
+
+    await press(tickOf('unticked-yesterday'));
+    expect(control.actions.logRow).toHaveBeenCalledTimes(2);
+    const [first, second] = control.actions.logRow.mock.calls.map(([input]) => input);
+    // The same numbers, so the same attempt: a retry the server can match to the first.
+    expect(second!.values).toEqual(first!.values);
+    expect(second!.clientId).toBe(first!.clientId);
+    expect(tickOf('unticked-yesterday').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('a set with no `unticked` opens empty, as before', () => {

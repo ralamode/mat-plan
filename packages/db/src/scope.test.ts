@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { HOUSEHOLD_ROLE, HOUSEHOLD_ROLES } from '@mat-plan/shared';
 
+import { stripComments } from '../../shared/src/test-support/comments';
 import {
   householdScopeForRequest,
   ownerScope,
@@ -46,14 +47,9 @@ import { householdScopeForScript } from './writers/household-scope-script';
 
 const REPO = resolve(fileURLToPath(new URL('.', import.meta.url)), '../../..');
 
-/** Comments out, strings kept — matching identifiers and calls in source text. */
-function stripComments(text: string): string {
-  return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
-}
-
 /** Comments out, strings kept — matching identifiers and calls in this repo's source. */
 function code(file: string): string {
-  return stripComments(readFileSync(file, 'utf8'));
+  return stripComments(readFileSync(file, 'utf8'), file);
 }
 
 const sources = (pattern: string) =>
@@ -141,7 +137,7 @@ const DAL_LAYER = 'apps/web/lib/dal/';
 
 /** Guard 5's predicate, for one file and its text (the planted fixtures below call it directly). */
 const asksForAScopeAboveTheDal = (file: string, text: string) =>
-  !file.startsWith(DAL_LAYER) && NAMES_A_RESOLVER.test(stripComments(text));
+  !file.startsWith(DAL_LAYER) && NAMES_A_RESOLVER.test(stripComments(text, file));
 
 /** The request-serving tree: routes, DAL, components. No fixture script lives here. */
 const WEB_REQUEST_TREE = /^apps\/web\/(app|lib|components)\//;
@@ -399,7 +395,7 @@ describe('the scope seam is structurally contained (TEN-1 1b)', () => {
     // says of aliased imports. Those are a reviewer's to catch; this guard keeps the ordinary ways
     // of reaching one (an import, a call, a re-export, a rename in `lib/dal`) red.
     const offenders = WEB_SOURCES.filter((f) =>
-      asksForAScopeAboveTheDal(relative('', f), code(join(REPO, f))),
+      asksForAScopeAboveTheDal(relative('', f), readFileSync(join(REPO, f), 'utf8')),
     );
     expect(
       offenders.map((f) => relative('', f)).sort(),
@@ -696,10 +692,8 @@ describe('the scope constructors refuse an unresolved id', () => {
  * passes an explicit column list. The raw-SQL miss is likewise covered by AGENTS.md → the "don't"
  * list, which forbids `sql.raw` and interpolated SQL outright.
  *
- * ⚠️ **Two more misses come from `code()` itself**, the shared comment-stripper: a mid-line `//`
- * inside a string, and a string containing `/*`, each swallow the rest of a line or block. No file in
- * the tree is affected today (raw-vs-stripped detection was compared across all sources and only the
- * allowlisted files match either way), but the helper is not a parser.
+ * `code()` itself no longer misses: the shared comment stripper parses the file (#1033), so a `//`
+ * or `/*` inside a string is kept, where the regex it replaced swallowed the rest of a line or block.
  *
  * **So, stated plainly:** this guard stops the plausible *accident* — someone adding `clientId` to an
  * explicit select list — and stops nothing a determined author does. That is the same bargain
