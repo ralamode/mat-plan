@@ -73,7 +73,7 @@ writer's sequence diagram is [architecture.md §2i](../architecture.md), the day
 | `apps/web/app/p/[profileId]/row-actions.registry.ts`        | Each action's refusal set and scope, read by the boundary matrices: `household` for all five since PERF-3 2a: the day DAL checks the row writes' athlete, lane P's writer Program order's.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `apps/web/app/p/[profileId]/row-actions.test.ts`            | The inherited matrices under `ROW_WRITE_RATE_LIMIT` (Program order under the default; each action with a `scopeMiss`), then what they cannot say: `bad_value` before any read, today from the action, answers field by field, a success calls `refresh()` and never `revalidatePath` (PERF-3), refusals passed through unrevalidated; for Program order, `invalid` before the DAL (51 ids among them), another household's athlete id answered as no session, for Program order and (since PERF-3 2a) each row write.                                                                                                                                                                                                                                                                     |
 | `apps/web/app/p/[profileId]/row-actions.statements.test.ts` | PERF-3 2a: the four row actions run for real over `lib/dal/recording-db.ts` (lane E's writers stubbed): per write 1 membership lookup, 2 `auth()` calls and 2 statements before the writer (3 for a ✓); an athlete outside the household is `not_found` with no writer call and its miss reported.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `apps/web/app/p/[profileId]/day-page.reads.test.ts`         | PERF-3 PR 4: the real page, DAL and resolver over a gated pool, answered one round trip at a time: the 19 statements of a render (a program, a logged set, a Previous), in 10 round trips (18 before), at most 4 in flight; a future day that falls back reads its records once, for today. React's `cache()` is modelled per render.                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `apps/web/app/p/[profileId]/day-page.reads.test.ts`         | PERF-3 PR 4: the real page, DAL and resolver over a gated pool, answered one round trip at a time: the 19 statements of a render (a program, a logged set, a Previous), in 10 round trips (18 before), at most 4 in flight; a future day that falls back reads its records once, for today; a weigh-in logged on the day reads the one before it in the same rounds (R4). React's `cache()` is modelled per render.                                                                                                                                                                                                                                                                                                                                                                       |
 
 ## Invariants
 
@@ -335,6 +335,32 @@ same way, except:
   first, else the slot's prescribed unit. `DayItem.unit` calls it through `prescriptionTerms` for a
   live prescription (a removed one takes the unit its entry was stored in), so a row's placeholder
   and its ✓ agree.
+- ⚠️ **Four rules the fake keeps that the writer does not have yet** (chunk 0 PR 13, P78–P80;
+  2w's writer takes each, and `packages/shared/src/program/owed.test.ts` names it):
+  - **Value origins** come from one rule, `rowOrigins` / `fillRowWithOrigins`
+    (`packages/shared/src/program/value-origins.ts`): a number the client sent is `typed`, one
+    filled from the prescription `prescribed`, except that over an un-ticked set a number sent
+    unchanged keeps the origin and never-copy mark it held (L5). An amend makes each changed number
+    `typed` and keeps the rest. The fake calls it; 2w's writer calls the same helper, never a copy.
+    `last` comes only from a fixture in the fake.
+  - **The copy forward** (chunk 3a's R1, spec L2 and L4): an empty reps field on the fake's ✓
+    takes the nearest logged earlier set's reps, `copied` with that set, unless they equal the
+    prescription's (`rowCopy`, then `fillRowWithOrigins`). The live writer stores the
+    prescription's reps, `prescribed`, so this is a gap in stored VALUES, not only origins, until
+    2w calls the same two helpers (owed line P80, the equal case included).
+  - **An un-tick** leaves the day plan's row for a prescribed set with `unticked` set (the row
+    DTO's field; the action itself answers `hiddenAt`). The fake drops the row of an added or
+    removed-prescription set, and the item with its last row; a re-tick puts the item back at its
+    place in the workout's item order as the fake was made.
+  - **A ✓ replay after an amend** answers `{ ok: true, applied: false }` with the current values in
+    the fake, which keeps a per-entry "amended" flag set by its amend and cleared by a revive. The
+    writer today answers `ok` with the values as stored now and no `applied`; from 2w it answers `applied: false` while
+    `entries.amended` (a chunk 1 flag, TRUE or NULL) is TRUE: the amend sets it, the revive clears it in
+    its own `.set`, never in the shared `UNHIDE` a re-tick also uses. A replay while the entry is hidden answers `own_hidden` first in both.
+- **A replay is matched by `clientId` alone in the fake.** The writer first checks that the held
+  entry is on the write's own workout, prescription and set, and answers `not_found` when it is not
+  (`classifyRowHolder`'s pin); the fake answers the held entry's result whatever the coordinates.
+  The day screen never re-sends a `clientId` for another set.
 
 ## Changing it
 

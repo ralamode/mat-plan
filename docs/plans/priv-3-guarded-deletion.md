@@ -1714,6 +1714,74 @@ commits:
 | X2's id bound                                                           | already filed            | the Tech-Debt sheet's row "Internal bigint ids are read as JavaScript numbers"                                                                                   |
 | `registry.ts`'s wording                                                 | 3b-ii                    | named in 3b-ii's file row when it is built                                                                                                                       |
 
+### As built · 3b-ii (2026-12-09)
+
+Built as R3b-5 to R3b-7 say, with these decisions the plan left open or that the code settled:
+
+- **The digest's program list is the parsed list.** The resolve is all or nothing and runs again
+  under the lock, so the ids it resolved are the ids given; the copies are the report's
+  `copiesKept`, read under the lock. `removalDigest` sorts each list, lower-cases, and joins them
+  with a `--` line between.
+- **A `no` names its check in `remove-programs`' own dry run, not in `erase-athlete`'s.** R3b-3 asks
+  `erase-athlete` to print, for a `no`, the check and its count. 3b-i built `removable` as ids only,
+  so that would need a second read per program in the erasure's dry run. After the erasure, the
+  program's own dry run prints exactly those checks (`pre-flight (…) n`), since the athlete's rows are
+  gone; the runbook reads the cause there, operator only. `erase-athlete` prints `removable: yes|no`
+  on each program's own line (`REMOVABLE_MARK`), so the block cannot be pasted as the list (the
+  parse refuses it), and `removable: n of m` where ids do not print.
+- **The cross-household check before a `no` is explained** (V1) is the hand program case's STOP 1,
+  which already covers the household pre-flights (a), (e), (f), (g) and (h) for one program.
+- **NOT FOUND on the dry run.** The skeleton turns the core's `ErasureProgramNotInHousehold` with
+  positions into a note, as the athlete's NOT FOUND is; `--apply` refuses it as before.
+- **The entry also refuses a report of another grain** before the digest, beside `grainIssue`
+  (which compares with the grain the entry asked for). `840`'s first red is still the survivor proof.
+- **The not-here wording** in the skeleton's `--apply` branches on the household grain, so the
+  program grain says "the household is not here" (the item deferred from 3b-i).
+- `personalLines`' option is `countsOnly`, set from `!idsPrintable(url)`.
+- **An ordinary request for a program nothing refers to** runs step 5a's procedure in a sitting of
+  its own, with the hand case's 3-day branch (R3b-6), rather than a second runbook block.
+- Mutations `839`, `840`, `847` and `848`, each red on its named assertion; `540` regenerated (the
+  not-here line is its context).
+- Q12's rename, the one-workout and the typed-item removals: the runbook now points them at 3c.
+
+**Round 1 (#968: db-safety, privacy, security, Codex; correctness dropped at the cap).** Taken:
+
+- A dry run that prints no id prints no digest and no apply values (Codex P1, db-safety P2-1): the
+  read-back cannot be skipped by restating a copy's or the preview's run. Mutation `867`.
+- The digest's program half has a proof of its own (db-safety P2-2): a program added since the dry
+  run, with no copies, typed back with its own total, refuses (`868`); a stale total with the right
+  digest refuses too (Codex P2). `erase-household` refusing the list has a mutation (`869`).
+- A pre-flight or `no` whose STOP 1 is not 0 is `held: maintainer`: the household is told nothing and
+  no 30-day clock starts (privacy P2-2). `refused: asked again` is for STOP 1 at 0 only.
+- A removal's ledger is one entry per program (privacy P2-4, Codex P1): `OPS-3`'s restore reader
+  (#966) takes one target per entry. The target line's form stays `OPS-3` PR 2's.
+- The runbook: the household id from the requester's sign-in on an ordinary request (privacy P2-3);
+  a program with a household target goes to the hand case (Codex P1); the list joined on one line
+  before the hidden prompt (security P2); no migration note in step 5a's `unknown` read-back
+  (db-safety NIT). The notice: the record's window is the one covering the removal (privacy P1).
+
+Not taken: a digest over every deleted row's identity (Codex P1). A workout replaced inside a listed
+program since the dry run is still that program's, which the household asked to remove; the total
+catches a change in size, and the digest guards the two things that reach outside the list, the list
+itself and the copies kept. No mutation for `erase-athlete` refusing the list, nor for the entry's
+own `printIds` call site (security NIT, privacy P2-5): erasure's mutation block is full; both are
+Tech-Debt rows, and their `db:verify` assertions can fail.
+
+**Re-check of the fixes (privacy, db-safety):** every round-1 item closed. Its new P2s, taken by the
+author: `--apply`'s pre-flight refusal follows STOP 1 as the dry run's does; a `held: maintainer`
+removal is asked about again, neutrally, after 7 days, and the consent close-out lists it as pending;
+a run's kept copies are recorded once, on its first entry; the sweep refuses every planted name.
+Left for `OPS-3` PR 2: a held or refused entry's target line (a `pending` target refuses a restore of
+that household while it lasts).
+
+**Final-head pass on Fable (db-safety, security):** round 1 had run those two lenses on Opus, and an
+erasure path earns Fable. No P0 or P1. Taken (runbook): step 5a in a sitting of its own applies step
+2's rules (freeze, no `migrate.yml` run, values by hidden prompt, the ledger's host); a `pre-flight`
+line names the check, not the program, so each id is dry-run alone to find it; a "clear that name"
+answer is recorded and the write left to 3c (the hand `UPDATE` is keyed by report (3), which finds
+nothing once the link is cleared); step 5a's read-back counts a late `COMMIT`. Filed: `erase-athlete`'s
+counts-only run still prints its digest and apply values (security, outside this diff, from #942).
+
 ### Review-response log (refresh · PR 3b)
 
 > Panel 2026-12-08 at `40770890e`, all Fable plus Codex: db-safety 0·3·5, correctness 0·5·3,

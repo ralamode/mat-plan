@@ -549,6 +549,8 @@ describe('UI-5 · one <main>, declared in the shell', () => {
    * shift the column 32px when the page resolved. `nav` is what each asserts.
    *
    * `programs/loading.tsx` was missing from this list until `td-nav-rail-memory` (2026-11-30).
+   * `settings/loading.tsx` was added with the fallback itself (2026-12-10): before it, a click on
+   * the rail's Settings row showed nothing until the page rendered.
    */
   const LOADING = [
     { path: 'p/loading.tsx', nav: false, why: '/p has no rail — the page IS the athlete switcher' },
@@ -562,6 +564,11 @@ describe('UI-5 · one <main>, declared in the shell', () => {
       path: 'programs/loading.tsx',
       nav: true,
       why: 'every program page renders a rail, so its fallback reserves one (and marks Programs)',
+    },
+    {
+      path: 'settings/loading.tsx',
+      nav: true,
+      why: 'household settings renders a rail, so its fallback reserves one (and marks Settings)',
     },
   ] as const;
 

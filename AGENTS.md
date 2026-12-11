@@ -292,8 +292,10 @@ status:check` enforces the fragment.
   ([docs/milestones/](./docs/milestones/)) copies the milestone's canonical Mermaid step chart, done
   steps ✅ and this PR's step highlighted with
   `style <id> fill:#fde68a,stroke:#b45309,color:#111827`. The milestone doc owns the chart; if the order
-  changed, fix it in the same PR. Live example: [beta-1.md](./docs/milestones/beta-1.md). Not for a
-  standalone PR. ⚠️ **The template prompts for it**, inside "Where this sits" — a PR that fills that
+  changed, fix it in the same PR. Live example: [beta-1.md](./docs/milestones/beta-1.md). A Gantt
+  chart has no `style` line, so the PR instead marks its bar `active` and appends `(this PR #NNN)` to
+  that bar's label, in the description's copy only; the milestone doc's chart never carries a PR
+  number. Not for a standalone PR. ⚠️ **The template prompts for it**, inside "Where this sits" — a PR that fills that
   section is by definition one that owes a chart. It was prose here and nowhere else until
   2026-11-03, and four consecutive milestone PRs shipped without one.
 - Every PR gets a Vercel preview; CI must be green; reference the backlog id. A preview points at a
@@ -335,9 +337,10 @@ movement picker.
   patch locally is `db:mutations --only 288`). The filtered commands (one test, one package, one spec) are in
   [debug-ci-failure](./.claude/skills/debug-ci-failure/SKILL.md) and
   [ship-pr](./.claude/skills/ship-pr/SKILL.md).
-- **`pnpm verify` — optional before a PR** (CI runs all of it, DX-18). Everything CI's `quality` job does **except
-  `status:check`** (see below — it takes a base SHA, so it is its own command and a green `verify`
-  says nothing about it):
+- **`pnpm verify` — optional before a PR** (CI runs all of it, DX-18). CI's `quality` job **except
+  the three checks that compare the branch with its base** — `status:check` (see below), `guides:check`
+  and `catalog:check` — each its own command, so a green `verify` says nothing about them, and the
+  steps under **Not covered by it**:
   `format:check` → `lint` → `typecheck` → `test` → `eval` → `snapshots:check` (the snapshot chain) → `db:check` (snapshot parent collisions) → `db:verify` → `db:mutations` → `skills:check`
   (every path and `pnpm` script a skill cites exists; no two skills share a trigger phrase; each ends with a `## Done when` checklist; each red flag cites its incident) → `actions:check` (every action SHA-pinned) →
   `guards:test` (the guard self-tests) → `audit:check` (the production audit). `db:mutations` applies
@@ -358,8 +361,10 @@ movement picker.
   event. Those two are the `verify` gates whose CI form is not the `package.json` script. `db:verify` runs on
   **PGlite — no Docker, no Postgres install** — which is why the DB proofs are local-runnable at all.
   **Not covered by it:** `next build` (CI-only), bundle size (CI-only; the guard's header), the
-  Playwright smoke (next bullet), gitleaks, Squawk, and the forward-only guard (Squawk and the guard
-  are diff-against-base checks on new migrations).
+  Playwright smoke (next bullet), gitleaks, Squawk, the forward-only guard (Squawk and the guard
+  are diff-against-base checks on new migrations), and the three base-diff checks above:
+  `pnpm status:check`, `pnpm guides:check` (feature guides ride with their code) and
+  `pnpm catalog:check` (the movement library's records only grow), each run on its own.
 - **`pnpm e2e:local` — the Playwright smoke on a throwaway DB.** Not inside `verify` (minutes; it
   builds the prod app); run it before a PR that touches a flow the smoke covers. It boots an ephemeral
   `embedded-postgres`, migrates + seeds exactly as CI does, runs `playwright test` against it, and
@@ -452,10 +457,23 @@ and take every row the change matches.
   there is no plan: the lenses review the diff (the UX lens still reviews the proposed change before
   it is built), and the PR description's `## Review` section records the lenses that ran, the
   `Models:` line and each finding's verdict.
-- **One pass per finding set.** A fix to a P0 or P1 on a diff (BLOCKING or SHOULD on a plan) is
-  re-reviewed by the lens that raised it, reading only the fix and the open findings
-  (`effort: medium`); a finding from the author, the orchestrator's own pass or the external read is re-checked by a lens that did not write the fix, which the orchestrator spawns for it. A fix to a P2 or NIT gets the author's own check. A second full pass needs
+- **A verdict on every P0 and P1 before any fix.** The author checks each P0 and P1 (BLOCKING or
+  SHOULD on a plan) against the code, the spec and the tests, and records one verdict per finding
+  in a PR comment: **holds** at its severity, **held at P2**, or **rejected**, with the reason. A
+  reviewer's severity, the external read's included, is a claim until then. Only a finding that
+  holds at P0 or P1 is fixed in the PR.
+- **One pass per finding set.** A fix to a finding that holds at P0 or P1 is re-reviewed by the
+  lens that raised it, reading only the fix and the open findings
+  (`effort: medium`); a finding from the author, the orchestrator's own pass or the external read is re-checked by a lens that did not write the fix, which the orchestrator spawns for it. A second full pass needs
   the maintainer's ask.
+- **P2s are filed, not fixed,** unless the fix is a one-line change that needs no re-check (the
+  author's own check covers it). Every other P2 or NIT, and every finding rejected for the PR or
+  found outside its diff and left unfixed, becomes a tech-debt row ([tech-debt.md](./docs/tech-debt.md),
+  or the milestone's tracker while one runs) before the shipit, and the shipit names each row's
+  title.
+- **One external read per PR.** Where the table owes one, it runs once, in the first round beside
+  the lenses, on the diff at its pinned head. A second read is owed only to check the fix to a P0
+  that read raised, and reads only that fix; a new head is not a reason to read again.
 - **A spec keeps its own panel:** [write-spec](./.claude/skills/write-spec/SKILL.md) → step 4. This
   table governs plans and PRs.
 

@@ -6,6 +6,7 @@ import {
   PROGRAM_LIST_FIXTURES,
   programsList,
   familyProgram,
+  starterStandIn,
   WORKOUT_DRAFT_FIXTURES,
 } from '@mat-plan/shared/program/fixtures';
 import {
@@ -25,11 +26,15 @@ import { ProgramScreen } from '@/components/program-builder/program-screen';
 import { ProgramsListScreen } from '@/components/program-builder/programs-list-screen';
 import { BuilderLinkPrefetch } from '@/components/program-builder/route-link';
 import { WorkoutEditorScreen } from '@/components/program-builder/workout-editor-screen';
+import { SetupScreen } from '@/components/onboarding/setup-screen';
+import { StarterScreen } from '@/components/onboarding/starter-screen';
 import { NAME_WRAP_CLASS, NOTICE_CLASS, SETTINGS_COPY } from '@/lib/constants';
 
 import {
   createFakeDayActions,
   createFakeProgramActions,
+  createFakeSetupActions,
+  createFakeStarterCopy,
   type FakeProgramState,
   type FakePrograms,
 } from './fakes';
@@ -44,6 +49,7 @@ import {
   PREVIEW_PROGRAM_VIEWS as VIEWS,
   type PreviewSelection,
 } from './preview-registry';
+import { SETUP_SEEDS, STARTER_SEEDS } from './preview-seeds';
 
 /**
  * Mounts one screen with one named fixture and the fakes, exactly as a real route mounts it with
@@ -123,6 +129,10 @@ function PreviewScreen({ screen, fixture, failNext }: PreviewSelection) {
       );
     case 'day':
       return <DayPreview selection={{ screen, fixture, failNext }} />;
+    case 'setup':
+      return <SetupPreview fixture={fixture} failNext={failNext} />;
+    case 'starter':
+      return <StarterPreview fixture={fixture} failNext={failNext} />;
   }
 }
 
@@ -149,6 +159,9 @@ function named<T>(fixtures: Record<string, T>, name: string): T {
   if (fixture === undefined) throw new Error(`program preview: no fixture named ${name}`);
   return fixture;
 }
+
+/** What the day screen's picker lists: the builder's picker fixture (crossing 3; chunk 3a's R3). */
+const DAY_PICKER = { options: pickerOptions } as const;
 
 /** What every builder screen's fake starts from: the prototype's Programs list and its catalog. */
 const BUILDER: FakeProgramState = {
@@ -201,6 +214,44 @@ function ProgramsPreview({
     return made;
   });
   return children(state, fake.actions);
+}
+
+/** Setup over its seed (P77): the screen keeps the seed's `clientId`, the fake answers by its table. */
+function SetupPreview({ fixture, failNext }: { fixture: string; failNext: boolean }) {
+  const { clientId, state } = named<(typeof SETUP_SEEDS)[keyof typeof SETUP_SEEDS]>(
+    SETUP_SEEDS,
+    fixture,
+  );
+  const [fake] = useState(() => {
+    const made = createFakeSetupActions(structuredClone(state));
+    if (failNext) made.failNext();
+    return made;
+  });
+  return <SetupScreen clientId={clientId} actions={fake.actions} />;
+}
+
+/**
+ * The starter over its seed (P77): the stand-in program, and its copy opening on the preview's own
+ * page for the id the fake answers, as the day preview's program names do.
+ */
+function StarterPreview({ fixture, failNext }: { fixture: string; failNext: boolean }) {
+  const { clientId, state } = named<(typeof STARTER_SEEDS)[keyof typeof STARTER_SEEDS]>(
+    STARTER_SEEDS,
+    fixture,
+  );
+  const [fake] = useState(() => {
+    const made = createFakeStarterCopy(state);
+    if (failNext) made.failNext();
+    return made;
+  });
+  return (
+    <StarterScreen
+      program={starterStandIn}
+      clientId={clientId}
+      copyStarter={fake.copyStarter}
+      copyHref={programPreviewHref(starterStandIn.programPublicId)}
+    />
+  );
 }
 
 /**
@@ -259,7 +310,8 @@ function DayPreview({ selection }: { selection: PreviewSelection }) {
             : undefined
         }
       />
-      <DayScreen plan={plan} actions={fake.actions} />
+      {/* "Add an extra"'s picker (crossing 3, R3): the same fixture the builder's picker lists. */}
+      <DayScreen plan={plan} actions={fake.actions} picker={DAY_PICKER} howTo={previewHowTo} />
     </>
   );
 }

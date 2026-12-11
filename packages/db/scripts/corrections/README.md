@@ -66,6 +66,10 @@ still needs its own PR. Each correction below names the row that fixes the cause
    on request ("Erase one athlete"). Its two targets, `ERASE_HOUSEHOLD_PUBLIC_ID` and
    `ERASE_ATHLETE_PUBLIC_ID`, arrive the same way, with `ERASE_REQUESTER` (`owner` or `adult`) inline;
    its row records no household, no athlete and no date.
+   **`remove-programs` (`PRIV-3` 3b-ii) is the fourth**: a list of a household's programs no one's
+   data refers to, on request ("Erase one athlete" step 5a). `ERASE_HOUSEHOLD_PUBLIC_ID` and
+   `ERASE_REMOVE_PROGRAMS` (the "remove" answers, one line) arrive the same way; its row records no
+   household, no program and no date.
    **`delete-legacy-movements-2026-11-20` (CAT-3 R1) departs from rules 3 and 5:** it targets by a
    predicate (`legacyMovement()`: global rows that are not catalog rows, or carry a legacy seed
    `public_id`) and deletes by the internal ids it locked, never a `public_id` given to it; and, as a
@@ -78,8 +82,9 @@ still needs its own PR. Each correction below names the row that fixes the cause
    line and restore point are all facts about one family, for the private deletion ledger only).
    **`erase-athlete`'s `COMPARE WITH THE REQUEST — record nowhere` block goes nowhere, the ledger
    included**: its name and id tail are for the operator to compare by eye; its programs block goes
-   to the household and the ledger as `public_id`s only, never a name.
-   From a preview walk, only the `would erase … row(s)` lines and the total.
+   to the household and the ledger as `public_id`s only, never a name, and its `removable` marks go
+   nowhere. **`remove-programs`' `PROGRAMS TO REMOVE` block** is for the operator's read-back and the
+   ledger's removal entry, ids only. From a preview walk, only the `would erase … row(s)` lines and the total.
 
 10. **A correction's `name` describes the DEFECT, never the person.** `kb-swings-2026-09-28`, not a
     child's first name — this repo is public and these rows belong to minors (AGENTS.md → "No personal
@@ -117,6 +122,7 @@ before it is run, so a row lands here as `pending` and is dated in a follow-up c
 | `erase-household`                    | A household asked to be deleted, with everyone in it; never names one                              | PRIV-3            | standing — never dated |
 | `erasure-account-recheck`            | Before a household erasure deletes a sign-in account: does it still have a live membership?        | PRIV-3            | standing — never dated |
 | `erase-athlete`                      | One athlete asked to be erased, or their household asked for them; never names one                 | PRIV-3            | standing — never dated |
+| `remove-programs`                    | A household asked for programs no one's data refers to to be removed; never names one              | PRIV-3            | standing — never dated |
 
 ⚠️ **`household-claim-2026-10-25` carries NEITHER target in this table, deliberately.** It takes a
 household `public_id` and a Clerk user id from the **environment**, and both are personal data in a

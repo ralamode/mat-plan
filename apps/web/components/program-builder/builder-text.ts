@@ -22,8 +22,15 @@ import {
   type Weekday,
 } from '@mat-plan/shared';
 
-import { AMEND_COPY, HOME_LINK, itemCountText, PROGRAMS_LABEL } from '@/lib/constants';
-import { formatDayShort, onDayText } from '@/lib/date';
+import {
+  AMEND_COPY,
+  HOME_LINK,
+  itemCountText,
+  OPTIONAL_LABEL,
+  PROGRAMS_LABEL,
+  SAVE_FAILED,
+} from '@/lib/constants';
+import { formatDayShort, lastDayText, onDayText, unbrokenDay, weekdayName } from '@/lib/date';
 import { formatValueUnit } from '@/lib/entries/format-value-unit';
 import { APP_LOCALE } from '@/lib/i18n/locale';
 import { formatList, plural, quote } from '@/lib/i18n/plural';
@@ -77,11 +84,8 @@ export const BUILDER_COPY = {
   newWorkout: '+ New workout',
   week: 'Week',
   restDay: 'Rest day',
-  optional: '(optional)',
+  optional: OPTIONAL_LABEL,
 } as const;
-
-/** What a refused write says when trying again is the only advice. */
-export const SAVE_FAILED = 'Couldn’t save. Try again.';
 
 /**
  * Text typed the way the schemas store it: runs of whitespace (a pasted tab or line break
@@ -126,19 +130,6 @@ export const renameLabel = (program: string) => `${BUILDER_COPY.rename} ${progra
 export const takeOffLabel = (athlete: string) => `${BUILDER_COPY.takeOff} ${athlete}`;
 export const takingOffLabel = (athlete: string) => `${BUILDER_COPY.takingOff} ${athlete}`;
 
-/**
- * A short day with no-break spaces inside it, "Fri,\u00a0Nov\u00a020", so a wrapping line (Home's
- * tile, the Put-on dialog) never splits the date across two lines (15 PR 3's UX review).
- */
-export const unbrokenDay = (day: string) => formatDayShort(day).replace(/ /g, '\u00a0');
-
-/**
- * An athlete's last day, the one rule for "Who's on it" and the Put-on dialog: "last day today" when
- * it is today (as recorded, C15; Take off only ever writes today), else the date.
- */
-export const lastDayText = (day: string, today: string) =>
-  `last day ${day === today ? 'today' : unbrokenDay(day)}`;
-
 /** A start after today, "starts Fri, Nov 20": the program page's athlete line and Home's tile. */
 export const startsText = (day: string) => `starts ${unbrokenDay(day)}`;
 
@@ -166,13 +157,6 @@ export function takenOffText(athlete: string, program: string, started: boolean)
 
 export function takeOffFailedText(athlete: string): string {
   return `Couldn’t take ${athlete} off. Try again.`;
-}
-
-/** A weekday's name, from a fixed week that starts on a Sunday (2026-11-15). */
-export function weekdayName(weekday: number, style: 'long' | 'short' = 'long'): string {
-  return new Intl.DateTimeFormat(APP_LOCALE, { weekday: style, timeZone: 'UTC' }).format(
-    new Date(Date.UTC(2026, 10, 15 + weekday)),
-  );
 }
 
 /** "6 items · Used Mon, Tue" or "… · Not on any day yet". */
@@ -213,6 +197,13 @@ export const EDITOR_COPY = {
   chooseUnit: 'Choose…',
   instructions: 'Instructions',
   instructionsHint: 'Shown with the item, every time.',
+  // Counts live only in the number boxes (maintainer, 2026-12-06): a count written here goes
+  // stale when the boxes change. "Here" rather than "above": the hint is read as the field's
+  // description, with no layout to point at.
+  instructionsSetsRepsHint:
+    'Shown with the item, every time. No set or rep counts here; for a split, write “half the sets”.',
+  instructionsSetsHint:
+    'Shown with the item, every time. No set counts here; for a split, write “half the sets”.',
   rest: 'Rest',
   restPlaceholder: 'e.g. 90 s after each round',
   supersetIntro: `A superset is items done back to back. Tap “${LINK_NEXT}” under an item; add a third the same way.`,
@@ -229,6 +220,13 @@ export const EDITOR_COPY = {
   alreadyLast: 'Already last.',
   nameTaken: 'A workout with this name is already in this program.',
 } as const;
+
+/** The instructions field's hint: it names the counts the card's own boxes hold, and no others. */
+export function instructionsHint(fields: { readonly sets: boolean; readonly reps: boolean }) {
+  if (fields.sets && fields.reps) return EDITOR_COPY.instructionsSetsRepsHint;
+  if (fields.sets) return EDITOR_COPY.instructionsSetsHint;
+  return EDITOR_COPY.instructionsHint;
+}
 
 /** The program page's bar after a workout's Save, once the editor has gone (`arrival.ts`). */
 export const workoutSavedText = (workout: string) => `${workout} saved.`;
@@ -697,6 +695,8 @@ export function startEffectText(
   when: 'today' | 'tomorrow',
   workouts: readonly string[],
   next: { day: string; workouts: readonly string[] } | null,
+  /** The start's weekday has a workout but is not one of the picked days (spec P1; UX N2). */
+  notTheirDay = false,
 ): string {
   const day = when === 'today' ? 'Today' : 'Tomorrow';
   const kept = when === 'today' ? ' What they’ve already logged today stays.' : '';
@@ -704,7 +704,8 @@ export function startEffectText(
     return `${day}: ${formatList(workouts)} ${workouts.length > 1 ? 'go' : 'goes'} on their page.${kept}`;
   }
   const first = next ? ` Their first workout is ${formatDayShort(next.day)}.` : '';
-  return `${day}: nothing from this program.${first}${kept}`;
+  const none = notTheirDay ? ' isn’t one of their days.' : ': nothing from this program.';
+  return `${day}${none}${first}${kept}`;
 }
 
 /**
@@ -738,7 +739,7 @@ export const COPY_COPY = {
   chooseProgram: 'Choose a program',
   chooseFirst: 'Choose where to copy it',
   days: 'On which days',
-  optional: '(optional)',
+  optional: OPTIONAL_LABEL,
   labelHint: 'Shown above the workout on those days.',
   separate: 'The copy is separate: editing one never changes the other.',
   /** The copy's permanence, as `BUILDER_COPY.createHint` says the program's (H7 (a)). */

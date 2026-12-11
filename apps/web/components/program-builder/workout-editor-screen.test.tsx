@@ -7,6 +7,9 @@ import {
   WORKOUT_NAME_MAX,
   type ProgramActions,
   TRACKING_TYPE_FIELDS,
+  TRACKING_TYPES,
+  type TrackingType,
+  type WorkoutDraft,
 } from '@mat-plan/shared';
 import { heavyADraft, newWorkoutEmpty, programsList } from '@mat-plan/shared/program/fixtures';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -20,7 +23,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace }) }));
 
 import { SAVING_LABEL } from '@/lib/constants';
 
-import { takeArrival } from './arrival';
+import { takeArrival } from '@/lib/arrival';
 import {
   backToLabel,
   BUILDER_COPY,
@@ -38,7 +41,7 @@ import {
   workoutSavedText,
 } from './builder-text';
 import { unitFieldId } from './editor-draft';
-import { programPath } from './routes';
+import { programPath } from '@/lib/program-routes';
 import { tapClock } from './test-taps';
 import { WorkoutEditorScreen } from './workout-editor-screen';
 
@@ -869,6 +872,53 @@ describe('WorkoutEditorScreen (FAM-1 8)', () => {
       await frames();
       expect(screen.getByRole('status').textContent).toBe('');
     });
+  });
+});
+
+describe('the instructions hint names only the counts the card has boxes for', () => {
+  // Pinned by hand, not derived from TRACKING_TYPE_FIELDS, so a type that gains or loses a box
+  // fails here until its hint is checked (maintainer, 2026-12-06: counts live in the boxes).
+  const EXPECTED: Record<TrackingType, string> = {
+    check: EDITOR_COPY.instructionsHint,
+    count: EDITOR_COPY.instructionsHint,
+    duration: EDITOR_COPY.instructionsHint,
+    reps: EDITOR_COPY.instructionsSetsRepsHint,
+    weight_reps: EDITOR_COPY.instructionsSetsRepsHint,
+    time_sets: EDITOR_COPY.instructionsSetsHint,
+    distance: EDITOR_COPY.instructionsSetsHint,
+  };
+  const everyType: WorkoutDraft = {
+    ...heavyADraft,
+    items: TRACKING_TYPES.map((trackingType, i) => {
+      const { sets, reps, slot } = TRACKING_TYPE_FIELDS[trackingType];
+      return {
+        ...heavyADraft.items[0]!,
+        prescriptionClientId: `00000000-0000-7000-8000-0000000091${String(i).padStart(2, '0')}`,
+        itemName: trackingType,
+        trackingType,
+        sets: sets ? 3 : null,
+        targetReps: reps ? '8' : null,
+        quantities: slot ? [{ slot, unit: unitsForTrackingType(trackingType)[0]!, value: 10 }] : [],
+        superset: null,
+        restAfter: null,
+      };
+    }),
+  };
+
+  it('is the field’s description on every type: sets and reps, sets only, or neither', () => {
+    editor({}, everyType);
+    const seen = cards().map((card) => {
+      const field = within(card).getByLabelText(new RegExp(`^${EDITOR_COPY.instructions}`));
+      const described = (field.getAttribute('aria-describedby') ?? '').split(' ');
+      const hint = described.map((id) => document.getElementById(id)?.textContent);
+      return [within(card).getByRole('heading').textContent, hint[0]];
+    });
+    expect(seen).toEqual(TRACKING_TYPES.map((type) => [type, EXPECTED[type]]));
+    // The two new hints say what not to write here, and are short enough for a 360px card.
+    for (const hint of [EDITOR_COPY.instructionsSetsRepsHint, EDITOR_COPY.instructionsSetsHint]) {
+      expect(hint).toMatch(/^Shown with the item, every time\. No set /);
+      expect(hint.length).toBeLessThanOrEqual(100);
+    }
   });
 });
 

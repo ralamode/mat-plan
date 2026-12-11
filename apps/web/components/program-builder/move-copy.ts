@@ -1,10 +1,308 @@
+import {
+  addDays,
+  localWeekday,
+  MAX_MOVED_ONTO_DAY,
+  MOVE_REASON_LABELS,
+  type MoveReason,
+  type MoveWorkoutRefusal,
+} from '@mat-plan/shared';
+
+import { formatDayShort, weekdayName } from '@/lib/date';
+import { formatList } from '@/lib/i18n/plural';
+
+import { startingNamesText } from './builder-text';
+
 /**
- * **The program page's words for moving a workout and changing an athlete's days** (BETA1-G1 chunk 0
- * PR 9, P36; spec P2). Lane P's module: chunk 4a fills it, including the move's and Change days'
- * refusal lines, each a function of its context (`Record<MoveWorkoutRefusal, (ctx) => { message,
- * reload }>`, plan P40), once PR 8 narrows the refusal subsets.
+ * **The program page's words for moving a workout and for an athlete's days** (BETA1-G1 chunk 0
+ * PR 9, P36; spec P1, P2). Lane P's module: chunk 4a fills it, including the move's and Change days'
+ * refusal lines, each a function of its context (`MOVE_REFUSAL_COPY`, plan P40).
+ *
+ * `moveDay` is the day card's word (lane L, spec D12); `moveADay` is the program page's row, which
+ * opens the same sheet for any of the athlete's coming days.
  */
 export const MOVE_COPY = {
   moveDay: 'Move day',
+  moveADay: 'Move a day',
   changeDays: 'Change days',
 } as const;
+
+/**
+ * **The days an athlete trains a program on** (spec P1; the accepted prototype's `days.*` and
+ * `puton.need.days`). Put on asks for them first; the Change days sheet reuses these words.
+ */
+export const DAYS_COPY = {
+  theirDays: 'Their days',
+  none: 'No days picked yet.',
+  /** Under a day the program has no workout on, in the day grid (the prototype's `strip.rest`). */
+  rest: 'rest',
+  everyDay: 'Every day',
+  /** Put on's intro once it asks for days: the step is said before it is met (UX N1). */
+  putOnIntro:
+    'This adds a program; their other programs stay. Pick who, then the days they train it.',
+  /** Two or more new people ticked: the contract takes one list of days for everyone put on. */
+  sameForAll:
+    'Everyone you tick gets these days. To give someone other days, put them on one at a time.',
+  pickToSee: 'Pick their days to see when they start.',
+} as const;
+
+const shortDays = (days: readonly number[]) => formatList(days.map((d) => weekdayName(d, 'short')));
+
+/** The day fieldset's legend: one new person's name, or "Their days". */
+export const daysLegend = (name: string | null) => (name ? `${name}’s days` : DAYS_COPY.theirDays);
+/** A day as its checkbox is read: "Monday: Strength", or "Monday" when it has no workout. */
+export const dayWorkoutsLabel = (day: number, workouts: readonly string[]) =>
+  workouts.length ? `${weekdayName(day)}: ${formatList(workouts)}` : weekdayName(day);
+/** A day it has none on: inactive, and said why. */
+export const dayRestLabel = (day: number) => `${weekdayName(day)}: no workout in this program`;
+/** The shortcut names the days it picks (UX S6): a later day added to the week is not one of them. */
+export const everyProgramDayLabel = (days: readonly number[]) =>
+  days.length === 7 ? DAYS_COPY.everyDay : `Every program day (${shortDays(days)})`;
+/** A workout none of the picked days has, with the days it is on: "Conditioning (Fri)". */
+export const leftOutText = (
+  name: string | null,
+  workouts: readonly { name: string; on: readonly number[] }[],
+) =>
+  `Not in ${name ? `${name}’s` : 'their'} week: ${formatList(
+    workouts.map((w) => `${w.name} (${shortDays(w.on)})`),
+  )}.`;
+/** Start tapped with someone new ticked and no day picked. */
+export const needDaysText = (name: string | null) =>
+  name ? `Pick ${name}’s days.` : 'Pick their days.';
+/** Above the footer once days are picked: who starts, and on which days, in one line (UX S4). */
+export const startingOnDaysText = (names: readonly string[], days: readonly number[]) =>
+  `${startingNamesText(names)}, on ${shortDays(days)}`;
+
+/** "Move a day", as the row's button is read: the visible words first (WCAG 2.5.3), then who. */
+export const moveADayLabel = (name: string) => `${MOVE_COPY.moveADay} for ${name}`;
+
+/** A day as a radio names it (prototype `dayLabel`): "Today, Sat, Nov 14", "Tomorrow, …", or the date. */
+export function moveDayLabel(day: string, today: string): string {
+  if (day === today) return `Today, ${formatDayShort(day)}`;
+  if (day === addDays(today, 1)) return `Tomorrow, ${formatDayShort(day)}`;
+  return formatDayShort(day);
+}
+
+/** A day inside a sentence: "today", "tomorrow", or the date. */
+export function moveDaySaid(day: string, today: string): string {
+  if (day === today) return 'today';
+  if (day === addDays(today, 1)) return 'tomorrow';
+  return formatDayShort(day);
+}
+
+/** The sheet's fixed words (the accepted prototype's `move.*`, adapted to a two-week window). */
+export const MOVE_SHEET_COPY = {
+  skip: 'Just skipping it? Leave it unlogged. Nothing after it moves.',
+  which: 'Which day',
+  to: 'Move to',
+  thisWeek: 'This week',
+  nextWeek: 'Next week',
+  reason: 'Why it’s moving',
+  optional: '(optional)',
+  noReason: 'No reason',
+  move: 'Move',
+  moving: 'Moving…',
+  needWhich: 'Pick which day to move.',
+  needTo: 'Pick a day to move it to.',
+  noDayLeft: 'No day this week or next can take it now.',
+  failed: 'Couldn’t save the move. Check the connection and try again.',
+  pastDay: 'The day has changed since this page opened. It now shows today; nothing was moved.',
+  movedHome: 'It’s already back on its own day. Nothing changed.',
+  reasonNotSaved: 'The reason wasn’t saved.',
+  target: {
+    home: 'Its own day. Choosing it puts the workout back.',
+    rest: 'Rest day',
+    full: `Already takes ${MAX_MOVED_ONTO_DAY} moved workouts, the most one day takes.`,
+  },
+} as const;
+
+/** The title: from a program's row, the athlete; from a day card, the workout. */
+export const moveSheetTitle = (from: { name: string } | { workout: string }) =>
+  'name' in from ? `Move one of ${from.name}’s days` : `Move ${from.workout}`;
+
+/** The occurrences are not on the read yet (absent is "not known", never "nothing coming"). */
+export const notListedYetText = (name: string) => `${name}’s coming workouts can’t be listed yet.`;
+
+/** Nothing left that a move can take: none listed at all, or only text rows. */
+export const nothingToMoveText = (name: string, anyListed: boolean) =>
+  anyListed
+    ? `${name} has nothing else coming up on this program this week or next.`
+    : `${name} has nothing coming up on this program this week or next.`;
+
+/** A "Which day" radio's name: "Today, Sat, Nov 14, Heavy B". */
+export const whichLabel = (day: string, today: string, workout: string) =>
+  `${moveDayLabel(day, today)}, ${workout}`;
+/** Under a moved entry. */
+export const movedFromText = (day: string, today: string) =>
+  `moved from ${moveDaySaid(day, today)}`;
+/** Today's started entry, as text. */
+export const startedStaysText = (workout: string) => `${workout} · started today, so it stays`;
+/** An entry first due too long ago to move, as text. */
+export const tooOldText = (workout: string, firstDueDay: string, today: string) =>
+  `${workout} · first due ${moveDaySaid(firstDueDay, today)}, too long ago to move`;
+
+/** Whose day moves, once one is picked: only this one, not the weekday for good. */
+export const onlyThisText = (day: string, today: string, name: string) =>
+  `Only ${moveDaySaid(day, today)} moves. ${name}’s other ${weekdayName(localWeekday(day))}s stay as they are.`;
+/** A picked entry already moved: where it came from. */
+export const alreadyMovedText = (home: string, on: string, today: string) =>
+  `This is the workout from ${moveDaySaid(home, today)}, already moved to ${moveDaySaid(on, today)}.`;
+export const earlierReasonText = (reason: MoveReason) =>
+  `Its earlier move gave a reason: ${MOVE_REASON_LABELS[reason]}.`;
+
+/** A "Move to" day that is text. */
+export const hereNowText = (workout: string) => `${workout} is here now.`;
+export const alreadyHasText = (workout: string) => `Already has ${workout}.`;
+export const homeNotOfferedText = (workout: string) =>
+  `Its own day, but ${workout} isn’t due there any more.`;
+/** A "Move to" choice's hint. No position is named: the day's order is by program first. */
+export const hasWorkoutsText = (workouts: readonly string[]) =>
+  `Has ${formatList(workouts)}. ${workouts.length + 1} workouts show that day.`;
+export const hasLoggedText = (workouts: readonly string[]) =>
+  `Has ${formatList(workouts)}, with logged work that stays as logged.`;
+
+/** Another program's workouts stay on the day this one leaves. */
+export const staysOnText = (programs: readonly string[], day: string, today: string) =>
+  `${formatList(programs)} stays on ${moveDaySaid(day, today)}.`;
+
+/** The footer's lead, once a day is picked. */
+export const moveLeadText = (name: string, workout: string, to: string, from: string) =>
+  `${name}: ${workout} on ${to}, not ${from}. This once.`;
+export const reasonLeadText = (reason: MoveReason) => `Reason: ${MOVE_REASON_LABELS[reason]}.`;
+/** The action: "Move to Tue, Nov 17", or "Move" before a day is picked. */
+export const moveActionText = (to: string | null) => (to ? `Move to ${to}` : MOVE_SHEET_COPY.move);
+
+/** A success, from the receipt's days. */
+export function movedText(
+  ctx: { workout: string; fromDay: string; toDay: string; firstDueDay: string; today: string },
+  reasonPicked: boolean,
+): string {
+  const to = moveDaySaid(ctx.toDay, ctx.today);
+  if (ctx.fromDay === ctx.toDay)
+    // Step 7 wrote nothing: a lost answer's retry with a new reason stores no reason either.
+    return [`${ctx.workout} is already on ${to}. Nothing changed.`]
+      .concat(reasonPicked ? [MOVE_SHEET_COPY.reasonNotSaved] : [])
+      .join(' ');
+  if (ctx.toDay === ctx.firstDueDay) return `${ctx.workout} is back on ${to}.`;
+  return `Moved ${ctx.workout} to ${to}. To put it back, use ${MOVE_COPY.moveADay} again.`;
+}
+
+/** What the sheet does after a refusal: stay (a retry), mark the day, or reload a stale page. */
+export type MoveThen = 'stay' | 'mark' | 'stale';
+
+/** A refusal's context: who, which workout, the day asked for and the day it is on, and whether it was a move home. */
+export type MoveRefusalContext = {
+  name: string;
+  workout: string;
+  /** The day asked for, as said in a sentence. */
+  to: string;
+  /** The day it is on now, as said in a sentence. */
+  on: string;
+  home: boolean;
+};
+
+const sentenceStart = (said: string) => said.charAt(0).toUpperCase() + said.slice(1);
+const changedElsewhere = (c: MoveRefusalContext) =>
+  `${c.name}’s week changed somewhere else. It now shows the latest; nothing was moved.`;
+const stale = (line: string) => ({ line, then: 'stale' as const });
+
+/**
+ * **Every word a move answers, with its line and what follows** (plan P40). A new word in
+ * `MOVE_WORKOUT_REFUSALS` is a compile break here, on purpose. `started`, `past_day`,
+ * `already_on_day` and `out_of_window` reach the sheet only from a stale page (it offers no choice
+ * the write is sure to refuse), so they reload; `limit_reached` and a move home's `not_scheduled`
+ * are the two the list cannot predict, so they mark the day instead.
+ */
+export const MOVE_REFUSAL_COPY: Record<
+  MoveWorkoutRefusal,
+  (c: MoveRefusalContext) => { line: string; then: MoveThen }
+> = {
+  retry: () => ({ line: MOVE_SHEET_COPY.failed, then: 'stay' }),
+  limit_reached: (c) => ({
+    line: `${sentenceStart(c.to)} already takes ${MAX_MOVED_ONTO_DAY} moved workouts, the most one day takes. Pick another day.`,
+    then: 'mark',
+  }),
+  not_scheduled: (c) =>
+    c.home
+      ? { line: `${c.workout} isn’t due on its own day any more. Pick another day.`, then: 'mark' }
+      : stale(changedElsewhere(c)),
+  started: (c) =>
+    stale(`${c.workout} has been started, so it stays on ${c.on}. Nothing was moved.`),
+  past_day: () => stale(MOVE_SHEET_COPY.pastDay),
+  not_found: (c) => stale(changedElsewhere(c)),
+  invalid: (c) => stale(changedElsewhere(c)),
+  already_on_day: (c) => stale(changedElsewhere(c)),
+  out_of_window: (c) => stale(changedElsewhere(c)),
+  moved_home: () => stale(MOVE_SHEET_COPY.movedHome),
+};
+
+/**
+ * **Move back, on the program page's status bar** (BETA1-G1 P2b; spec P2's toast rule). The line
+ * names whose workout moved and from which day: two siblings can share a workout, and the button
+ * stays while the parent scrolls. "Move back" is spelled here and in lane L's `day-copy.ts` until
+ * crossing 1's integration makes one import the other (a Tech-Debt row).
+ */
+export const MOVE_BACK_COPY = {
+  moveBack: 'Move back',
+  movingBack: 'Moving back…',
+  failed: 'Couldn’t move it back. Check the connection and try again.',
+} as const;
+
+/**
+ * Spoken only, in the same live region: focus is back on the row, dozens of Tab stops away. Named
+ * by the button's own label, "Move back" or "Move to Sat" (UX-1, WCAG 2.5.3).
+ */
+export const atTheBottomText = (label: string) => `${label} is at the bottom of the screen.`;
+
+/** The context of one move the bar talks about: who, which workout, and its days as said. */
+export type MoveBackContext = { name: string; workout: string; from: string; to: string };
+
+/** "Moved Ana’s Heavy B from today to tomorrow." */
+export const movedLineText = (c: MoveBackContext) =>
+  `Moved ${c.name}’s ${c.workout} from ${c.from} to ${c.to}.`;
+/** A move with no Move back offered: P2a's way back stays, visible. */
+export const movedNoBackText = (c: MoveBackContext) =>
+  `${movedLineText(c)} To put it back, use ${MOVE_COPY.moveADay} again.`;
+/** A move home from the sheet, and Move back's success: it was on that day before, either way. */
+export const backOnText = (c: MoveBackContext) =>
+  `${c.name}’s ${c.workout} is back on ${c.to}, not ${c.from}.`;
+
+/** The button's accessible name: the visible words first (WCAG 2.5.3), then whose workout. */
+export const moveBackName = (back: string, c: Pick<MoveBackContext, 'name' | 'workout'>) =>
+  `${MOVE_BACK_COPY.moveBack} to ${back}, ${c.name}’s ${c.workout}`;
+export const movingBackName = (back: string, c: Pick<MoveBackContext, 'name' | 'workout'>) =>
+  `Moving back to ${back}, ${c.name}’s ${c.workout}…`;
+/**
+ * After a move home from the sheet, "Move back" would read as the step just done: the button says
+ * where it goes, "Move to Wed" (the weekday, so it fits the button's width).
+ */
+export const moveToWeekdayLabel = (day: string) =>
+  `Move to ${weekdayName(localWeekday(day), 'short')}`;
+export const moveToName = (back: string, c: Pick<MoveBackContext, 'name' | 'workout'>) =>
+  `Move to ${back}, ${c.name}’s ${c.workout}`;
+export const movingToName = (back: string, c: Pick<MoveBackContext, 'name' | 'workout'>) =>
+  `Moving to ${back}, ${c.name}’s ${c.workout}…`;
+
+/** A Move back refusal's context: the day it was sent back to (`to`), and where it sits (`on`). */
+export type MoveBackRefusalContext = { name: string; workout: string; to: string; on: string };
+
+/** Move back's own refusal lines, as alerts; any other refusal is `MOVE_REFUSAL_COPY`'s (stale). */
+export const MOVE_BACK_REFUSAL_COPY = {
+  limit_reached: (c: MoveBackRefusalContext) =>
+    `${sentenceStart(c.to)} already takes ${MAX_MOVED_ONTO_DAY} moved workouts, the most one day takes, so ${c.name}’s ${c.workout} stays on ${c.on}. Use ${MOVE_COPY.moveADay} to pick another day.`,
+  /** Only for a Move back to the workout's own day; elsewhere `not_scheduled` is a stale page. */
+  not_scheduled: (c: MoveBackRefusalContext) =>
+    `${c.workout} isn’t due on ${c.to} any more, so ${c.name}’s ${c.workout} stays on ${c.on}. Use ${MOVE_COPY.moveADay} to pick another day.`,
+  already_on_day: (c: MoveBackRefusalContext) =>
+    `${c.workout} is already on ${c.to}, so ${c.name}’s ${c.workout} stays on ${c.on}.`,
+} as const;
+
+/**
+ * A row's "Moved" line: "Moved: Heavy B, Mon, Nov 16" and "Wed, Nov 18", with the workout's own
+ * day first. The caller puts an `aria-hidden` arrow and an `sr-only` " to " between them.
+ */
+export const movedRowParts = (o: { name: string; firstDueDay: string; onDay: string }) => ({
+  lead: `Moved: ${o.name}, ${formatDayShort(o.firstDueDay)}`,
+  /** What a screen reader says for the arrow, which is hidden from it. */
+  spokenTo: ' to ',
+  now: formatDayShort(o.onDay),
+});

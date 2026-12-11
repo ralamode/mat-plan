@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index 495add259..10ae8eaf8 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1488,7 +1488,7 @@ const removeProgramsEntry: Correction = {
+           ? null
+           : report.grain !== 'programs'
+             ? `aborted: the removal reported ${report.grain} grain; rolled back, nothing erased`
+-            : removalDigestIssue(process.env[EXPECT_REMOVE_PROGRAMS], programs, report.copiesKept),
++            : null,
+       notFound: { household: NOT_FOUND.household },
+       accounts: async (_txDb, _scope, report, at) =>
+         removalLines(programs, copiesOf(report), {

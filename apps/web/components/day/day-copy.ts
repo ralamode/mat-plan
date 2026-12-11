@@ -1,9 +1,17 @@
-import { localWeekday, ROW_REFUSAL, type DayPlan, type RowRefusal } from '@mat-plan/shared';
+import {
+  addDays,
+  localWeekday,
+  ROW_REFUSAL,
+  type DayPlan,
+  type RowRefusal,
+} from '@mat-plan/shared';
 
-import { BUILDER_COPY, SAVE_FAILED, weekdayName } from '@/components/program-builder/builder-text';
+import { weekdayName } from '@/lib/date';
 import {
   ATHLETE_SWITCHER_LABEL,
   NOT_SAVED_RELOAD,
+  PROGRAMS_LABEL,
+  SAVE_FAILED,
   UNDO_LABEL,
   VALUE_JOINER,
 } from '@/lib/constants';
@@ -42,20 +50,33 @@ export const DAY_COPY = {
    * `noun` names what to fix ("load", "distance", "number").
    *
    * `unticked`: the row was un-ticked this visit, so it says what it held (`was`, "27.5 pounds"),
-   * and offers the ✓ only while the ✓ really puts it back (nothing typed over it).
+   * and offers the ✓ only while the ✓ really puts it back (nothing typed over it). `logs`: a set
+   * un-ticked on an earlier visit (chunk 3a L1-1), whose empty load field the ✓ fills from the
+   * prescription (#962 E2), says what the ✓ will store ("12.5 kilograms"; maintainer, 2026-12-10,
+   * lane/day-page/held-unit-after-reload); once a load is typed, `typedLoad` takes its place, so
+   * the line keeps its length under a thumb (D20).
    */
   otherUnit: (
     from: string,
     to: string,
-    { noun, unticked }: { noun: string; unticked: { was: string; canPutBack: boolean } | null },
+    {
+      noun,
+      unticked,
+    }: {
+      noun: string;
+      unticked: { was: string; canPutBack: boolean; logs?: string | null } | null;
+    },
   ) => {
     const changed = `before the workout changed to ${to || 'a plain number'}.`;
     if (unticked) {
       const said = `Logged as ${unticked.was} ${changed}`;
-      return unticked.canPutBack ? `${said} Tap ✓ to put it back.` : said;
+      if (unticked.canPutBack) return `${said} Tap ✓ to put it back.`;
+      return unticked.logs ? `${said} Tap ✓ to log ${unticked.logs}.` : said;
     }
     return `Logged ${from ? `in ${from}` : 'as a plain number'} ${changed} Ask whoever changed it to fix the ${noun}.`;
   },
+  /** What a ✓ logs once a load is typed over a set held in an old unit (`otherUnit`'s `logs`). */
+  typedLoad: 'what you typed',
   /** What the other-unit line asks to have fixed, by the row's type (12d-iii). */
   otherUnitNoun: { load: 'load', distance: 'distance', number: 'number' },
   /** 12c-iii (D38): a finished part's word for folding to one line, and its name. */
@@ -95,13 +116,27 @@ export const DAY_COPY = {
   /**
    * P4 (and P35): the old day's line names the workout that left it, and the new day's line says
    * where it came from; each adds the reason only when one was given. `day` is `formatDayShort`'s;
-   * `reason` is the reason as shown.
+   * `reason` is the reason as shown. `program` is given on a day the athlete is on two or more
+   * programs, as the card's heading names it then (chunk 3a L1-3; the prototype's `day.movedAway`).
    */
-  movedTo: (workout: string, day: string, reason?: string) =>
-    reason ? `${workout} moved to ${day} · ${reason}` : `${workout} moved to ${day}`,
+  movedTo: (workout: string, day: string, reason?: string, program?: string) => {
+    const what = program ? `${workout} (${program})` : workout;
+    return reason ? `${what} moved to ${day} · ${reason}` : `${what} moved to ${day}`;
+  },
   goTo: (day: string) => `Go to ${day}`,
   movedHere: (day: string, reason?: string) =>
     reason ? `Moved here from ${day} · ${reason}` : `Moved here from ${day}`,
+  /**
+   * P4: what the card's Move day line says once the workout is started, in place of the control
+   * (chunk 3a L1-3; the prototype's `day.staysToday`, `staysYesterday`, `staysPast`). A started
+   * workout cannot move (RG38), and the line keeps its place so nothing below it moves.
+   */
+  stays: (day: string, today: string) =>
+    day === today
+      ? 'Started today, so it stays on today.'
+      : day === addDays(today, -1)
+        ? 'Started yesterday, so it stays on yesterday.'
+        : 'Started that day, so it stays there.',
   /** P2: the toast's way back after a move, and its name with the day it goes back to. */
   moveBack: MOVE_BACK,
   moveBackLabel: (day: string) => `${MOVE_BACK} to ${day}`,
@@ -230,7 +265,7 @@ export const PROGRAM_COPY = {
   notYetLogHere: 'Bodyweight and practice log here.',
   notYetPutOn: (athlete: string) => `Put ${athlete} on a program to see their workouts.`,
   /** The Programs page's own heading, so the link and the page it opens cannot drift. */
-  programs: BUILDER_COPY.programs,
+  programs: PROGRAMS_LABEL,
   notThisDay: 'Not on a program on this day.',
   /**
    * Today, for an athlete whose program starts tomorrow (`startsTomorrow`; D46, maintainer,

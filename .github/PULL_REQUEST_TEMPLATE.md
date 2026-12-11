@@ -27,7 +27,9 @@
 <!-- 🔴 AND THE MILESTONE'S PROGRESS CHART, if you kept this section. Copy the canonical Mermaid step
      chart from the milestone doc (docs/milestones/<id>.md), mark done steps ✅ and give THIS PR's
      step a `style` line (`style <id> fill:#fde68a,stroke:#b45309,color:#111827`), so a reviewer
-     sees what is still between here and the finish without opening the milestone. The milestone doc
+     sees what is still between here and the finish without opening the milestone. A Gantt chart
+     (Beta 1's) has no `style` line: mark THIS PR's bar `active` and append `(this PR #NNN)` to its
+     label, in this copy only. The milestone doc
      owns the chart — copy it, do not reword it; if the ordering has changed, fix the milestone in
      this PR too.
 

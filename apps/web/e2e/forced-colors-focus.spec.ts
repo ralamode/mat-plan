@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { PROGRAMS_PATH } from '../components/program-builder/routes';
+import { PROGRAMS_PATH } from '../lib/program-routes';
 import {
   ADD_ATHLETE_PATH,
   APP_HOME_PATH,

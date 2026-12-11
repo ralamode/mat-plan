@@ -254,36 +254,12 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
 - **Impact:** low. A keyboard user on a phone or tablet (a hardware keyboard, or switch access)
   starts again from the top of the page after a switch, as before #851. One who presses Tab while
   the loading state is up lands on the remembered row's first pill, and loses that focus to `<body>`
-  too when the page lands and replaces the row.
+  too when the page lands and replaces the row. A screen-reader user loses the landing cue too: a
+  slow switch says "Loading…" (`components/layout/loading-announcer.tsx`), but the day page's title
+  never names the athlete, so between two athletes on one day nothing says the page has arrived. The
+  focus restored to the `aria-current` pill ("Athlete 2, current page") would be that cue.
 - **Proposed fix:** track focus in the switcher's `<nav>` (found by `ATHLETE_SWITCHER_LABEL`) as the
   rail's is tracked, and restore to its `aria-current` pill when the remembered or landed row mounts.
-- **Severity:** low.
-
-### The athlete page's loading state says "Loading…" to no one (added 2026-11-30, found while drawing the switcher row from memory)
-
-- **What & why it's debt:** `apps/web/app/p/[profileId]/loading.tsx` renders an `sr-only`
-  "Loading…" that mounts with its text already in it. A live region announces a change to content
-  that is already in the page, so a node that arrives with its text is never read, and this one is
-  not a live region at all. In place since the file was added (#380); nothing in this change made it
-  worse.
-- **Impact:** low. A screen-reader user who opens an athlete hears nothing until the page lands,
-  so a slow switch is silent.
-- **Proposed fix:** one announcer that lives in the shell, outside every Suspense boundary, and
-  sets its text when a fallback mounts, so a change is what reaches the screen reader.
-- **Severity:** low.
-
-### The athlete page's loading skeleton is the day page's shape on Rename and Routine (added 2026-11-30)
-
-- **What & why it's debt:** `apps/web/app/p/[profileId]/loading.tsx` is the nearest `loading.tsx`
-  for `/edit` and `/routine` too, which have no `loading.tsx` of their own, so opening either draws
-  the day page's header (back link, name, switcher row, the day nav's two rows) and its sections. The
-  real pages have a back link and a heading, then their form. In place since the file was added
-  (#380); found while drawing the switcher row from memory, which is gated to the day page's path for
-  this reason.
-- **Impact:** low. On a phone, the content moves up by about three rows when Rename or Routine
-  replaces the skeleton.
-- **Proposed fix:** a `loading.tsx` in each of `edit/` and `routine/` that mirrors its own page's
-  header, as `[profileId]/loading.tsx` mirrors the day page's.
 - **Severity:** low.
 
 ### A row's Reload is named only "Reload", and the failure sentence never mentions it (added 2026-12-01, the recast-announcement fix's UX lens)
@@ -340,28 +316,6 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
   before the re-render; count the amends). If it reproduces, keep the Change's in-flight state in a
   ref read by both `callOff` and `press`, as #845 did for the kept tap (`keptNow`).
 - **Severity:** low. Owner: Tech Debt lane.
-
-### A click on Settings in the nav rail shows nothing until the page renders (added 2026-11-30, td-nav-rail-memory)
-
-- **What & why it's debt:** `/settings` has no `loading.tsx`, so its nearest Suspense boundary is the
-  root's and a click on the rail's Settings row leaves the page it came from on screen, unmarked,
-  until `/settings` renders. Athletes and Programs now move the rail's outline at the click (their
-  fallbacks draw the remembered rail), so Settings is the one rail row with no feedback.
-- **Impact:** on a slow connection a parent may click again. No data risk.
-- **Proposed fix:** an `app/settings/loading.tsx` rendering `<AppShell busy current="settings">` with a
-  skeleton of the page's header, and a row in `app/pages-need-a-session.test.ts`'s `LOADING` list.
-- **Severity:** low. Pre-existing; found by the plan's UX lens.
-
-### The nav rail's athlete list scrolls back to the top when the rail mounts (added 2026-11-30, td-nav-rail-memory)
-
-- **What & why it's debt:** the athlete `<ul>` scrolls on its own once a household has about nine or
-  more athletes (`nav-rail.tsx`). Every page renders its own rail, so landing on a page resets that
-  scroll, and since the rail's memory the fallback's rail resets it too. A parent who scrolled to
-  athlete 12 and clicked sees the list jump back to the top, with the clicked row out of view.
-- **Impact:** large households only (today's has three). The marked row is still in the list.
-- **Proposed fix:** scroll the `aria-current` row into view (`block: 'nearest'`) when a rail mounts,
-  from the memory module's existing mount effects, or carry the list's `scrollTop` in the memory.
-- **Severity:** low. Pre-existing on landing; found by the plan's UX lens.
 
 ### Ten Server Actions resolve the household two to four times per call (added 2026-11-30, PERF-3 2a)
 
@@ -637,9 +591,11 @@ client is already executing a query is deprecated and will be removed in pg@9.0`
 -exec` and the rest. `.claude/hooks/shell-commands.mjs` serves the guards that apply in every
   directory (`guard-process-kill.mjs`, `guard-hook-skip.mjs`, since 2026-11-21); the main-checkout
   guard keeps its own loop in `analyzeSegment`, fused with git-specific state (the directory, `GIT_*`
-  env, `-C`), so lifting it is a refactor of a 962-line guard with 221 cases.
+  env, `-C`, and since 2026-12-09 shell variables), so lifting it is a refactor of a ~1,100-line guard.
 - **Impact:** a wrapper added to one walk (a new `pnpm` form, `parallel`) is missed by the other, so
-  the main-checkout guard and the other two can disagree about a command.
+  the main-checkout guard and the other two can disagree about a command. Seen once: both walks read
+  an assignment after a keyword (`then HUSKY=0 git commit`) as the command name, and the fix had to
+  be made twice ([plan](./plans/td-narrow-main-checkout-guard.md)).
 - **The fix:** have `guard-main-checkout.mjs` consume `shell-commands.mjs`, with a callback for its
   per-segment git state, and run `hooks.test.sh`'s wrapper cases against all three guards.
 - **Severity:** low. All three guards are best-effort and say so; each wrapper has a case in
@@ -799,9 +755,18 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
   `sessions.client_id` and `supersets.client_id` are server-minted now, so their indexes no longer
   arbitrate a replay.
 
-- **Why not dropped:** production rows still hold all of these, and the export still reads them.
-- **Fix:** a separate expand→contract change per column, once the export no longer needs them
-  ([plan](./plans/legacy-1-retire-strength-path.md) → "Left in the schema").
+- **Why not dropped, column by column** (corrected 2026-12-10: this said the export reads all of
+  them; it reads two):
+  - `sessions.day_role` (the strength log's `session_type` column) and the NULL arm of
+    `entries.prescribed_snapshot` (the export's fallback join, `apps/web/lib/dal/export.ts`) are
+    **exported**, so they wait on a change to the export that stops carrying them;
+  - `sessions.feel`, `supersets.label` and `note`, `ramp_targets` and the superset-order inserts
+    are **not exported** ([data-inventory.md](./privacy/data-inventory.md) §6). They wait on the
+    maintainer's count of the values production still holds, taken after Beta 1's G1a migrations
+    have applied; a zero count lets them go.
+- **Fix:** a separate expand→contract change per column, once its trigger above has fired
+  ([plan](./plans/legacy-1-retire-strength-path.md) → "Left in the schema"). Held, not planned
+  now (board, 2026-12-10): the values are the families' own and nothing new accrues.
 - **Severity:** low.
 
 ### The day resolver's proof seeds the week, prescriptions and assignments by direct insert (added 2026-11-16, FAM-1 step 12a-i; reworded at 12a-ii)
@@ -1194,6 +1159,13 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
 
 ### `profiles.birthdate` holds nothing and has no owner (added 2026-10-07, PRIV-1)
 
+> **Owned by `ID-1` since 2026-11-07, and held until after Beta 1.** `ID-1`'s keep-open item 5 in
+> [plan.md](./plan.md) takes the column: an ADR, then one age policy, then any first write. The
+> maintainer decided on 2026-11-17 that no birthday is collected in Beta 0 or Beta 1 and that `ID-1`
+> revisits it after Beta 1. Until then the column stays, since dropping it now would decide that
+> question for `ID-1`. **Trigger:** `ID-1`'s revisit after Beta 1. The text below is the original
+> record; its "no owner" predates that decision.
+
 - **What & why:** `profiles.birthdate` has **no writer, no reader, no UI and no seed value** anywhere
   outside the migration that created it. A personal-data column about a minor that collects nothing is
   pure liability: the app never asks for a date of birth, but the public schema says it could, and the
@@ -1529,49 +1501,6 @@ success.` Harmless there — nothing referenced the files yet.
   rather than shape-shaped — GAP-3's backfill step is the candidate.
 - **Severity:** medium — the highest-value DB gates now exist; this is the remaining one, and it is the one
   that costs money and a token rather than a workflow step.
-
-### The `day_role` schedule is a hardcoded app const, not data (V1-10 slice 2)
-
-> 📐 **Shape decided: [ADR 0007](./decisions/0007-scheduling-model.md).** The weekday set becomes rows
-> on a block↔athlete assignment; the rotation anchor and ordered list go on `program_blocks`. Promoting
-> the resolver to `packages/shared` **retires this row's "nothing in the DB or engine may depend on it"
-> clause**, because `db:verify` will run the identical function the app does.
-
-- **What & why (V1-10 slice 2):** which `day_role` a calendar day programs lives in
-  `apps/web/lib/programming/day-role-schedule.ts`. ⚠️ **Corrected 2026-10-07:** this row described it as
-  a Mon/Wed/Fri weekday map named `DAY_ROLE_BY_WEEKDAY`; that const was **deleted in #151** and the live
-  mechanism is `resolveDayRole`, **epoch-day parity** over every calendar day with no rest day
-  (`:41-43`). The debt is unchanged — it is still one hardcoded const for the whole installation — but
-  the shape was wrong, and ADR 0005's panel finding R1 corrected the same stale name elsewhere. The
-  schedule genuinely belongs on the
-  `program_block` (a block _is_ a weekly plan), but a `block_schedule` table would ship a migration plus an
-  authoring UI for data exactly one household can author, in a slice whose whole point was "no migration".
-  So it is app **policy**, deliberately in `apps/web` and not `packages/shared` — it is not part of the
-  cross-boundary contract, and nothing in the DB or engine may depend on it.
-- **Impact:** low today (one household, one block, a split that hasn't changed). Two real limits: a second
-  household would silently inherit Ray's split, and changing a training day is a **code change + deploy**,
-  not an edit. There is no override affordance either (the panel deferred the `?strengthDay=` selector), so
-  lifting Strength B on a Tuesday shows no card — the coach just types the movements, today's behavior.
-- **Proposed fix:** ~~**Clerk / multi-household (v1.5)** is the promotion trigger.~~ **Amended 2026-09-18
-  — the trigger is now whichever of Clerk or MOT-1 lands first.** MOT-1's streak has to know what is
-  **due** on a given day or it breaks on a correctly-taken rest day, and that needs the same schedule
-  rows — for a **single** household, with no Clerk involved. Folded into **SCHED-1**
-  ([plan.md](./plan.md)), which treats scheduling as one primitive serving this const, `routine_config`'s
-  missing schedule, and the streak. Original reasoning, still correct as far as it went: Clerk /
-  multi-household (v1.5) is the promotion trigger. At that point the map
-  becomes per-block schedule rows (or a `program_blocks.schedule` column), `resolveDayRole` takes the
-  block, and this const is deleted. If a day-role override lands before then it must validate against the
-  **strength subset only** (`DAY_ROLE_TO_SESSION_TYPE[x] === 'strength'`), never all of `DAY_ROLES` — else a
-  conditioning role could be forced into a strength session.
-- **Severity:** low (accepted for the pre-Clerk single-household deployment; same class as the access gate).
-- **Related, same slice — the card can shift layout on first paint (CLS).** `getActiveTimeZone()` falls
-  back to `DEFAULT_TIME_ZONE` until `TimeZoneSync` writes the `tz` cookie and triggers `router.refresh()`
-  (V1-6c). For a device in a zone whose local weekday differs at that moment, the first paint can resolve a
-  different `day_role` — so this ~150px card can appear or disappear above the strength form after
-  hydration. Inherited from V1-6c, but the card is a much larger shifting block than anything V1-6c
-  introduced, and CLS < 0.1 is a stated budget. Harmless for Ray's household (one zone, cookie set after
-  the first visit). **Fix when it bites:** reserve height for the card, or resolve the zone before first
-  paint (a `middleware` hint) — the same change that would remove the V1-6c refresh flash generally.
 
 <a id="coach-routine-editor-no-real-authz-and-two-accepted-write-semantics-v1-18-pr-2"></a>
 

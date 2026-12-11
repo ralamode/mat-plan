@@ -54,6 +54,10 @@ export const metadata: Metadata = { title: 'Rename athlete' };
  *   (criterion 8, R1) — PROF-1 b.
  * - **No Program section** (ASSIGN-1 owns assignments) and **no Activities link** (criterion 11
  *   unlinks the routine editor until ACT-1).
+ *
+ * ⚠️ **Its loading placeholder copies this layout:** `rename-skeleton.tsx`, beside it, drawn by the
+ * athlete fallback (`../loading.tsx`). A line added above the form moves the form; move the
+ * skeleton with it (`e2e/athlete-skeleton.spec.ts` fails until you do).
  */
 export default async function RenameAthletePage({
   params,

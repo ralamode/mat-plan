@@ -56,8 +56,9 @@ Runner: **Vitest** (`pnpm test`) for unit / integration / component; **Playwrigh
 (added V0-11). Tests colocate as `*.test.ts(x)` next to the code they cover. Two CI jobs run them:
 the **`quality`** job runs the full **Vitest** suite (no database — the DAL is mocked, and `db:verify`
 checks the schema against in-memory **PGlite**), and the **`e2e`** job runs the **Playwright** smoke
-against a real **CI Postgres service** (migrated + seeded). **No check is required** in branch
-protection; green CI is the bar. `pre-push` runs only the tests the change reaches
+against a real **CI Postgres service** (migrated + seeded). Branch protection **requires only
+`quality` and `gitleaks`** (DX-5(a)); `e2e` and every other check can still be red at merge, so green
+CI is the bar ([AGENTS.md](../AGENTS.md) → "Local hooks vs CI merge-gates"). `pre-push` runs only the tests the change reaches
 (`pnpm test:changed`); CI runs them all.
 
 **Speed budget (enforced by review).** Unit / integration / component tests are **fast — sub-second,

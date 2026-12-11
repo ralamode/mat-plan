@@ -10,7 +10,7 @@ import { DayScreen } from '@/components/day/day-screen';
 import { dayPageView, lookAheadFallsBack, offersProgramsLink } from '@/components/day/day-notices';
 import { NotOnAProgram } from '@/components/day/not-on-a-program';
 import { ProgramLine } from '@/components/day/program-line';
-import { programPath, PROGRAMS_PATH } from '@/components/program-builder/routes';
+import { programPath, PROGRAMS_PATH } from '@/lib/program-routes';
 import { ExportControl } from '@/components/profiles/export-control';
 import { AppShell } from '@/components/layout/app-shell';
 import { TimeZoneSync } from '@/components/layout/tz-sync';
@@ -41,7 +41,7 @@ import {
   athleteEditPath,
   athletePath,
 } from '@/lib/constants';
-import { BodyweightSection } from './bodyweight-section';
+import { BodyweightSection, type PriorWeighIn } from './bodyweight-section';
 import { ClearDay } from './clear-day';
 import { ClearDayBanner } from './clear-day-banner';
 import { ClosedDayNotice } from './closed-day-notice';
@@ -61,9 +61,15 @@ import {
 export const runtime = 'nodejs';
 
 /**
- * The day's own records beside its plan: entries and clears together, then "Last time" (V1-24
- * 3b-bw), read only when the ✓ row renders (nothing weighed in, a writable day). `day` rides along so
- * the reader can check the records are for the day the page settled on.
+ * The day's own records beside its plan: entries and clears together, then the weigh-in before the
+ * day, read only when a section shows it. `day` rides along so the reader can check the records are
+ * for the day the page settled on.
+ *
+ * **The weigh-in before the day is one read with two readers** (`lastBodyweight`, strictly before
+ * `day`): "Last time" over the ✓ row (V1-24 3b-bw: nothing weighed in, a writable day), and, once a
+ * weight IS logged, its change since then (BETA1-G1 3a, R4 for L2-1; spec L12), on any day, a
+ * read-only one included. The two never render together, so the page still waits for at most one
+ * such read, after the entries (`day-page.reads.test.ts` holds the count on both kinds of day).
  */
 async function readDayRecords(profileId: string, day: string, writable: boolean) {
   // Independent reads → one round-trip (hot page, INP/LCP budget). The weekly ramp read left with the
@@ -76,9 +82,13 @@ async function readDayRecords(profileId: string, day: string, writable: boolean)
   // V1-24 PR 1a: every bodyweight row on the day (usually zero or one) — what makes the weigh-in
   // surface render the RECEIPT instead of an empty input. Derived from the entries (no extra query).
   const bodyweight = loggedBodyweight(entries);
-  const lastWeight =
-    bodyweight.length === 0 && writable ? await lastBodyweight(profileId, day) : null;
-  return { day, entries, clears, bodyweight, lastWeight };
+  const logged = bodyweight.length > 0;
+  const before = logged || writable ? await lastBodyweight(profileId, day) : null;
+  // "Last time": only where the ✓ row renders, exactly as before R4.
+  const lastWeight = logged ? null : before;
+  // Present only when read, so "not read" (nothing logged) is never mistaken for "no weigh-in before".
+  const priorWeighIn: PriorWeighIn | undefined = logged ? { weighIn: before } : undefined;
+  return { day, entries, clears, bodyweight, lastWeight, priorWeighIn };
 }
 
 /**
@@ -146,7 +156,7 @@ const resolveDayView = cache(async (profileId: string, d: string | undefined) =>
   if (!plan) notFound();
   // Read for the day the page shows, never another: a record read for a day that moved is read again.
   if (records?.day !== day) records = await readDayRecords(profile.id, day, writableOn(day));
-  const { entries, clears, bodyweight, lastWeight } = records;
+  const { entries, clears, bodyweight, lastWeight, priorWeighIn } = records;
   return {
     profile,
     canExportAthletes,
@@ -158,6 +168,7 @@ const resolveDayView = cache(async (profileId: string, d: string | undefined) =>
     clears,
     bodyweight,
     lastWeight,
+    priorWeighIn,
   };
 });
 
@@ -198,6 +209,7 @@ export default async function TodayPage({ params, searchParams }: DayPageProps) 
     clears,
     bodyweight,
     lastWeight,
+    priorWeighIn,
   } = await resolveDayView(profileId, viewedDayParam(await searchParams));
   // 🔴 **THREE reasons a day is read-only, and they must not be conflated** — the day (before
   // yesterday, or after today) and archive. `dayPageFlags` keeps them apart and is unit-tested; see
@@ -364,6 +376,7 @@ export default async function TodayPage({ params, searchParams }: DayPageProps) 
             amendable={amendable}
             logged={bodyweight}
             last={lastWeight}
+            prior={priorWeighIn}
           />
           <LifeSection
             profileId={profile.id}

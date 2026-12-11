@@ -4,7 +4,7 @@
 #
 #   bash .github/scripts/check-status-touched.test.sh
 set -uo pipefail
-source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh"
+source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh" || exit 1
 
 guard="$(cd "$(dirname "$0")" && pwd)/check-status-touched.mjs"
 tmp="$(mktemp -d)"

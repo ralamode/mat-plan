@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/button';
 import { CTA_CLASS } from '@/lib/constants';
 
 import { BUILDER_COPY, PENDING_CLASS } from './builder-text';
-import { NameField } from './name-field';
-import { programPath } from './routes';
+import { NameField } from '@/components/ui/name-field';
+import { programPath } from '@/lib/program-routes';
 import { useNameForm } from './use-name-form';
 
 const NAME_ID = 'new-program-name';

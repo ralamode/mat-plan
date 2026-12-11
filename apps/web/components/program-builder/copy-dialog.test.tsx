@@ -26,8 +26,8 @@ import {
   doubleText,
   targetPeopleText,
   thisProgramOption,
-  weekdayName,
 } from './builder-text';
+import { weekdayName } from '@/lib/date';
 import { ProgramScreen } from './program-screen';
 
 afterEach(cleanup);

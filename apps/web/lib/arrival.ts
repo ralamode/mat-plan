@@ -8,6 +8,10 @@
  * next takes it; a reload starts empty, so a page opened fresh never moves focus. It is taken once,
  * and only by the program it names, and only within `ARRIVAL_MS` of the Save: a navigation that
  * failed must not leave a message for a program page opened minutes later.
+ *
+ * Contract-owned since chunk 0 PR 13 (BETA1-G1): the editor writes it, the program page takes it,
+ * and the starter's copy writes it too. Per-document client state: never imported by a Server
+ * Component, whose module would be shared across requests.
  */
 export const ARRIVAL_MS = 5_000;
 

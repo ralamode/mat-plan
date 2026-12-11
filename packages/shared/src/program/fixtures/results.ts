@@ -89,9 +89,9 @@ export const CHANGE_DAYS_RESULTS = deepFreeze({
 } satisfies Record<string, ChangeDaysResult>);
 
 /**
- * A replay whose row has since changed (K5; `rowResultSchema`'s docblock): `unticked-set`'s Neck
- * bridge was re-ticked at 30 seconds, then amended to 45, and the first re-tick's lost response is
- * retried. The answer is the row as stored now, with `applied: false`. A replay of a row that is
+ * A replay whose row has since been amended (K5; `rowResultSchema`'s docblock): `unticked-set`'s
+ * Neck bridge, entry 1101, was brought back by a ✓ at 30 seconds, then amended to 45, and that ✓'s
+ * lost response is retried (the path `fakes.test.ts` drives, chunk 0 PR 13, P81). The answer is the row as stored now, with `applied: false`. A replay of a row that is
  * unchanged answers the original success instead, with no `applied`, so it has no value here.
  */
 export const ROW_RESULTS = deepFreeze({

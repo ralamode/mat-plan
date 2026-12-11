@@ -11,6 +11,7 @@ import {
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { DAY_COPY } from '../components/day/day-copy';
+import { WEIGH_IN_COPY } from '../components/day/weigh-in-copy';
 import {
   BUILDER_COPY,
   COPY_COPY,
@@ -21,9 +22,9 @@ import {
   startingNamesText,
   startLabel,
   WEEK_COPY,
-  weekdayName,
 } from '../components/program-builder/builder-text';
-import { PROGRAMS_PATH } from '../components/program-builder/routes';
+import { weekdayName } from '../lib/date';
+import { PROGRAMS_PATH } from '../lib/program-routes';
 import {
   ADD_ATHLETE_PATH,
   APP_HOME_PATH,
@@ -141,6 +142,16 @@ export const shownWeight = (value: string) =>
  * ⚠️ The split holds only within one LA calendar day: a run that crosses LA midnight shifts "today"
  * mid-run, so a later spec's yesterday can be an earlier spec's today. Rerun; nothing guards this.
  *
+ * **A far weight's note is confirmed, never waited out** (BETA1-G1 3a, R6; spec L13). A ✓ on a weight
+ * more than `BODYWEIGHT_SOFT_CHANGE` from the athlete's last weigh-in stores nothing and asks first.
+ * Whether it asks depends on which spec ran first: when `export-full-day` logs Athlete One's 84.5 lb
+ * yesterday before `log-bodyweight` logs their 72.5 lb today (under `fullyParallel`, either can land
+ * first), today's is 14% below it and the note asks. The reverse order meets none: the note measures
+ * from an earlier day only. So after the ✓ this
+ * waits for the receipt OR the note's "Save N lb", and taps Save when the note shows: it stores at
+ * once, where a second ✓ would be ignored inside the note's grace. Before the note ships the Save
+ * never appears and the step is the plain ✓.
+ *
  * Assumes the page is already authenticated and on a profile-scoped Today (`/p/[profileId]`).
  * `timeout` is only overridden for the cold warmup; the real coverage uses the default.
  */
@@ -158,6 +169,12 @@ export async function logBodyweight(
   if ((await input.count()) > 0) {
     await input.fill(value);
     await section.getByRole('button', { name: BODYWEIGHT_COPY.logLabel }).click();
+    const confirm = section.getByRole('button', {
+      name: WEIGH_IN_COPY.saveValue(shownWeight(value)),
+      exact: true,
+    });
+    await expect(saved.or(confirm)).toBeVisible(opts);
+    if (await confirm.isVisible()) await confirm.click();
     await expect(saved).toBeVisible(opts);
     // The ✓ that held focus has unmounted; the section's live island hands focus to Change
     // (V1-24 3b-bw, plan W6) rather than letting it drop to `<body>`.
@@ -269,7 +286,7 @@ export async function clearAnyPractice(page: Page): Promise<void> {
 
 /**
  * A program row on the day page: the item's card in its workout's region, and its ✓. Lifted from
- * `day-page.spec.ts` at FAM-1 15, when `program-builder.spec.ts` became the second spec to tick one.
+ * `day-page.spec.ts` at FAM-1 15, when the builder's journey (now `program-day-journey.spec.ts`) became the second spec to tick one.
  */
 export const programRowCard = (page: Page, workout: string, item: string) =>
   page

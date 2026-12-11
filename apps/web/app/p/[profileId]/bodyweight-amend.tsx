@@ -19,11 +19,14 @@ export function BodyweightAmend({
   profileId,
   logged,
   canClear,
+  describedBy,
 }: {
   profileId: string;
   logged: LoggedBodyweight;
   /** False for an archived athlete: Change stays, a clear does not (plan W5). */
   canClear: boolean;
+  /** The change line's id (L12, BETA1-G1 3a L2-1), which describes Change (R7b). */
+  describedBy?: string;
 }) {
   return (
     <SingleValueAmend
@@ -33,6 +36,7 @@ export function BodyweightAmend({
       fieldLabel={AMEND_COPY.valueLabel(logged.unit)}
       inputMode="decimal"
       parse={parseTypedWeight}
+      describedBy={describedBy}
       hiddenFields={{ profileId, entryId: logged.entryId, unit: logged.unit }}
       submit={async (formData) => {
         const result = await editBodyweightAction(INITIAL_ACTION_STATE, formData);

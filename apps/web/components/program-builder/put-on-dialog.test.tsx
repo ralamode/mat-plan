@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
 import {
   addDays,
+  MONDAY_FIRST,
   PROGRAM_REFUSAL,
   type ProgramActions,
   type ProgramView,
   WEEKDAYS,
 } from '@mat-plan/shared';
-import { familyProgram, familyProgramAfterTakeOff } from '@mat-plan/shared/program/fixtures';
+import {
+  familyProgram,
+  familyProgramAfterTakeOff,
+  fixtureIds,
+} from '@mat-plan/shared/program/fixtures';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,7 +27,6 @@ import {
   candidateOnLabel,
   keepLabel,
   keepsText,
-  lastDayText,
   orderHintText,
   PUT_ON_COPY,
   putOnTitle,
@@ -34,6 +38,17 @@ import {
   stayOnEitherWayText,
   switchHintText,
 } from './builder-text';
+import { lastDayText } from '@/lib/date';
+import {
+  DAYS_COPY,
+  dayRestLabel,
+  daysLegend,
+  dayWorkoutsLabel,
+  everyProgramDayLabel,
+  leftOutText,
+  needDaysText,
+  startingOnDaysText,
+} from './move-copy';
 import { ProgramScreen } from './program-screen';
 
 afterEach(() => {
@@ -73,6 +88,11 @@ const adult = familyProgram.candidates.find((c) => !c.on)!;
 const box = (name: string | RegExp) => within(dialog()).getByRole('checkbox', { name });
 const start = (count: number) =>
   within(dialog()).getByRole('button', { name: startLabel(count, familyProgram.name) });
+/** The days the Family program has a workout on: Monday to Saturday. */
+const programDays = MONDAY_FIRST.filter((d) => familyProgram.week[d].length);
+const everyProgramDay = () =>
+  within(dialog()).getByRole('button', { name: everyProgramDayLabel(programDays) });
+const pickEveryProgramDay = () => fireEvent.click(everyProgramDay());
 const keep = (count: number) =>
   within(dialog()).getByRole('button', { name: keepLabel(count, familyProgram.name) });
 
@@ -239,6 +259,8 @@ describe('Put someone on (FAM-1 10b)', () => {
     render(<Harness />);
     openDialog();
     fireEvent.click(box(adult.name));
+    // The fake carries Change days, so the dialog asks for days (spec P1): pick them all.
+    pickEveryProgramDay();
     fireEvent.click(start(1));
     await waitFor(() => expect(screen.getByText(PUT_ON_COPY.everyoneOn)).toBeTruthy());
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -417,5 +439,174 @@ describe('Put someone on, on real data (FAM-1 15)', () => {
     expect(within(dialog()).getByText(orderHintText(familyProgram.name)).textContent).toBe(
       `On their day page, ${familyProgram.name} goes in by the order of your Programs list. Their other programs keep their order.`,
     );
+  });
+});
+
+describe('Put on with chosen days (Beta 1 spec P1)', () => {
+  /** Change days wired: the dialog asks for days (board answer programs-pages-1). */
+  const daysPage = (program: ProgramView = familyProgram) => page({ changeDays: vi.fn() }, program);
+  const daysGroup = (name: string | null) =>
+    within(dialog()).getByRole('group', { name: daysLegend(name) });
+  const day = (name: string) => within(dialog()).getByRole('checkbox', { name });
+  const workoutsOf = (d: number) =>
+    familyProgram.week[d as keyof typeof familyProgram.week].map(
+      (slot) =>
+        familyProgram.workouts.find((w) => w.workoutPublicId === slot.workoutPublicId)!.name,
+    );
+  const monday = () => day(dayWorkoutsLabel(1, workoutsOf(1)));
+  const wednesday = () => day(dayWorkoutsLabel(3, workoutsOf(3)));
+
+  it('asks for no days until Change days is wired (the send of all seven: the test above)', () => {
+    page();
+    openDialog();
+    expect(within(dialog()).queryByRole('group', { name: daysLegend(null) })).toBeNull();
+    expect(within(dialog()).getByText(PUT_ON_COPY.intro)).toBeTruthy();
+  });
+
+  it('starts with no day picked; a day with no workout is inactive and says why', () => {
+    daysPage();
+    openDialog();
+    expect(within(dialog()).getByText(DAYS_COPY.putOnIntro)).toBeTruthy();
+    fireEvent.click(box(adult.name));
+    expect(daysGroup(adult.name)).toBeTruthy();
+    expect((monday() as HTMLInputElement).checked).toBe(false);
+    expect(within(dialog()).getByText(DAYS_COPY.none)).toBeTruthy();
+    const sunday = day(dayRestLabel(0));
+    expect(sunday.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(sunday);
+    expect((sunday as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('Start with no day picked says so by the days and in the footer, and focuses the first day', () => {
+    const all = daysPage();
+    openDialog();
+    fireEvent.click(box(adult.name));
+    expect(start(1).getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(start(1));
+    expect(all.putOn).not.toHaveBeenCalled();
+    expect(daysGroup(adult.name).getAttribute('aria-invalid')).toBe('true');
+    expect(within(dialog()).getAllByText(needDaysText(adult.name))).toHaveLength(2);
+    expect(document.activeElement).toBe(monday());
+    // Picking a day clears the refusal.
+    fireEvent.click(monday());
+    expect(within(dialog()).queryByText(needDaysText(adult.name))).toBeNull();
+    expect(start(1).getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('the shortcut picks exactly the program’s days, and stays, so focus stays on it', () => {
+    daysPage();
+    openDialog();
+    fireEvent.click(box(adult.name));
+    const shortcut = everyProgramDay();
+    shortcut.focus();
+    fireEvent.click(shortcut);
+    for (const d of programDays) {
+      expect((day(dayWorkoutsLabel(d, workoutsOf(d))) as HTMLInputElement).checked).toBe(true);
+    }
+    expect((day(dayRestLabel(0)) as HTMLInputElement).checked).toBe(false);
+    expect(everyProgramDay().getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(everyProgramDay());
+  });
+
+  it('sends the picked days Monday first, and the footer names who and on which days', async () => {
+    const all = daysPage();
+    openDialog();
+    fireEvent.click(box(adult.name));
+    fireEvent.click(wednesday());
+    fireEvent.click(monday());
+    expect(within(dialog()).getByText(startingOnDaysText([adult.name], [1, 3]))).toBeTruthy();
+    fireEvent.click(start(1));
+    await waitFor(() => expect(all.putOn).toHaveBeenCalled());
+    expect(vi.mocked(all.putOn!).mock.calls[0]![0].weekdays).toEqual([1, 3]);
+  });
+
+  it('says which workouts the picked days leave out of their week', () => {
+    daysPage();
+    openDialog();
+    fireEvent.click(box(adult.name));
+    fireEvent.click(monday());
+    const left = familyProgram.workouts
+      .filter((w) => !w.usedOn.includes(1))
+      .map((w) => ({ name: w.name, on: w.usedOn }));
+    expect(left.length).toBeGreaterThan(0);
+    expect(within(dialog()).getByText(leftOutText(adult.name, left))).toBeTruthy();
+  });
+
+  it('the start line follows the picked days', () => {
+    daysPage();
+    openDialog();
+    fireEvent.click(box(adult.name));
+    expect(within(dialog()).getByText(DAYS_COPY.pickToSee)).toBeTruthy();
+    // Today (the fixture's Saturday) has workouts, but not on the picked Wednesday. Unfiltered,
+    // the first workout would be Monday's: Wednesday's proves the line counts picked days only.
+    fireEvent.click(wednesday());
+    const nextWednesday = addDays(familyProgram.today, 4);
+    expect(
+      within(dialog()).getByText(
+        startEffectText('today', [], { day: nextWednesday, workouts: workoutsOf(3) }, true),
+      ),
+    ).toBeTruthy();
+    fireEvent.click(day(dayWorkoutsLabel(6, workoutsOf(6))));
+    expect(within(dialog()).getByText(startEffectText('today', workoutsOf(6), null))).toBeTruthy();
+  });
+
+  it('someone put back on keeps their days: no days asked, Keep is active, every weekday sent', async () => {
+    const all = daysPage(familyProgramAfterTakeOff);
+    openDialog();
+    const off = familyProgramAfterTakeOff.athletes.find((a) => a.lastDay)!;
+    fireEvent.click(box(off.name));
+    expect(within(dialog()).queryByRole('group', { name: daysLegend(null) })).toBeNull();
+    expect(keep(1).getAttribute('aria-disabled')).toBeNull();
+    fireEvent.click(keep(1));
+    await waitFor(() => expect(all.putOn).toHaveBeenCalled());
+    expect(vi.mocked(all.putOn!).mock.calls[0]![0].weekdays).toEqual([...WEEKDAYS]);
+  });
+
+  it('a program with no workout yet: every day can be picked, no shortcut, sent Monday first', async () => {
+    const empty = {
+      ...familyProgram,
+      week: { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] },
+    };
+    const all = daysPage(empty);
+    openDialog();
+    fireEvent.click(box(adult.name));
+    const sunday = day(dayWorkoutsLabel(0, []));
+    expect(sunday.getAttribute('aria-disabled')).toBeNull();
+    expect(within(dialog()).queryByRole('button', { name: everyProgramDayLabel([]) })).toBeNull();
+    fireEvent.click(sunday);
+    fireEvent.click(day(dayWorkoutsLabel(1, [])));
+    fireEvent.click(start(1));
+    await waitFor(() => expect(all.putOn).toHaveBeenCalled());
+    // Sunday was tapped first: sent Monday first, so Sunday is last.
+    expect(vi.mocked(all.putOn!).mock.calls[0]![0].weekdays).toEqual([1, 0]);
+  });
+
+  it('someone back on and someone new: the days are asked for the new one and sent for both', async () => {
+    const all = daysPage(familyProgramAfterTakeOff);
+    openDialog();
+    const off = familyProgramAfterTakeOff.athletes.find((a) => a.lastDay)!;
+    fireEvent.click(box(off.name));
+    fireEvent.click(box(adult.name));
+    expect(daysGroup(adult.name)).toBeTruthy();
+    fireEvent.click(monday());
+    expect(within(dialog()).getByText(startingOnDaysText([adult.name], [1]))).toBeTruthy();
+    fireEvent.click(start(1));
+    await waitFor(() => expect(all.putOn).toHaveBeenCalled());
+    const sent = vi.mocked(all.putOn!).mock.calls[0]![0];
+    expect(sent.weekdays).toEqual([1]);
+    expect(new Set(sent.profilePublicIds)).toEqual(
+      new Set([off.profilePublicId, adult.profilePublicId]),
+    );
+  });
+
+  it('two new people share one list of days, and are told so', () => {
+    // Lane P's test athletes are a30–a39 (`fixtures/lanes.ts`).
+    const second = { ...adult, profilePublicId: fixtureIds.athlete('a30'), name: 'Adult Two' };
+    daysPage({ ...familyProgram, candidates: [...familyProgram.candidates, second] });
+    openDialog();
+    fireEvent.click(box(adult.name));
+    fireEvent.click(box(second.name));
+    expect(daysGroup(null)).toBeTruthy();
+    expect(within(dialog()).getByText(DAYS_COPY.sameForAll)).toBeTruthy();
   });
 });

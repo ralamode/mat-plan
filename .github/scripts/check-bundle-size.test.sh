@@ -6,7 +6,7 @@
 #
 #   bash .github/scripts/check-bundle-size.test.sh
 set -uo pipefail
-source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh"
+source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh" || exit 1
 
 guard="$(cd "$(dirname "$0")" && pwd)/check-bundle-size.mjs"
 tmp="$(mktemp -d)"

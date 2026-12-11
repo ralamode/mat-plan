@@ -5,11 +5,11 @@ import { useEffect, useRef } from 'react';
 
 import { NAME_WRAP_CLASS, NAV_LINK_CLASS } from '@/lib/constants';
 
-import { takeArrival } from './arrival';
+import { takeArrival } from '@/lib/arrival';
 import { BUILDER_COPY, usedByText } from './builder-text';
 import { ProgramHeader } from './program-header';
-import { PROGRAMS_PATH } from './routes';
-import { StatusLine, useStatusLine } from './status-line';
+import { PROGRAMS_PATH } from '@/lib/program-routes';
+import { StatusActionButton, StatusLine, useStatusLine } from './status-line';
 import { WeekEditor } from './week-editor/week-editor';
 import { WhosOnIt } from './whos-on-it';
 import { WORKOUTS_HEADING_ID, WorkoutsList } from './workouts-list';
@@ -36,15 +36,54 @@ import { BuilderLink } from './route-link';
  * **Arriving from a workout's Save** (`arrival.ts`): focus goes to the Workouts heading, where the
  * saved workout is listed, and the bar says it was saved. Only if focus is on `<body>`, where the
  * editor's unmounted Save left it; a page opened any other way moves nothing.
+ *
+ * **The bar can carry a button** (BETA1-G1 P2b: Move back after a move). The line is always the
+ * bar's first child, so its live region never remounts when a button appears; below 20rem of bar
+ * (200% text on a phone) the button stacks under the line. **The bar never covers the focused
+ * control:** its height is measured (`ResizeObserver`) into `--status-bar-h`, the scroll margin
+ * every focusable child takes, and when it grows, `keepAboveBar` lifts the focused control clear.
  */
 export type ProgramScreenProps = {
   program: ProgramView;
   actions: ProgramActions;
 };
 
+/** Space kept between a focused control and the bar's top. */
+const ABOVE_BAR_PX = 8;
+
+/**
+ * The "never under the bar" step that ends `holdUnderThumb` (`ui/use-attempt.ts`), for the focused
+ * element after the bar grew. Not for `<body>` (its bottom is the document's), a control in the bar
+ * (Move back itself), or one in a dialog (a fixed overlay the page's scroll does not move).
+ */
+export function keepAboveBar(bar: HTMLElement) {
+  const at = document.activeElement;
+  if (!(at instanceof HTMLElement) || at === document.body) return;
+  if (bar.contains(at) || at.closest('[role="dialog"]')) return;
+  const over = at.getBoundingClientRect().bottom - bar.getBoundingClientRect().top;
+  if (over > 0) window.scrollBy(0, over + ABOVE_BAR_PX);
+}
+
 export function ProgramScreen({ program, actions }: ProgramScreenProps) {
-  const { status, report } = useStatusLine();
+  const { status, report, seq } = useStatusLine();
   const barRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = barRef.current;
+    const root = rootRef.current;
+    if (!bar || !root || typeof ResizeObserver === 'undefined') return;
+    // Set from script, never in the server's markup: the production CSP's `style-src` would block it.
+    let last: number | null = null;
+    const observer = new ResizeObserver(() => {
+      const height = bar.getBoundingClientRect().height;
+      root.style.setProperty('--status-bar-h', `${height}px`);
+      // Only on a rise, never on the first measure: a bar that grew may now cover the focus.
+      if (last !== null && height > last) keepAboveBar(bar);
+      last = height;
+    });
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
   const { programPublicId } = program;
   useEffect(() => {
     const said = takeArrival(programPublicId);
@@ -54,9 +93,12 @@ export function ProgramScreen({ program, actions }: ProgramScreenProps) {
     report(said);
   }, [programPublicId, report]);
   return (
-    // Controls scroll clear of the status bar when focused near the bottom.
-    // (7rem: the bar with a two-line message and the iPhone's home bar.)
-    <div className="flex flex-col gap-6 [&_:is(input,select,textarea,button,a)]:scroll-mb-28">
+    // Controls scroll clear of the status bar when focused near the bottom: its measured height,
+    // and 7rem (a two-line message and the iPhone's home bar) until the first measure.
+    <div
+      ref={rootRef}
+      className="flex flex-col gap-6 [&_:is(input,select,textarea,button,a)]:scroll-mb-[calc(var(--status-bar-h,7rem)+0.5rem)]"
+    >
       <div className="flex flex-col gap-2">
         <BuilderLink href={PROGRAMS_PATH} className={NAV_LINK_CLASS}>
           {BUILDER_COPY.backToPrograms}
@@ -75,7 +117,12 @@ export function ProgramScreen({ program, actions }: ProgramScreenProps) {
         program={program}
         takeOff={actions.takeOff}
         putOn={actions.putOn}
+        // Put on asks for days once Change days is wired (spec P1; board answer programs-pages-1).
+        chooseDays={!!actions.changeDays}
+        // Move a day shows once `moveWorkout` is wired (chunk 2w; the preview's fake has it).
+        moveWorkout={actions.moveWorkout}
         onStatus={report}
+        statusSeq={seq}
       />
       <WorkoutsList
         program={program}
@@ -87,12 +134,21 @@ export function ProgramScreen({ program, actions }: ProgramScreenProps) {
       {/* The page's one status bar, in view wherever the change was made. */}
       <div
         ref={barRef}
-        className="bg-background sticky bottom-0 border-t pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        className="bg-background @container sticky bottom-0 border-t pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       >
-        {status.message ? null : (
-          <p className="text-muted-foreground px-3 py-2 text-sm">{BUILDER_COPY.savesAsYouGo}</p>
-        )}
-        <StatusLine status={status} className="flex flex-col" />
+        {/* Side by side while the bar holds 20rem; below it (200% text on a phone), the button
+            stacks under the line, as `sheet-form-footer.tsx`'s two buttons do. */}
+        <div className="flex items-center gap-3 @max-xs:flex-col @max-xs:items-stretch">
+          <div className="min-w-0 grow basis-0 @max-xs:basis-auto">
+            {status.message ? null : (
+              <p className="text-muted-foreground px-3 py-2 text-sm">{BUILDER_COPY.savesAsYouGo}</p>
+            )}
+            <StatusLine status={status} className="flex flex-col" />
+          </div>
+          {status.action ? (
+            <StatusActionButton key={status.action.key} action={status.action} />
+          ) : null}
+        </div>
       </div>
     </div>
   );

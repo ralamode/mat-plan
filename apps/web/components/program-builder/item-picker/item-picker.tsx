@@ -44,9 +44,9 @@ import {
   selectExistingText,
   TRACKING_TYPE_EXAMPLES,
 } from '../builder-text';
-import { FieldLabel } from '../field-label';
-import { NameField } from '../name-field';
-import { isSameTap, useAttempt } from '../use-attempt';
+import { FieldLabel } from '@/components/ui/field-label';
+import { NameField } from '@/components/ui/name-field';
+import { isSameTap, useAttempt } from '@/components/ui/use-attempt';
 
 const FORM_ID = 'new-item-form';
 const NAME_ID = 'new-item-name';

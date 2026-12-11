@@ -28,12 +28,14 @@ import {
   parsePreview,
   PREVIEW_FAIL_NEXT,
   PREVIEW_PROGRAMS_HREF,
+  PREVIEW_SCREEN_NAMES,
   PREVIEW_SCREENS,
   previewEntries,
   previewHref,
   PROGRAM_PREVIEW_PATH,
   programPreviewHref,
 } from './preview-registry';
+import { SETUP_SEEDS, STARTER_SEEDS } from './preview-seeds';
 
 /** A URL's search params in the shape Next hands a page. */
 const paramsOf = (href: string) =>
@@ -54,20 +56,31 @@ describe('the preview registry', () => {
     ]);
   });
 
-  it('lists every fixture of every read map, so a new pending map is on a screen (P71)', () => {
+  it('lists every fixture of every read map and every seed map, so a new one is on a screen (P71, P77)', () => {
     const listed = Object.values(PREVIEW_SCREENS).flatMap((s) => s.fixtures);
-    const all = Object.values(READ_FIXTURE_MAPS).flatMap((map) => Object.keys(map));
+    const reads = Object.values(READ_FIXTURE_MAPS).flatMap((map) => Object.keys(map));
+    const seeds = [SETUP_SEEDS, STARTER_SEEDS].flatMap((map) => Object.keys(map));
+    const all = [...reads, ...seeds];
     expect(new Set(listed)).toEqual(new Set(all));
     expect(listed).toHaveLength(all.length);
+    // Each screen is held to its own kind: an onboarding screen lists its seeds and no read state.
+    expect(PREVIEW_SCREENS.setup.fixtures).toEqual(Object.keys(SETUP_SEEDS));
+    expect(PREVIEW_SCREENS.starter.fixtures).toEqual(Object.keys(STARTER_SEEDS));
+    const readScreens = PREVIEW_SCREEN_NAMES.filter((n) => n !== 'setup' && n !== 'starter');
+    for (const name of readScreens) {
+      expect(PREVIEW_SCREENS[name].fixtures.every((f) => reads.includes(f))).toBe(true);
+    }
   });
 
-  it('has an entry per screen × fixture, plus the ✓ that fails', () => {
+  it('has an entry per screen × fixture, plus each write that fails', () => {
     const entries = previewEntries();
     const fixtures = Object.values(PREVIEW_SCREENS).flatMap((screen) => screen.fixtures);
     expect(fixtures.length).toBeGreaterThanOrEqual(19);
     expect(entries.filter((entry) => !entry.failNext)).toHaveLength(fixtures.length);
     expect(entries.filter((entry) => entry.failNext)).toEqual([
       { screen: 'day', fixture: 'today-two-programs', failNext: true },
+      { screen: 'setup', fixture: 'setup-created', failNext: true },
+      { screen: 'starter', fixture: 'starter-first-copy', failNext: true },
     ]);
     expect(new Set(entries.map(previewHref)).size).toBe(entries.length);
     // A fixture's name is the link's name on the index, so no two screens may share one.

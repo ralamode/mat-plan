@@ -72,4 +72,15 @@ describe('NoHouseholdState', () => {
       /seed|database|deploy|migration|localhost|\badmin|\benv\b|environment/,
     );
   });
+
+  it('never says nobody invited the reader (RG48: a join-only admission sees this screen too)', () => {
+    // Beta 1 spec O1 / RG48: an adult whose only admission is a JOIN one lands here, and was invited.
+    // So the copy may not claim they were not, nor say anything about the household that admission
+    // names. ⚠️ A regex only catches the phrasings someone thought of: the real control is a human
+    // reading the copy against the causes list in `NO_HOUSEHOLD_COPY`'s docblock (lane O's plan § O-6).
+    const { container } = render(<NoHouseholdState />);
+    expect(container.textContent?.toLowerCase().replace(/’/g, "'")).not.toMatch(
+      /not invited|wasn't invited|not been invited|haven't been invited|uninvited|no invitation|no invite|nobody/,
+    );
+  });
 });

@@ -1,14 +1,47 @@
+import type { BodyweightUnit } from '@mat-plan/shared';
+import { LB_PER_KG } from '@mat-plan/shared/csv';
+
 import { CollapsibleSection } from '@/components/day/collapsible-section';
 import { BODYWEIGHT_COPY } from '@/lib/constants';
 import type { LastBodyweightDTO } from '@/lib/dal/entries';
 import type { LoggedBodyweight } from '@/lib/entries/activity-totals';
 import { formatValueUnit } from '@/lib/entries/format-value-unit';
-import { lastTimeWhen } from '@/lib/entries/last-time';
+import { lastTimeWhen, noteWhen } from '@/lib/entries/last-time';
+
+import type { WeighInReference } from './bodyweight-far-note';
 
 import { BodyweightAmend } from './bodyweight-amend';
+import { weighInChange } from './bodyweight-change';
 import { BodyweightForm } from './bodyweight-form';
 import { BodyweightReceipt, formatLoggedWeights } from './bodyweight-receipt';
 import { SingleValueLive } from './single-value-live';
+
+/**
+ * L13's reference (BETA1-G1 3a, L2-2), built on the server: the last weigh-in, its day as the note
+ * names it, and its value in both units, so `LB_PER_KG` (`@mat-plan/shared/csv`, kept out of the
+ * client bundle) never reaches the browser. Never rounded: only the note's figures are.
+ */
+export function weighInReference(last: LastBodyweightDTO, day: string): WeighInReference {
+  const toUnit = (u: BodyweightUnit) =>
+    u === last.unit ? last.value : u === 'kg' ? last.value / LB_PER_KG : last.value * LB_PER_KG;
+  return {
+    value: last.value,
+    unit: last.unit,
+    when: noteWhen(day, last.day),
+    day: last.day,
+    inUnit: { lb: toUnit('lb'), kg: toUnit('kg') },
+  };
+}
+
+/** The change line's id: one weigh-in section per page, so a fixed id (as `log-bw-heading`). */
+const CHANGE_LINE_ID = 'log-bw-change';
+
+/**
+ * The weigh-in before a day that has one logged (BETA1-G1 3a, R4; spec L12): what its change since
+ * last time is measured from. `weighIn` is `null` only when there truly is none before, so "First
+ * weigh-in" never stands in for "not read": the page passes this prop only when it read it.
+ */
+export type PriorWeighIn = { weighIn: LastBodyweightDTO | null };
 
 /**
  * The weigh-in section of the day page (V1-24 PR 1a; the prototype's row since 3b-bw): the ✓ row on a
@@ -34,6 +67,7 @@ export function BodyweightSection({
   amendable,
   logged,
   last,
+  prior,
 }: {
   profileId: string;
   day: string;
@@ -47,11 +81,25 @@ export function BodyweightSection({
   logged: readonly LoggedBodyweight[];
   /** The "Last time" weigh-in. The page reads it only when the ✓ row renders. */
   last: LastBodyweightDTO | null;
+  /**
+   * The weigh-in before a logged one, for its change line (L12): passed only when a weight is logged
+   * on the day, on any day (R4). Absent, no line: "not read" never reads as "First weigh-in".
+   */
+  prior?: PriorWeighIn;
 }) {
   const lastTime = last
     ? BODYWEIGHT_COPY.lastTime(formatValueUnit(last.value, last.unit), lastTimeWhen(day, last.day))
     : null;
   const foldable = writable && logged.length === 1;
+  /**
+   * L12's change since the weigh-in before (L2-1): on ONE logged weight, read-only days included.
+   * Two or more are a problem to resolve, not a weight to measure (`BodyweightReceipt`), so none.
+   * Visible under the row (the section open) and Change's description.
+   */
+  const change =
+    prior && logged.length === 1
+      ? { id: CHANGE_LINE_ID, text: weighInChange(logged[0]!, prior.weighIn, day) }
+      : null;
 
   return (
     // Keyed inside on athlete and day: a new day or athlete is a new visit (12c-iii §1).
@@ -60,6 +108,10 @@ export function BodyweightSection({
       day={day}
       headingId="log-bw-heading"
       heading={BODYWEIGHT_COPY.heading}
+      // The change line is not the folded line's detail yet, board
+      // `lane/day-page-2/folded-detail-held`: at 320px with 200% text the folded line leaves its text
+      // ~35px, and the detail made it ~1186px tall. It returns with L1-6's narrow layout of
+      // `collapsed-line.tsx`.
       line={foldable ? { detail: null, count: formatLoggedWeights(logged)[0]! } : null}
       finished={foldable}
     >
@@ -80,10 +132,12 @@ export function BodyweightSection({
             day={day}
             lastTime={lastTime}
             initialUnit={last?.unit}
+            reference={last ? weighInReference(last, day) : null}
           />
         ) : (
           <BodyweightReceipt
             logged={logged}
+            change={change}
             // Only on a day that can still be changed (`amendable`), and only for ONE row: duplicates
             // render as a single line, and an amend addresses ONE entryId, so a lone Change there
             // would edit an unstated one of them.
@@ -96,6 +150,7 @@ export function BodyweightSection({
                   profileId={profileId}
                   logged={logged[0]!}
                   canClear={writable}
+                  describedBy={change?.id}
                 />
               ) : undefined
             }

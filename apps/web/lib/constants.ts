@@ -607,24 +607,47 @@ export const NOT_FOUND_COPY = {
  *   shell, the content wrapper inside it. Put it on both and the outer one is dead weight that a
  *   test can pin without guarding anything.
  *
- * `PAGE_SHELL_CLASS` is all three, and its value is byte-identical to what it has always been.
+ * `PAGE_SHELL_CLASS` is all three. Since R10 its gutter narrows at or below 20rem ({@link PAGE_GUTTER_CLASS}).
  */
 export const PAGE_MEASURE_CLASS = 'max-w-2xl';
-export const PAGE_COLUMN_BOX_CLASS = 'w-full px-4 py-12';
+
+/**
+ * **The page's side gutter: 1rem, and 0.5rem at or below 20rem** (BETA1-G1 3a, R10, for L1-6; the
+ * accepted prototype's enlarged-text rule, `docs/prototypes/beta-1/index.html:2129-2140`). Every
+ * column that lines up with a page's content takes it from here: {@link PAGE_COLUMN_BOX_CLASS}, the
+ * site footer, the error page and the privacy notice, so their left edges agree at every width.
+ * Two columns keep their own `px-4` on purpose: sign-in (its 432px column is Clerk's 400px card
+ * plus 2 × 16, and it has no footer) and `/design/tokens` (a reference page outside the shell).
+ *
+ * - **Why every page, not the day page alone:** the day's workout band already bleeds through the
+ *   gutter, and narrowing only the band would put its heading 8px left of the day's own heading at
+ *   320px. One gutter keeps every left edge in line.
+ * - **The `narrow:` variant** (`app/globals.css`, which holds the query and its trap), a rem query
+ *   that follows the browser's text size: it fires at 320px with normal text
+ *   (16px → 8px) and, with the browser's text at 200% (32px → 16px), up to 640px: every phone in
+ *   portrait. Never at 360px and up with normal text. ⚠️ **A departure from the prototype, on purpose:** the prototype narrows only with
+ *   enlarged text; this narrows at 320px with normal text too, which costs 8px a side there and
+ *   also covers page zoom (which shrinks the viewport and leaves rem at 16px). `docs/design.md`
+ *   records it.
+ * - {@link WORKOUT_BAND_CLASS} bleeds through exactly this gutter at both sizes
+ *   (`app/band-tokens.test.ts` compares them).
+ */
+export const PAGE_GUTTER_CLASS = 'px-4 narrow:px-2';
+export const PAGE_COLUMN_BOX_CLASS = `w-full ${PAGE_GUTTER_CLASS} py-12`;
 export const PAGE_STACK_CLASS = 'flex flex-1 flex-col gap-8';
 export const PAGE_SHELL_CLASS = `mx-auto ${PAGE_MEASURE_CLASS} ${PAGE_COLUMN_BOX_CLASS} ${PAGE_STACK_CLASS}`;
 
 /**
  * A workout's band on the day page (tech debt, `docs/plans/td-day-section-bands.md`): the band
  * token's surface with a hairline above and below, **bleeding through the page's side gutter** on
- * a phone, so it costs no width at 360px. Here, beside {@link PAGE_COLUMN_BOX_CLASS}, because the
- * `-mx-4` and `px-4` must equal that class's `px-4`: change one, change both
- * (`app/band-tokens.test.ts` compares them). From `sm:` it sits inside the gutter, rounded and
+ * a phone, so it costs no width at 360px. Here, beside {@link PAGE_GUTTER_CLASS}, because the
+ * `-mx-4` and `px-4` must equal the gutter's `px-4`, and the small-width pair its 20rem value (R10):
+ * change one, change both (`app/band-tokens.test.ts` compares them). From `sm:` it sits inside the gutter, rounded and
  * bordered all round. Under forced colours the fill is gone, so the top and bottom hairlines are
  * drawn heavier than a card's, which keeps the band's edge.
  */
 export const WORKOUT_BAND_CLASS =
-  'bg-band -mx-4 border-y px-4 py-4 sm:mx-0 sm:rounded-2xl sm:border forced-colors:border-y-2';
+  'bg-band -mx-4 border-y px-4 py-4 narrow:-mx-2 narrow:px-2 sm:mx-0 sm:rounded-2xl sm:border forced-colors:border-y-2';
 
 /**
  * The width a page's CONTENT reads at, whatever the column around it is.
@@ -938,6 +961,12 @@ export const AMEND_COPY = {
    *  `<span>` a screen reader would otherwise never pair with the number. */
   valueLabel: (unit: string) => `${BODYWEIGHT_COPY.weightLabel} (${unit})`,
 } as const;
+
+/** What a refused write says when trying again is the only advice. */
+export const SAVE_FAILED = 'Couldn’t save. Try again.';
+
+/** Beside a field's label where a blank is allowed (`FieldLabel`): the builder's forms and setup's. */
+export const OPTIONAL_LABEL = '(optional)';
 
 /**
  * "1 movement" / "3 movements": the one spelling, shared by the movement picker's counts.

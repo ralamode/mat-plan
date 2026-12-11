@@ -3,7 +3,7 @@ import Link from 'next/link';
 
 import { AppShell } from '@/components/layout/app-shell';
 import { BUILDER_COPY } from '@/components/program-builder/builder-text';
-import { PROGRAMS_PATH } from '@/components/program-builder/routes';
+import { PROGRAMS_PATH } from '@/lib/program-routes';
 import { NAV_LINK_CLASS, NOT_FOUND_COPY } from '@/lib/constants';
 
 export const metadata: Metadata = { title: NOT_FOUND_COPY.heading };

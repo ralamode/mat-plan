@@ -31,3 +31,10 @@ describe('O1: the no-household screen promises nothing (F6, W26; contract-refres
     expect(NO_HOUSEHOLD_COPY.wrongAccount).not.toMatch(/\bfix\b/i);
   });
 });
+
+describe('O5: settings’ Help line points at the notice, never copies its address', () => {
+  it('carries no email address and names the notice’s section', () => {
+    for (const line of strings(ONBOARDING_COPY.help)) expect(line).not.toMatch(/@/);
+    expect(ONBOARDING_COPY.help.feedbackAfter).toMatch(/Asking for anything/);
+  });
+});

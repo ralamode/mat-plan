@@ -21,3 +21,32 @@ export function lastTimeWhen(viewedDay: string, lastDay: string): string | null 
     ? date.toLocaleDateString(APP_LOCALE, { weekday: 'short', timeZone: 'UTC' })
     : date.toLocaleDateString(APP_LOCALE, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
+
+/**
+ * The day in L13's note, "Tuesday’s weigh-in, 70.9 lb" (BETA1-G1 3a, L2-2; the prototype's `refDay`,
+ * `index.html:13768-13771`): the weekday, spelled out, up to six days back (the day before
+ * included, unlike "Last time"), the date (`Nov 3`) from a week back. The same range and UTC
+ * anchoring as `lastTimeWhen`, so the two lines name a day alike.
+ */
+export function noteWhen(viewedDay: string, refDay: string): string {
+  const date = new Date(`${refDay}T00:00:00Z`);
+  return isoDayDiff(viewedDay, refDay) <= WEEKDAY_RANGE
+    ? date.toLocaleDateString(APP_LOCALE, { weekday: 'long', timeZone: 'UTC' })
+    : date.toLocaleDateString(APP_LOCALE, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+
+/**
+ * The day in a logged weigh-in's change line, "Since Tue: +0.4 lb (0.4 lb more)" (BETA1-G1 3a, L2-1;
+ * spec L12; the prototype's `sinceDay`, `index.html:8576`): the short weekday up to six days back,
+ * the day before included (a change line always names its day, where "Last time" leaves the day
+ * before unsaid), the date (`Nov 3`) from a week back. The same range and UTC anchoring as the two
+ * above.
+ */
+export function sinceWhen(viewedDay: string, refDay: string): string {
+  return isoDayDiff(viewedDay, refDay) <= 1
+    ? new Date(`${refDay}T00:00:00Z`).toLocaleDateString(APP_LOCALE, {
+        weekday: 'short',
+        timeZone: 'UTC',
+      })
+    : lastTimeWhen(viewedDay, refDay)!;
+}

@@ -63,8 +63,24 @@ import {
   recheckLastHousehold,
   recheckLines,
   recheckRefusal,
+  idsPrintable,
   isPreviewTarget,
+  KEPT_COPIES_LINE,
   migrationIssue,
+  missingRemovalDigestIssue,
+  erasureProgramsTargetOf,
+  EXPECT_REMOVE_PROGRAMS,
+  programsNotFound,
+  removalApplyHint,
+  removalDigest,
+  removalDigestIssue,
+  removalLines,
+  REMOVABLE_MARK,
+  REMOVAL_DIGEST_PREFIX,
+  REMOVAL_HEADING,
+  REMOVAL_RUNBOOK_AFTER,
+  REMOVAL_RUNBOOK_BEFORE,
+  REMOVAL_RUNBOOK_CITES,
   parseExpectedRows,
   PERSONAL_HEADING,
   personalLines,
@@ -545,6 +561,22 @@ describe('the runbook pointers (R2b-8, R3-7)', () => {
     expect(ATHLETE_RUNBOOK_AFTER).toContain(`"${ATHLETE_RUNBOOK_HEADING}"`);
   });
 
+  it("cites only the athlete section's step 5a for the removal, and names it (R3b-6)", () => {
+    const athlete = section(ATHLETE_RUNBOOK_HEADING);
+    for (const label of REMOVAL_RUNBOOK_CITES.athlete) {
+      expect(athlete, `athlete step ${label}`).toMatch(
+        new RegExp(`^\\*\\*${escaped(label)}\\. `, 'm'),
+      );
+    }
+    expect([
+      ...new Set([...cited(REMOVAL_RUNBOOK_BEFORE), ...cited(REMOVAL_RUNBOOK_AFTER)]),
+    ]).toEqual([...REMOVAL_RUNBOOK_CITES.athlete]);
+    expect(REMOVAL_RUNBOOK_BEFORE).toContain(`"${ATHLETE_RUNBOOK_HEADING}"`);
+    expect(REMOVAL_RUNBOOK_AFTER).toContain(`"${ATHLETE_RUNBOOK_HEADING}"`);
+    // The hand section it names for a removal no erasure precedes exists.
+    expect(runbooks).toMatch(/^## Remove one program, workout or typed item on request$/m);
+  });
+
   it('the seed refusal names a section that exists', () => {
     section(SEED_RUNBOOK_HEADING);
   });
@@ -590,7 +622,7 @@ describe('the PERSONAL block (R2b-5)', () => {
   ];
 
   it('prints each account once, with both marks; an id hidden and live here is live', () => {
-    expect(personalLines(members, { preview: false }).map(lineText)).toEqual([
+    expect(personalLines(members, { countsOnly: false }).map(lineText)).toEqual([
       PERSONAL_HEADING,
       '  user_a  here: live  elsewhere: no',
       '  user_b  here: hidden  elsewhere: yes',
@@ -599,7 +631,7 @@ describe('the PERSONAL block (R2b-5)', () => {
   });
 
   it('against the preview, counts only: no user_ id', () => {
-    const lines = personalLines(members, { preview: true }).map(lineText);
+    const lines = personalLines(members, { countsOnly: true }).map(lineText);
     expect(lines.join('\n')).not.toMatch(/user_/);
     expect(lines).toEqual([
       'sign-in accounts: 3 (here: live 2, hidden 1; elsewhere: yes 1); ids are printed against production only',
@@ -607,7 +639,7 @@ describe('the PERSONAL block (R2b-5)', () => {
   });
 
   it('a household with no account says so, with no heading', () => {
-    expect(personalLines([], { preview: false }).map(lineText)).toEqual([
+    expect(personalLines([], { countsOnly: false }).map(lineText)).toEqual([
       'sign-in accounts: 0 (here: live 0, hidden 0; elsewhere: yes 0)',
     ]);
   });
@@ -617,8 +649,9 @@ describe("the athlete's output (R3-3, PF5, PV1, PV2)", () => {
   const AA = '0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c';
   const athlete = { publicId: AA, name: 'Sam Example', kind: PROFILE_KIND.kid };
   const owner = HOUSEHOLD_ROLE.owner;
-  const production = { apply: false, countsOnly: false, requester: owner };
   const blocks = ['0198b000-0000-7000-8000-000000000002', '0198b000-0000-7000-8000-000000000001'];
+  const removable = ['0198b000-0000-7000-8000-000000000002'];
+  const production = { apply: false, countsOnly: false, requester: owner, removable };
 
   it('the digest is the sorted ids, one per line, 12 hex characters; none when empty', () => {
     const sorted = [...blocks].sort().join('\n');
@@ -637,10 +670,24 @@ describe("the athlete's output (R3-3, PF5, PV1, PV2)", () => {
       '  name: Sam Example',
       `  id ends: ${AA.slice(-ATHLETE_ID_TAIL_LENGTH)}`,
       BLOCKS_HEADING,
-      `  ${[...blocks].sort()[0]}`,
-      `  ${[...blocks].sort()[1]}`,
+      `  ${[...blocks].sort()[0]}${REMOVABLE_MARK}no`,
+      `  ${[...blocks].sort()[1]}${REMOVABLE_MARK}yes`,
       `programs digest: ${blocksDigest(blocks)}`,
     ]);
+  });
+
+  it('a program line cannot be pasted as the removal list: each id shares its line with its mark', () => {
+    const lines = athleteLines(athlete, blocks, production).map(lineText);
+    const programLines = lines.slice(lines.indexOf(BLOCKS_HEADING) + 1, -1);
+    expect(programLines).toHaveLength(blocks.length);
+    for (const line of programLines) {
+      expect(line).toMatch(/^ {2}[0-9a-f-]{36} {2}removable: (yes|no)$/);
+    }
+    const env = {
+      [ERASURE_TARGET_ENV.household]: HH,
+      [ERASURE_TARGET_ENV.programs]: programLines.join(' '),
+    };
+    expect(erasureProgramsTargetOf(env).ok).toBe(false);
   });
 
   it('counts only (the preview, or a target the pin refuses): no name, no tail, no public_id', () => {
@@ -651,7 +698,22 @@ describe("the athlete's output (R3-3, PF5, PV1, PV2)", () => {
     expect(text).not.toContain('Sam');
     expect(text).not.toMatch(/[0-9a-f]{8}-/);
     expect(text).not.toContain(AA.slice(-ATHLETE_ID_TAIL_LENGTH));
-    expect(text).toMatch(/programs only this athlete was on: 2/);
+    expect(text).toMatch(/programs only this athlete was on: 2 \(removable: 1 of 2\)/);
+  });
+
+  it('a dry run with no removable list drops only the marks: the compare block still prints', () => {
+    const lines = athleteLines(athlete, blocks, { ...production, removable: null }).map(lineText);
+    expect(lines).toContain(COMPARE_HEADING);
+    expect(lines).toContain(`  id ends: ${AA.slice(-ATHLETE_ID_TAIL_LENGTH)}`);
+    expect(lines.join('\n')).not.toContain('removable:');
+    const counts = athleteLines(athlete, blocks, {
+      ...production,
+      removable: null,
+      countsOnly: true,
+    }).map(lineText);
+    expect(counts).toContain(
+      'programs only this athlete was on: 2; ids are printed against production only',
+    );
   });
 
   it('--apply prints the kind, the requester and the digest, never the name or the tail', () => {
@@ -877,4 +939,159 @@ describe('EXPECT_ERASED_ROWS', () => {
       expect(parseExpectedRows(raw)).toBeNull();
     },
   );
+});
+
+describe("remove-programs' target: the household and the remove answers (R3b-5)", () => {
+  const H = ERASURE_TARGET_ENV.household;
+  const A = ERASURE_TARGET_ENV.athlete;
+  const L = ERASURE_TARGET_ENV.programs;
+  const P1 = '0198b000-0000-7000-8000-000000000001';
+  const P2 = '0198b000-0000-7000-8000-000000000002';
+
+  it('takes the household and every listed id, lower-cased, split on any whitespace', () => {
+    expect(erasureProgramsTargetOf({ [H]: HH, [L]: `  ${P1.toUpperCase()}\t\n${P2} ` })).toEqual({
+      ok: true,
+      householdPublicId: HH,
+      programPublicIds: [P1, P2],
+    });
+  });
+
+  it.each([
+    ['the list unset', { [H]: HH }, new RegExp(`^${L} is not set`)],
+    ['the list blank', { [H]: HH, [L]: ' \t ' }, new RegExp(`^${L} is not set`)],
+    ['the household unset', { [L]: P1 }, new RegExp(`^${H} is not set`)],
+    ['a malformed id', { [H]: HH, [L]: `${P1} {${P2}}` }, /program 2 of 2 is not a program id/],
+    [
+      'a repeat, case folded',
+      { [H]: HH, [L]: `${P1} ${P2} ${P1.toUpperCase()}` },
+      /program 3 of 3 repeats program 1/,
+    ],
+    [
+      'an athlete id beside it',
+      { [H]: HH, [L]: P1, [A]: P2 },
+      new RegExp(`^${A} is set beside .*one target per sitting`),
+    ],
+  ])('refuses %s, naming the variable or positions and never a value', (_what, env, why) => {
+    const out = erasureProgramsTargetOf(env as Record<string, string>);
+    expect(out.ok).toBe(false);
+    const refusal = out.ok ? '' : out.refusal;
+    expect(refusal).toMatch(why);
+    expect(refusal).not.toMatch(/[0-9a-f]{8}/i);
+  });
+
+  it('the other two entries refuse while the list is set: one target per sitting (R2b-4)', () => {
+    const household = erasureTargetOf({ [H]: HH, [L]: P1 });
+    const athlete = erasureAthleteTargetOf({ [H]: HH, [A]: P2, [L]: P1 });
+    for (const out of [household, athlete]) {
+      expect(out.ok).toBe(false);
+      expect(out.ok ? '' : out.refusal).toMatch(
+        new RegExp(`^${L} is set beside .*one target per sitting`),
+      );
+    }
+  });
+});
+
+describe("remove-programs' output and restatement (R3b-5)", () => {
+  const programs = ['0198b000-0000-7000-8000-000000000002', '0198b000-0000-7000-8000-000000000001'];
+  const copies = ['0198c000-0000-7000-8000-000000000009'];
+
+  it('the digest: sorted programs, a separator, sorted copies; order-free, case-free', () => {
+    const expected = createHash('sha256')
+      .update([...[...programs].sort(), '--', ...copies].join('\n'))
+      .digest('hex')
+      .slice(0, 12);
+    expect(removalDigest(programs, copies)).toBe(expected);
+    expect(
+      removalDigest(
+        [...programs].reverse().map((p) => p.toUpperCase()),
+        copies,
+      ),
+    ).toBe(expected);
+  });
+
+  it('a copy made since the dry run, or a copy read as a program, changes the digest', () => {
+    const base = removalDigest(programs, copies);
+    expect(removalDigest(programs, [...copies, '0198c000-0000-7000-8000-00000000000a'])).not.toBe(
+      base,
+    );
+    expect(removalDigest(programs, [])).not.toBe(base);
+    expect(removalDigest([...programs, ...copies], [])).not.toBe(base);
+  });
+
+  it('--apply refuses a missing or stale digest, before connecting and against the report', () => {
+    const digest = removalDigest(programs, copies);
+    expect(missingRemovalDigestIssue({ [EXPECT_REMOVE_PROGRAMS]: digest })).toBeNull();
+    for (const value of [undefined, '', '  ']) {
+      expect(missingRemovalDigestIssue({ [EXPECT_REMOVE_PROGRAMS]: value })).toBe(
+        `--apply needs ${EXPECT_REMOVE_PROGRAMS}, the removal digest this sitting's dry run printed; nothing erased`,
+      );
+      expect(removalDigestIssue(value, programs, copies)).toMatch(
+        /^--apply needs EXPECT_REMOVE_PROGRAMS/,
+      );
+    }
+    expect(removalDigestIssue(` ${digest.toUpperCase()} `, programs, copies)).toBeNull();
+    expect(removalDigestIssue(digest, programs, [])).toMatch(
+      /^EXPECT_REMOVE_PROGRAMS does not match these programs and the copies they keep: rolled back, nothing erased/,
+    );
+  });
+
+  it('a production dry run prints the ids under REMOVAL_HEADING, programs then kept copies', () => {
+    expect(removalLines(programs, copies, { apply: false, printIds: true }).map(lineText)).toEqual([
+      'programs: 2; copies kept: 1',
+      REMOVAL_HEADING,
+      `  ${[...programs].sort()[0]}`,
+      `  ${[...programs].sort()[1]}`,
+      KEPT_COPIES_LINE,
+      `  ${copies[0]}`,
+      `${REMOVAL_DIGEST_PREFIX}${removalDigest(programs, copies)}`,
+    ]);
+    expect(removalLines(programs, [], { apply: false, printIds: true }).map(lineText)).toContain(
+      '  none',
+    );
+  });
+
+  it('counts only where ids may not print, and under --apply: never an id', () => {
+    for (const at of [
+      { apply: false, printIds: false },
+      { apply: true, printIds: true },
+      { apply: true, printIds: false },
+    ]) {
+      const text = removalLines(programs, copies, at).map(lineText).join('\n');
+      expect(text).not.toMatch(/[0-9a-f]{8}-/);
+      expect(text).not.toContain(REMOVAL_HEADING);
+      expect(text).toContain('programs: 2; copies kept: 1');
+    }
+  });
+
+  it('the digest prints under --apply and on a dry run that prints the ids, never on a counts-only one', () => {
+    const digest = `${REMOVAL_DIGEST_PREFIX}${removalDigest(programs, copies)}`;
+    const text = (at: { apply: boolean; printIds: boolean }) =>
+      removalLines(programs, copies, at).map(lineText).join('\n');
+    expect(text({ apply: false, printIds: true })).toContain(digest);
+    expect(text({ apply: true, printIds: true })).toContain(digest);
+    expect(text({ apply: false, printIds: false })).not.toContain(REMOVAL_DIGEST_PREFIX);
+  });
+
+  it("the dry run's summary names the total and the digest by value, only where the ids print", () => {
+    const hint = removalApplyHint(17, programs, copies, { printIds: true });
+    expect(hint).toContain(`${EXPECT_ERASED_ROWS}=17`);
+    expect(hint).toContain(`${EXPECT_REMOVE_PROGRAMS}=${removalDigest(programs, copies)}`);
+    const countsOnly = removalApplyHint(17, programs, copies, { printIds: false });
+    expect(countsOnly).not.toContain('=');
+    expect(countsOnly).toMatch(/from a dry run against production/);
+  });
+
+  it('NOT FOUND names positions, never an id', () => {
+    expect(programsNotFound(3, [2])).toMatch(/^NOT FOUND: 1 of 3 program\(s\) .*position\(s\) 2:/);
+  });
+});
+
+describe('idsPrintable: one predicate for every erasure (R3b-5, row 62)', () => {
+  it('only a target that is not the preview and passes the pin', () => {
+    expect(idsPrintable(PROD)).toBe(true);
+    expect(idsPrintable(COPY)).toBe(false);
+    expect(
+      idsPrintable(`postgres://u:secret@${REHEARSAL_DB_HOST}/mat_plan_preview?sslmode=require`),
+    ).toBe(false);
+  });
 });

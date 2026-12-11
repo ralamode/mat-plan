@@ -6,7 +6,7 @@ import { formatList } from '@/lib/i18n/plural';
 import { BUILDER_COPY } from './builder-text';
 import { CreateProgram } from './create-program';
 import { GroupList, GroupRowLink } from './group-list';
-import { programPath } from './routes';
+import { programPath } from '@/lib/program-routes';
 import { BuilderLink } from './route-link';
 
 /**

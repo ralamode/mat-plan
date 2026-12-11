@@ -25,6 +25,8 @@ import {
   SETUP_REFUSALS,
   type AddExtra,
   type ProgramView,
+  VALUE_ORIGIN,
+  type ValueOrigins,
 } from '@mat-plan/shared';
 import {
   adultProgramWithCopy,
@@ -59,6 +61,7 @@ import {
   PENDING_PROGRAM_VIEW_FIXTURES,
   pendingDaySeed,
   pendingProgramFacts,
+  ROW_RESULTS,
   SETUP_RESULTS,
 } from '@mat-plan/shared/program/fixtures/pending';
 import { describe, expect, it } from 'vitest';
@@ -142,6 +145,11 @@ function succeeded(result: RowResult) {
 }
 
 const lb = (value: number) => ({ slot: QUANTITY_SLOT.primary, unit: 'lb' as const, value });
+/** A weight × reps row whose every number came from the prescription (P80). */
+const ALL_PRESCRIBED: ValueOrigins = {
+  reps: { origin: VALUE_ORIGIN.prescribed },
+  quantities: [{ slot: QUANTITY_SLOT.primary, origin: VALUE_ORIGIN.prescribed }],
+};
 
 describe('the fake DayActions: ✓', () => {
   it('an empty ✓ logs the prescription for every tracking type: every-type-once', async () => {
@@ -173,11 +181,45 @@ describe('the fake DayActions: ✓', () => {
       entryPublicId: result.entryPublicId,
       values: result.values,
       prescribedText: item.prescribedText,
+      origins: ALL_PRESCRIBED,
     });
     expect(workout.progress.done).toBe(
       itemOf(heavyASupersets, 'DB bench press').workout.progress.done + 1,
     );
     expect(dayPlanSchema.safeParse(plan()).success).toBe(true);
+  });
+
+  it('an empty ✓ copies the reps of the nearest logged earlier set, unless they equal the prescription’s (R1, L2, L4)', async () => {
+    // 4 × 8 @ 25 lb, nothing logged. Set 1 typed at 12 reps; set 2's empty ✓ copies them.
+    const { actions, plan } = day(heavyASupersets);
+    const first = tick(heavyASupersets, 'DB bench press', { reps: 12, quantities: [lb(25)] });
+    succeeded(await actions.logRow(first));
+    const second = tick(plan(), 'DB bench press');
+    expect(second.set).toBe(first.set + 1);
+    succeeded(await actions.logRow(second));
+    expect(
+      itemOf(plan(), 'DB bench press').item.rows.find((r) => r.set === second.set)?.logged,
+    ).toMatchObject({
+      values: { reps: 12, quantities: [lb(25)] },
+      origins: {
+        reps: { origin: VALUE_ORIGIN.copied, set: first.set },
+        quantities: [{ slot: QUANTITY_SLOT.primary, origin: VALUE_ORIGIN.prescribed }],
+      },
+    });
+
+    // Control, the equal case: set 1 logged at the prescribed 8, so set 2 is `prescribed`.
+    const equal = day(heavyASupersets);
+    succeeded(
+      await equal.actions.logRow(
+        tick(heavyASupersets, 'DB bench press', { reps: 8, quantities: [lb(25)] }),
+      ),
+    );
+    const next = tick(equal.plan(), 'DB bench press');
+    succeeded(await equal.actions.logRow(next));
+    expect(
+      itemOf(equal.plan(), 'DB bench press').item.rows.find((r) => r.set === next.set)?.logged
+        ?.origins,
+    ).toEqual(ALL_PRESCRIBED);
   });
 
   it('logs what was typed in place of the prescription', async () => {
@@ -494,6 +536,8 @@ describe('the fake DayActions: un-tick, re-tick and Change', () => {
       entryPublicId: old.logged!.entryPublicId,
       values: { reps: item.target.reps, quantities: item.target.quantities },
       prescribedText: item.prescribedText,
+      // Nothing sent: the prescription's, not the un-ticked numbers it held (P80).
+      origins: ALL_PRESCRIBED,
     });
   });
 
@@ -3394,5 +3438,278 @@ describe('the fake SetupActions: the table, in order (P61)', () => {
     });
     fake.failNext();
     expect(await fake.actions.setupHousehold(input())).toEqual(SETUP_RESULTS.retry);
+  });
+});
+
+/**
+ * Chunk 0 PR 13, P78–P81: the day fake's `unticked`, its replay answers and its origins, each from
+ * a named start and action, and each with a control. After every path the whole plan parses, so an
+ * `unticked` left beside `logged` fails here.
+ */
+describe('the fake DayActions: un-ticked sets, replays and origins (P78–P81)', () => {
+  const { typed, prescribed } = VALUE_ORIGIN;
+  const primary = QUANTITY_SLOT.primary;
+  const sec = (value: number) => ({ slot: primary, unit: 'sec' as const, value });
+  const NECK = 'Neck bridge';
+  const parses = (plan: DayPlan) => expect(dayPlanSchema.safeParse(plan).success).toBe(true);
+  const rowOf = (plan: DayPlan, name: string, set: number) => {
+    const row = itemOf(plan, name).item.rows.find((r) => r.set === set);
+    if (!row) throw new Error(`no set ${set} on ${name}`);
+    return row;
+  };
+  /** A ✓ on one set of an item, sending `values`. */
+  const tickSet = (plan: DayPlan, name: string, set: number, values: RowWrite['values']) => ({
+    ...tick(plan, name),
+    set,
+    values,
+  });
+  const address = (plan: DayPlan) => ({ profilePublicId: plan.profilePublicId, day: plan.day });
+
+  /** `unticked-set`'s world with its Neck set 1 never un-ticked: the fixture's logged neighbour. */
+  const neverUnticked = () => {
+    const plan = structuredClone(PENDING_DAY_PLAN_FIXTURES['unticked-set']) as DayPlan;
+    delete rowOf(plan, NECK, 1).unticked;
+    // Nothing un-ticked, so no entry behind the set either.
+    const seed = pendingDaySeed('unticked-set');
+    delete seed.hidden;
+    let latest = plan;
+    const fake = createFakeDayActions(plan, (next) => void (latest = next), seed);
+    return { ...fake, start: plan, plan: () => latest };
+  };
+
+  it('P81 `unticked-set`: ✓ the Neck set 1 at 30 sec, un-tick it, and the row is the fixture’s', async () => {
+    const { actions, start, plan } = neverUnticked();
+    const made = succeeded(
+      await actions.logRow(tickSet(start, NECK, 1, { quantities: [sec(30)] })),
+    );
+    succeeded(await actions.untickRow({ ...address(start), entryPublicId: made.entryPublicId }));
+    expect(rowOf(plan(), NECK, 1)).toEqual(
+      rowOf(PENDING_DAY_PLAN_FIXTURES['unticked-set'], NECK, 1),
+    );
+    parses(plan());
+  });
+
+  it('a ✓ over the un-ticked set sending the held number keeps its origin; an empty one is the prescription’s', async () => {
+    // The held origin is one a fresh derive cannot make (`copied`, from set 1, never-copy), so a
+    // fake that ignored the held row would answer `typed` and fail (K1).
+    const held: ValueOrigins = {
+      quantities: [{ slot: primary, origin: VALUE_ORIGIN.copied, set: 1, noCopy: true }],
+    };
+    const cases: Array<[RowWrite['values'], ValueOrigins, number]> = [
+      [{ quantities: [sec(30)] }, held, 30],
+      // Control: nothing sent fills from the prescription, which is also 30 sec, but `prescribed`.
+      [{ quantities: [] }, { quantities: [{ slot: primary, origin: prescribed }] }, 30],
+      // Control: a number other than the held one is the client's own: `typed`, the mark gone.
+      [{ quantities: [sec(35)] }, { quantities: [{ slot: primary, origin: typed }] }, 35],
+    ];
+    for (const [values, origins, seconds] of cases) {
+      const fake = g1Day('unticked-set', (p) => {
+        rowOf(p, NECK, 1).unticked!.origins = structuredClone(held);
+      });
+      const start = PENDING_DAY_PLAN_FIXTURES['unticked-set'];
+      succeeded(await fake.actions.logRow(tickSet(start, NECK, 1, values)));
+      const row = rowOf(fake.plan(), NECK, 1);
+      expect(row.logged?.values).toEqual({ quantities: [sec(seconds)] });
+      expect(row.logged?.origins).toEqual(origins);
+      expect(row.unticked).toBeUndefined();
+      parses(fake.plan());
+    }
+  });
+
+  it('P78: an un-tick of an added set leaves no `unticked`, it leaves the list (invariant 13)', async () => {
+    const { actions, plan } = day(heavyASupersets);
+    const { item } = itemOf(heavyASupersets, 'DB bench press');
+    const added = item.prescribedSets! + 1;
+    const made = succeeded(
+      await actions.logRow(
+        tickSet(heavyASupersets, 'DB bench press', added, { reps: 8, quantities: [lb(25)] }),
+      ),
+    );
+    succeeded(
+      await actions.untickRow({ ...address(heavyASupersets), entryPublicId: made.entryPublicId }),
+    );
+    expect(itemOf(plan(), 'DB bench press').item.rows.some((r) => r.set === added)).toBe(false);
+    // Control: a prescribed set keeps its row, with what it held.
+    const set1 = succeeded(
+      await actions.logRow(tickSet(plan(), 'DB bench press', 1, { reps: 6, quantities: [lb(30)] })),
+    );
+    succeeded(
+      await actions.untickRow({ ...address(heavyASupersets), entryPublicId: set1.entryPublicId }),
+    );
+    expect(rowOf(plan(), 'DB bench press', 1)).toMatchObject({
+      logged: null,
+      unticked: {
+        values: { reps: 6, quantities: [lb(30)] },
+        origins: { reps: { origin: typed }, quantities: [{ slot: primary, origin: typed }] },
+      },
+    });
+    parses(plan());
+  });
+
+  /**
+   * `origins-and-marked-weight`'s Morning habits with Push-ups and Neck bridge's prescriptions
+   * removed: two items of logged rows only, as the read lists a removed prescription.
+   */
+  const twoRemoved = () => {
+    const plan = structuredClone(PENDING_DAY_PLAN_FIXTURES['origins-and-marked-weight']) as DayPlan;
+    for (const name of ['Push-ups', NECK]) {
+      const { item } = itemOf(plan, name);
+      Object.assign(item, {
+        prescriptionPublicId: null,
+        prescribedSets: null,
+        target: { reps: null, quantities: [] },
+        notes: null,
+      });
+    }
+    parses(plan);
+    return plan;
+  };
+  const namesIn = (plan: DayPlan, workout: string) =>
+    plan.workouts.find((w) => w.name === workout)!.items.map((i) => i.name);
+
+  it('P78: a removed prescription’s row leaves on un-tick, its item with its last row, and both come back in order', async () => {
+    const start = twoRemoved();
+    const { actions, plan } = day(start);
+    const order = namesIn(start, 'Morning habits');
+    const progress = { ...itemOf(start, NECK).workout.progress };
+    const hiddenAts: Array<{ entryPublicId: string; hiddenAt: string }> = [];
+    // Neck bridge first, then Push-ups: each item's every row.
+    for (const name of [NECK, 'Push-ups']) {
+      for (const row of itemOf(start, name).item.rows) {
+        const { entryPublicId } = row.logged!;
+        const gone = succeeded(await actions.untickRow({ ...address(start), entryPublicId }));
+        hiddenAts.push({ entryPublicId, hiddenAt: gone.hiddenAt! });
+      }
+    }
+    expect(namesIn(plan(), 'Morning habits')).toEqual(
+      order.filter((n) => n !== NECK && n !== 'Push-ups'),
+    );
+    expect(itemOf(plan(), 'Vest weight').workout.progress).toEqual(progress);
+    parses(plan());
+    // Re-ticked in the order they were dropped: each item returns to its own place, not the end.
+    for (const handle of hiddenAts) {
+      succeeded(await actions.retickRow({ ...address(start), ...handle }));
+    }
+    expect(namesIn(plan(), 'Morning habits')).toEqual(order);
+    expect(itemOf(plan(), NECK).item.rows).toEqual(itemOf(start, NECK).item.rows);
+    expect(itemOf(plan(), NECK).workout.progress).toEqual(progress);
+    parses(plan());
+    // And it can be un-ticked again.
+    const again = itemOf(start, NECK).item.rows[0]!.logged!.entryPublicId;
+    succeeded(await actions.untickRow({ ...address(start), entryPublicId: again }));
+    parses(plan());
+  });
+
+  it('P79: a replay answers the first answer, then `applied: false` once amended, and `own_hidden` while hidden', async () => {
+    const { actions, plan } = day(heavyASupersets);
+    const write = tickSet(heavyASupersets, 'DB bench press', 1, { reps: 8, quantities: [lb(25)] });
+    const first = succeeded(await actions.logRow(write));
+    // Unchanged: the identical first answer, no `applied`.
+    expect(await actions.logRow(write)).toEqual(first);
+    const amend = { profilePublicId: write.profilePublicId, entryPublicId: first.entryPublicId };
+    succeeded(await actions.amendRow({ ...amend, values: { reps: 6, quantities: [lb(25)] } }));
+    expect(await actions.logRow(write)).toEqual({
+      ok: true,
+      entryPublicId: first.entryPublicId,
+      values: { reps: 6, quantities: [lb(25)] },
+      applied: false,
+    });
+    // An amend back to the first numbers is still an amend: the flag stays (A→B→A).
+    succeeded(await actions.amendRow({ ...amend, values: { reps: 8, quantities: [lb(25)] } }));
+    expect(await actions.logRow(write)).toMatchObject({ applied: false });
+    // Hidden comes first.
+    const gone = succeeded(
+      await actions.untickRow({ ...address(heavyASupersets), entryPublicId: first.entryPublicId }),
+    );
+    expect(await actions.logRow(write)).toEqual({ ok: false, reason: ROW_REFUSAL.own_hidden });
+    // A re-tick leaves the flag.
+    succeeded(
+      await actions.retickRow({
+        ...address(heavyASupersets),
+        entryPublicId: first.entryPublicId,
+        hiddenAt: gone.hiddenAt!,
+      }),
+    );
+    expect(await actions.logRow(write)).toMatchObject({ applied: false });
+    parses(plan());
+  });
+
+  it('P79 control: a revive is the entry’s new ✓, so an amend before it is not "since" it', async () => {
+    const { actions } = day(heavyASupersets);
+    const write = tickSet(heavyASupersets, 'DB bench press', 1, { reps: 8, quantities: [lb(25)] });
+    const first = succeeded(await actions.logRow(write));
+    const { entryPublicId } = first;
+    succeeded(
+      await actions.amendRow({
+        profilePublicId: write.profilePublicId,
+        entryPublicId,
+        values: { reps: 6, quantities: [lb(25)] },
+      }),
+    );
+    succeeded(await actions.untickRow({ ...address(heavyASupersets), entryPublicId }));
+    const revive = { ...write, clientId: newId(), values: { reps: 7, quantities: [lb(25)] } };
+    const revived = succeeded(await actions.logRow(revive));
+    expect(revived.entryPublicId).toBe(entryPublicId);
+    const again = await actions.logRow(revive);
+    expect(again).toEqual(revived);
+    expect(again).not.toHaveProperty('applied');
+  });
+
+  it('P81 `ROW_RESULTS.replayed`: the seeded hidden 1101 revived under C, amended to 45, then C replayed', async () => {
+    const start = PENDING_DAY_PLAN_FIXTURES['unticked-set'];
+    const { actions, plan } = g1Day('unticked-set');
+    const write = tickSet(start, NECK, 1, { quantities: [sec(30)] });
+    const revived = succeeded(await actions.logRow(write));
+    expect(revived.entryPublicId).toBe(fixtureIds.entry(1101));
+    // Control: before the amend, the replay is the first answer.
+    expect(await actions.logRow(write)).toEqual(revived);
+    succeeded(
+      await actions.amendRow({
+        profilePublicId: start.profilePublicId,
+        entryPublicId: revived.entryPublicId,
+        values: { quantities: [sec(45)] },
+      }),
+    );
+    expect(await actions.logRow(write)).toEqual(ROW_RESULTS.replayed);
+    parses(plan());
+  });
+
+  it('P81 `origins-and-marked-weight`: a ✓ derives typed and prescribed; an amend of one field leaves the other origins and the mark', async () => {
+    const start = PENDING_DAY_PLAN_FIXTURES['origins-and-marked-weight'];
+    const { actions, plan } = g1Day('origins-and-marked-weight');
+    // Set 1 is logged: `slot_taken`, so the ✓ goes on set 3, sending only the weight.
+    expect(
+      await actions.logRow(tickSet(start, 'DB bench press', 1, { quantities: [lb(27.5)] })),
+    ).toEqual({ ok: false, reason: ROW_REFUSAL.slot_taken });
+    succeeded(
+      await actions.logRow(tickSet(start, 'DB bench press', 3, { quantities: [lb(27.5)] })),
+    );
+    expect(rowOf(plan(), 'DB bench press', 3).logged?.origins).toEqual({
+      reps: { origin: prescribed },
+      quantities: [{ slot: primary, origin: typed }],
+    });
+    // Set 2 carries copied numbers and the never-copy mark: change only its reps.
+    const set2 = rowOf(start, 'DB bench press', 2).logged!;
+    succeeded(
+      await actions.amendRow({
+        profilePublicId: start.profilePublicId,
+        entryPublicId: set2.entryPublicId,
+        values: { reps: (set2.values.reps ?? 0) + 1, quantities: set2.values.quantities },
+      }),
+    );
+    expect(rowOf(plan(), 'DB bench press', 2).logged?.origins).toEqual({
+      reps: { origin: typed },
+      quantities: set2.origins!.quantities,
+    });
+    // Control: every other row's origins are the fixture's.
+    for (const set of [1]) {
+      expect(rowOf(plan(), 'DB bench press', set).logged?.origins).toEqual(
+        rowOf(start, 'DB bench press', set).logged?.origins,
+      );
+    }
+    expect(rowOf(plan(), 'Pull-up', 1).logged?.origins).toEqual(
+      rowOf(start, 'Pull-up', 1).logged?.origins,
+    );
+    parses(plan());
   });
 });

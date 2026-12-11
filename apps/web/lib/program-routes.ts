@@ -7,8 +7,9 @@
  * (plan §4), so the screens build their own links. On the preview route these links 404; each
  * preview state is reached by its fixture instead.
  *
- * Here, not in `lib/constants.ts` with the app's other paths, because a lane edits only its own
- * files (plan §6). `routes.test.ts` pins them, and `owed.test.ts` holds 7b to a page per path.
+ * Contract-owned since chunk 0 PR 13 (BETA1-G1): the nav rail, the day page, the DAL's revalidation
+ * and the e2e steps link here as well as the builder, so no lane owns the file. `program-routes.test.ts`
+ * pins the paths and holds 7b to a page per path.
  */
 export const PROGRAMS_PATH = '/programs';
 

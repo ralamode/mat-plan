@@ -1,0 +1,187 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import { previewHref, type PreviewSelection } from '../app/design/program/preview-registry';
+import { ONBOARDING_COPY } from '../components/onboarding/onboarding-copy';
+import {
+  expectActuallyDark,
+  expectLinkTargets,
+  expectNoAxeViolations,
+  expectTapTargets,
+  seedStoredTheme,
+} from './a11y-checks';
+import { expectNoHorizontalOverflow, NARROW_VIEWPORT } from './contexts';
+
+/**
+ * **Lane O's a11y spec: the setup and starter screens on the preview route** (lane O's plan § O-6,
+ * § O-8), for what the
+ * preview route's own walk (`program-preview-a11y.spec.ts`) does not see: the states reached by a
+ * tap (the name refused, the write that did not land), the dark palette, and 200% text.
+ *
+ * Per state: the axe scan, 44px tap targets (controls and links), and no sideways scroll at 360px.
+ * The results that navigate away (a household made, a member, not linked, not found) leave the
+ * screen, so there is nothing of it to scan; their routing is `setup-screen.test.tsx`'s. The
+ * starter's first copy leaves too (`starter-screen.test.tsx`); what stays is scanned here: "You
+ * already have a copy" with its link, the cap, and the copy that did not land.
+ *
+ * ⚠️ Relative imports only, as the other e2e files keep them.
+ */
+test.use({ viewport: NARROW_VIEWPORT });
+
+const COPY = ONBOARDING_COPY.setup;
+const RENDERED = { timeout: 5_000 };
+
+const SETUP: PreviewSelection = { screen: 'setup', fixture: 'setup-created', failNext: false };
+const SETUP_FAILING: PreviewSelection = { ...SETUP, failNext: true };
+
+/** The screen is hydrated once the field holds its prefill and the button reads ready. */
+async function open(page: Page, selection: PreviewSelection) {
+  await page.goto(previewHref(selection));
+  await expect(page.getByRole('heading', { level: 1, name: COPY.heading })).toBeVisible(RENDERED);
+  await expect(page.getByRole('button', { name: COPY.create })).toBeVisible(RENDERED);
+}
+
+/** `linkOnly`: the state whose one action is a link ("Open your copy"), so it has no control. */
+async function check(page: Page, label: string, { linkOnly = false } = {}) {
+  await expectNoAxeViolations(page, label);
+  await expectTapTargets(page, label, { expectControls: !linkOnly });
+  await expectLinkTargets(page.getByRole('main'), label);
+  await expectNoHorizontalOverflow(page, label);
+}
+
+/** A blank name: refused on the screen with no call, its alert under the field, focus on the field. */
+async function refuseBlankName(page: Page) {
+  const field = page.getByRole('textbox', { name: COPY.nameLabel });
+  await field.fill('   ');
+  await page.getByRole('button', { name: COPY.create }).click();
+  // Filtered by text: Next's route announcer is also `role="alert"`, so a bare `getByRole` is ambiguous.
+  await expect(page.getByRole('alert').filter({ hasText: COPY.nameInvalid })).toBeVisible();
+  await expect(field).toBeFocused();
+}
+
+/** The fake's next write answers `retry`: the callout shows and takes focus. */
+async function failOnce(page: Page) {
+  await page.getByRole('button', { name: COPY.create }).click();
+  const callout = page.getByText(COPY.retry, { exact: true });
+  await expect(callout).toBeVisible(RENDERED);
+  await expect(callout).toBeFocused();
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`setup, ${theme}: the first view, the name refused, and the retry callout`, async ({
+    page,
+  }) => {
+    await seedStoredTheme(page, theme);
+
+    await test.step('the first view', async () => {
+      await open(page, SETUP);
+      if (theme === 'dark') await expectActuallyDark(page, 'setup');
+      await check(page, `setup · ${theme} · first view`);
+    });
+
+    await test.step('the name refused', async () => {
+      await refuseBlankName(page);
+      await check(page, `setup · ${theme} · name refused`);
+    });
+
+    await test.step('the write that did not land', async () => {
+      await open(page, SETUP_FAILING);
+      await failOnce(page);
+      await check(page, `setup · ${theme} · retry`);
+    });
+  });
+}
+
+test('setup at 200% text: the first view, the name refused, and the retry callout', async ({
+  page,
+}) => {
+  const enlarge = () =>
+    page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+
+  await open(page, SETUP);
+  await enlarge();
+  await check(page, 'setup · 200% · first view');
+  await refuseBlankName(page);
+  await check(page, 'setup · 200% · name refused');
+
+  await open(page, SETUP_FAILING);
+  await enlarge();
+  await failOnce(page);
+  await check(page, 'setup · 200% · retry');
+});
+
+// ── The starter (§ O-8) ──────────────────────────────────────────────────────────────────────────
+
+const STARTER = ONBOARDING_COPY.starter;
+const STARTER_FIRST: PreviewSelection = {
+  screen: 'starter',
+  fixture: 'starter-first-copy',
+  failNext: false,
+};
+const STARTER_EXISTED: PreviewSelection = { ...STARTER_FIRST, fixture: 'starter-existed' };
+const STARTER_FULL: PreviewSelection = { ...STARTER_FIRST, fixture: 'starter-limit-reached' };
+const STARTER_FAILING: PreviewSelection = { ...STARTER_FIRST, failNext: true };
+
+/** Hydrated once the button reads ready; the `<h1>` is the starter's name, which is the fixture's. */
+async function openStarter(page: Page, selection: PreviewSelection) {
+  await page.goto(previewHref(selection));
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible(RENDERED);
+  await expect(
+    page.getByRole('button', { name: ONBOARDING_COPY.makeCopy, exact: true }),
+  ).toBeVisible(RENDERED);
+}
+
+const copyTap = (page: Page) =>
+  page.getByRole('button', { name: ONBOARDING_COPY.makeCopy, exact: true }).click();
+
+/** The tapped states that stay on the screen, each scanned. */
+async function starterStates(page: Page, label: string, after?: () => Promise<unknown>) {
+  await openStarter(page, STARTER_EXISTED);
+  await after?.();
+  await copyTap(page);
+  await expect(
+    page.getByRole('status').filter({ hasText: ONBOARDING_COPY.alreadyHave }),
+  ).toBeVisible(RENDERED);
+  const open = page.getByRole('link', { name: STARTER.openCopy, exact: true });
+  // Review round 1's P1: the way to the copy takes the button's place, focused and on screen.
+  await expect(open).toBeFocused();
+  await expect(open).toBeInViewport();
+  await check(page, `${label} · already have a copy`, { linkOnly: true });
+
+  await openStarter(page, STARTER_FULL);
+  await after?.();
+  await copyTap(page);
+  // Filtered by text: Next's route announcer is also `role="alert"`.
+  await expect(page.getByRole('alert').filter({ hasText: STARTER.full })).toBeVisible(RENDERED);
+  await check(page, `${label} · household full`);
+
+  await openStarter(page, STARTER_FAILING);
+  await after?.();
+  await copyTap(page);
+  await expect(page.getByRole('alert').filter({ hasText: STARTER.failed })).toBeVisible(RENDERED);
+  await check(page, `${label} · retry`);
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`starter, ${theme}: the first view, already have a copy, the cap, and retry`, async ({
+    page,
+  }) => {
+    await seedStoredTheme(page, theme);
+    await openStarter(page, STARTER_FIRST);
+    if (theme === 'dark') await expectActuallyDark(page, 'starter');
+    await check(page, `starter · ${theme} · first view`);
+    await starterStates(page, `starter · ${theme}`);
+  });
+}
+
+test('starter at 200% text: the first view and the tapped states', async ({ page }) => {
+  const enlarge = () =>
+    page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+  await openStarter(page, STARTER_FIRST);
+  await enlarge();
+  await check(page, 'starter · 200% · first view');
+  await starterStates(page, 'starter · 200%', enlarge);
+});

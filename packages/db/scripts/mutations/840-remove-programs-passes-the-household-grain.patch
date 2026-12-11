@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index 495add259..8c5e570fa 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1473,7 +1473,7 @@ const removeProgramsEntry: Correction = {
+       name: REMOVE_PROGRAMS_NAME,
+       subject: 'the program list',
+       productionOnly: false,
+-      grain: { kind: 'programs', blockPublicIds: programs },
++      grain: HOUSEHOLD_GRAIN,
+       targetIssue: target.ok
+         ? apply
+           ? missingRemovalDigestIssue(process.env)

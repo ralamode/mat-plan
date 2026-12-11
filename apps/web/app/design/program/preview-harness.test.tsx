@@ -6,6 +6,7 @@ import {
   PROGRAM_LIST_FIXTURES,
   PROGRAM_VIEW_FIXTURES,
   todayStretchingFirst,
+  starterStandIn,
   WORKOUT_DRAFT_FIXTURES,
 } from '@mat-plan/shared/program/fixtures';
 import { act, cleanup, render, screen } from '@testing-library/react';
@@ -15,7 +16,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
  * What the HARNESS owns, and nothing a screen owns: which screen it mounts, the props it hands
  * over, and that a fake's change comes back as new props.
  *
- * 🔴 **The four screens are mocked with probes on purpose.** They are lane B's and lane C's files,
+ * 🔴 **The screens are mocked with probes on purpose.** They are lane B's, C's and O's files,
  * and their output changes with every screen step. A test here that read a screen's text would go
  * red each time a lane filled a stub in, and this file is the contract owner's: the lane would have
  * to edit it, and owe its guide. What a screen renders is tested beside the screen.
@@ -58,6 +59,18 @@ vi.mock('@/components/day/athlete-switcher', () => ({
 }));
 vi.mock('@/components/day/program-line', () => ({ ProgramLine: probe('program-line') }));
 vi.mock('@/components/day/not-on-a-program', () => ({ NotOnAProgram: probe('not-on-a-program') }));
+// Lane O's two stand-ins (chunk 0 PR 13, P77). Probed under the builder's rule: the starter's copy
+// link is a builder link, so it must not prefetch here either.
+vi.mock('@/components/onboarding/setup-screen', async () => ({
+  SetupScreen: await builderProbe('setup'),
+}));
+vi.mock('@/components/onboarding/starter-screen', async () => ({
+  StarterScreen: await builderProbe('starter'),
+}));
+// The real setup screen routes on its result (O-6), so the h1 check below renders it under a router.
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
+}));
 
 import { pickerOptions, previewHowTo } from './picker-options';
 import { SETTINGS_COPY } from '@/lib/constants';
@@ -65,6 +78,7 @@ import { SETTINGS_COPY } from '@/lib/constants';
 import { PreviewHarness, previewHouseholdOf } from './preview-harness';
 import {
   parsePreview,
+  programPreviewHref,
   PREVIEW_SCREEN_NAMES,
   PREVIEW_SCREENS,
   previewEntries,
@@ -75,6 +89,7 @@ import {
   PREVIEW_PROGRAM_VIEWS as VIEWS,
   type PreviewSelection,
 } from './preview-registry';
+import { SETUP_SEEDS, STARTER_SEEDS } from './preview-seeds';
 
 afterEach(() => {
   cleanup();
@@ -87,12 +102,22 @@ type Action = (input: unknown) => Promise<{ ok: boolean; reason?: string }>;
 const DAY_PARTS = ['athlete-switcher', 'program-line', 'not-on-a-program'] as const;
 const isPart = (name: string) => (DAY_PARTS as readonly string[]).includes(name);
 
-/** The props of the latest render of one mounted component: the screen, unless a part is named. */
+/**
+ * The props of the latest render of one mounted component: the screen, unless a part is named.
+ * `actions` is its actions object, or, for the starter, whose one write is a prop of its own, that
+ * write alone.
+ */
 function latest(of?: (typeof DAY_PARTS)[number]): Mounted & { actions: Record<string, Action> } {
   const last = mounted.calls.findLast((call) => (of ? call.screen === of : !isPart(call.screen)));
   if (!last) throw new Error('the harness mounted no screen');
-  return { ...last, actions: last.props.actions as Record<string, Action> };
+  const { actions, copyStarter } = last.props;
+  return {
+    ...last,
+    actions: (actions ?? (copyStarter ? { copyStarter } : {})) as Record<string, Action>,
+  };
 }
+/** The props that are a write, not data. */
+const WRITES = ['actions', 'copyStarter'];
 
 /** The data props each screen must be handed for a fixture, read from the contract's own lists. */
 function expectedData({ screen: name, fixture }: PreviewSelection): Record<string, unknown> {
@@ -114,7 +139,16 @@ function expectedData({ screen: name, fixture }: PreviewSelection): Record<strin
         ),
       };
     case 'day':
-      return { plan: of(DAYS) };
+      // "Add an extra"'s picker (crossing 3; chunk 3a R3): the builder's fixture and "How to".
+      return { plan: of(DAYS), picker: { options: pickerOptions }, howTo: previewHowTo };
+    case 'setup':
+      return { clientId: of(SETUP_SEEDS)?.clientId };
+    case 'starter':
+      return {
+        program: starterStandIn,
+        clientId: of(STARTER_SEEDS)?.clientId,
+        copyHref: programPreviewHref(starterStandIn.programPublicId),
+      };
   }
 }
 
@@ -145,7 +179,11 @@ const MEMBERS = {
     'moveWorkout',
     'copyStarter',
   ],
+  setup: ['setupHousehold'],
+  starter: ['copyStarter'],
 } as const;
+const membersOf = (name: PreviewSelection['screen']) =>
+  name === 'day' || name === 'setup' || name === 'starter' ? MEMBERS[name] : MEMBERS.program;
 
 describe('the preview harness', () => {
   it.each(previewEntries().map((entry) => [previewLabel(entry), entry] as const))(
@@ -158,12 +196,12 @@ describe('the preview harness', () => {
         new Set(entry.screen === 'day' ? ['day', ...DAY_PARTS] : [entry.screen]),
       );
       expect(name).toBe(entry.screen);
-      const data = Object.fromEntries(Object.entries(props).filter(([key]) => key !== 'actions'));
+      const data = Object.fromEntries(
+        Object.entries(props).filter(([key]) => !WRITES.includes(key)),
+      );
       expect(data).toEqual(expectedData(entry));
 
-      expect(Object.keys(actions).sort()).toEqual(
-        [...MEMBERS[entry.screen === 'day' ? 'day' : 'program']].sort(),
-      );
+      expect(Object.keys(actions).sort()).toEqual([...membersOf(entry.screen)].sort());
       expect(Object.values(actions).every((member) => typeof member === 'function')).toBe(true);
 
       // `fail=next` reaches the fake: the first call fails only when it was asked to.
@@ -453,5 +491,75 @@ describe('the Programs list beside a program page on the preview (C36)', () => {
     expect(previewHouseholdOf('family-program', PROGRAM_VIEW_FIXTURES['family-program'])).not.toBe(
       seeded,
     );
+  });
+});
+
+/** Lane O's two stand-ins on the preview (chunk 0 PR 13, P77). */
+describe('the onboarding states', () => {
+  it('each setup seed answers its named result, under the seed’s own clientId', async () => {
+    const expected = {
+      'setup-created': { ok: true, existed: false },
+      'setup-existed': { ok: true, existed: true },
+      'setup-not-linked': { ok: false, reason: 'not_linked' },
+      'setup-not-found': { ok: false, reason: 'not_found' },
+    } as const satisfies Record<keyof typeof SETUP_SEEDS, unknown>;
+    for (const [fixture, result] of Object.entries(expected)) {
+      cleanup();
+      render(<PreviewHarness screen="setup" fixture={fixture} failNext={false} />);
+      const { props, actions } = latest();
+      const answer = await actions.setupHousehold!({ clientId: props.clientId, name: 'Home' });
+      expect(answer).toEqual(result);
+    }
+  });
+
+  it('each starter seed answers its named result, and the copy opens the page the fake names', async () => {
+    const expected = {
+      'starter-first-copy': { ok: true, existed: false },
+      'starter-existed': { ok: true, existed: true },
+      'starter-limit-reached': { ok: false, reason: PROGRAM_REFUSAL.limit_reached },
+    } as const satisfies Record<keyof typeof STARTER_SEEDS, unknown>;
+    for (const [fixture, result] of Object.entries(expected)) {
+      cleanup();
+      render(<PreviewHarness screen="starter" fixture={fixture} failNext={false} />);
+      const { props, actions } = latest();
+      const answer = (await actions.copyStarter!({ clientId: props.clientId })) as {
+        ok: boolean;
+        programPublicId?: string;
+      };
+      expect(answer).toMatchObject(result);
+      if (answer.programPublicId) {
+        expect(props.copyHref).toBe(programPreviewHref(answer.programPublicId));
+        // A state this route lists, not the Programs list it falls back to.
+        const opened = parsePreview(
+          Object.fromEntries(new URL(props.copyHref as string, 'http://x').searchParams),
+        );
+        expect(opened?.screen).toBe('program');
+      }
+    }
+  });
+
+  it('each onboarding screen renders one non-empty <h1>', async () => {
+    const { SetupScreen } = await vi.importActual<
+      typeof import('@/components/onboarding/setup-screen')
+    >('@/components/onboarding/setup-screen');
+    const { StarterScreen } = await vi.importActual<
+      typeof import('@/components/onboarding/starter-screen')
+    >('@/components/onboarding/starter-screen');
+    const noWrite = async () => ({ ok: false as const, reason: PROGRAM_REFUSAL.retry });
+    for (const node of [
+      <SetupScreen key="setup" clientId={newId()} actions={{ setupHousehold: noWrite }} />,
+      <StarterScreen
+        key="starter"
+        program={starterStandIn}
+        clientId={newId()}
+        copyStarter={noWrite}
+      />,
+    ]) {
+      cleanup();
+      render(node);
+      const headings = screen.getAllByRole('heading', { level: 1 });
+      expect(headings).toHaveLength(1);
+      expect(headings[0]!.textContent?.trim()).not.toBe('');
+    }
   });
 });

@@ -1714,6 +1714,9 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   **Fix:** resolve the name when the loop's values are literal, or allow variable-named commands when no
   git/gh mutation can result. Self-tests for both loops. The guard is ~1,000 lines, so check the file-size
   rule first.
+  ✅ **Done 2026-12-09** ([plan](./plans/td-narrow-main-checkout-guard.md)): the polling loop was an
+  assignment after `do` read as the command name; a variable set in the command's opening assignments,
+  and mentioned nowhere else, is now expanded where it is used. Self-tests for both loops.
 - **DX-5 — nothing enforces the merge gates.** Verified via the API (2026-09-30): classic branch
   protection is **off**, and the only ruleset ("Protect Main") blocks deletion and force-push. So there are
   **no required checks** (a red PR can merge), no "require branches up to date" (a behind PR shows
@@ -2035,6 +2038,13 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   Chunk 5a's plan (lane O):
   [docs/plans/beta1-g1-5a-onboarding-and-ops.md](./plans/beta1-g1-5a-onboarding-and-ops.md). L14's plan (the
   Today control on the day nav): [docs/plans/beta1-g1-l14-today-control.md](./plans/beta1-g1-l14-today-control.md).
+  P1's plan (lane P: Put on asks for days):
+  [docs/plans/beta1-g1-p1-put-on-days.md](./plans/beta1-g1-p1-put-on-days.md). Chunk 3a's plan
+  (lane L, the day page's G1a screens in two seats): [docs/plans/beta1-g1-3a-day-page.md](./plans/beta1-g1-3a-day-page.md).
+  P2's first plan (lane P: the Move day sheet):
+  [docs/plans/beta1-g1-p2-move-day-sheet.md](./plans/beta1-g1-p2-move-day-sheet.md).
+  P2b's plan (lane P: Move back, and the rows' "Moved" lines):
+  [docs/plans/beta1-g1-p2b-move-back.md](./plans/beta1-g1-p2b-move-back.md).
 
 <a id="invite-1"></a>
 

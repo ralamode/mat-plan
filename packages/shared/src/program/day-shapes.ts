@@ -474,10 +474,22 @@ export type DayRow = z.infer<typeof dayRowSchema>;
  * ✓ on a row. **`clientId` is one ✓ attempt**: a retry reuses it; a ✓ after an un-tick mints a new
  * one, because the old one answers `own_hidden` while its entry is hidden.
  *
- * **`values` holds what was typed. An absent `reps`, or a slot with no quantity, means "the
- * prescription's"** (plan D13): the writer fills it from the row's prescription, and answers
- * `bad_value` where the prescription has no number to give. So an empty ✓ on a prescribed row sends
- * `{ quantities: [] }`, and the result's `values` says what was written.
+ * **`values` holds what was typed. An absent `reps`, or a slot with no quantity, is the writer's to
+ * fill** (plan D13). In G1a, in L2's order (spec § Delta 1): reps from the nearest earlier logged
+ * set, origin `copied`, unless it equals what the field would show
+ * anyway (then the base below) or that set is marked never-copy (then the rest of the list); else
+ * the prescription's, `prescribed`. The writer answers `bad_value` for a number left out where no
+ * source has one. G1a copies no quantity; G1b's weights follow the rest of L2's list (G1b's Delta). The rule is `rowCopy` and
+ * `fillRowWithOrigins` (`value-origins.ts`), the one place it lives (spec § Delta 7, decision 3),
+ * and the preview's fake follows it. ⚠️ The live writer fills from the prescription only until 2w
+ * calls them (owed line P80). So an empty ✓ on a prescribed row sends `{ quantities: [] }`,
+ * and the result's `values` says what was written. A ✓ on a row that carries `unticked` sends the
+ * held numbers: one sent unchanged keeps its held origin (L5), a changed one is `typed`, and one
+ * left out is filled as above, never from the held row. ⚠️ A held quantity in a unit the item no
+ * longer has (the prescription's unit changed after the un-tick) is NOT sent: the writer refuses a
+ * unit other than the item's (`bad_value`), so that ✓ leaves the quantity out and takes the
+ * prescription's, in the item's unit, origin `prescribed`, as a new ✓ would (spec § Delta 7,
+ * decision 2).
  *
  * **`set` is any set number (`setNumberSchema`) that has no logged row: a prescribed set, or an
  * added one.** The writer does not require an added set to be the next number. The screen numbers
@@ -500,8 +512,12 @@ export type DayRow = z.infer<typeof dayRowSchema>;
  *
  * **What a replay does, by which `clientId` it carries.** The entry stores one `clientId`, and a
  * revive replaces it with the reviving ✓'s.
- * - The entry's CURRENT `clientId`: a retry answers as the first call did while the entry is live,
- *   and `own_hidden` while it is hidden. It never revives.
+ * - The entry's CURRENT `clientId`, after the checks before the replay lookup (the open day; the held
+ *   entry's own workout, prescription and set, else `not_found`): `own_hidden` while it is hidden. While it is live, a
+ *   retry answers as the first call did unless the row was amended since (a nullable
+ *   flag `entries.amended`, set TRUE by every accepted amend, cleared by the revive), when it answers
+ *   `{ ok: true, applied: false }` with the row as stored (spec § Delta 7, decision 1). It never
+ *   revives.
  * - A `clientId` a revive replaced is not remembered anywhere. Replayed while the set is logged it
  *   is a ✓ on a logged set (`slot_taken`). ⚠️ Replayed after the set has been un-ticked AGAIN it
  *   cannot be told from a new ✓, and revives the entry with that old attempt's numbers. This is a
@@ -591,8 +607,8 @@ export const ROW_REFUSAL = keyBySelf(ROW_REFUSALS);
  * **`applied: false`: the answer is the row as stored, not this write's effect** (ADR 0010 §5, which
  * this follows; chunk 0 plan P11). A losing write, and a replay of a ✓ whose row has since been
  * amended, answer it, with `values` as the row is stored now: that is ADR 0010's `current`, so no
- * second key holds the same row. **A replay of a ✓ whose row is unchanged answers the identical
- * original success, with no `applied`**, so a lost response's retry gets exactly the first answer.
+ * second key holds the same row. **A replay of a ✓ whose row is not amended since answers the
+ * identical original success, with no `applied`** ("amended" is the act, not a value comparison), so a lost response's retry gets exactly the first answer.
  * Never `true`: present and false, or absent, as `endsToday` is present and true.
  */
 export const rowResultSchema = z.discriminatedUnion('ok', [

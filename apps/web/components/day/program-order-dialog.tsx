@@ -12,7 +12,7 @@ import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 
 import { Announcer } from '@/components/ui/announcer';
 import { Button } from '@/components/ui/button';
-import { lastDayText } from '@/components/program-builder/builder-text';
+import { lastDayText } from '@/lib/date';
 import { Sheet } from '@/components/ui/sheet';
 import { NAME_WRAP_CLASS } from '@/lib/constants';
 import { moveDown, moveUp } from '@/lib/routine/editor';

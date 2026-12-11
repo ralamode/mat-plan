@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/erasure-gates.ts b/packages/db/scripts/corrections/erasure-gates.ts
+index 80aab17a5..b93ccf727 100644
+--- a/packages/db/scripts/corrections/erasure-gates.ts
++++ b/packages/db/scripts/corrections/erasure-gates.ts
+@@ -1068,7 +1068,7 @@ export function removalLines(
+   const digest = note(`${REMOVAL_DIGEST_PREFIX}${removalDigest(programs, copiesKept)}`);
+   // Round 1 (Codex, db-safety): a dry run that prints no id prints no digest either, so `--apply`
+   // cannot be restated from a run whose ids were never read back.
+-  if (!apply && !printIds) return [counts];
++  if (!apply && !printIds) return [counts, digest];
+   if (apply) return [counts, digest];
+   return [
+     counts,

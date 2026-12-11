@@ -7,13 +7,15 @@ import {
   type Weekday,
 } from '@mat-plan/shared';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-import { dayFullLabel, hasItLabel, WEEK_COPY, weekdayName } from '../builder-text';
-import { NameField } from '../name-field';
+import { dayFullLabel, hasItLabel, WEEK_COPY } from '../builder-text';
+import { DAYS_COPY } from '../move-copy';
+import { weekdayName } from '@/lib/date';
+import { NameField } from '@/components/ui/name-field';
 
 /**
  * A slot's label and the days it goes on (FAM-1 step 10's add form; step 10b's Copy dialog takes
@@ -79,9 +81,14 @@ export function DaysFieldset({
   onDays,
   hasIt = new Set(),
   full = new Set(),
+  rest = new Set(),
+  dayLabel = weekdayName,
+  restLabel,
   error = null,
   legend,
   hint,
+  fieldsetRef,
+  children,
 }: {
   idPrefix: string;
   days: ReadonlySet<Weekday>;
@@ -89,15 +96,29 @@ export function DaysFieldset({
   hasIt?: ReadonlySet<Weekday>;
   /** Days that cannot take another workout: unticked and inactive, with "full". */
   full?: ReadonlySet<Weekday>;
+  /**
+   * Days with nothing to choose them for (Put on: the program has no workout that day; spec P1):
+   * unticked and inactive, with "rest", and named by `restLabel`.
+   */
+  rest?: ReadonlySet<Weekday>;
+  /** An open day's name, as its checkbox is read (Put on: the day and its workouts; UX S5). */
+  dayLabel?: (day: Weekday) => string;
+  /** A rest day's name; required with `rest`. */
+  restLabel?: (day: Weekday) => string;
   error?: string | null;
   legend: ReactNode;
   /** Under the days; `null` for none. A refusal (`error`) takes its place. */
   hint: string | null;
+  /** The fieldset, so a caller can focus its first open day after a refusal (UX S3). */
+  fieldsetRef?: Ref<HTMLFieldSetElement>;
+  /** More under the days, inside the fieldset (Put on's picked days, its shortcut). */
+  children?: ReactNode;
 }) {
   const daysHintId = `${idPrefix}-days-hint`;
   const said = error ?? hint;
   return (
     <fieldset
+      ref={fieldsetRef}
       className="flex flex-col gap-2"
       aria-describedby={said ? daysHintId : undefined}
       aria-invalid={error ? true : undefined}
@@ -108,8 +129,9 @@ export function DaysFieldset({
           const has = hasIt.has(day);
           // "Has it" wins: a full day that already has the workout is skipped, not refused.
           const isFull = !has && full.has(day);
-          const inactive = has || isFull;
-          const checked = has || (!isFull && days.has(day));
+          const isRest = !has && !isFull && rest.has(day);
+          const inactive = has || isFull || isRest;
+          const checked = has || (!isFull && !isRest && days.has(day));
           return (
             <label
               key={day}
@@ -124,7 +146,15 @@ export function DaysFieldset({
                 type="checkbox"
                 checked={checked}
                 aria-disabled={inactive || undefined}
-                aria-label={has ? hasItLabel(day) : isFull ? dayFullLabel(day) : weekdayName(day)}
+                aria-label={
+                  has
+                    ? hasItLabel(day)
+                    : isFull
+                      ? dayFullLabel(day)
+                      : isRest && restLabel
+                        ? restLabel(day)
+                        : dayLabel(day)
+                }
                 onChange={() => {
                   if (inactive) return;
                   const next = new Set(days);
@@ -137,8 +167,10 @@ export function DaysFieldset({
               />
               <span aria-hidden className="text-center whitespace-nowrap">
                 {weekdayName(day, 'short')}
-                {has || isFull ? (
-                  <span className="block text-xs">{has ? WEEK_COPY.hasIt : WEEK_COPY.full}</span>
+                {inactive ? (
+                  <span className="block text-xs">
+                    {has ? WEEK_COPY.hasIt : isFull ? WEEK_COPY.full : DAYS_COPY.rest}
+                  </span>
                 ) : null}
               </span>
             </label>
@@ -153,6 +185,7 @@ export function DaysFieldset({
           {said}
         </p>
       ) : null}
+      {children}
     </fieldset>
   );
 }

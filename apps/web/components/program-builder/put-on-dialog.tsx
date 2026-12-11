@@ -3,6 +3,7 @@
 import {
   addDays,
   localWeekday,
+  MONDAY_FIRST,
   PROGRAM_REFUSAL,
   type ProgramActions,
   type ProgramView,
@@ -29,7 +30,6 @@ import {
   fromText,
   keepLabel,
   keepsText,
-  lastDayText,
   orderHintText,
   PUT_ON_COPY,
   putOnTitle,
@@ -42,8 +42,21 @@ import {
   stayOnEitherWayText,
   switchHintText,
 } from './builder-text';
+import { lastDayText, weekdayName } from '@/lib/date';
+import { formatList } from '@/lib/i18n/plural';
+import {
+  DAYS_COPY,
+  dayRestLabel,
+  daysLegend,
+  dayWorkoutsLabel,
+  everyProgramDayLabel,
+  leftOutText,
+  needDaysText,
+  startingOnDaysText,
+} from './move-copy';
 import { BuilderLink } from './route-link';
-import { useAttempt } from './use-attempt';
+import { DaysFieldset } from './week-editor/days-label-fields';
+import { useAttempt } from '@/components/ui/use-attempt';
 
 const SHEET_ID = 'put-on';
 const FORM_ID = 'put-on-form';
@@ -52,17 +65,27 @@ type When = 'today' | 'tomorrow';
 
 const NONE: ReadonlySet<string> = new Set();
 
-/** The program's workouts on a day, in the week's order. */
-function workoutsOn(program: ProgramView, day: string): string[] {
+/** The program's workouts on a weekday, in the week's order. */
+function workoutsOnWeekday(program: ProgramView, weekday: Weekday): string[] {
   const names = new Map(program.workouts.map((w) => [w.workoutPublicId, w.name]));
-  return program.week[localWeekday(day) as Weekday].map((s) => names.get(s.workoutPublicId) ?? '');
+  return program.week[weekday].map((s) => names.get(s.workoutPublicId) ?? '');
 }
 
-/** The first day from `day` (within a week) the program has a workout on. */
-function firstWorkoutDay(program: ProgramView, day: string) {
+/** The program's workouts on a day, if it is one of `days` (every day when `days` is null). */
+function workoutsOn(
+  program: ProgramView,
+  day: string,
+  days: ReadonlySet<Weekday> | null,
+): string[] {
+  const weekday = localWeekday(day) as Weekday;
+  return days && !days.has(weekday) ? [] : workoutsOnWeekday(program, weekday);
+}
+
+/** The first day after `day` (within a week) the program has a workout on, among `days`. */
+function firstWorkoutDay(program: ProgramView, day: string, days: ReadonlySet<Weekday> | null) {
   for (let i = 1; i < 7; i++) {
     const next = addDays(day, i);
-    const workouts = workoutsOn(program, next);
+    const workouts = workoutsOn(program, next, days);
     if (workouts.length) return { day: next, workouts };
   }
   return null;
@@ -86,23 +109,36 @@ function firstWorkoutDay(program: ProgramView, day: string) {
  * someone joining a program others are on is told the targets are shared; a household with no
  * athlete is sent Home. **Who was just put on is held locally** (`justPutOn`), so the trigger and
  * where focus returns are decided in the same render as the close, not when the page's refresh lands.
+ *
+ * **The days they train it on** (Beta 1 spec P1), only when `chooseDays`: the page passes it once
+ * Change days is wired, which is when the action takes a list shorter than seven (board answer
+ * programs-pages-1). Until then the dialog sends all seven, as G1's writer stores. One list for
+ * everyone ticked new (`AssignDraft.weekdays` is the same for every athlete put on); someone ticked
+ * back on keeps their own days, which the writer leaves as they were. It starts with no day picked
+ * (the accepted prototype), and a day the program has no workout on cannot be picked.
  */
 export function PutOn({
   program,
   putOn,
   takeOffWired,
+  chooseDays,
   onStatus,
 }: {
   program: ProgramView;
   putOn: NonNullable<ProgramActions['putOn']>;
   /** Whether Take off is wired: the "to switch instead" line names it. */
   takeOffWired: boolean;
+  /** Whether to ask for days (spec P1): the page passes whether Change days is wired. */
+  chooseDays: boolean;
   onStatus: (message: string) => void;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [when, setWhen] = useState<When>('today');
+  const [days, setDays] = useState<ReadonlySet<Weekday>>(new Set());
+  const [daysError, setDaysError] = useState<string | null>(null);
+  const daysRef = useRef<HTMLFieldSetElement>(null);
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(false);
   const said = useRef<string | null>(null);
@@ -139,10 +175,34 @@ export function PutOn({
   const freshKeeps = keepsOf(ticked.filter((c) => !c.on));
   const tomorrow = addDays(program.today, 1);
   const from = when === 'today' ? program.today : tomorrow;
-  const effectWorkouts = workoutsOn(program, from);
+
+  // The days (spec P1). Asked unless everyone ticked is back on, whose days stay as they were.
+  const askDays = chooseDays && !onlyBack;
+  const needsDays = chooseDays && fresh.length > 0;
+  const programDays = MONDAY_FIRST.filter((d) => program.week[d].length);
+  // A day with no workout can't be picked, unless the program has none yet: then any day can.
+  const restDays = new Set(
+    programDays.length ? MONDAY_FIRST.filter((d) => !program.week[d].length) : [],
+  );
+  // A day picked before the week changed under the sheet and made it a rest day is not sent.
+  const pickedDays = MONDAY_FIRST.filter((d) => days.has(d) && !restDays.has(d));
+  const allPicked = programDays.every((d) => days.has(d));
+  const daysName = fresh.length === 1 ? fresh[0]! : null;
+  // Workouts none of the picked days has: what this pick leaves out of their week (UX S1).
+  const leftOut = pickedDays.length
+    ? program.workouts
+        .filter((w) => w.usedOn.length && !w.usedOn.some((d) => days.has(d as Weekday)))
+        .map((w) => ({ name: w.name, on: w.usedOn }))
+    : [];
+  const dayFilter = askDays ? days : null;
+  const effectWorkouts = workoutsOn(program, from, dayFilter);
+  const notTheirDay =
+    !!dayFilter && !effectWorkouts.length && !!workoutsOn(program, from, null).length;
 
   function openDialog() {
     setPicked(new Set());
+    setDays(new Set());
+    setDaysError(null);
     setWhen('today');
     setMessage('');
     setOpen(true);
@@ -158,6 +218,14 @@ export function PutOn({
   async function start() {
     if (pending) return;
     if (!ticked.length) return setMessage(PUT_ON_COPY.pickSomeone);
+    if (needsDays && !days.size) {
+      // Said with the days and in the footer, and focus goes to the first day (UX S3).
+      const need = needDaysText(daysName);
+      setDaysError(need);
+      setMessage(need);
+      daysRef.current?.querySelector<HTMLInputElement>('input:not([aria-disabled])')?.focus();
+      return;
+    }
     const mine = begin();
     setPending(true);
     setMessage('');
@@ -167,9 +235,9 @@ export function PutOn({
         programPublicId: program.programPublicId,
         profilePublicIds: ticked.map((c) => c.profilePublicId),
         from,
-        // Every weekday: G1's dialog offers no choice of days, and the action takes only all
-        // seven until chunk 2w (`assignDraftSchema`).
-        weekdays: [...WEEKDAYS],
+        // The picked days, Monday first. Otherwise every weekday: before Change days is wired
+        // the action takes only all seven, and for someone back on the writer ignores them.
+        weekdays: needsDays ? pickedDays : [...WEEKDAYS],
       });
     } catch {
       // A dropped connection is a retry, as the week editor's saves.
@@ -263,7 +331,11 @@ export function PutOn({
             lead={
               fresh.length ? (
                 <div className={`flex flex-col gap-1 text-sm ${NAME_WRAP_CLASS}`}>
-                  <p className="font-medium">{startingNamesText(fresh)}</p>
+                  <p className="font-medium">
+                    {needsDays && pickedDays.length
+                      ? startingOnDaysText(fresh, pickedDays)
+                      : startingNamesText(fresh)}
+                  </p>
                   {/* In the footer, in view with Start: the one thing to check first (UX P1-U1). */}
                   {sharesTargets ? (
                     <p className="text-muted-foreground">{sameTargetsText(program.name)}</p>
@@ -278,7 +350,7 @@ export function PutOn({
                   ? keepLabel(ticked.length, program.name)
                   : startLabel(fresh.length, program.name)
             }
-            inactive={!ticked.length || pending}
+            inactive={!ticked.length || (needsDays && !days.size) || pending}
             onCancel={() => close(false)}
           />
         }
@@ -291,7 +363,9 @@ export function PutOn({
             void start();
           }}
         >
-          <p className="text-muted-foreground text-sm">{PUT_ON_COPY.intro}</p>
+          <p className="text-muted-foreground text-sm">
+            {chooseDays ? DAYS_COPY.putOnIntro : PUT_ON_COPY.intro}
+          </p>
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-sm font-medium">{PUT_ON_COPY.who}</legend>
             {program.candidates.map((c) => {
@@ -329,6 +403,7 @@ export function PutOn({
                       else next.add(c.profilePublicId);
                       setPicked(next);
                       setMessage('');
+                      setDaysError(null);
                     }}
                   />
                   <span className="flex min-w-0 flex-1 flex-col">
@@ -349,6 +424,57 @@ export function PutOn({
               );
             })}
           </fieldset>
+          {askDays ? (
+            <DaysFieldset
+              idPrefix={`${ids}-days`}
+              fieldsetRef={daysRef}
+              legend={daysLegend(daysName)}
+              days={days}
+              onDays={(next) => {
+                setDays(next);
+                setDaysError(null);
+                setMessage('');
+              }}
+              rest={restDays}
+              dayLabel={(d) => dayWorkoutsLabel(d, workoutsOnWeekday(program, d))}
+              restLabel={dayRestLabel}
+              error={daysError}
+              hint={fresh.length > 1 ? DAYS_COPY.sameForAll : null}
+            >
+              {pickedDays.length ? (
+                <ul className={`flex flex-col gap-1 text-sm ${NAME_WRAP_CLASS}`}>
+                  {pickedDays.map((d) => (
+                    <li key={d}>
+                      <span className="font-medium">{weekdayName(d, 'short')}</span>{' '}
+                      {formatList(workoutsOnWeekday(program, d))}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-muted-foreground text-sm">{DAYS_COPY.none}</p>
+              )}
+              {leftOut.length ? (
+                <p className={`text-sm ${NAME_WRAP_CLASS}`}>{leftOutText(daysName, leftOut)}</p>
+              ) : null}
+              {programDays.length ? (
+                // Kept mounted once every program day is picked, so focus is not lost (UX B1).
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-auto min-h-11 self-start whitespace-normal"
+                  aria-disabled={allPicked || undefined}
+                  onClick={() => {
+                    if (allPicked) return;
+                    setDays(new Set(programDays));
+                    setDaysError(null);
+                    setMessage('');
+                  }}
+                >
+                  {everyProgramDayLabel(programDays)}
+                </Button>
+              ) : null}
+            </DaysFieldset>
+          ) : null}
           <fieldset className="flex flex-col gap-2" aria-describedby={effectId}>
             <legend className="mb-2 text-sm font-medium">{PUT_ON_COPY.starting}</legend>
             {/* Everyone ticked was taken off today: the day picked would be ignored (C15). */}
@@ -376,11 +502,14 @@ export function PutOn({
                 ))}
             {onlyBack ? null : (
               <p id={effectId} className={`text-muted-foreground text-sm ${NAME_WRAP_CLASS}`}>
-                {startEffectText(
-                  when,
-                  effectWorkouts,
-                  effectWorkouts.length ? null : firstWorkoutDay(program, from),
-                )}
+                {askDays && !days.size
+                  ? DAYS_COPY.pickToSee
+                  : startEffectText(
+                      when,
+                      effectWorkouts,
+                      effectWorkouts.length ? null : firstWorkoutDay(program, from, dayFilter),
+                      notTheirDay,
+                    )}
                 {back.length ? ` ${stayOnEitherWayText(back)}` : null}
               </p>
             )}

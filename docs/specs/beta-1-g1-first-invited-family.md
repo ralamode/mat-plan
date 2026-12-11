@@ -8,6 +8,8 @@
 # `packages/db/src/schema.ts`, `packages/db/src/writers/`,
 # `packages/db/src/queries/`, `packages/db/src/erasure/`, `packages/db/scripts/`, `apps/web/lib/dal/`,
 # `apps/web/lib/constants.ts` (integration-only after Gate A, § Delta 6),
+# `apps/web/e2e/steps.ts`, `apps/web/e2e/contexts.ts`, `apps/web/e2e/movement-picker.a11y.spec.ts`,
+# `apps/web/e2e/sheet-csp.spec.ts`, `apps/web/scripts/screenshot-ephemeral.ts` (§ Delta 7),
 # `apps/web/app/design/program/`, `apps/web/components/movements/` (both lanes L and P need the picker),
 # `docs/privacy/` (each PR that stores something new updates it, AGENTS.md),
 # the four `apps/web/app/programs/actions*` files (`actions.ts`, `actions.contract.ts`,
@@ -27,6 +29,7 @@ lane-l-logging-ui:
   - apps/web/app/p/[profileId]/day-arrow.ts
   - apps/web/e2e/day-page.spec.ts # the lanes' own e2e files, named so they have one owner (§ Delta 3)
   - apps/web/e2e/day-navigation.spec.ts # L14 extended it (#887); on lane L's list from 2026-12-03
+  - apps/web/e2e/bodyweight-receipt.spec.ts # seat 2's weigh-in e2e extends it (§ Delta 7)
   - docs/features/day-page.md
 lane-p-programs-ui:
   - apps/web/components/program-builder/
@@ -49,7 +52,7 @@ lane-o-onboarding-and-ops:
 
 # Beta 1, gate 1 — the first invited family
 
-> **Status: signed off by the maintainer, 2026-11-30; two Deltas the same day (§ Delta 2, then § Delta 1), a third that changes only the lanes' file lists (§ Delta 3), a fourth on 2026-12-01 for admission (§ Delta 4), and a fifth the same day for chunk 1's merged letters and five launch answers (§ Delta 5); a sixth on 2026-12-09 for the contract freeze (§ Delta 6).** Panelled by eight lenses, with a
+> **Status: signed off by the maintainer, 2026-11-30; two Deltas the same day (§ Delta 2, then § Delta 1), a third that changes only the lanes' file lists (§ Delta 3), a fourth on 2026-12-01 for admission (§ Delta 4), and a fifth the same day for chunk 1's merged letters and five launch answers (§ Delta 5); a sixth on 2026-12-09 for the contract freeze (§ Delta 6); a seventh on 2026-12-10 for what the freeze left owed (§ Delta 7).** Panelled by eight lenses, with a
 > second pass by the four whose findings reshaped it. The maintainer answered the three questions the
 > panel raised, and every finding is reconciled (§ Review-response log). This is the
 > engineering spec for the first household outside the maintainer's own. It executes a product scope
@@ -61,6 +64,131 @@ lane-o-onboarding-and-ops:
 > items: no profile is tied to a login, no age rule is added, and no athlete is pinned to a household
 > (the setup screen binds a login, as AUTH-1 does). `IMPORT-1` and `MCP-1` come after Beta 1.
 > Streaks (`MOT-1`) are gate 2, and read this spec's move facts._
+
+## Delta 2026-12-10 (7) — what the freeze left owed: "amended since" as a stored fact, and L5's held unit
+
+**Source.** Two rulings the freeze (§ Delta 6) was sequenced to carry, which reached `main` only
+after it: chunk 0 PR 13 (#962) merged after PR 11 (#960), so its review's findings that were owed
+to "PR 11's Delta" land here instead, with an ownership line and the freeze's commit from the same review, and the
+answers to the chunk 3a plan's questions that the spec owes (the desk, 2026-12-10). "§ Delta 7"
+is this block; each changed body line is marked ⚠️ _Changed 2026-12-10, see § Delta 7._
+
+_Roadmap alignment (2026-12-10): advances Beta 1's first gate after Gate A. It adds no shape, no
+refusal word and no constant. Decision 1 names a column that migration (a) adds (decision 10);
+the privacy inventory gains its line with that migration, as every column's does.
+`ID-1`'s keep-open items are untouched._
+
+**Decisions**, each already taken; this block is where the spec says them.
+
+1. **"Amended since" is a stored fact: a flag, `entries.amended`, TRUE or NULL**
+   (`CHECK (amended)`, as `no_copy` is; maintainer, through the board, 2026-12-09, made a flag
+   2026-12-10; refines § Delta 6 decision 15). The row amend (`amendRow`) sets it TRUE on every
+   amend it accepts, one that changes no value included (the writer writes every accepted amend,
+   and the fake marks each), and nothing else sets it: it stays NULL on bodyweight and practice
+   entries, and G1b's L10 ("Remove the weight" rewrites logged values) answers its own replays in
+   G1b's Delta. The revive clears it (sets it to NULL) in its own write, never in the un-hide that
+   a re-tick shares with it, so an un-tick and a re-tick never touch it. A replay of a ✓ under the
+   entry's **current** `clientId`, after the checks that run before the replay lookup today (the
+   athlete's open day, `closed_day` past it; the held entry's own workout, prescription and set,
+   else `not_found`), answers `own_hidden` while the entry is hidden; while it is live,
+   `{ ok: true, applied: false }` with the stored row in `values` when `amended` is TRUE,
+   and the identical first answer otherwise. The first ✓ writes an entry's `clientId` and only a
+   revive replaces it, so "amended since this ✓" means since the first ✓ or the latest reviving
+   ✓. **No time is stored:** nothing reads one, and ADR 0010 §5's last-writer-wins needs its own
+   client-timestamp column. Until the column exists, the preview's day fake keeps a per-entry
+   flag, set by its amend and cleared by its revive (chunk 0 PR 13, P79). An amend A → B → A sets
+   it, as does an amend to the same value: "amended" is the act, not a value comparison. Traced
+   cases: ✓ → amend → replay answers `applied: false`; ✓ → un-tick → re-tick → replay, the
+   identical answer; ✓ → amend → un-tick → re-tick → replay, `applied: false`; ✓ → amend →
+   un-tick → revive → replay of the reviving ✓, the identical answer. (Timestamps were weighed and
+   left: a revive's time against an amend's has a clock-ordering gap, and no reader needs the
+   instant; a flag carries the same answer with less data about a minor.) RG20 holds the first
+   answer when the copy source changes; RG37
+   holds `applied: false` when the retried row itself is amended.
+2. **L5 excepts a held quantity whose unit the item no longer has** (#962, accepted
+   "Prototype: differs", maintainer through the board 2026-12-09). The prescription's unit can
+   change after an un-tick. A ✓ over that un-ticked row then leaves the held quantity out, since
+   the writer refuses a unit other than the item's (`bad_value`), and takes what a new ✓ would:
+   the prescription's, in the item's unit, origin `prescribed`, or `bad_value` where it has none. Every other held number keeps
+   L5's rule. Lane L's field does not show the held number as if it will be stored.
+3. **In G1a, a ✓ has two fill sources and one kept origin.** `rowWriteSchema`'s docblock said
+   "the prescription's" only. A number the ✓ leaves out is filled in L2's order (§ Delta 1): reps
+   from the nearest earlier logged set, origin `copied`, unless they equal what the field would
+   show anyway (then the base) or that set is marked never-copy (then the rest of the list); else
+   the prescription's, `prescribed`; for a number left out, `bad_value` where no source has one.
+   G1a copies no quantity (L4). On a row carrying `unticked`, the client sends the held numbers:
+   one sent unchanged keeps its held origin (L5), a changed one is `typed`; one left out is filled
+   as above, never from the held row. The derivation is the shared origin helper's
+   (`fillRowWithOrigins`), which the preview's fake calls now and 2w's writer will call; `copied`
+   joins it with 2w (owed line, with the equal case). **G1b's weights** follow the rest of L2's
+   list (a copied weight, the target, last time's, bodyweight, or none), which G1b's Delta states
+   for the writer. The docblock now says so.
+4. **The shared e2e and tooling helpers that import lane names are the contract owner's** (#962
+   review): `e2e/steps.ts` and `e2e/contexts.ts` (the shared step and context helpers), the two
+   shared specs that read the picker's words (`movement-picker.a11y.spec.ts`,
+   `sheet-csp.spec.ts`) and `scripts/screenshot-ephemeral.ts`. A lane's new step lives in its own
+   spec or a step module on its own list. A lane that renames an export one of them imports keeps
+   the old name as an alias in its PR, so `quality` stays green; the contract owner's follow-up
+   moves the importer and drops the alias. The milestone's shared-files table and this file's
+   frontmatter comment name them.
+5. **The freeze is at `3deb7854`, #962's merge.** The freeze table's checks 1 (the cold dry run)
+   and 3 (lane L's inventory) closed with #962, which merged after #960; Gate A passed there
+   ([program-contract.md → The freeze](../features/program-contract.md)). Migration (a)'s PR
+   (#974) opened before it and merged `main` in after it, so it contains the frozen commit.
+6. **L13's 8% note has no server action** (desk, 2026-12-10, under the maintainer's delegation;
+   the chunk 3a plan's question). It is a soft note, which never becomes a late refusal (§ Delta 2;
+   ADR 0010's § Delta 2026-11-30, §5's rule 2), so the screen shows it against the existing
+   weigh-in write and no writer re-checks it. Chunk 2w's "the 8% note's action (L13)" is retired.
+   Showing it on a Change of today's weigh-in, if wanted, is an integration request to the contract
+   owner, not a shape.
+7. **Two stale lines in the body are corrected.** L6's #845 merged on 2026-11-30 (`b3f7bb4c`), so
+   L6 is no longer a stated gap and § Before lanes start's item 8 is met; L14 shipped in #887
+   (2026-12-03) and leaves chunk 3a's list.
+8. **Lane L's list gains `apps/web/e2e/bodyweight-receipt.spec.ts`:** seat 2's weigh-in e2e
+   extends it rather than adding a file.
+9. **L7's first sentence is tested with chunk 9** (the desk, 2026-12-10, the chunk 3a panel's
+   question): ⋯ More stays hidden in G1a, where it has no action yet (its actions are G1b's and
+   G2's), as the prototype shows it only where it has one. The rest of L7 is G1a's.
+
+10. **`amended` lands in migration (a)** (#974; the desk, 2026-12-10, `contract-shapes-8`,
+    Fable-approved under the maintainer's delegation, Codex concurring; the flag's shape the
+    maintainer's, 2026-12-10): a nullable boolean with `CHECK (amended)`, no default, no backfill,
+    in the same file and PR. A column on `entries` carries the chunk 1 plan's
+    deploy-order window (a build served before the apply fails every logging insert with `42703`),
+    which (a)'s header and its manual promotion already cover. This PR merges first; #974 then
+    removes the owed line this PR adds. RG37's own capability joins its `requires` no later than the PR that flips
+    `stored-value-origins` (the 2w owed line).
+11. **The starter's athlete** (the desk, 2026-12-10, `contract-shapes-9`, Fable-approved under the
+    maintainer's delegation). "Put them on it" stays in G1a. Lane O declares an optional,
+    serialisable `athletePublicId?` on its own starter screen at O-8. The contract owner extends the
+    arrival note (`lib/arrival.ts`) with an optional athlete as crossing 2's **fixture step, before
+    lane P builds**, keeping `takeArrival`'s string return; that PR names the accessor
+    lane P reads the athlete through, and its order against `takeArrival`'s take-once. Lane P treats the id as untrusted: it
+    matches it against the page's own candidates, else shows today's sheet; expiry and a reload fall
+    back the same way. "Open your copy" notes the arrival too. No athlete id goes in a URL. The
+    milestone's crossing 2 gains these steps.
+
+**Cross-lane impact** (the freeze's rule for a change after the frozen commit). No shape, word,
+fixture, named result or fake answer changes. Lane L: decision 2 (its ✓ over an un-ticked row
+with a changed unit; owed line), decisions 6–9 (its list and chunk 3a's). Lanes L, P and O:
+decision 4 (a rename of an export a shared helper imports keeps an alias). Lanes O and P:
+decision 11. Chunk 2w: decisions 1, 3 and 6. The migration queue: decision 10.
+
+**What changed, and where:**
+
+- **Replay contract:** the ✓ row names `entries.amended` and RG37 (decision 1).
+- **The body:** L5 (decision 2); L6, § Delta 1's L6 line and § Before lanes start's item 8
+  (decision 7); L7 (decision 9).
+- **Chunks:** 2w's writers lose L13's action (decision 6); 3a's list loses L14 (decision 7).
+- **The frontmatter:** lane L's list (decision 8); the comment naming the contract owner's files
+  (decision 4).
+- **Outside this file:** ADR 0010's § Delta 2026-12-10 and its §5 ✓ row (decision 1);
+  `rowWriteSchema`'s and `rowResultSchema`'s docblocks (decisions 1 and 3); the milestone's
+  shared-files table (decision 4), its lane L rows (decision 8), slice 4's row (decisions 6 and 7) and crossing 2 (decision 11); the freeze table's rows 1, 3, 4 and 6 (decisions 1 and 5); `owed.test.ts` loses the line this
+  Delta discharges, gains one and amends one. The schedule chart's edits (the freeze bars, chunk 0's count,
+  the started lanes, the bars after Gate A) are the chart's own upkeep, not this Delta's.
+- **Unchanged:** every shape, refusal word and constant, and the migration letters: the column
+  joins letter (a) (decision 10).
 
 ## Delta 2026-12-09 (6) — the contract freeze: chunk 0's rulings, and Gate A without a board file
 
@@ -828,20 +956,20 @@ row names the stored fact its answer rests on.** 0b's PR carries this table with
 row that can't be answered from a fact that is stored changes the contract by a Delta before 0f, not
 after. Each case runs on the real runner once its writer exists (Gate B).
 
-| Action                  | Recognised by                                                                                                                                                                                                                                                                                                                                   | A replay answers                                                                                                                                                                                                                                                                                                                                | Case             |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| ✓ (`logRow`)            | The entry's `client_id` (UNIQUE), read before any program check, as today                                                                                                                                                                                                                                                                       | Unchanged since: the stored row as first written. Amended since: `{ ok: true, applied: false }` with the current row in `values` ⚠️ _Changed 2026-12-09, see § Delta 6._ (ADR 0010 §5's shape). **Nothing is refilled** from a set or target that changed since                                                                                 | RG20             |
-| Un-tick, re-tick        | State, as today (`hide.ts`): an entry already hidden answers its token; one already live answers its row                                                                                                                                                                                                                                        | The same result                                                                                                                                                                                                                                                                                                                                 | Today's          |
-| Change (amend)          | State: a field equal to what is stored is not a change                                                                                                                                                                                                                                                                                          | The stored row. The field keeps the origin and mark the first call gave it                                                                                                                                                                                                                                                                      | Today's          |
-| `addExtra`              | Its entry's `client_id` (UNIQUE)                                                                                                                                                                                                                                                                                                                | The stored entry                                                                                                                                                                                                                                                                                                                                | L11's            |
-| `removeExtra`           | State, as un-tick                                                                                                                                                                                                                                                                                                                               | The same result                                                                                                                                                                                                                                                                                                                                 | L11's            |
-| `restoreExtra`          | State, as re-tick: an extra that is live again answers as it is                                                                                                                                                                                                                                                                                 | The same result                                                                                                                                                                                                                                                                                                                                 | L11's            |
-| Put on, Take off        | State, as today (`assignDraftSchema`, `takeOffSchema`; contract invariants 19 and 21)                                                                                                                                                                                                                                                           | The same result                                                                                                                                                                                                                                                                                                                                 | Today's          |
-| `moveWorkout`           | Its `change_id` on a move row of that athlete and program, live, superseded or cleared. A move home: **first** its own `clientId` in `cleared_by_client_id` on that occurrence's rows (the identical success, whatever has happened since, so a replay never clears a newer move: RG43); only then, the occurrence already on the day asked for | Live or superseded: the same success, and no second row. **Cleared by a move home since: `{ ok: false, reason: 'moved_home' }`, and nothing is written**                                                                                                                                                                                        | RG22, RG23, RG40 |
-| `changeDays`            | Its `change_id` on a weekday row of that assignment, as `opened_by_change_id` or `closed_by_change_id`, soft-deleted rows included. A later change never erases it (K7). ⚠️ _Changed 2026-12-09, see § Delta 6._                                                                                                                                | No second write. A change recognised by a surviving stamp answers what those stamps show: the same success while every stamp survives; after the 48-hour purge a smaller `added`/`dropped`, and the replay's own effective day as `from` where none can be rebuilt (§ Delta 6 decision 7, bounds (b) and (c))                                   | RG22             |
-| `copyStarter`           | The program's `client_id` (unique per household, as a new program's). With another `clientId`, the household's live `starter_slug`                                                                                                                                                                                                              | The first result. Another `clientId` answers `{ ok: true, existed: true }` with the copy the household has, as today's `existed` answers do. It is not a refusal and not a new word                                                                                                                                                             | O2's             |
-| `setupHousehold`        | `admissions.used_client_id`, written with `used_at`, on a **consumed** admission (`used_at` set) whose household is among the caller's memberships. A preset `household_id` on an unused admission is not replay evidence (§ Delta 4)                                                                                                           | The identical first result (`existed: false`), and one household. A member calling again with another `clientId` answers `{ ok: true, existed: true }` (K13's table). ⚠️ § Delta 4: only a create admission is ever used at G1, so a join admission carries no `used_client_id`, and a call that finds only one answers "not linked yet" (RG48) | RG10, RG48       |
-| A future out-of-order ✓ | Not built at G1                                                                                                                                                                                                                                                                                                                                 | § ADR 0010: the confirmed value, never the source's newer one                                                                                                                                                                                                                                                                                   | RG34             |
+| Action                  | Recognised by                                                                                                                                                                                                                                                                                                                                   | A replay answers                                                                                                                                                                                                                                                                                                                                                                                                   | Case             |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| ✓ (`logRow`)            | The entry's `client_id` (UNIQUE), read before any program check, as today                                                                                                                                                                                                                                                                       | Unchanged since: the stored row as first written. Amended since: `{ ok: true, applied: false }` with the current row in `values` ⚠️ _Changed 2026-12-09, see § Delta 6._ (ADR 0010 §5's shape). "Amended since" is `entries.amended` TRUE: set by the amend, cleared by the revive (§ Delta 7, decision 1) ⚠️ _Changed 2026-12-10, see § Delta 7._ **Nothing is refilled** from a set or target that changed since | RG20, RG37       |
+| Un-tick, re-tick        | State, as today (`hide.ts`): an entry already hidden answers its token; one already live answers its row                                                                                                                                                                                                                                        | The same result                                                                                                                                                                                                                                                                                                                                                                                                    | Today's          |
+| Change (amend)          | State: a field equal to what is stored is not a change                                                                                                                                                                                                                                                                                          | The stored row. The field keeps the origin and mark the first call gave it                                                                                                                                                                                                                                                                                                                                         | Today's          |
+| `addExtra`              | Its entry's `client_id` (UNIQUE)                                                                                                                                                                                                                                                                                                                | The stored entry                                                                                                                                                                                                                                                                                                                                                                                                   | L11's            |
+| `removeExtra`           | State, as un-tick                                                                                                                                                                                                                                                                                                                               | The same result                                                                                                                                                                                                                                                                                                                                                                                                    | L11's            |
+| `restoreExtra`          | State, as re-tick: an extra that is live again answers as it is                                                                                                                                                                                                                                                                                 | The same result                                                                                                                                                                                                                                                                                                                                                                                                    | L11's            |
+| Put on, Take off        | State, as today (`assignDraftSchema`, `takeOffSchema`; contract invariants 19 and 21)                                                                                                                                                                                                                                                           | The same result                                                                                                                                                                                                                                                                                                                                                                                                    | Today's          |
+| `moveWorkout`           | Its `change_id` on a move row of that athlete and program, live, superseded or cleared. A move home: **first** its own `clientId` in `cleared_by_client_id` on that occurrence's rows (the identical success, whatever has happened since, so a replay never clears a newer move: RG43); only then, the occurrence already on the day asked for | Live or superseded: the same success, and no second row. **Cleared by a move home since: `{ ok: false, reason: 'moved_home' }`, and nothing is written**                                                                                                                                                                                                                                                           | RG22, RG23, RG40 |
+| `changeDays`            | Its `change_id` on a weekday row of that assignment, as `opened_by_change_id` or `closed_by_change_id`, soft-deleted rows included. A later change never erases it (K7). ⚠️ _Changed 2026-12-09, see § Delta 6._                                                                                                                                | No second write. A change recognised by a surviving stamp answers what those stamps show: the same success while every stamp survives; after the 48-hour purge a smaller `added`/`dropped`, and the replay's own effective day as `from` where none can be rebuilt (§ Delta 6 decision 7, bounds (b) and (c))                                                                                                      | RG22             |
+| `copyStarter`           | The program's `client_id` (unique per household, as a new program's). With another `clientId`, the household's live `starter_slug`                                                                                                                                                                                                              | The first result. Another `clientId` answers `{ ok: true, existed: true }` with the copy the household has, as today's `existed` answers do. It is not a refusal and not a new word                                                                                                                                                                                                                                | O2's             |
+| `setupHousehold`        | `admissions.used_client_id`, written with `used_at`, on a **consumed** admission (`used_at` set) whose household is among the caller's memberships. A preset `household_id` on an unused admission is not replay evidence (§ Delta 4)                                                                                                           | The identical first result (`existed: false`), and one household. A member calling again with another `clientId` answers `{ ok: true, existed: true }` (K13's table). ⚠️ § Delta 4: only a create admission is ever used at G1, so a join admission carries no `used_client_id`, and a call that finds only one answers "not linked yet" (RG48)                                                                    | RG10, RG48       |
+| A future out-of-order ✓ | Not built at G1                                                                                                                                                                                                                                                                                                                                 | § ADR 0010: the confirmed value, never the source's newer one                                                                                                                                                                                                                                                                                                                                                      | RG34             |
 
 - **Every lookup is scoped to the caller's household** (§5): a move's by its athlete and program, a
   setup's by the caller's memberships. `db:verify` proves each.
@@ -1102,7 +1230,7 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
 - **L6:** adds a **post-save grace:** a ✓ less than `LATE_GRACE_MS` after a logged set's field
   finishes saving confirms it and doesn't untick. It is tested once inside the grace and once beyond
   it, with fake timers and a save the test holds open. The in-place "No timer" is superseded. #845
-  (open) covers only the in-flight half.
+  (merged 2026-11-30) ⚠️ _Changed 2026-12-10, see § Delta 7._ covers only the in-flight half.
 - **L8 (G1b):** two columns never share a kind. A kind the other column holds, including either half
   of ankle + wrist, isn't offered. The builder and the day use the same rule.
 - **L9 (G1b):**
@@ -1622,7 +1750,8 @@ file is kept outside the repo (decision 1)._
 7. **The question queue and the order book exist**, in
    `docs/milestones/beta-1-g1-board.md`: one table of questions (asked, answered, recommendation
    first, five open at most) and one of chunks with their builder and second builder.
-8. **Open PR #845 (the per-row write queue) has merged**, or L6 is moved to G1b in a Delta.
+8. **Open PR #845 (the per-row write queue) has merged**, or L6 is moved to G1b in a Delta. ✅ Merged
+   2026-11-30 (`b3f7bb4c`). ⚠️ _Changed 2026-12-10, see § Delta 7._
 
 After this spec merges, a change to a criterion is a dated **Delta** block at the top, never an
 in-place edit (`write-spec`).
@@ -1678,16 +1807,20 @@ A test can fail each one; the ones marked **checklist** are launch gates instead
   "copied" otherwise. The announcement **shall** say "copied from set n" only when nothing was typed.
 - **L5** **When** a set is unticked, its fields **shall** hold its numbers, including after a page
   reload (today and yesterday). **When** ✓ is pressed with nothing changed, the stored set **shall**
-  equal the one before, values and origins, with ids and `client_id` excepted.
+  equal the one before, values and origins, with ids and `client_id` excepted. A held quantity in a
+  unit the item no longer has is the one exception: the ✓ leaves it out and takes what a new ✓
+  would, the prescription's, origin `prescribed` (§ Delta 7, decision 2). ⚠️ _Changed 2026-12-10, see § Delta 7._
 - **L6** ⚠️ _Changed 2026-11-30, see § Delta 1._ **If** ✓ is pressed while that set's own field holds an unsaved or in-flight change,
-  **then** the system **shall** commit the change and keep the set logged. **This depends on open
-  PR #845**, a per-row client write queue; today a press while a write is pending is dropped
-  (`use-row.ts`). The component test holds the field's save open, presses ✓, then releases it. No
-  timer. Until #845 merges, L6 is a stated gap (§ Before lanes start, 8).
+  **then** the system **shall** commit the change and keep the set logged. **It rests on #845**, a
+  per-row client write queue, merged 2026-11-30 (`b3f7bb4c`), so a press while a write is pending is
+  kept and sent when the save lands. ⚠️ _Changed 2026-12-10, see § Delta 7._ The component test holds the field's save open, presses ✓,
+  then releases it, with no timer; the post-save grace is tested with fake timers (§ Delta 1).
 - **L7** **When** every set of an item is ticked, its ⋯ More **shall** offer only the hint to untick
   a set (and the note, at G2). **When** "+ Add set" adds a set, the item **shall** stop looking done
   until that set is ticked, and an unticked added set **shall** offer "Remove set n". The workout's
-  progress count follows contract invariant 13: an added set counts once it is logged.
+  progress count follows contract invariant 13: an added set counts once it is logged. The first
+  sentence (⋯ More's hint) ships and is tested with chunk 9: ⋯ More stays hidden in G1a; the
+  rest of L7 is G1a's (§ Delta 7, decision 9). ⚠️ _Changed 2026-12-10, see § Delta 7._
 - **L8** ⚠️ _Changed 2026-11-30, see § Delta 1._ _(G1b)_ "Add weight" **shall** ask which weight it is: one answer, "No label" first, last
   time's kind chosen. A second weight **shall** ask too, may combine ankle + wrist, and **shall**
   never combine a vest.
@@ -1911,8 +2044,8 @@ VALIDATE go in separate PRs (AGENTS.md).
 | 0   | ⚠️ _Changed 2026-11-30, see § Delta 1 and § Delta 2 (four items left it)._ **The contract:** K4–K7, K9, K11–K13 as shapes and fixtures; the copy deck; the case-table groundwork and its first case; the ADR 0007 amendment (dated weekdays, moves as facts); moving `lib/dal/day/`, the row actions and `lib/dal/program/` into `day-writers.md` and `program-writers.md`, so the contract owner's writer PRs don't edit a lane's guide; the six docs fixes in § Out of scope; the constants with their values (K8, K12); The Daily Five as a `World` constant, after the maintainer confirms its definition; the case-table spike (the real runner on PGlite, as `db:verify` uses, with a test seam on the DAL's client, which `lib/dal/recording-db.ts` says no test has today) | 11    | Every lane reads it. Beta 0's contract changed 36 times after its freeze                                                                                               |
 | 1   | ⚠️ _Changed 2026-11-30, see § Deltas 1 and 5._ **G1a migrations, one at a time:** (a) value origin columns, nullable only; (b) weekday `effective_from` and `effective_to`, with the new unique key; (c) `workout_moves`; (d) `admissions`; (e) `program_blocks.starter_slug`; then, after the G1 writers deploy, (f) the dated origin CHECK NOT VALID and (g) its VALIDATE; (h) dropping the old weekday unique key (contract)                                                                                                                                                                                                                                                                                                                                                    | 10–11 | Expand, then contract. (a) precedes the thin slice; (b) P1; (c) P3; (d) O1; (e) O2; (f) only once every writer sets an origin; (h) only once nothing reads the old key |
 | 2   | **The thin slice:** a reps item end to end, from fixture to fake to real action to the day page, with origin (L3), copy forward (L4) and untick across a reload (L5). Both runners green                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 2–3   | The contract is proved on one real path before anything widens it                                                                                                      |
-| 2w  | ⚠️ _Changed 2026-11-30, see § Delta 2._ **G1a writers and actions, the contract owner:** weekdays in the resolver and the ✓ check (P1); `moveWorkout` and `changeDays`, with no Undo (P2, P3); `addExtra`, `removeExtra`, `restoreExtra` (L11); origins recomputed (L3); `setupHousehold` and the admission correction with its purge and, from § Delta 4, its Clerk invitation step (O1, K13); `copyStarter`, with the starter constant and O2's tests (O2); the 8% note's action (L13). Each writer writes its RG case's steps when it takes the case off pending                                                                                                                                                                                                                | 7–11  | The serial path: each lane's screen waits for its writer. The order within it follows the lanes' order book                                                            |
-| 3a  | **Logging G1a, lane L (screens):** L4–L7, L11, L12 (Simple), L13, L14, L15, L16, L17 for G1a's two weigh-in strings, and P4's two lines on the day page                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | 5–7   | ⚠️ _Changed 2026-11-30, see § Delta 1._ After chunk 2                                                                                                                  |
+| 2w  | ⚠️ _Changed 2026-11-30, see § Delta 2._ **G1a writers and actions, the contract owner:** weekdays in the resolver and the ✓ check (P1); `moveWorkout` and `changeDays`, with no Undo (P2, P3); `addExtra`, `removeExtra`, `restoreExtra` (L11); origins recomputed (L3); `setupHousehold` and the admission correction with its purge and, from § Delta 4, its Clerk invitation step (O1, K13); `copyStarter`, with the starter constant and O2's tests (O2). ⚠️ _Changed 2026-12-10, see § Delta 7._ Each writer writes its RG case's steps when it takes the case off pending                                                                                                                                                                                                    | 7–11  | The serial path: each lane's screen waits for its writer. The order within it follows the lanes' order book                                                            |
+| 3a  | **Logging G1a, lane L (screens):** L4–L7, L11, L12 (Simple), L13, L15, L16, L17 for G1a's two weigh-in strings, and P4's two lines on the day page (L14 shipped in #887) ⚠️ _Changed 2026-12-10, see § Delta 7._                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | 5–7   | ⚠️ _Changed 2026-11-30, see § Delta 1._ After chunk 2                                                                                                                  |
 | 4a  | ⚠️ _Changed 2026-11-30, see § Delta 2._ **Programs G1a, lane P (screens):** Put on with days (P1), the Move day and Change days sheets, and the move toast's Move back (P2), the missed-workout sheet (P3), the picker's View (P8)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | 3–5   | ⚠️ _Changed 2026-11-30, see § Delta 1._ After 2w's writers for each sheet                                                                                              |
 | 5a  | ⚠️ _Changed 2026-11-30, see § Delta 1._ **Onboarding and ops, lane O (screens and docs):** the setup and not-linked-yet screens (O1), the starter screen (O2), O3's and O4's tests, O5's runbooks, tester guide and incident page                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 4–6   | O5's restore drill is the maintainer's and can start now. O1 needs migration 1d                                                                                        |
 | 6   | **The invite week:** the maintainer's household runs the G1a build for a week; the real-only cases; the launch checklist. **The invite**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 1     | The G1a gate                                                                                                                                                           |

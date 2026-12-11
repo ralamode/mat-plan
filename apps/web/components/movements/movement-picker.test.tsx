@@ -888,6 +888,96 @@ describe('"Use as typed"', () => {
   });
 });
 
+describe('existingOnly: listed movements only (Beta 1 chunk 3a R2, "Add an extra")', () => {
+  /** The picker as "Add an extra" mounts it: single mode, no typed name. */
+  function ExistingOnly({ onPick = vi.fn() }: { onPick?: (p: { kind: 'existing' }) => void }) {
+    const [isOpen, setOpen] = useState(false);
+    const ref = useRef<HTMLButtonElement>(null);
+    return (
+      <main>
+        <button ref={ref} type="button" onClick={() => setOpen(true)}>
+          Open
+        </button>
+        <MovementPicker
+          open={isOpen}
+          onOpenChange={setOpen}
+          title={COPY.title}
+          data={{ options: ALL_CATALOG }}
+          returnFocusTo={ref}
+          existingOnly
+          onPick={onPick}
+        />
+      </main>
+    );
+  }
+  const asTypedButton = () =>
+    screen.queryAllByRole('button').find((b) => b.textContent === COPY.asTyped(lastTyped)) ?? null;
+  /** "No matches." shown on screen: outside the status region, which is read aloud only. */
+  const shownNoMatches = () =>
+    screen
+      .queryAllByText(COPY.statusNoMatches)
+      .filter((el) => el.closest('[role="status"]') === null);
+  // Nothing in the catalog matches it, nearly or in part: the list falls back to All movements.
+  const NOTHING = 'qxqx zzvv';
+
+  it('offers no "Use as typed", and Close is the footer’s one button', () => {
+    render(<ExistingOnly />);
+    open();
+    for (const query of ['zercher squat', NOTHING, '🙂']) {
+      type(query);
+      expect(asTypedButton(), query).toBeNull();
+      expect(screen.getAllByRole('button').at(-1)?.textContent, query).toBe(COPY.close);
+    }
+    // Control: the same picker without the prop offers it.
+    cleanup();
+    render(<Harness data={{ options: ALL_CATALOG }} />);
+    open();
+    type('zercher squat');
+    expect(asTypedButton()).not.toBeNull();
+  });
+
+  it('says on screen that nothing matched (UX P1-1); without the prop, "Use as typed" is the sign', () => {
+    render(<ExistingOnly />);
+    open();
+    type(NOTHING);
+    expect(status()).toContain(COPY.statusNoMatches);
+    expect(shownNoMatches()).toHaveLength(1);
+    // A query with matches shows no such line.
+    type('front squat');
+    expect(shownNoMatches()).toHaveLength(0);
+    // Control: the default picker keeps "No matches." in the status alone.
+    cleanup();
+    render(<Harness data={{ options: ALL_CATALOG }} />);
+    open();
+    type(NOTHING);
+    expect(shownNoMatches()).toHaveLength(0);
+  });
+
+  it('its placeholder offers no new movement (UX P1-2)', () => {
+    render(<ExistingOnly />);
+    open();
+    expect(search().getAttribute('placeholder')).toBe(COPY.searchLabel);
+    // Control.
+    cleanup();
+    render(<Harness data={{ options: ALL_CATALOG }} />);
+    open();
+    expect(search().getAttribute('placeholder')).toBe(COPY.searchPlaceholder);
+  });
+
+  it('still picks a listed movement by Enter', () => {
+    const onPick = vi.fn();
+    render(<ExistingOnly onPick={onPick} />);
+    open();
+    type('front squat');
+    act(() => void fireEvent.keyDown(search(), { key: 'Enter' }));
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(onPick.mock.calls[0]?.[0]).toMatchObject({
+      kind: 'existing',
+      option: { name: 'Front Squat' },
+    });
+  });
+});
+
 describe('the footer (panel 2 · 7)', () => {
   it('🔴 ALWAYS ends with Close — browsing, matching, and offering to create', () => {
     // The hazard: U0 renders a full-width outline Close when no footer is passed, so a conditional

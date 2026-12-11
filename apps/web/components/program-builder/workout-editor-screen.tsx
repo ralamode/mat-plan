@@ -63,12 +63,12 @@ import {
 import { ItemCard, type CardControl, type CardLink } from './item-card';
 import type { MovementPickerProps } from '@/components/movements/movement-picker';
 import { ItemPicker } from './item-picker/item-picker';
-import { NameField } from './name-field';
-import { noteArrival } from './arrival';
-import { programPath } from './routes';
+import { NameField } from '@/components/ui/name-field';
+import { noteArrival } from '@/lib/arrival';
+import { programPath } from '@/lib/program-routes';
 import { StatusLine, useStatusLine } from './status-line';
 import { linkWithNext, normalizeSupersets, unlinkFromNext } from './supersets';
-import { focusField, holdUnderThumb, isSameTap, useAttempt } from './use-attempt';
+import { focusField, holdUnderThumb, isSameTap, useAttempt } from '@/components/ui/use-attempt';
 import { BuilderLink } from './route-link';
 
 /**

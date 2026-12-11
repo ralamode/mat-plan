@@ -1,0 +1,1 @@
+FAM-1 copyWorkout: it locks the target block FOR NO KEY UPDATE, then the source workout row FOR KEY SHARE, and nothing else

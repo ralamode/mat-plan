@@ -143,6 +143,14 @@ export function makeMount<Seed>(createFake: FakeFactory<Seed>) {
 /** A workout's section, by its heading. */
 export const workout = (name: string) => screen.getByRole('region', { name });
 
+/**
+ * A workout's heading row: the name column (with "Moved here from", chunk 3a L1-3), the count (or
+ * "Done ✓"), "N not saved" and Collapse. Marked by the card, not found by the `h3`'s parent, which
+ * is the name column.
+ */
+export const headingRow = (name: string) =>
+  workout(name).querySelector('h3')!.closest<HTMLElement>('[data-workout-header]')!;
+
 /** The item card (an `<li>`) named `itemName` within a workout. */
 export function card(workoutName: string, itemName: string) {
   // An item in a superset carries its label first in the heading: "A1 Push press".

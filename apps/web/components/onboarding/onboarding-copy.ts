@@ -21,6 +21,87 @@ export const ONBOARDING_COPY = {
   /** O2: the starter's action, and what it says once the household has a copy (a link to it). */
   makeCopy: 'Make an editable copy',
   alreadyHave: 'You already have a copy',
+  /**
+   * O-8: the starter screen (lane O's plan § O-8), from the accepted prototype's `starter.*` where
+   * it was true. ⚠️ **Never "Nobody is put on it"** (the prototype's `starter.copyHint` and
+   * `starter.copied`): the plan ships that line only once the contract owner confirms the starter's
+   * writer assigns nobody, and chunk 2w's `copyStarter` has not been written.
+   *
+   * ⚠️ **Two lines here say what the programs lane's words say** (`copying` and `failed` are
+   * `COPY_COPY`'s in `components/program-builder/builder-text.ts`; the workout line is
+   * `./starter-text.ts`'s). A lane may not import another lane's file (`test/lane-imports.test.ts`),
+   * so they are written again until a shared home holds them (a Tech-Debt (Beta 1) row); a change
+   * to one is a change to both.
+   *
+   * 🔴 **This module stays free of the `@mat-plan/shared` barrel**: the setup screen, a client
+   * component bound for `/p` (a `client-routes-are-zod-free.test.ts` root), imports it. So no
+   * `@/lib/date` here.
+   */
+  starter: {
+    readOnly: 'Read-only: make a copy to change anything.',
+    /** True of any copy: its workouts are new rows of the household's own program. */
+    copyHint: 'The copy is an ordinary program of yours, and it never changes if the starter does.',
+    /** The program page's arrival message after a first copy. */
+    copied: (name: string) => `${name} copied. It’s yours to edit.`,
+    openCopy: 'Open your copy',
+    /**
+     * The arrival message after "Open your copy": nothing was made (K11), and the copy may have
+     * been renamed since, so it neither says "copied" nor names the starter.
+     */
+    opened: 'Your copy of the starter. It’s yours to edit.',
+    /**
+     * `limit_reached`. Which cap `copyStarter` checks is chunk 2w's to name (`owed.test.ts`), so
+     * the words name the household's programs without a number; re-read when 2w names it.
+     */
+    full: 'The household can’t take another program, so nothing was copied.',
+    copying: 'Copying…',
+    /** Every other refusal, a lost response and an unknown word. */
+    failed: 'Couldn’t copy it. Try again.',
+  },
+  /**
+   * O-6: the setup screen (lane O's plan, `beta1-g1-5a-onboarding-and-ops.md` § O-6), from the
+   * accepted prototype's `setup.*` where it was true. 🔴 **The privacy lines are the notice's, each
+   * named by its section in `docs/privacy/notice.md`**: a change to the notice re-reads them, and
+   * a line here never says more than the notice does. `setup-screen.test.tsx` pins the two facts
+   * that matter most (weigh-ins and children) and that none says only the household can see.
+   */
+  setup: {
+    heading: 'Set up your household',
+    next: 'Needed: a household name, then one athlete. Everything after that is optional.',
+    privacyHeading: 'Privacy notice',
+    privacy: [
+      /**
+       * "What we store" and "Technical bits" (the prototype said the app keeps the email; the
+       * notice says Clerk does, and this app keeps an opaque account id).
+       */
+      'The app keeps what you enter: names, Child or Adult, programs, what was logged, weigh-ins, and the reasons given for moving a workout. Clerk, which runs sign-in, keeps the email you sign in with.',
+      /** "Children": "the thing to know before you hand over the phone"; "Who can see it". */
+      'Anyone using a phone signed in to this household, children included, can see every athlete’s history, each other’s weigh-ins too.',
+      /** "Who can see it" → "The maintainer" (never a person's name: the repo is public). */
+      `The person who runs ${APP_NAME} can also see everything in the database.`,
+    ],
+    nameLabel: 'Household name',
+    /** No screen shows the name yet, so the hint promises nothing about who sees it. */
+    nameHint: 'A label for your household, such as Home.',
+    create: 'Create household',
+    creating: 'Creating…',
+    nameInvalid: 'Give the household a name.',
+    /** The day page's words for a write that did not land (`day-copy.ts`), with the way forward. */
+    retry: 'Couldn’t save. Try again.',
+  },
+  /**
+   * O-6: household settings' Help section (the prototype's "Help → Feedback", O5). 🔴 **Never the
+   * address itself**: it lives once, in `docs/privacy/notice.md` → "Asking for anything", and a second
+   * copy here would drift from it. The link's words name the section a reader scrolls to.
+   */
+  help: {
+    heading: 'Help',
+    feedbackBefore:
+      'Questions, feedback, or a request about your data: write to the address in the ',
+    feedbackLink: 'privacy notice',
+    /** The notice is long and its headings have no anchors yet: say where the section is. */
+    feedbackAfter: ', under “Asking for anything”, just after “Deleting your data”.',
+  },
 } as const;
 
 /**
