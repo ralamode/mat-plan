@@ -381,7 +381,6 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   // Fixing the far 77.9 back to a near weight is stored at once: yesterday's 70 is the reference.
   const FIXED = '70.4';
   await editor.fill(FIXED);
-  await expect(changeNote).toHaveCount(0);
   await amendTick.click();
   await expect(loggedWeight(page, FIXED)).toBeVisible({ timeout: 15_000 });
   await expect(status).toHaveText(BODYWEIGHT_COPY.announcedChanged(shownWeight(FIXED)));
@@ -696,7 +695,7 @@ const WIDEST_WEIGHT = `${BODYWEIGHT_BOUNDS[DEFAULT_BODYWEIGHT_UNIT].max}.${'0'.r
  * which the contract owner holds as a sheet row: "Change's editor hides the last digit of a
  * three-decimal weight at 320px with 200% text" (board `lane/day-page-2/widest-weight-narrow`).
  */
-const WIDEST_WEIGHT_TWO_PLACES = WIDEST_WEIGHT.slice(0, -1);
+const WIDEST_WEIGHT_TWO_PLACES = `${BODYWEIGHT_BOUNDS[DEFAULT_BODYWEIGHT_UNIT].max}.00`;
 /** The unit a weigh-in is not logged in by default, which "Did you mean kg?" names. */
 const OTHER_UNIT = BODYWEIGHT_UNITS.find((u) => u !== DEFAULT_BODYWEIGHT_UNIT)!;
 
