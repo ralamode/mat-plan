@@ -620,7 +620,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ", in the maintainer's account, not in the\napp. It is deleted on the day the data it covers is deleted (\"Deleting your data\")."
+              "text": ", in the maintainer's account, not in the\napp. It is deleted on the day the data it covers is deleted (\"Deleting your data\"). If you never\nset up your household, the form and its emails are deleted when the address you were invited at\nis."
             }
           ]
         }
@@ -1367,7 +1367,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
           },
           {
             "k": "text",
-            "text": ", in the maintainer's account. Nothing in the app reads or writes it. Deleted on the day the data it covers is deleted."
+            "text": ", in the maintainer's account. Nothing in the app reads or writes it. Deleted on the day the data it covers is deleted, or, for a household never set up, with the invited address."
           }
         ]
       },
@@ -1767,7 +1767,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "Until the day the data it covers is deleted. For one child, the old form goes and the form re-signed without them stays."
+            "text": "Until the day the data it covers is deleted. If you never set up, it and its emails go when the invited address does. For one child, the old form goes and the form re-signed without them stays."
           }
         ]
       },
@@ -3420,7 +3420,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": "\nunder \"Who else it passes through\", with how long each is kept."
+              "text": "\nunder \"Who else it passes through\", with how long each is kept. If you never set up your\nhousehold, your form and its emails are deleted when the address you were invited at is."
             }
           ]
         }

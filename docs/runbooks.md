@@ -3929,6 +3929,17 @@ every 30 days otherwise. It is stated in inventory §8 and the notice with migra
 
 The notice and inventory §8 have stated this rule since 2026-12-11 (with migration (d)).
 
+## Purge expired admissions (BETA1-G1 K13)
+
+🚧 _Owed by the admit correction's PR (chunk 2w), which writes the purge and fills this section in._
+The rule: an unused admission is deleted at a weekly clean-up, by hand, once 30 days have passed
+since it expired (notice, inventory §8). Each run also does this, by hand:
+
+1. **For each purged address whose household was never set up** (no Clerk account for it holds a
+   membership in `household_members`), delete its signed consent form from Drive and then from
+   Drive's trash, and its consent-form email thread from the mailbox _(maintainer, 2026-12-11,
+   #1022 decision 4)_. Note the date in the ops notes, never the address.
+
 ---
 
 ## AUTH-1 — the consent and dashboard checklist (PRIV-1 supplies it)
