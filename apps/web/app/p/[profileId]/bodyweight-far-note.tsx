@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { WEIGH_IN_COPY } from '@/components/day/weigh-in-copy';
 import { formatValueUnit } from '@/lib/entries/format-value-unit';
 
+import { tenthsBetween } from './bodyweight-change';
 import { TickedCopy } from './log-tick';
 
 /**
@@ -66,9 +67,6 @@ export type FarWeighIn = {
   save: string;
 };
 
-/** One decimal place, as the prototype's `tenth` shows a difference. */
-const tenth = (n: number) => Math.round(n * 10) / 10;
-
 /**
  * Below a thousandth of a thousandth: a typed weight has at most `QUANTITY_DECIMALS` (3) places, so
  * a real difference is never this small, and a float's error always is.
@@ -106,7 +104,8 @@ export function judgeWeighIn(
     key: `${v}|${unit}`,
     check: WEIGH_IN_COPY.checkNumber(
       value,
-      formatValueUnit(tenth(Math.abs(v - ref.inUnit[unit])), unit),
+      // The change line's rounding, so the note and the line after the save give one tenth.
+      formatValueUnit(Math.abs(tenthsBetween(v, ref.inUnit[unit])), unit),
       WEIGH_IN_COPY.refDay(ref.when, formatValueUnit(ref.value, ref.unit)),
     ),
     otherUnit: meant ? other : null,

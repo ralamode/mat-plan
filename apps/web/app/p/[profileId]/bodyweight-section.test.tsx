@@ -531,6 +531,19 @@ describe('BodyweightSection — the note before a far weigh-in (BETA1-G1 3a L2-2
     expect(note()).not.toBeNull();
   });
 
+  it('the gap rounds as the change line after the save does: 54.85 against 60 is 5.2 lb', async () => {
+    // 60 − 54.85 is 5.1499… in floating point; the line rounds the exact 5.15 to 5.2, so must this.
+    render(section({ last: { value: 60, unit: 'lb', day: LAST.day } }));
+    await tick('54.85');
+    expect(note()!.textContent).toContain(
+      WEIGH_IN_COPY.checkNumber(
+        formatValueUnit(54.85, 'lb'),
+        formatValueUnit(5.2, 'lb'),
+        WEIGH_IN_COPY.refDay(noteWhen(DAY, LAST.day), formatValueUnit(60, 'lb')),
+      ),
+    );
+  });
+
   it('a reference in kg is measured in the unit typed, and named as it was logged', async () => {
     const inKg: LastBodyweightDTO = { value: 32.2, unit: 'kg', day: LAST.day };
     render(section({ last: inKg }));
@@ -679,6 +692,18 @@ describe('BodyweightSection — the change since the weigh-in before (BETA1-G1 3
         WEIGH_IN_COPY.sinceOther('Tue', '70.5 lb'),
       ]),
     );
+  });
+
+  it('a stored ✓ on text the field cannot read says only "Bodyweight logged", no number or line', async () => {
+    // Unreachable while the server parses as the form does (it refuses this); the mocked action
+    // stores it anyway, so the bare announcement is what a parser drift would be heard as.
+    render(section({ last: PRIOR }));
+    fireEvent.change(field(), { target: { value: '70.1234' } });
+    await act(async () => {
+      fireEvent.click(logButton());
+    });
+    expect(logBodyweightAction).toHaveBeenCalledOnce();
+    expect(statusText()).toBe(BODYWEIGHT_COPY.announcedLogged);
   });
 
   // One wording for every profile kind (spec L17, § Delta 6), so the section takes no kind: what
