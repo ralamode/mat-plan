@@ -3,15 +3,22 @@ import { expect, test, type Page } from '@playwright/test';
 import { SEED_PROFILE_PUBLIC_ID } from '@mat-plan/db';
 import { SEED_PROFILE_NAME } from '@mat-plan/shared';
 
-import { NARROW_VIEWPORT, TABLET_VIEWPORT } from './contexts';
-import { athleteEditPath, SETTINGS_COPY, SETTINGS_PATH } from '@/lib/constants';
+import { DESKTOP_VIEWPORT, NARROW_VIEWPORT, TABLET_VIEWPORT } from './contexts';
+import {
+  athleteEditPath,
+  athletePath,
+  NAV_RAIL_COPY,
+  SETTINGS_COPY,
+  SETTINGS_PATH,
+} from '@/lib/constants';
 
 /**
  * **Rename's loading skeleton is Rename's shape** (`app/p/[profileId]/loading.tsx` → "One fallback,
  * three shapes"; the unit proofs are in `loading.test.tsx`).
  *
- * Opening Rename from Household settings streams the athlete fallback, not a Rename one: Next
- * shows the first loading boundary of the new subtree, which is `[profileId]/loading.tsx`. Until
+ * Opening Rename from Household settings streams an athlete fallback, not a Rename one: at phone
+ * and tablet widths `[profileId]/loading.tsx`, at 1280px the outer `app/p/loading.tsx`, which draws
+ * the same frame on an athlete's URL (the paragraph at 1280px, below). Until
  * this check, that fallback was always the day page's shape, so Rename's field and Save landed
  * where bars of other heights had been. The navigation's RSC request is HELD (as in `a11y.spec.ts`'s rail
  * switch), every bar's top is read inside the fallback, then the landed page's elements are read,
@@ -25,10 +32,11 @@ import { athleteEditPath, SETTINGS_COPY, SETTINGS_PATH } from '@/lib/constants';
  * Its own file because no existing spec holds a navigation from Settings; `athletes.spec.ts` opens
  * Rename by URL. The tap waits for Settings' prefetch of Rename to settle, as a parent's would.
  *
- * ⚠️ **Phone and tablet widths only.** At 1280px, with the prefetch settled, Next streams
- * `app/p/loading.tsx` instead (the picker's skeleton, without the rail), every run: a separate
- * defect in a file this fix does not touch (the sheet's row "From Household settings on a laptop,
- * opening Rename shows the athlete picker's loading skeleton, without the side rail").
+ * **At 1280px too, and the column's box as well as the bars' tops.** There Next streams the OUTER
+ * `app/p/loading.tsx`, every run, because the rail's prefetches of the day pages tip the router to
+ * it (`FrameForRoute` in `nav-rail-memory.tsx`). That file drew the picker's skeleton with no rail,
+ * so `<main>` sat at left 304, width 672, and jumped to 256 / 1024 when Rename landed; it now draws
+ * the athlete's fallback on an athlete's URL. The bars' tops alone would not see that jump.
  */
 
 const editPath = athleteEditPath(SEED_PROFILE_PUBLIC_ID);
@@ -39,6 +47,13 @@ const barTops = (page: Page) =>
   page
     .locator('main[aria-busy="true"] .animate-pulse')
     .evaluateAll((bars) => bars.map((b) => Math.round(b.getBoundingClientRect().top)));
+
+/** The `<main>` box (left and width, px, rounded): the rail's column moves it at `lg`. */
+const mainBox = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((main) => {
+    const { left, width } = main.getBoundingClientRect();
+    return { left: Math.round(left), width: Math.round(width) };
+  });
 
 /** The tops of the landed page's elements the bars stand in for, in the same order. */
 const landedTops = (page: Page) =>
@@ -54,8 +69,8 @@ const landedTops = (page: Page) =>
     return parts.map((el) => (el ? Math.round(el.getBoundingClientRect().top) : null));
   });
 
-for (const viewport of [NARROW_VIEWPORT, TABLET_VIEWPORT]) {
-  test(`at ${viewport.width}px, Settings → Rename: the skeleton's bars sit where the form lands`, async ({
+for (const viewport of [NARROW_VIEWPORT, TABLET_VIEWPORT, DESKTOP_VIEWPORT]) {
+  test(`at ${viewport.width}px, Settings → Rename: the skeleton's column and bars sit where the form lands`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
@@ -92,13 +107,25 @@ for (const viewport of [NARROW_VIEWPORT, TABLET_VIEWPORT]) {
     );
 
     let bars: number[];
+    let box: { left: number; width: number };
     try {
       await link.click();
       await held;
       await expect(page.locator('main[aria-busy="true"]'), 'the fallback is on screen').toHaveCount(
         1,
       );
+      if (viewport === DESKTOP_VIEWPORT) {
+        // The column's box alone would pass with an empty one: the rail is drawn, from the memory
+        // Settings wrote, and marks the athlete Rename lands on.
+        await expect(
+          page
+            .getByRole('navigation', { name: NAV_RAIL_COPY.label })
+            .locator(`a[href="${athletePath(SEED_PROFILE_PUBLIC_ID)}"]`),
+          'the held fallback’s rail marks the athlete being opened',
+        ).toHaveAttribute('aria-current', 'page');
+      }
       bars = await barTops(page);
+      box = await mainBox(page, 'main[aria-busy="true"]');
     } finally {
       release();
     }
@@ -108,6 +135,9 @@ for (const viewport of [NARROW_VIEWPORT, TABLET_VIEWPORT]) {
     const landed = await landedTops(page);
     expect(landed, 'every landed element was found').not.toContain(null);
     expect(bars, 'one bar per landed element, each at its top').toEqual(landed);
+    expect(box, 'the fallback reserves the landed page’s column (the rail’s, at lg)').toEqual(
+      await mainBox(page, 'main'),
+    );
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
 }

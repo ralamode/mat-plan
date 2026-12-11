@@ -553,7 +553,11 @@ describe('UI-5 · one <main>, declared in the shell', () => {
    * the rail's Settings row showed nothing until the page rendered.
    */
   const LOADING = [
-    { path: 'p/loading.tsx', nav: false, why: '/p has no rail — the page IS the athlete switcher' },
+    {
+      path: 'p/loading.tsx',
+      nav: false,
+      why: '/p has no rail — the page IS the athlete switcher (elsewhere under /p it renders the athlete fallback: FrameForRoute)',
+    },
     { path: 'p/[profileId]/loading.tsx', nav: true, why: 'a day page reserves the rail column' },
     {
       path: 'p/new/loading.tsx',

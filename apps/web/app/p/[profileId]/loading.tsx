@@ -41,7 +41,8 @@ import { RenameSkeleton } from './edit/rename-skeleton';
  * **One fallback, three shapes** (`ShapeForRoute` in `nav-rail-memory.tsx`). Next streams this file, not a nearer one,
  * when a navigation enters an athlete from outside it at phone and tablet widths: Settings → Rename
  * streams it (measured on a production build with the navigation held, 2026-12-10; at 1280px Next
- * streams `app/p/loading.tsx` instead). Until then it always drew the day page, so Rename replaced a
+ * streams `app/p/loading.tsx` instead, which renders this file on any path under `/p` but `/p`
+ * itself: `FrameForRoute` in `nav-rail-memory.tsx`). Until then it always drew the day page, so Rename replaced a
  * switcher bar, two day-nav bars, a notice and two sections with a kind line, a field and Save,
  * each at a different height. It now draws the day page's shape on the day page's path, Rename's
  * (`edit/rename-skeleton.tsx`) on Rename's, and a header (back link and heading) on any other path.

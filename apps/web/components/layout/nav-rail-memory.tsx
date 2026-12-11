@@ -13,7 +13,7 @@ import {
   type NavRailCurrent,
 } from '@/components/layout/nav-rail';
 import { AthleteSwitcherLinks } from '@/components/day/athlete-switcher';
-import { athleteEditPath, athletePath, NAV_RAIL_COPY } from '@/lib/constants';
+import { APP_HOME_PATH, athleteEditPath, athletePath, NAV_RAIL_COPY } from '@/lib/constants';
 
 /**
  * The nav rail's memory: the rail keeps its athletes through a switch between athletes.
@@ -427,4 +427,29 @@ export function ShapeForRoute({
   if (onDayPage(pathname, profileId)) return day;
   if (pathname === athleteEditPath(profileId)) return rename;
   return other;
+}
+
+/**
+ * Picks `app/p/loading.tsx`'s frame by the route being opened: the picker's on `/p` itself, the
+ * athlete's fallback (`[profileId]/loading.tsx`) everywhere else under it.
+ *
+ * Keyed on "the path is `/p`", not "the URL names an athlete", because the rule the frame follows is
+ * `AppShell`'s: `/p` is the one authenticated page with no rail. `/p/new` names no athlete and has
+ * a rail; `ShapeForRoute` gives it the header-only shape, with nothing marked.
+ *
+ * 🔴 **Why the outer file needs it.** `app/p/loading.tsx` is the boundary above the whole athlete
+ * subtree, and Next does not always stream the nearer `[profileId]/loading.tsx` on a navigation
+ * into an athlete. Which one it streams follows what the router has prefetched: at `lg`, where the
+ * rail is visible on Household settings and its athlete links (the day pages) are prefetched, a
+ * held Settings → Rename streamed the OUTER file every run, the picker's skeleton with no rail, and
+ * the column jumped sideways by the rail's width when Rename landed; with those day-page prefetches
+ * blocked, the same navigation streamed the nearer one (production build, 2026-12-11). Below `lg`
+ * the rail is hidden, nothing prefetches its links, and the nearer file shows. So the outer file
+ * draws the athlete's frame on an athlete's URL itself, and the choice of file stops mattering.
+ *
+ * `usePathname`, as `ShapeForRoute` reads it: on a server render it is the request's path, so a
+ * typed URL gets the right frame before hydration too.
+ */
+export function FrameForRoute({ athlete, picker }: { athlete: ReactNode; picker: ReactNode }) {
+  return usePathname() === APP_HOME_PATH ? picker : athlete;
 }
