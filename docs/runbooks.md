@@ -1615,8 +1615,8 @@ afterwards" names. **A deletion another owner asked for** (`Requester: another o
 withdrawal included) **is not put back by this procedure**, on anyone's request: a valid consent
 withdrawal is never reversed because someone else asked. **An entry with no `Requester:` line**
 (written before 2026-12-11): ask the maintainer before marking `reversing`. **The maintainer's own
-household** (`Requester: maintainer`) has no consent form: the maintainer asks, recorded as such on
-the `reversing` line, and no form is re-signed. Otherwise a **re-signed consent form**, signed by
+household** (`Requester: maintainer`) has no consent form: the maintainer asks, recorded as such in
+the entry's Reversal field, and no form is re-signed. Otherwise a **re-signed consent form**, signed by
 that adult and returned on the recorded channel, is on file **before the line is marked
 `reversing`**, so before any `--apply` (the deletion removed the old one; the notice tells the
 family to sign again first). A household is never put back unbound while a form is awaited.
@@ -1639,7 +1639,9 @@ own procedure first, or the household is not restored).
    from **the held branch's own** console page (the `ep-…` id alone, never `-pooler`). Once the
    request is verified as "Who may ask" says (the entry's `Requester:` line first) **and the
    re-signed form is on file** (none for the maintainer's own household), mark the household's line
-   `reversing`, with the date, the channel and the form's received date. Both marks go on the ledger itself, then export it:
+   `reversing`, and write the date, the channel and the form's received date in the entry's
+   Reversal field, on lines of their own: never on the `target:` line, which the reader refuses
+   unless it is exactly `target: household <public_id> reversing`. Both marks go on the ledger itself, then export it:
    the file is a copy for the runner, never the place a mark is made.
 4. **One shell.** Read each value by hidden prompt and pass it inline, never `export`ed: the
    household's `public_id` from the ledger; the held branch's direct string; production's direct
@@ -1985,8 +1987,11 @@ against the checkout. The dry run prints the step labels this section must be do
 **0. Record the request.** In the deletion ledger (below), before anything else, with who asked:
 `Requester: signer` when the consent-form signer asked, `Requester: another owner` when another
 owner did (a consent withdrawal by an owner who did not sign is one), or `Requester: maintainer` for
-the maintainer's own household, which has no form. Never a name. A restore reads it (§ "Restore one
-household from a Neon branch" → Who may ask).
+the maintainer's own household, which has no form. Never a name. The requester is **who first
+asked, not who confirmed on the consent-form thread** (every request is confirmed there, so the
+signer's reply proves nothing about who asked); a consent withdrawal names the owner withdrawing.
+**If unsure, write `another owner`**: it refuses a restore, which the maintainer can still decide. A
+restore reads it (§ "Restore one household from a Neon branch" → Who may ask).
 
 **0b. Record the household's sign-in accounts — from the last dry run before `--apply`.** After
 `AUTH-1` the Clerk↔household mapping lives in exactly the rows step 4 destroys. If step 6 is

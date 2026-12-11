@@ -15,7 +15,8 @@
     it back, which meets both the plan's "the deletion's verified requester" and the notice's "the
     adult who signed". A deletion another owner asked for is not put back by this procedure. The
     household's ledger entry records who asked (signer, another owner, or the maintainer for their
-    own household; no name), and the `reversing` state records the signer's re-signed form.
+    own household; no name), and the `reversing` state records the signer's re-signed form. The
+    notice's restore sentence and its list of what the deletion record holds say the same.
 - **Data inventory:** §8's ledger rows carry the hold and the new requester field. The three restore
   rows read "built, untested until the drill passes" now that the restore runner exists, and the restore's copy row lists what the runner
   prints (endpoint hosts, membership counts, the ledger entry's number, its refusals; never a value).

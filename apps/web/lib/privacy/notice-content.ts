@@ -2270,7 +2270,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ": the athlete's internal identifier, the\ninternal identifier of the household the request came from, whether the owner or the adult athlete\nasked, how we confirmed the request, the dates, whether a full copy was taken, whether the erasure has\nbeen done, and the internal identifier of each program we asked you about with your answer (keep or\nremove; never its name), and no login ids unless their account went too. If you withdraw the\nrequest, it is deleted then; otherwise it is deleted 7 days and 6 hours after the erasure. Removing\na program keeps a record of its own: the internal identifier of the household and of each program\nremoved, and of each copied workout we kept with your answer, and whether it was removed. It is\ndeleted 7 days and 6 hours after the removal. If we had to ask you again, the record is kept until\nyou answer or the 30 days are up: if the program is then kept, the record is deleted straight away;\nif it is removed, 7 days and 6 hours after that. If you asked us to clear the name of the program a\nkept copy came from, the record is kept until we have cleared it, and deleted 7 days and 6 hours\nafter that. We cannot clear it yet, so for now that record has no end date. If the copy is removed,\nor you take the answer back, it is deleted then, or 7 days and 6 hours after the program's removal\nif that is later."
+        "text": ": the athlete's internal identifier, the\ninternal identifier of the household the request came from, whether the owner or the adult athlete\nasked, how we confirmed the request, the dates, whether a full copy was taken, whether the erasure has\nbeen done, and the internal identifier of each program we asked you about with your answer (keep or\nremove; never its name), and no login ids unless their account went too. If you withdraw the\nrequest, it is deleted then; otherwise it is deleted 7 days and 6 hours after the erasure. Removing\na program keeps a record of its own: the internal identifier of the household and of each program\nremoved, and of each copied workout we kept with your answer, and whether it was removed. It is\ndeleted 7 days and 6 hours after the removal. If we had to ask you again, the record is kept until\nyou answer or the 30 days are up: if the program is then kept, the record is deleted straight away;\nif it is removed, 7 days and 6 hours after that. If you asked us to clear the name of the program a\nkept copy came from, the record is kept until we have cleared it, and deleted 7 days and 6 hours\nafter that. We cannot clear it yet, so for now that record has no end date. If the copy is removed,\nor you take the answer back, it is deleted then, or 7 days and 6 hours after the program's removal\nif that is later; if your whole household is deleted, it is deleted with your household's own\nrecord."
       }
     ]
   },
@@ -2526,7 +2526,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "a deleted household is put back within those 7 days only if the adult who signed its consent\nform asks"
+                  "text": "a deleted household is put back within those 7 days only if the adult who signed its consent\nform asks, and only for a deletion that adult asked for"
                 }
               ]
             },
@@ -2552,7 +2552,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " So that if a backup ever has to be restored, your\ndeletion is applied again rather than quietly undone. It holds an internal identifier for your\nhousehold, your login ids, which of them signed the consent form and whether each was deleted or\nkept, how we confirmed the request, the dates, whether you took a full copy, and whether the\ndeletion has been done — "
+              "text": " So that if a backup ever has to be restored, your\ndeletion is applied again rather than quietly undone. It holds an internal identifier for your\nhousehold, your login ids, which of them signed the consent form and whether each was deleted or\nkept, whether the adult who signed or another owner asked for the deletion, how we confirmed the\nrequest, the dates, whether you took a full copy, and whether the\ndeletion has been done — "
             },
             {
               "k": "strong",
@@ -2565,7 +2565,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ". If your household is ever put back, it also holds when and\non which email thread that was asked, and which backup it was restored from. It is kept outside\nthe source code and the database. It is deleted "
+              "text": ". If your household is ever put back, it also holds when and\non which email thread that was asked and when the consent form came back signed again, and which backup it was restored from. It is kept outside\nthe source code and the database. It is deleted "
             },
             {
               "k": "strong",
@@ -3019,7 +3019,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " re-reviewed against keeping a program removal's record until a kept copy's \"clear the name\" answer has run, rather than deleting it 7 days and 6 hours after the removal; the choice to clear that name is listed, with the fact that we cannot do it yet. Nothing new is kept in the record.\n"
+        "text": " re-reviewed against keeping a program removal's record until a kept copy's \"clear the name\" answer has run, rather than deleting it 7 days and 6 hours after the removal; the choice to clear that name is listed, with the fact that we cannot do it yet. Nothing new is kept in that record. The household's deletion record now says whether the signer or another owner asked, and a household is put back only for a deletion the signer asked for.\n"
       },
       {
         "k": "strong",
@@ -3125,6 +3125,26 @@ export const NOTICE_BLOCKS: readonly Block[] = [
                   "text": "When you are asked about a copied workout, you can ask us to clear the name of the program it\ncame from."
                 }
               ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "The record of a household's deletion now says whether the adult who signed the consent form or\nanother owner asked for it."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " Only a deletion the signer asked for can be put back, at the\nsigner's request."
             }
           ]
         }
