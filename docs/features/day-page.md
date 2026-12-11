@@ -279,7 +279,7 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     `soft-notes.ts`) after its Change **landed** confirms it and does nothing else, since typing a
     number into a logged set and then its ✓ is one gesture. One clock: the landing is
     `performance.now()`, compared with the tap's `event.timeStamp`. It is judged after the double
-    tap and counts as the last tap; one grace per Change, none after a refused one, and nothing is
+    tap and counts as the last tap; one grace per Change, none after a refused one, none for a tap stamped more than the grace before the landing, and nothing is
     said (UX review of L1-5: a second sentence would cut off "Changed 30 → 35"). RG06's tests are
     `late-grace.test.tsx`; the real browser's, `day-page.spec.ts` ("L6"). The ✓ is
     `touch-action: manipulation`, and a
@@ -523,7 +523,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
 **Decided for 13b (maintainer, 2026-11-16):** "+ Add set" adds one row at a time, kept until it is
 ticked and gone on reload (v12 kept it). Beta 1 L7 (chunk 3a L1-5): while that row is the last set and
 nothing of it is or may be stored (`useRow`'s `removable`: never a landed write, nothing in flight,
-and no ✓ answered `retry` or `own_hidden`, which may have stored it; UX review of L1-5, P1-1),
+and no ✓ refused for a reason other than one that says nothing was stored, `NOTHING_STORED`:
+`retry` and `own_hidden` may have stored it, `slot_taken` says another phone did; UX and
+correctness reviews of L1-5, P1-1),
 "Remove set n" takes "+ Add set"'s place, a separate element so focus moves to "+ Add set" after
 it; a set ticked and then un-ticked was stored, so it gets neither (its ✓ re-ticks it). ⋯ More
 stays hidden in G1a (plan Q5); a look-ahead workout says its size ("6 items"), as v12.

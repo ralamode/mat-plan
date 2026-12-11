@@ -104,6 +104,24 @@ type RowError = {
 
 const RETRY: RowResult = { ok: false, reason: ROW_REFUSAL.retry };
 
+/**
+ * Whether a ✓ refused for this reason says this row's set holds no entry (L7's Remove set). Only
+ * these leave a never-stored row removable: `retry` and `own_hidden` may have stored it (a lost
+ * answer, a hidden entry under this attempt's id), and `slot_taken` says the set IS logged, by
+ * another phone (correctness review of L1-5, P1-1). A `Record`, so a new refusal word is a compile
+ * break here, never removable by default.
+ */
+const NOTHING_STORED: Record<RowRefusal, boolean> = {
+  program_changed: true,
+  not_scheduled: true,
+  closed_day: true,
+  bad_value: true,
+  not_found: true,
+  slot_taken: false,
+  own_hidden: false,
+  retry: false,
+};
+
 async function settle(write: () => Promise<RowResult>): Promise<RowResult> {
   try {
     return await write();
@@ -316,8 +334,9 @@ export function useRow(
   if (holdsEntry && !wasStored) setWasStored(true);
   const stored = holdsEntry || wasStored;
   /**
-   * A ✓ of this row got an answer that does not say nothing was stored: `retry` (a dropped
-   * connection included, `settle`) or `own_hidden`. The entry may exist, so the row is never offered
+   * A ✓ of this row got an answer that does not say nothing was stored (`NOTHING_STORED`): `retry`
+   * (a dropped connection included, `settle`), `own_hidden` or `slot_taken`. The entry may exist (or
+   * does, on another phone), so the row is never offered
    * as "not logged yet" (L7's Remove set) for the rest of the visit; "Try again" resends the same
    * `clientId`, which settles it (UX review of L1-5, P1-1).
    */
@@ -516,9 +535,7 @@ export function useRow(
     // (`SetRow` reports that from a layout effect too): reported here, it would tint the card for
     // one commit with the message on screen (day-page.md invariant 26).
     if (write === 'tick') reportShown(false);
-    if (write === 'tick' && (reason === ROW_REFUSAL.retry || reason === ROW_REFUSAL.own_hidden)) {
-      setUnsure(true);
-    }
+    if (write === 'tick' && !NOTHING_STORED[reason]) setUnsure(true);
     // A tap kept behind a refused save is dropped, never sent (PERF-3 PR 3, U5, review P1-1 and
     // P2-1). The row then shows what that tap asked for, so it does not count as "not saved" and
     // does not ask to try again, which would log what the person had just undone; a save whose
@@ -730,7 +747,8 @@ export function useRow(
    * typing a number into a logged set, then its ✓, is one gesture, and must not un-tick it. It is
    * judged after the double-tap window and counts as the last tap, so a tap just after it is a double
    * tap, not an un-tick. A tap stamped before the landing (it was made while the Change saved) is
-   * inside the grace too. Nothing is said: the row has not changed.
+   * inside the grace too, by the same 700 ms: a stamp further back is not a tap on this Change
+   * (correctness review of L1-5, P2-3). Nothing is said: the row has not changed.
    */
   async function press(at: number) {
     if (!canWrite) return;
@@ -738,7 +756,8 @@ export function useRow(
     const since = at - lastTap.current;
     if (since >= 0 && since < TICK_DOUBLE_TAP_MS) return;
     lastTap.current = at;
-    if (logged !== null && !busy && at - changeLanded.current < LATE_GRACE_MS) {
+    const sinceChange = at - changeLanded.current;
+    if (logged !== null && !busy && Math.abs(sinceChange) < LATE_GRACE_MS) {
       changeLanded.current = Number.NEGATIVE_INFINITY;
       return;
     }

@@ -101,6 +101,13 @@ describe('L6: a ✓ just after a Change landed confirms the set', () => {
     expect(control.actions.untickRow).toHaveBeenCalledTimes(1);
   });
 
+  it('RG06: a tap stamped more than the grace before the landing is not a tap on this Change', async () => {
+    const control = await changeLands();
+
+    await press(benchTick(), LANDED - LATE_GRACE_MS);
+    expect(control.actions.untickRow).toHaveBeenCalledTimes(1);
+  });
+
   it('RG06: a refused Change opens no grace', async () => {
     // `not_found`: the page is out of date, the typed number goes and the row shows what is stored.
     const control = await changeLands(ROW_REFUSAL.not_found);

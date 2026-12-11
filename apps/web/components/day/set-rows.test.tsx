@@ -464,18 +464,32 @@ describe('L7: "Remove set n" on an added set never logged (chunk 3a L1-5)', () =
   it.each([
     ['a `retry` refusal', ROW_REFUSAL.retry],
     ['an `own_hidden` refusal', ROW_REFUSAL.own_hidden],
-  ] as const)(
-    'is never offered after %s: the set may be stored, and "Try again" settles it (UX P1-1)',
-    async (_, reason) => {
-      const { hold } = mountHeld(todayTwoPrograms);
-      await addOne();
-      hold.refuse = reason;
-      await press(setTick(pushUps(), PUSH_UPS, added));
-      expect(setTick(pushUps(), PUSH_UPS, added).getAttribute('aria-pressed')).toBe('false');
-      expect(removeSet()).toBeNull();
-      expect(addSet()).toBeNull();
-    },
-  );
+    // Another phone logged this set (correctness review of L1-5, P1-1).
+    ['a `slot_taken` refusal', ROW_REFUSAL.slot_taken],
+  ] as const)('is never offered after %s: the set may be stored (UX P1-1)', async (_, reason) => {
+    const { hold } = mountHeld(todayTwoPrograms);
+    await addOne();
+    hold.refuse = reason;
+    await press(setTick(pushUps(), PUSH_UPS, added));
+    expect(setTick(pushUps(), PUSH_UPS, added).getAttribute('aria-pressed')).toBe('false');
+    expect(removeSet()).toBeNull();
+    expect(addSet()).toBeNull();
+  });
+
+  it('is not offered while a tap is kept behind its ✓: the row shows un-ticked, but a write is going', async () => {
+    const { hold } = mountHeld(todayTwoPrograms);
+    await addOne();
+    hold.gate = held();
+    fireEvent.change(setField(pushUps(), PUSH_UPS, added, SPOKEN.reps), {
+      target: { value: '12' },
+    });
+    await press(setTick(pushUps(), PUSH_UPS, added));
+    // A second tap during the save is kept: the ✓ reads un-ticked at once (invariant 22).
+    await press(setTick(pushUps(), PUSH_UPS, added));
+    expect(setTick(pushUps(), PUSH_UPS, added).getAttribute('aria-pressed')).toBe('false');
+    expect(removeSet()).toBeNull();
+    await hold.gate.resolve();
+  });
 
   it('is never offered after a ✓ whose answer was lost (the action threw)', async () => {
     mount(todayTwoPrograms, {
