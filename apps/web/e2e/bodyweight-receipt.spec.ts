@@ -526,7 +526,7 @@ function gainSince(value: string, before: string, beforeDay: string): string {
 /**
  * The far weigh-in note's name (L13): `value` set against `reference`, the weigh-in logged on
  * `when` (as `noteWhen` says it). The difference is unsigned and to a tenth, as the note words it;
- * built from the copy and the numbers, never from the app's `judgeWeighIn`, as `gainSince` is.
+ * built from the copy and the numbers, never from the app's `judgeWeighIn`, like `gainSince`.
  */
 function farNoteName(value: string, reference: string, when: string): string {
   return WEIGH_IN_COPY.checkNumber(
