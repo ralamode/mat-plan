@@ -1,7 +1,7 @@
 'use client';
 
 import { ON_PROGRAM, SUPERVISION_LABELS, type DayExtra, type DayPlan } from '@mat-plan/shared';
-import { useId, useRef } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 
 import type { MovementPickerProps } from '@/components/movements/movement-picker';
 import { Button } from '@/components/ui/button';
@@ -11,7 +11,7 @@ import { FOCUS_TARGET_CLASS, NAME_WRAP_CLASS } from '@/lib/constants';
 import type { MovementPickerData } from '@/lib/movements/movement-option';
 import { cn } from '@/lib/utils';
 
-import { AddExtra } from './add-extra-sheet';
+import type { AddNext, AddStep, Added } from './add-extra-sheet';
 import { athleteNameOf, DAY_COPY, EXTRA_COPY, type RefusalCopy } from './day-copy';
 import { useDay } from './day-context';
 import { extraText } from './extra-values';
@@ -145,6 +145,76 @@ export function ExtrasSection({
         />
       ) : null}
     </section>
+  );
+}
+
+/**
+ * The add sheets' module (`add-extra-sheet.tsx`), fetched apart from the day page's own code: it
+ * carries the shared picker, which the page otherwise never loads (PERF-1's per-route budget).
+ * One loader, so the preload and `lazy` share one request.
+ */
+const loadSheets = () => import('./add-extra-sheet');
+const AddExtraSheets = lazy(() => loadSheets().then((m) => ({ default: m.AddExtraSheets })));
+
+/**
+ * **"Add an extra"'s opener**, rendered with the page, and its two sheets, mounted at the first tap
+ * (`AddExtraSheets`). The sheets' code is fetched as soon as Add is on screen, so a tap rarely waits
+ * on the network; until it lands the tap shows nothing more, and the sheet opens when it does.
+ */
+function AddExtra({
+  athlete,
+  today,
+  picker,
+  howTo,
+  onAdded,
+}: {
+  athlete: string;
+  today: string;
+  picker: MovementPickerData;
+  howTo?: MovementPickerProps['howTo'];
+  onAdded: (added: Added) => void;
+}) {
+  const opener = useRef<HTMLButtonElement>(null);
+  const [step, setStep] = useState<AddStep>('closed');
+  const next = useRef<AddNext>(null);
+  const [opened, setOpened] = useState(false);
+  useEffect(() => {
+    // A failed preload is not an error here: the tap's own `lazy` load tries again.
+    loadSheets().catch(() => undefined);
+  }, []);
+  return (
+    <div>
+      <Button
+        ref={opener}
+        type="button"
+        variant="outline"
+        size="lg"
+        className="w-full text-base"
+        aria-haspopup="dialog"
+        onClick={() => {
+          next.current = null;
+          setOpened(true);
+          setStep('picking');
+        }}
+      >
+        {EXTRA_COPY.add}
+      </Button>
+      {opened ? (
+        <Suspense fallback={null}>
+          <AddExtraSheets
+            athlete={athlete}
+            today={today}
+            picker={picker}
+            howTo={howTo}
+            onAdded={onAdded}
+            step={step}
+            setStep={setStep}
+            nextRef={next}
+            openerRef={opener}
+          />
+        </Suspense>
+      ) : null}
+    </div>
   );
 }
 

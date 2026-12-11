@@ -7,7 +7,7 @@ import {
   type DayExtra,
   type ExtraResult,
 } from '@mat-plan/shared';
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 
 import { MovementPicker, type MovementPickerProps } from '@/components/movements/movement-picker';
@@ -41,6 +41,12 @@ const SHEET_ID = 'add-extra';
  */
 const SHEET_ENTRY_WAIT_MS = 400;
 
+/** Which of the two sheets is open; `between` while one waits for the other to leave history. */
+export type AddStep = 'closed' | 'picking' | 'between' | 'details';
+
+/** Where to go once the sheet closing now has left history: the details, or back to the picker. */
+export type AddNext = 'details' | 'picker' | null;
+
 /** What an Add answered, handed to the section once focus is back on the opener. */
 export type Added = {
   name: string;
@@ -49,7 +55,7 @@ export type Added = {
 };
 
 /**
- * **"Add an extra"** (Beta 1 L11, K9; chunk 3a L1-4): the opener, the shared picker (crossing 3)
+ * **"Add an extra"'s two sheets** (Beta 1 L11, K9; chunk 3a L1-4): the shared picker (crossing 3)
  * listing movements only (`existingOnly`, R2: an extra stores a movement id and cannot make an
  * item), then a sheet for what was done, both fields optional and **both or neither** (a plain ✓);
  * a `check` takes no field. "Add to today" sends one `addExtra`, with one `clientId` per attempt: a
@@ -59,32 +65,39 @@ export type Added = {
  * picker closes on a pick, and the details sheet opens only once the picker's history entry is gone
  * (`afterSheetEntry`); "Change item" goes back the same way. Each returns focus to the opener.
  *
- * Mounted only where the section offers it: `addExtra` and the picker's data are handed in, the day
- * is today and the athlete is on a program (`ExtrasSection`).
+ * The opener, `step` and `next` live in the section's `AddExtra` (`extras-section.tsx`), which loads
+ * this module apart from the day page's code (`React.lazy`): the picker is most of its size, and a
+ * day that does not offer Add never fetches it. Mounted at the first tap and kept, so a pick and its
+ * numbers outlive a close. Only where the section offers Add: `addExtra` and the picker's data are
+ * handed in, the day is today and the athlete is on a program.
  */
-export function AddExtra({
+export function AddExtraSheets({
   athlete,
   today,
   picker,
   howTo,
   onAdded,
+  step,
+  setStep,
+  nextRef,
+  openerRef,
 }: {
   athlete: string;
   today: string;
   picker: MovementPickerData;
   howTo?: MovementPickerProps['howTo'];
   onAdded: (added: Added) => void;
+  step: AddStep;
+  setStep: (step: AddStep) => void;
+  nextRef: RefObject<AddNext>;
+  openerRef: RefObject<HTMLButtonElement | null>;
 }) {
   const { actions, profilePublicId, day, reload, closeDay } = useDay();
   const base = useId();
-  const opener = useRef<HTMLButtonElement>(null);
   const fieldRefs = {
     sets: useRef<HTMLInputElement>(null),
     amount: useRef<HTMLInputElement>(null),
   };
-  const [step, setStep] = useState<'closed' | 'picking' | 'between' | 'details'>('closed');
-  // Where to go once the sheet closing now has left history: the details, or back to the picker.
-  const next = useRef<'details' | 'picker' | null>(null);
   const [picked, setPicked] = useState<MovementOptionDTO | null>(null);
   const [text, setText] = useState<ExtraText>(EMPTY_EXTRA);
   const [errors, setErrors] = useState<Partial<Record<ExtraField, string>>>({});
@@ -105,7 +118,7 @@ export function AddExtra({
 
   function close() {
     cancel();
-    next.current = null;
+    nextRef.current = null;
     setPending(false);
     setStep('closed');
   }
@@ -116,7 +129,7 @@ export function AddExtra({
     setErrors({});
     setMessage('');
     setOfferReload(false);
-    next.current = 'details';
+    nextRef.current = 'details';
   }
 
   async function submit() {
@@ -178,36 +191,22 @@ export function AddExtra({
 
   const first = shownFields[0];
   return (
-    <div>
-      <Button
-        ref={opener}
-        type="button"
-        variant="outline"
-        size="lg"
-        className="w-full text-base"
-        aria-haspopup="dialog"
-        onClick={() => {
-          next.current = null;
-          setStep('picking');
-        }}
-      >
-        {EXTRA_COPY.add}
-      </Button>
+    <>
       <MovementPicker
         open={step === 'picking'}
         onOpenChange={(open) => {
           if (open) return setStep('picking');
-          setStep(next.current === 'details' ? 'between' : 'closed');
+          setStep(nextRef.current === 'details' ? 'between' : 'closed');
         }}
         title={EXTRA_COPY.title}
         data={picker}
         howTo={howTo}
-        returnFocusTo={opener}
+        returnFocusTo={openerRef}
         existingOnly
         onPick={({ option }) => pick(option)}
         onReturned={() => {
-          if (next.current !== 'details') return;
-          next.current = null;
+          if (nextRef.current !== 'details') return;
+          nextRef.current = null;
           afterSheetEntry(() => setStep('details'));
         }}
       />
@@ -218,11 +217,11 @@ export function AddExtra({
           if (!open) close();
         }}
         title={EXTRA_COPY.title}
-        returnFocusTo={opener}
+        returnFocusTo={openerRef}
         initialFocus={first && prefersFineFocus() ? fieldRefs[first] : undefined}
         onReturned={() => {
-          if (next.current === 'picker') {
-            next.current = null;
+          if (nextRef.current === 'picker') {
+            nextRef.current = null;
             afterSheetEntry(() => setStep('picking'));
             return;
           }
@@ -274,7 +273,7 @@ export function AddExtra({
                 onClick={() => {
                   cancel();
                   setPending(false);
-                  next.current = 'picker';
+                  nextRef.current = 'picker';
                   setStep('between');
                 }}
               >
@@ -348,7 +347,7 @@ export function AddExtra({
           </form>
         ) : null}
       </Sheet>
-    </div>
+    </>
   );
 }
 

@@ -128,7 +128,8 @@ async function click(button: HTMLElement) {
 /** Opens "Add an extra", picks `item` in the picker, and waits for the details sheet. */
 async function pick(item: string) {
   await click(opener());
-  const search = within(dialog()).getByRole('searchbox');
+  // The sheets load apart from the page (`extras-section.tsx`'s `lazy`): wait for the picker.
+  const search = await waitFor(() => within(dialog()).getByRole('searchbox'));
   act(() => void fireEvent.change(search, { target: { value: item } }));
   const row = within(dialog())
     .getAllByRole('button')
