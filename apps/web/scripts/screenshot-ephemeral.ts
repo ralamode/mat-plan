@@ -63,13 +63,18 @@ import {
 } from '../e2e/steps';
 import { captureScreenshot, routeSlug } from './capture';
 import { DAY_COPY, PROGRAM_COPY } from '../components/day/day-copy';
+import { ONBOARDING_COPY } from '../components/onboarding/onboarding-copy';
 import {
   BUILDER_COPY,
   EDITOR_COPY,
   PUT_ON_COPY,
   ITEM_PICKER_COPY,
 } from '../components/program-builder/builder-text';
-import { MOVE_COPY, MOVE_SHEET_COPY } from '../components/program-builder/move-copy';
+import {
+  MOVE_BACK_COPY,
+  MOVE_COPY,
+  MOVE_SHEET_COPY,
+} from '../components/program-builder/move-copy';
 import { MOVEMENT_PICKER_COPY as PICKER_COPY } from '../lib/movements/movement-picker-copy';
 import { MODALITY_LABELS, MOVEMENT_FAMILY_LABELS, MUSCLE, MUSCLE_LABELS } from '@mat-plan/shared';
 import {
@@ -249,6 +254,20 @@ const seedClosedDays = (dbUrl: string) =>
     backdateProfileDays: 10,
   });
 
+/**
+ * BETA1-G1 3a L2-1 — a weigh-in two days back and a heavier one today, so today's logged weight
+ * shows its change since then (L12): "Since <weekday>: +0.4 lb (0.4 lb more)".
+ */
+const seedWeightChange = (dbUrl: string) =>
+  seedWeighIns(
+    dbUrl,
+    [
+      { daysAgo: 2, value: '84.5' },
+      { daysAgo: 0, value: '84.9' },
+    ],
+    { backdateProfileDays: 10 },
+  );
+
 /** Navigate the loaded Today to `?d=<n days ago>` — a closed day, once the profile is backdated. */
 const gotoDaysAgo = (n: number) => async (page: Page) => {
   const url = new URL(page.url());
@@ -320,6 +339,10 @@ const STATES = {
   // closed-day fixture's 84.5 lb, and one that fits kg ("Did you mean kg?"). Interaction states.
   'bodyweight-far-note': seedClosedDays,
   'bodyweight-far-note-unit': seedClosedDays,
+  // BETA1-G1 3a L2-1 — today's logged weight and its change since the weigh-in before (L12):
+  // folded to one line on arrival (the weight only, for now); then opened, the line under the row.
+  'bodyweight-change': seedWeightChange,
+  'bodyweight-change-open': seedWeightChange,
   // V1-24 3b-bw — the editor with its field emptied (the ✓ named Clear), and the row after the clear.
   // Interaction states on top of the already-logged fixture.
   'bodyweight-clear-armed': seedAlreadyLogged,
@@ -416,6 +439,11 @@ const STATES = {
   // Beta 1 P2 — the Move day sheet, on the preview route (its fake carries moveWorkout): the first
   // athlete's, one workout and a day picked (see INTERACTIONS).
   'move-day': null,
+  // Beta 1 P2b — the program page's bar after a move: the line, and Move back (see INTERACTIONS).
+  'move-back': null,
+  // Beta 1 O-8 — the starter screen after a tap when the household already has a copy, on the
+  // preview route (`fixture=starter-existed`): "Open your copy" in the button's place (see INTERACTIONS).
+  'starter-have-copy': null,
   // V1-9b B2-ii — Clear this day's dialog, armed, and the banner after a clear. Both exist only
   // after taps on today's page, so the capture logs a practice and drives them (see INTERACTIONS).
   'clear-day-dialog': null,
@@ -617,6 +645,30 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
       .first()
       .check();
     await dialog.getByRole('group', { name: MOVE_SHEET_COPY.to }).getByRole('radio').nth(1).check();
+  },
+  /** Beta 1 P2b — the same route: open, pick, Move; the bar with its line and Move back. */
+  'move-back': async (page) => {
+    await page
+      .getByRole('button', { name: new RegExp(`^${MOVE_COPY.moveADay}`) })
+      .first()
+      .click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    await dialog
+      .getByRole('group', { name: MOVE_SHEET_COPY.which })
+      .getByRole('radio')
+      .first()
+      .check();
+    await dialog.getByRole('group', { name: MOVE_SHEET_COPY.to }).getByRole('radio').nth(1).check();
+    await dialog.getByRole('button', { name: /^Move to/ }).click();
+    await page
+      .getByRole('button', { name: new RegExp(`^${MOVE_BACK_COPY.moveBack} to`) })
+      .waitFor();
+  },
+  /** Beta 1 O-8 — from `/design/program?screen=starter&fixture=starter-existed`: tap the copy button. */
+  'starter-have-copy': async (page) => {
+    await page.getByRole('button', { name: ONBOARDING_COPY.makeCopy, exact: true }).click();
+    await page.getByRole('link', { name: ONBOARDING_COPY.starter.openCopy, exact: true }).waitFor();
   },
   /** V1-9b B2-ii — log a practice, open Clear this day, type the word: the armed dialog. */
   'clear-day-dialog': async (page) => {
@@ -1042,6 +1094,18 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true }).fill('38.3');
     await section.getByRole('button', { name: BODYWEIGHT_COPY.logLabel }).click();
     await section.getByRole('group', { name: /^Check the number/ }).waitFor();
+  },
+  'bodyweight-change': async (page) => {
+    // BETA1-G1 3a L2-1: the folded line, which keeps only the weight for now (the change line as
+    // its detail is held for L1-6's narrow layout).
+    const section = page.getByRole('region', { name: BODYWEIGHT_COPY.heading });
+    await section.getByRole('heading').getByRole('button', { expanded: false }).waitFor();
+  },
+  'bodyweight-change-open': async (page) => {
+    // BETA1-G1 3a L2-1: opened, the change line under the logged row.
+    await openBodyweight(page);
+    const section = page.getByRole('region', { name: BODYWEIGHT_COPY.heading });
+    await section.getByText(/^Since /).waitFor();
   },
 };
 

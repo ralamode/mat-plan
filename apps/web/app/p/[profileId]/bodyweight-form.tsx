@@ -5,14 +5,19 @@ import {
   type BodyweightUnit,
   DEFAULT_BODYWEIGHT_UNIT,
   isBlankEntry,
+  isBodyweightUnit,
   newId,
+  parseTypedWeight,
 } from '@mat-plan/shared';
 import { useActionState, useId, useLayoutEffect, useRef, useState } from 'react';
 
+import { WEIGH_IN_COPY } from '@/components/day/weigh-in-copy';
 import { BODYWEIGHT_COPY, INPUT_CLASS } from '@/lib/constants';
+import { formatValueUnit } from '@/lib/entries/format-value-unit';
 
 import { type ActionState, INITIAL_ACTION_STATE } from './action-state';
 import { logBodyweightAction } from './actions';
+import { weighInChange } from './bodyweight-change';
 import {
   FAR_SAVE_ATTR,
   FarWeighInNote,
@@ -33,20 +38,26 @@ import { useSingleValueLive } from './single-value-live';
  * input's intrinsic width (~256px) pushes the ✓ onto a second line, which no gate sees, so the row has
  * no `flex-wrap`: a regression is horizontal overflow instead, which `e2e/a11y.spec.ts` catches.
  *
- * **Except below 20rem** (BETA1-G1 3a, L2-2; L16): a rem media query follows the browser's text
- * size, so it fires at 320px with normal text and at every phone width with 200% text, where the
- * three cannot share one line. There the row wraps; at 360px and up with normal text it never does.
+ * **Except at or below 20rem** (BETA1-G1 3a, L2-2; L16): the `narrow:` variant (`app/globals.css`)
+ * follows the browser's text size, so it fires at 320px with normal text and up to 640px with 200%
+ * text, where the three cannot share one line. There the row wraps; at 360px and up with normal text it never does.
  *
  * ## The far weigh-in's note (L13, `bodyweight-far-note.tsx`)
  *
  * A ✓ on a weight more than 8% from `reference` stores nothing and asks first; the screen's alone.
+ *
+ * ## The ✓'s announcement names the weight and its change (A-05; L12, BETA1-G1 3a L2-1)
+ *
+ * "Bodyweight logged: 72 lb. Since Wed: +1.5 lb (1.5 lb more)", so a typo is heard, from the number
+ * the form SENT and `reference`, the weigh-in the logged row then measures it from (`weighInChange`,
+ * one helper for both).
  */
 export function BodyweightForm({
   profileId,
   day,
   lastTime,
   initialUnit,
-  reference = null,
+  reference,
 }: {
   profileId: string;
   day: string;
@@ -54,8 +65,11 @@ export function BodyweightForm({
   lastTime: string | null;
   /** The last weigh-in's unit, so a kg athlete is not shown `Last time 38 kg` over an `lb` select. */
   initialUnit?: BodyweightUnit;
-  /** The last weigh-in, which L13's note measures a new one from; `null` for none. */
-  reference?: WeighInReference | null;
+  /**
+   * The last weigh-in, which L13's note and the ✓'s change line measure a new one from; `null` only
+   * for a real none (never "not read": the ✓ would announce "First weigh-in"), so it is required.
+   */
+  reference: WeighInReference | null;
 }) {
   const live = useSingleValueLive();
   const far = useFarWeighIn(reference);
@@ -67,7 +81,11 @@ export function BodyweightForm({
       // Reported from the RESULT, never from a value appearing (another phone's save makes one too).
       // A field error stays in this form's own alert: the form is still mounted to show it.
       if (result.ok) {
-        live.report({ message: BODYWEIGHT_COPY.announcedLogged, tone: 'sr', focus: ['change'] });
+        live.report({
+          message: loggedAnnouncement(formData, reference, day),
+          tone: 'sr',
+          focus: ['change'],
+        });
       } else if (!result.fieldErrors && result.error) {
         live.report({ message: result.error, tone: 'alert', focus: ['field', 'change'] });
       }
@@ -162,7 +180,7 @@ export function BodyweightForm({
           {lastTime}
         </p>
       ) : null}
-      <div className="flex items-end gap-3 [@media(max-width:20rem)]:flex-wrap">
+      <div className="flex items-end gap-3 narrow:flex-wrap">
         <div className="flex min-w-[72px] flex-1 flex-col gap-1.5">
           <label htmlFor={ids.value} className="text-sm font-medium">
             {BODYWEIGHT_COPY.weightLabel}
@@ -246,4 +264,23 @@ export function BodyweightForm({
       ) : null}
     </form>
   );
+}
+
+/**
+ * What a ✓ that stored says (A-05): the weight as sent, then its change since `reference` ("First
+ * weigh-in" with none), joined as the prototype's `bw.announce` joins them. The server parses the
+ * same text with the same `parseTypedWeight`, so the number heard is the number stored; a form the
+ * server accepted always parses, and the bare announcement covers anything else.
+ */
+function loggedAnnouncement(
+  formData: FormData,
+  reference: WeighInReference | null,
+  day: string,
+): string {
+  const value = parseTypedWeight(String(formData.get('value') ?? ''));
+  const unit = String(formData.get('unit') ?? '');
+  if (value === null || !isBodyweightUnit(unit)) return BODYWEIGHT_COPY.announcedLogged;
+  return WEIGH_IN_COPY.announce(WEIGH_IN_COPY.logged(formatValueUnit(value, unit)), [
+    weighInChange({ value, unit }, reference, day),
+  ]);
 }

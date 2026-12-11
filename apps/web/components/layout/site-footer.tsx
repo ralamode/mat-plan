@@ -3,7 +3,14 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-import { FOOTER_COPY, PRIVACY_PATH, QUIET_LINK_CLASS, SHELL_CELL_CLASS } from '@/lib/constants';
+import {
+  FOOTER_COPY,
+  PAGE_GUTTER_CLASS,
+  PAGE_MEASURE_CLASS,
+  PRIVACY_PATH,
+  QUIET_LINK_CLASS,
+  SHELL_CELL_CLASS,
+} from '@/lib/constants';
 import { cn } from '@/lib/utils';
 
 /**
@@ -72,7 +79,8 @@ export function SiteFooter({ inShell = false }: { inShell?: boolean } = {}) {
   return (
     <footer
       className={cn(
-        'mx-auto w-full max-w-2xl px-4 pt-8 pb-6',
+        // The page's gutter (R10), so the footer lines up with the content above it at every width.
+        `mx-auto w-full ${PAGE_MEASURE_CLASS} ${PAGE_GUTTER_CLASS} pt-8 pb-6`,
         // At `lg` inside the shell the footer is the grid's second cell, so it takes the cell's
         // width and alignment; below `lg` — and on every page without a rail — it keeps the same
         // centred `max-w-2xl` column it has always had, which is what keeps it under the content

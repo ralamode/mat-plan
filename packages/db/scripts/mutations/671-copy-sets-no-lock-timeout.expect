@@ -1,0 +1,1 @@
+FAM-1 copyWorkout: it sets lock_timeout, so a wait on the source or its target is bounded

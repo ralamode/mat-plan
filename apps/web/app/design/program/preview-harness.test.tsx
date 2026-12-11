@@ -139,7 +139,8 @@ function expectedData({ screen: name, fixture }: PreviewSelection): Record<strin
         ),
       };
     case 'day':
-      return { plan: of(DAYS) };
+      // "Add an extra"'s picker (crossing 3; chunk 3a R3): the builder's fixture and "How to".
+      return { plan: of(DAYS), picker: { options: pickerOptions }, howTo: previewHowTo };
     case 'setup':
       return { clientId: of(SETUP_SEEDS)?.clientId };
     case 'starter':

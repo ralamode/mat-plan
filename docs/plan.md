@@ -2043,6 +2043,8 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   (lane L, the day page's G1a screens in two seats): [docs/plans/beta1-g1-3a-day-page.md](./plans/beta1-g1-3a-day-page.md).
   P2's first plan (lane P: the Move day sheet):
   [docs/plans/beta1-g1-p2-move-day-sheet.md](./plans/beta1-g1-p2-move-day-sheet.md).
+  P2b's plan (lane P: Move back, and the rows' "Moved" lines):
+  [docs/plans/beta1-g1-p2b-move-back.md](./plans/beta1-g1-p2b-move-back.md).
 
 <a id="invite-1"></a>
 

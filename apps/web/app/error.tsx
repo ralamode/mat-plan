@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
 import { SiteFooter } from '@/components/layout/site-footer';
+import { PAGE_COLUMN_BOX_CLASS, PAGE_MEASURE_CLASS } from '@/lib/constants';
 
 /**
  * Route error boundary (V0-10). Catches anything thrown while rendering the
@@ -31,7 +32,9 @@ export default function Error({
       to `/` or to the privacy notice — the failure state is the worst place to lose both.
     */
     <>
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-4 py-12">
+      <main
+        className={`mx-auto ${PAGE_MEASURE_CLASS} ${PAGE_COLUMN_BOX_CLASS} flex flex-1 flex-col justify-center`}
+      >
         <ErrorState
           title="Something went wrong"
           description="We couldn’t load this page. This is usually temporary — try again."
