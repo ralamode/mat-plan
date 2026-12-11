@@ -2203,7 +2203,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
           "children": [
             {
               "k": "text",
-              "text": "a workout copied out of such a program into another of your programs, which keeps its own copy of\nthe instructions and targets and the name of the program it came from, so you can keep it or have\nthe program it was copied into removed too;"
+              "text": "a workout copied out of such a program into another of your programs, which keeps its own copy of\nthe instructions and targets and the name of the program it came from, so you can keep it, ask us\nto clear that name (we cannot do that yet: until we can, the name stays on the copy), or have the\nprogram it was copied into removed too;"
             }
           ]
         }
@@ -2270,7 +2270,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ": the athlete's internal identifier, the\ninternal identifier of the household the request came from, whether the owner or the adult athlete\nasked, how we confirmed the request, the dates, whether a full copy was taken, whether the erasure has\nbeen done, and the internal identifier of each program we asked you about with your answer (keep or\nremove; never its name), and no login ids unless their account went too. If you withdraw the\nrequest, it is deleted then; otherwise it is deleted 7 days and 6 hours after the erasure. Removing\na program keeps a record of its own: the internal identifier of the household and of each program\nremoved, and of each copied workout we kept with your answer, and whether it was removed. It is\ndeleted 7 days and 6 hours after the removal. If we had to ask you again, the record is kept until\nyou answer or the 30 days are up: if the program is then kept, the record is deleted straight away;\nif it is removed, 7 days and 6 hours after that. If you asked us to clear the name of the program a\nkept copy came from, the record is kept until we have cleared it, and deleted 7 days and 6 hours\nafter that; if the copy is removed instead, it is deleted then, or 7 days and 6 hours after the\nprogram's removal if that is later."
+        "text": ": the athlete's internal identifier, the\ninternal identifier of the household the request came from, whether the owner or the adult athlete\nasked, how we confirmed the request, the dates, whether a full copy was taken, whether the erasure has\nbeen done, and the internal identifier of each program we asked you about with your answer (keep or\nremove; never its name), and no login ids unless their account went too. If you withdraw the\nrequest, it is deleted then; otherwise it is deleted 7 days and 6 hours after the erasure. Removing\na program keeps a record of its own: the internal identifier of the household and of each program\nremoved, and of each copied workout we kept with your answer, and whether it was removed. It is\ndeleted 7 days and 6 hours after the removal. If we had to ask you again, the record is kept until\nyou answer or the 30 days are up: if the program is then kept, the record is deleted straight away;\nif it is removed, 7 days and 6 hours after that. If you asked us to clear the name of the program a\nkept copy came from, the record is kept until we have cleared it, and deleted 7 days and 6 hours\nafter that. We cannot clear it yet, so for now that record has no end date. If the copy is removed,\nor you take the answer back, it is deleted then, or 7 days and 6 hours after the program's removal\nif that is later."
       }
     ]
   },
@@ -2310,7 +2310,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "children": [
       {
         "k": "text",
-        "text": "The removal keeps a short record: the internal identifier of what was removed (and, for a rename, the new name), how we confirmed the request, your answers and the dates, and no one's name. It is deleted 7 days and 6 hours after the removal, longer than that copy is kept, so that it outlasts every backup copy we keep that could still hold what was removed."
+        "text": "The removal keeps a short record: the internal identifier of what was removed (and, for a rename, the new name), how we confirmed the request, your answers and the dates, and no one's name. It is deleted 7 days and 6 hours after the removal, longer than that copy is kept, so that it outlasts every backup copy we keep that could still hold what was removed. If you asked us to clear the name a kept copy of a removed program carries, the record is kept as the erasure section above describes."
       }
     ]
   },
@@ -3019,7 +3019,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " re-reviewed against keeping a program removal's record until a kept copy's \"clear the name\" answer has run, rather than deleting it 7 days and 6 hours after the removal. Nothing new is kept in it.\n"
+        "text": " re-reviewed against keeping a program removal's record until a kept copy's \"clear the name\" answer has run, rather than deleting it 7 days and 6 hours after the removal; the choice to clear that name is listed, with the fact that we cannot do it yet. Nothing new is kept in the record.\n"
       },
       {
         "k": "strong",
@@ -3102,13 +3102,29 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "The record of removing a program alongside an athlete is kept longer when it is still waiting\nto clear a name."
+                  "text": "The record of removing a program is kept longer when it is still waiting to clear a name."
                 }
               ]
             },
             {
               "k": "text",
-              "text": " If you asked us to clear the name of the program a kept copy came from, the\nrecord is kept until we have done it, rather than deleted 7 days and 6 hours after the removal.\nNothing new is kept in it."
+              "text": " If\nyou asked us to clear the name of the program a kept copy came from, the record is kept until we\nhave done it, rather than deleted 7 days and 6 hours after the removal. We cannot clear names yet.\nThis also applies to answers given since 10 December 2026. Nothing new is kept in it."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "When you are asked about a copied workout, you can ask us to clear the name of the program it\ncame from."
+                }
+              ]
             }
           ]
         }

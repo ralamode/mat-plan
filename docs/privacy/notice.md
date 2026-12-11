@@ -324,8 +324,9 @@ request: every athlete in the app was added by someone using the app.
 
 - a program only that athlete was ever on;
 - a workout copied out of such a program into another of your programs, which keeps its own copy of
-  the instructions and targets and the name of the program it came from, so you can keep it or have
-  the program it was copied into removed too;
+  the instructions and targets and the name of the program it came from, so you can keep it, ask us
+  to clear that name (we cannot do that yet: until we can, the name stays on the copy), or have the
+  program it was copied into removed too;
 - a movement your household typed that only that athlete's log, or a program you chose to remove,
   used.
 
@@ -348,8 +349,9 @@ deleted 7 days and 6 hours after the removal. If we had to ask you again, the re
 you answer or the 30 days are up: if the program is then kept, the record is deleted straight away;
 if it is removed, 7 days and 6 hours after that. If you asked us to clear the name of the program a
 kept copy came from, the record is kept until we have cleared it, and deleted 7 days and 6 hours
-after that; if the copy is removed instead, it is deleted then, or 7 days and 6 hours after the
-program's removal if that is later.
+after that. We cannot clear it yet, so for now that record has no end date. If the copy is removed,
+or you take the answer back, it is deleted then, or 7 days and 6 hours after the program's removal
+if that is later.
 
 **A program, a workout or a movement you typed can't be deleted in the app, but the household owner
 can ask and it is removed.** First we tell you which athletes it affects, and offer a change that
@@ -361,7 +363,7 @@ that touches nobody's data first. When the removal is part of an athlete's erasu
 days of it, no new copy is made: the one saved before the erasure already holds what is removed, and it is deleted 7 days
 after the erasure.
 
-The removal keeps a short record: the internal identifier of what was removed (and, for a rename, the new name), how we confirmed the request, your answers and the dates, and no one's name. It is deleted 7 days and 6 hours after the removal, longer than that copy is kept, so that it outlasts every backup copy we keep that could still hold what was removed.
+The removal keeps a short record: the internal identifier of what was removed (and, for a rename, the new name), how we confirmed the request, your answers and the dates, and no one's name. It is deleted 7 days and 6 hours after the removal, longer than that copy is kept, so that it outlasts every backup copy we keep that could still hold what was removed. If you asked us to clear the name a kept copy of a removed program carries, the record is kept as the erasure section above describes.
 
 What athletes logged keeps its names: a workout's name as it was on the day, the movement
 names, the targets as they were prescribed and the name of a group of exercises stay on their logs,
@@ -462,7 +464,7 @@ read and approved it)_.
 the fresh start, covering every re-review above.
 **2026-12-01:** "Technical bits" now says the database keeps the time each thing was saved and, where it applies, last changed and hidden _(the maintainer approved it)_. A deletion request is confirmed on the email thread the signed consent form was exchanged on, not "the channel your invitation came through": invitations now come from the sign-in provider, and replies to them are not known to reach anyone. A request may still arrive at the address under "Asking for anything". An adult athlete asking about their own profile confirms from the address they first wrote from, twice, and the owner confirms which profile is theirs. "Everything here is entered by you" now excepts what is recorded automatically. The household's name is said to be "Home" until setup asks for one _(maintainer, 2026-12-01)_.
 **2026-12-10:** re-reviewed against the deletion record's new format and the restore it serves: every record of a deletion or removal is kept 7 days and 6 hours, the household's record says which sign-in signed the consent form, who may ask for a deleted household to be put back once that is built, and that today a deletion cannot be undone. Later the same day: everything about a person in the record kept when one athlete is erased is listed, the 3-day copy after removing one program, workout or movement is said not to be a way to undo it, and the contact address and this section now come before the change history _(the maintainer approved it)_.
-**2026-12-11:** re-reviewed against keeping a program removal's record until a kept copy's "clear the name" answer has run, rather than deleting it 7 days and 6 hours after the removal. Nothing new is kept in it.
+**2026-12-11:** re-reviewed against keeping a program removal's record until a kept copy's "clear the name" answer has run, rather than deleting it 7 days and 6 hours after the removal; the choice to clear that name is listed, with the fact that we cannot do it yet. Nothing new is kept in the record.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
@@ -475,10 +477,12 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
 
 ## What changed on 11 December 2026
 
-- **The record of removing a program alongside an athlete is kept longer when it is still waiting
-  to clear a name.** If you asked us to clear the name of the program a kept copy came from, the
-  record is kept until we have done it, rather than deleted 7 days and 6 hours after the removal.
-  Nothing new is kept in it.
+- **The record of removing a program is kept longer when it is still waiting to clear a name.** If
+  you asked us to clear the name of the program a kept copy came from, the record is kept until we
+  have done it, rather than deleted 7 days and 6 hours after the removal. We cannot clear names yet.
+  This also applies to answers given since 10 December 2026. Nothing new is kept in it.
+- **When you are asked about a copied workout, you can ask us to clear the name of the program it
+  came from.**
 
 ## What changed on 10 December 2026
 
