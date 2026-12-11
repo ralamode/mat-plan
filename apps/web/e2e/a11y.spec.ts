@@ -12,10 +12,12 @@ import {
   ADD_ATHLETE_PATH,
   APP_HOME_PATH,
   BODYWEIGHT_COPY,
+  LOADING_LABEL,
   MAIN_CONTENT_ID,
   MIN_TAP_TARGET_PX,
   NAV_RAIL_COPY,
   PRIVACY_PATH,
+  SETTINGS_COPY,
   SETTINGS_PATH,
   SIGN_IN_COPY,
   SIGN_IN_PATH,
@@ -100,6 +102,33 @@ const ROUTES = [
   // leaves with the harness when UI-3 picks a set.
   { name: 'token sets', path: TOKEN_SETS_PATH },
 ] as const;
+
+/**
+ * Holds the navigation to `pathname` (its RSC request; a prefetch, `next-router-prefetch`, passes)
+ * until `release()`, so a `loading.tsx` fallback stays on screen for as long as a test asserts it. A
+ * timing race cannot prove what a fallback shows. `held` resolves once the request is caught. Call
+ * `release()` in a `finally`, or a failed assertion leaves the request hanging.
+ */
+async function holdNavigation(page: Page, pathname: string) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let markHeld = () => {};
+  const held = new Promise<void>((resolve) => (markHeld = resolve));
+  let holding = false;
+  await page.route(
+    (url) => url.pathname === pathname,
+    async (route) => {
+      const headers = route.request().headers();
+      if (!holding && 'rsc' in headers && !('next-router-prefetch' in headers)) {
+        holding = true;
+        markHeld();
+        await released;
+      }
+      await route.continue();
+    },
+  );
+  return { held, release };
+}
 
 test.use({ viewport: MOBILE_VIEWPORT });
 
@@ -713,6 +742,68 @@ test.describe('U0 — the sheet, open', () => {
 });
 
 /**
+ * **Household settings' header lands where its fallback drew it**, at the phone width the picker's
+ * Settings row is tapped at (`app/settings/loading.tsx`). The navigation is held, so the skeleton's
+ * header is measured while it is on screen, then the page's own `<header>` once it lands. Document
+ * coordinates, because the navigation may scroll the window between the two reads.
+ */
+test('household settings lands where its loading skeleton drew the header', async ({ page }) => {
+  // 🔴 **Prefetched first, as it is for a person.** The router prefetches a link once it scrolls into
+  // view, and Playwright's click scrolls and taps at once: an unprefetched click would hold the
+  // fallback back with the page, which no person who scrolled down to the link sees. How far down it
+  // sits depends on how many athletes the shared e2e household holds by then (CI's holds more than
+  // a lone local run's), so scroll, then wait. ⚠️ **The SECOND of two prefetch requests.** Next first
+  // fetches the route tree (`next-router-segment-prefetch: /_tree`), then the loading boundary (no
+  // segment header): only the second carries the fallback (`segment-cache/cache.js`), so waiting on
+  // the first let the click race it.
+  const prefetched = page.waitForResponse(
+    (r) => {
+      const headers = r.request().headers();
+      return (
+        new URL(r.url()).pathname === SETTINGS_PATH &&
+        'next-router-prefetch' in headers &&
+        !('next-router-segment-prefetch' in headers)
+      );
+    },
+    { timeout: 20_000 }, // from before the goto, so it covers the load and the scroll too
+  );
+  await page.goto(APP_HOME_PATH, { waitUntil: 'networkidle' });
+  const settings = page.getByRole('main').getByRole('link', { name: SETTINGS_COPY.navLink });
+  await settings.scrollIntoViewIfNeeded();
+  await prefetched;
+
+  const { held, release } = await holdNavigation(page, SETTINGS_PATH);
+  let skeletonBottom: number;
+  try {
+    await settings.click();
+    await held;
+    await expect(page.locator('main[aria-busy="true"]'), 'the fallback is on screen').toHaveCount(
+      1,
+    );
+    // The skeleton's header stack: the element after its screen-reader "Loading…". Scoped to
+    // `main`: the root layout's live region says "Loading…" too once the fallback is slow.
+    skeletonBottom = await page
+      .locator('main')
+      .getByText(LOADING_LABEL, { exact: true })
+      .evaluate((el) => el.nextElementSibling!.getBoundingClientRect().bottom + window.scrollY);
+  } finally {
+    release();
+  }
+
+  await expect(page.locator('main[aria-busy="true"]')).toHaveCount(0);
+  const headerBottom = await page
+    .getByRole('main')
+    .locator('header')
+    .first()
+    .evaluate((el) => el.getBoundingClientRect().bottom + window.scrollY);
+  expect(
+    Math.abs(headerBottom - skeletonBottom),
+    'the header lands where its skeleton ended',
+  ).toBeLessThanOrEqual(1);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+/**
  * **UI-5 — the shell at 1280px, the only width where the rail exists.**
  *
  * 🔴 **Why this block has to exist at all.** Every other test in this file runs at 390 or 360, and
@@ -778,23 +869,7 @@ test.describe('UI-5 · the app shell at 1280px', () => {
     const href = await target.getAttribute('href');
     expect(href).not.toBeNull();
 
-    let release = () => {};
-    const released = new Promise<void>((resolve) => (release = resolve));
-    let markHeld = () => {};
-    const held = new Promise<void>((resolve) => (markHeld = resolve));
-    let holding = false;
-    await page.route(
-      (url) => url.pathname === href,
-      async (route) => {
-        const headers = route.request().headers();
-        if (!holding && 'rsc' in headers && !('next-router-prefetch' in headers)) {
-          holding = true;
-          markHeld();
-          await released;
-        }
-        await route.continue();
-      },
-    );
+    const { held, release } = await holdNavigation(page, href!);
 
     try {
       // By keyboard: Tab to the link, then Enter. Bounded, so a missing link fails here, not later.
@@ -841,6 +916,38 @@ test.describe('UI-5 · the app shell at 1280px', () => {
     const marked = rail(page).locator('[aria-current="page"]');
     await expect(marked).toHaveCount(1);
     await expect(marked).toHaveText(NAV_RAIL_COPY.settings);
+  });
+
+  /**
+   * **A click on Settings marks it at once** (`app/settings/loading.tsx`). Before that fallback, the
+   * nearest boundary was the root's: the page the parent came from stayed on screen, its own row
+   * still marked, until `/settings` rendered, and on a slow link they clicked again. The navigation
+   * is held, so what the fallback shows is asserted rather than raced.
+   */
+  test('a click on Settings marks it in the rail while the page loads', async ({ page }) => {
+    await page.goto(SEED_PROFILE_ROUTE, { waitUntil: 'networkidle' });
+    const settings = rail(page).getByRole('link', { name: NAV_RAIL_COPY.settings, exact: true });
+    const marked = rail(page).locator('[aria-current="page"]');
+
+    const { held, release } = await holdNavigation(page, SETTINGS_PATH);
+    try {
+      await settings.click();
+      await held;
+      await expect(page.locator('main[aria-busy="true"]'), 'the fallback is on screen').toHaveCount(
+        1,
+      );
+      await expect(rail(page), 'one rail, drawn from memory').toHaveCount(1);
+      await expect(marked, 'one row marked').toHaveCount(1);
+      await expect(marked, 'and it is Settings, not the athlete left behind').toHaveText(
+        NAV_RAIL_COPY.settings,
+      );
+    } finally {
+      release();
+    }
+
+    await expect(page.locator('main[aria-busy="true"]')).toHaveCount(0);
+    await expect(marked).toHaveText(NAV_RAIL_COPY.settings);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
 
   /**

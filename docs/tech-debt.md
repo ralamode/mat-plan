@@ -317,17 +317,6 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
   ref read by both `callOff` and `press`, as #845 did for the kept tap (`keptNow`).
 - **Severity:** low. Owner: Tech Debt lane.
 
-### A click on Settings in the nav rail shows nothing until the page renders (added 2026-11-30, td-nav-rail-memory)
-
-- **What & why it's debt:** `/settings` has no `loading.tsx`, so its nearest Suspense boundary is the
-  root's and a click on the rail's Settings row leaves the page it came from on screen, unmarked,
-  until `/settings` renders. Athletes and Programs now move the rail's outline at the click (their
-  fallbacks draw the remembered rail), so Settings is the one rail row with no feedback.
-- **Impact:** on a slow connection a parent may click again. No data risk.
-- **Proposed fix:** an `app/settings/loading.tsx` rendering `<AppShell busy current="settings">` with a
-  skeleton of the page's header, and a row in `app/pages-need-a-session.test.ts`'s `LOADING` list.
-- **Severity:** low. Pre-existing; found by the plan's UX lens.
-
 ### Ten Server Actions resolve the household two to four times per call (added 2026-11-30, PERF-3 2a)
 
 - **What & why it's debt:** React's `cache()` does not share inside a Server Action
