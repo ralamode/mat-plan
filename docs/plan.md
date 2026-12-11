@@ -2848,12 +2848,13 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     once 30 days have passed since it expired ([runbooks.md](./runbooks.md) → "Purge expired
     admissions"; [data inventory](./privacy/data-inventory.md) §8). Before each apply, the same run
     looks up each listed address's signed consent form and emails. If the signer has no household
-    under another address, the form and emails are deleted with the address, as the notice says.
+    and was admitted at no other address (the runbook's check), the form and emails are deleted with
+    the address, as the notice says.
 
   Both are marked ⚠️ "By hand: nothing enforces it" in the inventory, and a missed week would hold an
   address longer than the notice says. This row makes the scheduled parts of the two clean-ups a job.
-  - **Decided** _(maintainer, 2026-12-11)_: the two clean-ups become a scheduled job. Nothing else is
-    decided.
+  - **Decided** _(maintainer, 2026-12-11)_: the scheduled parts of the two clean-ups become a job.
+    Nothing else is decided.
   - **Open:**
     1. **Where it runs, and with what.** No scheduled job writes anything today: the two scheduled
        workflows (CodeQL, the sign-in drift check) only read, and `apps/web/vercel.json` sets no cron
@@ -2877,9 +2878,11 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
        points to it), so the check has to come before the delete, as the runbook orders it today.
        - The option that changes nothing: the job reports how many admissions are due, and the purge
          of those stays operator-run after the form check. Or the job purges only admissions an
-         operator has cleared.
+         operator has cleared. Nothing changes only while the notice and §8 keep "by hand" for the
+         invited address and the form.
        - Deleting first and reminding later, with no address, leaves no way to find the form.
-       - Keeping an admission until the operator confirms holds the address past its stated date.
+       - Keeping an admission until the operator confirms, with the notice stating an automatic
+         schedule, holds the address past its stated date.
          That changes how long the address is kept.
        - Either way, an admission the job has not removed stays removable by "Delete a household"
          step 5b and by "Consent withdrawal", "Before setup".
@@ -2892,10 +2895,11 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     5. **Clerk's side.** The job does not revoke or delete a Clerk invitation unless the maintainer
        decides it should; deleting the admission leaves Clerk's copy of the address. The waitlist
        call must remove an entry, not reject it, and read the removal back. The inventory's two ⏳
-       rows (what Clerk keeps after removal, and an invitation's retention) stay open: automation
+       items (§8: what Clerk keeps after a waitlist entry is removed; §7: an invitation's retention)
+       stay open: automation
        does not answer them.
     6. **The notice and inventory wording** once the clean-ups are automatic: "by hand" and the ⚠️
-       go, and the notice states the schedule the job actually keeps. Inventory §7 also records what
+       go only for the parts the job enforces (the consent form's ⚠️ stays), and the notice states the schedule the job actually keeps. Inventory §7 also records what
        the runner (GitHub or Vercel) newly holds and handles.
   - **Depends on** the admit correction's purge (chunk 2w): the job runs that purge on a schedule and
     adds no second delete path for admissions. Clerk's waitlist removal goes through Clerk's Backend
