@@ -1414,7 +1414,10 @@ migration 0019, and the claim correction — all dark` (#308). Keep the `db/` br
 */node_modules */*/node_modules` first, or you will 'confirm' a fix that isn't there. (PR #111)
 
 - **Native/esbuild build script blocked on install.** → pnpm 11 blocks unlisted build scripts. → Add
-  the package to `allowBuilds` in `pnpm-workspace.yaml`.
+  the package to `allowBuilds` in `pnpm-workspace.yaml`, after checking the locked version really has
+  a preinstall, install or postinstall script (`npm view <pkg>@<version> scripts`). Remove an entry
+  once its package ships none (sharp and unrs-resolver, 2026-12-11): an unused permission would let a
+  later release's new script run unseen.
 
 ---
 

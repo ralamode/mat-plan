@@ -20,8 +20,13 @@ catalog:
   '@types/pg': ^8.23.1
   pg: ^8.23.1
 
-# Native deps allowed to run install/build scripts (pnpm 11 blocks these by default and
-# HARD-ERRORS in CI). sharp = Next image optimization; unrs-resolver = ESLint import resolver;
+# Packages allowed to run an install script (pnpm 11 blocks every other one, and HARD-ERRORS in CI).
+# List a package here only while the version in pnpm-lock.yaml has a preinstall, install or
+# postinstall script (`npm view <pkg>@<version> scripts`); remove its entry once it ships none.
+# Fail-closed is the point: a package NOT listed that gains a script stops CI's install rather than
+# running it. sharp (0.35.x) and unrs-resolver (1.13.x) ship prebuilt binaries as optional
+# dependencies and no install script, so they are not listed (removed 2026-12-11, as @sentry/cli
+# was on 2026-12-04).
 # esbuild = bundler behind drizzle-kit / tsx / pglite (needs its postinstall to fetch its binary).
 # @embedded-postgres/* = the throwaway Postgres binary for the ephemeral screenshot DB (its
 # postinstall rehydrates shared-lib symlinks so `postgres` can start); the platform package that
@@ -32,8 +37,6 @@ allowBuilds:
   '@embedded-postgres/linux-arm64': true
   '@embedded-postgres/linux-x64': true
   esbuild: true
-  sharp: true
-  unrs-resolver: true
 
 # Transitive advisories we pin ahead of the upstream bump. Each entry names the advisory and the
 # path, so it can be removed the moment the parent ships a fixed range (check with `pnpm why <pkg>`).
