@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/restore/run.ts b/packages/db/scripts/restore/run.ts
+index 393630e9..d3a0fd01 100644
+--- a/packages/db/scripts/restore/run.ts
++++ b/packages/db/scripts/restore/run.ts
+@@ -276,8 +276,6 @@ async function run(
+     const observed = await currentDatabase(tx);
+     const gate = restoreGateIssue(urls, { source: observed, target: null });
+     if (gate) throw new RestoreRefusal(gate);
+-    const journal = await journalIssue(tx, 'source');
+-    if (journal) throw new RestoreRefusal(journal);
+     return extractHousehold(tx, inputs.householdPublicId, sourceLabel);
+   });
+   log(

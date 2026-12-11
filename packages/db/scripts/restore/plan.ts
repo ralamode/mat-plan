@@ -1,3 +1,5 @@
+import { type LedgerGrain } from './ledger';
+
 /**
  * What `OPS-3`'s restore copies, table by table, and how it recognises a row outside the household
  * (`docs/plans/ops-3-restore-drill.md` §1, §3).
@@ -124,3 +126,18 @@ export const CATALOG_DEPENDENTS: Readonly<
 
 /** The name a failure of the restore carries through `redactedFailure` (the 4b runner's command). */
 export const RESTORE_NAME = 'restore-household';
+
+/**
+ * The copied table each ledger grain's `target:` line names (runbooks.md → "How an entry is written":
+ * a program is a `program_blocks` row, an item a household-typed movement). The extract reads every
+ * public id of these tables, in SQL, so the ledger check sees each id a restore would bring back
+ * (Tech-Debt (Beta 1) "The restore's copy runs with no ledger evidence…", item 2). `db:verify`
+ * asserts each is a `copy` table with a `public_id` column.
+ */
+export const LEDGER_GRAIN_TABLES = {
+  household: 'households',
+  athlete: 'profiles',
+  program: 'program_blocks',
+  workout: 'workouts',
+  item: 'movements',
+} as const satisfies Record<LedgerGrain, RestorePlanTable>;

@@ -1,0 +1,12 @@
+diff --git a/packages/db/scripts/restore/run.ts b/packages/db/scripts/restore/run.ts
+index 661a4b07..113c2388 100644
+--- a/packages/db/scripts/restore/run.ts
++++ b/packages/db/scripts/restore/run.ts
+@@ -311,7 +311,6 @@ async function run(
+       // committed migrations only: one still running is the runbook's merge freeze's to stop.
+       const after = await journalIssue(tx, 'target');
+       if (after) throw new RestoreRefusal(`after the copy, ${after}`);
+-      if (!inputs.apply) throw new DryRun();
+     });
+   } catch (err) {
+     if (!(err instanceof DryRun)) throw err;

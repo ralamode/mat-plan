@@ -166,7 +166,8 @@ const ENDPOINT_LABEL = /^ep-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const POOLER_LABEL = /-pooler$/;
 const SOURCE_LINE = /^source: (\S+)$/;
 
-function isEndpointLabel(label: string): boolean {
+/** Whether `label` is an endpoint label a `source:` line may hold (the runner checks its own). */
+export function isEndpointLabel(label: string): boolean {
   return ENDPOINT_LABEL.test(label) && !POOLER_LABEL.test(label);
 }
 

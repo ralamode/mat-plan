@@ -1588,6 +1588,110 @@ re-applied, **stop**: leave the app disabled and decide with the maintainer.
 ⚠️ _Unverified against Neon's current docs:_ the reset operation's name and what it keeps. R1's PR
 cites the page before merge.
 
+## Restore one household from a Neon branch (OPS-3)
+
+Puts **one** deleted household back from the branch held across its deletion, without touching any
+other family's data ([plan](./plans/ops-3-restore-drill.md)). The whole-database restore above rolls
+back every household; this copies one household's rows, ids kept, into production.
+`pnpm --filter @mat-plan/db db:restore-household` is a **dry run by default** (the whole copy and the
+comparison, then `ROLLBACK`); `--apply` commits. ⚠️ **Not yet drilled**: until the Drill log below
+has a `pass` row, treat this section as untested.
+
+**It restores no sign-in access.** No membership is copied, so nobody can open the household until
+the bind below. It refuses, with nothing written: a target that is not production by the pin, in
+both modes (a dry run inserts too); a source that is the preview, `-pooler`, or the target's own
+endpoint; a household already in production (live or hidden); a source or target whose migration
+journal is not this checkout's; a ledger that does not allow it (below); a catalog row that names
+something else on the two sides; an id above production's sequence; any difference after the copy.
+Output names tables, counts, hosts and states, never a value: it still describes one family, so it
+stays on the terminal.
+
+**Who may ask** (a precondition, like the deletion's): the deletion's own verified requester, on
+**the channel recorded in the household's ledger entry**, never on the address the request came
+from. A valid consent withdrawal is never reversed on another adult's request. A **re-signed
+consent form** is on file **before the line is marked `reversing`**, so before any `--apply` (the
+deletion removed the old one; the notice tells the family to sign again first). A household is never
+put back unbound while a form is awaited.
+
+**The ledger decides** (§ "The deletion ledger" → "How an entry is written"). The household's own
+`target:` line must be `reversing`, its entry must carry a `source:` line naming the branch read,
+and no other `target:` line may name anything the household holds (a `removed`, `renamed` or
+`pending` athlete, program, workout or item refuses: that request is finished or withdrawn by its
+own procedure first, or the household is not restored).
+
+### The sitting
+
+1. **Freeze merges to `main`**; the newest `migrate.yml` run is green with nothing queued; no
+   deletion sitting is open.
+2. **Attach compute to the held branch**, for this sitting only. Reset the branch's password if Neon
+   allows it on the branch alone; if it is shared with production and cannot be, rotate production's
+   password after the sitting (§ "Rotate a secret").
+3. **The ledger file:** an export outside the repository and any synced or backed-up folder, written
+   under `umask 077`, deleted after. On the household's entry add `source: <endpoint label>`, read
+   from **the held branch's own** console page (the `ep-…` id alone, never `-pooler`). Once the
+   request is verified **and the re-signed form is on file**, mark the household's line
+   `reversing`, with the date and the channel. Both marks go on the ledger itself, then export it:
+   the file is a copy for the runner, never the place a mark is made.
+4. **One shell.** Read each value by hidden prompt and pass it inline, never `export`ed: the
+   household's `public_id` from the ledger; the held branch's direct string; production's direct
+   string; the ledger file's path. No comment goes inside these blocks (see "Delete a household",
+   step 2). Paste the lines **one line at a time**, pressing Enter after each, then the value at the
+   blank prompt: pasted as a block, `read -s` reads nothing and the variable stays empty.
+
+   ```sh
+   read -rs RESTORE_HOUSEHOLD_PUBLIC_ID
+   read -rs RESTORE_SOURCE_URL
+   read -rs PROD_DB
+   read -rs RESTORE_LEDGER
+   ```
+
+5. **Dry run.** The header must show the held branch as `source:`, production as `target:` and
+   `production pin: yes`; then every table `match`, the memberships it skipped, and the ledger entry.
+
+   ```sh
+   RESTORE_HOUSEHOLD_PUBLIC_ID="$RESTORE_HOUSEHOLD_PUBLIC_ID" RESTORE_SOURCE_URL="$RESTORE_SOURCE_URL" DATABASE_URL_UNPOOLED="$PROD_DB" RESTORE_LEDGER="$RESTORE_LEDGER" pnpm --filter @mat-plan/db db:restore-household
+   ```
+
+6. **`--apply`** (the same line, with `--apply` at the end). It prints `✓ restored: committed at
+<time>`. **Then run the dry run again: it must refuse "already holds the household".** Only then
+   mark the line `reversed`, with that time. A failure that is not a refusal has an unknown outcome:
+   the line stays `reversing` until a dry run settles it ("already holds" means it committed).
+7. **Remove compute from the held branch**, delete the ledger export and any child branch cut for a
+   remedy (below), lift the freeze, and run
+   `unset RESTORE_HOUSEHOLD_PUBLIC_ID RESTORE_SOURCE_URL PROD_DB RESTORE_LEDGER`. Clear the scrollback.
+8. **Review the corrections** in the **Applied** table dated after the branch's cut, one by one:
+   the table holds dates, not scopes. A data fix whose scope is every household is re-run from its
+   dry run. `household-claim`, `create-household` and every erasure are **never** re-run here.
+
+**Remedies for two refusals.** A **`source:`** journal that differs: cut a child of the held branch,
+run `db:migrate` with that child's string inline, add the child's own `source:` line, and read from
+the child (it keeps its parent's expiry). A jsonb `'null'`: normalise it on such a child. A
+`target:` journal that differs, before or after the copy, has no remedy here: production's schema
+moved, so the sitting stops and starts again at step 1.
+
+### The bind
+
+After the sitting, bind **only the consent-form signer**: the account on the ledger's account block
+marked `signer: yes` if it still exists (`here: live`), or the account whose verified email in the
+production Clerk dashboard is the recorded channel, with `household-claim`. A `here: hidden` id is
+never bound; other adults are re-invited by that owner. If verification fails, the household is
+erased again by "Delete a household". A family that has signed up again holds a live membership,
+which `household-claim` refuses: the maintainer decides with them (move them, or keep the new
+household).
+
+**Partial loss is not this tool's.** Chosen with the household: give back what was lost by hand
+from the branch, or delete the household and restore it, which loses every write since the
+branch's point (say so first).
+
+### Drill log
+
+The drill runs the real direction once, on a throwaway household that holds nobody's data, run by
+the maintainer in their own terminal ([plan](./plans/ops-3-restore-drill.md) § 6). No ids, no
+counts, no table names.
+
+| Date | Result | Elapsed | Refused without a reversal | Real household unchanged, by eye | Branches deleted |
+| ---- | ------ | ------- | -------------------------- | -------------------------------- | ---------------- |
+
 ## First-time environment setup (Neon + Vercel + secrets)
 
 _See [deploy.md](./deploy.md) — the one-time Neon/Vercel/secret wiring lives there._ The **procedure**
@@ -1842,7 +1946,7 @@ Then:
 > ⚠️ **Do not treat that branch as a safety net.** It is a copy-on-write copy of the **whole
 > database** — every household, with its own endpoint — and restoring from it would roll back every
 > other family's writes and resurrect their previously-deleted rows. Extracting **one** household from
-> it is `OPS-3`, whose runbook section is still a `_TODO_` stub below. **So until `OPS-3` exists and
+> it is `OPS-3` (§ "Restore one household from a Neon branch (OPS-3)", not yet drilled). **So until `OPS-3` exists and
 > has been rehearsed once, a mistaken or fraudulent deletion is not practically recoverable.** That is
 > a reason to be slow and careful at step 0 — not a reason to relax there. **`OPS-3`'s rehearsal is a
 > precondition of the first real deletion of an outside family's data** (the maintainer's own family's does

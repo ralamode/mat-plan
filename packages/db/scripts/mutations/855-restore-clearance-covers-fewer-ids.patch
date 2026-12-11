@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/restore/copy.ts b/packages/db/scripts/restore/copy.ts
+index ee3fec89..df17d461 100644
+--- a/packages/db/scripts/restore/copy.ts
++++ b/packages/db/scripts/restore/copy.ts
+@@ -477,7 +477,7 @@ function grainWithOtherIds(
+   for (const grain of LEDGER_GRAINS) {
+     const inA = new Set(a[grain]);
+     const inB = new Set(b[grain]);
+-    if (inA.size !== inB.size || [...inB].some((id) => !inA.has(id))) return grain;
++    if ([...inA].some((id) => !inB.has(id))) return grain;
+   }
+   return null;
+ }

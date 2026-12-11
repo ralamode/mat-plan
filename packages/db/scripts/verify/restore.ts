@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { inspect } from 'node:util';
 
 import {
   newId,
@@ -9,6 +10,7 @@ import {
 import { eq, sql, type SQL } from 'drizzle-orm';
 
 import { schema } from '../../src/client';
+import { REHEARSAL_DB_HOST } from '../corrections/erasure-gates';
 import { eraseHousehold, HOUSEHOLD_GRAIN } from '../../src/erasure/erase';
 import { graphTableName, HOUSEHOLD_GRAPH, REFERENCE_TABLES } from '../../src/erasure/graph';
 import { type HouseholdScope } from '../../src/scope';
@@ -27,12 +29,30 @@ import {
   CATALOG_GLOBAL_ONLY,
   CATALOG_KEYS,
   COPIED_TABLES,
+  LEDGER_GRAIN_TABLES,
   RESTORE_COLUMN_TYPES,
   RESTORE_NAME,
   RESTORE_PLAN,
 } from '../restore/plan';
+import { CorrectionRefusal } from '../corrections/redact';
+import { clearRestore, LEDGER_GRAINS } from '../restore/ledger';
+import {
+  endpointLabelOf,
+  failureLine,
+  restoreHousehold,
+  type RestoreInputs,
+  type RestoreSides,
+} from '../restore/run';
 import { populateEveryGraphTable } from './erasure';
-import { asOwner, asTx, rolledBack, rowsOf, type VerifyContext, type VerifyTx } from './harness';
+import {
+  asOwner,
+  asTx,
+  db,
+  rolledBack,
+  rowsOf,
+  type VerifyContext,
+  type VerifyTx,
+} from './harness';
 import { mkKid } from './schema';
 
 /**
@@ -56,6 +76,24 @@ import { mkKid } from './schema';
 export async function verifyRestore(_ctx: VerifyContext): Promise<void> {
   await verifyClassification();
   await verifyRoundTrip();
+  await verifySourceIsolation();
+  await verifyRunner();
+}
+
+/**
+ * Item 3's other half: an extract under READ COMMITTED refuses. Its own top-level transaction
+ * (`rolledBack`'s level), outside every other proof's: PGlite has one connection, so a second
+ * top-level transaction inside one waits forever. The check runs before any read, so any id serves.
+ */
+async function verifySourceIsolation(): Promise<void> {
+  await rolledBack(async (rc) => {
+    await refusalOf(
+      readOnly(rc, (sp) => extractHousehold(asTx(sp), newId(), SOURCE_LABEL)),
+      'an extract under READ COMMITTED',
+      [],
+      /not REPEATABLE READ/,
+    );
+  });
 }
 
 const GRAPH_NAMES = HOUSEHOLD_GRAPH.map((g) => graphTableName(g.table));
@@ -255,12 +293,61 @@ async function sessionSettings(tx: VerifyTx) {
   )[0];
 }
 
+/**
+ * A REPEATABLE READ transaction that is always rolled back: the source's isolation, which the
+ * extract requires (`rolledBack`'s is READ COMMITTED). The proof's writes and the copy run in it too:
+ * one connection sees its own writes at any level.
+ */
+async function inSnapshot(fn: (tx: VerifyTx) => Promise<void>): Promise<void> {
+  const rollback = new Error('verify OPS-3 rollback');
+  try {
+    // The isolation is set by the first statement: drizzle's PGlite session sends a transaction
+    // config on the database handle, which waits forever on PGlite's one connection.
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ`);
+      await fn(tx);
+      throw rollback;
+    });
+  } catch (e) {
+    if (e !== rollback) throw e;
+  }
+}
+
+/** `fn` in a read-only savepoint of `tx`, rolled back; its result is kept (the source's mode). */
+async function readOnly<T>(tx: VerifyTx, fn: (sp: VerifyTx) => Promise<T>): Promise<T> {
+  let out: T | undefined;
+  await rolledBack(async (sp) => {
+    await sp.execute(sql`SET LOCAL transaction_read_only = on`);
+    out = await fn(sp);
+  }, tx);
+  return out as T;
+}
+
+/** The source's endpoint label in every proof: a held branch's, as the runner derives it. */
+const SOURCE_LABEL = 'ep-verify-source-000001';
+
+/** `extractHousehold` as the runner calls it: read-only, in the proof's snapshot. */
+const extractOf = (tx: VerifyTx, publicId: string) =>
+  readOnly(tx, (sp) => extractHousehold(asTx(sp), publicId, SOURCE_LABEL));
+
+/** A ledger that authorises restoring `household` from `source`: one `reversing` entry. */
+const ledgerFor = (household: string, source = SOURCE_LABEL) =>
+  `# Ledger\n\n### Ledger entry\ntarget: household ${household} reversing\nsource: ${source}\n`;
+
+/** The clearance the ledger check gives `extract` (a test one, built the only way one can be). */
+const clearanceOf = (extract: HouseholdExtract) =>
+  clearRestore(ledgerFor(extract.householdPublicId), {
+    household: extract.householdPublicId,
+    extract: extract.ids,
+    source: SOURCE_LABEL,
+  });
+
 const LABEL = 'ops-3-copy';
 const ODD_TEXT = `it's a "quote", a back\\slash,\na newline and 🤼`;
 const MICROS = '2026-11-10 12:34:56.123456+00';
 
 async function verifyRoundTrip(): Promise<void> {
-  await rolledBack(async (tx) => {
+  await inSnapshot(async (tx) => {
     const exec = asTx(tx);
     const publicId = newId();
     const [{ id: householdId }] = await tx
@@ -344,7 +431,7 @@ async function verifyRoundTrip(): Promise<void> {
 
     // The extract, under a session that is not UTC: it sets UTC itself.
     await tx.execute(sql`SELECT set_config('TimeZone', 'America/New_York', true)`);
-    const extract = await extractHousehold(exec, publicId);
+    const extract = await extractOf(tx, publicId);
     const entries = extract.tables.find((t) => t.table === 'entries')!;
     assert.ok(
       entries.json.includes('+00:00') && !entries.json.includes('-05:00'),
@@ -375,13 +462,18 @@ async function verifyRoundTrip(): Promise<void> {
 
     // H, live and then hidden, is already on the target.
     const present = /already holds the household/;
-    await refusalOf(copyHousehold(exec, extract), 'H live on the target', fixtureTexts, present);
+    await refusalOf(
+      copyHousehold(exec, extract, clearanceOf(extract)),
+      'H live on the target',
+      fixtureTexts,
+      present,
+    );
     await rolledBack(async (sp) => {
       await sp.execute(
         sql`UPDATE ${schema.households} SET deleted_at = now() WHERE id = ${householdId}`,
       );
       await refusalOf(
-        copyHousehold(asTx(sp), extract),
+        copyHousehold(asTx(sp), extract, clearanceOf(extract)),
         'H hidden on the target',
         fixtureTexts,
         present,
@@ -393,6 +485,7 @@ async function verifyRoundTrip(): Promise<void> {
     assert.equal(await householdRows(tx, publicId), 0, 'OPS-3 3: the erasure core removed H');
 
     await verifyCopyRefusals(tx, publicId, extract, globalId, fixtureTexts);
+    await verifyLedgerEvidence(tx, publicId, extract, fixtureTexts);
 
     // The target's transaction is the copy's to prepare: unset here, and set by the copy.
     await tx.execute(sql`
@@ -400,7 +493,7 @@ async function verifyRoundTrip(): Promise<void> {
              set_config('TimeZone', 'America/New_York', true)`);
     let report: Awaited<ReturnType<typeof copyHousehold>> | undefined;
     try {
-      report = await copyHousehold(exec, extract);
+      report = await copyHousehold(exec, extract, clearanceOf(extract));
     } catch (e) {
       assert.fail(
         `OPS-3 3: the round trip copies H back and every copied table matches the source (refused: ${(e as Error).message})`,
@@ -448,7 +541,12 @@ async function verifyRoundTrip(): Promise<void> {
       sequencesBefore,
       'OPS-3 3: no graph sequence moved (ids kept, no nextval, no setval)',
     );
-    await refusalOf(copyHousehold(exec, extract), 'a second copy', fixtureTexts, present);
+    await refusalOf(
+      copyHousehold(exec, extract, clearanceOf(extract)),
+      'a second copy',
+      fixtureTexts,
+      present,
+    );
 
     console.log(
       `✓ OPS-3 3: the round trip: H extracted (${extract.tables.reduce((n, t) => n + t.rows, 0)} rows, ${extract.tables.length} tables), erased by the core, copied back byte for byte under the target's own timeouts and UTC, every other row, reference table and sequence unchanged, no membership restored; each refusal names no value, and a driver error is redacted`,
@@ -465,13 +563,13 @@ async function verifyExtractRefusals(
   fixtureTexts: readonly string[],
 ): Promise<void> {
   await refusalOf(
-    extractHousehold(asTx(tx), newId()),
+    extractOf(tx, newId()),
     'a household the source does not hold',
     fixtureTexts,
     /source does not hold the household/,
   );
   await refusalOf(
-    extractHousehold(asTx(tx), 'not-a-uuid'),
+    extractOf(tx, 'not-a-uuid'),
     'a household id that is not a UUID',
     fixtureTexts,
     /not a UUID/,
@@ -483,7 +581,7 @@ async function verifyExtractRefusals(
       INSERT INTO ${schema.households} (id, public_id, name) OVERRIDING SYSTEM VALUE
       VALUES (${'9007199254740993'}::bigint, ${big}, 'verify OPS-3 big id')`);
     const message = await refusalOf(
-      extractHousehold(asTx(sp), big),
+      extractOf(sp, big),
       'a household id beyond 2^53',
       fixtureTexts,
       /beyond 2\^53/,
@@ -492,7 +590,7 @@ async function verifyExtractRefusals(
   }, tx);
 
   assert.match(
-    extractIssue(await extractHousehold(asTx(tx), SEED_HOUSEHOLD_PUBLIC_ID)) ?? '',
+    extractIssue(await extractOf(tx, SEED_HOUSEHOLD_PUBLIC_ID)) ?? '',
     /seed row/,
     'OPS-3 3: the seed household is refused',
   );
@@ -502,7 +600,7 @@ async function verifyExtractRefusals(
       sql`UPDATE ${schema.profiles} SET household_id = ${householdId} WHERE public_id = ${SEED_PROFILE_2_PUBLIC_ID}`,
     );
     assert.match(
-      extractIssue(await extractHousehold(asTx(sp), publicId)) ?? '',
+      extractIssue(await extractOf(sp, publicId)) ?? '',
       /seed row/,
       'OPS-3 3: a household holding a seed profile is refused',
     );
@@ -513,7 +611,7 @@ async function verifyExtractRefusals(
       sql`UPDATE ${schema.profiles} SET routine_config = 'null'::jsonb WHERE id = ${planted.get('profiles')![0]}`,
     );
     assert.match(
-      extractIssue(await extractHousehold(asTx(sp), publicId)) ?? '',
+      extractIssue(await extractOf(sp, publicId)) ?? '',
       /jsonb 'null'.*profiles\.routine_config/,
       "OPS-3 3: a jsonb 'null' in a copied column is refused",
     );
@@ -522,7 +620,7 @@ async function verifyExtractRefusals(
   await rolledBack(async (sp) => {
     await sp.execute(sql`ALTER TABLE ${schema.profiles} ADD COLUMN probe float8 DEFAULT 1`);
     assert.match(
-      extractIssue(await extractHousehold(asTx(sp), publicId)) ?? '',
+      extractIssue(await extractOf(sp, publicId)) ?? '',
       /not on RESTORE_COLUMN_TYPES: profiles\.probe/,
       'OPS-3 3: a copied column of a type nobody reviewed is refused',
     );
@@ -546,7 +644,7 @@ async function verifyExtractRefusals(
     await sp.execute(
       sql`UPDATE ${schema.entries} SET movement_id = ${k.planted.get('movements')![0]} WHERE id = ${planted.get('entries')![0]}`,
     );
-    const issue = extractIssue(await extractHousehold(asTx(sp), publicId)) ?? '';
+    const issue = extractIssue(await extractOf(sp, publicId)) ?? '';
     assert.match(
       issue,
       /another household's rows.*workouts \(sessions_workout_id_workouts_id_fk\)/,
@@ -559,7 +657,7 @@ async function verifyExtractRefusals(
     );
   }, tx);
 
-  const doctored = { ...(await extractHousehold(asTx(tx), publicId)) };
+  const doctored = { ...(await extractOf(tx, publicId)) };
   assert.match(
     extractIssue({
       ...doctored,
@@ -586,7 +684,12 @@ async function verifyCopyRefusals(
     written = false,
   ) =>
     rolledBack(async (sp) => {
-      await refusalOf(copyHousehold(asTx(sp), await prepare(sp)), what, fixtureTexts, pattern);
+      await refusalOf(
+        copyHousehold(asTx(sp), await prepare(sp), clearanceOf(extract)),
+        what,
+        fixtureTexts,
+        pattern,
+      );
       if (!written) {
         assert.equal(await householdRows(sp, publicId), 0, `OPS-3 3: ${what}: nothing written`);
       }
@@ -718,7 +821,7 @@ async function verifyCopyRefusals(
       VALUES (${extract.householdId}, ${newId()}, 'verify OPS-3 collision')`);
     let thrown: unknown;
     try {
-      await copyHousehold(asTx(sp), extract);
+      await copyHousehold(asTx(sp), extract, clearanceOf(extract));
     } catch (e) {
       thrown = e;
     }
@@ -738,4 +841,385 @@ async function verifyCopyRefusals(
       'OPS-3 3: a driver error leaves the copy redacted: its SQLSTATE, no value, no params, no cause',
     );
   }, tx);
+}
+
+// ── OPS-3 PR 4b: the ledger's evidence in the copy core, and the runner ─────────────────────────
+
+/**
+ * The copy core's side of the ledger check (Tech-Debt (Beta 1) "The restore's copy runs with no
+ * ledger evidence…", items 1–4 and 6), on the round trip's extract, with H erased from the target.
+ */
+async function verifyLedgerEvidence(
+  tx: VerifyTx,
+  publicId: string,
+  extract: HouseholdExtract,
+  fixtureTexts: readonly string[],
+): Promise<void> {
+  // Item 2: the ids by grain, read in SQL, are exactly each grain's table's rows of H.
+  assert.deepEqual(extract.ids.household, [publicId], 'OPS-3 4b: the extract names H by its id');
+  for (const grain of LEDGER_GRAINS) {
+    const table = extract.tables.find((t) => t.table === LEDGER_GRAIN_TABLES[grain])!;
+    assert.ok(
+      extract.ids[grain].length === table.rows &&
+        table.rows > 0 &&
+        extract.ids[grain].every((id) => table.json.includes(`"public_id":"${id}"`)),
+      `OPS-3 4b: the extract lists every ${grain} id it would bring back`,
+    );
+  }
+
+  // Item 4: what JSON.stringify and console.log show is counts.
+  for (const [how, shown] of [
+    ['JSON.stringify', JSON.stringify(extract)],
+    ['inspect', inspect(extract, { depth: 10 })],
+  ] as const) {
+    assert.ok(
+      !holdsUuid(shown) && fixtureTexts.every((t) => !shown.includes(t)) && /entries/.test(shown),
+      `OPS-3 4b: ${how} of an extract shows table counts, no id and no value`,
+    );
+  }
+
+  // Item 1: no clearance, no copy.
+  await rolledBack(async (sp) => {
+    let thrown: unknown;
+    try {
+      await copyHousehold(asTx(sp), extract, undefined as never);
+    } catch (e) {
+      thrown = e;
+    }
+    assert.ok(
+      thrown instanceof CorrectionRefusal &&
+        /no clearance from the ledger check/.test(thrown.message),
+      'OPS-3 4b: the copy refuses without a clearance from the ledger check',
+    );
+    assert.equal(await householdRows(sp, publicId), 0, 'OPS-3 4b: no clearance: nothing written');
+  }, tx);
+
+  // Item 6: a clearance for fewer ids, or another source, does not cover this extract.
+  const refusesWith = (what: string, pattern: RegExp, clearance: ReturnType<typeof clearRestore>) =>
+    rolledBack(async (sp) => {
+      await refusalOf(copyHousehold(asTx(sp), extract, clearance), what, fixtureTexts, pattern);
+      assert.equal(await householdRows(sp, publicId), 0, `OPS-3 4b: ${what}: nothing written`);
+    }, tx);
+  await refusesWith(
+    'a clearance checked with no athlete ids',
+    /other athlete ids than the extract holds/,
+    clearRestore(ledgerFor(publicId), {
+      household: publicId,
+      extract: { ...extract.ids, athlete: [] },
+      source: SOURCE_LABEL,
+    }),
+  );
+  const other = 'ep-verify-other-000002';
+  await refusesWith(
+    'a clearance checked for another source',
+    /checked for another source/,
+    clearRestore(ledgerFor(publicId, other), {
+      household: publicId,
+      extract: extract.ids,
+      source: other,
+    }),
+  );
+
+  // Codex P1-2 (#1008): the clearance is checked against the rows WRITTEN, not only the extract's
+  // own `ids`. An extract whose `ids` leave out an athlete its tables hold clears a ledger that never
+  // saw that athlete; the copy must refuse after the inserts, reading the target in SQL.
+  const shortIds = { ...extract.ids, athlete: extract.ids.athlete.slice(1) };
+  assert.ok(extract.ids.athlete.length > 0, 'OPS-3 4b: the fixture holds an athlete');
+  await rolledBack(async (sp) => {
+    await refusalOf(
+      copyHousehold(
+        asTx(sp),
+        { ...extract, ids: shortIds },
+        clearRestore(ledgerFor(publicId), {
+          household: publicId,
+          extract: shortIds,
+          source: SOURCE_LABEL,
+        }),
+      ),
+      'an extract whose ids leave out a row its tables hold',
+      fixtureTexts,
+      /the rows written hold other athlete ids than the ledger cleared/,
+    );
+  }, tx);
+
+  // Item 3: the source is read in one snapshot, read-only; and its label is an endpoint label.
+  await refusalOf(
+    readOnly(tx, (sp) => extractHousehold(asTx(sp), publicId, 'not a label')),
+    'an extract given a source that is not an endpoint label',
+    fixtureTexts,
+    /not an endpoint label/,
+  );
+  await rolledBack(async (sp) => {
+    await refusalOf(
+      extractHousehold(asTx(sp), publicId, SOURCE_LABEL),
+      'an extract in a writable transaction',
+      fixtureTexts,
+      /not read-only/,
+    );
+  }, tx);
+  console.log(
+    "✓ OPS-3 4b: the copy core takes the ledger check's clearance for exactly its extract (household, source, every grain's ids, read in SQL), refuses none or another; the source is read-only REPEATABLE READ; an extract prints counts only",
+  );
+}
+
+/** Rehearsal URLs: the target is the pin's rehearsal host, the source a held branch's. */
+function rehearsalUrls(database: string) {
+  const at = (host: string) =>
+    `postgres://verify:pw-verify-secret@${host}/${database}?sslmode=require`;
+  return { target: at(REHEARSAL_DB_HOST), source: at(`${SOURCE_LABEL}.invalid`) };
+}
+
+/**
+ * The two sides on one PGlite. The source is the proof's snapshot, which holds H; the target is a
+ * savepoint in which H is first erased (as production is after the deletion), committed only when
+ * the runner's callback returns. `erase: false` is a target that already holds H. `before` runs on the
+ * target after the erasure and before the runner's callback (a journal row, a trigger).
+ */
+function rehearsalSides(
+  tx: VerifyTx,
+  H: HouseholdScope,
+  erase: boolean,
+  before?: (sp: VerifyTx) => Promise<unknown>,
+): RestoreSides {
+  return {
+    readSource: (fn) => readOnly(tx, (sp) => fn(asTx(sp))),
+    writeTarget: (fn) =>
+      tx.transaction(async (sp) => {
+        if (erase) {
+          await eraseHousehold(asTx(sp), asOwner(H, 'OPS-3 4b: H'), {
+            apply: true,
+            grain: HOUSEHOLD_GRAIN,
+          });
+        }
+        await before?.(sp);
+        return fn(asTx(sp));
+      }),
+  };
+}
+
+/** A journal row the checkout does not have: the schema changed under the run. */
+const foreignJournalRow = (sp: VerifyTx, hash: string) =>
+  sp.execute(sql`
+    INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES (${hash}, 9999999999999)`);
+
+/** Sides that fail the proof if the runner opens either: a gate must refuse first. */
+const unopened: RestoreSides = {
+  readSource: () => assert.fail('OPS-3 4b: a gate refusal opened the source'),
+  writeTarget: () => assert.fail('OPS-3 4b: a gate refusal opened the target'),
+};
+
+/** `sides` with a target that fails the proof if opened: a refusal on the source side came first. */
+const targetUnopened = (sides: RestoreSides): RestoreSides => ({
+  ...sides,
+  writeTarget: () => assert.fail('OPS-3 4b: a source-side refusal opened the target'),
+});
+
+/**
+ * The runner (`restore/run.ts`) end to end on PGlite: the gates, the ledger's refusal before a
+ * reversal, a dry run that leaves nothing, `--apply`, the re-run's "already present", a journal
+ * mismatch; and nothing it prints holds a value.
+ */
+async function verifyRunner(): Promise<void> {
+  await inSnapshot(async (tx) => {
+    const publicId = newId();
+    const [{ id: householdId }] = await tx
+      .insert(schema.households)
+      .values({ publicId, name: 'verify OPS-3 runner H' })
+      .returning({ id: schema.households.id });
+    const H = householdScopeForScript(householdId);
+    await populateEveryGraphTable(tx, H, `${LABEL} runner`);
+    const [{ name: database }] = rowsOf<{ name: string }>(
+      await tx.execute(sql`SELECT current_database() AS name`),
+    );
+    const urls = rehearsalUrls(database);
+    assert.equal(
+      endpointLabelOf(urls.source),
+      SOURCE_LABEL,
+      'OPS-3 4b: the label is the first DNS label',
+    );
+    const fixtureTexts = [publicId, `${LABEL} runner`, 'verify OPS-3 runner H', 'pw-verify-secret'];
+    const printed: string[] = [];
+    const inputs = (over: Partial<RestoreInputs> = {}): RestoreInputs => ({
+      householdPublicId: publicId,
+      sourceUrl: urls.source,
+      targetUrl: urls.target,
+      ledgerText: ledgerFor(publicId),
+      apply: false,
+      ...over,
+    });
+    const refused = async (what: string, pattern: RegExp, run: Promise<unknown>) => {
+      let thrown: unknown;
+      try {
+        await run;
+      } catch (e) {
+        thrown = e;
+      }
+      const line = failureLine(thrown);
+      printed.push(line);
+      assert.ok(
+        thrown instanceof CorrectionRefusal && pattern.test(thrown.message),
+        `OPS-3 4b: ${what} refuses (got: ${thrown === undefined ? 'no error' : line})`,
+      );
+    };
+    const log = (line: string) => printed.push(line);
+    const ownBefore = await graphText(tx, H, 'own');
+
+    // The gates refuse before either side is opened.
+    await refused(
+      'a target that is not production by the pin, in a dry run',
+      /target: .*pinned host/,
+      restoreHousehold(
+        inputs({ targetUrl: urls.target.replace(REHEARSAL_DB_HOST, 'ep-other-000003.invalid') }),
+        unopened,
+        log,
+      ),
+    );
+    await refused(
+      'the source on the same endpoint as the target',
+      /same endpoint/,
+      restoreHousehold(inputs({ sourceUrl: urls.target }), unopened, log),
+    );
+    await refused(
+      'a pooled source host',
+      /pooled host/,
+      restoreHousehold(
+        inputs({ sourceUrl: urls.source.replace('.invalid', '-pooler.invalid') }),
+        unopened,
+        log,
+      ),
+    );
+
+    // Each side's connected database is the one its URL names (db-safety lens, #1008).
+    const otherDb = rehearsalUrls(`${database}_other`);
+    await refused(
+      'a source connected to another database than its URL names',
+      /^source: the connected database is not the one the URL names/,
+      restoreHousehold(
+        inputs({ sourceUrl: otherDb.source }),
+        targetUnopened(rehearsalSides(tx, H, true)),
+        log,
+      ),
+    );
+    await refused(
+      'a target connected to another database than its URL names',
+      /^target: the connected database is not the one the URL names/,
+      restoreHousehold(inputs({ targetUrl: otherDb.target }), rehearsalSides(tx, H, true), log),
+    );
+
+    // A source journal row the checkout does not have refuses before the target is opened.
+    await refused(
+      'a source whose migration journal differs',
+      /^source: the database has/,
+      restoreHousehold(
+        inputs(),
+        targetUnopened({
+          ...rehearsalSides(tx, H, true),
+          readSource: async (fn) => {
+            let out: unknown;
+            await rolledBack(async (sp) => {
+              await foreignJournalRow(sp, 'verify-ops-3-source');
+              await sp.execute(sql`SET LOCAL transaction_read_only = on`);
+              out = await fn(asTx(sp));
+            }, tx);
+            return out as never;
+          },
+        }),
+        log,
+      ),
+    );
+
+    // Before the reversal is written, the ledger refuses (the drill's step 3), before the target.
+    await refused(
+      'a restore whose ledger line is still removed',
+      /the household's line is removed, not reversing/,
+      restoreHousehold(
+        inputs({ ledgerText: ledgerFor(publicId).replace('reversing', 'removed') }),
+        targetUnopened(rehearsalSides(tx, H, true)),
+        log,
+      ),
+    );
+
+    // A journal row the checkout does not have refuses on the target.
+    await refused(
+      'a target whose migration journal differs',
+      /^target: the database has/,
+      restoreHousehold(
+        inputs(),
+        rehearsalSides(tx, H, true, (sp) => foreignJournalRow(sp, 'verify-ops-3')),
+        log,
+      ),
+    );
+
+    // The schema changes under the copy (migrate.yml applies on a push to main): the journal is
+    // read again after the copy, inside the same transaction.
+    await refused(
+      'a target whose journal changes during the copy',
+      /^after the copy, target: the database has/,
+      restoreHousehold(
+        inputs(),
+        rehearsalSides(tx, H, true, async (sp) => {
+          await sp.execute(sql`
+            CREATE FUNCTION ops3_probe_journal() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+              INSERT INTO drizzle.__drizzle_migrations (hash, created_at)
+              VALUES ('verify-ops-3-mid-copy', 9999999999999);
+              RETURN NULL;
+            END $$`);
+          await sp.execute(sql`
+            CREATE TRIGGER ops3_probe_journal AFTER INSERT ON ${schema.households}
+               FOR EACH ROW EXECUTE FUNCTION ops3_probe_journal()`);
+        }),
+        log,
+      ),
+    );
+
+    // The dry run: the whole copy and compare, then nothing is left.
+    const dry = await restoreHousehold(inputs(), rehearsalSides(tx, H, true), log);
+    assert.ok(
+      !dry.committed &&
+        dry.report.tables.length === COPIED_TABLES.size &&
+        dry.report.tables.every((t) => t.match),
+      'OPS-3 4b: a dry run copies and compares every table, and does not commit',
+    );
+    assert.deepEqual(
+      await graphText(tx, H, 'own'),
+      ownBefore,
+      'OPS-3 4b: a dry run leaves nothing behind',
+    );
+
+    // --apply commits the copy: H's rows as before, no membership.
+    const applied = await restoreHousehold(
+      inputs({ apply: true }),
+      rehearsalSides(tx, H, true),
+      log,
+    );
+    assert.ok(applied.committed, 'OPS-3 4b: --apply commits');
+    const { household_members: membersBefore, ...copiedBefore } = ownBefore;
+    const { household_members: membersAfter, ...copiedAfter } = await graphText(tx, H, 'own');
+    assert.ok(
+      Number(membersBefore.split(':')[0]) > 0 && membersAfter === '0:',
+      'OPS-3 4b: --apply restores no membership',
+    );
+    assert.deepEqual(
+      copiedAfter,
+      copiedBefore,
+      "OPS-3 4b: --apply puts H's rows back byte for byte",
+    );
+
+    // The re-run the runbook requires before the line is marked reversed.
+    await refused(
+      'the re-run after --apply',
+      /already holds the household/,
+      restoreHousehold(inputs(), rehearsalSides(tx, H, false), log),
+    );
+
+    const all = printed.join('\n');
+    assert.ok(
+      printed.length > 0 && !holdsUuid(all) && fixtureTexts.every((t) => !all.includes(t)),
+      'OPS-3 4b: nothing the runner prints holds an id, a value or a password',
+    );
+  });
+  console.log(
+    "✓ OPS-3 4b: the runner refuses a target off the pin, one endpoint, a pooled host, a connected database the URL does not name (each side), a source journal mismatch and a ledger line not reversing before the target is opened, a target journal mismatch before the copy and one that changes during it; a dry run leaves nothing; --apply restores H with no membership; the re-run refuses 'already present'; nothing printed holds a value",
+  );
 }

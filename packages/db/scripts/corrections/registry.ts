@@ -1831,7 +1831,7 @@ async function runHouseholdErasure(
 }
 
 /** `drizzle.__drizzle_migrations`, read on the erasure's own connection (R2b-2). */
-async function appliedMigrations(tx: Reads): Promise<MigrationState> {
+export async function appliedMigrations(tx: Reads): Promise<MigrationState> {
   const [row] = rowsOf<{ n: string | number; last: string | number | null }>(
     await tx.execute(
       sql`SELECT count(*) AS n, max(created_at) AS last FROM drizzle.__drizzle_migrations`,
@@ -1841,7 +1841,7 @@ async function appliedMigrations(tx: Reads): Promise<MigrationState> {
 }
 
 /** The journal bundled with this checkout: what `migrate.yml` would have applied from it. */
-function checkoutMigrations(): MigrationState {
+export function checkoutMigrations(): MigrationState {
   const journal = JSON.parse(
     readFileSync(new URL('../../migrations/meta/_journal.json', import.meta.url), 'utf8'),
   ) as { entries: { when: number }[] };
