@@ -375,6 +375,146 @@ describe('set rows, PREVIOUS and Add set, per set', () => {
   });
 });
 
+describe('L7: "Remove set n" on an added set never logged (chunk 3a L1-5)', () => {
+  const PUSH_UPS = 'Push-ups';
+  const pushUps = () => card('Morning habits', PUSH_UPS);
+  const sets = item(todayTwoPrograms, 'Morning habits', PUSH_UPS).rows.length;
+  const added = sets + 1;
+  const addSet = () =>
+    within(pushUps()).queryByRole('button', { name: DAY_COPY.addSetTo(PUSH_UPS) });
+  const removeSet = () =>
+    within(pushUps()).queryByRole('button', { name: DAY_COPY.removeSetLabel(PUSH_UPS, added) });
+  async function addOne() {
+    await press(addSet()!);
+    expect(bodyRows(pushUps())).toHaveLength(added);
+  }
+
+  it('takes "+ Add set"’s place; it removes the row, says so, and focus goes back to "+ Add set"', async () => {
+    const control = mount(todayTwoPrograms);
+    await addOne();
+    expect(addSet()).toBeNull();
+    const remove = removeSet()!;
+    // The visible text starts its accessible name (WCAG 2.5.3); the name adds the item.
+    expect(remove.textContent).toBe(DAY_COPY.removeSet(added));
+    expect(DAY_COPY.removeSetLabel(PUSH_UPS, added).startsWith(DAY_COPY.removeSet(added))).toBe(
+      true,
+    );
+    fireEvent.change(setField(pushUps(), PUSH_UPS, added, SPOKEN.reps), {
+      target: { value: '12' },
+    });
+
+    await press(remove);
+    expect(bodyRows(pushUps())).toHaveLength(sets);
+    expect(status()).toBe(DAY_COPY.setRemoved(PUSH_UPS, added));
+    expect(document.activeElement).toBe(addSet());
+    expect(control.actions.logRow).not.toHaveBeenCalled();
+
+    // The typed 12 went with it: the next added set opens empty.
+    await addOne();
+    expect(setField(pushUps(), PUSH_UPS, added, SPOKEN.reps).value).toBe('');
+  });
+
+  it('is gone once the set is logged, and a set ticked then un-ticked gets none: it was stored', async () => {
+    mount(todayTwoPrograms);
+    await addOne();
+    fireEvent.change(setField(pushUps(), PUSH_UPS, added, SPOKEN.reps), {
+      target: { value: '12' },
+    });
+    await press(setTick(pushUps(), PUSH_UPS, added));
+    expect(removeSet()).toBeNull();
+    expect(addSet()).toBeTruthy();
+
+    await press(setTick(pushUps(), PUSH_UPS, added));
+    expect(setTick(pushUps(), PUSH_UPS, added).getAttribute('aria-pressed')).toBe('false');
+    expect(bodyRows(pushUps())).toHaveLength(added);
+    // Neither button: its ✓ re-ticks it.
+    expect(removeSet()).toBeNull();
+    expect(addSet()).toBeNull();
+  });
+
+  it('is not offered while its ✓ is saving', async () => {
+    const { hold } = mountHeld(todayTwoPrograms);
+    await addOne();
+    hold.gate = held();
+    fireEvent.change(setField(pushUps(), PUSH_UPS, added, SPOKEN.reps), {
+      target: { value: '12' },
+    });
+    await press(setTick(pushUps(), PUSH_UPS, added));
+    expect(removeSet()).toBeNull();
+    expect(addSet()).toBeNull();
+    await hold.gate.resolve();
+    expect(removeSet()).toBeNull();
+  });
+
+  it('is offered after a refusal that says nothing was stored, and clears its "not saved"', async () => {
+    const { hold } = mountHeld(todayTwoPrograms);
+    await addOne();
+    hold.refuse = ROW_REFUSAL.not_scheduled;
+    await press(setTick(pushUps(), PUSH_UPS, added));
+    expect(
+      within(pushUps()).getByText(refusalCopy(ROW_REFUSAL.not_scheduled, 'tick').message),
+    ).toBeTruthy();
+    expect(within(workout('Morning habits')).getByText(DAY_COPY.notSaved(1))).toBeTruthy();
+
+    await press(removeSet()!);
+    expect(bodyRows(pushUps())).toHaveLength(sets);
+    expect(within(workout('Morning habits')).queryByText(DAY_COPY.notSaved(1))).toBeNull();
+  });
+
+  it.each([
+    ['a `retry` refusal', ROW_REFUSAL.retry],
+    ['an `own_hidden` refusal', ROW_REFUSAL.own_hidden],
+    // Another phone logged this set (correctness review of L1-5, P1-1).
+    ['a `slot_taken` refusal', ROW_REFUSAL.slot_taken],
+  ] as const)('is never offered after %s: the set may be stored (UX P1-1)', async (_, reason) => {
+    const { hold } = mountHeld(todayTwoPrograms);
+    await addOne();
+    hold.refuse = reason;
+    await press(setTick(pushUps(), PUSH_UPS, added));
+    expect(setTick(pushUps(), PUSH_UPS, added).getAttribute('aria-pressed')).toBe('false');
+    expect(removeSet()).toBeNull();
+    expect(addSet()).toBeNull();
+  });
+
+  it('is not offered while a tap is kept behind its ✓: the row shows un-ticked, but a write is going', async () => {
+    const { hold } = mountHeld(todayTwoPrograms);
+    await addOne();
+    hold.gate = held();
+    fireEvent.change(setField(pushUps(), PUSH_UPS, added, SPOKEN.reps), {
+      target: { value: '12' },
+    });
+    await press(setTick(pushUps(), PUSH_UPS, added));
+    // A second tap during the save is kept: the ✓ reads un-ticked at once (invariant 22).
+    await press(setTick(pushUps(), PUSH_UPS, added));
+    expect(setTick(pushUps(), PUSH_UPS, added).getAttribute('aria-pressed')).toBe('false');
+    expect(removeSet()).toBeNull();
+    await hold.gate.resolve();
+  });
+
+  it('is never offered after a ✓ whose answer was lost (the action threw)', async () => {
+    mount(todayTwoPrograms, {
+      wrap: () => ({
+        logRow: async () => {
+          throw new Error('offline');
+        },
+      }),
+    });
+    await addOne();
+    await press(setTick(pushUps(), PUSH_UPS, added));
+    expect(
+      within(pushUps()).getByText(refusalCopy(ROW_REFUSAL.retry, 'tick').message),
+    ).toBeTruthy();
+    expect(removeSet()).toBeNull();
+  });
+
+  it('a prescribed set the page lists is never removable, logged or not', () => {
+    mount(todayTwoPrograms);
+    expect(
+      within(pushUps()).queryByRole('button', { name: (name) => name.startsWith('Remove set') }),
+    ).toBeNull();
+  });
+});
+
 describe('a set card follows its rows at the tap, not the page (PERF-3 1a)', () => {
   /** Whether a class list carries every class of the tint. */
   const hasTint = (classes: string) =>

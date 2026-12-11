@@ -9,6 +9,8 @@ import {
   rowValuesSchema,
   slotQuantity,
   TRACKING_TYPE_FIELDS,
+  UNIT_DIMENSION,
+  UNIT_DIMENSION_BY_CODE,
   UNIT_LABELS,
   UNIT_SINGULAR_LABELS,
   type DayItem,
@@ -223,6 +225,24 @@ export function valueParts(values: RowValues): string[] {
     parts.push(parts.length ? `× ${values.reps}` : String(values.reps));
   }
   return parts;
+}
+
+/**
+ * PREVIOUS's parts (Beta 1 L15; chunk 3a L1-5): `valueParts`, except that a set logged with reps and
+ * no load, beside a weight column, reads "no weight × 15", never a bare "15" a kid could take for a
+ * load. A bare count stays where the item has no weight column (Reps); time already carries its
+ * unit ("30 s").
+ */
+export function previousParts(item: DayItem, values: RowValues): string[] {
+  const parts = valueParts(values);
+  const weightColumn =
+    fieldsOf(item).includes('quantity') &&
+    item.unit !== null &&
+    UNIT_DIMENSION_BY_CODE[item.unit] === UNIT_DIMENSION.mass;
+  if (!weightColumn || slotQuantity(item, values.quantities) || values.reps === undefined) {
+    return parts;
+  }
+  return [DAY_COPY.noWeight, `× ${values.reps}`];
 }
 
 /**
