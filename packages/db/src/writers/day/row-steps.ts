@@ -112,6 +112,9 @@ export type RowItem = {
   trackingType: TrackingType;
 };
 
+/** What `rowItem` is asked for: the prescription, and the workout it must belong to. */
+type RowItemArgs = { prescription: ById; workoutId: number };
+
 /**
  * Steps 5 and 6: **the prescription, IN this workout, and its movement.**
  *
@@ -128,11 +131,23 @@ export type RowItem = {
  *   the row: an entry insert's foreign-key check already takes the same lock, later. 🔴 `amendRow`
  *   must never pass it: it locks its entry before this read, the reverse of the rename's order
  *   (movement, then entries), so the two could deadlock; and it never writes the name.
+ * - **Only the locked call returns `movement.name`** (the overloads): a name read unlocked cannot
+ *   be copied onto a row. `verify/day.ts` (`verifyLogLocksTheMovement`) pins which callers lock.
  */
 export async function rowItem(
   exec: Executor,
   scope: HouseholdScope,
-  args: { prescription: ById; workoutId: number; lockMovement?: 'key share' },
+  args: RowItemArgs & { lockMovement: 'key share' },
+): Promise<RowItem>;
+export async function rowItem(
+  exec: Executor,
+  scope: HouseholdScope,
+  args: RowItemArgs,
+): Promise<Omit<RowItem, 'movement'>>;
+export async function rowItem(
+  exec: Executor,
+  scope: HouseholdScope,
+  args: RowItemArgs & { lockMovement?: 'key share' },
 ): Promise<RowItem> {
   // 5 — the prescription, IN this workout (a mismatched pair is `not_found`), with its live
   //     quantities in the same statement.

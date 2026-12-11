@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 import {
   ACTIVITY_TYPE_KEYS,
@@ -42,6 +42,7 @@ import { resolvePrescribed } from '../../src/queries/export-prescribed';
 import { readRowValues } from '../../src/queries/day/stored-row-values';
 import { amendRow } from '../../src/writers/day/amend-row';
 import { logRow, retickRow, rowWorkout, untickRow } from '../../src/writers/day/log-row';
+import { rowItem } from '../../src/writers/day/row-steps';
 import { clearDay, hideEntries } from '../../src/writers/hide';
 import { householdScopeForScript } from '../../src/writers/household-scope-script';
 import { insertWorkoutOwnedBy } from '../../src/writers/ownership';
@@ -937,19 +938,27 @@ async function verifyRowRace(): Promise<void> {
 }
 
 /**
- * **A ✓ locks its movement's row before it copies the name.** `logRow` reads the movement
- * `FOR KEY SHARE` (`rowItem`'s `lockMovement`), so a rename, which locks that row `FOR UPDATE` before
- * it rewrites the entries' `movement_name` (PRIV-3 3c-iii), cannot commit between a ✓'s read of the
- * name and its write. The wait needs two connections (3c-iii's own proofs); the lock MODE does not:
- * a locking read takes RowShareLock on the table, a plain SELECT does not.
+ * **A ✓ locks its movement's row before it copies the name; nothing else does.** `logRow` reads the
+ * movement `FOR KEY SHARE` (`rowItem`'s `lockMovement`), so a rename, which locks that row
+ * `FOR UPDATE` before it rewrites the entries' `movement_name` (PRIV-3 3c-iii), cannot commit
+ * between a ✓'s read of the name and its write. The wait needs two connections (3c-iii's own
+ * proofs). What one connection can show: a locking read takes RowShareLock on the table, a plain
+ * SELECT does not.
  *
  * 🔴 Every foreign-key check on `movements` takes RowShareLock too (the fixture's prescription
  * inserts, the ✓'s own entry insert) and would hide a missing lock. So the proof runs with
  * `session_replication_role = replica`, transaction-local, which skips those checks (the schema has
- * no other trigger), and the precondition pins that nothing holds the lock before the ✓.
- * `amendRow` must never take it (it locks its entry first, the reverse of a rename's order, so the
- * two could deadlock): pinned from the source, since its fixture needs a ✓ that already holds the
- * lock. Mutations 700 (the read unlocked) and 701 (Change takes it).
+ * no other trigger), and the precondition pins that nothing holds the lock before the calls.
+ *
+ * Behaviour: `rowItem` unlocked takes no lock (a lock on every call would make Change, which locks
+ * its entry first, deadlock against a rename); the ✓, run in a savepoint so its locks go with it,
+ * takes it; `rowItem` locked takes it. RowShareLock is every row-lock mode's and says nothing of
+ * which row or which statement, so the source pins the rest: the one `.for(` in `row-steps.ts` is
+ * the opt-in on the name's own read; `logRow` passes `'key share'` once, before its entry lock;
+ * Change passes nothing and locks only its entry; and only `log-row.ts` writes `movementName`
+ * under `writers/`, so a new writer of the column meets this proof (day-writers.md invariant 34).
+ * Mutations 700 (the read unlocked), 701 (Change takes it), 702 (every call locks), 703 (`FOR
+ * UPDATE`).
  */
 async function verifyLogLocksTheMovement(): Promise<void> {
   await rolledBack(async (tx) => {
@@ -963,36 +972,73 @@ async function verifyLogLocksTheMovement(): Promise<void> {
           )
         ).rows as Array<{ mode: string }>
       ).some((l) => l.mode === 'RowShareLock');
+    const item = { prescription: { id: f.p.reps.id }, workoutId: f.w1.id };
     assert.equal(
       await movementLocked(),
       false,
       'rename-key-share: the lock proof starts with no RowShareLock on movements (nothing hides a missing lock)',
     );
-    expectOk(
-      await f.tick({ prescriptionPublicId: f.p.reps.publicId }),
-      'rename-key-share: the ✓ saves',
+    await rowItem(asTx(tx), f.H_SCOPE, item);
+    assert.equal(
+      await movementLocked(),
+      false,
+      'rename-key-share: rowItem without lockMovement takes no lock (Change, which locks its entry first, calls it so)',
     );
+    await inSavepoint(tx, async () => {
+      expectOk(
+        await f.tick({ prescriptionPublicId: f.p.reps.publicId }),
+        'rename-key-share: the ✓ saves',
+      );
+      assert.ok(
+        await movementLocked(),
+        'rename-key-share: a ✓ reads its movement FOR KEY SHARE, so a rename cannot commit between its name read and its write',
+      );
+    });
+    assert.equal(
+      await movementLocked(),
+      false,
+      'rename-key-share: the ✓’s savepoint took its lock with it (the next check starts clean)',
+    );
+    await rowItem(asTx(tx), f.H_SCOPE, { ...item, lockMovement: 'key share' });
     assert.ok(
       await movementLocked(),
-      'rename-key-share: a ✓ reads its movement FOR KEY SHARE, so a rename cannot commit between its name read and its write',
+      'rename-key-share: rowItem with lockMovement locks the movement',
     );
   });
 
-  const read = (file: string) =>
-    readFileSync(new URL(`../../src/writers/day/${file}`, import.meta.url), 'utf8');
-  const logSrc = read('log-row.ts');
-  const lockAt = logSrc.indexOf("lockMovement: 'key share'");
+  const writers = new URL('../../src/writers/', import.meta.url);
+  const read = (file: string) => readFileSync(new URL(file, writers), 'utf8');
+  const forList = (src: string) => src.match(/\.for\([^)]*\)/g) ?? [];
+  const entryLock = ".for('update', { of: schema.entries })";
+  assert.deepEqual(
+    forList(read('day/row-steps.ts')),
+    ['.for(args.lockMovement)'],
+    'rename-key-share: rowItem’s one lock is the opt-in on the name’s own read (KEY SHARE by its type), never on every call',
+  );
+  const logSrc = read('day/log-row.ts');
   assert.ok(
-    lockAt !== -1 &&
+    logSrc.split("lockMovement: 'key share'").length === 2 &&
       logSrc.split('lockMovement').length === 2 &&
-      lockAt < logSrc.indexOf(".for('update', { of: schema.entries })"),
+      logSrc.indexOf("lockMovement: 'key share'") < logSrc.indexOf(entryLock) &&
+      forList(logSrc).join() === entryLock,
     'rename-key-share: logRow takes the movement lock once, before its entry lock (a rename’s order)',
   );
+  const amendSrc = read('day/amend-row.ts');
   assert.ok(
-    !read('amend-row.ts').includes('lockMovement'),
+    !amendSrc.includes('lockMovement') && forList(amendSrc).join() === entryLock,
     'rename-key-share: Change never locks the movement (its entry lock comes first; a rename’s order is the reverse)',
   );
-  console.log('✓ rename-key-share: a ✓ reads its movement FOR KEY SHARE; Change does not');
+  const namers = (readdirSync(writers, { recursive: true }) as string[])
+    .filter((file) => file.endsWith('.ts') && /\bmovementName\s*:/.test(read(file)))
+    .sort();
+  assert.deepEqual(
+    namers,
+    ['day/log-row.ts'],
+    'rename-key-share: only logRow writes movement_name; a new writer of it locks the movement first and joins this proof',
+  );
+  console.log(
+    '✓ rename-key-share: only a ✓ reads its movement FOR KEY SHARE, before its entry lock',
+  );
 }
 
 /**
