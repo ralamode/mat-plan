@@ -1421,7 +1421,7 @@ migration 0019, and the claim correction — all dark` (#308). Keep the `db/` br
   unrs-resolver, 2026-12-11), so a later release's new script never runs.
 - **`ERR_PNPM_IGNORED_BUILDS` names a package with no install script, and `pnpm-workspace.yaml` gains
   `<pkg>: set this to true or false`.** → An `allowBuilds` entry that was `true` was deleted.
-  `node_modules/.modules.yaml` remembers the package as built, so the next install over that tree
+  `node_modules/.modules.yaml` remembers the package as allowed, so the next install over that tree
   fails, on Vercel's cached install and in every existing checkout, while a fresh install passes. A
   fresh-install check alone does not catch it. → Never delete a `true` entry; set it to `false`. To
   test such a change, install with `main`'s config first, then switch and install again. (#1020)

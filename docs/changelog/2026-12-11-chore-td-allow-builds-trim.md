@@ -9,7 +9,7 @@ Tech debt. Nothing on the screen changes.
   would let a script a later release adds run on every install without anyone seeing it; `false`
   means it never runs.
 - `false`, not a deleted entry: deleting a `true` entry makes the next install over an existing
-  `node_modules` fail with `ERR_PNPM_IGNORED_BUILDS`, because pnpm remembers the package as built.
+  `node_modules` fail with `ERR_PNPM_IGNORED_BUILDS`, because pnpm remembers the package as allowed.
   That broke this PR's first Vercel preview, and would have broken production's cached install and
   every local checkout. A fresh install did not show it.
 - Checked: `CI=true pnpm install --frozen-lockfile` passes fresh, over a tree installed with `main`'s
