@@ -482,11 +482,11 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       (`use-move-toast.ts`); the integration's wrapper passes its `moveWorkout` (the day's, pinned)
       and `onDone` to lane P's sheet. On `onDone` the section shows its own sentence above the
       moved-away line, not the sheet's, and **focus moves to it** (a named group, `move-back-line.tsx`):
-      the card the sheet opened from has left the day. Move back is offered by the program page's
-      own rule, `moveBackOffer` (`program-builder/move-day/move-day-model.ts`; one function for
-      both pages), read against the plan's `occurrences`: a move home's only from the matching
-      entry's `canMoveBack`, so its button arrives with the refresh; a plain one never to a past
-      day. Owed line `:102`'s cases are proved for the day in `move-back.test.ts`.
+      the card the sheet opened from has left the day. Move back is offered by `moveBackDay`
+      (`move-back.ts`, the contract's rule; the program page's toast should import it): a move
+      home's only from the re-read's matching `canMoveBack` (in `movedAway`, a card's `moved`, or
+      `occurrences`, where a move of another day's occurrence shows), so its button arrives with the
+      refresh; a plain one never to a past day, past the horizon, or outside the missed-move window.
       A Move back keeps one `clientId` across a dropped attempt, whose sentence is announced with
       focus left on the button; every other answer takes the button away and focuses the line.
       No timer; it goes when the day changes or the next move replaces it; no button on a read-only day.
