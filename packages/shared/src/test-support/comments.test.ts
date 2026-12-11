@@ -40,6 +40,17 @@ describe('stripComments', () => {
     );
   });
 
+  it('keeps a // or /* in a template middle, between two substitutions', () => {
+    const src = 'const t = `a ${x} // b /* c ${y} d`;';
+    expect(stripComments(src)).toBe(src);
+  });
+
+  it('keeps a shebang whole, a /* in it included', () => {
+    expect(stripComments('#!/usr/bin/env -S node --import=./x/*\nrun(); // c', 'a.mjs')).toBe(
+      '#!/usr/bin/env -S node --import=./x/*\nrun(); ',
+    );
+  });
+
   it('does not let a /* inside a // comment hide the code after it', () => {
     const src = '// reads writers/program/*\nconst kept = lockProgram();\n/* a */ done();';
     expect(stripComments(src)).toBe('\nconst kept = lockProgram();\n done();');

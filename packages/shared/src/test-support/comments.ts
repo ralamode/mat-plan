@@ -11,7 +11,8 @@ import ts from 'typescript';
  * to the next `*\/`, a `//` inside a regex literal cut the rest of its line, and the one copy anchored
  * at line start kept every JSX `{/* … *\/}` comment. Only the parser knows where a string, template,
  * regex literal or JSX text runs; outside those, a `//` or `/*` can only open a comment. So the parser
- * marks those spans and a plain scan takes out every comment between them.
+ * marks those spans and a plain scan takes out every comment between them. That assumes the file
+ * parses: a string error recovery skips is no span, so a `//` inside it would read as a comment.
  *
  * Each comment is replaced by the line breaks it held and nothing else, so line numbers still match
  * the file, and code on both sides of an inline comment joins as the regex copies joined it
