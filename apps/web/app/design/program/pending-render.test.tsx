@@ -87,9 +87,10 @@ const DAY_SCREEN_READS = [
 /**
  * Below a read key, what the screen still does not read: stripped and asserted absent like any G1
  * path (an exemption by prefix would otherwise excuse it too). `unticked.origins` waits for L1-2;
- * the moves' `canMoveBack` for the toast's Move back (L1-3b) and their `reason` for the shared
- * reason labels; an away move's `fromDay` and `firstDueDay`, and a moved-in one's `toDay`, are not
- * shown at all.
+ * the moves' `reason` for the shared reason labels; an away move's `fromDay` and `firstDueDay`, and
+ * a moved-in one's `toDay`, are not shown at all. The moves' `canMoveBack` is read only after a
+ * move, by the line's Move back (L1-3b, `components/day/move-back-line.test.tsx`), so no first
+ * render reads it and it stays stripped here.
  */
 const DAY_UNREAD_BELOW = [
   'workouts[].items[].rows[].unticked.origins',
