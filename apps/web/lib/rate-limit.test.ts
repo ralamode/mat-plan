@@ -411,7 +411,7 @@ describe('EXPORT_RATE_LIMIT — the export has its own budget (FAM-1 export foll
   });
 
   it('🔴 an Upstash timeout is a dead limiter, not an ok (it resolves, it does not throw)', async () => {
-    // `@upstash/ratelimit` 2.2.0 answers a timeout with `{ success: true, reason: 'timeout' }`.
+    // `@upstash/ratelimit` 2.2.4 answers a timeout with `{ success: true, reason: 'timeout' }`.
     const slow = await loadWith({
       env: CONFIGURED,
       limit: async () => ({ success: true, reason: 'timeout' }) as { success: boolean },

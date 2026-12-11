@@ -1,13 +1,13 @@
 diff --git a/packages/db/src/writers/day/row-steps.ts b/packages/db/src/writers/day/row-steps.ts
-index 01223f99..e87e58cb 100644
+index a0d3a44c..7f612076 100644
 --- a/packages/db/src/writers/day/row-steps.ts
 +++ b/packages/db/src/writers/day/row-steps.ts
-@@ -169,7 +169,7 @@ export async function rowItem(
-   const [movement] = await exec
+@@ -177,7 +177,7 @@ export async function rowItem(
+   const movementRead = exec
      .select({ name: schema.movements.name, trackingType: schema.movements.trackingType })
      .from(schema.movements)
 -    .where(and(eq(schema.movements.id, prescription.movementId), movementIsAvailableTo(scope)))
 +    .where(eq(schema.movements.id, prescription.movementId))
      .limit(1);
+   const [movement] = await (args.lockMovement ? movementRead.for(args.lockMovement) : movementRead);
    if (!movement) refuse(ROW_REFUSAL.not_found);
-   return {
