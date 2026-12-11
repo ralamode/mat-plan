@@ -1328,7 +1328,8 @@ dormant, a `claude-code-action` bump doesn't need step 6's re-read; activation d
    tool output lands in a public log.
 6. **A `claude-code-action` bump** (Dependabot opens it alone; it is excluded from the actions group):
    the action's SHA also fixes the CLI version (`src/entrypoints/run.ts`), the read-block semantics,
-   `restore-config.ts`, the step skipped by `classify_inline_comments`, and `git-config.ts`. Re-read
+   `restore-config.ts`, the step skipped by `classify_inline_comments`, `git-config.ts`, and whether
+   the CLI updates itself at run time (SECURITY.md's `curl | bash` residual depends on it). Re-read
    those at the new SHA against the DX-1 plan's threat model, then re-run the injection smoke (plan,
    test 4) before merging. A green CI says nothing about any of this.
 7. **"failed or ran out of budget" right after a `.claude/settings.json` change** is the settings pin,

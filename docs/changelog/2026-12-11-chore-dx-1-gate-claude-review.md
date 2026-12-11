@@ -9,9 +9,12 @@
     When it is not, `review` is skipped and the `post` job comments "claude-review is dormant" with
     the run URL. If the gate itself does not finish, the PR gets "could not check whether it is
     turned on" instead of silence. With the secret set, nothing changes.
-- **Proofs:** `review-post.test.sh` gains eight cases: the dormant notice (with and without a
-  review file), an empty gate output read as dormant, `ACTIVE=true` keeping the failure notice, a
-  failed, cancelled or malformed gate result, and a gate success posting the review as before.
+- **Proofs:** `review-post.test.sh` gains ten cases: the dormant notice (with and without a review
+  file), a gate that succeeded with no output ("could not check"), `ACTIVE=true` keeping the
+  failure notice, a failed gate with and without an output, a cancelled, empty or malformed gate
+  result, and a gate success posting the review as before.
 - **Docs:** SECURITY.md's `curl | bash` residual now names `main`'s cache-scope chain, which comes
-  back on activation.
+  back on activation, and runbook step 6 checks whether the CLI updates itself at run time. The
+  workflow's comments now say which action version their line cites and their read-guard probe
+  came from.
 - **Plan:** [dx-1-gate-dormant-review.md](../plans/dx-1-gate-dormant-review.md).

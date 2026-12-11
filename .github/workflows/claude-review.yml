@@ -33,7 +33,7 @@ jobs:
   gate:
     name: gate (is the secret set?)
     # Skipped (no runner, no secret) unless: it's a PR, the comment starts with the phrase, and the
-    # commenter is associated with the repo. The action then re-checks write access itself.
+    # commenter is associated with the repo.
     if: >-
       github.event.issue.pull_request &&
       startsWith(github.event.comment.body, '@claude review') &&
@@ -59,6 +59,7 @@ jobs:
     # Only when `gate` ran and saw the secret. Without always(), a skipped or failed gate skips this.
     # The gate's three trigger conditions are repeated on purpose: this job holds the secret, so it
     # keeps its own guard even if `gate` or this `if:` is later edited (an always(), a new trigger).
+    # The action then re-checks write access itself.
     needs: gate
     if: >-
       needs.gate.outputs.active == 'true' &&
@@ -92,7 +93,8 @@ jobs:
 
       # The panel read v1.0.237 (fd1c128). Any other SHA here must be re-read per docs/runbooks.md →
       # CLAUDE_CODE_OAUTH_TOKEN, step 6: before merge while the workflow is active, and at activation
-      # while it is dormant (the runbook's carve-out). v1.0.275 merged dormant, unread (#638).
+      # while it is dormant (the runbook's carve-out). Every pin since v1.0.237 merged dormant, unread,
+      # so activation re-reads from v1.0.237 to this SHA. The action.yml line cites below are v1.0.237's.
       - uses: anthropics/claude-code-action@9f8ede8e419ef9c96137a6e6da7e943d25a08412 # v1.0.292
         with:
           # zizmor: ignore[secrets-outside-env] — issue_comment always runs main's workflow and only writers
@@ -101,7 +103,8 @@ jobs:
           github_token: ${{ github.token }} # the READ-only job token; skips the App's contents:write token
           classify_inline_comments: 'false' # skips the action's own post-run bash step (action.yml:431)
           # Read/Grep/Glob outside the working directory are refused by name, whatever the path argument.
-          # Bare Grep/Glob otherwise reach / and /proc (probed on the pinned CLI 2.1.285, 2026-09-30).
+          # Bare Grep/Glob otherwise reach / and /proc (probed on CLI 2.1.285, the one v1.0.237 pinned,
+          # 2026-09-30; the CLI has moved since: re-probe at activation).
           settings: '{"permissions":{"blockReadsOutsideWorkingDirectories":true}}'
           prompt: |
             Follow .claude/skills/review-pr/SKILL.md in CI mode for PR #${{ github.event.issue.number }}

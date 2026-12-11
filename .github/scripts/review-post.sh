@@ -4,7 +4,8 @@
 #   - the gate job did not succeed (GATE_RESULT set and not `success`) → "could not check" + the
 #     run URL
 #   - the workflow is dormant (ACTIVE set and not `true`: the secret is unset, so no review job
-#     ran) → a "dormant" notice + the run URL. Set but empty also reads as dormant (fail closed).
+#     ran) → a "dormant" notice + the run URL. Set but empty (the gate wrote no output) is the
+#     "could not check" notice (gate job: no_answer): no review either way.
 #   - no review, or the untouched skeleton → "failed or ran out of budget" + the run URL
 #   - the text matches a secret or a token shape → "withheld" + the run URL, and exit 1
 #   - otherwise → the review, capped on a line boundary and stamped with the reviewed SHA; when the
@@ -14,7 +15,7 @@
 # env: GH_TOKEN PR SHA RUN MAX_COMMENT_BYTES, optional T (the OAuth token, for the literal scan) and
 #      REVIEW_RESULT (needs.review.result: success | failure | cancelled; unset reads as success),
 #      GATE_RESULT (needs.gate.result; unset reads as success) and ACTIVE
-#      (needs.gate.outputs.active: true | false; unset reads as true, set but empty as dormant).
+#      (needs.gate.outputs.active: true | false; unset reads as true; set but empty, "could not check").
 # arg: the downloaded review file (default review/review.md).
 set -euo pipefail
 
@@ -35,6 +36,7 @@ untouched() {
 }
 GATE="${GATE_RESULT-success}"
 case "$GATE" in *[!a-z_]* | '') GATE=unknown ;; esac
+[ "$GATE" != success ] || [ -n "${ACTIVE-true}" ] || GATE=no_answer # succeeded, wrote no output
 if [ "$GATE" != success ]; then
   notice "**claude-review could not check whether it is turned on** (gate job: $GATE), so no review ran. Comment again to retry. Run: $RUN"
   exit 0

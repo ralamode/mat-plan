@@ -60,12 +60,14 @@ other change.
    otherwise `unknown`.
 6. **`review-post.sh` reads two new inputs**, in this order: `GATE_RESULT` (unset reads as
    `success`; anything else, the "could not check" notice) and `ACTIVE` (unset reads as `true`, so
-   every existing case keeps its behaviour; **set but empty reads as dormant**, so a gate that
-   succeeded without writing its output can never let a review file through). Tests in
+   every existing case keeps its behaviour; **set but empty, after a gate `success`, is the "could
+   not check" notice with `no_answer`**, so a gate that succeeded without writing its output can
+   never let a review file through, and is not misreported as an unset secret). Tests in
    `review-post.test.sh`: dormant with no file, dormant over a review file, `ACTIVE=true` with no
-   file (the failure notice), `ACTIVE=''` (dormant), gate `failure`, gate `cancelled` over
-   `ACTIVE=true` and a review file, a malformed gate result (`unknown`), gate `success` +
-   `ACTIVE=true` (the review is posted). The harness unsets `ACTIVE` and `GATE_RESULT` when a case
+   file (the failure notice), `ACTIVE=''` (`no_answer`), gate `failure`, gate `failure` with
+   `ACTIVE=''` (what a real failed gate sends; pins the order), an empty gate result (`unknown`),
+   gate `cancelled` over `ACTIVE=true` and a review file, a malformed gate result (`unknown`), gate
+   `success` + `ACTIVE=true` (the review is posted). The harness unsets `ACTIVE` and `GATE_RESULT` when a case
    does not set them, so "unset" is tested even if the caller's shell exports either.
 
 ## How it works
@@ -125,16 +127,16 @@ neither holds PR or model text: a constant, the sanitized gate result and the ru
 
 ## Files
 
-| File                                     | Change                                                       |
-| ---------------------------------------- | ------------------------------------------------------------ |
-| `.github/workflows/claude-review.yml`    | the `gate` job; `review` and `post` read its result          |
-| `.github/scripts/review-post.sh`         | the "could not check" and dormant notices                    |
-| `.github/scripts/review-post.test.sh`    | eight cases (Acceptance 6); the harness unsets what it skips |
-| `docs/runbooks.md`                       | the dormant paragraph; activation step 3                     |
-| `.github/SECURITY.md`                    | the gate; the residual's cache-scope chain                   |
-| `docs/architecture.md`                   | the claude-review node                                       |
-| `docs/plans/dx-1-gate-dormant-review.md` | this plan                                                    |
-| `docs/changelog/<date>-<branch>.md`      | the fragment                                                 |
+| File                                     | Change                                                     |
+| ---------------------------------------- | ---------------------------------------------------------- |
+| `.github/workflows/claude-review.yml`    | the `gate` job; `review` and `post` read its result        |
+| `.github/scripts/review-post.sh`         | the "could not check" and dormant notices                  |
+| `.github/scripts/review-post.test.sh`    | ten cases (Acceptance 6); the harness unsets what it skips |
+| `docs/runbooks.md`                       | the dormant paragraph; activation step 3                   |
+| `.github/SECURITY.md`                    | the gate; the residual's cache-scope chain                 |
+| `docs/architecture.md`                   | the claude-review node                                     |
+| `docs/plans/dx-1-gate-dormant-review.md` | this plan                                                  |
+| `docs/changelog/<date>-<branch>.md`      | the fragment                                               |
 
 ## Risks
 
@@ -208,3 +210,35 @@ No fail-open, no exposure of the secret, nothing weaker on the active path.
    marked unverified (Acceptance 4).
 
 Also noted: a re-run of a pre-merge run keeps the old file. **Added** to Risks.
+
+### Diff round 1 (Opus, 2026-12-11): correctness P0 0 · P1 0 · P2 1 · NIT 2; security P0 0 · P1 0 · P2 1 · NIT 2
+
+No P0 or P1, so no verdicts are owed. Each fix below is a line or two that needs no re-check
+(AGENTS.md → "P2s are filed, not fixed, unless…"). The orchestrator also folded in a sheet row
+whose trigger this PR meets, and that is re-checked separately.
+
+1. **Correctness P2: nothing tested the gate-before-`ACTIVE` order**, and every gate-failure case
+   sent an `ACTIVE` a real run never sends. Swapping the two blocks kept the suite green.
+   **Fixed:** `GR=failure ACT=''` (what a failed gate really sends) expects "gate job: failure".
+   Probed: the swap now fails it.
+2. **Correctness NIT: an empty `GATE_RESULT` was untested.** **Fixed:** `GR=''` expects `unknown`.
+3. **Correctness NIT and security P2, SECURITY.md:** "the step below" came before the step it
+   named, and the claim that the pinned binary closes the chain was only half supported: it skips
+   the installer, but whether the CLI updates itself at run time is unverified. **Fixed:** the
+   mitigation sentence comes first. Dropping `cache: pnpm` closes the chain; the pinned binary
+   closes the installer half only if the CLI does not self-update (marked unverified). Runbook
+   step 6 now names that check.
+4. **Security NIT: the gate's comment said "the action then re-checks write access"**, but the
+   gate runs no action. **Fixed:** the sentence moved to `review`'s comment.
+5. **Security NIT: an empty `ACTIVE` (the gate succeeded, wrote nothing) gave the dormant notice,
+   which blames the secret.** **Fixed:** it is now "could not check (gate job: `no_answer`)", still
+   fail-closed. Acceptance 6 was updated, and the probe that deletes the line fails the
+   `ACTIVE=''` case.
+
+**Folded in:** the Tech-Debt (Beta 1) row "claude-review.yml's comments say the sandbox read guard
+was probed on the pinned CLI 2.1.285 … and cite the action's line numbers from v1.0.237". Its
+trigger, the next claude-review.yml edit, is this PR. The comments now say: every pin since v1.0.237
+merged dormant and unread, so activation re-reads from v1.0.237; the `action.yml` line cites are
+v1.0.237's; and the read-guard probe was on CLI 2.1.285, to be re-probed at activation. The row's
+third option, rewriting the cites against the pinned SHA, is left to activation, which re-reads
+that SHA anyway.
