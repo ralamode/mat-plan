@@ -24,10 +24,12 @@ import { athletePath, NAV_RAIL_COPY } from '@/lib/constants';
  * seed athlete 2's name to 40 characters (a row about 40px taller), restoring it after each test.
  *
  * - **The switch** starts on seed athlete 4, targets seed athlete 2 and scrolls its row to the
- *   list's TOP edge. A kept offset leaves it there; a fix that only revealed the marked row would
- *   move it to the bottom edge, so the strict check tells the two apart. (Scrolling it to the bottom
- *   edge would not: the reveal lands on the same offset.) Seed athletes 3 and 4 below it give the
- *   list room to scroll that far.
+ *   MIDDLE of the list, clear of both edges. A kept offset leaves it there. A fix that only revealed
+ *   the marked row would move it to an edge: the bottom one from offset 0 or from no memory, the
+ *   top one from a stale offset below it (athlete 4's, say). So the strict check tells a kept offset
+ *   from a reveal whatever the memory held before. (Scrolling it to either edge would not: from one
+ *   side the reveal lands on the same offset.) Seed athletes 3 and 4 below it give the list room to
+ *   scroll that far.
  *   It waits for the client before it scrolls: the offset listener is installed when the rail
  *   hydrates, and a scroll before that is not remembered. The signal is the rail's own: on a hard
  *   load the rail reveals athlete 4's row in the same layout effect that installs the listener
@@ -36,9 +38,9 @@ import { athletePath, NAV_RAIL_COPY } from '@/lib/constants';
  *   The strict check runs only when it can tell the two apart, and otherwise asserts the row's
  *   visibility, with an annotation that says why. Two things stop it telling them apart: another
  *   spec changing the rows up to and including the target between the scroll and landing (read
- *   before and after: the kept offset no longer lines up), and a target row as tall as the list
- *   (athlete 2 while `athletes.spec.ts` holds its long name), which the reveal top-aligns to the
- *   very offset a kept one gives.
+ *   before and after: the kept offset no longer lines up), and a target row with no room to sit
+ *   clear of both edges (athlete 2 while `athletes.spec.ts` holds its long name, taller than the
+ *   list), which is then scrolled to the top edge, where the reveal top-aligns it too.
  * - **The hard load** opens seed athlete 4. No spec renames or archives it, and its reveal is
  *   computed when it mounts, so changes above it cannot move it.
  */
@@ -80,15 +82,26 @@ const rowsThrough = (list: Locator, href: string) =>
   }, href);
 
 /**
- * Whether the row linking to `href` is shorter than the list by at least a pixel: only then does
- * the reveal bottom-align it (`placeRailList` top-aligns a row taller than the list, and one exactly
- * as tall lands the same either way), so a kept offset and a reveal end on different offsets.
+ * Whether the row linking to `href` is shorter than the list by at least 2px: room to sit a pixel
+ * clear of each edge, where a reveal never leaves it (`placeRailList` brings a row to an edge, and
+ * top-aligns one taller than the list). Only then can a kept offset and a reveal end on different
+ * offsets from any starting point.
  */
 const rowFitsTheList = (list: Locator, href: string) =>
   list.evaluate((ul, target) => {
     const row = ul.querySelector(`a[href="${target}"]`);
     if (!row) return false;
-    return row.getBoundingClientRect().height <= ul.getBoundingClientRect().height - 1;
+    return row.getBoundingClientRect().height <= ul.getBoundingClientRect().height - 2;
+  }, href);
+
+/** Whether the row linking to `href` sits inside the list's view, clear of both edges. */
+const rowClearOfEdges = (list: Locator, href: string) =>
+  list.evaluate((ul, target) => {
+    const row = ul.querySelector(`a[href="${target}"]`);
+    if (!row) return false;
+    const box = ul.getBoundingClientRect();
+    const r = row.getBoundingClientRect();
+    return r.top >= box.top + 1 && r.bottom <= box.bottom - 1;
   }, href);
 
 /** The test's own premise: at offset 0 the row for `href` is not wholly in the list's view. */
@@ -110,26 +123,38 @@ test('a switch from a scrolled athlete list keeps the list where it was', async 
   // installs the offset listener. A list that never leaves 0 does not overflow, and fails here.
   await expect
     .poll(() => list.evaluate((el) => el.scrollTop), {
-      message: 'the rail revealed athlete 4, so it has hydrated and remembers a scroll',
+      message:
+        'the rail revealed athlete 4: it has hydrated and the list overflows (if this fails alone, the hard-load test below names the reveal)',
     })
     .toBeGreaterThan(0);
+  const revealed = await list.evaluate((el) => el.scrollTop);
 
   const href = athletePath(SEED_PROFILE_2_PUBLIC_ID);
   const target = list.locator(`a[href="${href}"]`);
   const rowsBefore = await rowsThrough(list, href);
   const fits = await rowFitsTheList(list, href);
 
-  // The parent scrolls the list until the athlete's row is at its top edge: the list only.
+  // The parent scrolls the list until the athlete's row sits in its middle (or, with no room for
+  // that, at its top edge): the list only.
   await target.evaluate((el) => {
     const ul = el.closest('ul') as HTMLElement;
-    ul.scrollTop += el.getBoundingClientRect().top - ul.getBoundingClientRect().top;
+    const box = ul.getBoundingClientRect();
+    const row = el.getBoundingClientRect();
+    const inset = Math.max(0, Math.floor((box.height - row.height) / 2));
+    ul.scrollTop += row.top - box.top - inset;
   });
   // The list's `scroll` event is dispatched on the next frame: let it reach the listener first.
   await page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
   const before = await list.evaluate((el) => el.scrollTop);
-  expect(before, 'the list was scrolled before the click').toBeGreaterThan(0);
+  expect(before, 'the parent’s scroll moved the list before the click').not.toBe(revealed);
+  if (fits) {
+    expect(
+      await rowClearOfEdges(list, href),
+      'the target row sits clear of both edges, where no reveal would put it',
+    ).toBe(true);
+  }
 
   await target.click();
   await expect(page).toHaveURL(new RegExp(`${href}$`));
@@ -151,7 +176,7 @@ test('a switch from a scrolled athlete list keeps the list where it was', async 
       ...(fits
         ? []
         : [
-            'the target row is as tall as the list (another spec gave it a long name), so a kept offset and a reveal land the same',
+            'the target row has no room to sit clear of both edges (another spec gave it a long name), so a kept offset and a reveal land the same',
           ]),
     ];
     test.info().annotations.push({
