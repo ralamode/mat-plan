@@ -386,6 +386,18 @@ export async function populateEveryGraphTable(
     .where(eq(schema.householdMembers.publicId, memberPublicId));
   plant(schema.householdMembers, member.id);
 
+  // Beta 1 G1 chunk 1 (d): no writer yet (chunk 2w's). A used admission, as setup leaves it (no email,
+  // the household it made), and a join admission (unused, an email, the household it admits to).
+  const expiresAt = new Date(Date.now() + 86_400_000);
+  const admissionRows = await tx
+    .insert(schema.admissions)
+    .values([
+      { expiresAt, usedAt: new Date(), usedClientId: newId(), householdId },
+      { expiresAt, email: `join-${newId()}@verify.invalid`, householdId },
+    ])
+    .returning({ id: schema.admissions.id });
+  for (const { id } of admissionRows) plant(schema.admissions, id);
+
   const movementPublicId = newId();
   await insertMovementOwnedBy(exec, scope, {
     publicId: movementPublicId,
@@ -705,6 +717,33 @@ async function verifyHouseholdPartition({ A_SCOPE, B_SCOPE }: VerifyContext): Pr
       [],
       "PRIV-3 1: P7 householdMemberInHousehold(A) does not match B's member",
     );
+    // Beta 1 G1 chunk 1 (d): an unused CREATE admission names no household, so no household's
+    // erasure reaches it; only the admit correction's purge does (spec K13). Read through the graph
+    // entry's own `householdRows`, which is what erasure runs, not through the predicate it wraps.
+    const [createAdmission] = await tx
+      .insert(schema.admissions)
+      .values({
+        email: 'create-priv-3-1@verify.invalid',
+        expiresAt: new Date(Date.now() + 86_400_000),
+      })
+      .returning({ id: schema.admissions.id });
+    for (const [side, scope] of [
+      ['A', A_SCOPE],
+      ['B', B_SCOPE],
+    ] as const) {
+      assert.deepEqual(
+        await idsMatching(
+          tx,
+          byName('admissions'),
+          both(
+            eq(schema.admissions.id, createAdmission.id),
+            byName('admissions').householdRows(scope),
+          ),
+        ),
+        [],
+        `PRIV-3 1: P7 an unused create admission is matched by no household (${side})`,
+      );
+    }
     console.log(
       `✓ PRIV-3 1: P7 with B holding a row in all ${GRAPH_NAMES.length} graph tables, no row is matched by both A and B, each planted row by B alone, and both straddles by neither; hidden and live alike (${hidden.length} soft-delete tables)`,
     );

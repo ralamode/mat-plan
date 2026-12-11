@@ -391,6 +391,10 @@ The shapes those lanes agree on, the fakes and the preview route are
    per-household advisory lock (FAM-1 caps, C35), which reads only the row's `id` as the lock's key.
    No writer writes a household row through either.
 
+   `admissionInHousehold(scope)` (Beta 1 G1 chunk 1 (d)) is a third, for `admissions`. Its one
+   consumer is the erasure graph. An unused create admission has `household_id` NULL, so it matches
+   no household; only the admit correction's purge removes it.
+
 2. **Ownership is proven by `public_id`, resolved inside the transaction.** Never trust an internal
    `bigint` id from a request. This is the BOLA/IDOR seam and it is why writers take
    `profilePublicId`, not `profileId`.

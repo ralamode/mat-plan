@@ -517,7 +517,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " by this app, no athlete's record contains them, and nothing here can\ndisplay a photo. What the database keeps is an opaque account identifier and nothing else."
+              "text": " by this app, no athlete's record contains them, and nothing here can\ndisplay a photo. What the database keeps is an opaque account identifier and nothing else (and,\nuntil you set up your household, the address you were invited at: see \"If you were invited\")."
             }
           ]
         }
@@ -551,6 +551,100 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "k": "text",
         "text": "See \"What changed on 1 November 2026\"."
       }
+    ]
+  },
+  {
+    "k": "h3",
+    "children": [
+      {
+        "k": "text",
+        "text": "If you were invited"
+      }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "The email address you were invited at, so that you can set up your household."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " When the\nmaintainer invites you, that address is stored in the database with the date the invitation\nexpires, so that signing in with it for the first time takes you to setup. Setting up your\nhousehold removes the address in the same step; what stays is when the invitation was used and\nwhich household it set up. If you never set up, the address is deleted at a clean-up we run by\nhand each week, once 30 days have passed since the invitation expired. It is never in an export,\nand it is only ever an invited adult's, never a child's. Nothing is stored there until invitations\nare sent this way."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Clerk holds it too, from the invitation."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " The invitation is made at Clerk, which runs the\nsign-in, so Clerk has your address before you have an account, whether or not you ever sign in."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Your signed consent form is kept in Google Drive"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": ", in the maintainer's account, not in the\napp. It is deleted on the day the data it covers is deleted (\"Deleting your data\"). If you never\nset up your household, the form and its emails are deleted when the address you were invited at\nis."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "What you write to the address under \"Asking for anything\""
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " stays in the maintainer's mailbox,\na Gmail account, while you are in the beta, and is deleted when the beta ends or you leave."
+            }
+          ]
+        }
+      ]
     ]
   },
   {
@@ -1241,7 +1335,71 @@ export const NOTICE_BLOCKS: readonly Block[] = [
           },
           {
             "k": "text",
-            "text": ". Google is told that you signed in to this app, and gives Clerk your email address, your name, your profile picture and your account identifier. Nothing about your athletes is ever sent to Google."
+            "text": ". Google is told that you signed in to this app, and gives Clerk your email address, your name, your profile picture and your account identifier. Nothing about your athletes is sent to Google by the app or by signing in; the Drive and Gmail rows below are Google services too, and hold what those rows say."
+          }
+        ]
+      },
+      {
+        "term": [
+          {
+            "k": "strong",
+            "children": [
+              {
+                "k": "text",
+                "text": "Drive"
+              }
+            ]
+          }
+        ],
+        "desc": [
+          {
+            "k": "text",
+            "text": "Google Drive keeps each invited household's "
+          },
+          {
+            "k": "strong",
+            "children": [
+              {
+                "k": "text",
+                "text": "signed consent form"
+              }
+            ]
+          },
+          {
+            "k": "text",
+            "text": ", in the maintainer's account. Nothing in the app reads or writes it. Deleted on the day the data it covers is deleted, or, for a household never set up, with the invited address."
+          }
+        ]
+      },
+      {
+        "term": [
+          {
+            "k": "strong",
+            "children": [
+              {
+                "k": "text",
+                "text": "Gmail"
+              }
+            ]
+          }
+        ],
+        "desc": [
+          {
+            "k": "text",
+            "text": "The mailbox at the address under \"Asking for anything\": "
+          },
+          {
+            "k": "strong",
+            "children": [
+              {
+                "k": "text",
+                "text": "what you write to it"
+              }
+            ]
+          },
+          {
+            "k": "text",
+            "text": ", your consent-form email thread, and any full copy of your data we email you. Only the maintainer reads it."
           }
         ]
       },
@@ -1263,6 +1421,24 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             "text": "Only source code, and only when a code review is explicitly requested on a change. Never the database."
           }
         ]
+      }
+    ]
+  },
+  {
+    "k": "p",
+    "children": [
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
+            "text": "Clerk also holds an invited adult's email address from the moment the invitation is made"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": ", before any\naccount exists (\"If you were invited\")."
       }
     ]
   },
@@ -1535,7 +1711,77 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "Held by Clerk. Its length is Clerk's setting and this notice does not yet state it — ask and you will be told. Ask to be removed at any time and you will be."
+            "text": "Held by Clerk. Removed when your invitation goes out, and otherwise at a clean-up we run by hand every 30 days. Ask to be removed sooner and you will be."
+          }
+        ]
+      },
+      {
+        "term": [
+          {
+            "k": "strong",
+            "children": [
+              {
+                "k": "text",
+                "text": "The email address you were invited at"
+              }
+            ]
+          }
+        ],
+        "desc": [
+          {
+            "k": "text",
+            "text": "Until you set up your household, when it is removed. If you never do, at a weekly clean-up by hand once 30 days have passed since the invitation expired."
+          }
+        ]
+      },
+      {
+        "term": [
+          {
+            "k": "text",
+            "text": "Your invitation at Clerk"
+          }
+        ],
+        "desc": [
+          {
+            "k": "text",
+            "text": "Held by Clerk. Its length is Clerk's setting and this notice does not yet state it — ask and you will be told."
+          }
+        ]
+      },
+      {
+        "term": [
+          {
+            "k": "strong",
+            "children": [
+              {
+                "k": "text",
+                "text": "Your signed consent form"
+              }
+            ]
+          },
+          {
+            "k": "text",
+            "text": " (in Google Drive)"
+          }
+        ],
+        "desc": [
+          {
+            "k": "text",
+            "text": "Until the day the data it covers is deleted. If you never set up, it and its emails go when the invited address does. For one child, the old form goes and the form re-signed without them stays."
+          }
+        ]
+      },
+      {
+        "term": [
+          {
+            "k": "text",
+            "text": "What you write to us (the maintainer's mailbox)"
+          }
+        ],
+        "desc": [
+          {
+            "k": "text",
+            "text": "While you are in the beta. Deleted when it ends or you leave."
           }
         ]
       },
@@ -3019,6 +3265,32 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
+        "text": " re-reviewed against the database's new place for an invited adult's email address, held until they set up their household, and the stores outside the app an invitation brings: the invitation at Clerk, the signed consent form in Google Drive, the maintainer's mailbox, and how long a waitlist entry is kept; a consent form for a household never set up is deleted, with its emails, when the invited address is "
+      },
+      {
+        "k": "em",
+        "children": [
+          {
+            "k": "text",
+            "text": "(the maintainer approved it)"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": ".\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
+            "text": "2026-12-11:"
+          }
+        ]
+      },
+      {
+        "k": "text",
         "text": " re-reviewed against keeping a program removal's record until a kept copy's \"clear the name\" answer has run, rather than deleting it 7 days and 6 hours after the removal; the choice to clear that name is listed, with the fact that we cannot do it yet. Nothing new is kept in that record. The household's deletion record now says whether the signer or another owner asked, and a household is put back only for a deletion the signer asked for "
       },
       {
@@ -3106,6 +3378,86 @@ export const NOTICE_BLOCKS: readonly Block[] = [
   {
     "k": "ul",
     "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "If you are invited, the database now has a place for your email address"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": ", so that your first\nsign-in takes you to set up your household. Setting up removes it; if you never do, it is deleted\nat a weekly clean-up by hand once 30 days have passed since the invitation expired. Nothing is\nstored there until invitations are sent this way."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Clerk holds an invited adult's address from the invitation"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": ", before any account exists. This\nwas already true of every invitation; the notice now says so."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Your signed consent form, kept in Google Drive, and the mailbox you write to are now listed"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": "\nunder \"Who else it passes through\", with how long each is kept. If you never set up your\nhousehold, your form and its emails are deleted when the address you were invited at is."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "A waitlist entry now has a stated rule:"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " it is removed when your invitation goes out, and\notherwise at a clean-up we run by hand every 30 days. Before, this notice said how long was not\nyet stated."
+            }
+          ]
+        }
+      ],
       [
         {
           "k": "p",

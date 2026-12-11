@@ -3855,7 +3855,7 @@ A checklist, not a second "what remains" list: that list is [notice.md](./privac
 | Store                                                           | Whole household                                                                                                        | One child                                                                                                   |
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | The database, hidden rows included (inventory §1a, §5)          | Delete a household, step 4                                                                                             | Erase one athlete; its report and confirmations still apply to household-owned programs and typed movements |
-| A used admission (spec K13)                                     | Step 4, once migration (d) adds admissions to the erasure graph                                                        | Stays: it belongs to the household                                                                          |
+| A used admission (spec K13)                                     | Step 4 (migration (d) put admissions in the erasure graph)                                                             | Stays: it belongs to the household                                                                          |
 | An unused admission and a pending Clerk invitation              | Delete a household step 5b (the admission is owed by the admit correction's PR)                                        | Not touched                                                                                                 |
 | The signed form, in Drive and Drive's trash                     | Delete a household step 5b                                                                                             | Step 5: the old form; the re-signed one stays                                                               |
 | Clerk accounts and their sessions                               | Delete a household steps 0b, 5b and 6; an account kept by step 6's rule stays (deleting a user ends its sessions)      | Not touched                                                                                                 |
@@ -3887,7 +3887,7 @@ On the verified channel, with no child's name and no logged value in any message
 - The database erasure is proven only as far as each erasure runbook says of itself.
 - The stores outside the database are dashboard acts; step 7's readback is their only evidence, and
   the ledger records it.
-- Admissions are the spec's, not yet the code's. Neither the table nor the admit correction exists.
+- Admissions are only partly the code's: migration (d) added the table, and nothing writes it until the admit correction (chunk 2w).
 - The household erasure's dry run was walked once, by the maintainer, on a throwaway branch of the
   preview project where the seed household was given new ids (2026-12-05, #916: the preview holds no
   other household, and nothing in the app creates one); an agent session never runs an erasure entry
@@ -3927,8 +3927,24 @@ every 30 days otherwise. It is stated in inventory §8 and the notice with migra
 3. **On request,** remove an entry at once, as `notice.md` promises, once the request is confirmed
    from the address on the entry. Never say whether some other address is on the waitlist.
 
-⛔ **Before first use,** the notice and inventory §8 state this rule (with migration (d)); until
-then the notice's "ask and you will be told" stays true.
+The notice and inventory §8 have stated this rule since 2026-12-11 (with migration (d)).
+
+## Purge expired admissions (BETA1-G1 K13)
+
+🚧 _Owed by the admit correction's PR (chunk 2w), which writes the purge and fills this section in._
+The rule: an unused admission is deleted at a weekly clean-up, by hand, once 30 days have passed
+since it expired (notice, inventory §8). Each run also does this, by hand:
+
+1. **For each address the dry run lists, before the apply,** find its signed consent form and its
+   consent-form email thread. ⛔ **Ask whether the form's signer set up a household, not whether
+   this address did:** a parent invited at one address is often re-invited at another (sign-in is
+   Google-only, and an address outside printable ASCII is refused), and a used admission keeps no
+   email to link the two. Read the thread: if the signer was admitted at any other address, or the
+   form is the one on file for any household, **keep it**. A thread that never mentions another
+   address is not proof: check the signer's name against the owners of every live household (Clerk
+   dashboard → Users) first. If it is still unclear, keep it and ask the maintainer. Otherwise delete the form from Drive and then from Drive's trash, and the thread from
+   the mailbox _(maintainer, 2026-12-11, #1022 decision 4)_. Note the date in the ops notes, never
+   the address.
 
 ---
 
