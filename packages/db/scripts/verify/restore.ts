@@ -103,6 +103,35 @@ const sorted = (xs: Iterable<string>) => [...xs].sort();
 const holdsUuid = (text: string) =>
   text.split(/[^0-9a-fA-F-]+/).some((w) => uuidSchema.safeParse(w).success);
 
+/**
+ * A graph text split into the copied tables and the `skip` tables (`RESTORE_PLAN`): the household's
+ * memberships and, since Beta 1 G1 chunk 1 (d), its admissions. Neither is restored by copy.
+ */
+function splitBySkip(
+  text: Record<string, string>,
+): [Record<string, string>, Record<string, string>] {
+  const copied: Record<string, string> = {};
+  const skipped: Record<string, string> = {};
+  for (const [t, v] of Object.entries(text)) (COPIED_TABLES.has(t) ? copied : skipped)[t] = v;
+  return [copied, skipped];
+}
+
+/** Every `skip` table held rows before the erasure (the fixture plants them) and holds none after. */
+function assertSkippedNotRestored(
+  before: Record<string, string>,
+  after: Record<string, string>,
+  label: string,
+): void {
+  const skips = Object.keys(RESTORE_PLAN).filter((t) => !COPIED_TABLES.has(t));
+  assert.deepEqual(sorted(Object.keys(after)), sorted(skips), `${label}: every skip table is read`);
+  for (const t of skips) {
+    assert.ok(
+      Number(before[t]!.split(':')[0]) > 0 && after[t] === '0:',
+      `${label}: no ${t} row is restored (access is bound after verification)`,
+    );
+  }
+}
+
 // ── Classification ──────────────────────────────────────────────────────────────────────────────
 
 async function verifyClassification(): Promise<void> {
@@ -509,17 +538,14 @@ async function verifyRoundTrip(): Promise<void> {
       'OPS-3 3: the copy reports every copied table, each a match',
     );
     const ownAfter = await graphText(tx, H, 'own');
-    const { household_members: membersBefore, ...copiedBefore } = ownBefore;
-    const { household_members: membersAfter, ...copiedAfter } = ownAfter;
+    const [copiedBefore, skippedBefore] = splitBySkip(ownBefore);
+    const [copiedAfter, skippedAfter] = splitBySkip(ownAfter);
     assert.deepEqual(
       copiedAfter,
       copiedBefore,
       "OPS-3 3: H's rows read byte for byte as before the erasure, in every copied table",
     );
-    assert.ok(
-      Number(membersBefore.split(':')[0]) > 0 && membersAfter === '0:',
-      'OPS-3 3: no membership is restored (access is bound after verification)',
-    );
+    assertSkippedNotRestored(skippedBefore, skippedAfter, 'OPS-3 3');
     assert.ok(
       copiedAfter.entries.includes('"deleted_at":"2026-11-10T12:34:56.123456+00:00"') &&
         copiedAfter.profiles.includes('"updated_at":"2026-11-10T12:34:56.123456+00:00"') &&
@@ -1194,12 +1220,9 @@ async function verifyRunner(): Promise<void> {
       log,
     );
     assert.ok(applied.committed, 'OPS-3 4b: --apply commits');
-    const { household_members: membersBefore, ...copiedBefore } = ownBefore;
-    const { household_members: membersAfter, ...copiedAfter } = await graphText(tx, H, 'own');
-    assert.ok(
-      Number(membersBefore.split(':')[0]) > 0 && membersAfter === '0:',
-      'OPS-3 4b: --apply restores no membership',
-    );
+    const [copiedBefore, skippedBefore] = splitBySkip(ownBefore);
+    const [copiedAfter, skippedAfter] = splitBySkip(await graphText(tx, H, 'own'));
+    assertSkippedNotRestored(skippedBefore, skippedAfter, 'OPS-3 4b: --apply');
     assert.deepEqual(
       copiedAfter,
       copiedBefore,

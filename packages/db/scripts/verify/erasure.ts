@@ -393,7 +393,7 @@ export async function populateEveryGraphTable(
     .insert(schema.admissions)
     .values([
       { expiresAt, usedAt: new Date(), usedClientId: newId(), householdId },
-      { expiresAt, email: `join-${label}@verify.invalid`, householdId },
+      { expiresAt, email: `join-${newId()}@verify.invalid`, householdId },
     ])
     .returning({ id: schema.admissions.id });
   for (const { id } of admissionRows) plant(schema.admissions, id);
