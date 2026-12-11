@@ -1606,12 +1606,20 @@ something else on the two sides; an id above production's sequence; any differen
 Output names tables, counts, hosts and states, never a value: it still describes one family, so it
 stays on the terminal.
 
-**Who may ask** (a precondition, like the deletion's): the deletion's own verified requester, on
-**the channel recorded in the household's ledger entry**, never on the address the request came
-from. A valid consent withdrawal is never reversed on another adult's request. A **re-signed
-consent form** is on file **before the line is marked `reversing`**, so before any `--apply` (the
-deletion removed the old one; the notice tells the family to sign again first). A household is never
-put back unbound while a form is awaited.
+**Who may ask** (a precondition, like the deletion's): **the adult who signed the household's
+consent form, and only for a deletion that same adult asked for** (the entry's `Requester: signer`
+line), on **the channel recorded in the household's ledger entry** (that form's email thread, where
+the deletion was confirmed), never on the address the request came from. That is both the
+deletion's own verified requester and the signer [notice.md](./privacy/notice.md) → "What remains
+afterwards" names. **A deletion another owner asked for** (`Requester: another owner`, a consent
+withdrawal included) **is not put back by this procedure**, on anyone's request: a valid consent
+withdrawal is never reversed because someone else asked. **An entry with no `Requester:` line**
+(written before 2026-12-11): ask the maintainer before marking `reversing`. **The maintainer's own
+household** (`Requester: maintainer`) has no consent form: the maintainer asks, recorded as such in
+the entry's Reversal field, and no form is re-signed. Otherwise a **re-signed consent form**, signed by
+that adult and returned on the recorded channel, is on file **before the line is marked
+`reversing`**, so before any `--apply` (the deletion removed the old one; the notice tells the
+family to sign again first). A household is never put back unbound while a form is awaited.
 
 **The ledger decides** (§ "The deletion ledger" → "How an entry is written"). The household's own
 `target:` line must be `reversing`, its entry must carry a `source:` line naming the branch read,
@@ -1629,8 +1637,11 @@ own procedure first, or the household is not restored).
 3. **The ledger file:** an export outside the repository and any synced or backed-up folder, written
    under `umask 077`, deleted after. On the household's entry add `source: <endpoint label>`, read
    from **the held branch's own** console page (the `ep-…` id alone, never `-pooler`). Once the
-   request is verified **and the re-signed form is on file**, mark the household's line
-   `reversing`, with the date and the channel. Both marks go on the ledger itself, then export it:
+   request is verified as "Who may ask" says (the entry's `Requester:` line first) **and the
+   re-signed form is on file** (none for the maintainer's own household), mark the household's line
+   `reversing`, and write the date, the channel and the form's received date in the entry's
+   Reversal field, on lines of their own: never on the `target:` line, which the reader refuses
+   unless it is exactly `target: household <public_id> reversing`. Both marks go on the ledger itself, then export it:
    the file is a copy for the runner, never the place a mark is made.
 4. **One shell.** Read each value by hidden prompt and pass it inline, never `export`ed: the
    household's `public_id` from the ledger; the held branch's direct string; production's direct
@@ -1973,7 +1984,14 @@ against the checkout. The dry run prints the step labels this section must be do
 **Every value they print about the family stays in the operator's terminal and the private ledger**
 (corrections README rule 9).
 
-**0. Record the request.** In the deletion ledger (below), before anything else.
+**0. Record the request.** In the deletion ledger (below), before anything else, with who asked:
+`Requester: signer` when the consent-form signer asked, `Requester: another owner` when another
+owner did (a consent withdrawal by an owner who did not sign is one), or `Requester: maintainer` for
+the maintainer's own household, which has no form. Never a name. The requester is **who first
+asked, not who confirmed on the consent-form thread** (every request is confirmed there, so the
+signer's reply proves nothing about who asked); a consent withdrawal names the owner withdrawing.
+**If unsure, write `another owner`**: it refuses a restore, which the maintainer can still decide. A
+restore reads it (§ "Restore one household from a Neon branch" → Who may ask).
 
 **0b. Record the household's sign-in accounts — from the last dry run before `--apply`.** After
 `AUTH-1` the Clerk↔household mapping lives in exactly the rows step 4 destroys. If step 6 is
@@ -2552,31 +2570,32 @@ credentials. It must not go in `docs/`, in the corrections **Applied** table, or
 repository: _"household X asked to be deleted on date Y"_ is personal data about an identifiable
 household, and this repo is public and permanent.
 
-| Field                            | Why                                                                     |
-| -------------------------------- | ----------------------------------------------------------------------- |
-| Request date                     | The clock for the 7-day window                                          |
-| Household `public_id`            | The target, never a name                                                |
-| **The channel that verified it** | Precondition 1's audit trail                                            |
-| Grain                            | `household`; the athlete and item sections write their own              |
-| Sign-in accounts (step 0b)       | The last dry run's `PERSONAL` block, ids with both marks: step 6's list |
-| Apply date                       | What `OPS-3` replays against                                            |
-| Outcome (step 4)                 | `committed`; `unknown`, then 4b; or `cancelled after the (d) repoint`   |
-| Restore point (step 4)           | The apply's `restore point:` line: where `OPS-3` restores to            |
-| Account re-checks (5b, 6)        | Each date and each account's answer; then each deleted, or kept and why |
-| Target host (step 3)             | The production endpoint the runs printed; never the string              |
-| Production pin (step 4)          | The apply's `production pin: yes` line, and the checkout's commit       |
-| Households notes (steps 3, 5)    | The two counts the re-checks are compared with                          |
-| (d) repoint (step 3)             | `ran, N movement(s)` or `none`; never a name; the household was told    |
-| Full copy (step 1)               | Delivered on a date, or declined                                        |
-| Restore-branch-deleted date      | Proof the held copy is gone                                             |
-| Export outcome (fresh start)     | K15: the in-app export and full copy, each taken or declined at the go  |
-| Branch name and expiry           | Which held copy exists, and until when                                  |
-| Form deleted (step 5b)           | The date the signed form left Drive and its trash; no copy kept         |
-| Waitlist and invitation cleared  | The date, or "none found"; never an address                             |
-| **Target line**                  | `target: household <public_id> <state>`: what a restore must respect    |
-| Signer mark (step 3)             | `signer: yes` on the consent-form signer's account line, if listed      |
-| Reversal (`OPS-3` only)          | `reversing` date and channel; `reversed` and the restore's commit time  |
-| `source:` lines (`OPS-3` only)   | The held branch's endpoint label, added at a restore sitting            |
+| Field                            | Why                                                                                                        |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Request date                     | The clock for the 7-day window                                                                             |
+| Household `public_id`            | The target, never a name                                                                                   |
+| **The channel that verified it** | Precondition 1's audit trail                                                                               |
+| Requester (step 0)               | `signer`, `another owner` or `maintainer`; never a name: who may ask for it back                           |
+| Grain                            | `household`; the athlete and item sections write their own                                                 |
+| Sign-in accounts (step 0b)       | The last dry run's `PERSONAL` block, ids with both marks: step 6's list                                    |
+| Apply date                       | What `OPS-3` replays against                                                                               |
+| Outcome (step 4)                 | `committed`; `unknown`, then 4b; or `cancelled after the (d) repoint`                                      |
+| Restore point (step 4)           | The apply's `restore point:` line: where `OPS-3` restores to                                               |
+| Account re-checks (5b, 6)        | Each date and each account's answer; then each deleted, or kept and why                                    |
+| Target host (step 3)             | The production endpoint the runs printed; never the string                                                 |
+| Production pin (step 4)          | The apply's `production pin: yes` line, and the checkout's commit                                          |
+| Households notes (steps 3, 5)    | The two counts the re-checks are compared with                                                             |
+| (d) repoint (step 3)             | `ran, N movement(s)` or `none`; never a name; the household was told                                       |
+| Full copy (step 1)               | Delivered on a date, or declined                                                                           |
+| Restore-branch-deleted date      | Proof the held copy is gone                                                                                |
+| Export outcome (fresh start)     | K15: the in-app export and full copy, each taken or declined at the go                                     |
+| Branch name and expiry           | Which held copy exists, and until when                                                                     |
+| Form deleted (step 5b)           | The date the signed form left Drive and its trash; no copy kept                                            |
+| Waitlist and invitation cleared  | The date, or "none found"; never an address                                                                |
+| **Target line**                  | `target: household <public_id> <state>`: what a restore must respect                                       |
+| Signer mark (step 3)             | `signer: yes` on the consent-form signer's account line, if listed                                         |
+| Reversal (`OPS-3` only)          | `reversing` date, channel and the re-signed form's received date; `reversed` and the restore's commit time |
+| `source:` lines (`OPS-3` only)   | The held branch's endpoint label, added at a restore sitting                                               |
 
 **No names, no email bodies, no counts of a child's rows.** The invariant `OPS-3` must honour: a
 per-household restore **replays this ledger before the data is served.**
@@ -2604,13 +2623,13 @@ item's) is written this way:
   hides a target. **An id followed by a state word reads as a target line too**: write answers as
   `keep` or `remove` and an outcome in its own field, never `<id> removed`.
 
-| State       | When                                                                                                                                                                    |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pending`   | Nothing is removed yet: the request is recorded and waiting, the outcome is `unknown` until its read-back, or a removal is `refused: asked again` or `held: maintainer` |
-| `removed`   | The apply committed (outcome `committed`, or `unknown` read back as committed)                                                                                          |
-| `renamed`   | A typed item's name was replaced on its logs (Q12); the item still exists                                                                                               |
-| `reversing` | Household only: a restore is authorised on the verified channel and not yet read back. Written with the date and the channel before the restore's dry run               |
-| `reversed`  | Household only: the restore's `--apply` printed its commit line and a dry run since refused "already present". Written with the commit time                             |
+| State       | When                                                                                                                                                                                                                                                                              |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pending`   | Nothing is removed yet: the request is recorded and waiting, the outcome is `unknown` until its read-back, or a removal is `refused: asked again` or `held: maintainer`                                                                                                           |
+| `removed`   | The apply committed (outcome `committed`, or `unknown` read back as committed)                                                                                                                                                                                                    |
+| `renamed`   | A typed item's name was replaced on its logs (Q12); the item still exists                                                                                                                                                                                                         |
+| `reversing` | Household only: a restore is authorised on the verified channel, with the signer's re-signed consent form, returned on that channel, on file (none for the maintainer's own household), and not yet read back. Written with the date and the channel before the restore's dry run |
+| `reversed`  | Household only: the restore's `--apply` printed its commit line and a dry run since refused "already present". Written with the commit time                                                                                                                                       |
 
 A cancelled or withdrawn request's entry is deleted when its grain says so; one that is kept for
 its restore branch (`cancelled after the (d) repoint`) stays `pending`, since nothing it names was
@@ -2648,7 +2667,16 @@ the kind of thing someone asking to be deleted does not expect to be kept. It is
   its data was taken from (§ "Cut a Neon RESTORE branch"), and a branch can be cut from a point at
   most 6 hours back (Neon's point-in-time window), so after that no copy can bring the target back
   and the entry protects against nothing. A `pending` entry is kept as its grain's procedure says,
-  then 7 days and 6 hours after any apply. **A household request cancelled before anything was
+  then 7 days and 6 hours after any apply. **An entry holding a `<public_id> clear the name` answer
+  that has not run is kept** until that name is cleared (`PRIV-3` 3c's `clear-copy-names` writes
+  `cleared: <date>` against the answer, as the hand program case does; then 7 days and 6 hours after
+  that apply), or that copy is removed, or the household withdraws the answer (then deleted at once,
+  or 7 days and 6 hours after the entry's own apply if that is later), or the household is erased
+  (its copies go with it; then deleted with the household's own entry, never before it). This holds
+  every such entry written since `PRIV-3` 3b-ii (2026-12-10): none is deleted by date while its
+  answer waits _(maintainer, 2026-12-10, `lane/erasure/3c-retention`)_. ⚠️ **The hold has no date
+  limit** while `clear-copy-names` is not built: it stays open until 3c-iii ships _(maintainer,
+  2026-12-11)_. **A household request cancelled before anything was
   written** (in the 7-day pause, before the (d) repoint) has its entry deleted then; a `cancelled
 after the (d) repoint` entry is deleted 6 hours after its restore branch's recorded expiry (7 days after the last repoint pair's `COMMIT`).
   Keep only a dateless count if you want to know how many deletions have been run.
@@ -3081,7 +3109,8 @@ answers`, each id must be one the ledger records as "remove", and every "remove"
 - **The copies it keeps.** Under `COPIES KEPT`, each id is a workout in another of the household's
   programs copied from a listed program's: it stays, its link back is cleared, and it keeps the name
   of the program it came from. Ask the household for each, if step 1 did not: keep it as it is,
-  clear that name (recorded now; the name is cleared by `PRIV-3` 3c's script, which also scripts
+  clear that name (recorded now, and the entry is kept until it runs; the name is cleared by
+  `PRIV-3` 3c's script, which also scripts
   Q12's rename: the hand case's `UPDATE` is keyed by report (3), which finds nothing once this apply
   has cleared the link), or remove the program it is
   in (its own request). Record each answer by the copy's id.
@@ -3388,7 +3417,8 @@ Every FK in that list is `NO ACTION`, so an out-of-order step raises `23503` and
 back; the three `SET NULL` keys (report (2) and (3)) are the only rows outside the list that change. If
 the household chose to clear a copy's name, with `:C` the report (3) `c.id` values they named: `UPDATE
 workouts SET copied_from_program_name = NULL WHERE id = ANY(:C) AND copied_from_workout_id IS NULL`
-after step e (the pairing CHECK allows a name with no link, not the reverse).
+after step e (the pairing CHECK allows a name with no link, not the reverse), and write
+`cleared: <date>` against each such answer in the ledger.
 
 #### One workout (`:W` in `:B`)
 
@@ -3628,7 +3658,9 @@ counts as keep, and the entry is deleted), then as this section's program case; 
 one until step 5a has run for it, then as `committed`. **A hold has a limit:** when the maintainer's
 correction has not let step 5a run within 7 days of the request's answer, the household is told only
 that the program could not be removed yet, and asked again (keep it, or wait); from then it is
-`refused: asked again`, with its 30 days. A `withdrawn` entry is deleted then.
+`refused: asked again`, with its 30 days. A `withdrawn` entry is deleted then. **An entry holding a
+`clear the name` answer that has not run** is kept until the name is cleared, that copy is
+removed, the answer is withdrawn or the household is erased (§ "The deletion ledger" → Retention).
 An entry an athlete erasure's step 1 opened is marked `follows an athlete erasure` with that request's date, and holds nothing of the athlete's (never the profile's `public_id`). **Never who was on the program
 or trained on it** (reports (1) and (2) are told, not answered): that is the record the removal deletes.
 No names, no `profile_id`, no Clerk ids.
