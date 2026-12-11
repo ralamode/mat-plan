@@ -62,7 +62,7 @@ import {
   AMEND_WEIGHT_FIELD,
 } from '../e2e/steps';
 import { captureScreenshot, routeSlug } from './capture';
-import { DAY_COPY, PROGRAM_COPY } from '../components/day/day-copy';
+import { DAY_COPY, EXTRA_COPY, PROGRAM_COPY } from '../components/day/day-copy';
 import { ONBOARDING_COPY } from '../components/onboarding/onboarding-copy';
 import {
   BUILDER_COPY,
@@ -394,6 +394,12 @@ const STATES = {
   // Beta 1 L7 (chunk 3a L1-5) — "+ Add set" pressed on the first set card: the added row, and
   // "Remove set n" in the button's place. Interaction-only: an added row is never stored.
   'day-remove-set': null,
+  // Beta 1 L11 (chunk 3a L1-4) — on the preview route (`/design/program?screen=day&fixture=extras-today`):
+  // "+ Add an extra" pressed and the first listed extra's item picked, the details sheet open (a
+  // `sheet-` state, so a viewport shot); and the first extra removed, Undo as the list's last item.
+  // Interaction-only: both exist only after taps on the preview's in-memory fake.
+  'sheet-add-extra': null,
+  'day-extra-undo': null,
   // Round 3 on #180 — a save the plausibility bound REJECTS: the alert under the field, the typed value
   // and the chosen unit still there (React 19's form reset used to wipe both). Interaction-only.
   'bodyweight-rejected': null,
@@ -861,6 +867,24 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     const remove = page.getByRole('button', { name: /^Remove set \d+ of / }).first();
     await remove.waitFor();
     await remove.evaluate((el) => el.closest('li')?.scrollIntoView({ block: 'center' }));
+  },
+  'sheet-add-extra': async (page) => {
+    const extras = page.getByRole('region', { name: EXTRA_COPY.heading });
+    // The first listed extra's item, read off the page rather than re-typed.
+    const item = (await extras.getByRole('heading', { level: 4 }).first().textContent())!;
+    await page.getByRole('button', { name: EXTRA_COPY.add, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: EXTRA_COPY.title });
+    await dialog.getByRole('searchbox').fill(item);
+    await dialog.getByRole('button', { name: item }).first().click();
+    await dialog.getByRole('heading', { level: 3, name: item }).waitFor();
+  },
+  'day-extra-undo': async (page) => {
+    const extras = page.getByRole('region', { name: EXTRA_COPY.heading });
+    const item = (await extras.getByRole('heading', { level: 4 }).first().textContent())!;
+    await extras.getByRole('button', { name: EXTRA_COPY.removeLabel(item) }).click();
+    const undo = extras.getByRole('button', { name: EXTRA_COPY.undoLabel(item) });
+    await undo.waitFor();
+    await undo.evaluate((el) => el.closest('section')?.scrollIntoView({ block: 'start' }));
   },
   'switcher-switch-held': async (page) => {
     const switcher = page.locator(`nav[aria-label="${ATHLETE_SWITCHER_LABEL}"]`);
