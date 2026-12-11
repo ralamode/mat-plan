@@ -307,7 +307,8 @@ async function run(
       const journal = await journalIssue(tx, 'target');
       if (journal) throw new RestoreRefusal(journal);
       report = await copyHousehold(tx, extract, clearance);
-      // The schema could change under the copy (migrate.yml runs on every push to main).
+      // The schema could change under the copy (migrate.yml runs on every push to main). This sees
+      // committed migrations only: one still running is the runbook's merge freeze's to stop.
       const after = await journalIssue(tx, 'target');
       if (after) throw new RestoreRefusal(`after the copy, ${after}`);
       if (!inputs.apply) throw new DryRun();
