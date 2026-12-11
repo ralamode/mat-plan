@@ -62,6 +62,7 @@ import {
 import type { TrackingType, WeekDraft, WorkoutDraft } from '@mat-plan/shared';
 import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 
+import { stripComments } from '../../../shared/src/test-support/comments';
 import { schema } from '../../src/client';
 import { householdScopeForScript } from '../../src/writers/household-scope-script';
 import { ADVISORY_LOCK } from '../../src/writers/locks';
@@ -127,7 +128,6 @@ import { resolveDayPlan } from '../../src/queries/day/day-plan';
 import {
   asDb,
   asTx,
-  codeOf,
   lockTimeoutSetBy,
   orFail,
   plantLegacyGlobals,
@@ -3970,9 +3970,9 @@ async function verifyCopyWorkoutLocksTheSource(): Promise<void> {
       'FAM-1 copyWorkout: it sets lock_timeout, so a wait on the source or its target is bounded',
     );
 
-    // Every source pin below reads CODE, comments out (`codeOf`): a docblock's prose ("a CSV
+    // Every source pin below reads CODE, comments out (`stripComments`): a docblock's prose ("a CSV
     // import (…)") is not a call, and a `.for(` in a comment is not a lock.
-    const copySrc = codeOf(
+    const copySrc = stripComments(
       readFileSync(new URL('../../src/writers/program/copy-workout.ts', import.meta.url), 'utf8'),
     );
     const body = copySrc.slice(copySrc.indexOf('export async function copyWorkout('));
@@ -4052,7 +4052,7 @@ async function verifyCopyWorkoutLocksTheSource(): Promise<void> {
     // The one helper above that locks: its body's locks are pinned too, so a lock added there
     // (`FOR SHARE` on the copy's source read, which joins the source's block: copy P→Q and Q→P
     // deadlock) cannot reach the copy unseen.
-    const ownershipSrc = codeOf(
+    const ownershipSrc = stripComments(
       readFileSync(new URL('../../src/writers/ownership.ts', import.meta.url), 'utf8'),
     );
     const helperStart = ownershipSrc.indexOf('export async function insertWorkoutOwnedBy(');

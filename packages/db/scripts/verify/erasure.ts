@@ -25,6 +25,7 @@ import {
 import { CATALOG_SLUGS } from '@mat-plan/shared/catalog/data';
 import { eq, notInArray, sql, type SQL } from 'drizzle-orm';
 
+import { stripComments } from '../../../shared/src/test-support/comments';
 import { schema, type Database } from '../../src/client';
 import {
   CORRECTIONS,
@@ -910,7 +911,7 @@ async function verifyLocks(): Promise<void> {
     'PRIV-3 3-i/3b: the household grain locks LOCK_ORDER, the athlete grain ATHLETE_LOCK_ORDER and the program grain PROGRAM_LOCK_ORDER',
   );
   // Every row-lock clause in the CODE (comments stripped): exactly the one statement above.
-  const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const code = stripComments(src);
   assert.ok(
     !/\.for\(/.test(code) &&
       (code.match(/\bFOR\s+(?:NO\s+KEY\s+UPDATE|UPDATE|KEY\s+SHARE|SHARE)\b/gi) ?? []).length === 1,

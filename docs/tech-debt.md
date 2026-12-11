@@ -1134,7 +1134,14 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
   `docs/specs/v1-22-…` are known false positives — they are about other columns).
 - **Severity:** low (docs drift), and now three copies rather than twelve.
 
-### The comment-stripping `code()` test helper has TWO copies left, outside `apps/web` (found 2026-10-09, TEN-1 1d review; narrowed 2026-10-22, AUTH-1 1b-bis, and 2026-11-19)
+### The comment-stripping `code()` test helper has TWO copies left, outside `apps/web` (found 2026-10-09, TEN-1 1d review; narrowed 2026-10-22, AUTH-1 1b-bis, and 2026-11-19) — ✅ CLOSED 2026-12-11
+
+> **Closed (#1033).** `packages/shared/src/test-support/comments.ts`'s `stripComments` is the one
+> copy. It parses the file rather than pattern-matching it, so a `//` or `/*` inside a string is
+> kept. `apps/web/test/source-scan.ts`, `source-graph.ts`, `packages/db/src/scope.test.ts` and
+> `db:verify`'s copy and erasure lock pins all read it. `packages/db` and `apps/web` import it by
+> relative path, as `no-age-fields.test.ts` already imported `source-graph.ts`; `packages/shared`
+> still publishes no test-support entry.
 
 - **What & why:** the same "comments out, strings kept" `code(file)` helper was defined separately in
   **five** places. `AUTH-1` 1b-bis extracted it to **`apps/web/test/source-scan.ts`** and converted the
