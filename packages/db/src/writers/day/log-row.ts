@@ -249,9 +249,12 @@ export async function logRow(
     if (!workout.live) refuse(ROW_REFUSAL.program_changed);
 
     // 5 · 6 — the prescription, IN this workout, and its movement (`rowItem`, shared with Change).
+    //     The movement row FOR KEY SHARE: its name is copied onto the entry below, so a rename
+    //     cannot commit in between. Taken before any entry lock (the revive's), the rename's order.
     const { prescription, quantities, movement, trackingType } = await rowItem(tx, scope, {
       prescription: { publicId: write.prescriptionPublicId },
       workoutId: workout.id,
+      lockMovement: 'key share',
     });
 
     // 7 — on the workout's week on this day.

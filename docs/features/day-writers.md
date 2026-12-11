@@ -311,6 +311,19 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
     `resolveDeclaredDay` are the same window (they call the shared `inWritableWindow`, D32), so
     bodyweight, practice and a row agree. The page reads today too, from the same zone, to resolve
     the day it renders and hand it to `getDayPlan`.
+34. 🔴 **A ✓ locks its movement's row before it copies the name; Change never does** (PRIV-3
+    3c-iii's rename, [plan](../plans/priv-3-guarded-deletion.md) R3c-4). `logRow` passes `rowItem`
+    `lockMovement: 'key share'`, so step 6's read takes `FOR KEY SHARE` in the same statement. A
+    rename locks the row `FOR UPDATE`, then rewrites the entries' `movement_name`: a ✓ already past
+    step 6 finishes first and is renamed with the rest, and a later one waits and reads the new name
+    (READ COMMITTED re-reads the row after the wait). The lock is the one an entry insert's
+    foreign-key check already takes, later, so it adds no new kind of wait; it is taken before the
+    revive's entry lock, which is the rename's order (movement, then entries). **`amendRow` never
+    takes it**: it locks its entry at step 2, before `rowItem`, the reverse order, and could deadlock
+    against a rename; it never writes the name. `verifyLogLocksTheMovement` proves the lock mode
+    (with `session_replication_role = replica`, since every foreign-key check on `movements` takes
+    the same table lock) and pins both call sites from the source; the wait itself needs two
+    connections (3c-iii's proofs). Mutations 700 (the read unlocked) and 701 (Change takes it).
 
 ## Fake parity
 

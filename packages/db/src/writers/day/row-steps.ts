@@ -120,11 +120,19 @@ export type RowItem = {
  *   quantities come in the same statement. A hidden one is `program_changed`.
  * - The movement is re-checked inside the transaction against the household
  *   (`movementIsAvailableTo`), else `not_found`.
+ * - `lockMovement: 'key share'` reads the movement row `FOR KEY SHARE`, in the same statement. Only
+ *   `logRow` passes it: it copies `movement.name` onto the entry, so a rename of the movement (which
+ *   locks the row `FOR UPDATE` before it rewrites the entries) must not commit between this read and
+ *   that write. A ✓ in flight finishes first and its entry is renamed with the rest; a later ✓ waits
+ *   and reads the new name. It conflicts with nothing but `FOR UPDATE` and a delete or key change of
+ *   the row: an entry insert's foreign-key check already takes the same lock, later. 🔴 `amendRow`
+ *   must never pass it: it locks its entry before this read, the reverse of the rename's order
+ *   (movement, then entries), so the two could deadlock; and it never writes the name.
  */
 export async function rowItem(
   exec: Executor,
   scope: HouseholdScope,
-  args: { prescription: ById; workoutId: number },
+  args: { prescription: ById; workoutId: number; lockMovement?: 'key share' },
 ): Promise<RowItem> {
   // 5 — the prescription, IN this workout (a mismatched pair is `not_found`), with its live
   //     quantities in the same statement.
@@ -164,12 +172,14 @@ export async function rowItem(
   // Its live quantities as numbers; two in one slot throw (`liveQuantities`, E5).
   const quantities = liveQuantities(prescription.id, rows);
 
-  // 6 — the movement, re-checked inside the transaction against the household.
-  const [movement] = await exec
+  // 6 — the movement, re-checked inside the transaction against the household; locked when the
+  //     caller copies its name (`lockMovement`, above).
+  const movementRead = exec
     .select({ name: schema.movements.name, trackingType: schema.movements.trackingType })
     .from(schema.movements)
     .where(and(eq(schema.movements.id, prescription.movementId), movementIsAvailableTo(scope)))
     .limit(1);
+  const [movement] = await (args.lockMovement ? movementRead.for(args.lockMovement) : movementRead);
   if (!movement) refuse(ROW_REFUSAL.not_found);
   return {
     prescription: {
