@@ -92,7 +92,11 @@ describe('restoreGateIssue', () => {
     ['a malformed escape', SOURCE.replace(SECRET, `${SECRET}%zz`), /malformed/],
     ['another port', SOURCE.replace(SOURCE_HOST, `${SOURCE_HOST}:6543`), /port/],
     ['a trailing dot', url(`${SOURCE_HOST}.`), /not a Neon endpoint host/],
-    ['an escaped host', url(SOURCE_HOST.replace('.', '%2e')), /not a Neon endpoint host/],
+    [
+      'an escaped host',
+      url('ep-held-branch-123456%2eus-east-2.aws.neon.tech'),
+      /not a Neon endpoint host/,
+    ],
     ['a host off Neon', url('ep-held-branch-123456.example.com'), /not a Neon endpoint host/],
     ['a host with no ep- label', url('held-branch.us-east-2.aws.neon.tech'), /not a Neon endpoint/],
   ])('refuses a source URL with %s', (_, source, pattern) => {
