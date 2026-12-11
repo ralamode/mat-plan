@@ -105,11 +105,13 @@ type RowError = {
 const RETRY: RowResult = { ok: false, reason: ROW_REFUSAL.retry };
 
 /**
- * Whether a ✓ refused for this reason says this row's set holds no entry (L7's Remove set). Only
- * these leave a never-stored row removable: `retry` and `own_hidden` may have stored it (a lost
- * answer, a hidden entry under this attempt's id), and `slot_taken` says the set IS logged, by
- * another phone (correctness review of L1-5, P1-1). A `Record`, so a new refusal word is a compile
- * break here, never removable by default.
+ * Whether a ✓ refused for this reason says THIS ATTEMPT stored nothing (L7's Remove set). Only these
+ * leave a never-stored row removable: `retry` and `own_hidden` may have stored it (a lost answer, a
+ * hidden entry under this attempt's id), and `slot_taken` says the set IS logged, by another phone
+ * (correctness review of L1-5, P1-1). It is not a promise that the slot is empty: the writer judges
+ * `program_changed`, `not_scheduled` and `bad_value` before it looks at the slot, so another phone's
+ * set may be there; each of those asks for a reload, which shows it. A `Record`, so a new refusal
+ * word is a compile break here, never removable by default.
  */
 const NOTHING_STORED: Record<RowRefusal, boolean> = {
   program_changed: true,
