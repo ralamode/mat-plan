@@ -313,7 +313,7 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
     the day it renders and hand it to `getDayPlan`.
 34. 🔴 **A writer that copies `movements.name` onto an entry reads the movement row `FOR KEY SHARE`
     first, before any entry lock; today that writer is `logRow` alone, and Change never locks the
-    movement.** A rename (the runbook's "Replace an item's name" Apply, and PRIV-3 3c-iii's script,
+    movement.** A rename (the runbook's "A typed item's name, replaced on its logs (Q12)" Apply, and PRIV-3 3c-iii's script,
     [plan](../plans/priv-3-guarded-deletion.md) R3c-4) locks the row `FOR UPDATE`, then rewrites
     `entries.movement_name`. `logRow` passes `rowItem` `lockMovement: 'key share'`, so step 6's read
     takes the lock in the same statement: a ✓ already past step 6 commits first and is renamed with
@@ -331,14 +331,14 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
       `lock_timeout`, so a ✓ waits as long as the rename holds the row.
     - **A new writer of `movement_name`** (the planned extras writer, if an extra's entry carries the
       name) takes the same lock before its entry lock, and joins the proof:
-      `verifyLogLocksTheMovement` fails when any file under `writers/` but `log-row.ts` assigns
+      `verifyLogLocksTheMovement` fails when any file under `writers/` but `log-row.ts` names
       `movementName`.
     - **The proof:** with `session_replication_role = replica` (every foreign-key check on
       `movements` takes the same table lock and would hide a missing one), `rowItem` unlocked takes no
       lock, a ✓ and `rowItem` locked do; the source pins the one `.for(` in `row-steps.ts`, the
       literal and its place in `logRow`, and Change's lone entry lock. The wait itself needs two
       connections (3c-iii's proofs). Mutations 700 (the read unlocked), 701 (Change takes it), 702
-      (every call locks) and 703 (`FOR UPDATE`).
+      (every call locks), 703 (`FOR UPDATE`) and 704 (the name read apart from the lock).
 
 ## Fake parity
 

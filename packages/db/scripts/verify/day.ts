@@ -954,11 +954,11 @@ async function verifyRowRace(): Promise<void> {
  * its entry first, deadlock against a rename); the ✓, run in a savepoint so its locks go with it,
  * takes it; `rowItem` locked takes it. RowShareLock is every row-lock mode's and says nothing of
  * which row or which statement, so the source pins the rest: the one `.for(` in `row-steps.ts` is
- * the opt-in on the name's own read; `logRow` passes `'key share'` once, before its entry lock;
- * Change passes nothing and locks only its entry; and only `log-row.ts` writes `movementName`
- * under `writers/`, so a new writer of the column meets this proof (day-writers.md invariant 34).
- * Mutations 700 (the read unlocked), 701 (Change takes it), 702 (every call locks), 703 (`FOR
- * UPDATE`).
+ * the opt-in on the name's own read, and that read is the one that selects the name; `logRow`
+ * passes `'key share'` once, before its entry lock; Change passes nothing and locks only its
+ * entry; and only `log-row.ts` names `movementName` under `writers/`, so a new writer of the column
+ * meets this proof (day-writers.md invariant 34). Mutations 700 (the read unlocked), 701 (Change
+ * takes it), 702 (every call locks), 703 (`FOR UPDATE`), 704 (the name read apart from the lock).
  */
 async function verifyLogLocksTheMovement(): Promise<void> {
   await rolledBack(async (tx) => {
@@ -1010,10 +1010,19 @@ async function verifyLogLocksTheMovement(): Promise<void> {
   const read = (file: string) => readFileSync(new URL(file, writers), 'utf8');
   const forList = (src: string) => src.match(/\.for\([^)]*\)/g) ?? [];
   const entryLock = ".for('update', { of: schema.entries })";
+  const stepsSrc = read('day/row-steps.ts');
   assert.deepEqual(
-    forList(read('day/row-steps.ts')),
+    forList(stepsSrc),
     ['.for(args.lockMovement)'],
     'rename-key-share: rowItem’s one lock is the opt-in on the name’s own read (KEY SHARE by its type), never on every call',
+  );
+  // The lock is on the statement that reads the name, not on a second read after it (a rename could
+  // commit between the two): the name is selected once, by `movementRead`, the read that locks.
+  assert.ok(
+    stepsSrc.includes(
+      'const [movement] = await (args.lockMovement ? movementRead.for(args.lockMovement) : movementRead);',
+    ) && stepsSrc.split('schema.movements.name').length === 2,
+    'rename-key-share: the movement’s name is read once, by the statement that takes the lock',
   );
   const logSrc = read('day/log-row.ts');
   assert.ok(
@@ -1029,7 +1038,7 @@ async function verifyLogLocksTheMovement(): Promise<void> {
     'rename-key-share: Change never locks the movement (its entry lock comes first; a rename’s order is the reverse)',
   );
   const namers = (readdirSync(writers, { recursive: true }) as string[])
-    .filter((file) => file.endsWith('.ts') && /\bmovementName\s*:/.test(read(file)))
+    .filter((file) => file.endsWith('.ts') && /\bmovementName\b/.test(read(file)))
     .sort();
   assert.deepEqual(
     namers,

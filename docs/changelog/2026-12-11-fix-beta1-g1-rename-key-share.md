@@ -10,4 +10,4 @@ has committed.
   Apply, and PRIV-3 3c-iii's script), so a ✓ in flight commits before the rename and is renamed with
   the rest, and a later ✓ reads the new name. Change (`amendRow`) never takes the lock: it locks its
   entry first, the reverse order, and never writes the name. Proof: `verifyLogLocksTheMovement`
-  (`verify/day.ts`); mutations 700–703; `day-writers.md` invariant 34.
+  (`verify/day.ts`); mutations 700–704; `day-writers.md` invariant 34.

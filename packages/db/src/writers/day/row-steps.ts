@@ -131,8 +131,9 @@ type RowItemArgs = { prescription: ById; workoutId: number };
  *   the row: an entry insert's foreign-key check already takes the same lock, later. 🔴 `amendRow`
  *   must never pass it: it locks its entry before this read, the reverse of the rename's order
  *   (movement, then entries), so the two could deadlock; and it never writes the name.
- * - **Only the locked call returns `movement.name`** (the overloads): a name read unlocked cannot
- *   be copied onto a row. `verify/day.ts` (`verifyLogLocksTheMovement`) pins which callers lock.
+ * - **Only the locked call's type returns `movement.name`** (the overloads; the value is there at
+ *   run time either way), so a caller cannot copy a name it read unlocked without a cast.
+ *   `verify/day.ts` (`verifyLogLocksTheMovement`) pins which callers lock.
  */
 export async function rowItem(
   exec: Executor,
