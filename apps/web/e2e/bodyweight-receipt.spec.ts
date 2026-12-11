@@ -291,6 +291,9 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
     await field.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth),
     `320px: the widest weight (${WIDEST_WEIGHT}) fits its field`,
   ).toBe(true);
+  // Where the row wraps (bodyweight-form.tsx's docblock): at 320px the field takes the line, and
+  // the unit and the ✓ wrap beneath it, side by side.
+  await expectWeighInWrap(page, '320px, 200% text', { unitBeneath: true });
   // At 390px the three once shared a line and the field held ~70px of text: the commonest phone.
   await page.setViewportSize({ width: 390, height: SMALLEST_VIEWPORT.height });
   await expectSectionFits(page, section, 'the weigh-in with the widest weight at 390px, 200% text');
@@ -298,6 +301,8 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
     await field.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth),
     `390px: the widest weight (${WIDEST_WEIGHT}) fits its field`,
   ).toBe(true);
+  // At 390px the unit stays beside the field and the ✓ wraps beneath them, alone.
+  await expectWeighInWrap(page, '390px, 200% text', { unitBeneath: false });
   await page.setViewportSize(SMALLEST_VIEWPORT);
   await field.fill(FAR);
   await tick.click();
@@ -682,6 +687,39 @@ async function expectSectionFits(page: Page, section: Locator, label: string): P
 const SMALLEST_VIEWPORT = { width: 320, height: 780 };
 /** The browser's default text size, which 200% doubles. */
 const BROWSER_TEXT_PX = 16;
+/**
+ * Where the unlogged weigh-in row's controls land once it wraps at large text: the ✓ always on a
+ * line below the field, and the unit select either beside the field or beneath it with the ✓. A
+ * field just wide enough to put the ✓ back on its line still fits the widest weight, so the fit
+ * checks alone would not notice the layout bodyweight-form.tsx describes going stale.
+ */
+async function expectWeighInWrap(
+  page: Page,
+  label: string,
+  { unitBeneath }: { unitBeneath: boolean },
+) {
+  const section = bodyweightSection(page);
+  const [fieldBox, unitBox, tickBox] = await Promise.all(
+    [
+      section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true }),
+      section.getByLabel(BODYWEIGHT_COPY.unitLabel, { exact: true }),
+      section.getByRole('button', { name: BODYWEIGHT_COPY.logLabel, exact: true }),
+    ].map(async (l) => (await l.boundingBox())!),
+  );
+  const fieldBottom = fieldBox.y + fieldBox.height;
+  expect(tickBox.y, `${label}: the ✓ wraps beneath the field`).toBeGreaterThanOrEqual(fieldBottom);
+  if (unitBeneath) {
+    expect(unitBox.y, `${label}: the unit wraps beneath the field`).toBeGreaterThanOrEqual(
+      fieldBottom,
+    );
+    expect(tickBox.y, `${label}: the ✓ sits on the unit's line`).toBeLessThan(
+      unitBox.y + unitBox.height,
+    );
+  } else {
+    expect(unitBox.y, `${label}: the unit stays on the field's line`).toBeLessThan(fieldBottom);
+  }
+}
+
 /**
  * The widest weight a weight field takes in its default unit: the bound's ceiling with every decimal
  * place a weight may carry (`QUANTITY_DECIMALS`), so `500.000`. Geist's digits are proportional and

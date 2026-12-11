@@ -48,6 +48,8 @@ import { useSingleValueLive } from './single-value-live';
  * 200% text all three shared a line and the field held ~70px of text. Measured at 200% text, with
  * about 342px of content or more (360 to 453px wide) the ✓ wraps beneath, alone; below that (320px)
  * the field takes the line and the unit wraps beneath it, beside the ✓. One line from ~454px.
+ * `e2e/bodyweight-receipt.spec.ts` holds both wraps (`expectWeighInWrap`), and
+ * `bodyweight-section.test.tsx` ties the `7ch` and the padding to the constants they come from.
  *
  * ## The far weigh-in's note (L13, `bodyweight-far-note.tsx`)
  *
