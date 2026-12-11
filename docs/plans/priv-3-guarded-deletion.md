@@ -28,6 +28,11 @@
 > D7's last paragraph and R3-11's lock note; 3b is the program removal only, and the workout, item
 > and Q12 rename move to a later 3c. Panelled the same day; it ships as two PRs, 3b-i (the core)
 > then 3b-ii (the entry).
+>
+> **Refreshed again 2026-12-10, PR 3c only** (erasure-26, erasure-27): § "Refresh · PR 3c" scripts the
+> runbook's last hand removals that change no one's data, one workout and one typed item, and the two
+> name replacements (Q12's rename and a kept copy's "copied from" name). It ships as three PRs, 3c-i
+> (the grains), 3c-ii (the removal entries) and 3c-iii (the name replacements).
 
 ## Where this sits
 
@@ -1837,6 +1842,534 @@ the chain stops. All four accepted: the duplicate refusal gets a field and a pro
 the report's checks are named `preflights` so 3b-i compiles alone (R3b-2); the successful apply runs
 before the entry's refusals, so it is 840's first red (R3b-7); two wordings (R3b-8, R3b-6). It also
 confirmed 842 is reachable, the split compiles, the 4-day rule has no gap, and the conjunct note.
+
+## Refresh · PR 3c (2026-12-10): one workout, one typed item, and the two name replacements
+
+> Drafted against `origin/main` `757521e1`, after 3b-ii (#968) merged; round 1's fixes applied the same
+> day (log at the end of this section). _Decided (erasure-26, 2026-12-10, under the maintainer's
+> delegation): the scripts remove only what no athlete's data refers to; the told-and-accepted case
+> stays the hand transaction. erasure-27: one Codex read in round 1 on this text, beside the Fable
+> panel, since 3c writes production._ Not on migration (c)'s path (erasure-17); (c) and 3c meet only
+> at R3c-7.
+
+**Why a refresh.** R3b-0 left four writes in the runbook as hand SQL, typed against production with
+nothing in `db:verify` behind them (`runbooks.md:3537-3538`): removing one workout (`:3289-3343`),
+removing one typed item (`:3345-3389`), replacing a typed item's name on its logs (Q12,
+`:3391-3492`, whose near-twin check "no command runs yet", `:3414`), and clearing a kept copy's
+"copied from" name after `remove-programs` (`:2980-2982`, a write 3b-ii recorded and left to 3c).
+3c scripts all four on 3b's pattern: a guarded entry, a dry run first, the total and a digest over
+the exact rows restated on `--apply`, and a `db:verify` proof with mutations.
+
+**Unchanged:** the removal section's policy (Q7–Q12, the 2026-11-18 principle), the alternative
+offered first, and the ledger's `target:` grammar (`runbooks.md:2492-2509`, which already has
+`workout`, `item` and `renamed`). **Changed, and the maintainer's before 3c-ii merges:** what a
+workout, item or rename entry holds and how long a refused or uncleared one is kept (R3c-6), so
+the notice and the inventory change with it (lane/erasure/next-after-994: a sentence that changes
+what we keep or for how long comes back to the maintainer).
+
+### R3c-0. Scope, and three PRs
+
+**The rule, one sentence for all three removal scripts:** a script removes only what no athlete's
+data refers to; anything an athlete's target, session or entry points at refuses. **Every check
+counts two halves, own and foreign** (V4):
+
+- **own** (a row of H's): the household is told who and offered the alternative
+  (`runbooks.md:3182-3192`), and on an explicit yes the hand transaction runs it. The entry's outcome
+  is `refused: asked again`, with its 30-day bound, the bound set for a refused program removal
+  (lane/erasure/refused-removal-bound), now for workout and item entries too in place of today's
+  "deleted at once": decided (lane/erasure/3c-retention, maintainer, 2026-12-10).
+- **foreign** (any other household's row): `held: maintainer`, the household told nothing until
+  every stop reads 0 (`:2991-2993`, `:3158-3160`), as `remove-programs` does. The typed refusal says
+  which half, never whose row; the ledger records neither. **When both halves are non-zero, foreign
+  wins**: `held: maintainer`, and the household is told nothing yet (a P6 case each grain).
+
+So after 3c the hand transactions are the told-and-accepted own cases only, and every request that
+changes nobody's data runs a script.
+
+- **3c-i, the two grains** (`db/priv-3-3c-i-workout-item-grains`): the workout and item grains of
+  `eraseHousehold` (R3c-1, R3c-2), their checks, lock scopes, owner checks, catalog proofs, P6c and
+  P6d, and their mutations. No entry: nothing new is runnable.
+- **3c-ii, the two removal entries** (`db/priv-3-3c-ii-remove-workout-item`): `remove-workout` and
+  `remove-item` (R3c-3), the entry proofs, the runbook's workout and item cases, and the notice and
+  inventory sentences for their entries (R3c-6).
+- **3c-iii, the two name replacements** (`db/priv-3-3c-iii-replace-names`): `rename-item` (Q12,
+  R3c-4) and `clear-copy-names` (R3c-5), a small core and gate skeleton of their own, P6e and P6f,
+  their entry proofs, and the runbook's Q12 section and step 5a's "clear that name".
+- **Before 3c-iii, contract-shapes' integration PR** (lane/erasure/rename-key-share, erasure-28): the
+  log path's name read takes `FOR KEY SHARE` (R3c-4 "A log in flight"). 3c-iii names it as a
+  dependency.
+
+3c-ii needs 3c-i. 3c-iii builds only on shapes already on `main` (`movementRefsIntoHousehold`,
+`newItemSchema`, the 3b-ii gates) and that integration PR, so it needs neither 3c PR and may go
+first; **whichever of 3c-ii and 3c-iii lands first carries `notice.md:361`'s field sentence** for its
+own entries (R3c-6), and whichever of 3c-ii and
+3c-iii lands second adds its variables to the other's one-target check, which is derived from
+`ERASURE_TARGET_ENV`, not typed per entry (C8). _Rejected:_ one PR (well over 1k lines, most of it
+proofs, as 3b's panel found for 3b).
+
+### R3c-1. The workout grain (3c-i)
+
+`{ kind: 'workout'; workoutPublicId: string }`: **one workout per run**, since each removal is one
+ledger entry with one target line. The tagged target gains `{ kind: 'workout'; id; blockId }`, and
+every `assertNever` switch (`erase.ts:455-778`) gains its arm, so a site that forgets it does not
+compile. `ERASURE_WORDING`, `grainIssue` and `erasureRefusal` gain theirs (`erasure-gates.ts:564`,
+`:945`, `:1134`); `erasureRefusal` is an `instanceof` chain, so its two new not-found classes get a
+test each (not compile-forced), and the dry run's not-found note (`registry.ts:1718-1735`) gains them.
+
+- **Resolve** through H's template programs: `workouts w JOIN program_blocks b ON b.id = w.block_id
+WHERE w.public_id = $1 AND b.household_id = H AND b.kind = 'template'`, again after the lock (DF2).
+  No row is a new typed error, `ErasureWorkoutNotInHousehold`, never printing the id. A `legacy`
+  program's workout, another household's and a mistyped id all land there.
+- **`WORKOUT_GRAPH`:** `prescription_quantities` (through its prescription), `prescriptions`
+  (`workout_id = W AND block_id = B`), `block_day_workouts` (`workout_id = W AND block_id = B`),
+  `workouts` (`id = W AND block_id = B`, exactly 1). Its tables are typed as a scope map that
+  `satisfies` a record over `PROGRAM_GRAPH`'s tables minus `program_blocks` (C5), so a table added to
+  `PROGRAM_GRAPH` does not compile until the workout grain scopes it. **`block_id = B` is implied
+  three times**: in the two child predicates by the composite keys (`(workout_id, block_id)`,
+  migrations 0023:73 and 0025:84), and in `workouts`' own by its primary key `id = W`. Each stays as
+  defence in depth with no mutation, as R3b-2's implied conjuncts do (X9).
+- **Checks** (`WORKOUT_PREFLIGHT_CHECKS`, refusals in both modes, no `deleted_at` filter), each own
+  and foreign: `targets`, `sessions`, `entries` (any profile, hidden rows included), and `copies` in
+  another household (foreign only; a copy inside H is kept, below). `programRefsRows`
+  (`preflight.ts:259`) takes a scope, `{ blocks } | { workout }`; each arm passes both the block and
+  the workout column, since `workoutCopiesAcross` hands its condition only the source's block
+  (`:123-128`) and is shared with check (e) and the census (`:150`, `:179`), and its return type
+  becomes a record per grain, since `assignments` has no workout form (`:263`) (C7).
+- **No `assignments` arm, but the assignments are bound** (V3): the athletes on the program lose a
+  slot from their week, not data. The dry run prints `on the program: n (adult a, child c)` from the
+  open assignments, for the operator to tell the household who and each adult on their own channel;
+  `remove-workout`'s digest covers those assignments' ids (R3c-3), so an athlete put on between the dry
+  run and the apply refuses as a change ("a new answer to get", `runbooks.md:3188-3192`). The ids are
+  read after the block lock, which `putOn` and `takeOff` both wait at: they call `lockProgram`, the
+  block `FOR NO KEY UPDATE` (`writers/program/assign.ts:25-34`, `take-off.ts:65`; `putOn` at `assign.ts:174`).
+- **A copy inside H is kept**, its link cleared by the `SET NULL` key and its `copied_from_program_name`
+  left, and listed in `copiesKept` (R3b-3's rule). A copy inside the same program counts too.
+- **Lock scope** (C1/D5): `rowsFor` throws for a table outside the grain's graph (`erase.ts:443-447`),
+  and the block is in neither new graph. So each grain gets a **lock-scope map**, `satisfies
+Record<Grain, readonly LockScope[]>`, that `rowsFor`'s lock statement reads: for the workout grain
+  `program_blocks` (`id = B`), then `workouts`, then `prescriptions`, each `FOR UPDATE`. That is the
+  program grain's order cut to one workout, so it is cycle-free against the same writers R3b-4
+  checked: `saveWorkout` takes the block, then every workout of it (`save-workout.ts:131`, `:145`), and
+  waits at the block. The runbook's "the app's writers lock the program, not the workout" (`:3327`)
+  is wrong on that point and is corrected in 3c-ii. The kept copies' `SET NULL` is the one write
+  outside the program, last, with R3b-4's `55P03`/`40P01` caveat and its answer: re-run from the dry
+  run.
+- **Owner check:** each `RETURNING` returns the row's workout (`prescription_quantities` through its
+  prescription), and a row of any other is `ErasureForeignRow(table, 'workout')`.
+- **Left as it is:** the week's `idx` gap (`runbooks.md:3339-3343`), a program with no workout left,
+  and a device that later saves the removed workout: an edit answers `not_found`, but a create replay
+  (`workoutPublicId: null` with W's client id) makes it again (`save-workout.ts:147-155`); the household
+  is told to refresh its devices, as for a program.
+
+### R3c-2. The item grain (3c-i)
+
+`{ kind: 'item'; movementPublicId: string }`, one item per run. Resolve: `movements WHERE public_id
+= $1 AND household_id = H`, so a shared-catalog row (`household_id IS NULL`) is never the target;
+none is `ErasureItemNotInHousehold`.
+
+- **`ITEM_GRAPH`:** `prescription_quantities` (of M's prescriptions), `prescriptions` (`movement_id =
+M` on H's programs, every one hidden, since a live one refuses), `movement_equipment`,
+  `movement_muscles`, `movements` (`id = M AND household_id = H`, exactly 1). The two join tables are
+  scoped through `movements … household_id = H`, never `movement_id = M` alone (`runbooks.md:3383`).
+- **Owner check** (D4): `ITEM_OWNER` returns each row's movement id (as `erase.ts:694-722` does for the
+  program grain), and a row of another movement is `ErasureForeignRow(table, 'item')`.
+- **Checks** (`ITEM_PREFLIGHT_CHECKS`), each own and foreign as R3c-0 says: `logs`, any entry naming M,
+  live or hidden (STOP 2 and the entry half of STOP 4; Q10); `live`, a live prescription of M in H
+  (own only, STOP 3: take it out in the app first); `foreign-prescriptions`, a prescription of M in
+  another household's program (foreign only, STOP 4); `targets`, any target on one of M's
+  prescriptions; and `logged-against`, any entry whose prescription is one of M's, whatever movement
+  it names. The last two are rule R3c-0's: the hand case deleted a target on a hidden prescription
+  after telling the household, and the script refuses it instead. **No `SET NULL` arm is left
+  unchecked**, so a removal changes no log at all.
+- **Lock scope:** the lock-scope map's item entry, `program_blocks` (the blocks holding M's
+  prescriptions, id order), then `movements`, then M's prescriptions, each `FOR UPDATE`. Block first is
+  the writers' order. A `saveWorkout` that would insert a prescription naming M waits at its block when
+  that block already holds one of M's prescriptions, and otherwise at M's `KEY SHARE`; neither holds a
+  prescription we wait on, so the order is still cycle-free. A log written against M or one of its
+  prescriptions waits on the insert's `KEY SHARE` and fails `23503` once the removal commits. An app
+  write that picks M after the commit (the picker offered it before the commit) also fails `23503`,
+  raw, like `copyWorkout`'s (R3b-4); filed as a Tech-Debt (Beta 1) row by 3c-i, not fixed here.
+- **Never `household_id = NULL`**, as `runbooks.md:3388` says: the core has no such statement, and a
+  mutation that adds one turns P6d red.
+
+### R3c-3. The entries `remove-workout` and `remove-item` (3c-ii)
+
+```
+read -rs ERASE_HOUSEHOLD_PUBLIC_ID; read -rs ERASE_REMOVE_WORKOUT; read -rs DB
+… pnpm --filter @mat-plan/db db:correct remove-workout
+… EXPECT_ERASED_ROWS=NNN EXPECT_REMOVE_WORKOUT=<digest> … --apply
+```
+
+`remove-item` is the same with `ERASE_REMOVE_ITEM` and `EXPECT_REMOVE_ITEM`. Both run on
+`runHouseholdErasure` (`registry.ts:1683`) as `remove-programs` does, with the same database gate, pin,
+migration note, catalog compare, `EXPECT_ERASED_ROWS`, no account block, no `ERASE_REQUESTER`, no seed
+gate (R3b-5's reasons hold), the `redactedFailure` catch, and ids printed only where `idsPrintable`
+holds.
+
+- **One target per sitting:** both variables join `ERASURE_TARGET_ENV` (`erasure-gates.ts:51-55`).
+  Each entry refuses while any other target variable is set, and the four existing entries refuse
+  while either of these is. The value is one UUID, lower-cased; a list refuses.
+- **The digest** is `removalDigest`'s construction (`erasure-gates.ts:1010`) over the household id and
+  the exact rows: for `remove-workout` the workout id, its kept copies and the program's open
+  assignments (V3); for `remove-item` the item id and its hidden prescriptions. Read under the lock and
+  checked before the commit. **A dry run with any check non-zero, or one that prints no id, prints no
+  digest and no apply values** (X8, 3b-ii's round 1); `--apply` refuses on the check, typed, as
+  `remove-programs` does (`registry.ts:1736-1746`). The core and the registry are pinned separately.
+  An in-place edit inside the listed workout (a `saveWeek` relabel) is still that workout, which the
+  household asked to remove (X5, rejected as for 3b-ii).
+- **Output, both modes:** the counts, each check's own and foreign halves, `copiesKept` as a count,
+  and for a workout `on the program: n (adult a, child c)`. **Never a name**: not the workout's, not
+  the item's, not the program's.
+- **The entry** (V2) takes `remove-programs`' shape (`runbooks.md:3503-3510`): the household's
+  `public_id` (so a replay never derives it from the target row, `:3143`), the target's `public_id`,
+  the kept copies' answers, the outcome (`committed`; `unknown` and its read-back; `refused: asked
+again`, own; `held: maintainer`, foreign; `withdrawn`), the digest, the target host and the dates,
+  with `remove-programs`' retention for each outcome. Never which check refused or whose row it was.
+
+### R3c-4. `rename-item`: Q12 (3c-iii)
+
+An update, not a deletion, so it is not a grain of `eraseHousehold`: `renameItem(exec, scope, {
+movementPublicId, newName, library, apply })` in a new `packages/db/src/erasure/replace-names.ts`,
+which `clearCopyNames` (R3c-5) shares. It runs on its own gate skeleton in the registry, beside
+`runHouseholdErasure` (which is wired to `eraseHousehold`, `registry.ts:1715`, `:1790`), with the
+same database gate, pin, `idsPrintable` and `redactedFailure` catch (`redact.ts:68`) around the
+preview, the apply and the post-commit read (X6, V7, C8); its mutations are the analogues of 800-804,
+828 and 829.
+
+- **Input:** `ERASE_HOUSEHOLD_PUBLIC_ID`, `RENAME_ITEM_PUBLIC_ID` and `RENAME_ITEM_NEW_NAME`, each by
+  hidden prompt (the new name is neutral, but a prompt keeps it out of the shell's history beside the
+  id). **The old name is never input, printed or recorded.** Both variables join `ERASURE_TARGET_ENV`.
+- **Resolve M inside H** (D1): `movements WHERE public_id = $1 AND movementInHousehold(scope)`
+  (`writers/ownership.ts:248`), before and after the lock; the `UPDATE movements` repeats the conjunct
+  and checks `RETURNING household_id`. A catalog row, another household's item and a mistyped id are
+  `ErasureItemNotInHousehold`, so the shared row is never written.
+- **The name checks run in code**, with the app's own: `newItemSchema.shape.name`
+  (`program/program-shapes.ts:605-609`: required, at most 100, no control characters, a non-empty
+  match key), `typedMovementNameIssues` empty, and the name its own trim (C3, X10); `movementSlug`
+  (`movements.ts:91`); no near-twin: `existingItem` (`program/pieces.ts:410`) over
+  `movementOptions(exec, scope, library)` (`queries/program/movement-options.ts:58`) mapped by
+  `matchableOption`, **with M removed from the options before the call** (X7: `existingItem` returns one
+  winner, so M named `RDL` would otherwise mask the catalog's Romanian Deadlift alias), finds nothing.
+  `library` is a parameter, as `newItem` takes it; the registry chooses it with `catalogLibraryNameFor`
+  (`db-environment.ts:284`), the function the app's choice rests on (C3).
+- **Who is affected** (V3, X2): the dry run prints the athletes whose logs change as counts, adult and
+  child, never who; the operator gets who from the runbook's read-only STOP 2 query and tells each
+  adult on their own channel (Q9) before the apply.
+- **The stops** (refusals in both modes, counts only): the slug taken by another row in H or the
+  shared catalog; `foreign`, another household's entry or prescription naming M, by the existing
+  `movementRefsIntoHousehold` (`queries/movement-ownership.ts:134`), which is `held: maintainer` (C4,
+  V4); and the free-text search. **The search** covers every spelling the item's logs hold **except the
+  new name** (D3/C2), case-insensitively, by kind with a count, never the text: supersets (label,
+  note, group), sessions (workout name, feel, day role, source), entries (notes, context, scheme,
+  value text, `raw_load`, `raw_reps`), readiness notes (`runbooks.md:3430-3453`, widened, V5/D8), and
+  **H's hidden program text** (hidden cards' notes, hidden week-slot labels, `copied_from_program_name`),
+  which the household cannot see or edit in the app (`data-inventory.md:1216`, `:1218`). Live program
+  text is still the household's to edit and is not searched. A non-zero search is the maintainer's
+  question, as the runbook says.
+- **Apply**, one transaction, `setLocalTimeouts(tx, '60s')`: `pg_advisory_xact_lock(
+ADVISORY_LOCK.householdItems, hashint8(H))` first, as `newItem` takes it (`writers/locks.ts:10-13`),
+  so no item is made with the new name meanwhile; then the `movements` row `FOR UPDATE`; then H's
+  entries of M, `SELECT … ORDER BY id FOR UPDATE OF entries` (the join to `profiles` locks no
+  profile row, which `clearDay` and `lockAthletes` take first; D7: `clearDay` locks a day's entries by id,
+  `writers/hide.ts:585-591`); the stops again, **the near-twin check included, after the advisory lock**
+  (C3: `newItem`'s order, `new-item.ts:103-113`); the digest; `UPDATE movements SET name, slug` where
+  the name `IS DISTINCT FROM` the new one (0 or 1); `UPDATE entries SET movement_name … RETURNING id`
+  for H's entries of M whose name `IS DISTINCT FROM` the new one, compared as a set with the locked ids
+  that differ. The total is the rows changed (C2). Then the count of H's entries of M whose name is
+  not the new one must be 0. `entries.updated_at` exists (`schema.ts:45`, `:459`); whether a
+  server-side rename bumps it under ADR 0010 §5's client-clock LWW is settled in 3c-iii.
+- **The restatement:** `EXPECT_RENAMED_ROWS` (the rows changed) and `EXPECT_RENAME`, a digest over the
+  household id, the item id, **the exact new name** (not its slug, which folds case and spaces, X4) and
+  the sorted `public_id`s of the entries the apply changes (X2), sorted by the one function both modes
+  call, as `removalDigest` does (`erasure-gates.ts:1010-1016`), so a re-typed name that differs, or a
+  same-count swap of whose logs change, refuses.
+- **A log in flight** (X1/D2): `rowItem` reads `movements.name` unlocked (`row-steps.ts:167-172`), and
+  `logRow`'s revive reuses that read (`log-row.ts:344`, `:417-424`), so a log that read the old name can
+  land after the commit. **Decided (lane/erasure/rename-key-share, erasure-28):** contract-shapes'
+  integration PR, before 3c-iii, makes the log path's read take `FOR KEY SHARE` as an opt-in on
+  `rowItem`, taken only by `logRow`'s one call (`:252`), which precedes every entry lock (`:410`), so
+  `logRow` locks M, then the entry, the rename's order. **`amendRow` never takes it**: it locks its
+  entry first (`amend-row.ts:71`) and calls `rowItem` after (`:89`), so a lock there would deadlock
+  against the rename; it uses only `trackingType` and never writes `movement_name`. The revive takes
+  no second lock. The rename keeps its explicit `FOR UPDATE` on M (a plain name `UPDATE` does not
+  conflict with `KEY SHARE`), so in-flight logs drain and later ones read the new name. P6e proves it
+  with two connections: a log in flight then the rename, the rename then a log, and an amend against
+  the rename in both orders, neither aborting. The post-commit read is a report, not the guard.
+- **A re-run** takes a fresh dry run (its digest names the stragglers) and writes only the entries
+  still differing. A run whose new name equals M's current name changes no `movements` row, and
+  refuses unless `EXPECT_RENAME_RERUN=yes` is set and the operator has read an earlier `renamed`
+  apply on the ledger (V6: an old name pasted at the prompt would otherwise rewrite every log to it);
+  `EXPECT_RENAME_RERUN=yes` with a new name that differs from M's refuses, so it cannot stay set by
+  habit.
+- **A `23505`** on the `UPDATE movements` (another row took the slug meanwhile) prints a fixed
+  sentence through the redacted catch, never the key: pick another name and start again.
+- **Its ledger entry** takes `remove-programs`' shape (V2): the household's `public_id`, the item's,
+  the existing `target: item <public_id> renamed`, the new name (neutral by construction), the
+  `EXPECT_RENAME` digest, the adult and child counts told (the child count is new to an item entry:
+  decided (lane/erasure/3c-retention, maintainer, 2026-12-10)), the outcome, the target host and the dates. A
+  whole-database restore replays `rename-item` from it with a fresh dry run, since entries logged or
+  erased since the restore point change the digest; the operator compares the typed name with the
+  ledger's recorded name before the apply. **A per-household restore refuses on a `renamed` line** (`restore/ledger.ts:532-539`,
+  `runbooks.md:2513`), and the runbook says so.
+
+### R3c-5. `clear-copy-names` (3c-iii)
+
+The "clear that name" answer for a copy `remove-programs` kept: `clearCopyNames(exec, scope, {
+workoutPublicIds, apply })`, input `ERASE_HOUSEHOLD_PUBLIC_ID` and `ERASE_CLEAR_COPY_NAMES` (a list,
+parsed as `parseAccountList` does), on `rename-item`'s gate skeleton. Every id must resolve to a
+workout of H's template programs whose `copied_from_workout_id` is NULL (its source is gone);
+anything else refuses by position, and **one already cleared** (name NULL) refuses with its own
+reason, so an `unknown` commit can be read back as step 5a's can (C8). Lock: their programs, then the
+workouts, `FOR NO KEY UPDATE` (a non-key write, so a log's `KEY SHARE` is not stalled), id order.
+`UPDATE workouts SET copied_from_program_name = NULL`, exactly the list's length.
+
+- **The restatement** (X3, D6): `EXPECT_CLEARED` (the count) and `EXPECT_CLEAR_COPY_NAMES`, a digest
+  over the household id and the sorted copy ids, re-read after the lock, so a same-count list of
+  other copies refuses. **Before the apply, the operator reads each id back against the
+  `remove-programs` entry's `<public_id> clear the name` answers**, on the pinned host.
+- **The ledger** (V1): the apply records `cleared: <date>` against those answers on the
+  `remove-programs` entry, and that entry's 7 days 6 hours run from its last apply. _Decided (lane/erasure/3c-retention, maintainer, 2026-12-10):_ an entry with an unrun "clear the name" is kept until it runs,
+  or until that copy is removed (its answer is then moot and the entry closes). _Also decided (lane/erasure/3c-retention, maintainer, 2026-12-10), and
+  time-sensitive (erasure-29, item 3):_ entries holding such an answer, recorded since 3b-ii
+  (2026-12-10), are held rather than deleted at 7 days 6 hours before the script exists. **The hold,
+  its `notice.md:361` sentence and its inventory edit (`data-inventory.md:1281`, §8) travel
+  together** in one docs PR, the first that carries the hold, **live before 2026-12-17** (the desk is told
+  by 12-15 if it will not be), its notice and inventory sentences the maintainer's before it merges,
+  so the notice is never behind what is kept (round 3's R3-1). If that PR has not merged by
+  2026-12-17, the entry is deleted at 7 days 6 hours, as the notice says (round 4).
+- **When:** at step 5a when the answer is already in, or later when it arrives; not "in the same
+  sitting". **No branch is cut** (decided (lane/erasure/3c-retention, maintainer, 2026-12-10)): the write nulls one column the household asked to clear,
+  and a branch would hold the very text being cleared; inventory's branch sentence
+  (`data-inventory.md:1276`) says so (V8).
+
+_Rejected:_ an optional list on `remove-programs`, applied in its transaction. It adds a mode to
+that entry, and an answer that comes after the removal still needs a path. The name is the
+household's own text, so the gap between the two commits changes no one's data.
+
+### R3c-6. The runbook, the notice and the inventory
+
+**Runbook (3c-ii):** "One workout" and "One typed item" open with the program case's sentence
+(`:3254-3265`): when every check reads 0, run the script, in a sitting of its own under step 2's
+rules, with this section's 3-day restore branch cut first, **unless the removal follows an athlete
+erasure within 4 days**, which cuts none (`:3025-3027`, `:3519-3521`; C8). A non-zero own check goes
+back to the household; a non-zero foreign check is `held: maintainer` (R3c-0). The hand transaction
+stays for the told-and-accepted own case only. The workout case's lock sentence is corrected
+(R3c-1). `:2577-2580`, `:3093-3095` and `:3537-3538` stop saying "manual until 3c". **3c-iii:** the
+Q12 section runs `rename-item`; its picker workaround, its hand `UPDATE`s and its psql-history note
+go, its stops stay as the runbook's account of what the script checks (widened as R3c-4 says), and
+it says a per-household restore refuses on a rename. Step 5a's "clear that name" runs
+`clear-copy-names` (`:2980-2982`), and the "One workout" case carries its kept copies' "clear that
+name" answer.
+
+**The 4-day branch rule** (Tech-Debt (Beta 1): "The runbook's 4-day new-branch rule names only a
+program removal (step 5a), not a copy or item removal that follows an athlete erasure"), 3c-ii:
+`:3025-3027` covers every removal that follows an athlete erasure, so step 5a's programs, and the
+workout and item removals that step 1 recorded. Run more than 4 days after step 4, each cuts its own
+branch and holds it 3 days.
+
+**Notice and inventory** (V2, V1, V8), each sentence the maintainer's before its PR merges:
+
+- **Whichever of 3c-ii and 3c-iii lands first:** `notice.md:361`'s record gains the household's
+  identifier, whether the removal or rename ran, where, and how many athletes were told, for its own
+  entries; the second adds its
+  own if the first's sentence does not already cover them.
+- **3c-ii:** a `notice.md:361` retention sentence (a refused removal is kept until the household
+  answers, at most 30 days after it is asked again); `data-inventory.md:1302-1307`'s item entry takes
+  `remove-programs`' fields and outcomes, and its "deleted at once on a refusal" becomes `refused:
+asked again` (30 days) for an own refusal and `held: maintainer` for a foreign one; §8 gains a dated
+  re-read line (`:26-64`), and `:1315` adds the workout grain's kept copies.
+- **3c-iii:** `notice.md:326-328` offers "clear the name" as a third choice for a kept copy, and a
+  `notice.md:361` retention sentence (an answer to clear a name is kept until the name is cleared or
+  the copy is removed), unless the hold's PR (R3c-5) already carried it;
+  §8 records the `cleared:` date and the uncleared-entry retention (R3c-5) and the rename entry's
+  shape (R3c-4); `:1276` says a late clear cuts no branch.
+
+### R3c-7. Migration (c)'s `workout_moves`
+
+(c) adds `workout_moves.workout_id → workouts`, `NO ACTION` (`beta1-g1-chunk-1-migrations.md:418-446`),
+an inbound edge on a `WORKOUT_GRAPH` table. R3b-8 already has (c) map it to a program check. **Whichever
+of (c) and 3c-i lands second** maps it for the workout grain too (`moves`: a move of a listed workout
+refuses, own or foreign), and R3c-8's catalog proof turns red until it does. Sent to the migrations
+lane when 3c-i merges.
+
+### R3c-8. Proofs and mutations
+
+**Every refusal asserts the typed error's class, its `check`, its half (own or foreign) and the count,
+in both modes.**
+
+- **Catalog (3c-i):** the `satisfies` scope maps make a table added to `PROGRAM_GRAPH` a compile error
+  for the workout grain (C5; a filtered deep-equal would be a tautology). Every FK into an
+  `ITEM_GRAPH` table is from an `ITEM_GRAPH` table earlier in the walk, or its `conname` is in
+  `ITEM_EDGES`, an exhaustive map to `ITEM_PREFLIGHT_CHECKS` (today: `entries_movement_id…` → `logs`,
+  `prescription_targets_prescription_id…` → `targets`, `entries_prescription_id…` →
+  `logged-against`); every check but `live` and `foreign-prescriptions` guards an edge, and those two
+  guard the in-walk `prescriptions_movement_id…`, so they are P6d-only; the "in-walk keys are NO
+  ACTION" assertion (`verify/erasure.ts:309-318`) is carried over, since the item walk deletes only H's
+  prescriptions and B's must abort `23503`. The same for `WORKOUT_EDGES`. `verifyLocks` asserts each
+  new grain's list is `['program_blocks', ...derived from the parent tables]`, with a lock-only scope
+  `walkOf` cannot reach, and pins `replace-names.ts`'s locks from source; the advisory key equals
+  `newItem`'s, read from `pg_locks` (`verify/program.ts:4437`) (D7).
+- **Text columns (3c-iii, V5/D8):** an exact-set proof over every `text` column of the athlete-grain
+  tables and H's program tables: each is searched by `rename-item`, or listed as excluded with a
+  reason. A text column added later turns it red.
+- **P6c, the workout (3c-i):** household A with W in a shared program, a sibling workout carrying its
+  own target, session, entry and a copy in B (C6), a copy of W in the same program and one in another,
+  a quantity and a week slot, and household B mirroring it; and a hidden W with hidden prescriptions,
+  hidden slots and a hidden kept copy, the usual request. Removing W leaves zero rows of W in every
+  `WORKOUT_GRAPH` table, every other row of A and B with the same row text, both copies with their link
+  NULL and their name kept, and `copiesKept` their ids. Refusals, each planted alone and rolled back,
+  each own then foreign: a target, a hidden session, a hidden entry, and a copy in B. An assignment
+  added after the dry run refuses on the digest. `ErasureWorkoutNotInHousehold`: a legacy workout, B's
+  workout, a mistyped id.
+- **P6d, the item (3c-i):** M with a hidden prescription, its quantity, equipment and muscles rows;
+  a sibling item of A's with a hidden prescription, a quantity and join rows, and a catalog row with
+  join rows, all unchanged (D4); B's own item with the same slug. Refusals, own then foreign: an entry
+  naming M (live, then hidden), a live prescription, B's prescription naming M, a target on M's hidden
+  prescription, and an entry logged against it that names another movement.
+  `ErasureItemNotInHousehold`: a shared-catalog row, B's item.
+- **P6e, the rename (3c-iii):** every one of H's entries of M takes the new name, whatever its old
+  spelling and whether hidden; B's entries and its item with the same slug are unchanged. Refusals: a
+  catalog id, B's item and a mistyped id (D1); an empty, over-long, control-character and keyless name,
+  a comma, an untrimmed name (X10); a slug taken in H, a catalog slug, a near-twin only `existingItem`
+  finds (an alias), and M named so it would win over a catalog alias (X7); B's entry naming M
+  (`held: maintainer`); each free-text kind, hidden program text included; the same slug with a
+  different exact name on the digest (X4); a same-count swap of whose entry changes (X2); a re-run
+  with the old name and no `EXPECT_RENAME_RERUN` (V6). A late old-spelling entry plus a note holding
+  the new name: the re-run fixes the entry and the note does not stop it (C2/D3). Two connections, a
+  log in flight then the rename, the rename then a log, and an amend against the rename in
+  both orders, none aborting (X1, round 2's N1); they need a second real connection, so if `db:verify`'s
+  PGlite cannot open one, they run in the embedded-Postgres integration tests. Errors carrying sentinel names in
+  their message and cause, and a forced `23505`, print none of them (X6).
+- **P6f, the copy names (3c-iii):** the listed copies lose their name, nothing else changes; a copy
+  still linked, B's copy and a mistyped id refuse by position; one already cleared refuses with its own
+  reason; a same-count list of other copies refuses on the digest (X3).
+- **Entry proofs** (3c-ii, 3c-iii) through `withEnv`, as 3b-ii's: each variable missing or malformed,
+  each beside another target variable; the preview, a preview with a check non-zero, and a copy on
+  another host print counts only, and no digest and no apply values; first a successful `--apply`
+  through the registry, then `--apply` without the pin, the total or the digest, and with a change
+  since the dry run.
+
+**Mutations:** erasure's blocks are full (860–869). 3c asks the desk for a block of 30 before 3c-i
+opens. One mutation per check arm and half, per scope conjunct (not the composite-key-implied ones,
+R3c-1), per lock list (one drops the block), per resolve conjunct, per restatement and per refusal the
+entries add, each with its first red named in the PR, as 3b's table does. **Arm mutations already on
+the shared join** (206, 833, 834, 844, 849, 864) go red first in 3b's P6 and P6b, so 3c-i regenerates
+them, with 846 and 865 (call text) and 280-283 (helper and context), and names each first red again;
+206's holds only while P6 runs before P6c (C6, C7).
+
+### PR 3c's files
+
+| Path                                                                           | PR        | Change | What                                                                               |
+| ------------------------------------------------------------------------------ | --------- | ------ | ---------------------------------------------------------------------------------- |
+| `packages/db/src/erasure/graph.ts`, `preflight.ts`, `erase.ts`                 | 3c-i      | EDIT   | the two grains, graphs, lock-scope map, edges, checks, errors and reports          |
+| `packages/db/scripts/corrections/erasure-gates.ts` + `.test.ts`                | 3c-i      | EDIT   | wording, `grainIssue` and `erasureRefusal` arms (the grain union compiles)         |
+| `packages/db/scripts/verify/erasure.ts`, `scripts/mutations/`                  | 3c-i      | EDIT   | catalog, locks, P6c, P6d; mutations, and any patch on a rewritten line regenerated |
+| `packages/db/scripts/corrections/registry.ts`, `erasure-gates.ts`, `README.md` | 3c-ii     | EDIT   | `remove-workout`, `remove-item`; target variables; digests                         |
+| `packages/db/src/erasure/replace-names.ts`                                     | 3c-iii    | NEW    | `renameItem`, `clearCopyNames`                                                     |
+| `packages/db/scripts/corrections/registry.ts`, `erasure-gates.ts`, `README.md` | 3c-iii    | EDIT   | `rename-item`, `clear-copy-names`, their gate skeleton                             |
+| `packages/db/src/writers/day/row-steps.ts`, `log-row.ts` (contract-shapes)     | before    | EDIT   | the log path's name read `FOR KEY SHARE`, opt-in (erasure-28); not `amendRow`      |
+| `packages/db/scripts/verify/erasure.ts`, `scripts/mutations/`                  | 3c-ii/iii | EDIT   | the entry proofs, text columns, P6e, P6f; mutations                                |
+| `docs/runbooks.md`, `docs/privacy/notice.md`, `data-inventory.md`              | 3c-ii/iii | EDIT   | R3c-6                                                                              |
+| `docs/features/erasure.md`, `docs/architecture.md`                             | each      | EDIT   | the grains (3c-i), the entries (3c-ii), the name replacements (3c-iii)             |
+| this plan                                                                      | each      | EDIT   | as-built notes                                                                     |
+
+**`ID-1`'s six keep-open items:** none touched. Operator scripts; no principal, no session, no
+membership read; the scope is minted by `householdScopeByPublicId`; the adult and child counts read
+`profiles.kind` as output, never as a permission; every check keys on rows, not on
+`(household_id, profile)`. An athlete who later leaves with their history keeps the old text on their
+logs: the `foreign` halves fail closed.
+
+_Roadmap alignment (2026-12-10): advances `PRIV-3` 3c, the last of the runbook's hand removals that
+touch no one's data; gates nothing (migration (c) does not wait on it, erasure-17); `RETIRE-1` and
+`CLONE-1` are the in-app alternatives, not removals; checked against the private roadmap; nothing to
+add here._
+
+### Alternatives considered (3c)
+
+- **Script the told-and-accepted case too** (erasure-26 option 2): the household's own targets
+  deleted and its logs unlinked, with a digest over those rows so consent binds the apply. It would
+  leave no hand transaction for a workout, but it needs a counted-and-consented kind of check beside
+  the refusals and a digest over other people's rows. Not taken: one rule for all three scripts, and
+  the alternative offered first keeps that case rare.
+- **A list of workouts or items per run**, as `remove-programs` takes: one ledger entry has one
+  target, and a household asks for one at a time. A second run costs a minute.
+- **The item removal also handling Q12**: two different writes with different consent (Q10 refuses
+  what Q12 rewrites). Kept apart.
+- **A digest over each removed row's contents** (X5): catches an in-place edit inside the target,
+  which the household asked to remove anyway; 3b-ii declined it for the same reason.
+
+### Review-response log (refresh · PR 3c)
+
+Round 1 at `6796750c`: Fable db-safety (D), privacy (V) and correctness (C), and one Codex read (X).
+P0 0 · P1 15 distinct (Codex's three P0s held at P1: each changes only the household's own rows, after
+its own request, before any code exists). Every P2 and NIT below is one sentence of plan text, so it
+is folded in rather than filed (rule/review-leftovers); nothing goes to the Tech-Debt sheet from this
+round beyond the row R3c-2 already names for 3c-i.
+
+| Finding                                                                                | Sev     | Verdict      | Where it went                                                                |
+| -------------------------------------------------------------------------------------- | ------- | ------------ | ---------------------------------------------------------------------------- |
+| X1 = D2, C "also": a log in flight                                                     | P1      | holds        | R3c-4 "A log in flight"; erasure-28: contract-shapes' PR; P6e two-connection |
+| X2: whose logs change not bound                                                        | P1      | holds        | R3c-4 restatement digest over entry ids; "Who is affected"; P6e swap         |
+| X3 = D6b, V1: copy list and its ledger                                                 | P1      | holds        | R3c-5 digest, read-back, `cleared:`, retention; P6f                          |
+| X4 = D6a: digest over the slug                                                         | P1      | holds        | R3c-4 restatement hashes the exact name; P6e                                 |
+| X5: in-place edit inside the workout                                                   | P1      | rejected     | 3b-ii precedent; R3c-3 and Alternatives; the assignments are bound (V3)      |
+| X6 = V7: text through the runner                                                       | P1      | holds        | R3c-4 gate skeleton and `redactedFailure`; R3c-3; P6e sentinel proof         |
+| X7: target masks a catalog alias                                                       | P1      | holds        | R3c-4 M removed before `existingItem`; P6e                                   |
+| X8: dry run with a blocker                                                             | P1 → P2 | held, folded | R3c-3 "no digest and no apply values"; entry proofs                          |
+| X9: composite-key-implied conjuncts                                                    | P1 → P2 | held, folded | R3c-1 graph; R3c-8 mutations                                                 |
+| X10: name checks weaker than the app's                                                 | P2      | folded       | with C3                                                                      |
+| V2: entry shape; notice                                                                | P1      | holds        | R3c-3 entry; R3c-4 ledger; R3c-6 notice and inventory                        |
+| V3: telling not bound to the apply                                                     | P1      | holds        | R3c-1 assignments; R3c-3 digest; R3c-4 counts                                |
+| V4: own and foreign merged                                                             | P1      | holds        | R3c-0 halves; every check; P6c, P6d                                          |
+| V5 = D8: free-text search and drift                                                    | P1      | holds        | R3c-4 search widened; R3c-8 text-column proof                                |
+| V6: old name pasted as the new                                                         | P2      | folded       | R3c-4 re-run; P6e                                                            |
+| V8: notice and inventory undercounted                                                  | P2      | folded       | R3c-6; R3c-5 "No branch"                                                     |
+| D1: M not resolved inside H                                                            | P1      | holds        | R3c-4 resolve; P6e                                                           |
+| C1 = D5: block lock outside the graphs                                                 | P1      | holds        | R3c-1 lock-scope map; R3c-2; R3c-8 `verifyLocks`                             |
+| C2 = D3: re-run refused, count undefined                                               | P1      | holds        | R3c-4 `IS DISTINCT FROM`, spelling without the new name, re-run; P6e         |
+| C3: name checks and near-twin placement                                                | P1      | holds        | R3c-4 `newItemSchema`, check after the lock, `library`; P6e                  |
+| D4: item owner check, sibling fixture                                                  | P2      | folded       | R3c-2 `ITEM_OWNER`; P6d                                                      |
+| D7: rename's locks unordered, unpinned                                                 | P2      | folded       | R3c-4 entries by id; R3c-8 `verifyLocks`, `pg_locks`                         |
+| C4: two `foreign` shapes                                                               | P2      | folded       | R3c-2 `foreign-prescriptions`; R3c-4 `movementRefsIntoHousehold`; R3c-0      |
+| C5: two catalog proofs cannot fail                                                     | P2      | folded       | R3c-1 `satisfies`; R3c-8 edge assertions                                     |
+| C6: fixtures the mutations need                                                        | P2      | folded       | P6c sibling and hidden W; R3c-8 regenerated patches                          |
+| C7: `programRefsRows` at a cost                                                        | P2      | folded       | R3c-1 checks; R3c-8 patch list                                               |
+| C8: runbook and split loose ends                                                       | P2      | folded       | R3c-0 derived target list; R3c-4 gate skeleton; R3c-5; R3c-6 branch rule     |
+| D NITs: create replay; saveWorkout wait; `FOR NO KEY UPDATE`; `23505`; one-target rule | NIT     | folded       | R3c-1 "Left as it is"; R3c-2 lock; R3c-5; R3c-4; R3c-4 input                 |
+| C also: `instanceof` chain; `updated_at`                                               | NIT     | folded       | R3c-1; R3c-4 apply                                                           |
+
+Round 2 at `19cbb323`, the same three Fable lenses on the fix diff only (Codex's findings
+re-checked by them). Every round-1 finding closed; two new P1s, both holding, and nine P2s or notes,
+each a phrase or a sentence, folded:
+
+| Finding                                                                             | Sev  | Verdict | Where it went                                                                                            |
+| ----------------------------------------------------------------------------------- | ---- | ------- | -------------------------------------------------------------------------------------------------------- |
+| db-safety N1 = correctness N1: the name lock deadlocks `amendRow`                   | P1   | holds   | R3c-4 "A log in flight": opt-in on `logRow`'s read only, as erasure-28's answer requires; P6e amend case |
+| privacy N1: notice false in the allowed order; new retentions only in the inventory | P1   | holds   | R3c-0 order; R3c-6 first-lander carries `:361`, a retention sentence per PR                              |
+| privacy N2: "clear the name" answers expire before 3c-iii                           | P2   | folded  | R3c-5, proposed hold, the maintainer's                                                                   |
+| privacy N3: uncleared entry with no exit; mixed refusal                             | P2   | folded  | R3c-5 exit; R3c-0 foreign wins                                                                           |
+| privacy N4: retention sentences read as decided                                     | P2   | folded  | R3c-0, R3c-4 ledger, R3c-5 marked _proposed_                                                             |
+| db-safety N2: `FOR UPDATE OF entries`                                               | P2   | folded  | R3c-4 apply                                                                                              |
+| db-safety N3: `workouts`' own `block_id = B`                                        | P2   | folded  | R3c-1 graph                                                                                              |
+| db-safety: `put-on.ts`; the `FOR SHARE` alternative                                 | note | folded  | R3c-1 assignments, the _Unverified_ resolved                                                             |
+| correctness N2: replay cannot match the entry-id digest                             | P2   | folded  | R3c-4 ledger: fresh dry run, name compared                                                               |
+| correctness: digest id; `EXPECT_RENAME_RERUN` with another name; "new grain's"      | note | folded  | R3c-4; R3c-8                                                                                             |
+
+Round 3 at `fcac3bca`, db-safety and privacy on round 2's two fixes only. Both closed. db-safety: no
+new finding. Privacy: one new P1 the N2 fold opened, which holds; the review cap (3) is reached with
+it, so its re-check waits on the maintainer (rule/review-caps):
+
+| Finding                                                           | Sev  | Verdict | Where it went                                      |
+| ----------------------------------------------------------------- | ---- | ------- | -------------------------------------------------- |
+| privacy R3-1: the proposed hold starts before its notice sentence | P1   | holds   | R3c-5: hold, notice and inventory in one PR; R3c-6 |
+| privacy R3-2: two notice sentences narrower than the plan         | P2   | folded  | R3c-6                                              |
+| db-safety: the two-connection proof's harness                     | note | folded  | P6e                                                |
+| db-safety: `take-off.ts:41`                                       | NIT  | folded  | R3c-1                                              |
+
+Round 4 at `320f0154` (pr/1006/caps raised the cap to 4), privacy on round 3's fix only: R3-1 and
+R3-2 closed, P0 0 · P1 0. One new P2, folded (one clause): if the hold's PR has not merged by
+2026-12-17, the entry is deleted at 7 days 6 hours, as the notice says. The five retention choices
+were then decided by the maintainer (lane/erasure/3c-retention), so their "proposed" marks are gone.
 
 ## Goal
 
