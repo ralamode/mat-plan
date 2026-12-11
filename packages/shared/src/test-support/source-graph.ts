@@ -2,6 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { stripComments } from './comments';
+
 /**
  * Reading this package's own source, for the tests that assert something about every file or about
  * what a module reaches: "client-safe code never reaches `csv/`", "the root barrel never reaches
@@ -13,10 +15,7 @@ import { fileURLToPath } from 'node:url';
 export const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Comments out, so a path a docblock mentions is not read as an import. */
-export const code = (file: string) =>
-  readFileSync(file, 'utf8')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+export const code = (file: string) => stripComments(readFileSync(file, 'utf8'), file);
 
 /**
  * Every module specifier `file` names: `import … from`, a bare `import '…'`, `export … from`,

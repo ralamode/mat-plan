@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { HOUSEHOLD_ROLE, HOUSEHOLD_ROLES } from '@mat-plan/shared';
 
+import { stripComments } from '../../shared/src/test-support/comments';
 import {
   householdScopeForRequest,
   ownerScope,
@@ -46,14 +47,9 @@ import { householdScopeForScript } from './writers/household-scope-script';
 
 const REPO = resolve(fileURLToPath(new URL('.', import.meta.url)), '../../..');
 
-/** Comments out, strings kept — matching identifiers and calls in source text. */
-function stripComments(text: string): string {
-  return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
-}
-
 /** Comments out, strings kept — matching identifiers and calls in this repo's source. */
 function code(file: string): string {
-  return stripComments(readFileSync(file, 'utf8'));
+  return stripComments(readFileSync(file, 'utf8'), file);
 }
 
 const sources = (pattern: string) =>
