@@ -910,7 +910,7 @@ flowchart TB
     G["<b>gitleaks</b>"]
   end
   CI --> PREV["Vercel preview<br/>(preview scope: seed-only Neon project,<br/>own Upstash, no prod secret)"]
-  DEV -. "a writer comments @claude review<br/>(on request only)" .-> CR["<b>claude-review</b> (advisory, never required)<br/>review: model, read-only token, PR head as data<br/>→ post: no model; scans, then one comment"]
+  DEV -. "a writer comments @claude review<br/>(on request only)" .-> CR["<b>claude-review</b> (advisory, never required)<br/>gate: secret set? if not, a dormant notice<br/>review: model, read-only token, PR head as data<br/>→ post: no model; scans, then one comment"]
   CR -. "one review comment" .-> REV
   PREV --> REV["review + squash-merge to main"]
   REV --> MIG["migrate-on-deploy<br/>GH Actions single migrator<br/>migrate.yml (prod) + migrate-preview.yml"]

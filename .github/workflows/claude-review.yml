@@ -10,6 +10,9 @@
 #     text and posts it.
 #   - The PR head is fetched as DATA by review-prefetch.sh: SHA-pinned, symlinks off, PR-authored
 #     agent config renamed *.pr-data, never installed, built or executed.
+#   - `gate` reads only whether the secret is set. While it is not (dormant, docs/runbooks.md →
+#     CLAUDE_CODE_OAUTH_TOKEN), `review` never starts and `post` posts a dormant notice
+#     (docs/plans/dx-1-gate-dormant-review.md).
 # Actions are SHA-pinned like every workflow's (.github/SECURITY.md → "Supply chain"). Dependabot bumps
 # claude-code-action alone (never grouped): its SHA also fixes the CLI version and the sandbox
 # behaviour this threat model relies on (docs/runbooks.md → CLAUDE_CODE_OAUTH_TOKEN, step 6).
@@ -27,11 +30,38 @@ env:
   MAX_COMMENT_BYTES: '60000' # GitHub caps a comment at 65,536 characters
 
 jobs:
-  review:
-    name: review (model, read-only)
-    # Skipped (no secret loaded) unless: it's a PR, the comment starts with the phrase, and the
+  gate:
+    name: gate (is the secret set?)
+    # Skipped (no runner, no secret) unless: it's a PR, the comment starts with the phrase, and the
     # commenter is associated with the repo. The action then re-checks write access itself.
     if: >-
+      github.event.issue.pull_request &&
+      startsWith(github.event.comment.body, '@claude review') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {} # no checkout, no action: one shell line
+    outputs:
+      active: ${{ steps.secret.outputs.active }}
+    steps:
+      # `secrets` can't appear in a job's `if:`. The expression is a boolean, so only `true` or
+      # `false` reaches the shell. The runner may still be sent the value to evaluate it, which is
+      # why this job runs no checkout and no action: only the runner and this one line.
+      - id: secret
+        env:
+          # zizmor: ignore[secrets-outside-env] — a boolean of the secret, read for the gate only.
+          HAS_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+        run: |
+          if [ "$HAS_TOKEN" = true ]; then echo active=true; else echo active=false; fi >>"$GITHUB_OUTPUT"
+
+  review:
+    name: review (model, read-only)
+    # Only when `gate` ran and saw the secret. Without always(), a skipped or failed gate skips this.
+    # The gate's three trigger conditions are repeated on purpose: this job holds the secret, so it
+    # keeps its own guard even if `gate` or this `if:` is later edited (an always(), a new trigger).
+    needs: gate
+    if: >-
+      needs.gate.outputs.active == 'true' &&
       github.event.issue.pull_request &&
       startsWith(github.event.comment.body, '@claude review') &&
       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
@@ -125,8 +155,12 @@ jobs:
 
   post:
     name: post (no model)
-    needs: review
-    if: always() && needs.review.result != 'skipped'
+    needs: [gate, review]
+    # The gate ran (never silence): it did not finish (a notice), the workflow is dormant (a
+    # notice), or the review job ran (the review, or the failure notice).
+    if: >-
+      always() && needs.gate.result != 'skipped' &&
+      (needs.gate.result != 'success' || needs.gate.outputs.active != 'true' || needs.review.result != 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency:
@@ -156,5 +190,7 @@ jobs:
           PR: ${{ github.event.issue.number }}
           SHA: ${{ needs.review.outputs.head_sha }}
           REVIEW_RESULT: ${{ needs.review.result }} # not success → an "Incomplete" banner on the review
+          GATE_RESULT: ${{ needs.gate.result }} # not success → "could not check", nothing else
+          ACTIVE: ${{ needs.gate.outputs.active }} # not true → the dormant notice, nothing else
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: .github/scripts/review-post.sh review/review.md

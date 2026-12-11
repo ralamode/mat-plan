@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # review-post: the claude-review workflow's `post` job. No model and no PR code run here; the review
 # arrives as an artifact and is treated as untrusted text. Exactly one PR comment per request:
+#   - the gate job did not succeed (GATE_RESULT set and not `success`) → "could not check" + the
+#     run URL
+#   - the workflow is dormant (ACTIVE set and not `true`: the secret is unset, so no review job
+#     ran) → a "dormant" notice + the run URL. Set but empty also reads as dormant (fail closed).
 #   - no review, or the untouched skeleton → "failed or ran out of budget" + the run URL
 #   - the text matches a secret or a token shape → "withheld" + the run URL, and exit 1
 #   - otherwise → the review, capped on a line boundary and stamped with the reviewed SHA; when the
@@ -8,7 +12,9 @@
 # Plan: docs/plans/dx-1-claude-review.md. The scan is a backstop; the job split is the control.
 #
 # env: GH_TOKEN PR SHA RUN MAX_COMMENT_BYTES, optional T (the OAuth token, for the literal scan) and
-#      REVIEW_RESULT (needs.review.result: success | failure | cancelled; unset reads as success).
+#      REVIEW_RESULT (needs.review.result: success | failure | cancelled; unset reads as success),
+#      GATE_RESULT (needs.gate.result; unset reads as success) and ACTIVE
+#      (needs.gate.outputs.active: true | false; unset reads as true, set but empty as dormant).
 # arg: the downloaded review file (default review/review.md).
 set -euo pipefail
 
@@ -27,6 +33,16 @@ notice() { printf '%s\n' "$1" >"$BODY"; post; }
 untouched() {
   [ -z "$(grep -vE '^[[:space:]]*$|^# Review in progress for |^_\(The review did not finish' "$FILE" | grep -vF "$SKELETON_MARK" || true)" ]
 }
+GATE="${GATE_RESULT-success}"
+case "$GATE" in *[!a-z_]* | '') GATE=unknown ;; esac
+if [ "$GATE" != success ]; then
+  notice "**claude-review could not check whether it is turned on** (gate job: $GATE), so no review ran. Comment again to retry. Run: $RUN"
+  exit 0
+fi
+if [ "${ACTIVE-true}" != true ]; then
+  notice "**claude-review is dormant**: the \`CLAUDE_CODE_OAUTH_TOKEN\` secret is not set, so no review ran. Reviews run locally (the \`review-pr\` skill); to turn this on, see docs/runbooks.md → \`CLAUDE_CODE_OAUTH_TOKEN\`. Run: $RUN"
+  exit 0
+fi
 RESULT="${REVIEW_RESULT:-success}"
 case "$RESULT" in *[!a-z_]*) RESULT=unknown ;; esac
 if [ ! -s "$FILE" ] || untouched; then
