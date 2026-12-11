@@ -2833,6 +2833,60 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     accounts, the signed form, the full copy, the questions asked first, the day-7 re-confirm),
     whether the job does it, an operator still does, or the notice changes.
 
+<a id="purge-1"></a>
+
+- **PURGE-1 — the waitlist and expired invitations are cleared on a schedule, not by hand.**
+  _(maintainer, 2026-12-11; not scoped.)_ Two stores of strangers' email addresses are emptied by the
+  maintainer today, and the published notice says so ("a clean-up we run by hand"):
+  - **The waitlist at Clerk:** an entry goes when its invitation goes out, and every remaining entry
+    every 30 days ([runbooks.md](./runbooks.md) → "Clear the waitlist"; notice "How long we keep it").
+  - **Unused admissions** (`admissions`, migration `0034`, the database's first email column): one
+    that expired 30 or more days ago is deleted at a weekly clean-up through the admit correction's
+    purge, which chunk 2w writes ([runbooks.md](./runbooks.md) → "Purge expired admissions";
+    [data inventory](./privacy/data-inventory.md) §8). The same run deletes, by hand, the signed
+    consent form and its emails for an invited adult who never set up a household, after checking
+    that the signer has no household under another address.
+
+  Both are marked ⚠️ "By hand: nothing enforces it" in the inventory. A missed week holds an address
+  longer than the notice says. This row replaces the two clean-ups with a scheduled job that runs them.
+  - **Decided** _(maintainer, 2026-12-11)_: the two clean-ups become a scheduled job. Nothing else is
+    decided.
+  - **Open:**
+    1. **Where it runs, and with what.** No scheduled job writes anything today: the two scheduled
+       workflows (CodeQL, the sign-in drift check) only read, and `apps/web/vercel.json` sets no cron
+       ([ADR 0007](./decisions/0007-scheduling-model.md), context fact 3). The options are a scheduled
+       GitHub Actions workflow and a Vercel cron route. Either one holds a production database
+       credential and a Clerk secret key, and runs unattended. It gets its own plan with the security
+       lens. Whichever of this job and `DEL-1`'s erase job ships first is the app's first automated
+       write to production, and the two (with `PRIV-3` item 2's purge window `N`) should share one
+       scheduler rather than build three.
+    2. **What it may delete, exactly.** Admissions: only unused create admissions that expired 30 or
+       more days ago, which is the purge's own predicate. The waitlist: whether the job keeps the
+       "every 30 days, every entry" rule or removes each entry once it is 30 days old. The second
+       rule is per entry and changes the notice. A used admission and a join admission are never its
+       target.
+    3. **The consent-form step.** Deleting an unused admission is what tells the operator that the
+       signer's form and emails may go. The check behind that (is the signer a household's owner under
+       another address?) is a human judgement the job cannot make. Either the job leaves the form step
+       as an operator task with a reminder that names no address, or the admission is kept until the
+       operator confirms. In both cases the form must not outlive its rule unnoticed.
+    4. **Dry run, record and failure.** What a run records (counts and dates, never an address, as the
+       runbook's ops notes do today), where that record lives and for how long, whether a first run is
+       dry, and how a failed or skipped run reaches a person. `SEC-5b` has the same question open: a
+       scheduled run nobody is told about is not a control.
+    5. **The notice and inventory wording** once the clean-ups are automatic: "by hand" and the ⚠️ go,
+       and the notice states the schedule the job actually keeps.
+  - **Depends on** the admit correction's purge (chunk 2w): the job runs that purge on a schedule and
+    adds no second delete path for admissions. Clerk's waitlist removal goes through Clerk's Backend
+    API, which nothing in the repo calls for the waitlist today. Confirm the call against the
+    installed version before planning.
+  - **Release: the maintainer's call.** It is not added to `docs/roadmap.md`'s release table until
+    it is scoped.
+  - **Owes when it is planned:** a plan with its panel (a runner that writes production: the plan
+    threshold, the security and privacy lenses, and a Codex read in round 1). The notice and the
+    [data inventory](./privacy/data-inventory.md) are updated in the same PR as the behaviour. The
+    runbook's two sections say what the job does and what is still done by hand.
+
 ## AUDIT-1 — baseline audit fix queue ([report](./audits/2026-09-30-baseline.md))
 
 `review-pr` in audit mode over the whole repo at `78ec41a` (2026-09-30): **2 P0 · 5 P1 · 7 P2**, plus
