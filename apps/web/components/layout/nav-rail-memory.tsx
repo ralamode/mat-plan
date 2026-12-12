@@ -393,7 +393,8 @@ export function RememberedSwitcher({ placeholder }: { placeholder: ReactNode }) 
       ? memory.profileId
       : undefined;
 
-  // Its own mount, as the fallback's rail has: the rail's restore runs only when the rail is drawn.
+  // A backstop: in the busy shell the fallback's rail is drawn whenever this row is, and its mount
+  // restores here first (`restoreNavFocus` reads which nav). This one covers a row drawn without it.
   useEffect(() => {
     if (currentId !== undefined) restoreNavFocus();
   }, [currentId]);

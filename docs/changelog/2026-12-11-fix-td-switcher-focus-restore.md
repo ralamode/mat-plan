@@ -7,7 +7,7 @@
     menu on a laptop already kept focus through a switch.
   - Now focus stays on the athlete just opened, first in the loading placeholder's row and then on
     the page itself, with the focus ring showing. If that name has wrapped below the bottom of a
-    short screen, the page scrolls just far enough to show it.
+    short screen, the page scrolls to show it.
 - **Not covered:** a switch made with a touch screen reader (VoiceOver, TalkBack) has not been
   checked on a device. It may still land with no cue; [tech-debt.md](../tech-debt.md) has the entry.
 - **Code:** `components/layout/nav-rail-memory.tsx` (the rail's focus flag now records which of the
