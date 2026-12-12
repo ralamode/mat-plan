@@ -2393,6 +2393,18 @@ were then decided by the maintainer (lane/erasure/3c-retention), so their "propo
   `WORKOUT_EDGES`), `movements`' exactly-1 (898 proves `workouts`'), the remaining scope conjuncts one
   by one (893 and 894 prove one each), and `halfRefused`'s loop order (885 proves the halves' order).
   Filed as a Tech-Debt (Beta 1) row.
+- **Round 1 (#1055, 2026-12-12):** four findings held at P1 and were fixed here. (1) `openAssignmentsOn` reads
+  the household's own athletes only, so another household's open assignment on the program is in
+  neither `onProgram` nor `assignments` (a P6c plant). `assignments` is digest input, never printed or
+  ledgered as a list. **Whether a foreign open assignment refuses is 3c-ii's decision**: R3c-1 has no
+  `assignments` arm, and R3c-0 says a foreign row is the maintainer's. The hand case has the same gap
+  (`runbooks.md`, "There is no assignment arm"). (2) Hidden `logged-against` (and target) plants, so a
+  `deleted_at` filter on those arms turns P6d red. (3) P6c and P6d assert the ids each `FOR UPDATE`
+  returns in a clean removal, so a lock-only scope that locks nothing turns red. (4) Mutations 893 and
+  894 are re-cut to their scope hunk alone, so the owner check is their first red, as 830's is. The
+  rest went to Tech-Debt (Beta 1): the two-statement halves and the kept copy's household under a lock
+  (no writer moves a profile or a workout today), and `ITEM_EDGES`' two `entries` keys. The Tech-Debt
+  row of uncovered mutations was widened to the full list, the two `prescriptions` scopes first.
 
 ## Goal
 
