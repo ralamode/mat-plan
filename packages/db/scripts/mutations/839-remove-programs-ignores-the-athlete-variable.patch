@@ -1,12 +1,12 @@
 diff --git a/packages/db/scripts/corrections/erasure-gates.ts b/packages/db/scripts/corrections/erasure-gates.ts
-index 538df8cb1..bb5976cca 100644
+index 127059f6..e7fe3365 100644
 --- a/packages/db/scripts/corrections/erasure-gates.ts
 +++ b/packages/db/scripts/corrections/erasure-gates.ts
-@@ -404,8 +404,6 @@ export function erasureProgramsTargetOf(
+@@ -423,8 +423,6 @@ export function erasureProgramsTargetOf(
  ):
    | { ok: true; householdPublicId: string; programPublicIds: string[] }
    | { ok: false; refusal: string } {
--  const beside = otherTargetIssue(env, [ERASURE_TARGET_ENV.athlete]);
+-  const beside = otherTargetIssue(env, [ERASURE_TARGET_ENV.household, ERASURE_TARGET_ENV.programs]);
 -  if (beside) return { ok: false, refusal: beside };
    const household = targetIdOf(env, ERASURE_TARGET_ENV.household, 'a household id');
    if (!household.ok) return household;

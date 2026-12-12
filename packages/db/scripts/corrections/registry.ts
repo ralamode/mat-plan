@@ -105,6 +105,18 @@ import {
   type CatalogIds,
   type MigrationState,
   type ResolvedAthlete,
+  anyCheckRefuses,
+  BLOCKED_SUMMARY,
+  erasureOneTargetOf,
+  EXPECT_REMOVE_ITEM,
+  EXPECT_REMOVE_WORKOUT,
+  itemRemovalDigest,
+  itemRemovalLines,
+  ONE_REMOVAL_RUNBOOK,
+  oneRemovalApplyHint,
+  oneRemovalDigestIssue,
+  workoutRemovalDigest,
+  workoutRemovalLines,
 } from './erasure-gates';
 import {
   athleteInHousehold,
@@ -1451,8 +1463,8 @@ export const REMOVE_PROGRAMS_NAME = 'remove-programs';
  *   `public_id`s on one line (`erasureProgramsTargetOf`, parsed before connecting). The core resolves
  *   every id inside the household, `kind = template`, live or hidden, or refuses: a dry run prints
  *   NOT FOUND with the positions that missed, never an id.
- * - **One target per sitting:** `ERASE_ATHLETE_PUBLIC_ID` beside the list refuses, and the other two
- *   entries refuse while the list is set.
+ * - **One target per sitting:** another erasure or removal entry's variable beside the list refuses,
+ *   and every other erasure and removal entry refuses while the list is set (`ERASURE_TARGET_ENV`).
  * - **No requester and no seed gate** (R3b-5): a program is the household's, and the `template`
  *   resolve keeps the seed's `legacy` block out.
  * - **The shared skeleton** at program grain: the dry run may read the preview, `--apply` needs
@@ -1507,6 +1519,118 @@ const removeProgramsEntry: Correction = {
     });
   },
 };
+
+/** The standing workout removal's selector (`PRIV-3` 3c-ii). `db:verify` finds it by this. */
+export const REMOVE_WORKOUT_NAME = 'remove-workout';
+
+/** The standing typed-item removal's selector (`PRIV-3` 3c-ii). `db:verify` finds it by this. */
+export const REMOVE_ITEM_NAME = 'remove-item';
+
+/**
+ * `PRIV-3` 3c-ii — remove ONE workout of a household's programs, or ONE of its own typed items, that
+ * no one's data refers to, on request (`docs/runbooks.md` → "Remove one program, workout or typed
+ * item on request"; plan `docs/plans/priv-3-guarded-deletion.md` → "Refresh · PR 3c", R3c-3).
+ *
+ * ```
+ * read -rs ERASE_HOUSEHOLD_PUBLIC_ID; read -rs ERASE_REMOVE_WORKOUT; read -rs DB
+ * ERASE_HOUSEHOLD_PUBLIC_ID="$…" ERASE_REMOVE_WORKOUT="$…" DATABASE_URL_UNPOOLED="$DB" \
+ *   pnpm --filter @mat-plan/db db:correct remove-workout
+ * … EXPECT_ERASED_ROWS=NNN EXPECT_REMOVE_WORKOUT=<digest> … --apply
+ * ```
+ *
+ * `remove-item` is the same with `ERASE_REMOVE_ITEM` and `EXPECT_REMOVE_ITEM`.
+ *
+ * - **Two variables:** the requesting household's id and ONE target id (`erasureOneTargetOf`, parsed
+ *   before connecting; a list refuses: one removal, one ledger entry). The core resolves the workout
+ *   in the household's template programs, or the item among its own (never a shared-catalog row),
+ *   live or hidden; anything else is NOT FOUND, with no id.
+ * - **One target per sitting:** any other target variable beside them refuses, and every other entry
+ *   refuses while either is set (`otherTargetIssue`, derived from `ERASURE_TARGET_ENV`).
+ * - **No requester and no seed gate**, as `remove-programs` (R3b-5's reasons hold).
+ * - **The shared skeleton** at the workout or item grain: the dry run may read the preview, `--apply`
+ *   needs production's pin; the migration check, the catalog compare and the total.
+ * - **`--apply` restates the dry run's digest** (`workoutRemovalDigest`, `itemRemovalDigest`): over
+ *   the household, the target and, for a workout, the copies it keeps and the open assignments to its
+ *   program, for an item the hidden workout items naming it; required before connecting, compared
+ *   with what the core read under its lock before the commit. An athlete put on the program since
+ *   the dry run refuses.
+ * - **A check non-zero, either half,** refuses `--apply` as the core's typed refusal, naming the check
+ *   and its half (R3c-0: a foreign row is held for the maintainer). Its dry run prints the halves and
+ *   no digest and no apply values; so does a dry run that prints no id.
+ * - **Output:** the counts, each check's halves, the kept copies and the athletes on the program as
+ *   counts, in both modes; the id, under its heading, and the digest only on a production dry run
+ *   whose checks all read 0; the digest under `--apply`. Never a name. Standing: never dated.
+ */
+function removeOne(grain: 'workout' | 'item'): Correction {
+  const name = grain === 'workout' ? REMOVE_WORKOUT_NAME : REMOVE_ITEM_NAME;
+  const variable = grain === 'workout' ? EXPECT_REMOVE_WORKOUT : EXPECT_REMOVE_ITEM;
+  return {
+    name,
+    what:
+      grain === 'workout'
+        ? "a household asked for one workout no one's data refers to to be removed, and the app cannot remove a workout"
+        : "a household asked for one of its typed items no one's data refers to to be removed, and the app cannot remove an item",
+    issue: 'PRIV-3 (standing)',
+    async run(db, apply) {
+      const target = erasureOneTargetOf(process.env, grain);
+      const household = target.ok ? target.householdPublicId : '';
+      const id = target.ok ? target.targetPublicId : '';
+      /** The digest of this report, or `null` for a report of another grain. */
+      const digestOf = (report: ErasureReport): string | null =>
+        report.grain === 'workout' && grain === 'workout'
+          ? workoutRemovalDigest(household, id, report)
+          : report.grain === 'item' && grain === 'item'
+            ? itemRemovalDigest(household, id, report)
+            : null;
+      return runHouseholdErasure(db, apply, {
+        name,
+        subject: grain === 'workout' ? 'the workout' : 'the item',
+        productionOnly: false,
+        grain:
+          grain === 'workout'
+            ? { kind: 'workout', workoutPublicId: id }
+            : { kind: 'item', movementPublicId: id },
+        targetIssue: target.ok
+          ? apply
+            ? missingRemovalDigestIssue(process.env, variable)
+            : null
+          : target.refusal,
+        resolve: async (txDb) =>
+          householdTarget(target.ok ? await householdScopeByPublicId(txDb, household) : null),
+        reportIssue: (report, { apply: applying }) => {
+          if (!applying) return null;
+          const digest = digestOf(report);
+          return digest === null
+            ? `aborted: the removal reported ${report.grain} grain; rolled back, nothing erased`
+            : oneRemovalDigestIssue(variable, process.env[variable], digest);
+        },
+        notFound: { household: NOT_FOUND.household },
+        accounts: async (_txDb, _scope, report, at) => {
+          const print = {
+            apply: at.apply,
+            printIds: idsPrintable(at.url),
+            blocked: anyCheckRefuses(report),
+          };
+          if (report.grain === 'workout') return workoutRemovalLines(household, id, report, print);
+          if (report.grain === 'item') return itemRemovalLines(household, id, report, print);
+          return [];
+        },
+        applyHint: (report, at) =>
+          oneRemovalApplyHint(variable, report.total, digestOf(report) ?? '', {
+            printIds: idsPrintable(at.url),
+          }),
+        applyBlocked: (report) => (anyCheckRefuses(report) ? BLOCKED_SUMMARY : null),
+        pointer: {
+          dry: note(ONE_REMOVAL_RUNBOOK[grain].before),
+          apply: note(ONE_REMOVAL_RUNBOOK[grain].apply),
+        },
+      });
+    },
+  };
+}
+
+const removeWorkoutEntry = removeOne('workout');
+const removeItemEntry = removeOne('item');
 
 /** The account re-check's selector (`PRIV-3` 2b-ii, R2b-6). `db:verify` finds it by this. */
 export const ERASURE_ACCOUNT_RECHECK_NAME = 'erasure-account-recheck';
@@ -1642,6 +1766,11 @@ type HouseholdErasure = {
    * Absent: `EXPECT_ERASED_ROWS=<total> and --apply`.
    */
   applyHint?: (report: ErasureReport, at: { url: string }) => string;
+  /**
+   * The dry run's summary in place of "To apply, re-run with …" when `--apply` would refuse on the
+   * report (R3c-3, X8: a check non-zero prints no apply values), or `null`. Absent: never.
+   */
+  applyBlocked?: (report: ErasureReport) => string | null;
   /** The dry run's note for whichever id missed (R3-3: two texts, no id). */
   notFound: { household: string; athlete?: string };
   /** The account lines (R0: a count; 2b: the `PERSONAL` block). */
@@ -1753,8 +1882,9 @@ async function runHouseholdErasure(
           ...preflightNotes(report),
           ...(await entry.accounts(txDb, scope, report, { apply: false, url })),
           summaryLine(
-            `${tablesWithRows(report)} table(s), ${report.total} row(s) would be erased. To apply, ` +
-              `re-run with ${entry.applyHint?.(report, { url }) ?? `${EXPECT_ERASED_ROWS}=${report.total} and --apply`}.`,
+            `${tablesWithRows(report)} table(s), ${report.total} row(s) would be erased. ` +
+              (entry.applyBlocked?.(report) ??
+                `To apply, re-run with ${entry.applyHint?.(report, { url }) ?? `${EXPECT_ERASED_ROWS}=${report.total} and --apply`}.`),
           ),
           ...(entry.pointer ? [entry.pointer.dry] : []),
           pin,
@@ -2096,4 +2226,6 @@ export const CORRECTIONS: readonly Correction[] = [
   erasureAccountRecheck,
   eraseAthleteEntry,
   removeProgramsEntry,
+  removeWorkoutEntry,
+  removeItemEntry,
 ];

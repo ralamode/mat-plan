@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/erasure-gates.ts b/packages/db/scripts/corrections/erasure-gates.ts
+index b4b9d0c5..f0d5692f 100644
+--- a/packages/db/scripts/corrections/erasure-gates.ts
++++ b/packages/db/scripts/corrections/erasure-gates.ts
+@@ -1287,7 +1287,7 @@ export function workoutRemovalDigest(
+   workoutPublicId: string,
+   report: Pick<WorkoutErasureReport, 'copiesKept' | 'assignments'>,
+ ): string {
+-  return idsDigest([[householdPublicId], [workoutPublicId], report.copiesKept, report.assignments]);
++  return idsDigest([[householdPublicId], [workoutPublicId], report.copiesKept]);
+ }
+ 
+ /**

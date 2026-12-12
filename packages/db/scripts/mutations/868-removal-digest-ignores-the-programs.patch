@@ -1,13 +1,13 @@
 diff --git a/packages/db/scripts/corrections/erasure-gates.ts b/packages/db/scripts/corrections/erasure-gates.ts
-index 80aab17a5..21574cea9 100644
+index 127059f6..4582d089 100644
 --- a/packages/db/scripts/corrections/erasure-gates.ts
 +++ b/packages/db/scripts/corrections/erasure-gates.ts
-@@ -1003,7 +1003,7 @@ const RESTATED = {
+@@ -1148,7 +1148,7 @@ type RemovalDigestVariable =
+  * Not an identifier of anyone.
+  */
  export function removalDigest(programs: readonly string[], copiesKept: readonly string[]): string {
-   const sorted = (ids: readonly string[]) => [...ids].map((id) => id.toLowerCase()).sort();
-   return createHash('sha256')
--    .update([...sorted(programs), '--', ...sorted(copiesKept)].join('\n'), 'utf8')
-+    .update(['--', ...sorted(copiesKept)].join('\n'), 'utf8')
-     .digest('hex')
-     .slice(0, 12);
+-  return idsDigest([programs, copiesKept]);
++  return idsDigest([copiesKept]);
  }
+ 
+ /**

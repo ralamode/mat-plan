@@ -1,0 +1,1 @@
+PRIV-3 3c-ii: remove-item --apply refuses a change since the dry run, with the current total (a hidden workout item naming it; mutations 901, 903)

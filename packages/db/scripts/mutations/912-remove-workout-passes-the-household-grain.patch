@@ -1,0 +1,15 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index e1bf07e4..efb15992 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1587,9 +1587,7 @@ function removeOne(grain: 'workout' | 'item'): Correction {
+         subject: grain === 'workout' ? 'the workout' : 'the item',
+         productionOnly: false,
+         grain:
+-          grain === 'workout'
+-            ? { kind: 'workout', workoutPublicId: id }
+-            : { kind: 'item', movementPublicId: id },
++          grain === 'workout' ? HOUSEHOLD_GRAIN : { kind: 'item', movementPublicId: id },
+         targetIssue: target.ok
+           ? apply
+             ? missingRemovalDigestIssue(process.env, variable)

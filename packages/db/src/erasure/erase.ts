@@ -118,9 +118,9 @@ import {
  * 🔴 The report holds Clerk ids; a caller that prints it decides what is safe to print (R0 prints
  * counts only; `erase-household` prints them under its `PERSONAL` heading, never against the
  * preview). The athlete report's `blocks` and `removable`, the program and workout reports'
- * `copiesKept` and the workout report's `assignments` are `public_id`s only, never a name; the
- * workout report's `assignments` is digest input only, never printed and never ledgered as a list
- * (its count, `onProgram`, is what is shown).
+ * `copiesKept`, the workout report's `assignments` and the item report's `prescriptions` are
+ * `public_id`s only, never a name; `assignments` and `prescriptions` are digest input only, never
+ * printed and never ledgered as a list (their counts are what is shown).
  *
  * 🔴 **Errors: only the core's own are safe to print.** Its eight typed errors carry fixed text, a
  * check's name and half, a table name, positions in a list and counts, never an id; its one internal error
@@ -444,6 +444,14 @@ export type ItemErasureReport = ReportBase & {
   readonly halves: Readonly<Record<ItemPreflightCheck, Halves<number>>>;
   /** Always empty: the item grain reads and deletes no membership. */
   readonly members: readonly [];
+  /**
+   * The `public_id`s of the workout items the walk deletes with M, sorted: M's prescriptions on the
+   * household's programs, by the walk's own `rowsFor` (every one hidden, since a live one refuses).
+   * Read after the locks (under `apply`): `remove-item`'s digest covers them (R3c-3), so a card
+   * naming M added or removed since the dry run refuses as a change. Digest input only: never printed
+   * and never ledgered as a list; its count is what is shown.
+   */
+  readonly prescriptions: readonly string[];
 };
 
 export type ErasureReport =
@@ -916,6 +924,25 @@ async function workoutCopiesKeptOf(
     .sort();
 }
 
+/**
+ * The `public_id`s of the prescriptions the grain's walk takes, sorted: `rowsFor`, the one predicate
+ * the lock, the count and the delete read, so the digest covers exactly the rows deleted.
+ */
+async function prescriptionIdsOf(
+  exec: Executor,
+  scope: OwnerScope,
+  target: Target,
+): Promise<string[]> {
+  const t = schema.prescriptions;
+  return rowsOf<{ id: string }>(
+    await exec.execute(
+      sql`SELECT ${t.publicId}::text AS id FROM ${t} WHERE ${rowsFor(t, scope, target)}`,
+    ),
+  )
+    .map((r) => String(r.id))
+    .sort();
+}
+
 /** A check's rows by half, counted; and both halves together, the report's `preflights`. */
 function countHalves<C extends string>(
   checks: readonly C[],
@@ -1029,7 +1056,13 @@ async function grainPartOf(
         ITEM_PREFLIGHT_CHECKS,
         await itemRefsRows(exec, scope, target.id),
       );
-      return { grain: 'item', preflights, halves, members: [] };
+      return {
+        grain: 'item',
+        preflights,
+        halves,
+        members: [],
+        prescriptions: await prescriptionIdsOf(exec, scope, target),
+      };
     }
     default:
       return assertNever(target);
@@ -1297,8 +1330,8 @@ export async function eraseHousehold(
 
 /**
  * The report, typed by grain: the household's carries `members`, the athlete's `blocks`, the
- * programs' `copiesKept`, the workout's `copiesKept`, `onProgram` and `assignments`, and the
- * workout's and item's `halves`.
+ * programs' `copiesKept`, the workout's `copiesKept`, `onProgram` and `assignments`, the item's
+ * `prescriptions`, and the workout's and item's `halves`.
  */
 function reportOf(
   applied: boolean,

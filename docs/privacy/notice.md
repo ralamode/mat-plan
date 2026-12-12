@@ -397,7 +397,7 @@ that touches nobody's data first. When the removal is part of an athlete's erasu
 days of it, no new copy is made: the one saved before the erasure already holds what is removed, and it is deleted 7 days
 after the erasure.
 
-The removal keeps a short record: the internal identifier of what was removed (and, for a rename, the new name), how we confirmed the request, your answers and the dates, and no one's name. It is deleted 7 days and 6 hours after the removal, longer than that copy is kept, so that it outlasts every backup copy we keep that could still hold what was removed. If you asked us to clear the name a kept copy of a removed program carries, the record is kept as the erasure section above describes.
+The removal keeps a short record: the internal identifier of your household and of what was removed, and of each copy of it we kept, with your answer (and, for a rename, the new name), how we confirmed the request, your answers, whether the removal was carried out and on which database, how many adult athletes were told and when, and the dates, and no one's name. It is deleted 7 days and 6 hours after the removal, longer than that copy is kept, so that it outlasts every backup copy we keep that could still hold what was removed. If a workout or a movement is not removed because the data of an athlete in your household still refers to it, or one of your workouts still uses it, we tell you and ask you again; the record is kept until you answer, and if you don't reply within 30 days of that question, the workout or movement is kept and the record is deleted. If something on our side holds a removal up, the record is kept until we have fixed that; if it takes more than a week we ask you again, and if you don't reply within 30 days of that question, it is kept and the record is deleted. If you asked us to clear the name a kept copy of a removed program carries, the record is kept as the erasure section above describes.
 
 What athletes logged keeps its names: a workout's name as it was on the day, the movement
 names, the targets as they were prescribed and the name of a group of exercises stay on their logs,
@@ -513,6 +513,13 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
 
 ## What changed on 12 December 2026
 
+- **Removing one workout or one movement you typed now keeps its record while it waits on you.**
+  If an athlete's data in your household still refers to it, it is not removed: we ask you again,
+  and the record is kept until you answer, at most 30 days after we ask (before, it was deleted at
+  once). If something on our side holds it up, the record is kept until we have fixed that, where
+  before it was deleted at once. The record now also lists your household's internal identifier and
+  whether the removal was carried out and on which database, and the notice now lists the count of
+  adult athletes told, which it already held. Still no one's name.
 - **For a set logged from a program, the app now records whether each number was typed or filled in
   from the program's target.** It is worked out from what was sent, never asked for, and nothing
   about the person is inferred from it. It is kept, shared and deleted with the set it describes.

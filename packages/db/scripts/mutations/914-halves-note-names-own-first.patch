@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/erasure-gates.ts b/packages/db/scripts/corrections/erasure-gates.ts
+index b4b9d0c5..c83b6564 100644
+--- a/packages/db/scripts/corrections/erasure-gates.ts
++++ b/packages/db/scripts/corrections/erasure-gates.ts
+@@ -641,7 +641,7 @@ function halvesNotes(report: WorkoutErasureReport | ItemErasureReport): Correcti
+     Object.entries(halves)
+       .filter(([, x]) => x[half] > 0)
+       .map(([check, x]) => `(${check}, ${half}) ${x[half]}`);
+-  const foreign = named('foreign');
++  const foreign = named('own').length > 0 ? [] : named('foreign');
+   if (foreign.length > 0) {
+     return [
+       note(

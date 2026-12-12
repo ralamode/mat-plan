@@ -22,6 +22,8 @@ import {
   ErasureWorkoutNotInHousehold,
   type ErasureGrain,
   type ErasureReport,
+  type ItemErasureReport,
+  type WorkoutErasureReport,
 } from '../../src/erasure/erase';
 import {
   isAthleteGrain,
@@ -52,14 +54,20 @@ import { note, type CorrectionLine } from './summary';
  * The environment variables an erasure reads its target from (D1: by a hidden prompt, never a flag).
  * Distinct from the claim's `HOUSEHOLD_PUBLIC_ID`, so a value left over from a claim never reaches an
  * erasure. `erase-athlete` reads `household` and `athlete` (R3-4), `remove-programs` `household` and
- * `programs` (R3b-5); each entry refuses while a variable only another entry reads is set, so one
- * sitting acts on one target (R2b-4).
+ * `programs` (R3b-5), `remove-workout` and `remove-item` `household` and `workout` or `item` (R3c-3);
+ * each entry refuses while any variable here it does not read is set (`otherTargetIssue`, derived
+ * from this map, C8), so one sitting acts on one target (R2b-4).
  */
 export const ERASURE_TARGET_ENV = {
   household: 'ERASE_HOUSEHOLD_PUBLIC_ID',
   athlete: 'ERASE_ATHLETE_PUBLIC_ID',
   programs: 'ERASE_REMOVE_PROGRAMS',
+  workout: 'ERASE_REMOVE_WORKOUT',
+  item: 'ERASE_REMOVE_ITEM',
 } as const;
+
+/** One of the target variables. */
+type TargetVariable = (typeof ERASURE_TARGET_ENV)[keyof typeof ERASURE_TARGET_ENV];
 
 const LOCAL_REFUSAL = 'this erasure does not run against a local database; nothing erased';
 
@@ -361,20 +369,24 @@ export function parseExpectedRows(raw: string | undefined): number | null {
 export function erasureTargetOf(
   env: Readonly<Record<string, string | undefined>>,
 ): { ok: true; publicId: string } | { ok: false; refusal: string } {
-  const beside = otherTargetIssue(env, [ERASURE_TARGET_ENV.athlete, ERASURE_TARGET_ENV.programs]);
+  const beside = otherTargetIssue(env, [ERASURE_TARGET_ENV.household]);
   if (beside) return { ok: false, refusal: beside };
   return targetIdOf(env, ERASURE_TARGET_ENV.household, 'a household id');
 }
 
 /**
- * One target per sitting (R2b-4, R3b-5): the first of `others`, variables this entry never reads,
- * that is set. A refusal names the variable, never its value.
+ * One target per sitting (R2b-4, R3b-5, R3c-3): the first variable of `ERASURE_TARGET_ENV` that is
+ * set and that this entry does not read (`reads`). Derived from the map, never typed per entry (C8),
+ * so a target variable added there refuses beside every entry that does not read it. A refusal names
+ * the variable, never its value.
  */
 function otherTargetIssue(
   env: Readonly<Record<string, string | undefined>>,
-  others: readonly string[],
+  reads: readonly TargetVariable[],
 ): string | null {
-  const set = others.find((name) => (env[name] ?? '') !== '');
+  const set = Object.values(ERASURE_TARGET_ENV).find(
+    (name) => !reads.includes(name) && (env[name] ?? '') !== '',
+  );
   return set === undefined
     ? null
     : `${set} is set beside ${ERASURE_TARGET_ENV.household}: one target per sitting; nothing erased`;
@@ -390,7 +402,7 @@ export function erasureAthleteTargetOf(
 ):
   | { ok: true; householdPublicId: string; athletePublicId: string }
   | { ok: false; refusal: string } {
-  const beside = otherTargetIssue(env, [ERASURE_TARGET_ENV.programs]);
+  const beside = otherTargetIssue(env, [ERASURE_TARGET_ENV.household, ERASURE_TARGET_ENV.athlete]);
   if (beside) return { ok: false, refusal: beside };
   const household = targetIdOf(env, ERASURE_TARGET_ENV.household, 'a household id');
   if (!household.ok) return household;
@@ -411,7 +423,7 @@ export function erasureProgramsTargetOf(
 ):
   | { ok: true; householdPublicId: string; programPublicIds: string[] }
   | { ok: false; refusal: string } {
-  const beside = otherTargetIssue(env, [ERASURE_TARGET_ENV.athlete]);
+  const beside = otherTargetIssue(env, [ERASURE_TARGET_ENV.household, ERASURE_TARGET_ENV.programs]);
   if (beside) return { ok: false, refusal: beside };
   const household = targetIdOf(env, ERASURE_TARGET_ENV.household, 'a household id');
   if (!household.ok) return household;
@@ -446,6 +458,33 @@ export function erasureProgramsTargetOf(
     ids.push(parsed.data);
   }
   return { ok: true, householdPublicId: household.publicId, programPublicIds: ids };
+}
+
+/**
+ * What `remove-workout` or `remove-item` removes (R3c-3): the household's id and ONE workout's or
+ * item's `public_id` (one ledger entry, one target). Parsed before connecting: a hyphenated UUID,
+ * lower-cased; a list (anything with whitespace between ids) refuses, since one run is one removal.
+ * A refusal names the variable, never a value; any other target variable set beside them refuses.
+ */
+export function erasureOneTargetOf(
+  env: Readonly<Record<string, string | undefined>>,
+  grain: 'workout' | 'item',
+):
+  { ok: true; householdPublicId: string; targetPublicId: string } | { ok: false; refusal: string } {
+  const name = ERASURE_TARGET_ENV[grain];
+  const beside = otherTargetIssue(env, [ERASURE_TARGET_ENV.household, name]);
+  if (beside) return { ok: false, refusal: beside };
+  const household = targetIdOf(env, ERASURE_TARGET_ENV.household, 'a household id');
+  if (!household.ok) return household;
+  if ((env[name] ?? '').trim().split(/\s+/).length > 1) {
+    return {
+      ok: false,
+      refusal: `${name} holds more than one id: one ${grain} per run, each its own dry run and ledger entry; nothing erased`,
+    };
+  }
+  const target = targetIdOf(env, name, grain === 'workout' ? 'a workout id' : 'an item id');
+  if (!target.ok) return target;
+  return { ok: true, householdPublicId: household.publicId, targetPublicId: target.publicId };
 }
 
 /** One target variable, parsed by `uuidSchema` (lower-cased; braces, no hyphens and padding refused). */
@@ -576,8 +615,14 @@ export const ERASURE_WORDING = {
   item: { dependent: 'an athlete or another household' },
 } as const satisfies Record<ErasureGrain['kind'], { dependent: string }>;
 
-/** The pre-flights that would refuse `--apply`: letters and counts only. */
+/**
+ * The pre-flights that would refuse `--apply`: letters and counts only. At the workout and item
+ * grains (R3c-0, R3c-3) each failing check is named with its half, and the line says what the
+ * operator does next: any foreign half is held for the maintainer, the household told nothing yet,
+ * whatever the own halves read (foreign wins); otherwise the household is told who.
+ */
 export function preflightNotes(report: ErasureReport): CorrectionLine[] {
+  if (report.grain === 'workout' || report.grain === 'item') return halvesNotes(report);
   const failing = Object.entries(report.preflights).filter(([, n]) => n > 0);
   return failing.length === 0
     ? []
@@ -587,6 +632,55 @@ export function preflightNotes(report: ErasureReport): CorrectionLine[] {
             `until ${ERASURE_WORDING[report.grain].dependent} stops depending on these rows`,
         ),
       ];
+}
+
+/** The halves' refusal note (R3c-0): the foreign halves when any is non-zero, else the own ones. */
+function halvesNotes(report: WorkoutErasureReport | ItemErasureReport): CorrectionLine[] {
+  const halves: Readonly<Record<string, { own: number; foreign: number }>> = report.halves;
+  const named = (half: 'own' | 'foreign') =>
+    Object.entries(halves)
+      .filter(([, x]) => x[half] > 0)
+      .map(([check, x]) => `(${check}, ${half}) ${x[half]}`);
+  const foreign = named('foreign');
+  if (foreign.length > 0) {
+    return [
+      note(
+        `pre-flight ${foreign.join(', ')}: --apply WILL refuse; a row of another household is held ` +
+          'for the maintainer, tell the household nothing yet',
+      ),
+    ];
+  }
+  const own = named('own');
+  if (own.length === 0) return [];
+  const live = Object.entries(halves).some(([check, x]) => check === 'live' && x.own > 0);
+  return [
+    note(
+      `pre-flight ${own.join(', ')}: --apply WILL refuse; tell the household who and offer the ` +
+        'alternative first' +
+        (live ? ' (a live workout item: they take it out of its workouts in the app first)' : ''),
+    ),
+  ];
+}
+
+/**
+ * Each check's two halves, own then foreign (R3c-3: "each check's own and foreign halves", in both
+ * modes). Counts only: never whose row.
+ */
+export function halvesLine(report: WorkoutErasureReport | ItemErasureReport): CorrectionLine {
+  const halves: Readonly<Record<string, { own: number; foreign: number }>> = report.halves;
+  return note(
+    `${HALVES_PREFIX}${Object.entries(halves)
+      .map(([check, x]) => `${check} ${x.own}/${x.foreign}`)
+      .join(', ')}`,
+  );
+}
+
+/** The start of `halvesLine`. */
+export const HALVES_PREFIX = 'pre-flight checks (own/foreign): ';
+
+/** Whether any check reads non-zero, either half: the dry run then prints no digest (R3c-3, X8). */
+export function anyCheckRefuses(report: ErasureReport): boolean {
+  return Object.values(report.preflights).some((n) => n !== 0);
 }
 
 export const tablesWithRows = (report: ErasureReport) =>
@@ -659,6 +753,27 @@ export const REMOVAL_RUNBOOK_BEFORE =
 
 /** `remove-programs`' apply pointer (R3b-6). */
 export const REMOVAL_RUNBOOK_AFTER = `next: docs/runbooks.md → "${ATHLETE_RUNBOOK_HEADING}": step 5a's record.`;
+
+/** The runbook section a removal that follows no erasure belongs to (R3c-6). */
+export const REMOVE_ONE_RUNBOOK_HEADING = 'Remove one program, workout or typed item on request';
+
+/** The cases of that section `remove-workout` and `remove-item` point at (R3c-6), by heading. */
+export const REMOVE_ONE_RUNBOOK_CASES = { workout: 'One workout', item: 'One typed item' } as const;
+
+/**
+ * `remove-workout`'s and `remove-item`'s pointers (R3c-6): the case's steps before the script, and
+ * its record after. They point and restate nothing; the unit test holds both headings to the file.
+ */
+export const ONE_REMOVAL_RUNBOOK = {
+  workout: {
+    before: `before --apply: docs/runbooks.md → "${REMOVE_ONE_RUNBOOK_HEADING}" → "${REMOVE_ONE_RUNBOOK_CASES.workout}": everything the case does before the script (the id above read back against the ledger's "remove" answer, an answer for each kept copy, the athletes on the program told).`,
+    apply: `next: docs/runbooks.md → "${REMOVE_ONE_RUNBOOK_HEADING}" → "${REMOVE_ONE_RUNBOOK_CASES.workout}": the record.`,
+  },
+  item: {
+    before: `before --apply: docs/runbooks.md → "${REMOVE_ONE_RUNBOOK_HEADING}" → "${REMOVE_ONE_RUNBOOK_CASES.item}": everything the case does before the script (the id above read back against the ledger's "remove" answer).`,
+    apply: `next: docs/runbooks.md → "${REMOVE_ONE_RUNBOOK_HEADING}" → "${REMOVE_ONE_RUNBOOK_CASES.item}": the record.`,
+  },
+} as const;
 
 /** The dry run's NOT FOUND notes (R3-3, C5, D8): which id missed, never the id. */
 export const NOT_FOUND = {
@@ -1006,12 +1121,22 @@ export function athleteBlocksIssue(
 /** `--apply` restates the removal's digest (R3b-5), checked against the report before the commit. */
 export const EXPECT_REMOVE_PROGRAMS = 'EXPECT_REMOVE_PROGRAMS';
 
+/** `remove-workout`'s and `remove-item`'s digests (R3c-3), checked against the report before the commit. */
+export const EXPECT_REMOVE_WORKOUT = 'EXPECT_REMOVE_WORKOUT';
+export const EXPECT_REMOVE_ITEM = 'EXPECT_REMOVE_ITEM';
+
 /** What each restatement `--apply` takes is, in the words its refusal uses. */
 const RESTATED = {
   [EXPECT_ATHLETE_ID_TAIL]: 'id ending',
   [EXPECT_ATHLETE_BLOCKS]: 'programs digest',
   [EXPECT_REMOVE_PROGRAMS]: 'removal digest',
+  [EXPECT_REMOVE_WORKOUT]: 'removal digest',
+  [EXPECT_REMOVE_ITEM]: 'removal digest',
 } as const;
+
+/** A removal digest `--apply` restates: one per removal entry. */
+type RemovalDigestVariable =
+  typeof EXPECT_REMOVE_PROGRAMS | typeof EXPECT_REMOVE_WORKOUT | typeof EXPECT_REMOVE_ITEM;
 
 /**
  * `remove-programs`' digest (R3b-5): SHA-256 over the sorted program `public_id`s, one per line, then
@@ -1020,23 +1145,35 @@ const RESTATED = {
  * Not an identifier of anyone.
  */
 export function removalDigest(programs: readonly string[], copiesKept: readonly string[]): string {
+  return idsDigest([programs, copiesKept]);
+}
+
+/**
+ * The removal digests' one construction (R3b-5, R3c-3): each group of ids lower-cased and sorted, one
+ * per line, the groups in order with a `--` line between them; SHA-256, its first 12 hex characters.
+ * Ids are UUIDs, so no id reads as the separator, and an id moved from one group to another changes
+ * the digest.
+ */
+function idsDigest(groups: readonly (readonly string[])[]): string {
   const sorted = (ids: readonly string[]) => [...ids].map((id) => id.toLowerCase()).sort();
   return createHash('sha256')
-    .update([...sorted(programs), '--', ...sorted(copiesKept)].join('\n'), 'utf8')
+    .update(
+      groups.flatMap((g, i) => (i === 0 ? sorted(g) : ['--', ...sorted(g)])).join('\n'),
+      'utf8',
+    )
     .digest('hex')
     .slice(0, 12);
 }
 
 /**
- * Why `remove-programs`' `--apply` must not start, before it connects: the digest is not given. The
- * same check runs again against the report (`removalDigestIssue`).
+ * Why a removal's `--apply` must not start, before it connects: its digest (`EXPECT_REMOVE_PROGRAMS`
+ * by default) is not given. The same check runs again against the report.
  */
 export function missingRemovalDigestIssue(
   env: Readonly<Record<string, string | undefined>>,
+  variable: RemovalDigestVariable = EXPECT_REMOVE_PROGRAMS,
 ): string | null {
-  return (env[EXPECT_REMOVE_PROGRAMS] ?? '').trim() === ''
-    ? missingRestatement(EXPECT_REMOVE_PROGRAMS)
-    : null;
+  return (env[variable] ?? '').trim() === '' ? missingRestatement(variable) : null;
 }
 
 /**
@@ -1139,6 +1276,156 @@ export function programsNotFound(listed: number, unresolved: readonly number[]):
     'id); nothing to erase'
   );
 }
+
+/**
+ * `remove-workout`'s digest (R3c-3, V3): over the household's id, the workout's, the copies of it the
+ * removal keeps and the open assignments to its program (the household's own athletes), each read
+ * under the lock. An athlete put on the program, or a copy made, since the dry run changes it.
+ */
+export function workoutRemovalDigest(
+  householdPublicId: string,
+  workoutPublicId: string,
+  report: Pick<WorkoutErasureReport, 'copiesKept' | 'assignments'>,
+): string {
+  return idsDigest([[householdPublicId], [workoutPublicId], report.copiesKept, report.assignments]);
+}
+
+/**
+ * `remove-item`'s digest (R3c-3): over the household's id, the item's and the hidden workout items
+ * naming it that the removal deletes, read under the lock. A card naming the item hidden, or one
+ * removed, since the dry run changes it.
+ */
+export function itemRemovalDigest(
+  householdPublicId: string,
+  itemPublicId: string,
+  report: Pick<ItemErasureReport, 'prescriptions'>,
+): string {
+  return idsDigest([[householdPublicId], [itemPublicId], report.prescriptions]);
+}
+
+/**
+ * `--apply`'s restated digest against the one the report gives (R3c-3), checked before the commit:
+ * a missing one names the variable; another value refuses and rolls back. Never echoes a value.
+ */
+export function oneRemovalDigestIssue(
+  variable: typeof EXPECT_REMOVE_WORKOUT | typeof EXPECT_REMOVE_ITEM,
+  raw: string | undefined,
+  digest: string,
+): string | null {
+  const value = (raw ?? '').trim();
+  if (value === '') return missingRestatement(variable);
+  if (value.toLowerCase() === digest) return null;
+  return variable === EXPECT_REMOVE_WORKOUT
+    ? `${variable} does not match this workout, the copies it keeps and the athletes on its program: rolled back, nothing erased; re-run the dry run and read it back again`
+    : `${variable} does not match this item and the hidden workout items naming it: rolled back, nothing erased; re-run the dry run and read it back again`;
+}
+
+/** The heading of `remove-workout`'s id block (R3c-3): the workout, then the copies it keeps. */
+export const WORKOUT_REMOVAL_HEADING =
+  "WORKOUT TO REMOVE — read it back against the ledger's remove answer";
+
+/** The heading of `remove-item`'s id block (R3c-3): the item. */
+export const ITEM_REMOVAL_HEADING =
+  "ITEM TO REMOVE — read it back against the ledger's remove answer";
+
+/** Where the entry's printing stands: the mode, whether ids may print, whether a check refuses. */
+type RemovalPrint = { apply: boolean; printIds: boolean; blocked: boolean };
+
+/**
+ * What `remove-workout` prints about its target (R3c-3). Both modes: each check's halves, the kept
+ * copies and the athletes on the program as counts (`on the program: n (adult a, child c)`). A dry
+ * run whose target `idsPrintable` passes and whose checks all read 0 adds the workout and its kept
+ * copies under `WORKOUT_REMOVAL_HEADING`, then the digest; `--apply` adds the digest, never an id. A
+ * dry run that prints no id, or with any check non-zero, prints no digest (X8). Never a name.
+ */
+export function workoutRemovalLines(
+  householdPublicId: string,
+  workoutPublicId: string,
+  report: WorkoutErasureReport,
+  at: RemovalPrint,
+): CorrectionLine[] {
+  const { athletes, adult, child } = report.onProgram;
+  const counts = [
+    halvesLine(report),
+    note(
+      `copies kept: ${report.copiesKept.length}; on the program: ${athletes} (adult ${adult}, child ${child})` +
+        idsElsewhere(at),
+    ),
+  ];
+  const digest = note(
+    `${REMOVAL_DIGEST_PREFIX}${workoutRemovalDigest(householdPublicId, workoutPublicId, report)}`,
+  );
+  if (at.apply) return [...counts, digest];
+  if (!at.printIds || at.blocked) return counts;
+  return [
+    ...counts,
+    note(WORKOUT_REMOVAL_HEADING),
+    note(`  ${workoutPublicId}`),
+    note(KEPT_COPIES_LINE),
+    ...(report.copiesKept.length === 0
+      ? [note('  none')]
+      : report.copiesKept.map((id) => note(`  ${id}`))),
+    digest,
+  ];
+}
+
+/**
+ * What `remove-item` prints about its target (R3c-3), as `workoutRemovalLines`: each check's halves
+ * and the hidden workout items it deletes as a count, in both modes; the item's id under
+ * `ITEM_REMOVAL_HEADING` and the digest on a production dry run whose checks all read 0; the digest
+ * under `--apply`. Never a name, never a workout item's id.
+ */
+export function itemRemovalLines(
+  householdPublicId: string,
+  itemPublicId: string,
+  report: ItemErasureReport,
+  at: RemovalPrint,
+): CorrectionLine[] {
+  const counts = [
+    halvesLine(report),
+    note(
+      // A dry run reads the live ones too (`rowsFor` has no `deleted_at`): only hidden ones are counted.
+      `hidden workout items naming it: ${report.prescriptions.length - report.halves.live.own}${idsElsewhere(at)}`,
+    ),
+  ];
+  const digest = note(
+    `${REMOVAL_DIGEST_PREFIX}${itemRemovalDigest(householdPublicId, itemPublicId, report)}`,
+  );
+  if (at.apply) return [...counts, digest];
+  if (!at.printIds || at.blocked) return counts;
+  return [...counts, note(ITEM_REMOVAL_HEADING), note(`  ${itemPublicId}`), digest];
+}
+
+/** A dry run's counts line where no id prints: why. */
+function idsElsewhere({ apply, printIds, blocked }: RemovalPrint): string {
+  if (apply) return '';
+  if (blocked) return '; a pre-flight is non-zero, so no id and no digest print';
+  return printIds ? '' : '; ids are printed against production only';
+}
+
+/**
+ * The dry run's summary for `remove-workout` and `remove-item` (R3c-3): the total and the digest by
+ * value only on a production dry run whose checks all read 0; elsewhere neither, and where to get
+ * them. A blocked run (`blockedSummary`) names neither.
+ */
+export function oneRemovalApplyHint(
+  variable: typeof EXPECT_REMOVE_WORKOUT | typeof EXPECT_REMOVE_ITEM,
+  total: number,
+  digest: string,
+  { printIds }: { printIds: boolean },
+): string {
+  if (!printIds) {
+    return (
+      `${EXPECT_ERASED_ROWS} and ${variable} from a dry run against production, where the id ` +
+      'and the digest print, and --apply'
+    );
+  }
+  return `${EXPECT_ERASED_ROWS}=${total}, ${variable}=${digest} and --apply, once the id above is read back`;
+}
+
+/** The dry run's summary when a check is non-zero (R3c-3, X8): `--apply` refuses, so no values. */
+export const BLOCKED_SUMMARY =
+  '--apply refuses while a pre-flight above is non-zero, so no apply values are printed; see the pre-flight line for what comes next';
 
 /** The core's restore point, as `--apply` prints it (R2b-2). Not an identifier. */
 export function restorePointLine(report: ErasureReport): CorrectionLine[] {

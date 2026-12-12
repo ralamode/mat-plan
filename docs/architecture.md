@@ -1046,7 +1046,8 @@ Since `PRIV-3` 3b-i the core also has a program grain: a list of the household's
 `PROGRAM_GRAPH`'s 5 tables, refused while anyone's row refers to them; its entry, `remove-programs`,
 is 3b-ii's. Since 3c-i it also has a workout grain (`WORKOUT_GRAPH`'s 4 tables) and an item grain
 (one typed item, `ITEM_GRAPH`'s 5 tables), each check counted own and foreign; their entries,
-`remove-workout` and `remove-item`, are 3c-ii's.
+`remove-workout` and `remove-item` (3c-ii), run on `remove-programs`' skeleton: a dry run that prints
+counts only, and an apply that restates the total and a digest read under the core's locks.
 
 ```mermaid
 flowchart TD
@@ -1055,6 +1056,7 @@ flowchart TD
   C["delete core (PRIV-3 2a, athlete grain 3-i, program grain 3b-i,<br/>workout and item grains 3c-i)<br/>lock the grain's parent rows<br/>re-run pre-flights: a to h, a b c h for one athlete,<br/>or named checks for programs, a workout or an item<br/>delete in graph order"]
   EH["erase-household (PRIV-3 2b)<br/>household grain: all 22"]
   EA["erase-athlete (PRIV-3 3-ii)<br/>athlete grain: the 11"]
+  RM["remove-programs, remove-workout, remove-item<br/>(PRIV-3 3b-ii, 3c-ii)<br/>refused while anyone's data refers to the target"]
   L["deletion ledger<br/>grain and public id"]
   OS["erase-seeded-household (CAT-3 R0)<br/>the fresh start, once, production only,<br/>tied to its dry run's total"]
   R["OPS-3 restore<br/>walks the graph in reverse,<br/>then replays the ledger through the core"]
@@ -1063,6 +1065,8 @@ flowchart TD
   C --> EH
   C --> EA
   C --> OS
+  C --> RM
+  RM --> L
   EH --> L
   EA --> L
   L --> R
