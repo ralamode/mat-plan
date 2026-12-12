@@ -571,8 +571,20 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     - ⚠️ **Known limit, a trade-off of one row per set:** explore-by-touch (VoiceOver, TalkBack) on
       the seen-only "Set N" and "Previous:" lines says nothing, because the cells that carry the
       same text are `sr-only` in zero-width columns. Swiping through the row reads all of it.
-    - ⚠️ **Not yet in a browser test for the set tables:** L1-7 runs each day state at 320px/200%,
-      and must type `1012.5` into a typed-over Change field (the widest border).
+    - **A read-only day's logged values take the same compact widths** (`fieldColumnClass`): left
+      to share the spare width with the ✓ column, a logged `1012.5` needed 109px in a 91px cell at
+      320px with 200% text (L1-7).
+    - **The browser check** (`e2e/day-page.spec.ts`, "the day page at every width…", L1-7): every
+      day fixture on the preview route at 390px and 320px, with the browser's text at 100% and at
+      200% (Chromium's own setting over CDP, the root asserted at 32px); a named wide set at 820px
+      and 1280px. Per state: no sideways scroll, each set table inside its card's content box, each
+      cell holding its content (a zero-width cell only with screen-reader-only text), each control
+      44px wide and tall, and at 200% nothing past a card's edge. It asserts the layout each size
+      gets ("Set N" lines only at 320px with 200% text), types the widest values into every field
+      (a typed-over Change field included) and into Add an extra's sheet, and runs a failed ✓,
+      Remove then Undo, and a closed day with `1012.5` written into its logged cells (a CSS
+      capacity probe: no reachable closed day holds one; board day-page-11). ⚠️ Not reached: the
+      line after a move (no Move day control on the preview until the move integration).
 
 ## Recorded differences from the prototype (v12)
 
