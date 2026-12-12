@@ -18,6 +18,7 @@ import {
   MOVE_REFUSAL_COPY,
   MOVE_SHEET_COPY,
   atTheBottomText,
+  failedAtTheBottomText,
   moveADayLabel,
   moveBackName,
   moveDaySaid,
@@ -36,6 +37,7 @@ import {
   type MoveBackOffer,
 } from './move-day/move-day-model';
 import { MoveDaySheet, type SheetDone, type SheetMoved } from './move-day/move-day-sheet';
+import { afterDialogs, pageHeld } from './after-dialogs';
 import { PutOn } from './put-on-dialog';
 import { BuilderLink } from './route-link';
 import type { Report, StatusAction } from './status-line';
@@ -117,6 +119,11 @@ const focusStayed = (tapped: HTMLElement | undefined) => {
  *   once, and the line waits for the re-read (or `MOVE_BACK_WAIT_MS`), said at most once, and never
  *   over anything said since or while Move a day is open. The button acts on the move it was made
  *   for; a retry keeps it, and its focus; any other answer drops it. No Move back after a Move back.
+ * - **Never behind a dialog** (`afterDialogs`): while Put on, Copy or Move a day is open the page is
+ *   `aria-hidden` under it, so a first move's line or a Move back answer that lands then is held
+ *   until the dialog has closed and focus is back on its trigger. A held first move's line, or a
+ *   held success, is dropped if the dialog said something; a held refusal or retry is still said
+ *   (it answers the parent's own tap), the retry naming where its button is.
  * - **"Moved" lines** under each athlete: this program's moved entries from today on (`movedOn`),
  *   the workout's own day → where it is now. Only the sheet and these lines read `occurrences`, and
  *   these only moved entries: the trigger never reads the list.
@@ -170,6 +177,13 @@ export function WhosOnIt({
     setLastMove(value);
   };
   const [timedOut, setTimedOut] = useState<string | null>(null);
+  // The one line held while a dialog is open (`afterDialogs`): a newer one replaces it.
+  const held = useRef<() => void>(() => {});
+  useEffect(() => () => held.current(), []);
+  const whenNoDialog = (say: () => void) => {
+    held.current();
+    held.current = afterDialogs(say);
+  };
   const { today, programPublicId } = program;
 
   const offerFor = (move: LastMove): MoveBackOffer =>
@@ -274,11 +288,22 @@ export function WhosOnIt({
       return;
     }
     if (!result.ok && result.reason === PROGRAM_REFUSAL.retry) {
-      // The same action: the button, and its focus, stay; a tap resends the identical input.
-      onStatus(MOVE_BACK_COPY.failed, 'alert', action);
+      // The same action: the button, and its focus, stay; a tap resends the identical input. Held
+      // behind a dialog, focus comes back to its trigger instead, so the alert says where it is.
+      const behind = pageHeld();
+      whenNoDialog(() => {
+        if (lastMoveRef.current?.clientId !== move.clientId) return;
+        onStatus(
+          behind ? failedAtTheBottomText(action.label) : MOVE_BACK_COPY.failed,
+          'alert',
+          action,
+        );
+      });
       return;
     }
-    keepLastMove((was) => (was?.clientId === move.clientId ? null : was));
+    // The answered move stays `lastMove`, `said`: no button offers it again (any report without
+    // its action removes the button) and `waiting` needs `phase: 'waiting'`, so a re-read never
+    // re-says it. Kept, not nulled, so a line held behind a dialog can tell a newer move came.
     const said = {
       name: athlete.name,
       workout: moved.workout,
@@ -310,15 +335,26 @@ export function WhosOnIt({
       stale = true;
       refresh = true;
     }
-    // Focus first, then the report, in one frame (as Take off): the polite line is not cut off.
-    requestAnimationFrame(() => {
+    // The reload at once, even behind a dialog: an open Move a day lists the days as they are now.
+    if (refresh) router.refresh();
+    const at = statusSeq();
+    const report = () => {
+      // A newer move (made while a dialog was open) owns the bar. Otherwise a refusal is said
+      // even after a dialog's own line, since it answers the parent's tap; a success only over
+      // nothing newer, since the refreshed row's "Moved" lines show it.
+      if (lastMoveRef.current?.clientId !== move.clientId) return;
+      if (result.ok && statusSeq() !== at) return;
       if (focusStayed(tapped)) {
         const back = stale ? null : moveButtons.current.get(athlete.profilePublicId);
         (back ?? headingRef.current)?.focus();
       }
       onStatus(line, tone);
-      if (refresh) router.refresh();
-    });
+    };
+    // Focus first, then the report, in one frame (as Take off): the polite line is not cut off.
+    // Behind a dialog, both wait until it has closed and focus is back on its trigger; the hold's
+    // own release frame is that frame, so no second frame lets a new dialog open in between.
+    const behind = pageHeld();
+    whenNoDialog(() => (behind ? report() : requestAnimationFrame(report)));
   }
 
   async function takeOffAthlete(athlete: ProgramView['athletes'][number]) {
@@ -390,9 +426,12 @@ export function WhosOnIt({
   }, [waiting]);
   const sayWaiting = useEffectEvent((move: LastMove, kind: 'yes' | 'no') => {
     keepLastMove((was) => (was?.clientId === move.clientId ? { ...was, phase: 'said' } : was));
-    // Never over a newer message: a Rename, a week edit's refusal, another move.
-    if (statusSeq() !== move.seq) return;
-    sayMove(move, kind === 'yes' ? { kind, toDay: move.moved.fromDay } : { kind });
+    const offer: MoveBackOffer = kind === 'yes' ? { kind, toDay: move.moved.fromDay } : { kind };
+    // Never over a newer message (a Rename, a week edit's refusal, another move), nor behind a
+    // dialog (Put on, Copy): held until it closes, then said only if nothing was said meanwhile.
+    whenNoDialog(() => {
+      if (statusSeq() === move.seq) sayMove(move, offer);
+    });
   });
   useEffect(() => {
     if (waiting && (waitingOffer === 'yes' || waitingOffer === 'no'))
