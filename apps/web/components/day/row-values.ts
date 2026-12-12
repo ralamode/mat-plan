@@ -1,5 +1,6 @@
 import {
   fillRowValues,
+  fillRowWithOrigins,
   isPlainDecimal,
   isWholeNumber,
   loggedRowUnit,
@@ -14,6 +15,7 @@ import {
   UNIT_LABELS,
   UNIT_SINGULAR_LABELS,
   type DayItem,
+  type RowCopy,
   type RowValues,
   type Unit,
 } from '@mat-plan/shared';
@@ -60,9 +62,20 @@ export function targetQuantity(item: DayItem): RowValues['quantities'][number] |
     : null;
 }
 
-/** What an empty field shows as its placeholder: the prescription's number (plan D13). */
-export function placeholderOf(item: DayItem, field: RowField): string | undefined {
-  if (field === 'reps') return item.target.reps === null ? undefined : String(item.target.reps);
+/**
+ * What an empty field shows as its placeholder: the prescription's number (plan D13), or for reps
+ * the copy an empty ✓ stores (L4, chunk 3a § L1-2): `copy` is `rowCopy`'s answer for this set, never
+ * one built by hand, and `null` (or absent) where the page does not copy (`copiesReps` unset).
+ */
+export function placeholderOf(
+  item: DayItem,
+  field: RowField,
+  copy: RowCopy | null = null,
+): string | undefined {
+  if (field === 'reps') {
+    if (copy && TRACKING_TYPE_FIELDS[item.trackingType].reps) return String(copy.reps);
+    return item.target.reps === null ? undefined : String(item.target.reps);
+  }
   const target = targetQuantity(item);
   return target ? String(target.value) : undefined;
 }
@@ -136,7 +149,7 @@ export function otherUnitLoad(item: DayItem, values: RowValues): string | null {
 export function readTyped(
   item: DayItem,
   text: RowText,
-  { fillQuantity = true }: { fillQuantity?: boolean } = {},
+  { fillQuantity = true, copy = null }: { fillQuantity?: boolean; copy?: RowCopy | null } = {},
 ):
   | { ok: true; values: RowValues; shown: RowValues; empty: boolean }
   | { ok: false; problem: TypedProblem; field: RowField } {
@@ -148,7 +161,10 @@ export function readTyped(
       // Named here, in field order, so the field marked is the one the prescription cannot fill
       // (a load of 25 lb with a range of reps asks for the reps, not the load).
       if (field !== 'reps' && !fillQuantity) return { ok: false, problem: 'other_unit', field };
-      const fillable = field === 'reps' ? item.target.reps !== null : targetQuantity(item) !== null;
+      const fillable =
+        field === 'reps'
+          ? item.target.reps !== null || copy !== null
+          : targetQuantity(item) !== null;
       if (!fillable) return { ok: false, problem: 'missing', field };
       continue;
     }
@@ -165,12 +181,31 @@ export function readTyped(
   if (!rowValuesSchema.safeParse(values).success) {
     return { ok: false, problem: 'out_of_range', field: first };
   }
-  // What the ✓ will store, by the writer's own rule (contract C10's `fillRowValues`): the typed
-  // numbers, and the prescription's where a field was left empty. A refusal past the checks above
-  // (a target in another unit than the item's) names the first field.
-  const shown = fillRowValues(item, values, item.target);
+  // What the ✓ will store, by the writer's own rule (`fillRowWithOrigins`, contract C10): the typed
+  // numbers, and where a field was left empty the copy (L4, reps only) or the prescription's. The
+  // copy itself is never sent (`values` has no reps): the writer fills it, stored `copied`. A refusal
+  // past the checks above (a target in another unit than the item's) names the first field.
+  const shown = fillRowWithOrigins(item, values, item.target, undefined, copy)?.values ?? null;
   if (!shown) return { ok: false, problem: 'out_of_range', field: first };
   return { ok: true, values, shown, empty: fields.every((field) => text[field].trim() === '') };
+}
+
+/**
+ * What a logged row's reps cell says of a copy (L4, chunk 3a § L1-2): "as set n" while set n still
+ * shows logged with the same reps, "copied" otherwise (set n un-ticked or changed since). `null` for
+ * reps that were not copied: `typed`, `prescribed`, `last` and `unknown` read nothing.
+ *
+ * `copiedFrom` is the set the reps came from: the read's `origins.reps.set` where its origin is
+ * `copied`, or the screen's own prediction for a ✓ it sent (`rowResultSchema` carries no origins).
+ * `source` is what set n shows now (`null` when it shows nothing logged).
+ */
+export function copyNote(
+  copiedFrom: number | null,
+  reps: number | undefined,
+  source: RowValues | null,
+): string | null {
+  if (copiedFrom === null || reps === undefined) return null;
+  return source?.reps === reps ? DAY_COPY.asSet(copiedFrom) : DAY_COPY.copied;
 }
 
 /** Two rows' fields hold the same text. */

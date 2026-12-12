@@ -9,12 +9,14 @@ import {
   changeableFields,
   itemOtherUnit,
   changedText,
+  copyNote,
   fieldText,
   formatRowValues,
   loggedInOtherUnit,
   otherUnitLoad,
   previousParts,
   readAmend,
+  placeholderOf,
   readTyped,
   sameValues,
   textOf,
@@ -455,5 +457,64 @@ describe('rowUnitLine (#688 follow-up)', () => {
   it('an un-ticked row keeps its own line; no note means its own line too', () => {
     expect(rowUnitLine(rowIn('yd', true), 'row', note).own).toBe(true);
     expect(rowUnitLine(rowIn('yd'), 'row', undefined).own).toBe(true);
+  });
+});
+
+describe('the copy from the set before (L4, chunk 3a § L1-2)', () => {
+  const bench = item('DB bench press'); // weight × reps, 4 × 8 @ 25 lb
+  const copy = { reps: 12, set: 2 };
+
+  it('an empty reps field shows the copy as its placeholder, and the prescription without one', () => {
+    expect(placeholderOf(bench, 'reps', copy)).toBe('12');
+    expect(placeholderOf(bench, 'reps', null)).toBe('8');
+    expect(placeholderOf(bench, 'reps')).toBe('8');
+    // Reps only: the load keeps the prescription's.
+    expect(placeholderOf(bench, 'quantity', copy)).toBe('25');
+  });
+
+  it('an empty ✓ sends no reps and shows the copy it will store', () => {
+    expect(readTyped(bench, { quantity: '', reps: '' }, { copy })).toEqual({
+      ok: true,
+      values: { quantities: [] },
+      shown: { quantities: [{ slot: primary, unit: 'lb', value: 25 }], reps: 12 },
+      empty: true,
+    });
+  });
+
+  it('typed reps are never replaced by the copy', () => {
+    expect(readTyped(bench, { quantity: '', reps: '6' }, { copy })).toMatchObject({
+      ok: true,
+      values: { reps: 6 },
+      shown: { reps: 6 },
+    });
+  });
+
+  it('a copy fills reps the prescription has no whole number for', () => {
+    const ranged: DayItem = { ...bench, target: { ...bench.target, reps: null } };
+    expect(readTyped(ranged, { quantity: '', reps: '' })).toMatchObject({
+      ok: false,
+      problem: 'missing',
+      field: 'reps',
+    });
+    expect(readTyped(ranged, { quantity: '', reps: '' }, { copy })).toMatchObject({
+      ok: true,
+      values: { quantities: [] },
+      shown: { reps: 12 },
+    });
+  });
+
+  it('a copy equal to the prescription gives way to it (L2)', () => {
+    expect(
+      readTyped(bench, { quantity: '', reps: '' }, { copy: { reps: 8, set: 1 } }),
+    ).toMatchObject({ ok: true, shown: { reps: 8 } });
+  });
+
+  it('the logged cell says "as set n" while set n shows the same reps, "copied" otherwise', () => {
+    const source = { quantities: [], reps: 12 };
+    expect(copyNote(2, 12, source)).toBe(DAY_COPY.asSet(2));
+    expect(copyNote(2, 12, null)).toBe(DAY_COPY.copied);
+    expect(copyNote(2, 12, { quantities: [], reps: 10 })).toBe(DAY_COPY.copied);
+    expect(copyNote(null, 12, source)).toBeNull();
+    expect(copyNote(2, undefined, source)).toBeNull();
   });
 });
