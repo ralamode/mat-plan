@@ -186,7 +186,7 @@ race that 2a accepted (#1047 round 1, held at P2) is cured first, in its own PR.
 first hide's row lock, never `now()` (the transaction's start). A slot holds one live entry at a
 time, so its hides are now stamped in the order they happened, and `slotRevivePick` cannot take a
 cleared row for an un-ticked one. One transaction still makes one token (delete-and-restore.md
-invariant 5); mutations 715 and 716.
+invariant 5, which also states the condition: a transaction hides a program slot at most once); mutations 715–718.
 
 **What a person sees change:** after a reload, an un-ticked set's fields hold what it held. A
 cleared day's rows do not (D5). The screen half exists (`use-row.ts:705`). Screenshots at 390 and

@@ -145,13 +145,19 @@ still `ok`. Reading the update's row count as the answer turns every replay into
 is the obvious mistake here.
 
 **5 · One transaction, one hide clock, one event, read after the lock.** Every entry hide writes
-`HIDE_CLOCK`: the first hide in a transaction reads `clock_timestamp()` after its row lock and keeps
-it in a transaction-local setting, and every later hide in that transaction reuses it. A bare
+`HIDE_CLOCK`: the first hide in a transaction reads `clock_timestamp()` after its row lock (the
+swap: after its live read of the holder, since its `UPDATE` takes the lock) and keeps it in a
+transaction-local setting, and every later hide in that transaction reuses it. A bare
 `clock_timestamp()` would give each statement its own token and silently split a folded row into N
 events. `now()`, the transaction's start, would stamp a hide that waited on a lock older than the
 hide it waited for, and the ✓'s held pick (`slotRevivePick`, which sorts a slot's hides by
-`deleted_at`) could then take a cleared row for an un-ticked one (chunk 2 plan D5). `db:verify`
-pins both halves; mutations 715 and 716.
+`deleted_at`) could then take a cleared row for an un-ticked one (chunk 2 plan D5). ⚠️ That order
+holds while a transaction hides a program slot at most once, in its first hide, which every app
+path does today. A batch that hides several items in one transaction (a sync flush on
+`restoreHidden`'s savepoint pattern) stamps them all with the first item's clock: run each item in
+its own transaction, or reset the setting per item. Under ADR 0010 §5 this is the order the server
+applied the hides, not the order a person made them. `db:verify` pins both halves, and the two
+stamps' order in `hide.ts`; mutations 715–718.
 
 **6 · The swap touches the holder only after the item is proved hidden under the token**, and each
 item runs in its own **savepoint**. Decision 8's order exists because the alternative — hide the

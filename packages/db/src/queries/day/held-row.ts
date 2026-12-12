@@ -20,7 +20,9 @@ import type { HideReason } from '@mat-plan/shared';
  *   is the newer hide, and the pick is right. That rests on `hide.ts`'s `HIDE_CLOCK`, read after the
  *   hide's lock: with `now()`, its transaction's START, an un-tick whose transaction opened before
  *   the Clear day and committed after the failed restore hid with an OLDER stamp, and the cleared
- *   row became the pick and counted as held (#1047 round 1).
+ *   row became the pick and counted as held (#1047 round 1). It holds while a transaction hides a
+ *   program slot at most once, as every app path does: a later hide in one transaction reuses the
+ *   first one's clock (delete-and-restore.md invariant 5).
  *
  * Takes the slot's rows as the caller read them (the ✓: under `FOR UPDATE`); reads nothing itself.
  */

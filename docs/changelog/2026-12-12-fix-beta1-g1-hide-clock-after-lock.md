@@ -14,7 +14,8 @@
   event that Restore all brings back whole.
 - **Proofs:** `db:verify` checks that a hide 10 ms into its transaction is stamped after the
   transaction's start, that a second hide in that transaction shares the first one's time, and that
-  the weigh-in swap's hide does the same. Mutations 715 and 716 put the old clock back, and each one
-  turns `db:verify` red.
+  the weigh-in swap's hide does the same. Mutations 715 and 716 put the old clock back, 717 a
+  clock per statement and 718 a clock read before the lock, and each one turns `db:verify` red. The
+  lock order is read from the writer's source, since one test connection cannot stage the race.
 - **Plan:** [beta1-g1-chunk-2-thin-slice.md](../plans/beta1-g1-chunk-2-thin-slice.md) § 2b, the
   2026-12-12 note.

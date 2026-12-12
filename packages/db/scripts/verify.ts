@@ -70,6 +70,7 @@ import { type Database, schema } from '../src/client';
 import { writeCheckinEntries } from '../src/writers/checkin';
 import { SEED_PROGRAM_CLIENT_IDS } from '../src/writers/program/seed-fixtures';
 import { hideEntries, restoreHidden } from '../src/writers/hide';
+import { hiddenAtText, tokenTextOf } from '../src/queries/clear-events';
 import { hiddenDayCounts, hiddenEntriesForDay } from '../src/queries/hidden-entries';
 import {
   bodyweightMonthRows,
@@ -8426,11 +8427,9 @@ console.log(
   // The transaction's start (`now()`) in the token's fixed format, so it compares with a token as
   // text, which is chronological (the format is fixed-width).
   const transactionStartText = async (tx: Parameters<typeof asTx>[0]): Promise<string> => {
-    const [row] = (
-      await tx.execute(
-        sql`select to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as t`,
-      )
-    ).rows as Array<{ t: string }>;
+    const [row] = (await tx.execute(sql`select ${tokenTextOf(sql`now()`)} as t`)).rows as Array<{
+      t: string;
+    }>;
     return row.t;
   };
 
@@ -8512,7 +8511,7 @@ console.log(
   assert.ok('hiddenAt' in multi, 'V1-9b B1-1b: hiding three ids in one call succeeds');
   const multiTokens = await db
     .select({
-      t: sql<string>`to_char(${schema.entries.deletedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+      t: hiddenAtText,
     })
     .from(schema.entries)
     .where(
@@ -8585,6 +8584,40 @@ console.log(
     );
   });
 
+  // 🔴 **"After the lock" is pinned from the source**, because the assertions above compare only with
+  // the transaction's start: a clock primed at the top of `hideRows`, before its `FOR UPDATE`, would
+  // keep them green and bring the race back (the transaction would read its clock, wait on the row,
+  // and stamp a time older than the hide it waited for). PGlite cannot interleave two writers, so
+  // the order is read from `hide.ts`, as clearDay's lock is (`verify/single-values.ts`). Comments
+  // are stripped first, so a docblock naming `HIDE_CLOCK` neither counts nor hides a use.
+  // Mutation 718 primes the clock before the lock and this goes red.
+  {
+    const hideCode = readFileSync(new URL('../src/writers/hide.ts', import.meta.url), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/.*$/gm, '');
+    const uses = hideCode.match(/\bHIDE_CLOCK\b/g)?.length ?? 0;
+    const stamps = hideCode.match(/\.set\(\{ deletedAt: HIDE_CLOCK\b/g)?.length ?? 0;
+    const body = (from: string, to: string) =>
+      hideCode.slice(hideCode.indexOf(from), hideCode.indexOf(to, hideCode.indexOf(from)));
+    const hide = body('async function hideRows(', 'export type RestoreItemResult');
+    const restore = body('async function restoreOne(', 'export type ClearDayResult');
+    const hideLock = hide.indexOf(".for('update'");
+    const hideStamp = hide.indexOf('deletedAt: HIDE_CLOCK');
+    const holderRead = restore.indexOf('const [holder] = await exec');
+    const swapStamp = restore.indexOf('deletedAt: HIDE_CLOCK');
+    assert.ok(
+      uses === 3 &&
+        stamps === 2 &&
+        hideLock !== -1 &&
+        hideStamp > hideLock &&
+        holderRead !== -1 &&
+        swapStamp > holderRead,
+      `chunk 2 D5: 🔴 HIDE_CLOCK is read only as the two hides' deleted_at, after hideRows' FOR ` +
+        `UPDATE and after the swap's live read of its holder (uses ${uses}, stamps ${stamps}, ` +
+        `hide lock ${hideLock} < stamp ${hideStamp}, holder read ${holderRead} < stamp ${swapStamp})`,
+    );
+  }
+
   // 🔴 **The microsecond case needs a hand-written `deleted_at`, and finding that out is the point.**
   // The first version of this proof restored by the token `now()` had just produced and called that
   // the round-trip test. It was **vacuous**: PGlite's `now()` resolves to MILLISECONDS, so a token
@@ -8597,7 +8630,7 @@ console.log(
     .where(sql`${schema.entries.publicId} = any(${uuidArrayOf([M1, M2, M3])})`);
   const [microToken] = await db
     .select({
-      t: sql<string>`to_char(${schema.entries.deletedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+      t: hiddenAtText,
     })
     .from(schema.entries)
     .where(eq(schema.entries.publicId, M1));
@@ -8812,8 +8845,8 @@ console.log(
   );
 
   // The swap, correctly ordered: A comes back live and B goes hidden under a NEW token, stamped by
-  // the same after-the-lock clock as every other hide (chunk 2 D5; mutation 716 puts `now()` back on
-  // the swap alone).
+  // the same hide clock as every other hide, read after its live read of the holder (chunk 2 D5;
+  // mutation 716 puts `now()` back on the swap alone).
   const { swap, swapStarted } = await db.transaction(async (tx) => {
     const swapStarted = await transactionStartText(tx);
     await tx.execute(sql`select pg_sleep(0.01)`);
@@ -8829,14 +8862,12 @@ console.log(
   });
   assert.equal(swap[0].reason, 'ok', 'V1-9b B1-1b: the swap succeeds');
   const [swapToken] = await db
-    .select({
-      t: sql<string>`to_char(${schema.entries.deletedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
-    })
+    .select({ t: hiddenAtText })
     .from(schema.entries)
     .where(eq(schema.entries.publicId, B_WEIGH));
   assert.ok(
     swapToken.t > swapStarted,
-    `chunk 2 D5: 🔴 the swap hides its holder with the after-the-lock clock (${swapToken.t} > ` +
+    `chunk 2 D5: 🔴 the swap hides its holder with the hide clock, read after its live read of the holder (${swapToken.t} > ` +
       `${swapStarted}), not the transaction's start`,
   );
   const swapped = await db

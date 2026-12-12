@@ -389,7 +389,7 @@ sequenceDiagram
 
   P->>W: hide [ids] on (profile, day)
   W->>DB: one tx — every id owned, that day? else notFound
-  DB-->>W: deleted_at = now() · ONE token
+  DB-->>W: deleted_at = HIDE_CLOCK (one per tx, after the lock) · ONE token
   W-->>P: hiddenAt (six-digit UTC text)
   Note over DB,R: children keep deleted_at IS NULL —<br/>readers reach ownership through the PARENT
   R->>DB: month export · adherence · amends
@@ -416,7 +416,7 @@ sequenceDiagram
   alt nothing live
     W-->>P: ok · count 0 (or a replay's count)
   else
-    W->>DB: deleted_at = now() · hide_reason = clear_day · ONE token
+    W->>DB: deleted_at = HIDE_CLOCK · hide_reason = clear_day · ONE token
     W-->>P: ok · count (no token leaves the action)
   end
 

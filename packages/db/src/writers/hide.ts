@@ -9,7 +9,7 @@ import {
 import { and, eq, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 
 import { schema } from '../client';
-import { clearEventOn, hiddenAtText, ownedOnDay } from '../queries/clear-events';
+import { clearEventOn, hiddenAtText, ownedOnDay, tokenTextOf } from '../queries/clear-events';
 import type { HouseholdScope } from '../scope';
 import {
   BODYWEIGHT_DAY_UNIQUE_INDEX,
@@ -82,8 +82,15 @@ const HIDE_CLOCK_SETTING = 'mat_plan.hide_clock';
  *   row for the slot's newest hide and its numbers for the un-ticked set's. A slot holds one live
  *   entry at a time, so a hide of a live entry always starts after every earlier hide in that slot
  *   committed; a clock read inside the hide's `UPDATE`, after its `FOR UPDATE`, therefore orders a
- *   slot's hides as they happened. (The swap locks its holder in the `UPDATE` itself, but read it
- *   live in an earlier statement, which gives the same order.)
+ *   slot's hides as they happened. ⚠️ The swap's clock is read after its live read of the holder,
+ *   not after the lock: the holder's lock is taken by the `UPDATE` itself, whose clock may be read
+ *   before it waits (EvalPlanQual keeps it). The order still holds, because the holder was live, so
+ *   every earlier hide in its slot had committed; and the slot is a weigh-in's, which no held pick
+ *   reads. `db:verify` pins both orders from this file (mutation 718).
+ * - **It holds while a transaction hides a slot at most once**, in its first hide, as every app path
+ *   does: a later hide reuses the first one's clock even if it waited on a lock (delete-and-restore.md
+ *   invariant 5 names what a batch writer must do). And it is a wall clock, so a clock step on the
+ *   database host can still invert two stamps, as it could with `now()`.
  * - **Why not a bare `clock_timestamp()`.** It changes between statements, so two hides in one
  *   transaction would mint two tokens and split one event (a swap hides the holder and restores the
  *   item in one transaction; `db:verify`'s B1-1b case hides twice, 10 ms apart, in one).
@@ -94,7 +101,7 @@ const HIDE_CLOCK_SETTING = 'mat_plan.hide_clock';
  * - The text is the token's own fixed UTC format, which `::timestamptz` reads back to the
  *   microsecond whatever the session's `DateStyle` (the module docblock).
  */
-const HIDE_CLOCK = sql`(select set_config(${HIDE_CLOCK_SETTING}, coalesce(nullif(current_setting(${HIDE_CLOCK_SETTING}, true), ''), to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')), true))::timestamptz`;
+const HIDE_CLOCK = sql`(select set_config(${HIDE_CLOCK_SETTING}, coalesce(nullif(current_setting(${HIDE_CLOCK_SETTING}, true), ''), ${tokenTextOf(sql`clock_timestamp()`)}), true))::timestamptz`;
 
 /**
  * The entries hidden under one event. ⚠️ A **bound** text parameter cast in SQL, never a `Date`: a JS
