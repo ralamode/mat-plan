@@ -79,6 +79,27 @@ const clientId = () =>
 const logButton = () => screen.getByRole('button', { name: BODYWEIGHT_COPY.logLabel });
 const field = () => screen.getByLabelText(BODYWEIGHT_COPY.weightLabel) as HTMLInputElement;
 
+// Which of a Tailwind 4 class list's classes set padding or border width, for the narrow: minimum
+// width case below. `utility` drops the variants (the last `:` outside a `[…]` or `(…)`, so a
+// typed value like px-[length:4px] stays whole) and the `!` important marker, leading or trailing.
+// A border width is bare, a side, a number, a length in brackets or a `length:`-typed value; a
+// bracketed colour (border-[#fff]) or an untyped variable (border-(--c)) is a colour, not a width.
+const utility = (cls: string) => {
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < cls.length; i++) {
+    if (cls[i] === '[' || cls[i] === '(') depth++;
+    else if (cls[i] === ']' || cls[i] === ')') depth--;
+    else if (cls[i] === ':' && depth === 0) start = i + 1;
+  }
+  return cls.slice(start).replace(/^!|!$/g, '');
+};
+const PADDING = /^p[xytrblse]?-/;
+const BORDER_WIDTH =
+  /^border(-[xytrblse])?(-\d+|-\[(length:[^\]]+|[\d.]+[a-z]*)\]|-\(length:--[\w-]+\))?$/;
+const isPadding = (cls: string) => PADDING.test(utility(cls));
+const isBorderWidth = (cls: string) => BORDER_WIDTH.test(utility(cls));
+
 describe('BodyweightSection — its states', () => {
   it('is headed "Bodyweight", and named so, in EVERY state (folded too)', () => {
     for (const props of [
@@ -125,15 +146,12 @@ describe('BodyweightSection — its states', () => {
     // and border-width class, at any variant (narrow:px-2 applies exactly where the minimum does),
     // so an override added beside px-3 or border cannot leave the sum stale.
     const inputClasses = field().className.split(' ');
-    const utility = (cls: string) => cls.slice(cls.lastIndexOf(':') + 1);
-    const PADDING = /^p[xytrblse]?-/;
-    const BORDER_WIDTH = /^border(-[xytrblse])?(-\d+|-\[[^\]]+\])?$/;
     expect(
-      inputClasses.filter((cls) => PADDING.test(utility(cls))),
+      inputClasses.filter(isPadding),
       'px-3 is the 1.5rem (0.75rem each side), and no other padding class',
     ).toEqual(['px-3']);
     expect(
-      inputClasses.filter((cls) => BORDER_WIDTH.test(utility(cls))),
+      inputClasses.filter(isBorderWidth),
       'border is the 2px (1px each side), and no other border width',
     ).toEqual(['border']);
     const wrapperClasses = field().parentElement!.className.split(' ');
@@ -141,6 +159,60 @@ describe('BodyweightSection — its states', () => {
     expect(inputClasses, 'the input is text-base').toContain('text-base');
     expect(wrapperClasses, 'the wrapper is text-base, as the input is').toContain('text-base');
     expect(wrapperClasses).toContain(`narrow:min-w-[calc(${widestChars}ch+1.5rem+2px)]`);
+  });
+
+  it('the padding and border-width filter above knows every Tailwind 4 spelling of a padding or border width', () => {
+    // The case above is only as strict as its filter: a spelling it misses is an override it cannot
+    // see. One row per spelling, so a narrowed regex fails here by name.
+    for (const cls of [
+      'px-3',
+      'narrow:px-2',
+      '!px-2',
+      'md:!px-2',
+      'px-2!',
+      'pe-1',
+      'px-[length:4px]',
+      'narrow:px-[length:4px]',
+      '[&>*]:p-1',
+      'supports-[display:grid]:py-1',
+      'px-(--gutter)',
+    ]) {
+      expect(isPadding(cls), cls).toBe(true);
+    }
+    for (const cls of [
+      'border',
+      'narrow:border-0',
+      'border-2',
+      '!border-2',
+      'border-2!',
+      'border-x',
+      'border-t-2',
+      'border-s-4',
+      'border-[3px]',
+      'border-[0.5rem]',
+      'border-[length:3px]',
+      'border-[length:var(--w)]',
+      'border-(length:--w)',
+      'narrow:border-(length:--w)',
+    ]) {
+      expect(isBorderWidth(cls), cls).toBe(true);
+    }
+    for (const cls of [
+      'border-input',
+      'border-[#fff]',
+      'border-(--c)',
+      'border-(color:--c)',
+      'focus-visible:border-ring',
+      'border-solid',
+      'border-collapse',
+      'border-spacing-2',
+      'pointer-events-none',
+      'placeholder:text-muted-foreground',
+      'text-base',
+      'rounded-md',
+    ]) {
+      expect(isPadding(cls) || isBorderWidth(cls), cls).toBe(false);
+    }
   });
 
   it('the ✓ fills while a weight waits to be sent, and goes back to outline when emptied (3b-life-b B3)', () => {
