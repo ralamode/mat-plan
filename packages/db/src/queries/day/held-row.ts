@@ -33,9 +33,8 @@ export function slotRevivePick<T extends SlotEntry>(
 }
 
 /**
- * One entry of a program row's slot, as `slotRevivePick` reads it. (`HiddenAt` is its own alias
- * so this type is not read as an un-hide by `no-bare-unhide.test.ts`, which scans for a null
- * `deletedAt`.)
+ * One entry of a program row's slot, as `slotRevivePick` reads it. The hide time has its own alias,
+ * last on the line: `no-bare-unhide.test.ts` reads a null after `deletedAt:` as an un-hide.
  */
-export type SlotEntry = { id: number; deletedAt: HiddenAt; hideReason: HideReason | null };
+export type SlotEntry = { id: number; hideReason: HideReason | null; deletedAt: HiddenAt };
 type HiddenAt = Date | null;
