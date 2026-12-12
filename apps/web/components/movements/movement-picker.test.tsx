@@ -27,6 +27,7 @@ import {
   type MovementPickerData,
 } from '@/lib/movements/movement-option';
 import { CUSTOM_OPEN_AT_MOST } from '@/lib/movements/browse-view';
+import { code } from '@/test/source-scan';
 import { MOVEMENT_PICKER_COPY as COPY } from '@/lib/movements/movement-picker-copy';
 import { SHEET_COPY } from '@/components/ui/sheet';
 
@@ -1343,7 +1344,8 @@ describe('multi-select', () => {
 });
 
 /**
- * The picker's own modules, read as source, comments out (the shared scans' `code()` convention).
+ * The picker's own modules, read as source, comments out (the shared scans' `code()`, which parses
+ * the file, so a `/*` inside a string such as a glob does not hide the code after it).
  * ⚠️ cwd-relative paths, as in the scan above: under jsdom `import.meta.url` is not a `file:` URL.
  */
 const PICKER_DIRS = ['components/movements', 'lib/movements'];
@@ -1354,10 +1356,7 @@ const pickerSources = () =>
       .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f))
       .map((f) => {
         const path = `${dir}/${f}`;
-        const source = readFileSync(path, 'utf8')
-          .replace(/\/\*[\s\S]*?\*\//g, '')
-          .replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
-        return { path, source };
+        return { path, source: code(path) };
       }),
   );
 
