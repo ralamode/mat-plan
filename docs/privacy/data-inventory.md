@@ -101,13 +101,16 @@ only way a notice about minors' health data is worth anything.
 > to sentry.io. Sentry receives less; that report never carried personal data. No new processor,
 > column or reader. notice.md: no change.
 > 🔴 **§7 re-read 2026-12-12 for the migrator's failure line**: a migration that fails on an
-> existing row no longer prints that row into `migrate.yml`'s public log. Before, the failure reached
+> existing row no longer prints that row into the public logs of `migrate.yml` (production) and
+> `migrate-preview.yml` (the preview database), which run the same script. Before, the failure reached
 > Node unhandled and was printed whole: Postgres's message and `detail` (`Failing row contains (…)`,
-> `Key (…)=(…) is duplicated.`) inside drizzle's error. `db:migrate` now prints the SQLSTATE, the
-> constraint and the table only (`packages/db/scripts/migrate-failure.ts`). No run had failed before
-> the change (the last 60, checked 2026-12-12), so no row reached the log. `db:seed`, the job's next
-> step, writes reference data only and still prints its failure whole: a Tech-Debt row. GitHub
-> receives less. No new column, processor, reader or retention. notice.md: no change.
+> `Key (…)=(…) is duplicated.`) inside drizzle's error. `db:migrate` now prints the SQLSTATE, plus the
+> constraint and table only when the schema or a checked-in migration names them
+> (`packages/db/scripts/migrate-failure.ts`). One production run has ever failed: the workflow's first,
+> on 2026-07-20 (run 29768291103). Its log has expired and cannot be read; none has failed since.
+> Tech-Debt rows: "db:seed prints a failed seed's error whole into the public migrate log" (it writes
+> reference data only) and "The data inventory's GitHub row does not list the public Actions logs".
+> GitHub receives less. No new column, processor, reader or retention. notice.md: no change.
 > 🔴 **§1a / §2 re-read 2026-12-01 for `BETA1-G1`** (lane O's O4 test): every column of the
 > household tables is now named in §1a, or is an `id` or a content-free foreign key. No column,
 > processor, reader, export or retention changed; the description caught up with what was stored.
