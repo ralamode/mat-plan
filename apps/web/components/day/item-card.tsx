@@ -119,8 +119,20 @@ function SingleItem({
     >
       <ItemHeading item={item} label={label} onTint={onTint} />
       {noteUnit ? <OtherUnitNote item={item} from={noteUnit} id={noteId} onTint={onTint} /> : null}
-      <div className="mt-2 flex items-center gap-2">
-        <span className={cn('min-w-0 flex-1 text-sm', secondaryText(onTint))}>{left}</span>
+      {/* In a `compact:` card (L1-6) the row wraps: "Last time" (or "Done") on its own line, the
+          field, its unit and the ✓ under it at the right, so the text never paints over the field. */}
+      <div className="mt-2 flex items-center gap-2 compact:flex-wrap compact:justify-end">
+        <span
+          // With nothing to say it is only the spacer that pushes the controls right, which
+          // `compact:justify-end` does instead: hidden there, it costs the line no gap.
+          className={cn(
+            'min-w-0 flex-1 text-sm',
+            left ? 'compact:basis-full' : 'compact:hidden',
+            secondaryText(onTint),
+          )}
+        >
+          {left}
+        </span>
         {change.editable && item.unit ? (
           <>
             <ChangeInput

@@ -35,6 +35,32 @@
   }
 }
 
+/*
+ * `compact:` and `two-line:` — CONTAINER queries, on an element marked `@container` (a day page
+ * card, the workout band, a folded line; BETA1-G1 3a L1-6). They measure the box a layout must fit,
+ * not the screen, because the day page's widths mix rem (fields, text) with px (the 44px ✓, the 6px
+ * card padding, borders): a viewport rule misses 150% text on a 360px phone, page zoom and a
+ * superset's inset. Both thresholds are rem, so they still follow the browser's text size.
+ * - `compact:` below 17.5rem: the one-line set row with Previous beside it (Set 1.75rem + load 4rem
+ *   + reps 3.5rem + ✓ 3.5rem, Previous at least ~4.75rem) no longer fits. Never at 360px with
+ *   normal text (the card's content box is 302px = 18.9rem).
+ * - `two-line:` below 8.4rem + 60px: Set, load, reps and the ✓ no longer fit one line (the arithmetic
+ *   is in `docs/features/day-page.md` invariant 31). Only with large text on a small phone.
+ * ⚠️ Declared in this order on purpose: a `two-line:` rule is also inside `compact:`, and a later
+ * variant's rule wins a tie.
+ */
+@custom-variant compact {
+  @container (width < 17.5rem) {
+    @slot;
+  }
+}
+
+@custom-variant two-line {
+  @container (width < calc(8.4rem + 60px)) {
+    @slot;
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-brand: var(--brand);

@@ -375,6 +375,69 @@ describe('set rows, PREVIOUS and Add set, per set', () => {
   });
 });
 
+/** The table's seen-only rows (`aria-hidden`): a small card's "Set N" and "Previous:" lines. */
+const seenOnly = (el: HTMLElement) => [
+  ...table(el).querySelectorAll('tbody tr[aria-hidden="true"]'),
+];
+const previousLines = (el: HTMLElement) =>
+  seenOnly(el).filter((tr) => tr.textContent!.startsWith(DAY_COPY.previousLine));
+
+describe("a small card's own lines, seen only (chunk 3a L1-6)", () => {
+  it('each set has a "Set N" line above its row and a "Previous:" line under it, out of the accessibility tree', () => {
+    show(todayTwoPrograms);
+    const press = card('Heavy B', 'Push press');
+    const plan = item(todayTwoPrograms, 'Heavy B', 'Push press');
+    // One row per set to assistive technology, as at every width: the lines add none.
+    expect(bodyRows(press)).toHaveLength(plan.rows.length);
+    plan.rows.forEach((row, i) => {
+      const setRow = bodyRows(press)[i]!;
+      // Above it, "Set N" (its row header says the same to a screen reader).
+      const above = setRow.previousElementSibling!;
+      expect(above.getAttribute('aria-hidden')).toBe('true');
+      expect(above.textContent).toBe(DAY_COPY.setLine(row.set));
+      // Under it, Previous, in the parts the column shows.
+      const under = setRow.nextElementSibling!;
+      expect(under.getAttribute('aria-hidden')).toBe('true');
+      expect(under.textContent).toBe(
+        `${DAY_COPY.previousLine} ${valueParts(row.previous!).join(' ')}`,
+      );
+      // The Previous cell keeps its text for a screen reader.
+      expect(within(setRow).getAllByRole('cell')[0]!.textContent).toBe(
+        valueParts(row.previous!).join(' '),
+      );
+    });
+  });
+
+  it('no "Previous:" line for a set with no Previous (an added set), and none on a day that cannot be written', async () => {
+    mount(todayTwoPrograms);
+    const pushUps = () => card('Morning habits', 'Push-ups');
+    const sets = item(todayTwoPrograms, 'Morning habits', 'Push-ups').rows.length;
+    expect(previousLines(pushUps())).toHaveLength(sets);
+    await press(within(pushUps()).getByRole('button', { name: DAY_COPY.addSetTo('Push-ups') }));
+    expect(bodyRows(pushUps())).toHaveLength(sets + 1);
+    expect(previousLines(pushUps())).toHaveLength(sets);
+    cleanup();
+    show(closedDayLoggedOnly);
+    expect(document.querySelectorAll('table').length).toBeGreaterThan(0);
+    const lines = [...document.querySelectorAll('tbody tr[aria-hidden="true"]')];
+    expect(lines.filter((tr) => tr.textContent!.startsWith(DAY_COPY.previousLine))).toEqual([]);
+  });
+
+  it('a status line stays directly under its set, before the "Previous:" line (the ✕ under the ✓)', async () => {
+    mount(todayTwoPrograms);
+    const press = () => card('Heavy B', 'Push press');
+    const load = within(press()).getAllByRole('textbox')[0]!;
+    fireEvent.change(load, { target: { value: 'abc' } });
+    await act(async () => {
+      fireEvent.click(setTick(press(), 'Push press', 1));
+    });
+    const setRow = bodyRows(press())[0]!;
+    const next = setRow.nextElementSibling!;
+    expect(next.getAttribute('aria-hidden')).toBeNull();
+    expect(next.nextElementSibling!.textContent!.startsWith(DAY_COPY.previousLine)).toBe(true);
+  });
+});
+
 describe('L7: "Remove set n" on an added set never logged (chunk 3a L1-5)', () => {
   const PUSH_UPS = 'Push-ups';
   const pushUps = () => card('Morning habits', PUSH_UPS);

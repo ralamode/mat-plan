@@ -47,7 +47,12 @@ import { useRow } from './use-row';
  */
 /** The page's colour, where something sits on a workout's band: an item card, the "N not saved" chip. */
 export const ON_BAND_SURFACE_CLASS = 'bg-background';
-export const CARD_CLASS = `${ON_BAND_SURFACE_CLASS} rounded-xl border p-3`;
+/**
+ * An item's card. **A container** (`@container`): its rows lay out by the card's own content box
+ * (`compact:` and `two-line:`, `app/globals.css`), not the screen's (chunk 3a L1-6). At `narrow:` its
+ * side padding is 6px (the prototype's enlarged-text rule), so a set row keeps 12px more.
+ */
+export const CARD_CLASS = `${ON_BAND_SURFACE_CLASS} @container rounded-xl border p-3 narrow:px-[6px]`;
 export const LOGGED_CARD_CLASS = 'border-done';
 export const TINT_CLASS = 'bg-done-surface';
 export const secondaryText = (onTint: boolean) =>
@@ -78,8 +83,12 @@ export const CHANGED_FIELD_CLASS = `bg-background border-2 border-foreground ${F
 /** A button on the tint (Undo, the Change's ✕, "+ Add set"): the ✓'s outline, so the row's controls focus alike. */
 export { ON_TINT_BUTTON_FOCUS_CLASS } from '@/lib/constants';
 
+/**
+ * The ✓. In a `compact:` card it is 44 CSS px wide, the tap target's floor, not 2.75rem (88px at
+ * 200% text), and keeps its height (chunk 3a L1-6).
+ */
 export const TICK_CLASS =
-  'flex size-11 shrink-0 items-center justify-center rounded-lg border text-lg';
+  'flex size-11 shrink-0 items-center justify-center rounded-lg border text-lg compact:w-[44px]';
 
 /**
  * The item's name, prescription and notes. **What a row was logged against** (plan D7): on a day

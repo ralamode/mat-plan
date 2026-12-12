@@ -405,6 +405,7 @@ re-check; the desk put it in the same batch (`lane/day-page/narrow-set-row`). Ea
 | R8  | `UndoLine` wrapped in the lane's own `<li>` while an undo is possible; `UndoLine` unchanged                                                                                                                                      | lane                     | L1-4   |
 | R9  | The width rides `expectNoHorizontalOverflow`'s `label` argument (`e2e/contexts.ts:77`); no change to `contexts.ts`                                                                                                               | lane                     | L1-7   |
 | R10 | The page gutter (`PAGE_COLUMN_BOX_CLASS`, applied in `app-shell.tsx`) and `WORKOUT_BAND_CLASS`'s `-mx-4 px-4` narrow together at small widths, with `band-tokens.test.ts`; one UX reviewer at 360 px across the pages it changes | contract owner (R-batch) | L1-6   |
+| R11 | _Added 2026-12-11 (board day-page-10, B-20261211-2249):_ two container variants, `compact:` and `two-line:`, after `narrow:` in `app/globals.css`, and one sentence in `docs/design.md`                                          | lane (one-off)           | L1-6   |
 
 ## Test plan
 

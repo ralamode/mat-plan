@@ -90,6 +90,12 @@ export const DAY_COPY = {
   /** The set table (13b): its column headers, and what an empty Previous says to a screen reader. */
   set: 'Set',
   previous: 'Previous',
+  /**
+   * In a small card (L1-6): a set's Previous on its own line under the set ("Previous: 25 lb × 8"),
+   * and a two-line set's first line ("Set 2"). Both are seen only: the row's cells say the same.
+   */
+  previousLine: 'Previous:',
+  setLine: (set: number) => `Set ${set}`,
   reps: 'Reps',
   /** A number of reps in a sentence: `8 reps`, `1 rep`. */
   repsCount: (count: number) => plural(count, { one: '1 rep', other: `${count} reps` }),
