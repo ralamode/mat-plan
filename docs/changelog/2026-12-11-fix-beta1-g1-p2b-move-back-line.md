@@ -8,7 +8,7 @@
 - **What changed:**
   - The line people see is now the one that is announced. The extra sentence that points to the
     button ("Move back is at the bottom of the screen.") is still spoken and still not shown.
-  - Each move's confirmation is announced in full, including the pointer, even when two moves
+  - Each move's confirmation is still announced in full, including the pointer, when two moves
     say the same thing.
   - Move back stays marked as working until the answer replaces it, and ignores a tap in that
     moment, instead of flashing its label for one frame.

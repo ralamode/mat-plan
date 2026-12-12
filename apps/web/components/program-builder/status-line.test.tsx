@@ -11,10 +11,30 @@ import {
   type StatusAction,
 } from './status-line';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 /** Waits past the status line's clear-then-set frame. */
 const frames = () => act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+
+/**
+ * Frames by hand: `requestAnimationFrame` queues, and the returned `flush` runs one frame (what
+ * the frame queues runs at the next `flush`). A test can then tell "a frame later" from "a task
+ * later", and no timer races the assertions.
+ */
+function manualFrames() {
+  const queue: FrameRequestCallback[] = [];
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => queue.push(cb));
+  return () =>
+    act(() => {
+      for (const frame of queue.splice(0)) frame(0);
+    });
+}
+
+/** Lets a task run (a `setTimeout(0)`), with no frame. */
+const afterATask = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
 /** A bar as the program page builds it: the line first, the button only with an action. */
 function Bar({ onReady }: { onReady(api: { report: Report; seq: () => number }): void }) {
@@ -107,6 +127,7 @@ describe('the status line’s action (BETA1-G1 P2b)', () => {
   });
 
   it('an answer that drops the button in its own frame: the button leaves still pending', async () => {
+    const flush = manualFrames();
     let finish: () => void = () => {};
     const labels: string[] = [];
     const { report } = mount();
@@ -119,7 +140,7 @@ describe('the status line’s action (BETA1-G1 P2b)', () => {
         };
       });
     act(() => report('Moved.', 'status', action('m1', run)));
-    await frames();
+    flush();
     const seen = new MutationObserver(() => {
       const b = button();
       if (b) labels.push(`${b.textContent}|${b.getAttribute('aria-label')}`);
@@ -132,7 +153,11 @@ describe('the status line’s action (BETA1-G1 P2b)', () => {
     });
     fireEvent.click(button()!);
     await act(async () => finish());
-    await frames();
+    // A task later, before the frame (a `setTimeout` reset would have run): still pending.
+    await afterATask();
+    expect(button()!.textContent).toBe('Moving back…');
+    // One frame: the answer's report and the reset land together, and the button goes.
+    flush();
     seen.disconnect();
     expect(button()).toBeNull();
     expect(labels.length).toBeGreaterThan(0);
@@ -140,23 +165,25 @@ describe('the status line’s action (BETA1-G1 P2b)', () => {
   });
 
   it('a kept button (a retry) is live again in the frame after its answer, and ignores a tap before it', async () => {
+    const flush = manualFrames();
     let finish: () => void = () => {};
     const run = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
     const { report } = mount();
     const kept = action('m1', run);
     act(() => report('Moved.', 'status', kept));
-    await frames();
+    flush();
     fireEvent.click(button()!);
     // The retry: the same action, reported at once, then the run resolves.
     await act(async () => {
       report('Couldn’t move it back. Try again.', 'alert', kept);
       finish();
     });
+    await afterATask();
     // Still marked pending until the frame, so a tap now is ignored, as aria-disabled says.
     expect(button()!.getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(button()!);
     expect(run).toHaveBeenCalledTimes(1);
-    await frames();
+    flush();
     expect(button()!.textContent).toBe('Move back');
     expect(button()!.getAttribute('aria-disabled')).toBeNull();
     fireEvent.click(button()!);

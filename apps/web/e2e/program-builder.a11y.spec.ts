@@ -278,6 +278,11 @@ test('the bar with Move back meets the a11y bar at 360px and 195px (Beta 1 spec 
     exposed.indexOf(atTheBottomText(MOVE_BACK_COPY.moveBack)),
   ];
   expect(at >= 0 && then > at, `the line, then the pointer:\n${exposed}`).toBe(true);
+  expect(exposed.split(moved).length, `the line once:\n${exposed}`).toBe(2);
+  expect(
+    exposed.split(atTheBottomText(MOVE_BACK_COPY.moveBack)).length,
+    `the pointer once:\n${exposed}`,
+  ).toBe(2);
   await expect(page.getByText(moved, { exact: true })).toHaveCount(1);
   await expect(trigger).toBeFocused();
   await expectNoAxeViolations(page, 'the bar with Move back');

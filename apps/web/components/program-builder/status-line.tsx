@@ -33,6 +33,7 @@ export type Status = {
   /**
    * The report this line came from (`useStatusLine`'s count). A spoken line keys its two nodes by
    * it, so each report's are new nodes, and read, even if React batches the clear with the line.
+   * Only `useStatusLine` builds a spoken status: one built by hand without it gets fixed keys.
    */
   report?: number;
 };
