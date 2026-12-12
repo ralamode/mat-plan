@@ -20,6 +20,8 @@ export type DayContextValue = {
   actions: DayActions;
   /** The day cannot be written: not writable, or a write already answered `closed_day`. */
   readOnly: boolean;
+  /** An empty reps field copies the set before (L4): `DayScreenProps.copiesReps`. */
+  copiesReps: boolean;
   /** Says a sentence in the screen's live region. */
   /** `elsewhere`: another phone's change, said beside this phone's sentence (`announcements.ts`). */
   announce(message: string, kind?: AnnouncementKind): void;

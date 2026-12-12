@@ -40,6 +40,7 @@ export function ChangeInput({
   lineId,
   described,
   unitLineId = null,
+  noteId = null,
   tickRef,
   inputRef,
   className,
@@ -54,6 +55,8 @@ export function ChangeInput({
   described: boolean;
   /** The row's other-unit explanation (`rowUnitLine`'s id), so the field points at it too. */
   unitLineId?: string | null;
+  /** A note under the field that describes its number (L4's "as set n"), while it shows. */
+  noteId?: string | null;
   tickRef: React.RefObject<HTMLButtonElement | null>;
   inputRef: (el: HTMLInputElement | null) => void;
   className: string;
@@ -95,7 +98,7 @@ export function ChangeInput({
       }}
       aria-label={DAY_COPY.fieldLabel(name, fieldSpoken(item, field))}
       aria-describedby={
-        [described ? lineId : null, unitLineId].filter(Boolean).join(' ') || undefined
+        [described ? lineId : null, unitLineId, noteId].filter(Boolean).join(' ') || undefined
       }
       className={cn(
         INPUT_CLASS,

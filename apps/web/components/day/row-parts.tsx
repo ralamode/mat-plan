@@ -7,7 +7,7 @@ import {
   type RowValues,
   type Unit,
 } from '@mat-plan/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { INPUT_CLASS, NAME_WRAP_CLASS, SAVING_LABEL, TICK_FOCUS_CLASS } from '@/lib/constants';
@@ -345,37 +345,52 @@ export function RowInput({
 }) {
   const invalid = r.error?.invalid === true && (r.error.field ?? field) === field;
   const spoken = fieldSpoken(item, field);
+  const hintId = useId();
+  // L4 (chunk 3a § L1-2): an empty reps field shows the copy an empty ✓ stores, muted, and says so to
+  // a screen reader ("12 reps, as set 2", then the item's copy line). Gone once a number is typed.
+  const copy = field === 'reps' && r.copy && r.text.reps.trim() === '' ? r.copy : null;
   return (
-    <input
-      ref={inputRef}
-      {...numberFieldProps(field, last)}
-      value={r.text[field]}
-      onChange={(e) => r.setText(field, e.target.value)}
-      // Enter on the last field is the ✓. The field goes while the ✓ is in flight, so focus moves to
-      // the ✓ first, as Reload's does; a refused number brings it back to the field. Enter on an
-      // earlier field moves to the next one ("next" on a phone's keyboard).
-      onKeyDown={(e) => {
-        if (e.key !== 'Enter') return;
-        if (!last) {
-          e.preventDefault();
-          focusNextField(e.currentTarget);
-          return;
+    <>
+      <input
+        ref={inputRef}
+        {...numberFieldProps(field, last)}
+        value={r.text[field]}
+        onChange={(e) => r.setText(field, e.target.value)}
+        // Enter on the last field is the ✓. The field goes while the ✓ is in flight, so focus moves to
+        // the ✓ first, as Reload's does; a refused number brings it back to the field. Enter on an
+        // earlier field moves to the next one ("next" on a phone's keyboard).
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return;
+          if (!last) {
+            e.preventDefault();
+            focusNextField(e.currentTarget);
+            return;
+          }
+          tickRef.current?.focus();
+          void r.press(e.timeStamp);
+        }}
+        // The prescription's number: an empty ✓ logs it (plan D13). Not on a load that must be typed
+        // again (H9), where an empty ✓ is refused: a placeholder there would look already filled in.
+        placeholder={
+          field === 'quantity' && r.mustTypeLoad ? undefined : placeholderOf(item, field, r.copy)
         }
-        tickRef.current?.focus();
-        void r.press(e.timeStamp);
-      }}
-      // The prescription's number: an empty ✓ logs it (plan D13). Not on a load that must be typed
-      // again (H9), where an empty ✓ is refused: a placeholder there would look already filled in.
-      placeholder={field === 'quantity' && r.mustTypeLoad ? undefined : placeholderOf(item, field)}
-      aria-label={DAY_COPY.fieldLabel(name, spoken)}
-      aria-invalid={invalid || undefined}
-      aria-describedby={
-        [r.error ? errorId : null, rowUnitLine(r, errorId, unitNote).id]
-          .filter(Boolean)
-          .join(' ') || undefined
-      }
-      className={cn(INPUT_CLASS, className)}
-    />
+        aria-label={DAY_COPY.fieldLabel(name, spoken)}
+        aria-invalid={invalid || undefined}
+        aria-describedby={
+          [r.error ? errorId : null, rowUnitLine(r, errorId, unitNote).id, copy ? hintId : null]
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
+        // The copy as a placeholder in the muted text colour, which meets AA on the card (U2-S3).
+        className={cn(INPUT_CLASS, copy && 'placeholder:text-muted-foreground', className)}
+      />
+      {/* Read only through `aria-describedby`: hidden, so the cell does not say it twice. */}
+      {copy ? (
+        <span id={hintId} hidden>
+          {DAY_COPY.repsHint(copy.reps, copy.set)}
+        </span>
+      ) : null}
+    </>
   );
 }
 

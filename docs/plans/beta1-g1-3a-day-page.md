@@ -95,7 +95,7 @@ wired"), and the UI never offers a write its endpoint refuses:
 | What                                  | Shown only when                                                                                                       | Live from                                  |
 | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
 | L5's held numbers after a reload      | the row carries `unticked`                                                                                            | 2w's day read (owed line `:145`)           |
-| L4's copy                             | the day writer fills an absent field from the set before (P80): no runtime gate can see that, so L1-2 merges after it | the 2w writer PR that wires `copied` (P80) |
+| L4's copy                             | the page passes `copiesReps` (2026-12-12, chunk 2 thin slice § D4; replaces "L1-2 merges only after 2w's writer PR.") | 2c: it wires `rowCopy` into the day writer |
 | P4's old-day line                     | the day carries `movedAway`                                                                                           | `moveWorkout`'s integration PR             |
 | P4's new-day tag                      | a workout carries `moved`                                                                                             | the same                                   |
 | The toast's Move back                 | `dayActions.moveWorkout` is passed, and the receipt or re-read allows it (owed line `:102`)                           | the same                                   |
@@ -121,7 +121,7 @@ across all of them. Sizes exclude tests and docs.
 | L-0  | 1    | This plan                                                 | —                             | —                                                | docs     |
 | L1-w | 1    | The weigh-in's announcement joiner, for seat 2            | L12 (A-05)                    | L-0                                              | ~20      |
 | L1-1 | 1    | An un-ticked set keeps its numbers after a reload         | L5                            | L-0                                              | ~150     |
-| L1-2 | 1    | Where a set's numbers came from                           | L4                            | L1-5 (`use-row.ts`); R1; 2w's P80 writer         | ~200     |
+| L1-2 | 1    | Where a set's numbers came from                           | L4                            | L1-5 (`use-row.ts`); R1; 2c turns it on.         | ~200     |
 | L1-3 | 1    | A moved workout on the day page, and Move back            | P4; slice 3's lane L cell     | L-0                                              | ~250     |
 | L1-4 | 1    | Extras: add, remove, Undo                                 | L11                           | L-0; R2, R3                                      | ~350     |
 | L1-5 | 1    | The set table's last rules                                | L6, L7, L15                   | L1-1 (`use-row.ts`)                              | ~200     |
@@ -175,11 +175,12 @@ in L2-1. A `weigh-in-copy.test.ts` case, and the L17 word check over its output.
   fill source added to the shared fill). R1 asks for it in a form the screen can call. The screen uses
   it for three things only: the muted placeholder, the predicted shown value after ✓, and whether an
   empty field can be ticked (`readTyped`, `row-values.ts:149,169`).
-- **L1-2 merges only after 2w's writer PR wires `copied` (P80).** Until then the day writer fills an
-  absent field from the prescription alone (`log-row.ts:282`): a screen that showed "12, as set 2"
-  and sent the field absent would store the prescription's number, and an empty field the screen
-  let through would be refused `bad_value`. R1 lets the PR be built and tested against the fake; it
-  stays a draft until the writer is on `main`, and its e2e (L1-e, slice 1) proves the pair.
+- **L1-2 is gated on the page prop `copiesReps`, merges first and is inert until 2c sets it**
+  _(2026-12-12, replacing "L1-2 merges only after 2w's writer PR wires `copied`"; chunk 2 thin
+  slice § D4, ruling lane/day-page/l1-2-copies-reps)._ Without the prop the screen behaves as today.
+  2c passes it from `page.tsx` in the commit that wires `rowCopy` into the writer, so the ✓'s stored
+  reps and the copy shown change in one deploy; reverting 2c makes L1-2 inert again. Reps only, never
+  a load. The e2e over the live page (L1-e, slice 1) proves the pair after 2c.
 - **A muted field is sent as absent.** The client never sends the copied number, or the server stores
   it `typed` for good (`value-origins.ts:123`). Tested with an exact `toEqual` on the `logRow` input:
   no `reps` key.
@@ -188,6 +189,10 @@ in L2-1. A `weigh-in-copy.test.ts` case, and the L17 word check over its output.
   the first later set, only when the copy differs from the target: "Sets 3–4 copy set 2 (12). Change
   any that differ." (`day.copy.all.one/many`, `index.html:3417-3418`). Each muted field is described
   by `col.hint.reps` ("12 reps, as set 2", `:3451`) through `aria-describedby`.
+  _(2026-12-12, UX design round P1-2, accepted by the maintainer as board#93: the line is built under
+  the set table, before "+ Add set", naming only sets whose reps field is empty, so a ✓ that changes
+  which sets copy never moves the rows; the shipit says `Prototype: differs — copy line under the
+table`.)_
 - **The logged cell** reads "as set n" while set n still holds the number, "copied" otherwise
   (including set n un-ticked); `prescribed`, `last` and `unknown` read nothing. `rowResultSchema`
   carries no origins (`day-shapes.ts:602-611`), so the cell is predicted locally from the same rule

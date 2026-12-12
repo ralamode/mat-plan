@@ -118,6 +118,16 @@ export const DAY_COPY = {
   copied: 'copied',
   copiedFrom: (n: number) => `copied from set ${n}`,
   /**
+   * L4 (chunk 3a § L1-2): the line under an item's set table when its empty sets copy set n's reps,
+   * and the sr-only hint each muted reps field is described by (the prototype's `day.copy.all.one`,
+   * `day.copy.all.many` and `col.hint.reps`, `index.html:3417-3418, 3451`).
+   */
+  copyLine: (from: number, to: number, n: number, value: string) =>
+    from === to
+      ? `Set ${from} copies set ${n} (${value}). Change it if it differs.`
+      : `Sets ${from}–${to} copy set ${n} (${value}). Change any that differ.`,
+  repsHint: (value: number, n: number) => `${value} reps, as set ${n}`,
+  /**
    * L7 (chunk 3a L1-5): an added set never logged, removed by the control in "+ Add set"'s place:
    * its visible text, its accessible name (the item and that nothing is lost), and what is said
    * (the prototype's `day.removeSet`, `day.removeSetLabel`, `day.announce.setRemoved`).
@@ -222,6 +232,8 @@ export const DAY_COPY = {
   },
   announce: {
     logged: (name: string) => `${name} logged`,
+    /** L4: a ✓ whose empty reps took the set before's (chunk 3a § L1-2), only when nothing was typed there. */
+    loggedCopied: (name: string, n: number) => `${name} logged, ${DAY_COPY.copiedFrom(n)}`,
     changed: (name: string, from: string, to: string) => `${name} changed from ${from} to ${to}`,
     changedBack: (name: string, to: string) => `${name} changed back to ${to}`,
     cancelled: (name: string) => `${name}: change cancelled`,

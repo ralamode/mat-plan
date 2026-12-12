@@ -17,7 +17,7 @@ import {
   yesterdayEditedAfterLogging,
   yesterdayHalfDone,
 } from '@mat-plan/shared/program/fixtures';
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createFakeDayActions } from '@/app/design/program/fakes';
@@ -1116,5 +1116,185 @@ describe('the coach label (12c-ii, D40)', () => {
     expect(
       within(card(workoutName, removed[0]!.name)).getByText(SUPERVISION_LABELS.coach),
     ).toBeTruthy();
+  });
+});
+
+describe('L4: an empty reps field copies the set before (chunk 3a § L1-2)', () => {
+  // Heavy B's Push press: four sets of 6 reps at 20 lb, none logged.
+  const NAME = 'Push press';
+  const pp = () => card('Heavy B', NAME);
+  const reps = (set: number) => setField(pp(), NAME, set, SPOKEN.reps);
+  const tickOf = (set: number) => setTick(pp(), NAME, set);
+  /** What a logged set's reps cell says of a copy ("as set 1", "copied"), or null. */
+  const noteOf = (set: number) =>
+    tickOf(set)
+      .closest('tr')!
+      .querySelector('span.block, label.block')
+      ?.textContent?.replace(/ /g, ' ') ?? null;
+  const line = (from: number, to: number, n: number, value: number) =>
+    DAY_COPY.copyLine(from, to, n, String(value));
+  async function logSet(set: number, value: string) {
+    fireEvent.change(reps(set), { target: { value } });
+    await press(tickOf(set));
+  }
+
+  it('is off unless the page copies: the placeholder stays the prescription’s, and no line', async () => {
+    mount(todayTwoPrograms);
+    await logSet(1, '8');
+    expect(reps(2).getAttribute('placeholder')).toBe('6');
+    expect(within(pp()).queryByText(line(2, 4, 1, 8))).toBeNull();
+    expect(describedTexts(reps(2))).toEqual([]);
+  });
+
+  it('shows the copy as a muted placeholder, never a value, described by its hint, with the copy line', async () => {
+    mount(todayTwoPrograms, { copiesReps: true });
+    // Nothing logged before set 2 yet: the prescription's, as today.
+    expect(reps(2).getAttribute('placeholder')).toBe('6');
+    await logSet(1, '8');
+    expect(within(pp()).getByText(line(2, 4, 1, 8)).tagName).toBe('P');
+    for (const set of [2, 3, 4]) {
+      expect(reps(set).getAttribute('placeholder')).toBe('8');
+      expect(reps(set).value).toBe('');
+      expect(reps(set).className.split(/\s+/)).toContain('placeholder:text-muted-foreground');
+      // One sentence each, not the line again (plan § L1-2; #1066 UX P2-2).
+      expect(describedTexts(reps(set))).toEqual([DAY_COPY.repsHint(8, 1)]);
+    }
+    // Reps only, never a load.
+    expect(setField(pp(), NAME, 2, SPOKEN.lb).getAttribute('placeholder')).toBe('20');
+    // Typed over, the field is described by nothing of the copy, and keeps what was typed.
+    fireEvent.change(reps(2), { target: { value: '7' } });
+    expect(reps(2).value).toBe('7');
+    expect(describedTexts(reps(2))).toEqual([]);
+    // The line still names the sets that copy: set 2 is typed, so 3–4.
+    expect(within(pp()).getByText(line(3, 4, 1, 8))).toBeTruthy();
+  });
+
+  it('a copy equal to the prescription’s reps is no copy: no line, the prescription’s placeholder', async () => {
+    mount(todayTwoPrograms, { copiesReps: true });
+    await logSet(1, '6');
+    expect(reps(2).getAttribute('placeholder')).toBe('6');
+    expect(describedTexts(reps(2))).toEqual([]);
+    expect(within(pp()).queryByText(/copy set/)).toBeNull();
+  });
+
+  it('an empty ✓ sends no reps, shows the copy "as set 1", and says it was copied', async () => {
+    const control = mount(todayTwoPrograms, { copiesReps: true });
+    await logSet(1, '8');
+    await press(tickOf(2));
+    // The muted number is never sent: the writer fills it, stored `copied` (value-origins.ts).
+    expect(control.actions.logRow.mock.calls[1]![0].values).toEqual({ quantities: [] });
+    expect(within(tickOf(2).closest('tr')!).getByText('8')).toBeTruthy();
+    expect(noteOf(2)).toBe(DAY_COPY.asSet(1));
+    expect(status()).toBe(DAY_COPY.announce.loggedCopied(DAY_COPY.setLabel(NAME, 2), 1));
+    // The page's data has caught up (the fake stores the origin): it still says so.
+    const stored = item(control.plan, 'Heavy B', NAME).rows.find((r) => r.set === 2)!.logged;
+    expect(stored?.origins?.reps).toEqual({ origin: 'copied', set: 1 });
+    expect(noteOf(2)).toBe(DAY_COPY.asSet(1));
+    // Set 1 typed, never copied: nothing under it.
+    expect(noteOf(1)).toBeNull();
+  });
+
+  it('a number typed equal to the copy is typed: no note, and a plain sentence', async () => {
+    const control = mount(todayTwoPrograms, { copiesReps: true });
+    await logSet(1, '8');
+    await logSet(2, '8');
+    expect(control.actions.logRow.mock.calls[1]![0].values).toEqual({ quantities: [], reps: 8 });
+    expect(noteOf(2)).toBeNull();
+    expect(status()).toBe(DAY_COPY.announce.logged(DAY_COPY.setLabel(NAME, 2)));
+  });
+
+  it('reads "copied" once set 1 is un-ticked, and "as set 1" again when it is ticked back', async () => {
+    mount(todayTwoPrograms, { copiesReps: true });
+    await logSet(1, '8');
+    await press(tickOf(2));
+    await press(tickOf(1));
+    expect(tickOf(1).getAttribute('aria-pressed')).toBe('false');
+    expect(noteOf(2)).toBe(DAY_COPY.copied);
+    // Set 1's field holds 8 again (L5): ✓ untouched re-ticks it.
+    await press(tickOf(1));
+    expect(noteOf(2)).toBe(DAY_COPY.asSet(1));
+  });
+
+  it('an un-ticked copied set ✓’d back unchanged keeps "as set 1"', async () => {
+    const control = mount(todayTwoPrograms, { copiesReps: true });
+    await logSet(1, '8');
+    await press(tickOf(2));
+    await press(tickOf(2));
+    expect(reps(2).value).toBe('8');
+    await press(tickOf(2));
+    expect(control.actions.retickRow).toHaveBeenCalledTimes(1);
+    expect(noteOf(2)).toBe(DAY_COPY.asSet(1));
+  });
+
+  it('where the page offers Change, the note sits under the logged reps field until it is typed over', async () => {
+    mount(todayTwoPrograms, { copiesReps: true, change: true });
+    await logSet(1, '8');
+    await press(tickOf(2));
+    // A logged set's reps are a Change field here (the live page's shape since 12d).
+    expect(reps(2).value).toBe('8');
+    expect(noteOf(2)).toBe(DAY_COPY.asSet(1));
+    // The note describes the field and sits inside its 44px box, over its bottom padding, so the
+    // row keeps its height when the save answers (#1066 UX P1-1, P2-3); taps pass through it.
+    const note = tickOf(2).closest('tr')!.querySelector('span.block')!;
+    expect(describedTexts(reps(2))).toContain(note.textContent);
+    expect(note.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(['absolute', 'pointer-events-none']),
+    );
+    expect(reps(2).className.split(/\s+/)).toEqual(expect.arrayContaining(['h-11', 'pb-4']));
+    fireEvent.change(reps(2), { target: { value: '9' } });
+    expect(noteOf(2)).toBeNull();
+    // Typed over, no padding is kept for it.
+    expect(reps(2).className.split(/\s+/)).not.toContain('pb-4');
+  });
+
+  it('names only the sets that copy: a typed set between them splits the line', async () => {
+    mount(todayTwoPrograms, { copiesReps: true });
+    await logSet(1, '8');
+    fireEvent.change(reps(3), { target: { value: '7' } });
+    expect(within(pp()).getByText(line(2, 2, 1, 8))).toBeTruthy();
+    expect(within(pp()).getByText(line(4, 4, 1, 8))).toBeTruthy();
+    expect(within(pp()).queryByText(line(2, 4, 1, 8))).toBeNull();
+  });
+
+  it('copies what the writer will hold, not what a tap kept behind a save shows (#1066 F1)', async () => {
+    const { control, hold } = mountHeld(todayTwoPrograms, undefined, { copiesReps: true });
+    await logSet(1, '8');
+    const gate = (hold.gate = held());
+    await logSet(2, '10');
+    // A second tap a second later: an un-tick kept until set 2's save answers and sent after it,
+    // so set 3's ✓, sent before it, is filled by the writer from set 2's 10.
+    await press(tickOf(2));
+    expect(reps(3).getAttribute('placeholder')).toBe('10');
+    expect(within(pp()).getByText(line(3, 4, 2, 10))).toBeTruthy();
+    await press(tickOf(3));
+    expect(noteOf(3)).toBe(DAY_COPY.asSet(2));
+    await gate.resolve();
+    const stored = item(control.plan, 'Heavy B', NAME).rows.find((r) => r.set === 3)!.logged;
+    expect(stored?.values.reps).toBe(10);
+    expect(stored?.origins?.reps).toEqual({ origin: 'copied', set: 2 });
+    // Set 2's kept un-tick has gone through: set 3 keeps 10, no longer what set 2 shows.
+    await waitFor(() => expect(control.actions.untickRow).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(noteOf(3)).toBe(DAY_COPY.copied));
+  });
+
+  it('a fast ✓ on set 3 while set 2 saves copies what set 2 shows, not the page’s data', async () => {
+    const { control, hold } = mountHeld(todayTwoPrograms, undefined, { copiesReps: true });
+    const gate = (hold.gate = held());
+    await logSet(2, '9');
+    expect(tickOf(2).getAttribute('aria-busy')).toBe('true');
+    expect(reps(3).getAttribute('placeholder')).toBe('9');
+    expect(describedTexts(reps(3))).toEqual([DAY_COPY.repsHint(9, 2)]);
+    expect(within(pp()).getByText(line(3, 4, 2, 9))).toBeTruthy();
+    // Set 1, before any logged set, copies nothing.
+    expect(reps(1).getAttribute('placeholder')).toBe('6');
+    await press(tickOf(3));
+    expect(control.actions.logRow.mock.calls[1]![0]).toMatchObject({ set: 3 });
+    expect(control.actions.logRow.mock.calls[1]![0].values).toEqual({ quantities: [] });
+    expect(noteOf(3)).toBe(DAY_COPY.asSet(2));
+    await gate.resolve();
+    const stored = item(control.plan, 'Heavy B', NAME).rows.find((r) => r.set === 3)!.logged;
+    expect(stored?.values.reps).toBe(9);
+    expect(stored?.origins?.reps).toEqual({ origin: 'copied', set: 2 });
+    expect(noteOf(3)).toBe(DAY_COPY.asSet(2));
   });
 });
