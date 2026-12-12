@@ -323,6 +323,8 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
     bodyweightSection(page),
     'the logged weigh-in and its change line at 320px, 200% text',
   );
+  // The logged row's Change (and every other control) stays a 44px target at this size.
+  await expectTapTargets(page, 'the logged weigh-in at 320px, 200% text');
   await expectNoAxeViolations(page, 'the logged weigh-in and its change line at 320px, 200% text');
 
   // ── L2-3: the same note on Change, measured from yesterday's, never from the row being changed ─
