@@ -232,6 +232,8 @@ export const DAY_COPY = {
   },
   announce: {
     logged: (name: string) => `${name} logged`,
+    /** L4: a ✓ whose empty reps took the set before's (chunk 3a § L1-2), only when nothing was typed there. */
+    loggedCopied: (name: string, n: number) => `${name} logged, ${DAY_COPY.copiedFrom(n)}`,
     changed: (name: string, from: string, to: string) => `${name} changed from ${from} to ${to}`,
     changedBack: (name: string, to: string) => `${name} changed back to ${to}`,
     cancelled: (name: string) => `${name}: change cancelled`,

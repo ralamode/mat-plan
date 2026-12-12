@@ -42,6 +42,7 @@ describe('readTyped', () => {
       values: { quantities: [] },
       shown: { quantities: [{ slot: primary, unit: 'min', value: 5 }] },
       empty: true,
+      copiedFrom: null,
     });
   });
 
@@ -114,6 +115,7 @@ describe('readTyped on a set with reps', () => {
       values: { quantities: [] },
       shown: { quantities: [{ slot: primary, unit: 'lb', value: 25 }], reps: 8 },
       empty: true,
+      copiedFrom: null,
     });
   });
 
@@ -478,14 +480,32 @@ describe('the copy from the set before (L4, chunk 3a § L1-2)', () => {
       values: { quantities: [] },
       shown: { quantities: [{ slot: primary, unit: 'lb', value: 25 }], reps: 12 },
       empty: true,
+      // The set the stored reps will say they came from: the writer's rule, predicted.
+      copiedFrom: 2,
     });
   });
 
-  it('typed reps are never replaced by the copy', () => {
+  it('typed reps are never replaced by the copy, and say no set', () => {
     expect(readTyped(bench, { quantity: '', reps: '6' }, { copy })).toMatchObject({
       ok: true,
       values: { reps: 6 },
       shown: { reps: 6 },
+      copiedFrom: null,
+    });
+  });
+
+  it('reps sent as an un-ticked set held them keep its copy’s set (L5); changed, they are typed', () => {
+    const held = {
+      values: { quantities: [], reps: 12 },
+      origins: { quantities: [], reps: { origin: 'copied' as const, set: 1 } },
+    };
+    expect(readTyped(bench, { quantity: '', reps: '12' }, { held })).toMatchObject({
+      ok: true,
+      copiedFrom: 1,
+    });
+    expect(readTyped(bench, { quantity: '', reps: '11' }, { held })).toMatchObject({
+      ok: true,
+      copiedFrom: null,
     });
   });
 

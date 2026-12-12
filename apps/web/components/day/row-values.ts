@@ -14,7 +14,9 @@ import {
   UNIT_DIMENSION_BY_CODE,
   UNIT_LABELS,
   UNIT_SINGULAR_LABELS,
+  VALUE_ORIGIN,
   type DayItem,
+  type HeldRow,
   type RowCopy,
   type RowValues,
   type Unit,
@@ -149,9 +151,13 @@ export function otherUnitLoad(item: DayItem, values: RowValues): string | null {
 export function readTyped(
   item: DayItem,
   text: RowText,
-  { fillQuantity = true, copy = null }: { fillQuantity?: boolean; copy?: RowCopy | null } = {},
+  {
+    fillQuantity = true,
+    copy = null,
+    held,
+  }: { fillQuantity?: boolean; copy?: RowCopy | null; held?: HeldRow } = {},
 ):
-  | { ok: true; values: RowValues; shown: RowValues; empty: boolean }
+  | { ok: true; values: RowValues; shown: RowValues; empty: boolean; copiedFrom: number | null }
   | { ok: false; problem: TypedProblem; field: RowField } {
   const values: RowValues = { quantities: [] };
   const fields = fieldsOf(item);
@@ -185,9 +191,20 @@ export function readTyped(
   // numbers, and where a field was left empty the copy (L4, reps only) or the prescription's. The
   // copy itself is never sent (`values` has no reps): the writer fills it, stored `copied`. A refusal
   // past the checks above (a target in another unit than the item's) names the first field.
-  const shown = fillRowWithOrigins(item, values, item.target, undefined, copy)?.values ?? null;
-  if (!shown) return { ok: false, problem: 'out_of_range', field: first };
-  return { ok: true, values, shown, empty: fields.every((field) => text[field].trim() === '') };
+  // `held` (what an un-ticked set held) changes no number, only the origins: a reps sent equal to the
+  // held ones keeps a held `copied` and its set (L5), which `copiedFrom` reads.
+  const filled = fillRowWithOrigins(item, values, item.target, held, copy);
+  if (!filled) return { ok: false, problem: 'out_of_range', field: first };
+  const reps = filled.origins?.reps;
+  return {
+    ok: true,
+    values,
+    shown: filled.values,
+    empty: fields.every((field) => text[field].trim() === ''),
+    // The set the stored reps will say they came from (L4), predicted by the writer's own rule:
+    // `rowResultSchema` carries no origins, so the logged cell reads this until the page's data does.
+    copiedFrom: reps?.origin === VALUE_ORIGIN.copied ? (reps.set ?? null) : null,
+  };
 }
 
 /**
