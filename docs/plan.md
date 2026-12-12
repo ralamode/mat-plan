@@ -2836,7 +2836,7 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
 <a id="purge-1"></a>
 
 - **PURGE-1 — the waitlist and unused invitations are cleared on a schedule, not by hand.**
-  _(maintainer, 2026-12-11; not scoped.)_ Two stores of email addresses, from people waiting to be
+  _(maintainer, 2026-12-11; Beta 1, before the first invite.)_ Two stores of email addresses, from people waiting to be
   invited and from invited adults who never set up, have retention rules that only a person carries
   out. The published notice says so ("a clean-up we run by hand"):
   - **The waitlist at Clerk**, emptied by hand today: an entry is removed when its invitation goes
@@ -2905,8 +2905,10 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     adds no second delete path for admissions. Clerk's waitlist removal goes through Clerk's Backend
     API, which nothing in the repo calls for the waitlist today. Confirm the call against the
     installed version before planning.
-  - **Release: the maintainer's call.** It is not added to `docs/roadmap.md`'s release table until
-    it is scoped.
+  - **Release: Beta 1, gate 1a, before "Invite family 1"** _(maintainer, 2026-12-11)_. It sits on
+    the invite's path next to the `OPS-3` drill ([beta-1.md](./milestones/beta-1.md) → "What gates
+    the invite without being on the path"). **It owes its own plan before it is built:** where the
+    job runs, its secrets and its permissions, so the security and privacy lenses apply.
   - **Owes when it is planned:** a plan with its panel (a runner that writes production: the plan
     threshold, the security and privacy lenses, and a Codex read in round 1). The notice and the
     [data inventory](./privacy/data-inventory.md) are updated in the same PR as the behaviour. The

@@ -4,4 +4,4 @@
   expiry, from when invitations start being recorded. The row records the maintainer's ask to make
   the scheduled parts a job. It also lists the questions a plan must answer first: where the job
   runs, what it may delete, the consent-form check a person still makes, what a run may print and
-  record, Clerk's side, and the notice's wording afterwards. No behaviour changes yet.
+  record, Clerk's side, and the notice's wording afterwards. The maintainer placed it in Beta 1, before the first invite, with its own plan first. No behaviour changes yet.

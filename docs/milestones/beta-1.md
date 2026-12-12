@@ -886,7 +886,8 @@ first entry.
 - **Slice 5 is last because it alone waits for the maintainer:** `copyStarter` and the starter's
   first line wait for The Daily Five's confirmation.
 - **What gates the invite without being on the path starts now:** lane O's documents, the `OPS-3`
-  drill, and the check of the spec's assumption A3 need no contract
+  drill, `PURGE-1`'s plan and job (the waitlist and unused invitations cleared on a schedule,
+  [row](../plan.md#purge-1); added 2026-12-11), and the check of the spec's assumption A3 need no contract
   ([parallel-work](../parallel-work.md) → "Start the hidden gates early").
 
 **The migration queue's order is (a), (d), (b), (c), (e), then (f) to (k).** The letters keep the
