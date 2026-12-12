@@ -682,7 +682,7 @@ gantt
   O5's runbook entries are on main                     :milestone, o5m, after o5r, 0d
   Chunk 1 - migration (a), seen applied                :done,   ma, after ga o4m, 1d
   Chunk 1 - migration (d), admissions                  :done,   md, after ma, 1d
-  Chunk 1 - migration (b)                              :        mb, after md, 1d
+  Chunk 1 - migration (b)                              :active, mb, after md, 1d
   Chunk 1 - migration (c)                              :        mc, after mb o5m priv3, 1d
   Chunk 1 - migration (e)                              :        me, after mc c03, 1d
   Chunk 2 - the thin slice (slice 1)                   :active, ts, after ma, 2d
