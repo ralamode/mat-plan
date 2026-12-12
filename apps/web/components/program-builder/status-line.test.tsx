@@ -156,6 +156,7 @@ describe('the status line’s action (BETA1-G1 P2b)', () => {
     // A task later, before the frame (a `setTimeout` reset would have run): still pending.
     await afterATask();
     expect(button()!.textContent).toBe('Moving back…');
+    expect(button()!.getAttribute('aria-disabled')).toBe('true');
     // One frame: the answer's report and the reset land together, and the button goes.
     flush();
     seen.disconnect();
