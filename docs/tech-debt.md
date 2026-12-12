@@ -1542,7 +1542,11 @@ success.` Harmless there — nothing referenced the files yet.
   reach, the exact shape [OPS-1](./plans/ops-1-preview-isolation.md) rejected for previews. When this
   is built it must branch the **`mat-plan-preview`** project or use an anonymized snapshot. The
   rehearsal value (real row counts) is partly lost that way, which is a trade to make deliberately.
-- **Proposed fix:** a PR job that cuts a Neon branch from `main` and applies the migration against it
+- **Plan (2026-12-12, in review):** [td-neon-branch-rehearsal.md](./plans/td-neon-branch-rehearsal.md)
+  re-scopes the fix below in two halves: an upgrade apply in CI (the base's migrations and seeded
+  fixtures, then the PR's migrations on top; no credential) and a guarded, timed rehearsal on a child
+  branch of production that the maintainer runs for data-shaped migrations.
+- **Proposed fix (the original, superseded by the plan above):** a PR job that cuts a Neon branch from `main` and applies the migration against it
   (the one gate AGENTS.md → "Local hooks vs CI merge-gates" still lists as NOT wired). Needs a Neon API token in repo secrets and a
   create/delete branch step — the reason it has been deferred is credentials plus per-PR cost, not
   difficulty. Trigger: the first migration whose risk is **data-shaped** (a backfill over real row counts)
