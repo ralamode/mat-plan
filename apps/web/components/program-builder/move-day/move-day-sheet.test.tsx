@@ -188,7 +188,9 @@ describe('Move day, over the preview fake (BETA1-G1 P2a)', () => {
     expect(within(dialog()).getByText(alreadyMovedText(MONDAY, tuesday, TODAY))).toBeTruthy();
   });
 
-  it('a moved entry the read sends without its from-day still reads "moved from" its own day', () => {
+  // The read always sends a moved entry's fromDay (program-shapes.ts); this pins the hint's gate
+  // on isMoved alone, against an input that breaks that contract.
+  it('a moved entry sent without its from-day (off contract) still reads "moved from" its own day', () => {
     const tuesday = addDays(TODAY, 3);
     stubPage(vi.fn(), heavyAOnTuesday(undefined));
     open();

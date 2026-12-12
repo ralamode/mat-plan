@@ -10,5 +10,5 @@
 - **What changed:**
   - The hint names the workout's own day, the same day the picked line, the row and "Its own day"
     name, and the day a move home puts it back on. A workout moved once reads as before.
-  - A moved workout whose page data lacks the last move's day still gets its hint, read out with
-    its choice.
+  - The hint and what a screen reader reads with the choice now come from one value, so they can
+    no longer get out of step.
