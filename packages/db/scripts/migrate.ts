@@ -46,8 +46,8 @@ try {
 } catch (err) {
   // 🔴 Never print `err`: its message, `cause` and stack can hold a row's values, and migrate.yml's
   // log is public. migrate-failure.ts says what each field can carry and what is printed instead.
+  process.exitCode = 1; // first, so nothing below can leave a failure exiting 0
   for (const line of migrateFailureLines(err, migrationsFolder)) console.error(line);
-  process.exitCode = 1;
 } finally {
   const stop = new AbortController();
   const closed = await Promise.race([
