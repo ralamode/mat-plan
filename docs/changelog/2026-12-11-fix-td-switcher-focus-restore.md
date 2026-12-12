@@ -8,7 +8,7 @@
   - Now focus stays on the athlete just opened, first in the loading placeholder's row and then on
     the page itself, with the focus ring showing. If that name has wrapped below the bottom of a
     short screen, the page scrolls to show it.
-- **Not covered:** a switch made with a touch screen reader (VoiceOver, TalkBack) has not been
-  checked on a device. It may still land with no cue; [tech-debt.md](../tech-debt.md) has the entry.
+- **Not covered:** a switch made with a touch screen reader (VoiceOver, TalkBack) or with switch
+  control in tap mode has not been checked on a device. It may still land with no cue; [tech-debt.md](../tech-debt.md) has the entry.
 - **Code:** `components/layout/nav-rail-memory.tsx` (the rail's focus flag now records which of the
   two navs focus was in); tests in `nav-rail-memory.test.tsx` and `e2e/a11y.spec.ts`.

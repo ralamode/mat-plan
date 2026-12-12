@@ -75,12 +75,13 @@ import {
  * the switcher, or neither), and a restore goes back to that nav's `aria-current` link: the pill of
  * the athlete just opened, which a screen reader reads with "current page", the landing cue the
  * day page's title does not give. Unlike the rail's, it may scroll the page (see `restoreNavFocus`).
- * ⚠️ **Keyboard focus only**, as for the rail: a tap clears the flag, so a touch screen reader's
- * switch (VoiceOver, TalkBack) is not restored unless the activation moves DOM focus without a
- * `pointerdown`, which no device check has shown (`docs/tech-debt.md`). The fallback's row (`RememberedSwitcher`) restores on its own
- * mount, the landed row through the shell's `RememberRail` (the page renders the row in the same
- * commit). A fallback that cannot trust the memory draws neither nav, so it restores nothing and
- * the flag waits for the landed page.
+ * ⚠️ **Keyboard focus only**, as for the rail: a tap clears the flag, so a switch made with a touch
+ * screen reader (VoiceOver, TalkBack) or switch control in tap mode is not restored unless the
+ * activation moves DOM focus without a `pointerdown`, which no device check has shown
+ * (`docs/tech-debt.md`). The fallback's row (`RememberedSwitcher`) is restored by the fallback's
+ * rail mount (its own mount is a backstop), the landed row by the shell's `RememberRail` (the page
+ * renders the row in the same commit). A fallback that cannot trust the memory draws neither nav,
+ * so it restores nothing and the flag waits for the landed page.
  *
  * The flag **expires**, as `lib/a11y/focus-handoff.ts`'s claims do, because a late mount must never
  * pull someone back from where they went: a restore clears it before calling `focus()` (one shot per
