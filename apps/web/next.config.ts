@@ -3,21 +3,30 @@ import type { NextConfig } from 'next';
 
 /**
  * Next.js's OWN telemetry is off, for the reason Clerk's and Sentry's are below. `next build` and
- * `next dev` POST an install id, a salted hash of the git remote, machine details and feature-usage
- * events to `telemetry.nextjs.org`. No app-user data, but an SDK deciding on its own what to send to
- * a vendor is the trade this file declines.
+ * `next dev` POST an install id, a salted hash of the git remote, machine details and
+ * feature-usage events to `telemetry.nextjs.org`. No app-user data, but an SDK deciding on its own
+ * what to send to a vendor is the trade this file declines.
  *
- * It is a process variable, not an `env` entry: `env` is inlined into the bundles and never reaches
- * Next's own collector. Setting it HERE covers CI, every Vercel build and every `pnpm dev` with no
- * variable to remember per environment, because Next evaluates this file before it starts the
- * collector. Read in the installed `next` (16.5.0): `build/index.js` loads this config (`:505`)
- * before `new Telemetry` (`:563`), which reads the variable in its constructor; under `next dev` the
- * server child loads it before its own `new Telemetry` (`server/lib/router-server.js:165`) and sends
- * the value to the CLI parent with its ready message (`server/lib/start-server.js:585`); the parent
- * creates its collector only after that message (`cli/next-dev.js:155-160`). Any non-empty value disables it (`telemetry/storage.js:315`).
+ * It is a process variable, not an `env` entry: `env` is inlined into the bundles and never
+ * reaches Next's own collector. Setting it HERE covers CI, every Vercel build and every `pnpm dev`
+ * with no variable to remember per environment, because Next evaluates this file before it starts
+ * the collector. Read in the installed `next` (16.5.0): `build/index.js` loads this config
+ * (`:505`) before `new Telemetry` (`:563`), which reads the variable in its constructor. Under
+ * `next dev` the server child loads it before its own `new Telemetry`
+ * (`server/lib/router-server.js:165`) and sends the value to the CLI parent with its ready message
+ * (`server/lib/start-server.js:585`); the parent creates its collector only after that message
+ * (`cli/next-dev.js:155-160`). Any non-empty value disables it (`telemetry/storage.js:315`).
  *
- * ⚠️ `pnpm exec next telemetry status` still prints "Enabled": that command does not load this file,
- * and nothing it sends is in question. Re-read the line numbers above on a Next bump.
+ * ⚠️ Two commands do not load this file, so they still read telemetry as on.
+ * `pnpm exec next telemetry status` prints "Enabled" and sends nothing.
+ * `next internal agent-feedback-instructions` (`cli/internal/agent-feedback-instructions.js:58`)
+ * runs only for `experimental.agentFeedback`, which is off by default and unset here; re-read this
+ * before turning it on.
+ *
+ * ⚠️ Under `next dev`, editing a `.env*` file reloads the environment without this line
+ * (`server/lib/router-utils/setup-dev-bundler.js:705-708`). Harmless in 16.5.0, whose collectors
+ * keep the value they were built with, but not if a later Next builds a new one after a reload.
+ * Re-read the line numbers above on a Next bump.
  */
 process.env.NEXT_TELEMETRY_DISABLED = '1';
 
