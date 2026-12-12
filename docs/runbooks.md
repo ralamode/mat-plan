@@ -1309,8 +1309,9 @@ build, so the deployments built before a rotation have to be purged, not merely 
 ### `CLAUDE_CODE_OAUTH_TOKEN` (the `@claude review` workflow, DX-1)
 
 **Dormant by choice since 2026-09-30:** the secret is unset because reviews run locally (the
-`review-pr` skill). An `@claude review` comment gets the "failed or ran out of budget" notice. To
-activate, follow the steps below, then run the DX-1 plan's tests 3–5 before relying on it. While
+`review-pr` skill). An `@claude review` comment gets the "claude-review is dormant" notice: the
+workflow's `gate` job sees no secret, so the `review` job (checkout, action, CLI installer) never
+starts. To activate, follow the steps below, then run the DX-1 plan's tests 3–5 before relying on it. While
 dormant, a `claude-code-action` bump doesn't need step 6's re-read; activation does.
 
 1. On a machine logged in to a Claude Pro/Max account: `claude setup-token`, and copy the token.
@@ -1318,7 +1319,8 @@ dormant, a `claude-code-action` bump doesn't need step 6's re-read; activation d
    `CLAUDE_CODE_OAUTH_TOKEN` (or update it). Nothing else reads it; no redeploy.
 3. Check: comment `@claude review` on a PR **you** opened. Until the DX-1 injection smoke (plan,
    test 4) has passed, don't `@claude review` a PR from someone else. Within ~20 minutes there is one comment, a
-   review, or a notice with a run URL.
+   review, or a notice with a run URL. The "dormant" notice here means the secret is not seen: check
+   its name in step 2.
 4. **Expired or revoked token:** the review job fails at the action step and the PR gets
    "claude-review failed or ran out of budget" with the run URL. Rotate with steps 1–2.
 5. **If a review was ever "withheld"** (a secret pattern matched), treat the token as leaked: revoke it
@@ -1326,7 +1328,8 @@ dormant, a `claude-code-action` bump doesn't need step 6's re-read; activation d
    tool output lands in a public log.
 6. **A `claude-code-action` bump** (Dependabot opens it alone; it is excluded from the actions group):
    the action's SHA also fixes the CLI version (`src/entrypoints/run.ts`), the read-block semantics,
-   `restore-config.ts`, the step skipped by `classify_inline_comments`, and `git-config.ts`. Re-read
+   `restore-config.ts`, the step skipped by `classify_inline_comments`, `git-config.ts`, and whether
+   the CLI updates itself at run time (SECURITY.md's `curl | bash` residual depends on it). Re-read
    those at the new SHA against the DX-1 plan's threat model, then re-run the injection smoke (plan,
    test 4) before merging. A green CI says nothing about any of this.
 7. **"failed or ran out of budget" right after a `.claude/settings.json` change** is the settings pin,

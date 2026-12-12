@@ -290,7 +290,10 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
 
 - **`CLAUDE_CODE_OAUTH_TOKEN`** (a Claude subscription token from `claude setup-token`) is held only by
   `.github/workflows/claude-review.yml`, which runs **only when a writer comments `@claude review`**
-  on a PR. Rotation: [runbooks.md](../docs/runbooks.md) → "Rotate a secret".
+  on a PR. Its `review` job starts only when a `gate` job (no checkout, no action) sees the secret
+  set; while it is unset (dormant) a comment gets a notice: no PR checkout, no model, no
+  installer. Rotation:
+  [runbooks.md](../docs/runbooks.md) → "Rotate a secret".
 - The job that holds it runs the model with a **read-only** GitHub token (the action writes that
   token where the model can read it). The model can read the workspace and edit one file: no shell,
   no network. Reads outside the working directory are refused by `blockReadsOutsideWorkingDirectories`
@@ -311,9 +314,15 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   decision, with no network, file write or subprocess.
 - **Accepted residual:** the pinned action installs the Claude CLI with `curl … | bash` inside the
   step that holds the token, verified only against a checksum from the same host. The action SHA does
-  not pin that download. It is the vendor that issued the token, so it is accepted, not mitigated. The
-  mitigation, if ever needed, is a secret-free prior step that fetches the binary against a committed
-  sha256 and passes `path_to_claude_code_executable`. A `claude-code-action` bump is its own PR and
+  not pin that download. It is the vendor that issued the token, so it is accepted, not mitigated.
+  The mitigation, if ever needed, is a secret-free prior step that fetches the binary against a
+  committed sha256 and passes `path_to_claude_code_executable`. The installer also runs in `main`'s
+  Actions cache scope, which `migrate.yml` restores its pnpm cache from in the job that holds
+  `PROD_DATABASE_URL_UNPOOLED` (the chain the `signin-drift.yml` residual below spells out). It
+  runs only while the workflow is active (the `gate` job skips it while dormant). Dropping
+  `cache: pnpm` from `migrate.yml` closes that chain; the pinned binary closes the installer half
+  only if the CLI also does not update itself at run time (unverified at the pinned SHA: check at
+  activation, runbook step 6). A `claude-code-action` bump is its own PR and
   is re-verified by hand ([runbooks.md](../docs/runbooks.md) → `CLAUDE_CODE_OAUTH_TOKEN`, step 6):
   before merge while the workflow is active; while it is dormant (no secret set), at activation,
   across every pin since the last one read (the runbook's carve-out).
