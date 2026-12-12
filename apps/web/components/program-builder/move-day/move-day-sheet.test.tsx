@@ -751,6 +751,58 @@ describe('Move day: a pick the list takes away is said, and focus stays in the s
       expect(lineIn(which())).toBeNull();
     });
 
+    it('🔴 a lost day that leaves Move to with no open day is shown under Which day, where focus lands', () => {
+      // Every day but Tomorrow is text: each other day holds the cap (none of them Heavy B).
+      const fillers = moveToDays(TODAY)
+        .filter((d) => d !== TODAY && d !== TOMORROW)
+        .flatMap((d) =>
+          Array.from({ length: MAX_MOVED_ONTO_DAY }, (_, i) => ({
+            ...conditioning,
+            workoutPublicId: `filler-${d}-${i}`,
+            name: `Filler ${i}`,
+            onDay: d,
+            firstDueDay: TOMORROW,
+            fromDay: TOMORROW,
+          })),
+        );
+      const full = Array.from({ length: MAX_MOVED_ONTO_DAY }, (_, i) => ({
+        ...conditioning,
+        workoutPublicId: `full-${i}`,
+        name: `Full ${i}`,
+        onDay: TOMORROW,
+        firstDueDay: MONDAY,
+        fromDay: MONDAY,
+      }));
+      const { rerender } = render(<Sheet occurrences={[heavyB, conditioning, ...fillers]} />);
+      pickWhich(TODAY, 'Heavy B');
+      pickTo(TOMORROW);
+      toRadio(TOMORROW).focus();
+      rerender(<Sheet occurrences={[heavyB, conditioning, ...fillers, ...full]} />);
+      expect(within(moveTo()).queryAllByRole('radio')).toHaveLength(0);
+      expect(document.activeElement).toBe(firstRadioIn(which()));
+      expect(lineIn(which())).toBe(
+        lostDayText(moveDayLabel(TOMORROW, TODAY), MOVE_SHEET_COPY.target.full, false),
+      );
+      expect(lineIn(moveTo())).toBeNull();
+    });
+
+    it('focus kept on Close while a loss removes the footer: nothing scrolls', () => {
+      const { rerender } = render(<Sheet occurrences={[heavyB, conditioning]} />);
+      pickWhich(TODAY, 'Heavy B');
+      within(dialog()).getByRole('button', { name: SHEET_COPY.close }).focus();
+      rerender(
+        <Sheet
+          occurrences={[
+            { ...heavyB, started: true },
+            { ...conditioning, started: true },
+          ]}
+        />,
+      );
+      expect(within(dialog()).queryByRole('button', { name: /^Move/ })).toBeNull();
+      expect(document.activeElement?.getAttribute('aria-label')).toBe(SHEET_COPY.close);
+      expect(scrolled).not.toHaveBeenCalled();
+    });
+
     it('the shown line goes with the message: a new pick clears both', () => {
       const { rerender } = pickHeavyBForTomorrow();
       rerender(<Sheet occurrences={tomorrowFull()} />);

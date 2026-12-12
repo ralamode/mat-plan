@@ -438,11 +438,13 @@ flowchart LR
       refusal marks a day: `focusGroup` tries the group's first radio, then Which day's, then the
       sheet's Close. A person on another control keeps it.
     - **A loss's or a mark's line is also shown under its group's legend** (`lineIn`, `aria-hidden`,
-      only while it is still the message), where focus lands and is centred: under `Sheet`'s compact
+      only while it is still the message), where focus lands and is centred (Which day when Move to
+      has no open day left): under `Sheet`'s compact
       layout (a phone held sideways) the footer scrolls with the list and can sit off screen. Screen
       readers hear the line once, from the live region. When focus did not fall, the footer's line is
       scrolled into view (`nearest`), then the focused control, so it wins; never while the reason
-      select has focus, whose native picker may be open.
+      select has focus, whose native picker may be open. The fixed sheet has no Which day list: a
+      lost workout is shown there by its own row's text ("started today, so it stays").
     - **One `clientId` per attempt**: renewed on opening and on any change of workout, day or
       reason, and after any answer but a retry or a throw, which resend the identical input.
     - **Focus after close:** the row's trigger on a success or Cancel; the section's heading on a

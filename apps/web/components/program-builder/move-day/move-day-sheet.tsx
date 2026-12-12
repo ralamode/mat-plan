@@ -448,8 +448,11 @@ export function MoveDaySheet({
   // The line a loss or a mark wrote, shown again under its group's legend, where focus lands and is
   // centred (`focusField`): on a phone held sideways the footer that says it can be off screen.
   // Hidden from screen readers, which hear it once from the footer's (or the sheet's) live region.
+  // With no day left in Move to, `focusGroup('to')` lands in Which day, so the line goes there too.
+  // The fixed sheet has no Which day list: its line stays beside Move to's "no day left".
+  const shownIn = lineGroup === 'to' && noDayLeft && !fixed ? 'which' : lineGroup;
   const lineIn = (group: 'which' | 'to') =>
-    sheetLine && message === sheetLine && lineGroup === group ? (
+    sheetLine && message === sheetLine && shownIn === group ? (
       <p aria-hidden="true" className={`text-sm font-medium ${NAME_WRAP_CLASS}`}>
         {sheetLine}
       </p>
