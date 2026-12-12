@@ -113,10 +113,20 @@ v2 must not create.
     `useState(state)`), not a mounted ref: dev StrictMode re-runs effects, and a ref would count the
     re-run as a later run. On it: if `document.activeElement` is `<body>` or `null` (autofocus did
     not take), focus the target. Otherwise leave focus alone and **write one line into the form's
-    polite live region**: `ATHLETE_FORM_COPY.notSavedSeeBelow` ("Not saved. The reason is below.").
-    A load-time focus is not announced by mobile screen readers, and re-focusing the focused element
-    fires nothing. The add form gains an always-mounted, empty `<Announcer>` (rename has one,
-    `rename-form.tsx:398-401`). Later runs are unchanged.
+    polite live region**: `ATHLETE_FORM_COPY.notSavedCheckMessage` ("Not saved. Check the message on
+    this form."). It names no direction: the reason sits above the line on rename (whose announcer
+    is after Save, `rename-form.tsx:398-401`) and above the field on add's kind error. A load-time
+    focus is not announced by mobile screen readers, and re-focusing the focused element fires
+    nothing. The add form gains an always-mounted, empty `<Announcer>`. Later runs are unchanged.
+  - **The decision is made once.** The first run stores which branch it took in a ref, and the dev
+    StrictMode re-run reads that instead of `activeElement` (which the first run's focus has
+    changed), so a script focus is never followed by the line.
+  - **Polite, not `role="alert"`, on purpose.** `announcer.tsx`'s rule 2 sends a refusal the person
+    must act on to an alert; here the reason is already on screen, and an alert would cut into the
+    page-load reading. The implementation PR keeps it polite and says why beside it.
+  - **One region, two writers on rename.** Its message is `saved ? ATHLETE_FORM_COPY.saved :
+refusalLine`, where `refusalLine` is set only while `state === firstState`; the next answer is a
+    new state, so a later "Name saved." replaces it and a later refusal clears it.
   - **The two navigation effects follow the same rule.** The add form's Restore `router.replace`
     (`add-athlete-form.tsx:212-215`) cannot strand anything, because D6 renders its success in place
     of the form. Rename's `router.back()` after a success (`:182-188`): the e2e logs
@@ -137,7 +147,10 @@ v2 must not create.
     does not reuse `SETTINGS_COPY.restoredResult(name)`. Hydration's late `replace` then loses
     nothing.
   - failure, above the form: "Couldn’t restore that athlete. You can restore them from Household
-    settings." and a link to `SETTINGS_PATH` on its own line (44px), with `autoFocus`.
+    settings." and a link to `SETTINGS_PATH` on its own line (44px), with `autoFocus`. At
+    hydration it follows D5's rule with `restoreState`'s first state: focus it if nothing is
+    focused, else write the failure sentence itself into the add form's live region. (Success needs
+    no line: the late `replace` opens the athlete's page, which is announced.)
   - Copy in `ATHLETE_FORM_COPY` as `restoredBeforeLoad`, `openRestored`,
     `restoreFailedBeforeLoad`. Rejected for cost: answering this Restore with a server redirect,
     which needs a new public action or a change to `restoreAthleteAction`'s contract.
@@ -209,7 +222,7 @@ and `lib/sentry-scrub.ts:73` sets it to `[]`.
 
 Panel (2026-12-12): correctness, architecture, one UX reviewer (all sub-lenses), Opus 5.5. Round 1:
 P0 0 · P1 6 · P2 18. Every P1 holds (verdicts on the PR); every P2 corrected the plan's own text and
-is taken in, none rejected.
+is taken in, none rejected. Fix-only re-checks (round 2): architecture P0 0 · P1 0 · P2 0; correctness P0 0 · P1 0 · P2 1 (C10); UX P0 0 · P1 1 · P2 2 (U9–U11). All taken in; U9 is re-checked by the UX lens.
 
 | #   | Lens         | Finding                                                                                      | Response                                                    |
 | --- | ------------ | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
@@ -236,6 +249,10 @@ is taken in, none rejected.
 | U6  | UX           | P2: v2's callout invites pre-hydration typing that is then overwritten                       | D7: mount sync on these two forms                           |
 | U7  | UX           | P2: pin the stale Enter structure                                                            | Proofs: sentinel, no hidden `seenName`, Save anyway         |
 | U8  | UX           | P2: page-level refusals excluded; a bare `<p tabIndex>` outline                              | D4: any refusal; rename's wrapper                           |
+| C10 | correctness  | round 2, P2: under dev StrictMode the re-run announces after a focus that worked             | D5: the first run's decision is kept in a ref               |
+| U9  | UX           | round 2, P1: "The reason is below" points the wrong way (rename's announcer is after Save)   | D5: "Not saved. Check the message on this form."            |
+| U10 | UX           | round 2, P2: Restore's failure is unannounced on mobile screen readers                       | D6: D5's rule on `restoreState`'s first state               |
+| U11 | UX           | round 2, P2: say why the line is polite, not an alert                                        | D5: the reason, and one region with two writers on rename   |
 
 ## v1 (parked 2026-11-20), kept as written
 
