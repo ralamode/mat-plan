@@ -176,6 +176,9 @@ export function MoveDaySheet({
   const [droppedKey, setDroppedKey] = useState<string | null>(null);
   // A pick the list took away: the group focus goes to if it fell, and a number per loss.
   const [lost, setLost] = useState<{ seq: number; group: 'which' | 'to' } | null>(null);
+  // The one line the sheet's own status may say when the footer is gone: a loss's or a mark's.
+  // Compared with `message`, so any later line (a "Pick…", a cleared message) is never said there.
+  const [sheetLine, setSheetLine] = useState('');
   const renew = () => setClientId(newId());
   const said = useRef<SheetDone | null>(null);
   const { begin, isCurrent, cancel } = useAttempt();
@@ -238,35 +241,37 @@ export function MoveDaySheet({
   // picked workout stops being movable, or the picked day stops being a choice. The pick is dropped
   // and said, with the reason its row now shows. Not while a move is in flight (its answer decides,
   // and this runs once it ends), and not over an absent list ("not known yet" is its own line).
-  if (open && occurrences && !pending) {
+  // Not on the render that opens it either: the reset above is queued, and this still reads the
+  // last opening's picks.
+  if (open && open === wasOpen && occurrences && !pending) {
     if (pickedKey !== null && !picked && droppedKey !== pickedKey) {
       const entry = entries.find((e) => occurrenceKey(e.occurrence) === pickedKey);
+      const line = lostWorkoutText(
+        entry && entry.kind !== 'movable'
+          ? { kind: entry.kind, workout: entry.occurrence.name }
+          : { kind: 'gone' },
+        movable.length > 0,
+      );
       setDroppedKey(pickedKey);
       setToDay(null);
       setToError(false);
-      setMessage(
-        lostWorkoutText(
-          entry && entry.kind !== 'movable'
-            ? { kind: entry.kind, workout: entry.occurrence.name }
-            : { kind: 'gone' },
-          movable.length > 0,
-        ),
-      );
+      setMessage(line);
+      setSheetLine(line);
       setLost((was) => ({ seq: (was?.seq ?? 0) + 1, group: 'which' }));
       renew();
     } else if (picked && toDay !== null && !to) {
       const row = rows.find((r) => r.day === toDay);
       const label = moveDayLabel(toDay, today);
       const more = rows.some((r) => r.choosable);
+      const line = !row
+        ? lostDayGoneText(label, more)
+        : row.kind === 'here'
+          ? lostDayHereText(picked.name, toDay, today)
+          : lostDayText(label, targetText(row, picked), more);
       setToDay(null);
       setToError(false);
-      setMessage(
-        !row
-          ? lostDayGoneText(label, more)
-          : row.kind === 'here'
-            ? lostDayHereText(picked.name, toDay, today)
-            : lostDayText(label, targetText(row, picked), more),
-      );
+      setMessage(line);
+      setSheetLine(line);
       setLost((was) => ({ seq: (was?.seq ?? 0) + 1, group: 'to' }));
       renew();
     }
@@ -302,8 +307,10 @@ export function MoveDaySheet({
   }
 
   function pickDay(day: string) {
-    // A pre-picked entry becomes an explicit pick once a day is chosen for it.
+    // A pre-picked entry becomes an explicit pick once a day is chosen for it, and a workout said
+    // as dropped that came back can be dropped (and said) again.
     if (picked) setPickedKey(occurrenceKey(picked));
+    setDroppedKey(null);
     setToDay(day);
     setMessage('');
     setToError(false);
@@ -408,6 +415,7 @@ export function MoveDaySheet({
         );
         setToDay(null);
         setMessage(answer.line);
+        setSheetLine(answer.line);
       });
       // The last open day marked: no radio is left in Move to, and with one entry no footer either.
       focusGroup('to');
@@ -435,7 +443,7 @@ export function MoveDaySheet({
       }}
       title={title}
       // With no footer, its live region is gone too: the sheet's own says a lost pick.
-      status={showFooter ? undefined : message}
+      status={!showFooter && message === sheetLine ? message : undefined}
       statusKey={lost?.seq}
       returnFocusTo={stale ? staleFocusTo : returnFocusTo}
       onReturned={() => {

@@ -25,7 +25,7 @@ const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh }) }));
 
 import { createFakeProgramActions, type FakeProgramState } from '@/app/design/program/fakes';
-import { SHEET_COPY } from '@/components/ui/sheet';
+import { SHEET_COPY, sheetStatusId } from '@/components/ui/sheet';
 
 import { BUILDER_COPY } from '../builder-text';
 import {
@@ -615,6 +615,53 @@ describe('Move day: a pick the list takes away is said, and focus stays in the s
     expect(within(sheet).getAllByText(line, { exact: false })).toHaveLength(2);
     expect(within(sheet).queryByRole('button', { name: /^Move/ })).toBeNull();
     expect(document.activeElement?.textContent).toBe(SHEET_COPY.close);
+  });
+
+  it('🔴 a reopen after a move opens clean: the last opening’s pick is not said as lost', () => {
+    const { rerender } = pickHeavyBForTomorrow();
+    const moved = all.map((o) => (o === heavyB ? { ...o, onDay: TOMORROW, fromDay: TODAY } : o));
+    // The move succeeded: the sheet closed, then the page refreshed under it.
+    rerender(<Sheet occurrences={all} open={false} />);
+    rerender(<Sheet occurrences={moved} open={false} />);
+    rerender(<Sheet occurrences={moved} />);
+    expect(dialog().textContent).not.toContain(lostDayHereText('Heavy B', TOMORROW, TODAY));
+    expect(within(dialog()).queryByRole('group', { name: MOVE_SHEET_COPY.to })).toBeNull();
+  });
+
+  it('a workout said as dropped that comes back, is picked for a day, and goes again is said again', () => {
+    const { rerender } = render(<Sheet occurrences={[heavyB, conditioning]} />);
+    const started: Occurrence[] = [{ ...heavyB, started: true }, conditioning];
+    const line = lostWorkoutText({ kind: 'started', workout: 'Heavy B' }, true);
+    pickWhich(TODAY, 'Heavy B');
+    rerender(<Sheet occurrences={started} />);
+    expect(within(dialog()).getByText(line)).toBeTruthy();
+    rerender(<Sheet occurrences={[heavyB, conditioning]} />);
+    pickTo(TOMORROW);
+    expect(within(dialog()).queryByText(line)).toBeNull();
+    toRadio(TOMORROW).focus();
+    rerender(<Sheet occurrences={started} />);
+    expect(within(dialog()).getByText(line)).toBeTruthy();
+    expect(document.activeElement).toBe(
+      within(which()).getByRole('radio', {
+        name: whichLabel(conditioning.onDay, TODAY, 'Conditioning'),
+      }),
+    );
+  });
+
+  it('a "Pick…" line left over when the footer goes is never said in the sheet’s own status', () => {
+    const { rerender } = render(<Sheet occurrences={[heavyB, conditioning]} />);
+    submit();
+    expect(within(which()).getByText(MOVE_SHEET_COPY.needWhich)).toBeTruthy();
+    rerender(
+      <Sheet
+        occurrences={[
+          { ...heavyB, started: true },
+          { ...conditioning, started: true },
+        ]}
+      />,
+    );
+    expect(within(dialog()).queryByRole('button', { name: /^Move/ })).toBeNull();
+    expect(document.getElementById(sheetStatusId('move-day'))?.textContent).toBe('');
   });
 
   it('a list that comes back absent is "not known yet", never a lost pick', () => {
