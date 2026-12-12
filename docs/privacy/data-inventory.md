@@ -100,6 +100,19 @@ only way a notice about minors' health data is worth anything.
 > `telemetry: false`, so the bundler plugin no longer reports each production build's configuration
 > to sentry.io. Sentry receives less; that report never carried personal data. No new processor,
 > column or reader. notice.md: no change.
+> 🔴 **§7 re-read 2026-12-12 for the migrator's failure line**: a migration that fails on an
+> existing row no longer prints that row into the public logs of `migrate.yml` (production) and
+> `migrate-preview.yml` (the preview database), which run the same script. Before, the failure reached
+> Node unhandled and was printed whole: Postgres's message and `detail` (`Failing row contains (…)`,
+> `Key (…)=(…) is duplicated.`) inside drizzle's error. `db:migrate` now prints the SQLSTATE, plus the
+> constraint and table only when the schema or a checked-in migration names them
+> (`packages/db/scripts/migrate-failure.ts`). One production run has ever failed: the workflow's first,
+> on 2026-07-20 (run 29768291103). Its log has expired and cannot be read; none has failed since.
+> One preview run has failed (46492389793, 2026-11-30), in `db:seed`: `3D000`, the database did not
+> exist; its log holds a query and the database's name, and no row.
+> Tech-Debt rows: "db:seed prints a failed seed's error whole into the public migrate log" (it writes
+> reference data only) and "The data inventory's GitHub row does not list the public Actions logs".
+> GitHub receives less. No new column, processor, reader or retention. notice.md: no change.
 > 🔴 **§1a / §2 re-read 2026-12-01 for `BETA1-G1`** (lane O's O4 test): every column of the
 > household tables is now named in §1a, or is an `id` or a content-free foreign key. No column,
 > processor, reader, export or retention changed; the description caught up with what was stored.

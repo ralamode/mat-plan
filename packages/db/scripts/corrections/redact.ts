@@ -43,6 +43,23 @@ function fieldOn(source: unknown, key: keyof typeof FIELD_SHAPE): string {
   return typeof value === 'string' && FIELD_SHAPE[key](value) ? value : 'unknown';
 }
 
+/**
+ * The two fields a database failure may print: its `code` and its `constraint`, each shape-checked
+ * (`FIELD_SHAPE`), read from `err.cause` (drizzle wraps the driver's error and has no `code` of its
+ * own) or from `err` when nothing wraps it. A field that is missing or the wrong shape is `unknown`.
+ * ⚠️ **Nothing else is read**: not the message, not `detail`, not `where`, not the query. Shared by
+ * `redactedFailure` and the migrator's failure line (`scripts/migrate-failure.ts`).
+ */
+export function redactedFields(err: unknown): { code: string; constraint: string } {
+  const source = driverErrorOf(err);
+  return { code: fieldOn(source, 'code'), constraint: fieldOn(source, 'constraint') };
+}
+
+/** The driver's error: drizzle's wrapper's `cause`, or `err` itself when nothing wraps it. */
+export function driverErrorOf(err: unknown): unknown {
+  return (err as { cause?: unknown } | null | undefined)?.cause ?? err;
+}
+
 /** What a failure that is not a refusal says about the transaction (see `redactedFailure`). */
 export const FAILED_AT = '(nothing committed, unless it failed at COMMIT: re-run the dry run)';
 
@@ -67,8 +84,6 @@ export const FAILED_AT = '(nothing committed, unless it failed at COMMIT: re-run
  */
 export function redactedFailure(name: string, err: unknown): Error {
   if (err instanceof CorrectionRefusal) return err;
-  const source = (err as { cause?: unknown } | null | undefined)?.cause ?? err;
-  return new Error(
-    `${name} failed ${FAILED_AT}: ${fieldOn(source, 'code')} ${fieldOn(source, 'constraint')}`,
-  );
+  const { code, constraint } = redactedFields(err);
+  return new Error(`${name} failed ${FAILED_AT}: ${code} ${constraint}`);
 }
