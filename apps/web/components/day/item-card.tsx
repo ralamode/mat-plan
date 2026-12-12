@@ -127,7 +127,7 @@ function SingleItem({
           // `compact:justify-end` does instead: hidden there, it costs the line no gap.
           className={cn(
             'min-w-0 flex-1 text-sm',
-            left ? 'compact:basis-full' : 'compact:hidden',
+            left ? !isCheck && 'compact:basis-full' : 'compact:hidden',
             secondaryText(onTint),
           )}
         >
@@ -147,7 +147,7 @@ function SingleItem({
               inputRef={(el) => {
                 fields.current.quantity = el;
               }}
-              className="w-20 shrink-0 text-right tabular-nums"
+              className="w-20 shrink-0 text-right tabular-nums compact:w-[calc(3.7rem+4px)]"
             />
             {unitSuffix(item.unit) ? (
               <span className={cn('shrink-0 text-sm', secondaryText(onTint))}>
@@ -178,7 +178,7 @@ function SingleItem({
               inputRef={(el) => {
                 fields.current.quantity = el;
               }}
-              className="w-20 shrink-0 text-right tabular-nums"
+              className="w-20 shrink-0 text-right tabular-nums compact:w-[calc(3.7rem+4px)]"
             />
             {unitSuffix(item.unit) ? (
               <span className="text-muted-foreground shrink-0 text-sm">

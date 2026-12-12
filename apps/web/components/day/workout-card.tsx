@@ -285,14 +285,19 @@ export const WorkoutCard = memo(function WorkoutCard({
                 key={`superset:${itemKeyOf(group[0]!.item)}`}
                 className="border-primary border-l-2 pl-3 narrow:pl-0"
               >
-                <p className="text-muted-foreground mb-2 text-xs font-medium tracking-wide uppercase">
+                <p className="text-muted-foreground mb-2 text-xs font-medium tracking-wide uppercase narrow:pl-[6px]">
                   {DAY_COPY.superset(letter)}
                 </p>
                 <ul aria-label={DAY_COPY.superset(letter)} className="flex flex-col gap-3">
                   {cards}
                 </ul>
                 {rest ? (
-                  <p className={cn('text-muted-foreground mt-2 text-sm', NAME_WRAP_CLASS)}>
+                  <p
+                    className={cn(
+                      'text-muted-foreground mt-2 text-sm narrow:pl-[6px]',
+                      NAME_WRAP_CLASS,
+                    )}
+                  >
                     {DAY_COPY.rest(rest)}
                   </p>
                 ) : null}

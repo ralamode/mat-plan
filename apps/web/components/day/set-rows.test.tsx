@@ -417,7 +417,13 @@ describe("a small card's own lines, seen only (chunk 3a L1-6)", () => {
     expect(bodyRows(pushUps())).toHaveLength(sets + 1);
     expect(previousLines(pushUps())).toHaveLength(sets);
     cleanup();
-    show(closedDayLoggedOnly);
+    // A day that cannot be written whose rows DO carry a Previous (D33 hides it there), so this
+    // half fails if the line's `showPrevious` guard goes.
+    const readOnly = { ...todayTwoPrograms, writable: false };
+    expect(readOnly.workouts.some((w) => w.items.some((i) => i.rows.some((r) => r.previous)))).toBe(
+      true,
+    );
+    show(readOnly);
     expect(document.querySelectorAll('table').length).toBeGreaterThan(0);
     const lines = [...document.querySelectorAll('tbody tr[aria-hidden="true"]')];
     expect(lines.filter((tr) => tr.textContent!.startsWith(DAY_COPY.previousLine))).toEqual([]);

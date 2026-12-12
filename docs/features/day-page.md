@@ -568,6 +568,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       tick and the name, then the detail across the full width, then the count with ▸ at the
       right. Bodyweight's folded detail is its change line again (L12; held back by #1010 until
       this layout), proved at 320px and 390px with 200% text in `e2e/bodyweight-receipt.spec.ts`.
+    - ⚠️ **Known limit, a trade-off of one row per set:** explore-by-touch (VoiceOver, TalkBack) on
+      the seen-only "Set N" and "Previous:" lines says nothing, because the cells that carry the
+      same text are `sr-only` in zero-width columns. Swiping through the row reads all of it.
     - ⚠️ **Not yet in a browser test for the set tables:** L1-7 runs each day state at 320px/200%,
       and must type `1012.5` into a typed-over Change field (the widest border).
 
