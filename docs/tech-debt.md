@@ -375,6 +375,9 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
   a household resolver: it joins `packages/db/src/scope.test.ts` → `SCOPE_RESOLVERS` in its own PR.
   That list is what guard 5 checks (no file outside `lib/dal` may name a listed resolver) and what
   `lib/dal/scoped.test.ts` reads as a resolved scope; an unlisted resolver is seen by neither.
+- **Plan:** [td-action-scope-once.md](./plans/td-action-scope-once.md) (v1 in review, 2026-12-12):
+  the row writes' shape for all ten, in four PRs, through one new resolver that also returns the
+  athlete's archived flag; the per-request memo is weighed there and rejected.
 - **Severity:** low.
 
 ### The page's `<title>` briefly disappears after a Server Action's re-render (added 2026-11-26, from #830's e2e retry)
