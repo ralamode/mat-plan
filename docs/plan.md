@@ -2784,6 +2784,23 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   Until this ships, `SECURITY.md`'s "defined retention/delete path" is unmet, and this paragraph is the
   record that the gap is known.
 
+<a id="manual-1"></a>
+
+- **MANUAL-1 — decide which by-hand processes become part of the app.** 🔴 **P0, the first item
+  after Beta 1's exit** _(maintainer, 2026-12-12)_. Admitting an adult, creating a household,
+  adding or removing a second adult, consent and its withdrawal, deleting a household or an athlete,
+  clearing the waitlist and renaming a household are each carried out today by the maintainer, with
+  a guarded correction, a dashboard or an email thread. A handful of invited families can live with
+  that; a club of 50–70 athletes cannot. [The inventory](./specs/manual-1-what-is-still-done-by-hand.md)
+  lists every such process with where its steps live, its owner if it has one, and a starting
+  proposal: part of the app, an automatic job, or kept by hand on purpose.
+  - **What the discussion decides:** that choice for each row; an owner for the rows with none
+    (in-app invites and member removal, roles, in-app consent, household rename); whether `DEL-1`
+    also covers erasing one athlete; and the order against the Pilot.
+  - **Not a build row.** Each decision becomes its own row, or a line in gate 2's spec, or a
+    recorded "kept by hand". The rows already owned (`PURGE-1`, `DEL-1`, chunk 2w's setup, gate 2's
+    invites) keep their own plans.
+
 <a id="del-1"></a>
 
 - **DEL-1 — the household owner deletes the household from the app, with 7 days to cancel.**
