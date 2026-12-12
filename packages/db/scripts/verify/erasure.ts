@@ -24,6 +24,7 @@ import {
 } from '@mat-plan/shared';
 import { CATALOG_SLUGS } from '@mat-plan/shared/catalog/data';
 import { eq, notInArray, sql, type SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 
 import { stripComments } from '../../../shared/src/test-support/comments';
 import { schema, type Database } from '../../src/client';
@@ -108,6 +109,7 @@ import {
   isProgramGrain,
   isWorkoutGrain,
   ITEM_EDGES,
+  ITEM_GRAPH,
   ITEM_GRAPH_TABLES,
   NON_ABORTING_EDGES,
   PROGRAM_EDGES,
@@ -3021,6 +3023,47 @@ async function writesOneRowThrough(
 }
 
 /**
+ * `exec`, except that `change` runs inside the core's transaction just before its first `FOR UPDATE`:
+ * after the first resolve, before the lock and the re-resolve (R3c-8: the re-resolve after the lock,
+ * at each grain). PGlite has one connection, so this is how a proof moves the target between the
+ * two resolves. `fired` says the change ran, so a lock that is never reached cannot pass vacuously.
+ */
+function changedAtTheLock(
+  exec: Executor,
+  change: (tx: Executor) => Promise<unknown>,
+): { exec: Executor; fired: () => boolean } {
+  const dialect = new PgDialect();
+  let fired = false;
+  const inner = (tx: Executor): Executor =>
+    new Proxy(tx, {
+      get(t, key, receiver) {
+        const value = Reflect.get(t, key, receiver) as unknown;
+        if (key !== 'execute' || typeof value !== 'function') return value;
+        return async (query: SQL) => {
+          if (!fired && /\bFOR UPDATE\b/.test(dialect.sqlToQuery(query).sql)) {
+            fired = true;
+            await change(t);
+          }
+          return (value as (q: SQL) => Promise<unknown>).call(t, query);
+        };
+      },
+    });
+  const outer = new Proxy(exec, {
+    get(t, key, receiver) {
+      const value = Reflect.get(t, key, receiver) as unknown;
+      if (key !== 'transaction' || typeof value !== 'function') return value;
+      return (fn: (tx: Executor) => Promise<unknown>, ...rest: unknown[]) =>
+        (value as (...a: unknown[]) => Promise<unknown>).call(
+          t,
+          (tx: Executor) => fn(inner(tx)),
+          ...rest,
+        );
+    },
+  });
+  return { exec: outer, fired: () => fired };
+}
+
+/**
  * P6c's world (R3c-8, C6). Household A: W in the shared program (two week slots, a prescription and
  * its quantity); a sibling workout there carrying S's target, session and entry, and a copy of it in
  * household B; a copy of W in the same program and one in another (both kept); and a hidden W
@@ -3464,8 +3507,35 @@ async function verifyWorkoutRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
     });
   }
 
+  // ── 6 · The re-resolve after the lock (R3c-1): a workout put in W's place between the two ───────
+  // W deleted and a workout of the same public_id written in the same block, just before the lock:
+  // the re-resolve finds another row, so the core refuses as not found rather than walking the stale
+  // id (whose rows are gone: the exactly-1 count would be the only thing left to refuse it).
+  await rolledBack(async (tx) => {
+    const block = await mkTemplateBlock(asTx(tx), A_SCOPE, 'priv-3-3c-i-race');
+    const w = (await insertWorkoutOwnedBy(asTx(tx), A_SCOPE, {
+      blockId: block,
+      clientId: newId(),
+      name: 'Raced workout',
+      description: null,
+    }))!;
+    const raced = changedAtTheLock(asTx(tx), async (inner) => {
+      await inner.execute(sql`DELETE FROM workouts WHERE id = ${w.id}`);
+      await inner.execute(
+        sql`INSERT INTO workouts (public_id, client_id, block_id, name) VALUES (${w.publicId}, ${newId()}, ${block}, 'Raced workout')`,
+      );
+    });
+    const thrown = await thrownBy(() =>
+      eraseHousehold(raced.exec, h, { apply: true, grain: workoutGrain(w.publicId) }),
+    );
+    assert.ok(
+      raced.fired() && thrown instanceof ErasureWorkoutNotInHousehold,
+      `PRIV-3 3c-i: P6c a workout put in W's place between the resolve and the lock refuses as ErasureWorkoutNotInHousehold (the re-resolve; fired: ${raced.fired()}; threw: ${messageOf(thrown)})`,
+    );
+  });
+
   console.log(
-    `✓ PRIV-3 3c-i: P6c the workout grain removes exactly W (removed, not hidden; a hidden W too), keeps and unlinks its copies in the household and lists them, leaves the sibling, every other row of A and B and the shared catalog as they were, refuses each of the ${WORKOUT_PREFLIGHT_CHECKS.length} checks planted alone, own then foreign, naming the check and half in both modes, lets a foreign row win, reports an athlete put on after the dry run, and resolves only a workout of the household's template programs`,
+    `✓ PRIV-3 3c-i: P6c the workout grain removes exactly W (removed, not hidden; a hidden W too), keeps and unlinks its copies in the household and lists them, leaves the sibling, every other row of A and B and the shared catalog as they were, refuses each of the ${WORKOUT_PREFLIGHT_CHECKS.length} checks planted alone, own then foreign, naming the check and half in both modes, lets a foreign row win, reports an athlete put on after the dry run, resolves only a workout of the household's template programs, and resolves it again after the lock`,
   );
 }
 
@@ -3568,6 +3638,36 @@ async function verifyItemRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<v
       [f.sharedBlock],
       "PRIV-3 3c-i: P6d the item grain's lock-only scope takes exactly the blocks holding M's prescriptions",
     );
+    // R3c-2, the typed-item case: the join tables and the movement are scoped through the
+    // household's own movement, never by `movement_id = m` alone, so each of those scopes ALONE (before
+    // the core ANDs the household form, which would hide the difference) reaches no row of a
+    // shared-catalog item or of household B's item; a join table's reaches M's (the movement's own
+    // row is the removal's, below, where the exactly-1 count holds it).
+    const [catalogId] = idsOf(
+      await tx.execute(sql`SELECT id FROM movements WHERE public_id = ${f.catalog}`),
+    );
+    const ownRow: Record<string, number[] | null> = {
+      movement_equipment: [f.M.equipment],
+      movement_muscles: [f.M.muscle],
+      movements: null,
+    };
+    for (const g of ITEM_GRAPH.filter((x) => x.table in ownRow)) {
+      const reach = async (m: number) =>
+        idsOf(
+          await tx.execute(
+            sql`SELECT id FROM ${sql.identifier(g.table)} WHERE ${g.scope(m, A_SCOPE)} ORDER BY 1`,
+          ),
+        );
+      assert.deepEqual(
+        [
+          ownRow[g.table] === null ? null : await reach(f.M.id),
+          await reach(catalogId),
+          await reach(f.bItem.id),
+        ],
+        [ownRow[g.table], [], []],
+        `PRIV-3 3c-i: P6d ITEM_GRAPH's ${g.table} scope alone reaches no row of a shared-catalog item or of household B's item (never movement_id = M alone)`,
+      );
+    }
 
     const dry = await remove(tx, f.M.publicId, false);
     assert.deepEqual(
@@ -3786,8 +3886,30 @@ async function verifyItemRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<v
     );
   });
 
+  // ── 5 · The re-resolve after the lock (R3c-2): an item put in M's place between the two ─────────
+  await rolledBack(async (tx) => {
+    const bare = {
+      publicId: newId(),
+      slug: 'priv-3-3c-i-raced-item',
+      name: 'Raced item',
+      isBodyweight: false,
+    };
+    await insertMovementOwnedBy(asTx(tx), A_SCOPE, bare);
+    const raced = changedAtTheLock(asTx(tx), async (inner) => {
+      await inner.execute(sql`DELETE FROM movements WHERE public_id = ${bare.publicId}`);
+      await insertMovementOwnedBy(inner, A_SCOPE, bare);
+    });
+    const thrown = await thrownBy(() =>
+      eraseHousehold(raced.exec, h, { apply: true, grain: itemGrain(bare.publicId) }),
+    );
+    assert.ok(
+      raced.fired() && thrown instanceof ErasureItemNotInHousehold,
+      `PRIV-3 3c-i: P6d an item put in M's place between the resolve and the lock refuses as ErasureItemNotInHousehold (the re-resolve; fired: ${raced.fired()}; threw: ${messageOf(thrown)})`,
+    );
+  });
+
   console.log(
-    `✓ PRIV-3 3c-i: P6d the item grain removes exactly M (its hidden prescription and quantity, its equipment and muscle rows), leaves a sibling item, household B's item with the same slug, every other row of A and B and the shared catalog as they were, refuses each of the ${ITEM_PREFLIGHT_CHECKS.length} checks planted alone, own then foreign, naming the check and half in both modes, lets a foreign row win, and resolves only the household's own item`,
+    `✓ PRIV-3 3c-i: P6d the item grain removes exactly M (its hidden prescription and quantity, its equipment and muscle rows), leaves a sibling item, household B's item with the same slug, every other row of A and B and the shared catalog as they were, refuses each of the ${ITEM_PREFLIGHT_CHECKS.length} checks planted alone, own then foreign, naming the check and half in both modes, lets a foreign row win, resolves only the household's own item, and resolves it again after the lock`,
   );
 }
 
