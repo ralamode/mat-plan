@@ -245,7 +245,19 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
 - **Severity:** low. Found while planning the day-section bands
   ([plan](./plans/td-day-section-bands.md) → Out of scope).
 
-### Keyboard focus after a switch from the day page's athlete switcher falls to the page body (added 2026-11-30)
+### Keyboard focus after a switch from the day page's athlete switcher falls to the page body (added 2026-11-30) — ✅ CLOSED 2026-12-11
+
+> **Closed (tech-debt-3), for keyboard focus.** The rail's focus flag in
+> `components/layout/nav-rail-memory.tsx` now records which nav focus was in (`focusHome`: the
+> rail or the switcher row), and the fallback's row and the landed page's both restore focus to
+> that nav's `aria-current` pill. The row's restore may scroll the page (it sits in the page's
+> flow; at 200% text a wrapped pill can land below a short screen's fold); the rail's keeps
+> `preventScroll`. Unit tests in `nav-rail-memory.test.tsx`; the browser check is
+> `e2e/a11y.spec.ts`'s held switch at 390px, which also asserts the ring shows (`:focus-visible`).
+> **Not closed:** a switch made with a touch screen reader, or with iOS Switch Control or Android
+> Switch Access in tap mode (next entry). "Switch access" in the original record below means a
+> keyboard-driven switch only. A Tab to another pill while the page loads is restored to the opened pill, not the one
+> tabbed to, as the rail does too (the Tech-Debt sheet). The text below is the original record.
 
 - **What & why it's debt:** Enter on an athlete in the day page's switcher row (below `lg`) removes
   the focused link with the page, and Next (16.5.0) leaves focus on `<body>`. #851 restores focus
@@ -262,6 +274,28 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
   focus restored to the `aria-current` pill ("Athlete 2, current page") would be that cue.
 - **Proposed fix:** track focus in the switcher's `<nav>` (found by `ATHLETE_SWITCHER_LABEL`) as the
   rail's is tracked, and restore to its `aria-current` pill when the remembered or landed row mounts.
+- **Severity:** low.
+
+### A switch made with a touch screen reader or switch control may land with no cue that the page has arrived (added 2026-12-11)
+
+- **What & why it's debt:** after a switch between two athletes on the same day, the landing cue is
+  focus on the opened athlete's pill ("Athlete Two, current page"): the day page's title never
+  names the athlete, so Next's route announcer says nothing, and a slow switch's "Loading…"
+  (`components/layout/loading-announcer.tsx`) is the last thing heard. The rail and the switcher
+  row restore that focus only after a KEYBOARD switch: every `pointerdown` clears the flag
+  (`nav-rail-memory.tsx`), and on a phone a VoiceOver or TalkBack double-tap, or a Switch Control
+  or Switch Access "Tap", is delivered as a touch. Whether any of them moves DOM focus to the
+  link, or skips `pointerdown`, has not been checked on a device.
+- **Impact:** low, unmeasured. A screen-reader or switch-control user switching athletes on a
+  phone may hear or see no sign that the new athlete's day has arrived.
+- **Proposed fix:** first a device check. On the preview URL, with the network throttled to Slow
+  3G (Safari Web Inspector for iOS, Chrome remote DevTools for Android), activate another
+  athlete's pill in the day page's row with each of iOS VoiceOver, Android TalkBack, iOS Switch
+  Control (Tap) and Android Switch Access. Pass: the reader says "<name>, current page" on
+  landing without a swipe (for switch control, the opened pill has the focus ring). Record the
+  result in the Tech-Debt row. If no cue,
+  weigh a polite "<name>'s day" announcement on landing, gated to a switch between athletes so it
+  does not double Next's announcer on a route whose title changes.
 - **Severity:** low.
 
 ### A row's Reload is named only "Reload", and the failure sentence never mentions it (added 2026-12-01, the recast-announcement fix's UX lens)
