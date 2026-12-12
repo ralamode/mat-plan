@@ -141,7 +141,10 @@ export const nothingToMoveText = (name: string, anyListed: boolean) =>
 /** A "Which day" radio's name: "Today, Sat, Nov 14, Heavy B". */
 export const whichLabel = (day: string, today: string, workout: string) =>
   `${moveDayLabel(day, today)}, ${workout}`;
-/** Under a moved entry. */
+/**
+ * Under a moved entry: the workout's own day (`firstDueDay`), never a chained move's last hop
+ * (`fromDay`), so it names the day the picked line, the row's Moved line and Move home name.
+ */
 export const movedFromText = (day: string, today: string) =>
   `moved from ${moveDaySaid(day, today)}`;
 /** Today's started entry, as text. */

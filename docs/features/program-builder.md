@@ -421,6 +421,10 @@ flowchart LR
       predict, `limit_reached` and a move home's `not_scheduled`, keep the sheet open and mark the
       day (the home, for the latter) until it closes; the others reach the sheet only from a stale
       page, which reloads.
+    - **A moved entry names its own day, never the last hop**: its radio's "moved from" hint, the
+      picked line and the row's Moved line all name `firstDueDay`, the day Move home returns to; a
+      chained move's `fromDay` is never said there. One value, gated on `isMoved` alone, drives
+      both the hint and the radio's `aria-describedby`.
     - **One `clientId` per attempt**: renewed on opening and on any change of workout, day or
       reason, and after any answer but a retry or a throw, which resend the identical input.
     - **Focus after close:** the row's trigger on a success or Cancel; the section's heading on a

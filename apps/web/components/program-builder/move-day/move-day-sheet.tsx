@@ -436,6 +436,8 @@ export function MoveDaySheet({
                 const hintId = `${ids}-which-${key.replace(/\W/g, '')}`;
                 // Named by its own words only: the wrapping label would add the hint to the name.
                 const labelId = `${hintId}-label`;
+                // One value drives the hint and its description, so neither shows without the other.
+                const hint = isMoved(o) ? movedFromText(o.firstDueDay, today) : null;
                 return (
                   <label key={key} className={RADIO_ROW_CLASS}>
                     <input
@@ -445,14 +447,14 @@ export function MoveDaySheet({
                       checked={picked !== undefined && occurrenceKey(picked) === key}
                       onChange={() => pickWorkout(key)}
                       aria-labelledby={labelId}
-                      aria-describedby={isMoved(o) && o.fromDay ? hintId : undefined}
+                      aria-describedby={hint ? hintId : undefined}
                       className="mt-1 size-4 shrink-0"
                     />
                     <span className={`flex flex-col ${NAME_WRAP_CLASS}`}>
                       <span id={labelId}>{whichLabel(o.onDay, today, o.name)}</span>
-                      {isMoved(o) && o.fromDay ? (
+                      {hint ? (
                         <span id={hintId} className="text-muted-foreground text-sm">
-                          {movedFromText(o.fromDay, today)}
+                          {hint}
                         </span>
                       ) : null}
                     </span>
