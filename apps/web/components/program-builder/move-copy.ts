@@ -173,6 +173,35 @@ export const hasWorkoutsText = (workouts: readonly string[]) =>
 export const hasLoggedText = (workouts: readonly string[]) =>
   `Has ${formatList(workouts)}, with logged work that stays as logged.`;
 
+/**
+ * A pick the list took away while the sheet was open (a refresh under it: a Move back's answer, or
+ * another phone). Said in the sheet's status. Each line gives the reason the row now shows, so a
+ * screen reader hears why without going to look; `more` adds what to do when there is a choice left.
+ */
+export const lostDayText = (label: string, why: string, more: boolean) =>
+  [`${label} can’t take it now.`, why, more ? 'Pick another day.' : null].filter(Boolean).join(' ');
+/** The picked day is where the workout now is: the move happened, so no new pick is asked for. */
+export const lostDayHereText = (workout: string, day: string, today: string) =>
+  `${workout} is set for ${moveDaySaid(day, today)} now.`;
+export const lostDayGoneText = (label: string, more: boolean) =>
+  [`${label} isn’t on the list any more.`, more ? 'Pick another day.' : null]
+    .filter(Boolean)
+    .join(' ');
+export const lostWorkoutText = (
+  why: { kind: 'started' | 'too_old'; workout: string } | { kind: 'gone' },
+  more: boolean,
+) =>
+  [
+    why.kind === 'started'
+      ? `${why.workout} was started, so it stays.`
+      : why.kind === 'too_old'
+        ? `${why.workout} is now too long ago to move.`
+        : 'The workout you picked isn’t on the list any more.',
+    more ? MOVE_SHEET_COPY.needWhich : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
 /** Another program's workouts stay on the day this one leaves. */
 export const staysOnText = (programs: readonly string[], day: string, today: string) =>
   `${formatList(programs)} stays set for ${moveDaySaid(day, today)}.`;
