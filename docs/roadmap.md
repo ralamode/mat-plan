@@ -86,15 +86,15 @@ This is the progress view only.
 
 Each is the item that would start if that pillar got the next session.
 
-| Pillar                 | Next                                                                                                                                        |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Onboarding & Access    | `OSS-2` §B. (~~Sign-up checked under the sign-in provider's bot protection~~: accepted 2026-12-11, `runbooks.md`.)                          |
-| Profiles & Tenancy     | ~~`TEN-2b-1`~~ closed as overtaken (`LEGACY-1` C1); **`TEN-2b-2`** waits for a boundary plan before it is buildable.                        |
-| Logging & Measurement  | `PERF-3` (#821, then #822's order), then the four `CAT-3` PRs after the fresh start.                                                        |
-| Authoring & Scheduling | `FAM-1` step 16 — the week of use and its findings note. Beta 1's plan waits on it (maintainer, 2026-11-20).                                |
-| Insight                | `V1-16` (Beta 1).                                                                                                                           |
-| Platform               | The `OSS-1` ref scan · `PRIV-3` 2b → 3 → 3b · `OPS-3` drill left · `LEGACY-1` ✅ · `DX-5(a)` ✅ 12/1 · `PURGE-1` · `SEC-5b` · `PERF-1` (a). |
-| Product & Spec         | Beta 1 gate 1: the contract is frozen (Gate A, 2026-12-09); then G2's spec.                                                                 |
+| Pillar                 | Next                                                                                                                                          |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Onboarding & Access    | `OSS-2` §B. (~~Sign-up checked under the sign-in provider's bot protection~~: accepted 2026-12-11, `runbooks.md`.)                            |
+| Profiles & Tenancy     | ~~`TEN-2b-1`~~ closed as overtaken (`LEGACY-1` C1); **`TEN-2b-2`** waits for a boundary plan before it is buildable.                          |
+| Logging & Measurement  | `PERF-3` (#821, then #822's order), then the four `CAT-3` PRs after the fresh start.                                                          |
+| Authoring & Scheduling | `FAM-1` step 16 — the week of use and its findings note. Beta 1's plan waits on it (maintainer, 2026-11-20).                                  |
+| Insight                | `V1-16` (Beta 1).                                                                                                                             |
+| Platform               | The `OSS-1` ref scan · `PRIV-3` 2b → 3 → 3b · `OPS-3` drill to go · `LEGACY-1` ✅ · `DX-5(a)` ✅ Dec 1 · `PURGE-1` · `SEC-5b` · `PERF-1` (a). |
+| Product & Spec         | Beta 1 gate 1: the contract is frozen (Gate A, 2026-12-09); then G2's spec.                                                                   |
 
 ⚠️ **This table is the membership test, and it has already failed once.** `AI-1`, `PRIV-1` and `DX-1`
 sat in `plan.md` for weeks while belonging to **no** pillar — so this file claimed to be the
