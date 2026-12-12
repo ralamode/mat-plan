@@ -851,7 +851,23 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
   form, which FAM-1 12f deleted (#725), so settle it in the next PR that touches the day page's
   `loading.tsx` or `AppShell`'s grid.
 
-### A refusal on the add or rename form, submitted before hydration, re-renders a blank form (narrowed 2026-11-19; added 2026-11-10)
+### A refusal on the add or rename form, submitted before hydration, re-renders a blank form (narrowed 2026-11-19; added 2026-11-10) — ✅ CLOSED 2026-12-12
+
+> **Closed (tech-debt-2), by the v2 [plan](./plans/td-unhydrated-refusal.md).** A refusal on add or
+> rename now echoes what was typed (`ActionState.typed`, on six named branches; never on a refusal
+> that must match the no-session answer), and both forms mount from it: the field keeps the text, the
+> radio stays checked, the duplicate or stale callout shows, and the refusal's target carries the
+> native `autofocus`. At hydration the form focuses that target only if nothing else has focus, and
+> otherwise says "Not saved. Check the message on this form." in a polite region
+> (`app/p/[profileId]/use-arrival-focus.ts`). A Restore tapped before hydration answers at the top of
+> `/p/new`. Text typed before hydration is copied into state at mount, on these two forms. A rename
+> that arrived by POST navigates with `replace`, never `back()`. Proofs: `profile-actions.test.ts`,
+> the two forms' server-render and hydration tests, and `e2e/form-before-hydration.spec.ts` at
+> 360x640. **Not closed, kept here:** Chromium (e2e) is verified; iOS Safari, VoiceOver and TalkBack
+> are not, and the maintainer's device check is owed. Every OTHER form keeps #361's behaviour (text
+> typed before hydration can be overwritten by the next re-render). A reload after a native POST asks
+> to resend the form; every case is data-safe (a refusal refuses again; Restore and an unchanged
+> rename write nothing), so it is not changed. The text below is the original record.
 
 - **What was here, and what changed.** The entry recorded that an unhydrated submit of `/p/new`
   never reached its Server Action, cause unknown. **Cause found and fixed 2026-11-19**

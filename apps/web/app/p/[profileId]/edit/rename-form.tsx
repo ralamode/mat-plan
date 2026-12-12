@@ -24,9 +24,24 @@ import {
   SAVING_LABEL,
 } from '@/lib/constants';
 
-import { INITIAL_ACTION_STATE } from '../action-state';
+import { INITIAL_ACTION_STATE, type ActionState } from '../action-state';
+import { useArrivalFocus } from '../use-arrival-focus';
 
 const NAME_INPUT_ID = 'athlete-name';
+
+/**
+ * Where a refusal puts focus, in order (`td-unhydrated-refusal.md` D4). ONE list for both moves:
+ * the native `autofocus` on an answer that arrived before hydration, and the `[state]` effect after.
+ * The four arms are mutually exclusive by construction: a stale answer carries no `duplicate` or
+ * `fieldErrors`, a duplicate no `fieldErrors`, and only a page-level refusal sets `error`.
+ */
+function refusalFocusTarget(state: ActionState): 'stale' | 'duplicate' | 'name' | 'error' | null {
+  if (state.stale) return 'stale';
+  if (state.duplicate) return 'duplicate';
+  if ((state.fieldErrors?.name?.length ?? 0) > 0) return 'name';
+  if (state.error) return 'error';
+  return null;
+}
 
 /**
  * The rename form (PROF-1 a-r). Colocated with its route, not in `components/` — islands live beside
@@ -99,15 +114,26 @@ export function RenameForm({
 }) {
   const router = useRouter();
   const [state, formAction, pending] = useActionState(renameAthleteAction, INITIAL_ACTION_STATE);
-  const [name, setName] = useState(initialName);
+  const arrival = useArrivalFocus(state, ATHLETE_FORM_COPY.notSavedCheckMessage);
+  const { firstState: firstAnswer, settle: settleArrival, arrived: arrivedByPost } = arrival;
+  /**
+   * Seeded from the FIRST state's echo when the page arrived with a refusal (D3), else the stored
+   * name. On a client mount the first state is `INITIAL_ACTION_STATE`, so this is the stored name.
+   */
+  const [name, setName] = useState(() => state.typed?.name ?? initialName);
   /**
    * 🔴 **The name this form compares against (`seenName`, the stale-rename fix).** Captured ONCE, at
-   * mount, from the stored name. It advances ONLY on a `stale` answer, and a later `duplicate` answer
+   * mount: from the first answer's echo when the page arrived with one (a `stale` answer's stored
+   * name first, else the `seenName` the parent last submitted: D3), else from the stored name.
+   * ⚠️ Never from the stored name on an arrived refusal: the field would hold the typed name while
+   * this held a newer stored one, and a plain Save would overwrite it with no refusal. It advances ONLY on a `stale` answer, and a later `duplicate` answer
    * does not reset it. ⚠️ Never bound to the `name` prop: any server refresh (the time-zone sync, a
    * revalidate) would then advance it silently while the field keeps stale typing, and the next Save
    * would overwrite with no refusal. `write-path.md` records the invariant.
    */
-  const [seenName, setSeenName] = useState(initialName);
+  const [seenName, setSeenName] = useState(
+    () => state.stale?.current ?? state.typed?.seenName ?? initialName,
+  );
   /**
    * 🔴 **The stale refusal, LATCHED.** Set on a `stale` answer, kept across a field error or a
    * page-level refusal, and cleared only by `ok` or `duplicate`, which only Save anyway can produce
@@ -115,7 +141,7 @@ export function RenameForm({
    * the plain Save back with `seenName` already advanced, and let that Save overwrite without the
    * deliberate tap (the PR's correctness lens).
    */
-  const [stale, setStale] = useState<{ current: string } | null>(null);
+  const [stale, setStale] = useState<{ current: string } | null>(() => state.stale ?? null);
   const [answered, setAnswered] = useState(state);
   if (state !== answered) {
     // Adjusting state on a new answer, during render (React's documented pattern), not in an effect.
@@ -131,6 +157,8 @@ export function RenameForm({
   const calloutRef = useRef<HTMLDivElement>(null);
   const staleRef = useRef<HTMLDivElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
+  /** The arrived refusal's target, for the native `autofocus` (D4); `null` on every later render. */
+  const autoFocusOn = arrival.autoFocus ? refusalFocusTarget(state) : null;
 
   /**
    * 🔴 **Shown only while the typed name still FOLDS to what the warning was issued for.** `state`
@@ -183,9 +211,12 @@ export function RenameForm({
     if (!saved) return;
     // `from` is the in-app signal; `history.length > 1` only says the TAB has history, which is
     // nearly always true. Both, or `replace` — `back()` must never be able to leave the app.
-    if (from && window.history.length > 1) router.back();
+    // ⚠️ **And never after a form that arrived by POST** (D5): the browser's own submit pushed the
+    // answer as a history entry, so `back()` would land on this same form, not where the parent
+    // came from.
+    if (from && window.history.length > 1 && !arrivedByPost) router.back();
     else router.replace(from ?? fallbackPath);
-  }, [saved, from, router, fallbackPath]);
+  }, [saved, from, router, fallbackPath, arrivedByPost]);
 
   useEffect(() => {
     // 🔴 A refusal returns focus to the thing that is wrong. `disabled={pending}` blurs the submit
@@ -200,18 +231,32 @@ export function RenameForm({
     // yanked out of the field mid-edit — on a phone that also drops the keyboard under their thumb.
     // The add form documents the same rule for the same reason.
     //
-    // Order matters: a duplicate answer carries no `fieldErrors`, a stale one carries neither (the
-    // action sets `stale` alone), and the error block below only exists on `state.error`, so the four
-    // arms are mutually exclusive by construction.
-    if (state.stale) staleRef.current?.focus();
-    else if (state.duplicate) calloutRef.current?.focus();
-    else if (invalid) nameRef.current?.focus();
-    // ⚠️ **The page-level refusal needs its own target, and the add form's fix does not transfer.**
-    // There, focus returns to the callout; here the callout has UNMOUNTED by the time this answer
+    // The order is `refusalFocusTarget`'s. ⚠️ **The page-level refusal needs its own target, and the
+    // add form's old fix did not transfer**: the callout has UNMOUNTED by the time that answer
     // arrives (the envelope carries no `duplicate`), so there is nothing to return to and focus
     // would sit on `<body>`.
-    else if (state.error) errorRef.current?.focus();
-  }, [state, invalid]);
+    const which = refusalFocusTarget(state);
+    const target =
+      which === 'stale'
+        ? staleRef.current
+        : which === 'duplicate'
+          ? calloutRef.current
+          : which === 'name'
+            ? nameRef.current
+            : which === 'error'
+              ? errorRef.current
+              : null;
+    // The answer this page ARRIVED with (D5): focus only if nothing else is, else a spoken line.
+    if (state === firstAnswer) settleArrival(target);
+    else target?.focus();
+  }, [state, firstAnswer, settleArrival]);
+
+  useEffect(() => {
+    // D7: text typed BEFORE hydration is in the field's DOM but not in state, and the next
+    // re-render would overwrite it. Copy it in once, at mount; equal values change nothing.
+    const typed = nameRef.current?.value;
+    if (typed !== undefined) setName((current) => (typed === current ? current : typed));
+  }, []);
 
   return (
     <form action={formAction} className="flex flex-col gap-6">
@@ -273,6 +318,7 @@ export function RenameForm({
         <input
           ref={nameRef}
           id={NAME_INPUT_ID}
+          autoFocus={autoFocusOn === 'name'}
           name="name"
           type="text"
           value={name}
@@ -299,6 +345,7 @@ export function RenameForm({
       {duplicate ? (
         <Callout
           ref={calloutRef}
+          autoFocus={autoFocusOn === 'duplicate'}
           messageId={duplicateMessageId}
           message={
             <>
@@ -353,6 +400,7 @@ export function RenameForm({
       {stale ? (
         <Callout
           ref={staleRef}
+          autoFocus={autoFocusOn === 'stale'}
           messageId={staleMessageId}
           message={
             <span className={NAME_WRAP_CLASS}>{ATHLETE_FORM_COPY.renameStale(stale.current)}</span>
@@ -395,8 +443,10 @@ export function RenameForm({
             is precisely the never-announced case the comment above describes. `announcer.tsx` rule 3
             now states it. Reserving the line also removes the layout shift the hidden version caused
             when the message appeared. */}
+        {/* One region, two writers: "Name saved." on a success, or the arrival line (D5) while the
+            answer the page arrived with is still the current one. */}
         <Announcer
-          message={saved ? ATHLETE_FORM_COPY.saved : ''}
+          message={saved ? ATHLETE_FORM_COPY.saved : arrival.line}
           className="text-muted-foreground min-h-5 text-sm"
         />
 
@@ -406,7 +456,12 @@ export function RenameForm({
         {state.error ? (
           // `tabIndex={-1}` so the effect above can move focus here: the callout has unmounted by
           // now, so there is nothing else to return to and focus would otherwise sit on `<body>`.
-          <div ref={errorRef} tabIndex={-1} className="flex flex-col gap-1 outline-none">
+          <div
+            ref={errorRef}
+            tabIndex={-1}
+            autoFocus={autoFocusOn === 'error'}
+            className="flex flex-col gap-1 outline-none"
+          >
             <p role="alert" className="text-destructive text-sm">
               {state.error}
             </p>

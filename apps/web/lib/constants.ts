@@ -1342,6 +1342,21 @@ export const ATHLETE_FORM_COPY = {
   save: 'Save name',
   /** Shown in a `role="status"` region after a successful rename, before the page navigates back. */
   saved: 'Name saved.',
+  /**
+   * The polite line at hydration when a refusal arrived before the page loaded and the parent's focus
+   * is already somewhere (`td-unhydrated-refusal.md` D5). It names no direction on purpose: the
+   * reason sits above the rename form's status line, and above the add form's name field.
+   */
+  notSavedCheckMessage: 'Not saved. Check the message on this form.',
+  /**
+   * A Restore tapped before the page loaded (D6). Nameless, because the envelope carries only the
+   * restored athlete's id; that is why it is not `SETTINGS_COPY.restoredResult(name)`.
+   */
+  restoredBeforeLoad: 'Restored. They’re back on your list.',
+  openRestored: 'Open the restored athlete',
+  /** The same Restore, refused; the link below it is `SETTINGS_COPY.heading`. */
+  restoreFailedBeforeLoad:
+    'Couldn’t restore that athlete. You can restore them from Household settings.',
   /** The day page's link to this screen, and the spec that locates it. One definition. */
   renameLink: (name: string) => `→ Rename ${name}`,
   /** The rename screen's way back to the athlete. */
