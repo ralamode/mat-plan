@@ -9,9 +9,9 @@
     which reads as unknown.
   - Nothing reads the origins yet: the day page shows them once the day's read returns them, and the
     copy from the set before comes after that.
-- **Proofs:** `db:verify` reads the stored columns back for nine cases through the real ✓ and Change,
-  and mutations 705–708 turn it red (no origins stored, every number typed, Change keeping every
-  origin, a cleared row counted as held). A test pins that the revive reads its held set after its
+- **Proofs:** `db:verify` reads the stored columns back for ten cases through the real ✓ and Change,
+  and mutations 705–709 turn it red (no origins stored, every number typed, Change keeping every
+  origin, a cleared row counted as held, Change dropping a weight's origin). A test pins that the revive reads its held set after its
   lock, and one that a client-sent origin never reaches the writer. Fifteen existing mutation
   patches are re-cut against the new code, each failing on the same assertion as before.
 - **Privacy:** the notice's "What we store" and Training line say it, and the export does not carry

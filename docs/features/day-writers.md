@@ -357,9 +357,9 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
       stores none); `unknown` is a NULL column, and `no_copy` stays NULL (G1b). The fixtures pass `null`.
     - **Not yet:** the copy from the set before (`rowCopy`, chunk 2c), the day's read of origins and
       `unticked` (2b), and `entries.amended` with the `applied: false` replay (2w, owed line P79).
-    - **The proof:** `verifyStoredOrigins`, nine vectors read from the columns. Mutations 705 (the
+    - **The proof:** `verifyStoredOrigins`, ten vectors read from the columns. Mutations 705 (the
       insert drops the origins), 706 (every number `typed`), 707 (Change keeps every stored origin)
-      and 708 (a cleared row counts as held).
+      708 (a cleared row counts as held) and 709 (Change drops a quantity's origin).
 
 ## Fake parity
 
