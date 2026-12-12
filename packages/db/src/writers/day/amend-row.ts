@@ -4,6 +4,7 @@ import {
   ROW_REFUSAL,
   type RowAmend,
   type RowResult,
+  rowOrigins,
 } from '@mat-plan/shared';
 import { and, eq } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -16,7 +17,7 @@ import { isScheduledOn } from '../../queries/day/scheduled';
 import type { HouseholdScope } from '../../scope';
 import { updateEntrySetRows } from '../session-rows';
 import { rowWorkout } from './log-row';
-import { openProfile, refuse, rowItem, rowTransaction, storedValues } from './row-steps';
+import { openProfile, refuse, rowItem, rowTransaction, storedRow, storedValues } from './row-steps';
 
 /**
  * FAM-1 step 11c-i — **Change**: correct a logged program row's numbers in place, on today or
@@ -93,8 +94,10 @@ export async function amendRow(
 
     // 7 — the values, against the row as it was LOGGED (A5; contract C28): each typed quantity in the
     //     unit the row was logged in, and nothing filled in (no target), so a blank is `bad_value`
-    //     and keeps the number that is there.
-    const logged = await storedValues(tx, entry.id);
+    //     and keeps the number that is there. Read with its origins (chunk 2 plan D2): the row is
+    //     locked (step 2), so what it held is what this write replaces.
+    const stored = await storedRow(tx, entry.id);
+    const logged = stored.values;
     const values = fillRowValues(
       { trackingType, unit: loggedRowUnit(trackingType, logged) },
       input.values,
@@ -102,8 +105,11 @@ export async function amendRow(
     );
     if (!values) refuse(ROW_REFUSAL.bad_value);
 
-    // 8 — the write, in place; the text the row was logged against is kept (A7).
-    await updateEntrySetRows(tx, { entryId: entry.id, set: values });
+    // 8 — the write, in place; the text the row was logged against is kept (A7). The origins are the
+    //     shared rule's over the row as logged (spec K4): a number sent unchanged keeps its origin,
+    //     a changed one is `typed`. Every number is sent (a blank is `bad_value`), so none is filled.
+    const origins = rowOrigins(trackingType, values, input.values, stored) ?? null;
+    await updateEntrySetRows(tx, { entryId: entry.id, set: { ...values, origins } });
 
     // 9 — answered from the stored row, read the one way a ✓'s replay reads it.
     return {
