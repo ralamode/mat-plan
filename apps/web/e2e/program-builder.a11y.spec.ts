@@ -289,8 +289,12 @@ test('the bar with Move back meets the a11y bar at 360px and 195px (Beta 1 spec 
     (await bar.boundingBox())!.height,
     'the bar is taller than the fallback margin, or this check proves nothing',
   ).toBeGreaterThan(7.5 * 16);
-  await page.evaluate(() => window.scrollTo(0, 0));
+  // It starts under the bar, partly on screen: one wholly off screen is centred on focus, which
+  // clears the bar whatever its margin, and proves nothing.
   const last = page.getByRole('region', { name: BUILDER_COPY.week }).getByRole('button').last();
+  await last.evaluate((el) =>
+    window.scrollBy(0, el.getBoundingClientRect().top - (window.innerHeight - 20)),
+  );
   await last.focus();
   await expect
     .poll(
