@@ -516,8 +516,9 @@ export type DayRow = z.infer<typeof dayRowSchema>;
  *   entry's own workout, prescription and set, else `not_found`): `own_hidden` while it is hidden. While it is live, a
  *   retry answers as the first call did unless the row was amended since (a nullable
  *   flag `entries.amended`, set TRUE by every accepted amend, cleared by the revive), when it answers
- *   `{ ok: true, applied: false }` with the row as stored (spec § Delta 7, decision 1). It never
- *   revives.
+ *   `{ ok: true, applied: false }` with the row as stored (spec § Delta 7, decision 1). ⚠️ The
+ *   amended answer is chunk 2w's (owed line P79): until then the live writer answers every live
+ *   replay as the first call did. It never revives.
  * - A `clientId` a revive replaced is not remembered anywhere. Replayed while the set is logged it
  *   is a ✓ on a logged set (`slot_taken`). ⚠️ Replayed after the set has been un-ticked AGAIN it
  *   cannot be told from a new ✓, and revives the entry with that old attempt's numbers. This is a
@@ -606,7 +607,7 @@ export const ROW_REFUSAL = keyBySelf(ROW_REFUSALS);
  *
  * **`applied: false`: the answer is the row as stored, not this write's effect** (ADR 0010 §5, which
  * this follows; chunk 0 plan P11). A losing write, and a replay of a ✓ whose row has since been
- * amended, answer it, with `values` as the row is stored now: that is ADR 0010's `current`, so no
+ * amended (chunk 2w, owed line P79: the live writer does not answer it yet), answer it, with `values` as the row is stored now: that is ADR 0010's `current`, so no
  * second key holds the same row. **A replay of a ✓ whose row is not amended since answers the
  * identical original success, with no `applied`** ("amended" is the act, not a value comparison), so a lost response's retry gets exactly the first answer.
  * Never `true`: present and false, or absent, as `endsToday` is present and true.
