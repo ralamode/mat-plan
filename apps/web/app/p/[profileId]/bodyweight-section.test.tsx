@@ -26,7 +26,6 @@ import {
   BODYWEIGHT_COPY,
   changeLabel,
   CLOSED_DAY_NOTICE,
-  INPUT_CLASS,
   LAST_TIME_PREFIX,
 } from '@/lib/constants';
 import type { LastBodyweightDTO } from '@/lib/dal/entries';
@@ -121,9 +120,11 @@ describe('BodyweightSection — its states', () => {
       ),
     );
     expect(widestChars, '500.000').toBe(7);
-    const inputClasses = INPUT_CLASS.split(' ');
-    // Every padding and border-width class, at any variant (narrow:px-2 applies exactly where the
-    // minimum does), so an override added beside px-3 or border cannot leave the sum stale.
+    render(section());
+    // The rendered input's classes, INPUT_CLASS plus whatever the field adds beside it. Every padding
+    // and border-width class, at any variant (narrow:px-2 applies exactly where the minimum does),
+    // so an override added beside px-3 or border cannot leave the sum stale.
+    const inputClasses = field().className.split(' ');
     const utility = (cls: string) => cls.slice(cls.lastIndexOf(':') + 1);
     const PADDING = /^p[xytrblse]?-/;
     const BORDER_WIDTH = /^border(-[xytrblse])?(-\d+|-\[[^\]]+\])?$/;
@@ -135,7 +136,6 @@ describe('BodyweightSection — its states', () => {
       inputClasses.filter((cls) => BORDER_WIDTH.test(utility(cls))),
       'border is the 2px (1px each side), and no other border width',
     ).toEqual(['border']);
-    render(section());
     const wrapperClasses = field().parentElement!.className.split(' ');
     // `ch` is the wrapper's font, so the wrapper and the input must share a size for 7ch to be the input's.
     expect(inputClasses, 'the input is text-base').toContain('text-base');

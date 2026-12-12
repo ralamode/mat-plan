@@ -8,6 +8,6 @@
   minimum wrong with the test still green.
 - **What changed:**
   - After the far weigh-in is saved at 320px with 200% text, the browser test checks that every
-    control on the page, Change included, is at least 44px tall.
-  - The unit test expects the input's padding classes to be exactly `px-3` and its border-width
-    classes exactly `border`, at any breakpoint.
+    button and field on the page, Change included, is at least 44px tall.
+  - The unit test reads the rendered input's classes and expects its padding classes to be exactly
+    `px-3` and its border-width classes exactly `border`, at any breakpoint.
