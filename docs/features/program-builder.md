@@ -445,8 +445,12 @@ flowchart LR
       **No Move back after a Move back**: its line names the day it left instead.
     - **The bar never covers the focused control**: its measured height is `--status-bar-h` (set
       from script; the production CSP blocks it in server markup), the scroll margin every
-      focusable child takes; when it grows, `keepAboveBar` lifts the focused control clear, except
-      `<body>`, the bar's own button and anything in a dialog.
+      focusable child takes except the bar's own (`data-status-bar`: a margin inside the sticky bar
+      scrolls the page by a bar). When it grows, `keepAboveBar` lifts the focused control clear only
+      if the growth covered it (it showed above the old top, measured on the bar's own box), so a
+      late line never pulls the page back to a control the parent scrolled away from; after a new
+      bar width (zoom, rotation) it lifts it wherever it fell. Never `<body>`, the bar's own button
+      or anything in a dialog.
 
 ## Traps
 
