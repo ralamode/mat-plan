@@ -321,7 +321,10 @@ export function WhosOnIt({
       // not today".
       line =
         result.fromDay === result.toDay
-          ? backElsewhereText({ ...said, to: moveDaySaid(result.toDay, today) })
+          ? backElsewhereText(
+              { ...said, to: moveDaySaid(result.toDay, today) },
+              moved.toDay === moved.firstDueDay,
+            )
           : backOnText({
               ...said,
               from: moveDaySaid(result.fromDay, today),

@@ -295,10 +295,16 @@ export const backOnText = (c: MoveBackContext) =>
   `${c.name}’s ${c.workout} is back ${onDaySaid(c.to)}, not ${c.from}.`;
 /**
  * Move back answered `ok` with nothing to do (`fromDay === toDay`): another device or tab moved it
- * back first. The refresh drops the row's "Moved" line, so the line says where it changed.
+ * there first. The refresh drops the row's "Moved" line, so the line says where it changed. After a
+ * move home the button said "Move to …", so, as `moveBackFailedText`, the line drops "back".
  */
-export const backElsewhereText = (c: Pick<MoveBackContext, 'name' | 'workout' | 'to'>) =>
-  `${c.name}’s ${c.workout} is already back ${onDaySaid(c.to)}. It was moved back somewhere else.`;
+export const backElsewhereText = (
+  c: Pick<MoveBackContext, 'name' | 'workout' | 'to'>,
+  home: boolean,
+) =>
+  home
+    ? `${c.name}’s ${c.workout} is already ${onDaySaid(c.to)}. It was moved somewhere else.`
+    : `${c.name}’s ${c.workout} is already back ${onDaySaid(c.to)}. It was moved back somewhere else.`;
 
 /** The button's accessible name: the visible words first (WCAG 2.5.3), then whose workout. */
 export const moveBackName = (back: string, c: Pick<MoveBackContext, 'name' | 'workout'>) =>
@@ -308,9 +314,11 @@ export const movingBackName = (back: string, c: Pick<MoveBackContext, 'name' | '
 /**
  * After a move home from the sheet, "Move back" would read as the step just done: the button says
  * where it goes, in the line's own word: "Move to today", "Move to tomorrow", else the weekday the
- * line's date starts with ("Move to Wed", which fits the button's width). On today's weekday a
- * bare "Tue" would read as today, so that one takes the date. Always the start of `moveToName`'s
- * name for the same day (WCAG 2.5.3).
+ * line's date starts with ("Move to Wed", which fits the button's width). Always the start of
+ * `moveToName`'s name for the same day (WCAG 2.5.3).
+ *
+ * The day is a receipt's `fromDay`, at most `MOVE_AHEAD_DAYS` (6) ahead, so a bare weekday is never
+ * today's. The date branch is a guard should that window reach a week: "Tue" would read as today.
  */
 export function moveToLabel(day: string, today: string): string {
   const said = moveDaySaid(day, today);

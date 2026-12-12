@@ -759,10 +759,11 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     const node = moveBack()!;
     node.focus();
     fireEvent.click(node);
-    const line = backElsewhereText({ name: ONE.name, workout: 'Conditioning', to: 'today' });
-    await waitFor(() => expect(status()).toBe(line));
-    // Not the success line, whose two days would be the same one.
-    expect(line).not.toBe(backOnText(said(ONE, 'Conditioning', 'today', 'today')));
+    await waitFor(() =>
+      expect(status()).toBe(
+        backElsewhereText({ name: ONE.name, workout: 'Conditioning', to: 'today' }, false),
+      ),
+    );
     expect(moveBack()).toBeNull();
     expect(document.activeElement).toBe(trigger());
     expect(refresh).toHaveBeenCalled();
@@ -958,6 +959,27 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     );
     expect(alerts()[0]).not.toContain('back to');
     expect(moveBack()).toBe(node);
+  });
+
+  it('a move home from the sheet, its Move to already done elsewhere: "already", not "already back"', async () => {
+    page(
+      [
+        { ok: true, fromDay: TOMORROW, toDay: TODAY },
+        { ok: true, fromDay: TOMORROW, toDay: TOMORROW },
+      ],
+      reRead(true),
+    );
+    await moveVia(ONE.name, TOMORROW, 'Heavy B', TODAY);
+    await waitFor(() => expect(moveBack()).toBeTruthy());
+    moveBack()!.focus();
+    fireEvent.click(moveBack()!);
+    await waitFor(() =>
+      expect(status()).toBe(
+        backElsewhereText({ name: ONE.name, workout: 'Heavy B', to: 'tomorrow' }, true),
+      ),
+    );
+    expect(status()).not.toContain('back');
+    expect(moveBack()).toBeNull();
   });
 
   describe('never behind a dialog: held until it closes and focus is back', () => {

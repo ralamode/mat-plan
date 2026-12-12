@@ -1,4 +1,4 @@
-import { addDays, MOVE_WORKOUT_REFUSALS } from '@mat-plan/shared';
+import { addDays, MOVE_AHEAD_DAYS, MOVE_WORKOUT_REFUSALS } from '@mat-plan/shared';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -33,7 +33,8 @@ describe('the days in a move’s lines', () => {
     const [to, from] = ['today', 'tomorrow'];
     const lines = [
       backOnText({ ...who, from, to }),
-      backElsewhereText({ ...who, to }),
+      backElsewhereText({ ...who, to }, false),
+      backElsewhereText({ ...who, to }, true),
       movedLineText({ ...who, from, to }),
       moveLeadText(who.name, who.workout, to, from),
       staysOnText(['Family'], TODAY, TODAY),
@@ -64,8 +65,12 @@ describe('the days in a move’s lines', () => {
     expect(backOnText({ ...who, from: 'tomorrow', to: 'today' })).toBe(
       'Athlete One’s Heavy B is back today, not tomorrow.',
     );
-    expect(backElsewhereText({ ...who, to: 'Tue, Nov 17' })).toBe(
+    expect(backElsewhereText({ ...who, to: 'Tue, Nov 17' }, false)).toBe(
       'Athlete One’s Heavy B is already back on Tue, Nov 17. It was moved back somewhere else.',
+    );
+    // After a move home the button said "Move to …": no "back", as the retry line.
+    expect(backElsewhereText({ ...who, to: 'tomorrow' }, true)).toBe(
+      'Athlete One’s Heavy B is already tomorrow. It was moved somewhere else.',
     );
   });
 });
@@ -88,15 +93,19 @@ describe('Move back’s retry alert', () => {
 });
 
 describe('the "Move to" button after a move home', () => {
-  it('says the line’s own word, else the weekday; today’s weekday takes the date', () => {
+  it('says the line’s own word, else the weekday', () => {
     expect(moveToLabel(TODAY, TODAY)).toBe('Move to today');
     expect(moveToLabel(TOMORROW, TODAY)).toBe('Move to tomorrow');
     expect(moveToLabel('2026-11-17', TODAY)).toBe('Move to Tue');
+  });
+
+  it('a guard past the move window: today’s weekday a week on takes the date', () => {
+    expect(addDays(TODAY, 7)).toBe('2026-11-21');
     expect(moveToLabel('2026-11-21', TODAY)).toBe('Move to Sat, Nov 21');
   });
 
-  it('its visible label starts its accessible name on every day of the window (WCAG 2.5.3)', () => {
-    for (let i = 0; i < 14; i++) {
+  it('its visible label starts its accessible name on every day a move can reach (WCAG 2.5.3)', () => {
+    for (let i = 0; i <= MOVE_AHEAD_DAYS; i++) {
       const day = addDays(TODAY, i);
       const label = moveToLabel(day, TODAY);
       expect(moveToName(moveDaySaid(day, TODAY), who).startsWith(label)).toBe(true);
