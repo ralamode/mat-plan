@@ -78,7 +78,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "children": [
       {
         "k": "text",
-        "text": "Everything here is entered by you or by your athlete, except what is recorded automatically: the\ntechnical bits and the sign-in details below. Nothing is bought, imported or inferred."
+        "text": "Everything here is entered by you or by your athlete, except what is recorded automatically: how\neach number in a program's set was entered (below), the technical bits and the sign-in details\nbelow. Nothing is bought, imported or inferred."
       }
     ]
   },
@@ -200,7 +200,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " — the movements, how many sets, how many reps, the weight on the bar, whether the set\nwas bodyweight or banded, and what day of the program it was."
+              "text": " — the movements, how many sets, how many reps, the weight on the bar, whether the set\nwas bodyweight or banded, and what day of the program it was. For a set logged from a program, the\napp also records whether each number was typed or filled in from the program's target."
             }
           ]
         }
@@ -2248,7 +2248,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ", so you are not surprised: the daily readiness colour, the \"how it felt\" notes, the per-athlete prescribed\ntargets, the programs you build and who is on which program (only a workout's name and the targets of\nan exercise an athlete logged, in the \"prescribed\" column, go out). The export covers your logged training; it is not yet a complete copy."
+        "text": ", so you are not surprised: the daily readiness colour, the \"how it felt\" notes, the per-athlete prescribed\ntargets, the programs you build and who is on which program (only a workout's name and the targets of\nan exercise an athlete logged, in the \"prescribed\" column, go out), and whether each logged number was\ntyped or filled in. The export covers your logged training; it is not yet a complete copy."
       }
     ]
   },
@@ -3364,6 +3364,40 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "k": "text",
         "text": "."
       }
+    ]
+  },
+  {
+    "k": "h2",
+    "children": [
+      {
+        "k": "text",
+        "text": "What changed on 12 December 2026"
+      }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "For a set logged from a program, the app now records whether each number was typed or filled in\nfrom the program's target."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " It is worked out from what was sent, never asked for, and nothing\nabout the person is inferred from it. It is kept, shared and deleted with the set it describes.\nThe export does not include it; a full copy on request does."
+            }
+          ]
+        }
+      ]
     ]
   },
   {

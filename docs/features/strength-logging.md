@@ -67,7 +67,7 @@ flowchart TD
 | `shared/movements.ts`        | The movement-name rules (invariant 9) and the movement patterns. **Also `TRACKING_TYPES`** (FAM-1 0a): how an item is tracked, with its labels, and `DEFAULT_TRACKING_TYPE`. Since FAM-1 step 3, `movements.tracking_type` carries it, CHECK-pinned to the array (a change is a migration); the shapes that read it are in `packages/shared/src/program/` ([plan §2, §4](../plans/fam-1-family-program.md)). |
 | `shared/quantity-slots.ts`   | The measurement-role vocabulary (`primary`/`vest`/`ankle`/`wrist`/`distance`) + legal dimensions. `primary` accepts `count` since FAM-1 step 3 (a Count item's plain number).                                                                                                                                                                                                                                |
 | `shared/units.ts`            | Units, their dimensions, `QUANTITY_DECIMALS` / `PLAIN_DECIMAL`, and the per-unit ceiling (`MAX_QUANTITY_BY_UNIT` / `quantityCeiling`).                                                                                                                                                                                                                                                                       |
-| `writers/session-rows.ts`    | `insertEntrySetRows` (FAM-1 11a): an entry's `entry_sets` rows and each set's quantities, for the row writer (and its revive, 11c-ii) and `db:verify`'s legacy-row fixture. `updateEntrySetRows` (11c-i) beside it, for the day page's Change ([day-writers.md](./day-writers.md) invariant 23).                                                                                                             |
+| `writers/session-rows.ts`    | `insertEntrySetRows` (FAM-1 11a): an entry's `entry_sets` rows and each set's quantities, for the row writer (and its revive, 11c-ii) and `db:verify`'s legacy-row fixture. `updateEntrySetRows` (11c-i) beside it, for the day page's Change ([day-writers.md](./day-writers.md) invariant 23). Each set's `origins` is required since chunk 2a (invariant 10).                                             |
 
 ## Invariants
 
@@ -124,6 +124,13 @@ _Invariants 6 and 7, the legacy writer's replay and profile resolve, went with i
    `movements.test.ts`, including a blank name earning **exactly one** message.
    ⚠️ `MOVEMENT_NAME_MESSAGES.missing` reads **"Choose a movement."** — the field it names is a
    picker, so "enter" names an interaction no screen offers.
+
+10. **A set's origins are an argument, never a default** (Beta 1 G1 chunk 2a, plan D6). Both set
+    helpers take `origins` on each set, **required**, so no caller forgets it: `null` stores NULL
+    (reads `unknown`), as `db:verify`'s fixtures pass. `updateEntrySetRows` rewrites every origin
+    column with the numbers, so a changed number never keeps an origin that no longer describes it.
+    `unknown` is never stored, and `no_copy` stays NULL until G1b. What the origins are is the row
+    writers' ([day-writers.md](./day-writers.md) invariant 35), not these helpers'.
 
 ## Traps
 
