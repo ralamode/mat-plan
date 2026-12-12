@@ -423,6 +423,31 @@ describe('Change: Undo and what the row shows after', () => {
     expect(document.activeElement).toBe(benchTick());
   });
 
+  it('🔴 Undo pressed twice before the page re-renders sends one amend', async () => {
+    const gate = held();
+    let sent = 0;
+    const { actions } = mount(yesterdayHalfDone, {
+      change: true,
+      // The Change answers at once; the Undo after it is held.
+      wrap: (a) => ({
+        amendRow: (input) =>
+          (sent += 1) === 1 ? a.amendRow(input) : gate.after(() => a.amendRow(input)),
+      }),
+    });
+    type(load(), '35');
+    await leave(load());
+    expect(actions.amendRow).toHaveBeenCalledTimes(1);
+    const undo = button(DAY_COPY.change.undo);
+    act(() => {
+      // One act: React renders when it ends, so both presses read the row before Undo is sent.
+      fireEvent.click(undo);
+      fireEvent.click(undo);
+    });
+    await gate.resolve();
+    expect(actions.amendRow).toHaveBeenCalledTimes(2);
+    expect(load().value).toBe('27.5');
+  });
+
   it('a failed Undo says what is still stored', async () => {
     let calls = 0;
     mount(yesterdayHalfDone, {
@@ -1072,6 +1097,34 @@ describe('Change: Escape from any control, and a ✕ press that ends elsewhere',
     });
     await afterGrace();
     expect(actions.amendRow).toHaveBeenCalledTimes(1);
+  });
+
+  it('🔴 a ✓ that lands after the press watch has sent, before the page re-renders, sends nothing more', async () => {
+    // The watch's timer sends from outside React, so the row's "saving" is not on screen until the
+    // next render; a ✓ handled before it reads the last render's row: changed, nothing in flight.
+    const gate = held();
+    const { actions } = mount(yesterdayHalfDone, {
+      change: true,
+      wrap: (a) => ({ amendRow: (input) => gate.after(() => a.amendRow(input)) }),
+    });
+    type(load(), '30');
+    await act(async () => {
+      fireEvent.pointerDown(cancelX(), { pointerId: 1 });
+      load().blur(); // Safari blurs the field at pointer-down and does not focus the ✕
+      fireEvent.pointerUp(document.body, { pointerId: 1 });
+    });
+    expect(actions.amendRow).not.toHaveBeenCalled(); // the click may still come
+    const tick = benchTick();
+    act(() => {
+      vi.advanceTimersByTime(1_000); // the grace ends: the watch sends the Change
+      // One act: React renders when it ends, so the ✓ below is handled before that render.
+      fireEvent.pointerDown(tick);
+      fireEvent.click(tick);
+    });
+    await gate.resolve();
+    expect(actions.amendRow).toHaveBeenCalledTimes(1);
+    expect(actions.untickRow).not.toHaveBeenCalled();
+    expect(load().value).toBe('30');
   });
 
   it('an iPhone slide-off (the field still focused) is called off, and leaving the row then sends once', async () => {
