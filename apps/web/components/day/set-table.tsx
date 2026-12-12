@@ -61,6 +61,15 @@ import {
  * Widths at 360px (card inner 302px, 288px inside a superset): the table is `table-fixed`, with
  * fixed columns for the set number, each field and the ✓, and Previous takes the rest; Previous
  * renders as two unbreakable parts (`22.5 lb`, `× 10`) so it wraps between them, never inside one.
+ *
+ * **In a small card** (chunk 3a L1-6; the card is a container, `CARD_CLASS`), two steps:
+ * - `compact:` Previous leaves its column (zero wide, its text kept for a screen reader) and shows
+ *   on a line of its own under the set, seen only; the fields take widths sized for their widest
+ *   value; the ✓ column takes the spare width, its 44px ✓ at the right edge with 8px kept before it
+ *   (an empty ✓ logs a set, D13).
+ * - `two-line:` the Set column goes too (its number kept for a screen reader), and "Set N" shows on
+ *   a line of its own above the set's fields. Still one row per set to assistive technology.
+ * The arithmetic: `docs/features/day-page.md` invariant 31.
  */
 export function SetItem({
   workout,
@@ -148,8 +157,8 @@ export function SetItem({
       <table className="mt-2 w-full table-fixed border-collapse text-sm">
         <caption className="sr-only">{item.name}</caption>
         <colgroup>
-          <col className="w-7" />
-          {showPrevious ? <col /> : null}
+          <col className="w-7 two-line:w-0" />
+          {showPrevious ? <col className="compact:w-0" /> : null}
           {fields.map((field) => (
             <col key={field} className={fieldColumnClass(field, canLog, showPrevious)} />
           ))}
@@ -159,11 +168,11 @@ export function SetItem({
         <thead>
           <tr className={secondaryText(onTint)}>
             <th scope="col" className="py-1 text-left font-normal">
-              {DAY_COPY.set}
+              <span className="two-line:sr-only">{DAY_COPY.set}</span>
             </th>
             {showPrevious ? (
-              <th scope="col" className="py-1 text-left font-normal">
-                {DAY_COPY.previous}
+              <th scope="col" className="py-1 text-left font-normal compact:p-0">
+                <span className="compact:sr-only">{DAY_COPY.previous}</span>
               </th>
             ) : null}
             {fields.map((field) => (
@@ -171,8 +180,14 @@ export function SetItem({
                 {fieldHeader(item, field)}
               </th>
             ))}
-            <th scope="col" className="py-1 text-center font-normal">
-              <span aria-hidden="true">✓</span>
+            <th scope="col" className="py-1 text-center font-normal compact:text-right">
+              {/* Over the ✓ at the column's right edge: as wide as the ✓, its glyph centred. */}
+              <span
+                aria-hidden="true"
+                className="compact:inline-block compact:w-[44px] compact:text-center"
+              >
+                ✓
+              </span>
               <span className="sr-only">{DAY_COPY.logged}</span>
             </th>
           </tr>
@@ -237,17 +252,28 @@ export function SetItem({
 /**
  * The ✓ column, and the inset that puts the Change ✕ on the line below exactly under the ✓: the
  * 44px ✓ is centred in the column, (56 − 44) / 2 = 6px from its right. Change one, change both.
+ * In a `compact:` card the column takes the spare width and the ✓ sits at its right edge
+ * (`TICK_CELL_CLASS`), so the ✕ has no inset and is the ✓'s 44px wide.
  */
-const TICK_COLUMN_CLASS = 'w-14';
-const UNDER_TICK_CLASS = 'mr-1.5';
+const TICK_COLUMN_CLASS = 'w-14 compact:w-auto';
+const TICK_CELL_CLASS = 'py-1 compact:pl-[8px]';
+const UNDER_TICK_CLASS =
+  'mr-1.5 compact:mr-0 compact:[&_button]:w-[44px] compact:[&_button]:min-w-[44px]';
 
 /**
  * A field's column. A load is `w-16` where it is a field: its content box (64px less the cell's and
  * the field's padding and a 2px border) holds a six-character load (`1012.5`, 51px at 16px), which
  * `w-14` clipped once a logged load became a Change field (13b-ii). Reps stay `w-14` (`1000` is 38px).
+ *
+ * In a `compact:` card (L1-6), each is sized from its widest value in the field's own 1rem text,
+ * measured in Geist: `1012.5` 3.2rem, `1000` 2.4rem; plus the field's and the cell's `px-0.5`
+ * (0.5rem together) and a typed-over field's 2px border each side (4px).
  */
 function fieldColumnClass(field: RowField, canLog: boolean, showPrevious: boolean) {
-  if (canLog) return field === 'quantity' ? 'w-16' : 'w-14';
+  if (canLog)
+    return field === 'quantity'
+      ? 'w-16 compact:w-[calc(3.7rem+4px)]'
+      : 'w-14 compact:w-[calc(2.9rem+4px)]';
   return showPrevious ? 'w-16' : undefined;
 }
 
@@ -317,29 +343,33 @@ function SetRow({
   const unitLine = rowUnitLine(r, errorId, unitNote);
   const changeFields = change.fields;
   const previous = row.previous ? previousParts(item, row.previous) : null;
+  // Every column, for a line that spans the row.
+  const span = fields.length + (showPrevious ? 3 : 2);
 
   return (
     <>
+      {/* `two-line:` the set's first line, seen only: the row header below says the same. */}
+      <tr aria-hidden="true" className="hidden two-line:table-row">
+        <td colSpan={span} className="pt-1 font-medium tabular-nums">
+          {DAY_COPY.setLine(row.set)}
+        </td>
+      </tr>
       <tr {...changeRowProps(rowId, change)}>
-        <th scope="row" className="py-1 text-left font-normal tabular-nums">
-          {row.set}
+        <th scope="row" className="py-1 text-left font-normal tabular-nums two-line:p-0">
+          <span className="two-line:sr-only">{row.set}</span>
         </th>
         {showPrevious ? (
-          <td className={cn('py-1 pr-1 tabular-nums', secondaryText(onTint))}>
-            {previous ? (
-              previous.map((part, index) => (
-                // The space sits between the parts, outside each: the line may break there only.
-                <Fragment key={part}>
-                  {index > 0 ? ' ' : null}
-                  <span className="whitespace-nowrap">{part}</span>
-                </Fragment>
-              ))
-            ) : (
-              <>
-                <span aria-hidden="true">—</span>
-                <span className="sr-only">{DAY_COPY.noPrevious}</span>
-              </>
-            )}
+          <td className={cn('py-1 pr-1 tabular-nums compact:p-0', secondaryText(onTint))}>
+            <span className="compact:sr-only">
+              {previous ? (
+                <PreviousParts parts={previous} />
+              ) : (
+                <>
+                  <span aria-hidden="true">—</span>
+                  <span className="sr-only">{DAY_COPY.noPrevious}</span>
+                </>
+              )}
+            </span>
           </td>
         ) : null}
         {fields.map((field, index) => (
@@ -399,8 +429,8 @@ function SetRow({
             )}
           </td>
         ))}
-        <td className="py-1">
-          <div className="flex justify-center">
+        <td className={TICK_CELL_CLASS}>
+          <div className="flex justify-center compact:justify-end">
             <Tick
               r={r}
               change={change}
@@ -416,7 +446,7 @@ function SetRow({
       {status || unitLine.own ? (
         <tr {...changeRowProps(rowId, change)}>
           <td
-            colSpan={fields.length + (showPrevious ? 3 : 2)}
+            colSpan={span}
             // Typed over, the ✕ sits under this row's ✓: twice the room below it as above, so a
             // tap that lands low does not reach the next set's ✓ (which would send this change).
             className={change.dirty ? 'pb-3' : 'pb-1'}
@@ -441,6 +471,27 @@ function SetRow({
           </td>
         </tr>
       ) : null}
+      {/* `compact:` Previous on its own line under the set (the prototype's), after any status line
+          so Change's ✕ stays under the ✓. Seen only: the row's Previous cell is what a screen
+          reader reads. None when there is no Previous. */}
+      {showPrevious && previous ? (
+        <tr aria-hidden="true" className="hidden compact:table-row">
+          <td colSpan={span} className={cn('pb-1.5 text-sm tabular-nums', secondaryText(onTint))}>
+            {DAY_COPY.previousLine} <PreviousParts parts={previous} />
+          </td>
+        </tr>
+      ) : null}
     </>
   );
+}
+
+/** Previous's parts (`22.5 lb`, `× 10`): the line may break between them, never inside one. */
+function PreviousParts({ parts }: { parts: readonly string[] }) {
+  return parts.map((part, index) => (
+    // The space sits between the parts, outside each: the line may break there only.
+    <Fragment key={part}>
+      {index > 0 ? ' ' : null}
+      <span className="whitespace-nowrap">{part}</span>
+    </Fragment>
+  ));
 }

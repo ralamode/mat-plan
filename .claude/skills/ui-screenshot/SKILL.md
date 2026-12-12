@@ -79,12 +79,16 @@ do not show the change.**
 **So the rule: if a reviewer cannot see the change in the default capture, add an entry — do not put
 "not capturable" in the PR body.** Adding one is ~15 lines beside the existing examples.
 
-Two things that bite:
+Three things that bite:
 
 - **Drive the UI to FIND the target, don't hardcode.** The YDP rotates A/B on date parity, so which
   movements are on today's card depends on the day the capture runs. `form-bw-warning` opens each
   card in turn and stops at the first that warns; a hardcoded "movement 5" would be right one day in
   two. Throw a message naming the fix (usually `--tz`) when the state is unreachable.
+- **The capture's "today" is the app's default zone, not your machine's.** Without `--tz` the
+  throwaway-DB capture runs the browser in `DEFAULT_TIME_ZONE`, the zone the seeders write "today"
+  in, so a late-night run on another coast still finds today's seeded rows. With `--tz`, the
+  browser's day moves and the seeded rows do not.
 - **`sr-only` controls need `{ force: true }`.** The load-mode chips clip their input so the _label_
   can be the 44px tap target. They are genuinely in the a11y tree — `getByRole` finds them — but
   Playwright's actionability check treats a clipped element as not visible and times out.

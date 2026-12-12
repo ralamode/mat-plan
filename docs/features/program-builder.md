@@ -443,10 +443,16 @@ flowchart LR
     - **The button acts on the move it was made for** (`run` closes over it, with a `clientId`
       minted once per move); an answer that lands after a newer move refreshes and says nothing.
       **No Move back after a Move back**: its line names the day it left instead.
-    - **The bar never covers the focused control**: its measured height is `--status-bar-h` (set
-      from script; the production CSP blocks it in server markup), the scroll margin every
-      focusable child takes; when it grows, `keepAboveBar` lifts the focused control clear, except
-      `<body>`, the bar's own button and anything in a dialog.
+    - **The bar never covers the focused control, unless it is off screen below the bar**: its
+      measured height is `--status-bar-h` (set from script; the production CSP blocks it in server
+      markup), the scroll margin of every focusable child outside the bar (`data-status-bar`: a
+      margin inside the sticky bar scrolls the page by a bar). When it grows, `keepAboveBar` lifts
+      the focused control clear when any of it is on screen under the bar, including one the page
+      pushed there (a first move's re-read adds the row's "Moved" line above its Move a day before
+      the bar grows). One off screen below is left alone: the parent scrolled away from it, and a
+      late line must not pull the page back. After a new bar width (zoom, rotation) it is lifted
+      wherever it fell. Measured on the bar's own box; never `<body>`, the bar's own button or
+      anything in a dialog.
 
 ## Traps
 

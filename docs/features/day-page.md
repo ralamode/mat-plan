@@ -474,8 +474,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     switcher above the nav lists the household the whole suite shares, so the nav itself can move
     between two loads.
     ⚠️ **`200%` here is a root font size** (a browser's text-size setting), not iOS Safari's page
-    zoom, which narrows the viewport instead. At 200% the set tables still overflow the page;
-    that is theirs, not the nav's.
+    zoom, which narrows the viewport instead. The set tables fit at 200% too since L1-6
+    (invariant 31).
 
 29. 🔴 **A moved workout says where it went, and Move day keeps its place** (Beta 1 P4, crossing 1;
     chunk 3a L1-3, [plan](../plans/beta1-g1-3a-day-page.md)). Each piece shows only when its read
@@ -530,6 +530,49 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       Remove) or the page is left (`DayBody`'s key). A retry resends its `clientId`.
     - **Yesterday's limit is said at the button:** where `whyYesterday` shows, each Remove is
       described by it (Q8; panel U3-S1').
+
+31. 🔴 **The day page fits 320px at 200% text: a card lays out by its own width** (Beta 1 L16's
+    layout; chunk 3a L1-6, [plan](../plans/beta1-g1-3a-day-page.md) § L1-6). Every item card
+    (`CARD_CLASS`), each workout band and each folded line is a CSS container (`@container`), and
+    two container variants in `app/globals.css` lay their parts out by that box, never by the
+    screen: `compact:` (below 17.5rem) and `two-line:` (below 8.4rem + 60px). **Why a container,
+    not the `narrow:` media query:** the parts mix rem (text, fields) with px (the 44px ✓, the 6px
+    card padding, borders), so a viewport rule missed 150% text on a 360px phone, page zoom and a
+    superset's inset (UX panel, L1-6). The thresholds are rem, so they still follow the text size.
+    `narrow:` keeps the page-level rules: the gutter (R10), the card's 6px side padding, a
+    superset's rule with no inset, the folded line's 0.5rem padding.
+    - **`compact:` set table** (`set-table.tsx`): Previous's column goes to zero width with its text
+      `sr-only`, and Previous shows under the set as "Previous: 25 lb × 8" (`aria-hidden`; none
+      when there is no Previous). It sits after the set's status line, so Change's ✕ stays under
+      the ✓ (whether it should sit above the row is board#83, open). Fields are sized for their widest value in their own 1rem text
+      (`1012.5` 3.2rem, `1000` 2.4rem, plus 0.5rem of padding and a typed-over 4px border). The ✓
+      column takes the spare width, with its ✓ 44 CSS px wide (`TICK_CLASS`) at the right edge and
+      8px kept before it (D13). The Change ✕ has no inset there and is the ✓'s 44px wide.
+    - **`two-line:`** the Set column goes to zero width too (its number `sr-only`), and "Set N"
+      shows on its own line above the set's fields (`aria-hidden`). To assistive technology it is
+      still one row per set, at every width (board `lane/day-page/narrow-set-row`; native table
+      display throughout, so no explicit roles are needed).
+    - **The arithmetic**, at 320px with 200% text (root 32px): page 320 − gutter 2 × 16 = 288 = the
+      band's inner width → card 288 − 2 × 6 − 2 border = 274 content (272 inside a superset's
+      rule). One line in `compact:` is Set 1.75rem + load 3.7rem + 4px + reps 2.9rem + 4px + ✓
+      52px = 8.35rem + 60px = 327px: more than 272, so two lines. On a 360px phone at 200% the card
+      is 314px, also two lines; at 390px it is 344px, one line. Two lines need 6.6rem + 60px = 271px
+      ≤ 272. With normal text nothing changes at 360px and up (a card is 302px = 18.9rem); at 320px
+      the card is 290px = 18.1rem, so the table keeps its one-line layout with 6px card padding.
+    - **The workout header** (`workout-card.tsx`): in a `compact:` band Collapse always sits on its
+      own line under the count, right-aligned, so "N not saved" arriving never wraps Collapse and
+      moves the rows (invariant 24). This costs one reserved line per workout at large text.
+    - **A single-value card** (`item-card.tsx`): "Last time" takes its own line, and the field, unit
+      and ✓ go under it at the right. With nothing to say, the spacer is hidden, so it costs the line no gap.
+    - **A folded line** (`collapsed-line.tsx`): in a `compact:` line the parts stack in a grid: the
+      tick and the name, then the detail across the full width, then the count with ▸ at the
+      right. Bodyweight's folded detail is its change line again (L12; held back by #1010 until
+      this layout), proved at 320px and 390px with 200% text in `e2e/bodyweight-receipt.spec.ts`.
+    - ⚠️ **Known limit, a trade-off of one row per set:** explore-by-touch (VoiceOver, TalkBack) on
+      the seen-only "Set N" and "Previous:" lines says nothing, because the cells that carry the
+      same text are `sr-only` in zero-width columns. Swiping through the row reads all of it.
+    - ⚠️ **Not yet in a browser test for the set tables:** L1-7 runs each day state at 320px/200%,
+      and must type `1012.5` into a typed-over Change field (the widest border).
 
 ## Recorded differences from the prototype (v12)
 
