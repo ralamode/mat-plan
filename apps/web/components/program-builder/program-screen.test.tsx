@@ -28,6 +28,9 @@ import { athletePath, SAVING_LABEL } from '@/lib/constants';
 import {
   athleteHint,
   BUILDER_COPY,
+  PUT_ON_COPY,
+  putOnTitle,
+  startLabel,
   copiedFromText,
   nameRefusal,
   renameLabel,
@@ -44,6 +47,7 @@ import { noteArrival, takeArrival } from '@/lib/arrival';
 import {
   atTheBottomText,
   backOnText,
+  failedAtTheBottomText,
   MOVE_BACK_COPY,
   MOVE_BACK_REFUSAL_COPY,
   MOVE_COPY,
@@ -569,6 +573,8 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     view = VIEW,
   ) {
     const calls: MoveWorkout[] = [];
+    // Put on's sheet is the dialog a move's line can land behind.
+    const putOn = vi.fn().mockResolvedValue({ ok: true });
     const moveWorkout = vi.fn(async (input: MoveWorkout) => {
       calls.push(input);
       const next = answers.shift();
@@ -580,10 +586,10 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     function Harness() {
       const [current, set] = useState(view);
       setView = set;
-      return <ProgramScreen program={current} actions={actions({ moveWorkout })} />;
+      return <ProgramScreen program={current} actions={actions({ moveWorkout, putOn })} />;
     }
     render(<Harness />);
-    return { calls, reread: (next: ProgramView) => act(() => setView(next)) };
+    return { calls, putOn, reread: (next: ProgramView) => act(() => setView(next)) };
   }
 
   const trigger = (name = ONE.name) => screen.getByRole('button', { name: moveADayLabel(name) });
@@ -910,6 +916,180 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     fireEvent.click(moveBack()!);
     await waitFor(() => expect(calls.length).toBe(2));
     expect(calls[1]).toMatchObject({ firstDueDay: TODAY, toDay: TOMORROW });
+  });
+
+  describe('never behind a dialog: held until it closes and focus is back', () => {
+    const putOnTrigger = () => screen.getByRole('button', { name: PUT_ON_COPY.open });
+    const putOnSheet = () => screen.getByRole('dialog', { name: putOnTitle(VIEW.name) });
+    const openPutOn = () => {
+      putOnTrigger().focus();
+      fireEvent.click(putOnTrigger());
+      expect(putOnSheet()).toBeTruthy();
+    };
+    /** The bar's own line (the open sheet has a status region of its own). */
+    const barStatus = () =>
+      document.querySelector('[data-status-bar] [role="status"]')?.textContent ?? '';
+    async function cancelPutOn() {
+      fireEvent.click(within(putOnSheet()).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() => expect(document.activeElement).toBe(putOnTrigger()));
+    }
+    /** Puts the first candidate not on it on, which says Put on's own line once focus is back. */
+    async function startSomeoneInPutOn({ saysItsLine = true } = {}) {
+      const who = VIEW.candidates.find((c) => !c.on)!;
+      fireEvent.click(within(putOnSheet()).getByRole('checkbox', { name: new RegExp(who.name) }));
+      fireEvent.click(within(putOnSheet()).getByRole('button', { name: startLabel(1, VIEW.name) }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      if (saysItsLine) await waitFor(() => expect(status()).toMatch(who.name));
+    }
+    /** A Move back whose answer the test gives later, tapped after a plain move. */
+    async function moveBackInFlight(after: Parameters<typeof page>[0] = []) {
+      let answer: (r: MoveWorkoutResult) => void = () => {};
+      const late = new Promise<MoveWorkoutResult>((resolve) => (answer = resolve));
+      const out = await plainMove([late, ...after]);
+      const node = moveBack()!;
+      node.focus();
+      fireEvent.click(node);
+      return { ...out, node, answer: (r: MoveWorkoutResult) => act(async () => answer(r)) };
+    }
+
+    it('a first move’s line re-read while Put on is open: nothing until it closes, then the line', async () => {
+      const { reread } = page([{ ok: true, fromDay: TODAY, toDay: TOMORROW }]);
+      await moveVia(ONE.name, TODAY, 'Heavy B', TOMORROW);
+      openPutOn();
+      reread(reRead(true));
+      await frames();
+      expect(barStatus()).toBe('');
+      await cancelPutOn();
+      await waitFor(() =>
+        expect(status()).toBe(
+          withPointer(movedLineText(said(ONE, 'Heavy B', 'today', 'tomorrow'))),
+        ),
+      );
+      expect(moveBack()).toBeTruthy();
+      // Focus stays where the sheet returned it.
+      expect(document.activeElement).toBe(putOnTrigger());
+    });
+
+    it('a first move’s line held behind Put on is dropped when Put on says its own', async () => {
+      const { reread, putOn } = page([{ ok: true, fromDay: TODAY, toDay: TOMORROW }]);
+      await moveVia(ONE.name, TODAY, 'Heavy B', TOMORROW);
+      openPutOn();
+      reread(reRead(true));
+      await frames();
+      await startSomeoneInPutOn();
+      expect(putOn).toHaveBeenCalled();
+      const putOnLine = status();
+      await frames();
+      expect(status()).toBe(putOnLine);
+      expect(moveBack()).toBeNull();
+    });
+
+    it('a Move back success behind Put on: the reload at once, the line after Cancel, focus left alone', async () => {
+      const { answer } = await moveBackInFlight();
+      openPutOn();
+      refresh.mockClear();
+      await answer({ ok: true, fromDay: TOMORROW, toDay: TODAY });
+      expect(refresh).toHaveBeenCalled();
+      await frames();
+      // Behind the sheet the bar is unchanged: the old line, its button out of reach.
+      expect(barStatus()).toBe(
+        withPointer(movedLineText(said(ONE, 'Conditioning', 'today', 'tomorrow'))),
+      );
+      await cancelPutOn();
+      await waitFor(() =>
+        expect(status()).toBe(backOnText(said(ONE, 'Conditioning', 'tomorrow', 'today'))),
+      );
+      expect(moveBack()).toBeNull();
+      expect(document.activeElement).toBe(putOnTrigger());
+    });
+
+    it('a Move back success behind Put on is dropped when Put on says its own line', async () => {
+      const { answer } = await moveBackInFlight();
+      openPutOn();
+      await answer({ ok: true, fromDay: TOMORROW, toDay: TODAY });
+      await startSomeoneInPutOn();
+      const putOnLine = status();
+      await frames();
+      expect(status()).toBe(putOnLine);
+      expect(alerts()).toEqual([]);
+    });
+
+    it('a Move back refusal behind Put on is still said, and replaces Put on’s own line', async () => {
+      const { answer } = await moveBackInFlight();
+      openPutOn();
+      await answer({ ok: false, reason: PROGRAM_REFUSAL.limit_reached });
+      await startSomeoneInPutOn({ saysItsLine: false });
+      await waitFor(() =>
+        expect(alerts()).toEqual([MOVE_BACK_REFUSAL_COPY.limit_reached(refusalContext)]),
+      );
+      // The bar holds one line: the refusal replaces Put on's (who is on it shows in the list).
+      expect(status()).toBe('');
+      expect(moveBack()).toBeNull();
+      // Focus stays where Put on left it (everyone is on it now, so its line), not on Move a day.
+      expect(document.activeElement).toBe(screen.getByText(PUT_ON_COPY.everyoneOn));
+    });
+
+    it('a retry behind Put on: after Cancel, the alert says where the same button is', async () => {
+      const { answer, node, calls } = await moveBackInFlight();
+      openPutOn();
+      await answer({ ok: false, reason: PROGRAM_REFUSAL.retry });
+      await frames();
+      expect(document.querySelector('[data-status-bar] [role="alert"]')?.textContent).toBe('');
+      await cancelPutOn();
+      await waitFor(() =>
+        expect(alerts()).toEqual([failedAtTheBottomText(MOVE_BACK_COPY.moveBack)]),
+      );
+      expect(moveBack()).toBe(node);
+      expect(document.activeElement).toBe(putOnTrigger());
+      expect(calls.length).toBe(2);
+    });
+
+    it('a refusal held behind Move a day is said once it is cancelled, focus left on its trigger', async () => {
+      const { answer } = await moveBackInFlight();
+      fireEvent.click(trigger(TWO.name));
+      await answer({ ok: false, reason: PROGRAM_REFUSAL.limit_reached });
+      await frames();
+      expect(alerts()).toEqual([]);
+      const sheet = screen.getByRole('dialog', { name: moveSheetTitle({ name: TWO.name }) });
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() =>
+        expect(alerts()).toEqual([MOVE_BACK_REFUSAL_COPY.limit_reached(refusalContext)]),
+      );
+      expect(document.activeElement).toBe(trigger(TWO.name));
+    });
+
+    it.each([PROGRAM_REFUSAL.limit_reached, PROGRAM_REFUSAL.retry] as const)(
+      'a %s held behind Move a day says nothing once a newer move is made in it',
+      async (reason) => {
+        const { answer } = await moveBackInFlight([{ ok: true, fromDay: TODAY, toDay: TOMORROW }]);
+        fireEvent.click(trigger(TWO.name));
+        await answer({ ok: false, reason });
+        const sheet = screen.getByRole('dialog', { name: moveSheetTitle({ name: TWO.name }) });
+        fireEvent.click(
+          within(within(sheet).getByRole('group', { name: MOVE_SHEET_COPY.which })).getByRole(
+            'radio',
+            { name: whichLabel(TODAY, TODAY, 'Heavy B') },
+          ),
+        );
+        fireEvent.click(
+          within(within(sheet).getByRole('group', { name: MOVE_SHEET_COPY.to })).getByRole(
+            'radio',
+            {
+              name: moveDayLabel(TOMORROW, TODAY),
+            },
+          ),
+        );
+        fireEvent.click(within(sheet).getByRole('button', { name: /^Move to/ }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        await waitFor(() => expect(document.activeElement).toBe(trigger(TWO.name)));
+        await frames();
+        // A first move: the bar is cleared while it waits for the re-read; the old answer is not said.
+        expect(alerts()).toEqual([]);
+        expect(status()).toBe('');
+      },
+    );
   });
 
   it('each row lists this program’s moved workouts from today on, own day → day now', () => {

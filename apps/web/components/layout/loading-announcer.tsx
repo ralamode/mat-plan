@@ -33,8 +33,9 @@ import { LOADING_LABEL } from '@/lib/constants';
  * day, never the athlete's name (`app/p/[profileId]/page.tsx`, D8). So after a slow switch between two
  * athletes on the same day the person hears "Loading…" and then nothing. No "Loaded" line here: it
  * would double Next's announcement on every route whose title does change. The landing cue is focus
- * on the switched-to athlete, which the rail restores and the phone's switcher row does not yet
- * (`docs/tech-debt.md` → "Keyboard focus after a switch from the day page's athlete switcher…").
+ * on the switched-to athlete, which the rail and the phone's switcher row restore after a KEYBOARD
+ * switch (`nav-rail-memory.tsx`). A touch screen reader's switch is not shown to get it
+ * (`docs/tech-debt.md` → "A switch made with a touch screen reader or switch control may land with no cue…").
  *
  * ## Not on a full page load
  *

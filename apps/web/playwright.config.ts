@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
+import { DEFAULT_TIME_ZONE } from './lib/constants';
+
 /**
  * The two e2e servers' origins, defined once and here in the config and imported by every spec that
  * needs both (`docs/plans/td-signed-out-e2e.md`).
@@ -58,9 +60,10 @@ export default defineConfig({
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     // Pin the browser tz to the app's default (V1-6c): dates are deterministic, and because
-    // the server's first-paint default equals this, TimeZoneSync writes the cookie WITHOUT a
-    // refresh — no refresh-induced flake in the smoke.
-    timezoneId: 'America/Los_Angeles',
+    // the server's first-paint default IS this constant, TimeZoneSync writes the cookie WITHOUT a
+    // refresh — no refresh-induced flake in the smoke. `e2e/steps.ts`'s `isoDaysAgo` counts days in
+    // the same constant.
+    timezoneId: DEFAULT_TIME_ZONE,
   },
   webServer: [
     {

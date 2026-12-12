@@ -585,15 +585,17 @@ jobs:
       # so do not cite it for this.
       #
       # ⚠️ **If a future image drops those libraries, CI goes red at the SMOKE step, not at this
-      # one.** `playwright install` runs host validation but only *warns* — `playwright-core@1.64.1`
-      # catches the failure into a "Host validation warning" (`coreBundle.js:72213`) — so this step
-      # stays green and the browser fails when the smoke launches it. ⚠️ Playwright's friendly
-      # "missing dependencies" message can also be skipped: it caches a `DEPENDENCIES_VALIDATED`
-      # marker for 30 days (`:34979-34984`) INSIDE `~/.cache/ms-playwright`, which the step above
+      # one.** `playwright install` runs host validation but only *warns* — `playwright-core`
+      # catches the failure into a "Playwright Host validation warning" — so this step stays green
+      # and the browser fails when the smoke launches it. ⚠️ Playwright's friendly "missing
+      # dependencies" message can also be skipped: it caches a `DEPENDENCIES_VALIDATED` marker for
+      # 30 days INSIDE `~/.cache/ms-playwright`, which the step above
       # restores, so after an image change the error may be Chromium's own loader message instead.
       # Either way the fix is a SEPARATE `playwright install-deps chromium` step (apt, and its
       # flakiness back with it), never `--with-deps` here: keeping the download and the OS packages
-      # apart is what lets the cache cover the half that is cacheable.
+      # apart is what lets the cache cover the half that is cacheable. Both behaviours live in
+      # playwright-core's `lib/coreBundle.js` (checked at 1.65.2): grep it for the warning's name
+      # and for `DEPENDENCIES_VALIDATED`, not for a line number, which moves with every release.
       - name: Install Chromium
         if: steps.guard.outputs.skip != 'true'
         run: pnpm --filter web exec playwright install chromium
