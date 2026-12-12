@@ -1,0 +1,14 @@
+diff --git a/packages/db/migrations/0035_beta1_g1_1b_weekday_dates.sql b/packages/db/migrations/0035_beta1_g1_1b_weekday_dates.sql
+index 28a1450d..00395083 100644
+--- a/packages/db/migrations/0035_beta1_g1_1b_weekday_dates.sql
++++ b/packages/db/migrations/0035_beta1_g1_1b_weekday_dates.sql
+@@ -43,9 +43,6 @@ ALTER TABLE "program_assignment_weekdays" ADD COLUMN "effective_from" date;--> s
+ ALTER TABLE "program_assignment_weekdays" ADD COLUMN "effective_to" date;--> statement-breakpoint
+ ALTER TABLE "program_assignment_weekdays" ADD COLUMN "opened_by_change_id" uuid;--> statement-breakpoint
+ ALTER TABLE "program_assignment_weekdays" ADD COLUMN "closed_by_change_id" uuid;--> statement-breakpoint
+--- Locked by the first ALTER; effective_to is NULL on every row, which the CHECK accepts: one scan.
+--- squawk-ignore constraint-missing-not-valid
+-ALTER TABLE "program_assignment_weekdays" ADD CONSTRAINT "program_assignment_weekdays_effective_range_check" CHECK ("program_assignment_weekdays"."effective_to" is null or "program_assignment_weekdays"."effective_from" is null or "program_assignment_weekdays"."effective_to" >= "program_assignment_weekdays"."effective_from");--> statement-breakpoint
+ DO $$ BEGIN
+   IF (SELECT count(*) FROM program_assignment_weekdays WHERE effective_from IS NULL) > 1000 THEN
+     RAISE EXCEPTION 'weekday backfill exceeds its approved bound of 1000 rows';
