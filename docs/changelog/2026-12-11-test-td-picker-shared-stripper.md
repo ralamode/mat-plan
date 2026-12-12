@@ -5,6 +5,7 @@
     the search text nowhere) took comments out with its own two regexes. A `/*` inside a string,
     such as a glob, hid every line up to the next `*/`, so an import there would not be checked.
   - Now it reads each module through `code()` from `apps/web/test/source-scan.ts`, the parser-based
-    stripper every other source scan uses since #1033. That was the last copy of the old regexes.
+    stripper the other test suites use since #1033. That was the last copy in the tests; CI's
+    `changed-scopes.mjs` keeps a plain-JS regex pair of its own.
 - **Guide:** [movement-picker.md](../features/movement-picker.md), the P6 bullet, says which
   stripper the scan uses.
