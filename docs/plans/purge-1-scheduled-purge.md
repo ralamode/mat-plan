@@ -56,8 +56,8 @@ dependency; the six open questions are answered one by one in § Decisions):
    Clerk key nor an address ever reaches GitHub.
 2. **The route's public answer is `{ ok, mode, cutoff }` and nothing else.** The public log and
    the failure issue carry the mode, the cutoff date and pass or fail, never a count and never which
-   check failed (§ D4). Which check failed, and the counts, go only to Vercel's private log and to
-   Sentry.
+   check failed (§ D4). The counts go only to Vercel's private log; which check failed goes there
+   and to Sentry, as fixed text.
 3. **The waitlist clean-up** (§ D2):
    - It removes every `pending` waitlist entry created before the current 30-day boundary. It
      deletes and never rejects, and it reads the removal back.
@@ -71,7 +71,8 @@ dependency; the six open questions are answered one by one in § Decisions):
      The route has no admissions delete path.
 5. **A red run opens or comments on one issue.** It uses the existing `open-or-comment-issue.sh`,
    with fixed text and a run link. **A run that never happens is caught too:** the route checks in to
-   a Sentry cron monitor (if the plan has it; M3), or else a monthly checklist line covers it.
+   a Sentry cron monitor (if the plan has it; M3), or else a second workflow that fails when the
+   job has had no green run in 3 days (§ D4).
 6. **PR 1 deletes nothing:** a committed `WAITLIST_PURGE_APPLIES = false` holds, and a test pins it.
    PR 2 flips it in the same commit as the notice, the inventory and the runbook. That happens after
    the maintainer has watched at least one green dry run.
@@ -145,7 +146,8 @@ issue. The trigger costs one secret that can only start the route.
 - **The answer** is `200` with `ok`, `mode` (`dry` or `apply`) and `cutoff` (an ISO date), and
   nothing else. On any failure it is `500` with the same three keys and `ok: false`. The checks
   behind `ok` (read-back clean, nothing overdue, no non-pending entry, admissions not overdue) and
-  the counts go to one private Vercel log line and to Sentry, never to the answer (privacy round 2).
+  the counts go to one private Vercel log line, and the failed check's name to Sentry as fixed text,
+  never to the answer (privacy round 2).
   A due admission is not a check: it is normal, so it never makes `ok` false, and it reaches only
   the Sentry reminder. A thrown error is caught at the top, answered with fixed text, and reported
   to Sentry with no message from Clerk or the database (§ D4).
@@ -324,7 +326,8 @@ line, sends Sentry a reminder and a check-in, and publishes a run record, so the
   - Vercel's row gains "the scheduled clean-up reads waitlist entries through the app's Clerk
     client and keeps no address";
   - GitHub's row says it holds one trigger secret and the public run record;
-  - Sentry's row gains the fixed-text reminder and the cron check-in, neither with personal data,
+  - Sentry's row gains the fixed-text reminder, the failed check's fixed-text name and the cron
+    check-in, none with personal data or a count,
     and `notice.md:197`'s "error reports" is checked against them;
   - "the route writes no address to disk or a log" (privacy P2-7).
 - **Inventory §8:** a row for the run record (pass or fail, a mode, a date and the step's duration;
@@ -418,7 +421,7 @@ Recorded here so 2w's plan answers them; this plan decides none of them.
 | `packages/shared/src/purge.ts`                                              | NEW        | The cycle, the graces, the plausibility floor, `WAITLIST_PURGE_APPLIES = false`                                                                                                   |
 | `.github/workflows/scheduled-purge.yml`                                     | NEW        | D1's shape; actions SHA-pinned (`actions:check`)                                                                                                                                  |
 | `apps/web/**/scheduled-purge*.test.ts`, `packages/shared/src/purge.test.ts` | NEW        | § Test plan                                                                                                                                                                       |
-| `.github/SECURITY.md`, `docs/privacy/data-inventory.md` §7, `AGENTS.md`     | EDIT       | D6's PR 1 lines                                                                                                                                                                   |
+| `.github/SECURITY.md`, `docs/privacy/data-inventory.md` §7–§8, `AGENTS.md`  | EDIT       | D6's PR 1 lines                                                                                                                                                                   |
 | `docs/runbooks.md`                                                          | EDIT       | "Set up the scheduled purge" (M1 to M4, rotation, how to pause and what pausing returns to by hand); each clean-up gains one line: the job runs dry until PR 2                    |
 | `docs/plan.md`, `docs/roadmap.md`, `docs/changelog/…`                       | EDIT / NEW | Status rides with the work                                                                                                                                                        |
 
@@ -471,10 +474,10 @@ Every test file is a `*.test.ts` under `apps/web` or `packages/shared`, so the s
 
 | Risk                                          | Mitigation                                                                                                               |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| The bearer leaks                              | It can only run a due clean-up early, at the rate limit; rotate it in both places (D3)                                   |
+| The bearer leaks                              | It can only run a due clean-up early (the limiter slows it, fails open); rotate it in both places (D3)                   |
 | The route is reachable without the secret set | It fails closed (`503`)                                                                                                  |
-| An address or a count in public               | Booleans-only answer, the shape test, the canary tests, no Clerk text in Sentry                                          |
-| A dropped, delayed or stopped schedule        | Daily runs that catch up; overdue fails the run; the Sentry cron check-in, or the monthly checklist line                 |
+| An address or a count in public               | `{ ok, mode, cutoff }` only, the shape test, the canary tests, no Clerk text in Sentry                                   |
+| A dropped, delayed or stopped schedule        | Daily runs that catch up; overdue fails the run; the Sentry cron check-in, or the 3-day watch workflow                   |
 | The route deletes what it should not          | `pending` only, before the boundary, the plausibility guard, read back; admissions are never deleted; PR 1 never applies |
 | Clerk's API changes                           | The installed SDK, the plausibility guard, any non-2xx fails the run                                                     |
 
@@ -504,7 +507,10 @@ session:
 - **M1. Clerk, the production instance, read-only:** Dashboard → Waitlist. Record **in the ops
   notes, not the PR** (privacy P1-3) the count of entries by status, and whether an `invited` or
   `rejected` entry shows a "remove" action. Expected: entries are `pending` only, or the action
-  exists.
+  exists. **If neither holds** (a non-pending entry that cannot be removed), PR 1 stops before it is
+  built and asks the maintainer. Otherwise that one entry would turn every run red for good. The
+  likely answer is that the route counts such entries privately and passes, and the notice keeps
+  "by hand" for them.
 - **M2. The trigger secret:**
   - generate 32 random bytes;
   - put them into Vercel → the project → Settings → Environment Variables → Production →
@@ -515,10 +521,11 @@ session:
     `main` and no tag rule, and no required reviewers (the job is unattended).
     Expected: M4's dispatch passes.
 - **M3. Sentry, read-only:** is Crons (cron monitors) available on the account's plan? Record yes or
-  no in the PR. If no, PR 1 drops the check-in and the runbook's monthly line is the net.
+  no in the PR. If no, PR 1 drops the check-in and builds D4's 3-day watch workflow instead. Either
+  way, record the alert rule that notifies on every reminder event, not only the first (D4).
 - **M4. After PR 1 merges:**
   - Actions → Scheduled purge → Run workflow from `main`, `dry_run` true. Expected: green, the log
-    shows only booleans, a mode and a date.
+    shows only pass or fail, a mode and a date.
   - Run it once from any other branch. Expected: skipped. Then `gh api
 repos/<owner>/<repo>/environments/Scheduled%20purge/deployment-branch-policies`. Expected: one
     policy, `main`, type branch.
