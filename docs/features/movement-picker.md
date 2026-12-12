@@ -252,7 +252,9 @@ path and **creating** the deliberate one.
       `createLabel` (every render, so it must be pure), `onQueryChange` (handed nothing) and, on a
       tap, the deliberate create (`onCreate`, `onPick({ kind: 'typed' })`), which is the caller's to
       send. `item-picker.test.tsx` holds that searching runs no action. ⚠️ It holds while the app has
-      no browser Sentry.
+      no browser Sentry. The scan reads each module through the shared `code()`
+      (`apps/web/test/source-scan.ts`), which parses comments out, so a `/*` inside a string cannot
+      hide the code after it.
     - **The `KB` and `DB bench` aliases are retired** (P3). ⚠️ So `kb` or `db bench` alone lists
       its movement (Enter picks the one match) but no longer withholds "use as typed": neither
       spells a whole movement once expanded.
