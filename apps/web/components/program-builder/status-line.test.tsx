@@ -100,7 +100,65 @@ describe('the status line’s action (BETA1-G1 P2b)', () => {
     expect(button()!.getAttribute('aria-label')).toBe('Moving back to today, Ana’s Heavy B…');
     expect(button()!.getAttribute('aria-disabled')).toBe('true');
     await act(async () => finish());
+    await frames();
     expect(button()!.textContent).toBe('Move back');
+    fireEvent.click(button()!);
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it('an answer that drops the button in its own frame: the button leaves still pending', async () => {
+    let finish: () => void = () => {};
+    const labels: string[] = [];
+    const { report } = mount();
+    // As Move back's answer: queue the report's frame, then resolve.
+    const run = () =>
+      new Promise<void>((resolve) => {
+        finish = () => {
+          requestAnimationFrame(() => report('Ana’s Heavy B is back on today.'));
+          resolve();
+        };
+      });
+    act(() => report('Moved.', 'status', action('m1', run)));
+    await frames();
+    const seen = new MutationObserver(() => {
+      const b = button();
+      if (b) labels.push(`${b.textContent}|${b.getAttribute('aria-label')}`);
+    });
+    seen.observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+    });
+    fireEvent.click(button()!);
+    await act(async () => finish());
+    await frames();
+    seen.disconnect();
+    expect(button()).toBeNull();
+    expect(labels.length).toBeGreaterThan(0);
+    expect(labels.every((l) => l.startsWith('Moving back…|Moving back'))).toBe(true);
+  });
+
+  it('a kept button (a retry) is live again in the frame after its answer, and ignores a tap before it', async () => {
+    let finish: () => void = () => {};
+    const run = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    const { report } = mount();
+    const kept = action('m1', run);
+    act(() => report('Moved.', 'status', kept));
+    await frames();
+    fireEvent.click(button()!);
+    // The retry: the same action, reported at once, then the run resolves.
+    await act(async () => {
+      report('Couldn’t move it back. Try again.', 'alert', kept);
+      finish();
+    });
+    // Still marked pending until the frame, so a tap now is ignored, as aria-disabled says.
+    expect(button()!.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(button()!);
+    expect(run).toHaveBeenCalledTimes(1);
+    await frames();
+    expect(button()!.textContent).toBe('Move back');
+    expect(button()!.getAttribute('aria-disabled')).toBeNull();
     fireEvent.click(button()!);
     expect(run).toHaveBeenCalledTimes(2);
   });
@@ -114,7 +172,7 @@ describe('the status line’s action (BETA1-G1 P2b)', () => {
     expect(seq()).toBe(2);
   });
 
-  it('a spoken suffix is in the live region, sr-only; the visible line is its aria-hidden twin', async () => {
+  it('a spoken suffix is a second, sr-only node of the visible live region: no aria-hidden twin', async () => {
     const { report } = mount();
     act(() =>
       report('Moved.', 'status', action('m1'), 'Move back is at the bottom of the screen.'),
@@ -122,13 +180,39 @@ describe('the status line’s action (BETA1-G1 P2b)', () => {
     await frames();
     const region = screen.getByRole('status');
     expect(region.textContent).toBe('Moved. Move back is at the bottom of the screen.');
-    expect(region.className).toBe('sr-only');
-    const twin = screen.getByText('Moved.');
-    expect(twin.getAttribute('aria-hidden')).toBe('true');
-    // Without a suffix there is no twin: the region is the visible banner, as before.
+    // The region is the banner a sighted parent sees; only its pointer node is hidden from sight.
+    expect(region.className).toContain('bg-muted');
+    expect(region.className).not.toMatch(/(^|\s)sr-only(\s|$)/);
+    expect(region.className).toContain('[&>span+span]:sr-only');
+    const [line, pointer, ...rest] = Array.from(region.children);
+    expect(rest).toEqual([]);
+    expect(line!.textContent).toBe('Moved.');
+    expect(pointer!.textContent).toBe(' Move back is at the bottom of the screen.');
+    expect(screen.getAllByText('Moved.', { exact: false })).toHaveLength(1);
+    expect(document.querySelectorAll('[aria-hidden="true"]').length).toBe(0);
+    // Without a suffix the region holds the line alone, as before.
     act(() => report('Renamed.'));
     await frames();
-    expect(screen.getByRole('status').className).not.toBe('sr-only');
+    expect(screen.getByRole('status').textContent).toBe('Renamed.');
+    expect(screen.getByRole('status').className).toContain('bg-muted');
     expect(document.querySelectorAll('[aria-hidden="true"]').length).toBe(0);
+  });
+
+  it('each report’s spoken line is new nodes, even with no cleared render between two reports', () => {
+    const line = (report: number) =>
+      ({
+        message: 'Moved.',
+        tone: 'status',
+        spoken: 'Move back is at the bottom of the screen.',
+        report,
+      }) as const;
+    const { rerender } = render(<StatusLine status={line(1)} />);
+    const [first, firstPointer] = Array.from(screen.getByRole('status').children);
+    // The same words, a later report, as if React had batched the clear away.
+    rerender(<StatusLine status={line(2)} />);
+    const [second, secondPointer] = Array.from(screen.getByRole('status').children);
+    expect(second).not.toBe(first);
+    expect(secondPointer).not.toBe(firstPointer);
+    expect(secondPointer!.textContent).toBe(' Move back is at the bottom of the screen.');
   });
 });
