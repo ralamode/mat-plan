@@ -19,14 +19,19 @@ import {
   startingNamesText,
 } from '../components/program-builder/builder-text';
 import {
+  backOnText,
   dayWorkoutsLabel,
   daysLegend,
   MOVE_BACK_COPY,
   MOVE_SHEET_COPY,
   moveADayLabel,
+  moveBackName,
   moveDayLabel,
   movedLineText,
+  moveDaySaid,
   moveSheetTitle,
+  moveToName,
+  moveToWeekdayLabel,
   whichLabel,
 } from '../components/program-builder/move-copy';
 import { PREVIEW_PROGRAM_VIEWS, previewHref } from '../app/design/program/preview-registry';
@@ -278,10 +283,21 @@ test('the bar with Move back meets the a11y bar at 360px and 195px (Beta 1 spec 
     )
     .toBe(true);
 
-  // At 360×640, a control near the bottom, focused, scrolls clear of the bar at its real height.
-  await page.setViewportSize({ width: NARROW_VIEWPORT.width, height: 640 });
-  await page.evaluate(() => window.scrollTo(0, 0));
+  // Still at 195px: a control near the bottom, focused, scrolls clear of the bar at its real
+  // height. Only a bar taller than the 7rem fallback's margin (7.5rem) tells the two apart.
+  expect(
+    (await bar.boundingBox())!.height,
+    'the bar is taller than the fallback margin, or this check proves nothing',
+  ).toBeGreaterThan(7.5 * 16);
+  // It starts under the bar, partly on screen: one wholly off screen is centred on focus, which
+  // clears the bar whatever its margin, and proves nothing.
   const last = page.getByRole('region', { name: BUILDER_COPY.week }).getByRole('button').last();
+  await last.evaluate((el) =>
+    window.scrollBy(0, el.getBoundingClientRect().top - (window.innerHeight - 20)),
+  );
+  const [c0, r0] = [(await last.boundingBox())!, (await bar.boundingBox())!];
+  expect(c0.y, 'the control starts under the bar').toBeGreaterThan(r0.y);
+  expect(c0.y, 'and partly on screen').toBeLessThan(page.viewportSize()!.height);
   await last.focus();
   await expect
     .poll(
@@ -289,9 +305,120 @@ test('the bar with Move back meets the a11y bar at 360px and 195px (Beta 1 spec 
         const [c, r] = [await last.boundingBox(), await bar.boundingBox()];
         return !!c && !!r && c.y + c.height <= r.y;
       },
-      { message: 'a focused control near the bottom clears the bar at 360×640' },
+      { message: 'a focused control near the bottom clears the bar at 195px' },
     )
     .toBe(true);
+});
+
+test('a first move’s late line lifts the focused control clear; a move home offers Move to {weekday} (P2b)', async ({
+  page,
+}) => {
+  const fixture = 'occurrences-two-programs';
+  const view = PREVIEW_PROGRAM_VIEWS[fixture];
+  const [athlete] = view.athletes;
+  const tomorrow = addDays(view.today, 1);
+  const trigger = page.getByRole('button', { name: moveADayLabel(athlete!.name), exact: true });
+  const bar = page.locator('[data-status-bar]');
+  const scrollY = () => page.evaluate(() => window.scrollY);
+  async function moveHeavyB(from: string, to: string) {
+    const dialog = page.getByRole('dialog', { name: moveSheetTitle({ name: athlete!.name }) });
+    await expect(dialog).toBeVisible();
+    await dialog
+      .getByRole('group', { name: MOVE_SHEET_COPY.which })
+      .getByRole('radio', { name: whichLabel(from, view.today, 'Heavy B'), exact: true })
+      .check();
+    await dialog
+      .getByRole('group', { name: MOVE_SHEET_COPY.to })
+      .getByRole('radio', { name: moveDayLabel(to, view.today), exact: true })
+      .check();
+    await dialog.getByRole('button', { name: /^Move to/ }).click();
+    await expect(dialog).toBeHidden();
+  }
+
+  // 200% zoom on a 390px phone. The trigger is focused, then scrolled to rest 8px above the
+  // one-line bar, where the first move's line, which waits for the re-read, will grow over it.
+  await page.setViewportSize({ width: 195, height: 422 });
+  await page.goto(previewHref({ screen: 'program', fixture, failNext: false }));
+  // Hydrated, and the bar measured: the root carries its height (set from script only).
+  await expect
+    .poll(() =>
+      bar.evaluate((el) => el.parentElement?.style.getPropertyValue('--status-bar-h') ?? ''),
+    )
+    .not.toBe('');
+  await trigger.focus();
+  await trigger.evaluate((el) => {
+    const bar = document.querySelector('[data-status-bar]')!.getBoundingClientRect();
+    window.scrollBy(0, el.getBoundingClientRect().bottom - (bar.top - 8));
+  });
+  const [t0, b0] = [(await trigger.boundingBox())!, (await bar.boundingBox())!];
+  expect(t0.y + t0.height, 'the trigger clears the bar before the move').toBeLessThanOrEqual(b0.y);
+  expect(t0.y + t0.height, 'the trigger sits just above the bar').toBeGreaterThan(b0.y - 24);
+  await page.keyboard.press('Enter');
+  // A first move: Heavy B, on its own day today, to tomorrow.
+  await moveHeavyB(view.today, tomorrow);
+  const said = { name: athlete!.name, workout: 'Heavy B' };
+  const back = page.getByRole('button', {
+    name: moveBackName(moveDaySaid(view.today, view.today), said),
+    exact: true,
+  });
+  await expect(back).toBeVisible();
+  await expect(
+    page.getByText(
+      movedLineText({
+        ...said,
+        from: moveDaySaid(view.today, view.today),
+        to: moveDaySaid(tomorrow, view.today),
+      }),
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(trigger).toBeFocused();
+  await expect
+    .poll(
+      async () => {
+        const [t, r] = [await trigger.boundingBox(), await bar.boundingBox()];
+        return !!t && !!r && t.y + t.height <= r.y;
+      },
+      { message: 'the focused trigger clears the bar the late line grew' },
+    )
+    .toBe(true);
+  await expectNoHorizontalOverflow(page, 'a first move’s bar at 195px');
+
+  // A move home from the sheet, at 360px: the button says where it goes, not "Move back".
+  await page.setViewportSize(NARROW_VIEWPORT);
+  await trigger.click();
+  await moveHeavyB(tomorrow, view.today);
+  const toTomorrow = page.getByRole('button', {
+    name: moveToName(moveDaySaid(tomorrow, view.today), said),
+    exact: true,
+  });
+  await expect(toTomorrow).toHaveText(moveToWeekdayLabel(tomorrow));
+  await expect(
+    page.getByText(
+      backOnText({
+        ...said,
+        from: moveDaySaid(tomorrow, view.today),
+        to: moveDaySaid(view.today, view.today),
+      }),
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(back).toHaveCount(0);
+  await expectNoAxeViolations(page, 'the bar after a move home');
+  await expectTapTargets(page, 'the bar after a move home');
+  await expectNoHorizontalOverflow(page, 'the bar after a move home');
+
+  // Focusing the bar's own button never scrolls the page: it takes no bar-height scroll margin.
+  await page.evaluate(() => window.scrollTo(0, 200));
+  const room = await page.evaluate(
+    () => document.documentElement.scrollHeight - window.innerHeight - window.scrollY,
+  );
+  expect(room, 'room to scroll down, or a jump could not show').toBeGreaterThan(
+    (await bar.boundingBox())!.height,
+  );
+  await toTomorrow.focus();
+  await expect(toTomorrow).toBeFocused();
+  expect(await scrollY(), 'focusing the bar’s button keeps the page where it was').toBe(200);
 });
 
 test('all four pages pass axe at desktop width, with the rail', async ({ page }) => {
