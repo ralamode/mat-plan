@@ -6,6 +6,7 @@ import {
   PROFILE_KIND,
   PROFILE_KIND_LABELS,
   PROFILE_NAME_MAX,
+  profileKindSchema,
   type ProfileKind,
 } from '@mat-plan/shared';
 import Link from 'next/link';
@@ -14,6 +15,7 @@ import { useActionState, useEffect, useId, useRef, useState } from 'react';
 
 import { addAthleteAction, restoreAthleteAction } from '@/app/p/profile-actions';
 import { BUILDER_COPY } from '@/components/program-builder/builder-text';
+import { Announcer } from '@/components/ui/announcer';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import {
@@ -23,9 +25,27 @@ import {
   HOUSEHOLD_FULL,
   INPUT_CLASS,
   NAME_WRAP_CLASS,
+  NAV_LINK_CLASS,
+  SETTINGS_COPY,
+  SETTINGS_PATH,
 } from '@/lib/constants';
 
-import { INITIAL_ACTION_STATE } from '../[profileId]/action-state';
+import { INITIAL_ACTION_STATE, type ActionState } from '../[profileId]/action-state';
+import { useArrivalFocus } from '../[profileId]/use-arrival-focus';
+
+/**
+ * Where a refusal puts focus, in order (`td-unhydrated-refusal.md` D4). ONE list for both moves:
+ * the native `autofocus` on an answer that arrived before hydration, and the `[state]` effect after.
+ * Kind before name when both are wrong: it is the choice a parent is likelier to have skipped, and
+ * it is the field above.
+ */
+function refusalFocusTarget(state: ActionState): 'duplicate' | 'kind' | 'name' | 'error' | null {
+  if (state.duplicate) return 'duplicate';
+  if ((state.fieldErrors?.kind?.length ?? 0) > 0) return 'kind';
+  if ((state.fieldErrors?.name?.length ?? 0) > 0) return 'name';
+  if (state.error) return 'error';
+  return null;
+}
 
 /**
  * The add-athlete form (PROF-1 a-1u) — the client island of `/p/new`.
@@ -74,11 +94,18 @@ import { INITIAL_ACTION_STATE } from '../[profileId]/action-state';
  * gain. `defaultChecked` is the whole fix. What found the bug in the first place was
  * `e2e/athletes.spec.ts`, which stayed red through *controlling* the radio.
  *
- * ## No `<Announcer>`, and no `useOnActionSuccess`
+ * ## An `<Announcer>` for one case only, and no `useOnActionSuccess`
  *
  * Success is a server `redirect`, so there is no success state to announce — this component is gone
- * before one could render. The only runtime messages are refusals, which are `role="alert"` because
- * they must be acted on before the form will save.
+ * before one could render. The runtime refusals are `role="alert"` because they must be acted on
+ * before the form will save. The polite region holds one line: a refusal that ARRIVED before the
+ * page hydrated, when the parent's focus is already elsewhere (`use-arrival-focus.ts`).
+ *
+ * ## A refusal that arrives before hydration (`td-unhydrated-refusal.md`)
+ *
+ * Without JavaScript the refusal is this page re-rendered, and the island mounts from it. So `name`
+ * and `kind` seed from the answer's echo (`state.typed`, D3), the refusal's target carries the
+ * native `autofocus` (D4), and a Restore answered the same way renders at the top (D6).
  */
 export function AddAthleteForm({
   clientId,
@@ -91,12 +118,15 @@ export function AddAthleteForm({
   clientId: string;
 }) {
   const [state, formAction, pending] = useActionState(addAthleteAction, INITIAL_ACTION_STATE);
-  const [name, setName] = useState('');
+  /** Seeded from the echo of a refusal the page ARRIVED with (D3); `''` on a client mount. */
+  const [name, setName] = useState(() => state.typed?.name ?? '');
   /** `null`, not a default — nothing is pre-checked. Drives `defaultChecked`; see the docblock. */
-  const [kind, setKind] = useState<ProfileKind | null>(null);
+  const [kind, setKind] = useState<ProfileKind | null>(() => state.typed?.kind ?? null);
   const firstRadioRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const calloutRef = useRef<HTMLDivElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const restoreFailedRef = useRef<HTMLDivElement>(null);
   /**
    * Which athlete the last Restore was attempted for. ⚠️ **Scoping the error to "an archived match"
    * was not enough** — `restoreState` persists in `useActionState`, so a failure for Zoë then showed
@@ -117,6 +147,24 @@ export function AddAthleteForm({
     restoreAthleteAction,
     INITIAL_ACTION_STATE,
   );
+  const arrival = useArrivalFocus(state, ATHLETE_FORM_COPY.notSavedCheckMessage);
+  const restoreArrival = useArrivalFocus(restoreState, ATHLETE_FORM_COPY.restoreFailedBeforeLoad);
+  const { firstState: firstAnswer, settle: settleArrival } = arrival;
+  const { firstState: firstRestoreAnswer, settle: settleRestoreArrival } = restoreArrival;
+  /** The arrived refusal's target, for the native `autofocus` (D4); `null` on every later render. */
+  const autoFocusOn = arrival.autoFocus ? refusalFocusTarget(state) : null;
+  /**
+   * 🔴 **D6: a Restore answered before hydration.** The callout's Restore is a sibling native form,
+   * so once the callout renders unhydrated it is reachable without JS. Its answer re-renders this
+   * page with `restoreState` as its first state and the add form's state back at
+   * `INITIAL_ACTION_STATE`, so the callout, and the named failure line inside it, are gone. Gated on
+   * `restoreState` still being that first state, so a hydrated failure never shows a nameless line.
+   */
+  const restoredOnArrival =
+    restoreArrival.autoFocus && restoreState.ok && restoreState.savedId
+      ? restoreState.savedId
+      : null;
+  const restoreFailedOnArrival = restoreArrival.autoFocus && !restoreState.ok;
 
   const uid = useId();
   const nameId = `${uid}-name`;
@@ -197,19 +245,52 @@ export function AddAthleteForm({
     // first arrow key threw them out of the radio group they were comparing options in. A refusal is
     // an event, not a condition: `state` is a fresh object per submit, so this runs once per
     // *answer from the server* and never on a keystroke.
-    const kindWrong = (state.fieldErrors?.kind?.length ?? 0) > 0;
-    const nameWrong = (state.fieldErrors?.name?.length ?? 0) > 0;
+    //
     // 🔴 **A duplicate is ANNOUNCED BY FOCUS**, which is also what scrolls it into view. On a 360x640
     // phone the submit already sits near the fold before any callout exists, and `enterKeyHint="go"`
     // invites a soft keyboard over the rest — so a parent could tap Add and see nothing change.
     // `aria-describedby` would not help: it is read on focus, and `disabled={pending}` has already
     // blurred the submit to `<body>`. No `role="alert"` on top of this; the two would double-announce.
-    if (state.duplicate) calloutRef.current?.focus();
-    else if (kindWrong) firstRadioRef.current?.focus();
-    else if (nameWrong) nameRef.current?.focus();
-  }, [state]);
+    //
+    // The page-level refusal is focused too (D4): it was the one refusal that left focus on `<body>`.
+    const which = refusalFocusTarget(state);
+    const target =
+      which === 'duplicate'
+        ? calloutRef.current
+        : which === 'kind'
+          ? firstRadioRef.current
+          : which === 'name'
+            ? nameRef.current
+            : which === 'error'
+              ? errorRef.current
+              : null;
+    // The answer this page ARRIVED with (D5): focus only if nothing else is, else a spoken line.
+    if (state === firstAnswer) settleArrival(target);
+    else target?.focus();
+  }, [state, firstAnswer, settleArrival]);
 
   useEffect(() => {
+    // D7: what was typed or chosen BEFORE hydration is in the DOM but not in state, and the next
+    // re-render would overwrite it. Copy it in once, at mount; equal values change nothing.
+    const field = nameRef.current;
+    if (!field) return;
+    const typed = field.value;
+    setName((current) => (typed === current ? current : typed));
+    const radios = field.form?.elements.namedItem('kind');
+    // A `RadioNodeList`'s `value` is the CHECKED radio's (`''` when none is); a lone input's would be
+    // its value whether checked or not, hence the type check.
+    const chosen = profileKindSchema.safeParse(
+      radios instanceof RadioNodeList ? radios.value : undefined,
+    );
+    if (chosen.success) setKind((current) => (chosen.data === current ? current : chosen.data));
+  }, []);
+
+  useEffect(() => {
+    // A Restore answered before hydration (D6): its failure block is the target. Success needs no
+    // line: the `replace` below opens the athlete's page, which is announced.
+    if (restoreState === firstRestoreAnswer) {
+      settleRestoreArrival(restoreState.ok ? null : restoreFailedRef.current);
+    }
     // Restore succeeded: open the athlete, the rename form's idiom. `replace` so Back does not
     // return to a form that is now about somebody who exists.
     if (restoreState.ok && restoreState.savedId) router.replace(athletePath(restoreState.savedId));
@@ -219,7 +300,7 @@ export function AddAthleteForm({
     // the keyboard position is gone, and the next Tab starts above the page header. Returning focus
     // to the callout puts the user back beside the choices, including the Restore they can retry.
     else if (restoreState.error) calloutRef.current?.focus();
-  }, [restoreState, router]);
+  }, [restoreState, router, firstRestoreAnswer, settleRestoreArrival]);
 
   /**
    * ⚠️ **44px belongs on the LABEL, not the input.** `INPUT_CLASS` is for the name field: on an
@@ -268,8 +349,45 @@ export function AddAthleteForm({
       </Button>
     );
 
+  /**
+   * One polite region for both arrivals (D5, D6), always mounted and empty until it speaks.
+   * `sr-only`: the sighted parent already sees the reason it points at.
+   */
+  const announcer = <Announcer message={arrival.line || restoreArrival.line} />;
+
+  // D6, success: the athlete is back, so the form is replaced, not shown under the line. The late
+  // `replace` at hydration then loses nothing the parent was looking at.
+  if (restoredOnArrival) {
+    return (
+      <div className="flex flex-col gap-3">
+        <p tabIndex={-1} autoFocus className="text-base outline-none">
+          {ATHLETE_FORM_COPY.restoredBeforeLoad}
+        </p>
+        <Link href={athletePath(restoredOnArrival)} className={`${NAV_LINK_CLASS} min-h-11`}>
+          {ATHLETE_FORM_COPY.openRestored}
+        </Link>
+        {announcer}
+      </div>
+    );
+  }
+
   return (
     <>
+      {/* D6, failure: above the form, with the route that still works. */}
+      {restoreFailedOnArrival ? (
+        <div
+          ref={restoreFailedRef}
+          tabIndex={-1}
+          autoFocus
+          className="mb-6 flex flex-col gap-1 outline-none"
+        >
+          <p className="text-destructive text-sm">{ATHLETE_FORM_COPY.restoreFailedBeforeLoad}</p>
+          <Link href={SETTINGS_PATH} className={`${NAV_LINK_CLASS} min-h-11`}>
+            {SETTINGS_COPY.heading}
+          </Link>
+        </div>
+      ) : null}
+
       {/* 🔴 **A SIBLING form, not a nested one** — HTML forbids nesting, and the Restore button inside
           the callout reaches it by `form={restoreFormId}`. `restoreAthleteAction` returns
           `{ ok, savedId }` and does NOT redirect, so the navigation is the effect above. Rendered
@@ -345,6 +463,7 @@ export function AddAthleteForm({
               <label key={option.value} className={kindLabelClass}>
                 <input
                   ref={i === 0 ? firstRadioRef : undefined}
+                  autoFocus={i === 0 && autoFocusOn === 'kind'}
                   type="radio"
                   name="kind"
                   value={option.value}
@@ -391,6 +510,7 @@ export function AddAthleteForm({
           <input
             ref={nameRef}
             id={nameId}
+            autoFocus={autoFocusOn === 'name'}
             name="name"
             type="text"
             value={name}
@@ -425,6 +545,7 @@ export function AddAthleteForm({
         {duplicate ? (
           <Callout
             ref={calloutRef}
+            autoFocus={autoFocusOn === 'duplicate'}
             messageId={duplicateMessageId}
             message={
               <>
@@ -542,11 +663,22 @@ export function AddAthleteForm({
           {/* The page-level refusal — no session, rate-limited, a spent `clientId`, or the household at
             its cap. Nothing in the form is wrong, so no `aria-invalid`; the way out is the page's
             "← All athletes" link, which is in the header ABOVE this form. */}
+          {/* `tabIndex={-1}` and the wrapper are the rename form's (D4): a target the `[state]` effect
+            and the arrival's `autofocus` can move focus to, so this refusal no longer leaves focus on
+            `<body>`. */}
           {state.error ? (
-            <p role="alert" className="text-destructive text-sm">
-              {state.error}
-            </p>
+            <div
+              ref={errorRef}
+              tabIndex={-1}
+              autoFocus={autoFocusOn === 'error'}
+              className="outline-none"
+            >
+              <p role="alert" className="text-destructive text-sm">
+                {state.error}
+              </p>
+            </div>
           ) : null}
+          {announcer}
         </div>
       </form>
     </>

@@ -6,6 +6,8 @@ import {
   addAthleteSchema,
   athleteActionSchema,
   foldName,
+  PROFILE_NAME_MAX,
+  profileKindSchema,
   renameAthleteSchema,
 } from '@mat-plan/shared';
 import { revalidatePath } from 'next/cache';
@@ -58,6 +60,27 @@ import type { ActionState } from '@/app/p/[profileId]/action-state';
  *   buys zero Redis and zero Postgres work. Its refusal is RETURNED, not discarded —
  *   `app/pages-need-a-session.test.ts` asserts both, and the pinned import specifier.
  */
+
+/**
+ * What the parent typed, for `ActionState.typed` (`td-unhydrated-refusal.md`, D1 and D2): the raw
+ * `name` (a string only, sliced to `PROFILE_NAME_MAX`, never trimmed or folded), plus `kind` on the
+ * add form when it parses, or `seenName` on the rename form as submitted.
+ *
+ * ⚠️ **Not exported**: a `'use server'` module publishes every export as an endpoint.
+ * ⚠️ **Called on the named branches only** (the field's docblock lists them). A page-level refusal
+ * must stay byte-identical to the no-session answer, so it never carries this.
+ */
+function typedFrom(formData: FormData, form: 'add' | 'rename'): NonNullable<ActionState['typed']> {
+  const raw = formData.get('name');
+  const name = typeof raw === 'string' ? raw.slice(0, PROFILE_NAME_MAX) : '';
+  if (form === 'add') {
+    const kind = profileKindSchema.safeParse(formData.get('kind'));
+    return kind.success ? { name, kind: kind.data } : { name };
+  }
+  // Reached only after the schema accepted `seenName` (a bad one answers `NO_ATHLETE_SAVE` first).
+  const seenName = formData.get('seenName');
+  return typeof seenName === 'string' ? { name, seenName } : { name };
+}
 
 /**
  * Server Action: rename one athlete (PROF-1 a-r, acceptance criterion 8).
@@ -115,7 +138,12 @@ export async function renameAthleteAction(
       }
       // Field-level, so the form can mark the input `aria-invalid` and show the message under it
       // rather than as a page-level alert the parent has to go looking for.
-      return { ok: false, error: null, fieldErrors: { name: fieldErrors.name } };
+      return {
+        ok: false,
+        error: null,
+        fieldErrors: { name: fieldErrors.name },
+        typed: typedFrom(formData, 'rename'),
+      };
     }
 
     const profile = await getProfileByPublicId(parsed.data.profileId);
@@ -134,7 +162,12 @@ export async function renameAthleteAction(
         // The form showed an out-of-date name; nothing was saved. Revalidate so the page heading shows
         // the stored one, and hand it back so the form compares against it next time.
         revalidatePath(athleteEditPath(profile.id));
-        return { ok: false, error: null, stale: { current: saved.current } };
+        return {
+          ok: false,
+          error: null,
+          stale: { current: saved.current },
+          typed: typedFrom(formData, 'rename'),
+        };
       }
       if (saved.reason === 'duplicate') {
         // Not a `fieldError`: the typed name is not INVALID, and `aria-invalid` on a correct value
@@ -148,6 +181,7 @@ export async function renameAthleteAction(
             match: saved.match,
             folded: foldName(parsed.data.name),
           },
+          typed: typedFrom(formData, 'rename'),
         };
       }
       return { ok: false, error: NO_ATHLETE_SAVE };
@@ -342,6 +376,7 @@ export async function addAthleteAction(
         ok: false,
         error: null,
         fieldErrors: { name: fieldErrors.name, kind: fieldErrors.kind },
+        typed: typedFrom(formData, 'add'),
       };
     }
 
@@ -365,9 +400,15 @@ export async function addAthleteAction(
             atCap: created.atCap,
             folded: foldName(parsed.data.name),
           },
+          typed: typedFrom(formData, 'add'),
         };
       }
-      return { ok: false, error: created.reason === 'full' ? HOUSEHOLD_FULL : NO_ATHLETE_ADD };
+      // `full` names its cause and echoes the typing; every other refusal here must stay
+      // byte-identical to the no-session answer, so it carries no `typed` (D1).
+      if (created.reason === 'full') {
+        return { ok: false, error: HOUSEHOLD_FULL, typed: typedFrom(formData, 'add') };
+      }
+      return { ok: false, error: NO_ATHLETE_ADD };
     }
 
     revalidatePath(APP_HOME_PATH);

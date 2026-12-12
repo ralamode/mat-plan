@@ -31,6 +31,7 @@ export function Callout({
   message,
   children,
   ref,
+  autoFocus,
 }: {
   id?: string;
   /** The id of the message paragraph — what a caller points `aria-describedby` at. */
@@ -39,12 +40,20 @@ export function Callout({
   /** The choices. Stacked full-width by the caller; this only provides the gap. */
   children?: ReactNode;
   ref?: Ref<HTMLDivElement>;
+  /**
+   * The native `autofocus` attribute, for a callout that is in the page as it LOADS (a refusal that
+   * came back before hydration, `td-unhydrated-refusal.md` D4): the one focus move that needs no
+   * script. It acts only at document load, and React never calls `focus()` for it on a `div`; a
+   * script focus still goes through `ref`.
+   */
+  autoFocus?: boolean;
 }) {
   return (
     <div
       ref={ref}
       id={id}
       tabIndex={-1}
+      autoFocus={autoFocus}
       // 🔴 **`role="group"` + `aria-labelledby`, or the focus move announces nothing.** A focused bare
       // `<div tabindex=-1>` reads as unstructured text or as silence, depending on the screen reader.
       // Naming the group from its own message means a user hears "That looks like Ada … group" and
