@@ -789,8 +789,8 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
     screens ignore the new keys, **never that any screen uses them** (that is each lane's own
     test). A key a lane starts reading is excused, for that screen only, in the test's
     `DAY_SCREEN_READS`, with a control that removing it changes a render (`rows[].unticked`, chunk 3a
-    L1-1; `movedAway` and `workouts[].moved`, L1-3, and `extras`, L1-4, their unread sub-keys listed
-    in `DAY_UNREAD_BELOW`; every other G1 path is still stripped and asserted absent). The program
+    L1-1; `movedAway` and `workouts[].moved`, L1-3, `extras`, L1-4, and `rows[].logged.origins`,
+    L1-2, its quantity origins unread, their unread sub-keys listed in `DAY_UNREAD_BELOW`; every other G1 path is still stripped and asserted absent). The program
     screen's are `PROGRAM_SCREEN_READS` (`athletes[].occurrences`, chunk 4a P2b: the rows' "Moved"
     lines), its unread sub-keys in `PROGRAM_UNREAD_BELOW`, with a second control that a list cut
     to its unmoved entries renders as no list at all. A key read only
