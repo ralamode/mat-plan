@@ -648,8 +648,8 @@ ways this inventory specifically goes wrong:
    gives §2 the change ids' characterisation (a device-minted UUIDv7 holds a clock reading; one id across every row
    a change touched; whether it is returned to a device or logged); and, when the purge ships (the athlete's next
    schedule write hard-deletes their soft-deleted weekday rows older than 48 hours; with no later write nothing
-   removes them), gives §8 that rule and §5 and notice.md:271 their correction, since both say nothing purges a
-   soft-deleted row. It also checks that notice.md's "What we store" says a dropped day's past period is kept and
+   removes them), gives §8 that rule and §5 and notice.md ("Nothing automatically removes a hidden row") their correction,
+   since both say nothing purges a soft-deleted row. It also checks that notice.md's "What we store" says a dropped day's past period is kept and
    that its list of ids a device mints covers a change of days, and that §8 says a stamp on a closed row has no
    expiry; a first writer of a
    non-`done` `status` (a skipped or failed set is a fact the notice's Training line does not name),
