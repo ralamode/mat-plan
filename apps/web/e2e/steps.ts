@@ -72,7 +72,7 @@ export const WARMUP_BODYWEIGHT = '61.5';
  * LA is behind UTC. It is the other way round: from 5 PM PT (00:00 UTC) UTC-yesterday IS LA-today, so
  * every `?d=${isoDaysAgo(1)}` spec resolved to today every evening (P1 on #180). The app computes its
  * day with `localDayIso` in the browser's zone, which `playwright.config.ts` pins to
- * `America/Los_Angeles` = `DEFAULT_TIME_ZONE` — so this uses the SAME function and constant, then
+ * `DEFAULT_TIME_ZONE` — so this uses the SAME function and constant, then
  * steps whole calendar days with `addDays` (no 24h-in-ms arithmetic, which is off by a day across a
  * 23-hour DST day).
  *
