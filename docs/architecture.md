@@ -355,11 +355,11 @@ branch was already excluded for the adjacent reason — a rail pointing at the p
 full reader audit are in [delete-and-restore.md](./features/delete-and-restore.md); this is the shape.
 
 🔴 **Two things decide everything else here.** A hide event is `(profile, day, deleted_at)` carried
-as **fixed-format UTC text** — one transaction shares one `now()`, so a folded row is one event, and
-the token never passes through a JS `Date` (Postgres keeps microseconds, a `Date` keeps
-milliseconds). And `ON DELETE CASCADE` is **hard-delete only**, so a hidden entry keeps **live
-children**: every reader must reach ownership through the parent, or it returns the sets of a row
-the person deleted.
+as **fixed-format UTC text** — one transaction shares one clock, read after its first hide's lock,
+so a folded row is one event, and the token never passes through a JS `Date` (Postgres keeps
+microseconds, a `Date` keeps milliseconds). And `ON DELETE CASCADE` is **hard-delete only**, so a
+hidden entry keeps **live children**: every reader must reach ownership through the parent, or it
+returns the sets of a row the person deleted.
 
 **The app's first caller (V1-24 3b-bw).** A blank Save on a weigh-in reaches `writers/hide.ts`
 through `writers/single-value.ts`'s `clearBodyweight`: it opens the transaction, locks the one row

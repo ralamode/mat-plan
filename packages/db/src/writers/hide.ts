@@ -49,11 +49,12 @@ import { isUniqueViolationOn } from './unique-violation';
  *   fixed format, independent of the session `DateStyle`/`TimeZone` that `::text` would follow;
  * - the writer compares `deleted_at = $token::timestamptz`, a **bound parameter**, never `sql.raw`.
  *
- * ## One transaction, one `now()`
+ * ## One transaction, one hide clock, read after the lock
  *
- * `now()` is the transaction's start time, so every row hidden in one call shares one token — which
- * is what makes a folded row, a clear and a swap's hide each ONE event. `clock_timestamp()` would
- * give each statement its own and silently split an event in two. `db:verify` pins the difference.
+ * Every row hidden in one transaction shares one token, which is what makes a folded row, a clear
+ * and a swap's hide each ONE event: `HIDE_CLOCK` below. The token is the time the transaction's
+ * FIRST hide ran, after that hide's row lock, never the transaction's start (`now()`), so a hide
+ * that waited on a lock is stamped later than the hide it waited for. `db:verify` pins both halves.
  */
 
 /** One `uuid[]`-shaped bound parameter, so a list of ids is one placeholder rather than N. */
@@ -66,6 +67,34 @@ const uuidArray = (ids: readonly string[]) => sql`${sql.param(ids)}::uuid[]`;
  * un-hide in this package or the app's DAL. FAM-1 11c-ii's D35 revive (`day/log-row.ts`) spreads it.
  */
 export const UNHIDE = { deletedAt: null, hideReason: null } as const;
+
+/** The transaction-local setting that holds a transaction's hide clock (`HIDE_CLOCK`). */
+const HIDE_CLOCK_SETTING = 'mat_plan.hide_clock';
+
+/**
+ * 🔴 **The one `deleted_at` an entry hide writes: one instant per transaction, read AFTER the lock**
+ * (chunk 2 plan D5; #1047 round 1). The first hide in a transaction reads `clock_timestamp()`
+ * and keeps it in a transaction-local setting; every later hide in that transaction reuses it.
+ *
+ * - **Why not `now()`.** `now()` is the transaction's START. An un-tick whose transaction opened
+ *   before a Clear day, and reached its `UPDATE` only after a re-tick and a failed Restore all, was
+ *   stamped OLDER than the clear, so `slotRevivePick` (`queries/day/held-row.ts`) took the cleared
+ *   row for the slot's newest hide and its numbers for the un-ticked set's. A slot holds one live
+ *   entry at a time, so a hide of a live entry always starts after every earlier hide in that slot
+ *   committed; a clock read inside the hide's `UPDATE`, after its `FOR UPDATE`, therefore orders a
+ *   slot's hides as they happened. (The swap locks its holder in the `UPDATE` itself, but read it
+ *   live in an earlier statement, which gives the same order.)
+ * - **Why not a bare `clock_timestamp()`.** It changes between statements, so two hides in one
+ *   transaction would mint two tokens and split one event (a swap hides the holder and restores the
+ *   item in one transaction; `db:verify`'s B1-1b case hides twice, 10 ms apart, in one).
+ * - **Transaction-local** (`set_config(…, true)`): it ends with its transaction, so a pooled
+ *   connection (PgBouncer, transaction mode) never carries one to the next, and a savepoint that
+ *   rolls back takes it with it. `nullif(…, '')` because a setting once defined in a session reads
+ *   `''`, not NULL, in its later transactions.
+ * - The text is the token's own fixed UTC format, which `::timestamptz` reads back to the
+ *   microsecond whatever the session's `DateStyle` (the module docblock).
+ */
+const HIDE_CLOCK = sql`(select set_config(${HIDE_CLOCK_SETTING}, coalesce(nullif(current_setting(${HIDE_CLOCK_SETTING}, true), ''), to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')), true))::timestamptz`;
 
 /**
  * The entries hidden under one event. ⚠️ A **bound** text parameter cast in SQL, never a `Date`: a JS
@@ -88,9 +117,9 @@ function hiddenUnder(token: string): SQL {
  * [X, Y] where X was already hidden under T0 mints T1 for Y, and the retry then sees {T0, T1} and
  * refuses rows that exist, are owned, and are hidden. A correctness lens traced it.
  *
- * ⚠️ **"Newest" is the latest transaction START, not provably "the event this call created."**
- * `now()` is the transaction clock, so a caller whose transaction began earlier but committed later
- * mints the OLDER token, and its retry then answers with the other caller's newer one. That is still
+ * ⚠️ **"Newest" is the latest hide clock, not provably "the event this call created."** Two
+ * transactions hiding different rows can read their clocks in either order and commit in the other,
+ * so a caller may mint the OLDER token, and its retry then answers with the other caller's newer one. That is still
  * a success carrying a valid token, and the ids under the older event answer `changed` on a restore —
  * Decision 3's table — so the behaviour is right either way. The precise claim is: a retry never
  * refuses rows that exist, are owned and are hidden.
@@ -197,8 +226,9 @@ async function hideRows(
     return token === null ? { notFound: true } : { hiddenAt: token };
   }
 
-  // `now()`, never `clock_timestamp()` — one transaction, one event. `.returning` gives the token
-  // back in the same fixed format the read uses, so the caller never formats it itself.
+  // `HIDE_CLOCK`, never `now()` or a bare `clock_timestamp()`: one transaction, one event, stamped
+  // after the lock above. `.returning` gives the token back in the same fixed format the read uses,
+  // so the caller never formats it itself.
   // 🔴 **Keyed on INTERNAL ids of rows the SELECT already proved owned, never on the request's
   // public ids.** `ownership.ts` records the repo's convention — every guarded UPDATE proves parent
   // ownership rather than inheriting it from an earlier statement — and this was the first write
@@ -208,7 +238,7 @@ async function hideRows(
   // in-statement check left.
   const updated = await exec
     .update(schema.entries)
-    .set({ deletedAt: sql`now()`, hideReason: reason })
+    .set({ deletedAt: HIDE_CLOCK, hideReason: reason })
     .where(and(inArray(schema.entries.id, ownedIds), isNull(schema.entries.deletedAt)))
     .returning({ hiddenAt: hiddenAtText });
 
@@ -228,7 +258,7 @@ async function hideRows(
     return token === null ? { notFound: true } : { hiddenAt: token };
   }
 
-  // More than one token WOULD mean `now()` was not the transaction's clock. That is a contract
+  // More than one token WOULD mean `HIDE_CLOCK` was not one value per transaction. That is a contract
   // violation worth failing loudly rather than returning one of them arbitrarily.
   if (tokens.size > 1) {
     throw new Error(`hideEntries produced ${tokens.size} tokens in one transaction`);
@@ -499,7 +529,7 @@ async function restoreOne(
       // under us, which is `changed` and rolls this item back.
       const hidden = await exec
         .update(schema.entries)
-        .set({ deletedAt: sql`now()` })
+        .set({ deletedAt: HIDE_CLOCK })
         .where(
           and(
             eq(schema.entries.id, holder.id),

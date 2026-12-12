@@ -180,6 +180,14 @@ action-level test pins that a client-sent origin is stripped (L3's "client sends
 | `packages/db/src/writers/day/owed.test.ts`, `packages/shared/src/program/owed.test.ts`                            | Delete `writers/day/owed.test.ts:29` and P78 (`:133`). `:31` (`noCopy` only as `true`) stays until a writer stores `no_copy` (G1b)                                                                                                                                                                                                                                                                                                                                        |
 | `docs/features/day-writers.md`, `write-path.md` (owns `live-sets.ts`), `program-contract.md`                      | The read's additions; the register                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
+_2026-12-12, the hide clock, landed before 2b:_ 2b shows the held row to a person, so the hide-stamp
+race that 2a accepted (#1047 round 1, held at P2) is cured first, in its own PR. Every entry hide in
+`hide.ts` writes `HIDE_CLOCK`: one instant per transaction, read with `clock_timestamp()` after the
+first hide's row lock, never `now()` (the transaction's start). A slot holds one live entry at a
+time, so its hides are now stamped in the order they happened, and `slotRevivePick` cannot take a
+cleared row for an un-ticked one. One transaction still makes one token (delete-and-restore.md
+invariant 5); mutations 715 and 716.
+
 **What a person sees change:** after a reload, an un-ticked set's fields hold what it held. A
 cleared day's rows do not (D5). The screen half exists (`use-row.ts:705`). Screenshots at 390 and
 1280 px of a held set beside a logged set ride with 2b. `e2e/day-page.spec.ts:134-148` reloads after
