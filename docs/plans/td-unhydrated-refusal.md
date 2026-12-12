@@ -4,8 +4,9 @@
 > hydration, re-renders a blank form" (narrowed 2026-11-19 by #691). No `plan.md` row: a tech-debt
 > payoff. Implementation branch, when claimed: `fix/td-unhydrated-refusal`.
 
-> **Status: v2, in review (2026-12-12).** Un-parked for this plan only (board, 2026-12-12);
-> implementation is a later claim, after this plan merges. v1 (parked 2026-11-20) is kept as written
+> **Status: v2, implemented (2026-12-12)** on `fix/td-unhydrated-refusal`. Un-parked for the plan
+> (board, 2026-12-12), then claimed for the implementation; the PR records where it departs from
+> this text. v1 (parked 2026-11-20) is kept as written
 > at the end, with its review log; v2 answers that log, and its own panel's log is below.
 
 _Roadmap alignment (2026-12-12): checked against the private roadmap; nothing to add here. Gates
