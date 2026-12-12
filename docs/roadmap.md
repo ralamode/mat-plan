@@ -93,7 +93,7 @@ Each is the item that would start if that pillar got the next session.
 | Logging & Measurement  | `PERF-3` (#821, then #822's order), then the four `CAT-3` PRs after the fresh start.                                                          |
 | Authoring & Scheduling | `FAM-1` step 16 — the week of use and its findings note. Beta 1's plan waits on it (maintainer, 2026-11-20).                                  |
 | Insight                | `V1-16` (Beta 1).                                                                                                                             |
-| Platform               | The `OSS-1` ref scan · `PRIV-3` 2b → 3 → 3b · `OPS-3` tool+drill · `LEGACY-1` ✅ (closed) · `DX-5(a)` ✅ done 12/1 · `SEC-5b` · `PERF-1` (a). |
+| Platform               | The `OSS-1` ref scan · `PRIV-3` 2b → 3 → 3b · `OPS-3` tool+drill · `LEGACY-1` ✅ (closed) · `PURGE-1` (plan + job) · `SEC-5b` · `PERF-1` (a). |
 | Product & Spec         | Beta 1 gate 1: the contract is frozen (Gate A, 2026-12-09); then G2's spec.                                                                   |
 
 ⚠️ **This table is the membership test, and it has already failed once.** `AI-1`, `PRIV-1` and `DX-1`
