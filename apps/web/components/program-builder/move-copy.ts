@@ -253,6 +253,13 @@ export const MOVE_BACK_COPY = {
  */
 export const atTheBottomText = (label: string) => `${label} is at the bottom of the screen.`;
 
+/**
+ * Move back's retry alert when it was held behind a dialog: focus came back to the dialog's
+ * trigger, not to the button, so the alert says where the button is (an alert has no `spoken`).
+ */
+export const failedAtTheBottomText = (label: string) =>
+  `${MOVE_BACK_COPY.failed} ${atTheBottomText(label)}`;
+
 /** The context of one move the bar talks about: who, which workout, and its days as said. */
 export type MoveBackContext = { name: string; workout: string; from: string; to: string };
 
