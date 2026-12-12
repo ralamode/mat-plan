@@ -179,6 +179,8 @@ export function MoveDaySheet({
   // The one line the sheet's own status may say when the footer is gone: a loss's or a mark's.
   // Compared with `message`, so any later line (a "Pick…", a cleared message) is never said there.
   const [sheetLine, setSheetLine] = useState('');
+  // The group whose legend shows that line too: where focus lands after a loss or a mark.
+  const [lineGroup, setLineGroup] = useState<'which' | 'to'>('to');
   const renew = () => setClientId(newId());
   const said = useRef<SheetDone | null>(null);
   const { begin, isCurrent, cancel } = useAttempt();
@@ -257,6 +259,7 @@ export function MoveDaySheet({
       setToError(false);
       setMessage(line);
       setSheetLine(line);
+      setLineGroup('which');
       setLost((was) => ({ seq: (was?.seq ?? 0) + 1, group: 'which' }));
       renew();
     } else if (picked && toDay !== null && !to) {
@@ -272,6 +275,7 @@ export function MoveDaySheet({
       setToError(false);
       setMessage(line);
       setSheetLine(line);
+      setLineGroup('to');
       setLost((was) => ({ seq: (was?.seq ?? 0) + 1, group: 'to' }));
       renew();
     }
@@ -279,6 +283,11 @@ export function MoveDaySheet({
 
   // Focus only if it fell (its radio left the page; Radix then focuses the dialog itself, or the
   // browser `<body>`). A person on another control (the reason, Cancel) keeps it. Once per loss.
+  // Kept, it is not moved, but the footer's line is scrolled into view: under the Sheet's compact
+  // layout (a phone held sideways) the footer scrolls with the list and can sit below it. Pinned,
+  // the line is already in view and `nearest` scrolls nothing; then the focused control is brought
+  // back into view, so it wins when both cannot fit. Not while the reason select has focus: its
+  // native picker may be open, and the line sits just below it.
   const focusedLoss = useRef(0);
   useLayoutEffect(() => {
     if (!lost) {
@@ -289,7 +298,13 @@ export function MoveDaySheet({
     focusedLoss.current = lost.seq;
     const dialog = dialogOf();
     const active = document.activeElement;
-    if (!dialog || (active && active !== document.body && active !== dialog)) return;
+    if (!dialog) return;
+    if (active && active !== document.body && active !== dialog) {
+      if (!showFooter || active instanceof HTMLSelectElement) return;
+      document.getElementById(messageId)?.scrollIntoView?.({ block: 'nearest' });
+      active.scrollIntoView?.({ block: 'nearest' });
+      return;
+    }
     focusGroup(lost.group);
   });
 
@@ -417,6 +432,7 @@ export function MoveDaySheet({
         setToDay(null);
         setMessage(answer.line);
         setSheetLine(answer.line);
+        setLineGroup('to');
       });
       // The last open day marked: no radio is left in Move to, and with one entry no footer either.
       focusGroup('to');
@@ -428,6 +444,19 @@ export function MoveDaySheet({
     onOpenChange(false);
     router.refresh();
   }
+
+  // The line a loss or a mark wrote, shown again under its group's legend, where focus lands and is
+  // centred (`focusField`): on a phone held sideways the footer that says it can be off screen.
+  // Hidden from screen readers, which hear it once from the footer's (or the sheet's) live region.
+  // With no day left in Move to, `focusGroup('to')` lands in Which day, so the line goes there too.
+  // The fixed sheet has no Which day list: its line stays beside Move to's "no day left".
+  const shownIn = lineGroup === 'to' && noDayLeft && !fixed ? 'which' : lineGroup;
+  const lineIn = (group: 'which' | 'to') =>
+    sheetLine && message === sheetLine && shownIn === group ? (
+      <p aria-hidden="true" className={`text-sm font-medium ${NAME_WRAP_CLASS}`}>
+        {sheetLine}
+      </p>
+    ) : null;
 
   const whichName = `${ids}-which`;
   const toName = `${ids}-to`;
@@ -513,6 +542,7 @@ export function MoveDaySheet({
               aria-describedby={whichError ? whichErrorId : undefined}
             >
               <legend className="mb-2 text-sm font-medium">{MOVE_SHEET_COPY.which}</legend>
+              {lineIn('which')}
               {entries.map((e) => {
                 const o = e.occurrence;
                 const key = occurrenceKey(o);
@@ -588,6 +618,7 @@ export function MoveDaySheet({
               aria-describedby={toError ? toErrorId : undefined}
             >
               <legend className="mb-2 text-sm font-medium">{MOVE_SHEET_COPY.to}</legend>
+              {lineIn('to')}
               {weeks.map(({ week, rows: inWeek }) => (
                 <div key={week} className="flex flex-col gap-2">
                   <h3 className="text-muted-foreground text-sm font-medium">
