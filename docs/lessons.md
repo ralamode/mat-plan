@@ -730,10 +730,9 @@ same-origin` (`REFERRER_POLICY`); never `serverActions.allowedOrigins: ['null']`
   runs that in a `setTimeout(0)` after the close (`@radix-ui/react-focus-scope` 1.3.1,
   `dist/index.mjs:109`), so a loaded runner can poll between the two. → **Wait for something set
   in the same callback as the assertion's subject** (focus on the new card, the announcement), never
-  for the read. **Reproduce it:** in the one test, delay only that timer,
-  `vi.spyOn(globalThis, 'setTimeout')` passing `ms === 0 && /react-focus-scope/.test(new
-Error().stack ?? '') ? 120 : ms` on to the real one. The racy version then fails every time.
-  Delaying every 0 ms timer hides the race, because Testing Library's `act` flush waits on one too.
+  for the read. **Reproduce it:** in the one test, `vi.spyOn(globalThis, 'setTimeout')` and pass a
+  0 ms timer on to the real one as 120 ms only when `new Error().stack` names `react-focus-scope`.
+  The racy version then fails every time. Delaying every 0 ms timer hides the race, because Testing Library's `act` flush waits on one too.
 
 - **Load timeouts that look like failures.** → Several lanes ran `pnpm verify`, `pnpm e2e:local`,
   `db:mutations` and the pre-push suite on one machine at once (2026-11-17, a load average around
