@@ -1,0 +1,29 @@
+diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
+index 65db41db..68d0b77d 100644
+--- a/packages/db/src/erasure/erase.ts
++++ b/packages/db/src/erasure/erase.ts
+@@ -1270,7 +1270,10 @@ export async function eraseHousehold(
+       if (owner && gone.some((r) => r.hh === null || Number(r.hh) !== Number(householdId))) {
+         throw new ErasureForeignRow(m.counts[i].table);
+       }
+-      const foreign = foreignOwner(target, gone);
++      const foreign =
++        target.kind === 'workout' && g.table === schema.blockDayWorkouts
++          ? null
++          : foreignOwner(target, gone);
+       if (foreign) throw new ErasureForeignRow(m.counts[i].table, foreign);
+       if (gone.length !== m.counts[i].rows) {
+         throw new ErasureCountMismatch(m.counts[i].table, m.counts[i].rows, gone.length);
+diff --git a/packages/db/src/erasure/graph.ts b/packages/db/src/erasure/graph.ts
+index 1405ef53..bcdf470b 100644
+--- a/packages/db/src/erasure/graph.ts
++++ b/packages/db/src/erasure/graph.ts
+@@ -205,7 +205,7 @@ const WORKOUT_SCOPES = {
+   prescription_quantities: (w: WorkoutRef) =>
+     sql`prescription_id IN (SELECT id FROM prescriptions WHERE workout_id = ${w.id} AND block_id = ${w.blockId})`,
+   prescriptions: (w: WorkoutRef) => sql`workout_id = ${w.id} AND block_id = ${w.blockId}`,
+-  block_day_workouts: (w: WorkoutRef) => sql`workout_id = ${w.id} AND block_id = ${w.blockId}`,
++  block_day_workouts: (w: WorkoutRef) => sql`block_id = ${w.blockId}`,
+   workouts: (w: WorkoutRef) => sql`id = ${w.id} AND block_id = ${w.blockId}`,
+ } as const satisfies Record<Exclude<ProgramGraphTable, 'program_blocks'>, (w: WorkoutRef) => SQL>;
+ 

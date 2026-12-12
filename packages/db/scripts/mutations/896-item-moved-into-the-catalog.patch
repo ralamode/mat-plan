@@ -1,0 +1,14 @@
+diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
+index 65db41db..feedb5ed 100644
+--- a/packages/db/src/erasure/erase.ts
++++ b/packages/db/src/erasure/erase.ts
+@@ -1255,6 +1255,9 @@ export async function eraseHousehold(
+         );
+     }
+ 
++    if (target.kind === 'item') {
++      await tx.execute(sql`UPDATE movements SET household_id = NULL, pattern = coalesce(pattern, 'core') WHERE id = ${target.id}`);
++    }
+     // 3 · Delete in walk order. Each RETURNING length must equal its count; every returned row that
+     // names a household must name H, and at the narrower grains every returned row's owner must be
+     // the grain's (a widened predicate would otherwise erase another family's row, a global movement,

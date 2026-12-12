@@ -1,13 +1,13 @@
 diff --git a/packages/db/src/erasure/preflight.ts b/packages/db/src/erasure/preflight.ts
-index f8a83e5d5..ee8a7e6db 100644
+index 7bac513b..338250e4 100644
 --- a/packages/db/src/erasure/preflight.ts
 +++ b/packages/db/src/erasure/preflight.ts
-@@ -283,7 +283,7 @@ export async function programRefsRows(
+@@ -395,7 +395,7 @@ export async function programRefsRows(
        sql`SELECT e.id FROM entries e JOIN prescriptions x ON x.id = e.prescription_id
-            WHERE ${blocks(sql`x.block_id`)} AND ${counted(sql`e.profile_id`)}`,
+            WHERE ${about(sql`x.block_id`, sql`x.workout_id`)} AND ${counted(sql`e.profile_id`)}`,
      ),
--    copies: await ids(exec, workoutCopiesAcross(blocks)),
+-    copies: await ids(exec, workoutCopiesAcross(about)),
 +    copies: [],
    };
- }
- 
+   if (!('blocks' in scope)) return refs;
+   return {

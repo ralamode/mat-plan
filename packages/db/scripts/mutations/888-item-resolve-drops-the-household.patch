@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
+index 65db41db..e9baccb7 100644
+--- a/packages/db/src/erasure/erase.ts
++++ b/packages/db/src/erasure/erase.ts
+@@ -791,7 +791,7 @@ async function itemOf(exec: Executor, scope: OwnerScope, publicId: string): Prom
+   const [row] = await exec
+     .select({ id: m.id })
+     .from(m)
+-    .where(and(sql`${m.publicId} = ${id}`, householdRowsOf(m, scope)));
++    .where(sql`${m.publicId} = ${id}`);
+   if (!row) throw new ErasureItemNotInHousehold();
+   return { kind: 'item', id: Number(row.id) };
+ }

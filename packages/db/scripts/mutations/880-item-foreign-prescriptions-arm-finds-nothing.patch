@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/erasure/preflight.ts b/packages/db/src/erasure/preflight.ts
+index 7bac513b..76983c66 100644
+--- a/packages/db/src/erasure/preflight.ts
++++ b/packages/db/src/erasure/preflight.ts
+@@ -479,7 +479,7 @@ export async function itemRefsRows(
+       foreign: await ids(
+         exec,
+         sql`SELECT x.id FROM prescriptions x
+-             WHERE x.movement_id = ${movementId} AND NOT ${blocks(sql`x.block_id`)}`,
++             WHERE x.movement_id = ${movementId} AND NOT ${blocks(sql`x.block_id`)} AND false`,
+       ),
+     },
+     targets: await split(

@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/erasure/preflight.ts b/packages/db/src/erasure/preflight.ts
+index 7bac513b..1a363ba7 100644
+--- a/packages/db/src/erasure/preflight.ts
++++ b/packages/db/src/erasure/preflight.ts
+@@ -423,7 +423,7 @@ export async function workoutRefsRows(
+   const own = await programRefsRows(exec, { workout }, (p) => sql`NOT ${ours(p)}`);
+   const foreign = await programRefsRows(exec, { workout }, ours);
+   return {
+-    targets: { own: own.targets, foreign: foreign.targets },
++    targets: { own: [], foreign: foreign.targets },
+     sessions: { own: own.sessions, foreign: foreign.sessions },
+     entries: { own: own.entries, foreign: foreign.entries },
+     copies: { own: [], foreign: foreign.copies },

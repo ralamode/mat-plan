@@ -1,0 +1,16 @@
+diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
+index 65db41db..4229f9c7 100644
+--- a/packages/db/src/erasure/erase.ts
++++ b/packages/db/src/erasure/erase.ts
+@@ -579,11 +579,6 @@ export const LOCK_SCOPES = {
+     { table: schema.prescriptions },
+   ],
+   item: [
+-    {
+-      table: schema.programBlocks,
+-      lockOnly: (m: number) =>
+-        sql`${schema.programBlocks.id} IN (SELECT block_id FROM prescriptions WHERE movement_id = ${m})`,
+-    },
+     { table: schema.movements },
+     { table: schema.prescriptions },
+   ],
