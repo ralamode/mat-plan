@@ -1,0 +1,1 @@
+PRIV-3 3c-i: the item grain locks program_blocks first, then LOCK_ORDER's item-grain tables, once each, in its order

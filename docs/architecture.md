@@ -1044,13 +1044,15 @@ the core (2a), the fresh start's one-shot erasure (CAT-3 R0), the standing `eras
 and the standing `erase-athlete` (3-ii) exist; the ledger replay is planned (`OPS-3`). The athlete grain is the graph's 11 tables reachable from `profiles`, which is `ATHLETE_GRAPH`.
 Since `PRIV-3` 3b-i the core also has a program grain: a list of the household's template programs,
 `PROGRAM_GRAPH`'s 5 tables, refused while anyone's row refers to them; its entry, `remove-programs`,
-is 3b-ii's.
+is 3b-ii's. Since 3c-i it also has a workout grain (`WORKOUT_GRAPH`'s 4 tables) and an item grain
+(one typed item, `ITEM_GRAPH`'s 5 tables), each check counted own and foreign; their entries,
+`remove-workout` and `remove-item`, are 3c-ii's.
 
 ```mermaid
 flowchart TD
   G["HOUSEHOLD_GRAPH<br/>22 tables, child before parent<br/>11 of them athlete grain, 5 program grain"]
   P["db:verify P1 P2 P7 P8<br/>the catalog and a household in every table"]
-  C["delete core (PRIV-3 2a, athlete grain 3-i, program grain 3b-i)<br/>lock the grain's parent rows<br/>re-run pre-flights: a to h, a b c h for one athlete,<br/>or five named checks for a list of programs<br/>delete in graph order"]
+  C["delete core (PRIV-3 2a, athlete grain 3-i, program grain 3b-i,<br/>workout and item grains 3c-i)<br/>lock the grain's parent rows<br/>re-run pre-flights: a to h, a b c h for one athlete,<br/>or named checks for programs, a workout or an item<br/>delete in graph order"]
   EH["erase-household (PRIV-3 2b)<br/>household grain: all 22"]
   EA["erase-athlete (PRIV-3 3-ii)<br/>athlete grain: the 11"]
   L["deletion ledger<br/>grain and public id"]

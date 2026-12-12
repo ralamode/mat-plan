@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/erasure/preflight.ts b/packages/db/src/erasure/preflight.ts
+index 7bac513b..dd64358a 100644
+--- a/packages/db/src/erasure/preflight.ts
++++ b/packages/db/src/erasure/preflight.ts
+@@ -485,7 +485,7 @@ export async function itemRefsRows(
+     targets: await split(
+       (half) =>
+         sql`SELECT t.id FROM prescription_targets t JOIN prescriptions x ON x.id = t.prescription_id
+-             WHERE x.movement_id = ${movementId} AND ${half(sql`t.profile_id`)}`,
++             WHERE x.movement_id = ${movementId} AND ${half === ours ? sql`false` : half(sql`t.profile_id`)}`,
+     ),
+     'logged-against': await split(
+       (half) =>

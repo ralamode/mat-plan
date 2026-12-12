@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/erasure/graph.ts b/packages/db/src/erasure/graph.ts
+index 1405ef53..1312f143 100644
+--- a/packages/db/src/erasure/graph.ts
++++ b/packages/db/src/erasure/graph.ts
+@@ -236,7 +236,6 @@ export function isWorkoutGrain(name: string): boolean {
+  */
+ export const WORKOUT_EDGES = {
+   prescription_targets_prescription_id_prescriptions_id_fk: 'targets',
+-  sessions_workout_id_workouts_id_fk: 'sessions',
+   entries_prescription_id_prescriptions_id_fk: 'entries',
+   workouts_copied_from_workout_id_workouts_id_fk: 'copies',
+ } as const satisfies Record<string, WorkoutPreflightCheck>;

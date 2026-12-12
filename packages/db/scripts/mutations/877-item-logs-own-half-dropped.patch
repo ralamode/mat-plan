@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/erasure/preflight.ts b/packages/db/src/erasure/preflight.ts
+index 7bac513b..9d7deb71 100644
+--- a/packages/db/src/erasure/preflight.ts
++++ b/packages/db/src/erasure/preflight.ts
+@@ -463,7 +463,7 @@ export async function itemRefsRows(
+   return {
+     logs: await split(
+       (half) =>
+-        sql`SELECT e.id FROM entries e WHERE e.movement_id = ${movementId} AND ${half(sql`e.profile_id`)}`,
++        sql`SELECT e.id FROM entries e WHERE e.movement_id = ${movementId} AND ${half === ours ? sql`false` : half(sql`e.profile_id`)}`,
+     ),
+     live: {
+       own: await ids(

@@ -15,13 +15,20 @@ import {
   ErasureAthleteNotInHousehold,
   ErasureCountMismatch,
   ErasureForeignRow,
+  ErasureItemNotInHousehold,
   ErasurePreflightRefused,
   ErasureProgramNotInHousehold,
   ErasureTargetNotFound,
+  ErasureWorkoutNotInHousehold,
   type ErasureGrain,
   type ErasureReport,
 } from '../../src/erasure/erase';
-import { isAthleteGrain, isProgramGrain } from '../../src/erasure/graph';
+import {
+  isAthleteGrain,
+  isItemGrain,
+  isProgramGrain,
+  isWorkoutGrain,
+} from '../../src/erasure/graph';
 import { CorrectionRefusal, redactedFailure } from './redact';
 import { note, type CorrectionLine } from './summary';
 
@@ -565,6 +572,8 @@ export const ERASURE_WORDING = {
   household: { dependent: 'another household' },
   athlete: { dependent: 'another athlete or household' },
   programs: { dependent: 'an athlete or another household' },
+  workout: { dependent: 'an athlete or another household' },
+  item: { dependent: 'an athlete or another household' },
 } as const satisfies Record<ErasureGrain['kind'], { dependent: string }>;
 
 /** The pre-flights that would refuse `--apply`: letters and counts only. */
@@ -938,7 +947,8 @@ export function athleteApplyHint(total: number, blocks: readonly string[]): stri
  * Why the core's report is not the grain the entry asked for, or `null` (R3-3, D1; correctness 1,
  * security 2): a report of another grain refuses, and so does an athlete report that counts a row
  * of a table outside `ATHLETE_GRAPH`, or a program report (`PRIV-3` PR 3b) one outside
- * `PROGRAM_GRAPH`. Run on both modes' reports, before any line is printed and before the commit.
+ * `PROGRAM_GRAPH`, or a workout or item report (`PRIV-3` PR 3c) one outside `WORKOUT_GRAPH` or
+ * `ITEM_GRAPH` (the block a workout's removal only locks is never counted). Run on both modes' reports, before any line is printed and before the commit.
  * ⚠️ It compares with the entry's own `grain`, so an entry that ASKS for the household grain passes
  * it: the survivor proofs in `db:verify` are the guard for that (mutations 819, 840).
  */
@@ -959,6 +969,8 @@ const GRAIN_TABLES = {
   household: [null, 'household'],
   athlete: [isAthleteGrain, 'athlete'],
   programs: [isProgramGrain, 'program'],
+  workout: [isWorkoutGrain, 'workout'],
+  item: [isItemGrain, 'item'],
 } as const satisfies Record<
   ErasureGrain['kind'],
   readonly [((t: string) => boolean) | null, string]
@@ -1109,6 +1121,16 @@ export function removalApplyHint(
   );
 }
 
+/**
+ * The dry run's NOT FOUND for one workout or one typed item (R3c-1, R3c-2): the core's resolve found
+ * no such row of this household. Fixed text, never the id.
+ */
+export const GRAIN_NOT_FOUND = {
+  workout:
+    "NOT FOUND: the workout is not in this household's programs (already removed, another household's, a legacy program's, or a mistyped id); nothing to erase",
+  item: "NOT FOUND: the item is not this household's own (already removed, another household's, a shared-catalog item, or a mistyped id); nothing to erase",
+} as const;
+
 /** The dry run's NOT FOUND for the program list: positions only, never an id (R3b-5). */
 export function programsNotFound(listed: number, unresolved: readonly number[]): string {
   return (
@@ -1129,12 +1151,34 @@ export function restorePointLine(report: ErasureReport): CorrectionLine[] {
  * What an erasure entry rethrows from its one `catch` (R2b-3): the core's typed errors become
  * refusals built from their fixed fields; anything else goes through `redactedFailure`, which prints
  * a SQLSTATE and a constraint name only. `subject` is `'the seeded household'`, `'the household'` or
- * `'the athlete'`; `grain` picks the pre-flight's words (R3-3).
+ * `'the athlete'`; `grain` picks the pre-flight's words (R3-3). A pre-flight with a half (the workout
+ * and item grains, R3c-0) says which, and what the operator does next, never whose row.
  */
 export function erasureRefusal(
   err: unknown,
   { name, subject, grain }: { name: string; subject: string; grain: ErasureGrain['kind'] },
 ): Error {
+  if (err instanceof ErasurePreflightRefused && err.half === 'foreign') {
+    return new CorrectionRefusal(
+      `pre-flight (${err.check}, foreign) found ${err.count} row(s) of another household; held for ` +
+        'the maintainer, tell the household nothing yet; nothing erased',
+    );
+  }
+  if (err instanceof ErasurePreflightRefused && err.half === 'own' && err.check === 'live') {
+    // The item grain's `live`: the household's own live workout items, no athlete's row (runbook
+    // STOP 3), so there is no one to name; the household takes the item out in the app first.
+    return new CorrectionRefusal(
+      `pre-flight (live, own) found ${err.count} live workout item(s) of this household naming it; ` +
+        'ask the household to take it out of those workouts in the app first, then re-run from the ' +
+        'dry run; nothing erased',
+    );
+  }
+  if (err instanceof ErasurePreflightRefused && err.half === 'own') {
+    return new CorrectionRefusal(
+      `pre-flight (${err.check}, own) found ${err.count} row(s) of this household's athletes; tell ` +
+        'the household who and offer the alternative first; nothing erased',
+    );
+  }
   if (err instanceof ErasurePreflightRefused) {
     return new CorrectionRefusal(
       `pre-flight (${err.check}) found ${err.count} row(s) ${ERASURE_WORDING[grain].dependent} depends on; nothing erased`,
@@ -1154,6 +1198,18 @@ export function erasureRefusal(
         : err.duplicates.length > 0
           ? `the program list repeats position(s) ${err.duplicates.join(', ')}; nothing erased`
           : `${err.unresolved.length} of ${err.listed} program(s) not found in this household (position(s) ${err.unresolved.join(', ')}; another household's, not a program, or removed since the dry run); rolled back, nothing erased`,
+    );
+  }
+  if (err instanceof ErasureWorkoutNotInHousehold) {
+    // The core's resolve (R3c-1), before or after its locks. Fixed text, no id.
+    return new CorrectionRefusal(
+      "workout not found in this household's programs (another household's, a legacy program's, or removed since the dry run); rolled back, nothing erased",
+    );
+  }
+  if (err instanceof ErasureItemNotInHousehold) {
+    // The core's resolve (R3c-2), before or after its locks. Fixed text, no id.
+    return new CorrectionRefusal(
+      "item not found among this household's own (another household's, a shared-catalog item, or removed since the dry run); rolled back, nothing erased",
     );
   }
   if (err instanceof ErasureCountMismatch) {

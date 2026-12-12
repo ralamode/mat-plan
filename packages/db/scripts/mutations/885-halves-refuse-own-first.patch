@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/erasure/preflight.ts b/packages/db/src/erasure/preflight.ts
+index 7bac513b..229adcf4 100644
+--- a/packages/db/src/erasure/preflight.ts
++++ b/packages/db/src/erasure/preflight.ts
+@@ -115,7 +115,7 @@ export type ItemPreflightCheck = (typeof ITEM_PREFLIGHT_CHECKS)[number];
+  * (`foreign`) wins over the household's own (`own`) across every check, so a household is never told
+  * who while another family's row is still there. A refusal names its half, never whose row.
+  */
+-export const PREFLIGHT_HALVES = ['foreign', 'own'] as const;
++export const PREFLIGHT_HALVES = ['own', 'foreign'] as const;
+ export type PreflightHalf = (typeof PREFLIGHT_HALVES)[number];
+ /** One check's rows, by half. */
+ export type Halves<T> = { readonly own: T; readonly foreign: T };
