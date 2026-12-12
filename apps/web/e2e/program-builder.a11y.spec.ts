@@ -297,7 +297,7 @@ test('the bar with Move back meets the a11y bar at 360px and 195px (Beta 1 spec 
   );
   const [c0, r0] = [(await last.boundingBox())!, (await bar.boundingBox())!];
   expect(c0.y, 'the control starts under the bar').toBeGreaterThan(r0.y);
-  expect(c0.y, 'and partly on screen').toBeLessThan(422);
+  expect(c0.y, 'and partly on screen').toBeLessThan(page.viewportSize()!.height);
   await last.focus();
   await expect
     .poll(
