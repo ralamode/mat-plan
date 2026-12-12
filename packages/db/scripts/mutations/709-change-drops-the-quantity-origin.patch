@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/session-rows.ts b/packages/db/src/writers/session-rows.ts
+index efc987d7..2c52edd1 100644
+--- a/packages/db/src/writers/session-rows.ts
++++ b/packages/db/src/writers/session-rows.ts
+@@ -189,7 +189,7 @@ export async function updateEntrySetRows(
+   for (const q of args.set.quantities) {
+     const updated = await exec
+       .update(schema.entrySetQuantities)
+-      .set({ valueNum: String(q.value), updatedAt: now, ...quantityOriginColumns(origins, q.slot) })
++      .set({ valueNum: String(q.value), updatedAt: now })
+       .where(
+         and(
+           eq(schema.entrySetQuantities.entrySetId, setId),

@@ -5,9 +5,11 @@
  *
  * **Nothing here is copied from the spec or stored by hand.** The gate is read from the spec's row
  * (`register.test.ts`); an action entry is active when `CASES` holds a case with its id, so its state
- * cannot disagree with the cases. This file changes in two ways only: a spec Delta adds or retires an
- * id, and a writer PR flips its capability to `'implemented'` in the same diff as every case whose
- * last pending requirement it is (an entry requiring two waits for the second).
+ * cannot disagree with the cases. This file changes in three ways only: a spec Delta adds or retires an
+ * id; a writer PR flips its capability to `'implemented'` in the same diff as every case whose
+ * last pending requirement it is (an entry requiring two waits for the second); and a plan adds a
+ * `'pending'` capability that an owed line already names, or that the plan's writer PR flips (chunk
+ * 2a added `amended-replay` and `copied-fill` so).
  *
  * - `action`: a case in `cases/`, run by the real runner (and the fake, unless it says why not).
  * - `component` / `correction`: no case and no capability. Its test is its owner's, found by a test
@@ -30,6 +32,10 @@ export const CAPABILITIES = {
   'stored-value-origins': 'pending',
   /** The un-ticked set on the day's read (chunk 2). */
   'unticked-read': 'pending',
+  /** `entries.amended` and the `applied: false` replay of an amended ✓ (chunk 2w, owed line P79). */
+  'amended-replay': 'pending',
+  /** A ✓ that fills empty reps from the set before, stored `copied` (chunk 2c, spec L4). */
+  'copied-fill': 'pending',
   /** `setupHousehold` (chunk 2w). */
   setup: 'pending',
 } as const satisfies Record<string, CapabilityState>;
@@ -55,7 +61,11 @@ export const RG_REGISTER: readonly RegisterEntry[] = [
   moves('RG02'),
   moves('RG03'),
   { id: 'RG06', layer: 'component', owner: 'apps/web/components/day/' },
-  { id: 'RG07', layer: 'action', requires: ['stored-value-origins', 'unticked-read'] },
+  {
+    id: 'RG07',
+    layer: 'action',
+    requires: ['stored-value-origins', 'unticked-read', 'copied-fill'],
+  },
   { id: 'RG08', layer: 'action', requires: ['stored-value-origins'] },
   { id: 'RG09', layer: 'action', requires: ['dated-weekdays'] },
   { id: 'RG10', layer: 'action', requires: ['setup'] },
@@ -68,7 +78,7 @@ export const RG_REGISTER: readonly RegisterEntry[] = [
   g1b('RG17'),
   g1b('RG18'),
   { id: 'RG19', layer: 'action', requires: ['moves', 'dated-weekdays'] },
-  { id: 'RG20', layer: 'action', requires: ['stored-value-origins'] },
+  { id: 'RG20', layer: 'action', requires: ['stored-value-origins', 'copied-fill'] },
   { id: 'RG22', layer: 'action', requires: ['moves', 'dated-weekdays'] },
   moves('RG23'),
   moves('RG26'),
@@ -80,7 +90,7 @@ export const RG_REGISTER: readonly RegisterEntry[] = [
   g1b('RG32'),
   g1b('RG33'),
   { id: 'RG34', layer: 'example' },
-  { id: 'RG37', layer: 'action', requires: ['stored-value-origins'] },
+  { id: 'RG37', layer: 'action', requires: ['stored-value-origins', 'amended-replay'] },
   moves('RG38'),
   moves('RG40'),
   moves('RG43'),

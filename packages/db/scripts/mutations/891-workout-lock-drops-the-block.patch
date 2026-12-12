@@ -1,0 +1,15 @@
+diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
+index 65db41db..504e7aae 100644
+--- a/packages/db/src/erasure/erase.ts
++++ b/packages/db/src/erasure/erase.ts
+@@ -571,10 +571,6 @@ export const LOCK_SCOPES = {
+   athlete: ATHLETE_LOCK_ORDER.map((table) => ({ table })),
+   programs: PROGRAM_LOCK_ORDER.map((table) => ({ table })),
+   workout: [
+-    {
+-      table: schema.programBlocks,
+-      lockOnly: (w: WorkoutRef) => sql`${schema.programBlocks.id} = ${w.blockId}`,
+-    },
+     { table: schema.workouts },
+     { table: schema.prescriptions },
+   ],

@@ -425,6 +425,27 @@ flowchart LR
       picked line and the row's Moved line all name `firstDueDay`, the day Move home returns to; a
       chained move's `fromDay` is never said there. One value, gated on `isMoved` alone, drives
       both the hint and the radio's `aria-describedby`.
+    - **A pick the list takes away is said, never dropped silently.** A refresh under the open
+      sheet (a Move back's answer, another phone) can make the picked workout unmovable or the
+      picked day text. The sheet drops it during render (not while a move is in flight, not over an
+      absent list, and not on the render that opens it, which still reads the last opening's
+      picks) and says the reason the row now shows; a day the workout is now on reads as "set for
+      {day} now", with no new pick asked for. A dropped workout's key is kept (`droppedKey`, cleared
+      by the next workout or day pick), so the one entry left is never picked in its place. With no choice
+      left the footer is gone, so a loss's or a mark's line (`sheetLine`, and only while it is
+      still the message) goes to `Sheet`'s own `status`; a leftover "Pick…" line never does.
+    - **Focus moves only if it fell** (to `<body>` or the dialog itself), once per loss and after a
+      refusal marks a day: `focusGroup` tries the group's first radio, then Which day's, then the
+      sheet's Close. A person on another control keeps it.
+    - **A loss's or a mark's line is also shown under its group's legend** (`lineIn`, `aria-hidden`,
+      only while it is still the message), where focus lands and is centred (Which day when Move to
+      has no open day left): under `Sheet`'s compact
+      layout (a phone held sideways) the footer scrolls with the list and can sit off screen. Screen
+      readers hear the line once, from the live region. When focus did not fall, the footer's line is
+      scrolled into view (`nearest`), then the focused control, so it wins; never while the reason
+      select has focus, whose native picker may be open. The fixed sheet has no Which day list: a
+      lost workout still listed shows by its own row's text (started, or too old); one no longer
+      listed is said only by the sheet's status.
     - **One `clientId` per attempt**: renewed on opening and on any change of workout, day or
       reason, and after any answer but a retry or a throw, which resend the identical input.
     - **Focus after close:** the row's trigger on a success or Cancel; the section's heading on a
@@ -441,6 +462,12 @@ flowchart LR
       same action `key` keeps the button's node and focus (Move back's retry), and any report
       without one removes it. The line is always the bar's first child, so the live region never
       remounts when a button appears.
+    - **The pointer to the button is spoken, not shown** (`spoken`, "Move back is at the bottom of
+      the screen."): the live region is the visible banner itself, the line and the pointer its two
+      nodes, the pointer's `sr-only`. No `aria-hidden` twin, so a finger on the line hears it. The
+      nodes are keyed by the report, since the pointer's words repeat from move to move. The
+      button's pending state (label, `aria-disabled`, the tap guard) clears a frame after `run`, so
+      an answer that removes the button in its own frame removes it still pending.
     - **A first move's line waits for the re-read**, or `MOVE_BACK_WAIT_MS`, with the bar cleared
       at once. It is said at most once, and never if anything was said meanwhile (`seq()`) or Move a
       day was opened again. An answered move stays `lastMove` with `phase: 'said'`, so a re-read

@@ -2911,6 +2911,9 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     the invite's path next to the `OPS-3` drill ([beta-1.md](./milestones/beta-1.md) → "What gates
     the invite without being on the path"). **It owes its own plan before it is built:** where the
     job runs, its secrets and its permissions, so the security and privacy lenses apply.
+  - **Plan:** [purge-1-scheduled-purge.md](./plans/purge-1-scheduled-purge.md) (2026-12-11): a route on
+    Vercel clears the waitlist and counts admissions due, started daily by a GitHub workflow that holds
+    one trigger secret; dry until its second PR.
   - **Owes when it is planned:** a plan with its panel (a runner that writes production: the plan
     threshold, the security and privacy lenses, and a Codex read in round 1). The notice and the
     [data inventory](./privacy/data-inventory.md) are updated in the same PR as the behaviour. The

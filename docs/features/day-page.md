@@ -527,7 +527,11 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       to its field once the error is committed (`flushSync`), so the field is described by it;
       where focus is already on that field (Enter in it), the footer's live message says it.
     - **Undo** is for the last extra removed, until the next extras write (an Add or another
-      Remove) or the page is left (`DayBody`'s key). A retry resends its `clientId`.
+      Remove) or the page is left (`DayBody`'s key). A retry resends its `clientId`. An Add
+      withdraws it in `added`, from the details sheet's `onReturned`, which Radix runs in a
+      `setTimeout(0)` after the close: for that tick the new extra is listed beside the old Undo,
+      under the closing sheet. A test waits for focus on the new card, never for the list
+      ([lessons](../lessons.md) → Vitest / RTL).
     - **Yesterday's limit is said at the button:** where `whyYesterday` shows, each Remove is
       described by it (Q8; panel U3-S1').
 

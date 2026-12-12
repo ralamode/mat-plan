@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/day/amend-row.ts b/packages/db/src/writers/day/amend-row.ts
+index 66d0a5e3..cb88ecdb 100644
+--- a/packages/db/src/writers/day/amend-row.ts
++++ b/packages/db/src/writers/day/amend-row.ts
+@@ -108,7 +108,7 @@ export async function amendRow(
+     // 8 — the write, in place; the text the row was logged against is kept (A7). The origins are the
+     //     shared rule's over the row as logged (spec K4): a number sent unchanged keeps its origin,
+     //     a changed one is `typed`. Every number is sent (a blank is `bad_value`), so none is filled.
+-    const origins = rowOrigins(trackingType, values, input.values, stored) ?? null;
++    const origins = stored.origins ?? (rowOrigins(trackingType, values, input.values) || null);
+     await updateEntrySetRows(tx, { entryId: entry.id, set: { ...values, origins } });
+ 
+     // 9 — answered from the stored row, read the one way a ✓'s replay reads it.

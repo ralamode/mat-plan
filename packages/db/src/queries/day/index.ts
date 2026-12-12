@@ -8,6 +8,7 @@
  */
 export * from './scheduled';
 export * from './stored-row-values';
+export * from './held-row';
 export * from './program-rows';
 export * from './prescription-terms';
 export * from './previous';

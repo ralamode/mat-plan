@@ -608,7 +608,8 @@ async function plantRow(
     .returning({ id: schema.entries.id, publicId: schema.entries.publicId });
   await insertEntrySetRows(asTx(tx), {
     entryId: entry.id,
-    sets: [row.values ?? { quantities: [] }],
+    // A world's row as stored before origins existed (chunk 2a: 2b plants origins with `unticked`).
+    sets: [{ ...(row.values ?? { quantities: [] }), origins: null }],
   });
   return entry;
 }
@@ -1109,7 +1110,13 @@ async function verifyRules(): Promise<void> {
         .returning({ id: schema.entries.id });
       await insertEntrySetRows(asTx(sp), {
         entryId: strength.id,
-        sets: [{ reps: 1, quantities: [{ slot: QUANTITY_SLOT.primary, unit: 'lb', value: 99 }] }],
+        sets: [
+          {
+            reps: 1,
+            quantities: [{ slot: QUANTITY_SLOT.primary, unit: 'lb', value: 99 }],
+            origins: null,
+          },
+        ],
       });
       await sp.insert(schema.entries).values({
         publicId: newId(),
@@ -1735,7 +1742,10 @@ async function verifyRules(): Promise<void> {
           prescriptionSet: 1,
         })
         .returning({ id: schema.entries.id, publicId: schema.entries.publicId });
-      await insertEntrySetRows(asTx(sp), { entryId: weighIn.id, sets: [{ quantities: [] }] });
+      await insertEntrySetRows(asTx(sp), {
+        entryId: weighIn.id,
+        sets: [{ quantities: [], origins: null }],
+      });
       planted.push(weighIn.publicId);
       const metrics = await sp
         .select({ key: schema.metricDefinitions.key, unit: schema.metricDefinitions.unit })

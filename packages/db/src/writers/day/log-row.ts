@@ -1,6 +1,7 @@
 import {
   entryUnitFor,
-  fillRowValues,
+  fillRowWithOrigins,
+  type HeldRow,
   hasSetRows,
   newId,
   type RestoreReason,
@@ -20,7 +21,9 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { Schema } from '../../client';
 import { schema } from '../../client';
 import { ENTRY_CLIENT_ID_UNIQUE_INDEX, ENTRY_PRESCRIPTION_SET_UNIQUE_INDEX } from '../../schema';
+import { slotRevivePick } from '../../queries/day/held-row';
 import { prescriptionTerms } from '../../queries/day/prescription-terms';
+import { readStoredRows } from '../../queries/day/stored-row-values';
 import {
   programRowOf,
   programRowSlot,
@@ -271,7 +274,9 @@ export async function logRow(
     // 9 — a set past 1 only on a type with set rows.
     if (write.set > 1 && !hasSetRows(trackingType)) refuse(ROW_REFUSAL.bad_value);
 
-    // 10 — the values: the prescription fits its type, then the one fill rule.
+    // 10 — the values: the prescription fits its type, then the one fill rule. The origins (chunk 2
+    //      plan D2, D5): the shared fill's, with nothing held here; a revive works them out again from
+    //      its held row after its lock (below), so `bad_value` and the check order never read one.
     if (!fitsItsType(trackingType, quantities)) refuse(ROW_REFUSAL.bad_value);
     const fields = TRACKING_TYPE_FIELDS[trackingType];
     // The unit, target and text: `prescriptionTerms` (E5), the one function the day resolver's
@@ -282,8 +287,9 @@ export async function logRow(
       targetReps: prescription.targetReps,
       quantities,
     });
-    const values = fillRowValues({ trackingType, unit }, write.values, target);
-    if (!values) refuse(ROW_REFUSAL.bad_value);
+    const filled = fillRowWithOrigins({ trackingType, unit }, write.values, target);
+    if (!filled) refuse(ROW_REFUSAL.bad_value);
+    const { values } = filled;
 
     // 11 — the writes. The session: one live per (profile, day, workout), arbitrated by
     //      `SESSION_WORKOUT_DAY_UNIQUE_INDEX`; the re-select must find exactly one.
@@ -396,12 +402,21 @@ export async function logRow(
      *   reaches the quantity row too.
      * - **R8:** the un-hide stays here, module-private. `hide.ts` is the only module that HIDES; this
      *   is the one other write of `entries.deleted_at`, and it only clears it, through `UNHIDE`.
+     * - **The held row (chunk 2 plan D5):** the pick is `slotRevivePick`'s, the one rule the day's
+     *   `unticked` read shares, and it is held only when its `hide_reason` is NULL (an un-tick, never
+     *   a Clear day). Its numbers and origins are read **after the lock and before the savepoint
+     *   soft-deletes its set**, so another phone's un-tick or revive cannot leave a stale origin, and
+     *   returned for the set write below.
      */
     const revive = async (): Promise<
-      { entry: { id: number; publicId: string } } | { answer: RowResult } | null
+      { entry: { id: number; publicId: string }; held?: HeldRow } | { answer: RowResult } | null
     > => {
       const slot = await tx
-        .select({ id: schema.entries.id, deletedAt: schema.entries.deletedAt })
+        .select({
+          id: schema.entries.id,
+          deletedAt: schema.entries.deletedAt,
+          hideReason: schema.entries.hideReason,
+        })
         .from(schema.entries)
         .where(
           and(
@@ -411,11 +426,10 @@ export async function logRow(
         )
         .orderBy(asc(schema.entries.id))
         .for('update', { of: schema.entries });
-      if (slot.some((row) => row.deletedAt === null)) return null;
-      const [pick] = slot
-        .filter((row): row is { id: number; deletedAt: Date } => row.deletedAt !== null)
-        .sort((a, b) => b.deletedAt.getTime() - a.deletedAt.getTime() || b.id - a.id);
-      if (!pick) return null;
+      const picked = slotRevivePick(slot);
+      if (!picked) return null;
+      const pick = picked.entry;
+      const held = picked.held ? (await readStoredRows(tx, [pick.id])).get(pick.id) : undefined;
       try {
         const revived = await tx.transaction(async (sp) => {
           const [row] = await sp
@@ -436,7 +450,7 @@ export async function logRow(
             .where(and(eq(schema.entrySets.entryId, row.id), isNull(schema.entrySets.deletedAt)));
           return row;
         });
-        return revived ? { entry: revived } : null;
+        return revived ? { entry: revived, ...(held ? { held } : {}) } : null;
       } catch (error) {
         if (isUniqueViolationOn(error, [ENTRY_CLIENT_ID_UNIQUE_INDEX])) {
           const holder = await classifyRowHolder(tx, profileId, write);
@@ -450,7 +464,8 @@ export async function logRow(
 
     /** Revive, else insert: one place for the first attempt and the retry. */
     const place = async (): Promise<
-      { entry: { id: number; publicId: string } | undefined } | { answer: RowResult }
+      | { entry: { id: number; publicId: string } | undefined; held?: HeldRow }
+      | { answer: RowResult }
     > => {
       const revived = await revive();
       if (revived) return revived;
@@ -461,6 +476,7 @@ export async function logRow(
     let placed = await place();
     if ('answer' in placed) return placed.answer;
     let entry = placed.entry;
+    let held = placed.held;
 
     // Nothing inserted: the `client_id` is held (a concurrent first call), or the set is. Asked
     // after each miss, so a refusal is always answered, never thrown.
@@ -491,6 +507,7 @@ export async function logRow(
       placed = await place();
       if ('answer' in placed) return placed.answer;
       entry = placed.entry;
+      held = placed.held;
       if (!entry) {
         // A second miss is explained the same way (a duplicate request that won the retry, or a third
         // phone's ✓ in between) before anything throws.
@@ -502,8 +519,16 @@ export async function logRow(
       }
     }
 
-    // The set row: one per ✓ (D3).
-    await insertEntrySetRows(tx, { entryId: entry.id, sets: [values] });
+    // The set row: one per ✓ (D3), with its origins (chunk 2 plan D2): the fill's, or, for a revive
+    // of an un-ticked row, worked out again over what it held (L5). The numbers are step 10's; a held
+    // row changes only the origins (`rowOrigins`), never the values or a refusal. A Check stores none.
+    const origins = held
+      ? fillRowWithOrigins({ trackingType, unit }, write.values, target, held)?.origins
+      : filled.origins;
+    await insertEntrySetRows(tx, {
+      entryId: entry.id,
+      sets: [{ ...values, origins: origins ?? null }],
+    });
 
     // 12 — answered from the stored row, read the one way a replay reads it: `numeric(8,3)` rounds
     //      (40.12345 is stored 40.123), so `values` itself would differ from the replay's answer.

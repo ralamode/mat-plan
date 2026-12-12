@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/erasure/graph.ts b/packages/db/src/erasure/graph.ts
+index 1405ef53..0569c98f 100644
+--- a/packages/db/src/erasure/graph.ts
++++ b/packages/db/src/erasure/graph.ts
+@@ -206,7 +206,7 @@ const WORKOUT_SCOPES = {
+     sql`prescription_id IN (SELECT id FROM prescriptions WHERE workout_id = ${w.id} AND block_id = ${w.blockId})`,
+   prescriptions: (w: WorkoutRef) => sql`workout_id = ${w.id} AND block_id = ${w.blockId}`,
+   block_day_workouts: (w: WorkoutRef) => sql`workout_id = ${w.id} AND block_id = ${w.blockId}`,
+-  workouts: (w: WorkoutRef) => sql`id = ${w.id} AND block_id = ${w.blockId}`,
++  workouts: (w: WorkoutRef) => sql`id = ${w.id} AND block_id = ${w.blockId} AND false`,
+ } as const satisfies Record<Exclude<ProgramGraphTable, 'program_blocks'>, (w: WorkoutRef) => SQL>;
+ 
+ /**

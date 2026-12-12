@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/day/held-row.ts b/packages/db/src/queries/day/held-row.ts
+index d2436195..bc9356cd 100644
+--- a/packages/db/src/queries/day/held-row.ts
++++ b/packages/db/src/queries/day/held-row.ts
+@@ -29,7 +29,7 @@ export function slotRevivePick<T extends SlotEntry>(
+     .filter((row): row is T & { deletedAt: Date } => row.deletedAt !== null)
+     .sort((a, b) => b.deletedAt.getTime() - a.deletedAt.getTime() || b.id - a.id);
+   if (!pick) return null;
+-  return { entry: pick, held: pick.hideReason === null };
++  return { entry: pick, held: true };
+ }
+ 
+ /**

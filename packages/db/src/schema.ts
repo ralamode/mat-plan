@@ -538,9 +538,10 @@ export const entries = pgTable(
     hideReason: text('hide_reason').$type<HideReason>(), // mirrors HIDE_REASONS (nullable)
     // Beta 1 G1 chunk 1 (a), spec § Delta 7 decision 1: whether a logged set row was amended since its
     // ✓. TRUE or NULL, never FALSE (`entries_amended_check`, as `no_copy`): no time is kept, since the
-    // replay reads only set-or-not (board migrations-3). Set only by the set-row amend (`amendRow`),
-    // never on a weigh-in or practice entry; cleared with NULL by the revive (in its own `.set` in
-    // log-row.ts, never in the shared UNHIDE); a ✓ replay answers `applied: false` while it is TRUE.
+    // replay reads only set-or-not (board migrations-3). ⚠️ From chunk 2w (owed line P79); until then
+    // nothing writes or reads it. Then: set only by the set-row amend (`amendRow`), never on a
+    // weigh-in or practice entry; cleared with NULL by the revive (in its own `.set` in log-row.ts,
+    // never in the shared UNHIDE); a ✓ replay answers `applied: false` while it is TRUE.
     // No default, no backfill: every row before the G1 writers reads "not amended".
     amended: boolean('amended').$type<true>(),
     ...timestamps,
@@ -675,7 +676,8 @@ export const entrySets = pgTable(
     // `copied` value was copied from (display only, one hop). Named for the value they describe (plan
     // D2), so `entry_sets` says "reps". Nullable, no default: NULL reads `unknown` (a row logged before
     // origins existed, or by code deployed before the G1 writers), and an old insert still succeeds.
-    // The server derives both; no write schema names an origin (`value-origins.ts`).
+    // The server derives both: since chunk 2a the ✓ and Change store them, through the set helpers
+    // (`session-rows.ts`); no write schema names an origin (`value-origins.ts`).
     repsOrigin: text('reps_origin').$type<ValueOrigin>(), // mirrors VALUE_ORIGINS (nullable)
     repsOriginSet: integer('reps_origin_set'),
     ...timestamps,

@@ -1,0 +1,20 @@
+diff --git a/packages/db/src/writers/session-rows.ts b/packages/db/src/writers/session-rows.ts
+index efc987d7..c54fa135 100644
+--- a/packages/db/src/writers/session-rows.ts
++++ b/packages/db/src/writers/session-rows.ts
+@@ -106,7 +106,6 @@ export async function insertEntrySetRows(
+         // GAP-1 P1-1b — same omitted-takes-the-DB-default idiom as the entry's status. A `done` set
+         // omits the column entirely, so every pre-existing caller writes a byte-identical row.
+         ...(s.status !== undefined ? { status: s.status } : {}),
+-        ...repsOriginColumns(s.origins),
+       })),
+     )
+     .returning({ id: schema.entrySets.id });
+@@ -128,7 +127,6 @@ export async function insertEntrySetRows(
+         dimension: UNIT_DIMENSION_BY_CODE[q.unit],
+         unit: q.unit,
+         valueNum: String(q.value), // numeric column takes a string (precision-safe)
+-        ...quantityOriginColumns(s.origins, q.slot),
+       })),
+   );
+ 

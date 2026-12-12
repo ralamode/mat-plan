@@ -1,0 +1,44 @@
+import type { HideReason } from '@mat-plan/shared';
+
+/**
+ * **Which hidden entry of a program row's slot a ✓ brings back, and whether it is the row's held
+ * set** (Beta 1 G1 chunk 2 plan D5; spec § Delta 8 decision 2). One rule, so the ✓ (2a) and the
+ * day's `unticked` read (2b) can never pick different entries for one slot.
+ *
+ * - **The pick is the revive's:** any live entry means none (the slot is logged); otherwise the
+ *   most recently hidden, `deleted_at` DESC then `id` DESC. Sorted here, in JS, after the caller's
+ *   lock: Postgres sorts a locking query before it locks, so an `ORDER BY deleted_at` would sort on
+ *   pre-lock values (`log-row.ts`, R3). ⚠️ JS `Date` holds milliseconds and the column microseconds,
+ *   so two hides under 1 ms apart tie and fall to `id DESC`; a ✓ must come between two un-ticks.
+ * - **Held only if that entry's `hide_reason` is NULL**, which for a program row is an un-tick (or
+ *   an operator's correction, which comes back as an un-tick does). "Clear day" hides with
+ *   `clear_day`, so a cleared row is brought back by a ✓ but holds nothing: its fields open empty
+ *   and its origins are worked out as for a new ✓. An older un-tick under a newer clear is not
+ *   held either, because the pick is the newer one.
+ * - ⚠️ `hide.ts`'s `dropReasonOfItemsLeftHidden` nulls a cleared row's reason when its restore
+ *   answers `slot_taken`. `slot_taken` means a live entry holds the slot, so once that one is hidden it
+ *   is normally the newer hide. **Not always:** a hide stamps `now()`, its transaction's START, so an
+ *   un-tick whose transaction opened before the Clear day and commits after the failed restore hides
+ *   with an older stamp, and the cleared row is then the pick and counts as held (#1047 round 1, held
+ *   at P2: a three-write race on one set, and the effect is a provenance label). The cure is a hide
+ *   clock taken after the lock, in `hide.ts`; a Tech-Debt (Beta 1) row and a desk question track it.
+ *
+ * Takes the slot's rows as the caller read them (the ✓: under `FOR UPDATE`); reads nothing itself.
+ */
+export function slotRevivePick<T extends SlotEntry>(
+  rows: readonly T[],
+): { entry: T & { deletedAt: Date }; held: boolean } | null {
+  if (rows.some((row) => row.deletedAt === null)) return null;
+  const [pick] = rows
+    .filter((row): row is T & { deletedAt: Date } => row.deletedAt !== null)
+    .sort((a, b) => b.deletedAt.getTime() - a.deletedAt.getTime() || b.id - a.id);
+  if (!pick) return null;
+  return { entry: pick, held: pick.hideReason === null };
+}
+
+/**
+ * One entry of a program row's slot, as `slotRevivePick` reads it. The hide time has its own alias,
+ * last on the line: `no-bare-unhide.test.ts` reads a null after `deletedAt:` as an un-hide.
+ */
+export type SlotEntry = { id: number; hideReason: HideReason | null; deletedAt: HiddenAt };
+type HiddenAt = Date | null;

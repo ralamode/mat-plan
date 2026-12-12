@@ -1,11 +1,11 @@
 diff --git a/packages/db/src/writers/day/log-row.ts b/packages/db/src/writers/day/log-row.ts
-index a6a8ae60..c4ae7e5a 100644
+index f2cd4fd8..0dad2f57 100644
 --- a/packages/db/src/writers/day/log-row.ts
 +++ b/packages/db/src/writers/day/log-row.ts
-@@ -375,7 +375,6 @@ export async function logRow(
-     if (write.set > 1 && !hasSetRows(trackingType)) refuse(ROW_REFUSAL.bad_value);
- 
-     // 10 — the values: the prescription fits its type, then the one fill rule.
+@@ -277,7 +277,6 @@ export async function logRow(
+     // 10 — the values: the prescription fits its type, then the one fill rule. The origins (chunk 2
+     //      plan D2, D5): the shared fill's, with nothing held here; a revive works them out again from
+     //      its held row after its lock (below), so `bad_value` and the check order never read one.
 -    if (!fitsItsType(trackingType, quantities)) refuse(ROW_REFUSAL.bad_value);
      const fields = TRACKING_TYPE_FIELDS[trackingType];
      // The unit, target and text: `prescriptionTerms` (E5), the one function the day resolver's

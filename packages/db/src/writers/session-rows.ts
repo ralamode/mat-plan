@@ -1,4 +1,13 @@
-import { newId, type RowValues, type SetStatus, UNIT_DIMENSION_BY_CODE } from '@mat-plan/shared';
+import {
+  newId,
+  READ_VALUE_ORIGIN,
+  type ReadValueOrigin,
+  type RowValues,
+  type SetStatus,
+  UNIT_DIMENSION_BY_CODE,
+  type ValueOrigin,
+  type ValueOrigins,
+} from '@mat-plan/shared';
 
 import { and, eq, isNull, sql } from 'drizzle-orm';
 
@@ -26,7 +35,38 @@ import type { Executor } from './executor';
 export type EntrySetRowInput = Pick<RowValues, 'reps' | 'quantities'> &
   Partial<Pick<typeof schema.entrySets.$inferInsert, 'isBodyweight' | 'isBand'>> & {
     status?: SetStatus;
+    /**
+     * Where each number came from (Beta 1 G1, spec K4; chunk 2 plan D6), as the server worked it
+     * out (`fillRowWithOrigins`, `rowOrigins`). **Required**, so no caller forgets it; `null` stores
+     * no origin, which reads `unknown`. Never taken from a write.
+     */
+    origins: ValueOrigins | null;
   };
+
+/** A number's origin as a column holds it. `unknown` is a NULL column, so it is never stored. */
+function originColumn(entry: { origin: ReadValueOrigin } | undefined): ValueOrigin | null {
+  if (!entry || entry.origin === READ_VALUE_ORIGIN.unknown) return null;
+  return entry.origin;
+}
+
+/** The set's reps origin columns, from a row's `origins` (`null`: none). */
+function repsOriginColumns(origins: ValueOrigins | null) {
+  const origin = originColumn(origins?.reps);
+  return {
+    repsOrigin: origin,
+    repsOriginSet: origin === null ? null : (origins?.reps?.set ?? null),
+  };
+}
+
+/**
+ * One quantity's origin columns, from a row's `origins` by slot (`null`: none). `no_copy` is not
+ * written: the never-copy mark is G1b's (spec L9), and NULL is what every G1a writer stores.
+ */
+function quantityOriginColumns(origins: ValueOrigins | null, slot: string) {
+  const entry = origins?.quantities.find((q) => q.slot === slot);
+  const origin = originColumn(entry);
+  return { valueOrigin: origin, originSet: origin === null ? null : (entry?.set ?? null) };
+}
 
 /**
  * Write an entry's `entry_sets` rows (1-based `idx`) and each set's `entry_set_quantities` rows. A
@@ -37,6 +77,10 @@ export type EntrySetRowInput = Pick<RowValues, 'reps' | 'quantities'> &
  * Callers: the FAM-1 row writer (one set per ✓, D3), when it created the entry or, for its revive
  * (11c-ii), after soft-deleting the revived entry's live set; never on a replay, so a retry never
  * doubles the sets. `db:verify`'s fixtures write legacy-shaped sets through it too.
+ *
+ * Each set's `origins` lands in `reps_origin`/`reps_origin_set` and each quantity's
+ * `value_origin`/`origin_set`, by slot (chunk 2 plan D6). These two helpers are the only runtime
+ * writers of set values, so they are the only writers of their origins.
  */
 export async function insertEntrySetRows(
   exec: Executor,
@@ -62,6 +106,7 @@ export async function insertEntrySetRows(
         // GAP-1 P1-1b — same omitted-takes-the-DB-default idiom as the entry's status. A `done` set
         // omits the column entirely, so every pre-existing caller writes a byte-identical row.
         ...(s.status !== undefined ? { status: s.status } : {}),
+        ...repsOriginColumns(s.origins),
       })),
     )
     .returning({ id: schema.entrySets.id });
@@ -83,6 +128,7 @@ export async function insertEntrySetRows(
         dimension: UNIT_DIMENSION_BY_CODE[q.unit],
         unit: q.unit,
         valueNum: String(q.value), // numeric column takes a string (precision-safe)
+        ...quantityOriginColumns(s.origins, q.slot),
       })),
   );
 
@@ -113,15 +159,26 @@ export async function insertEntrySetRows(
  *   not client last-writer-wins: see `docs/tech-debt.md` → "Set-edit LWW uses server-`now()`".
  * - Child order is `entry_sets` then `entry_set_quantities`, so a later second writer of these rows
  *   takes row locks in the same order.
+ * - **The origins are rewritten with the numbers** (chunk 2 plan D6): every origin column of the set
+ *   and of each quantity it names is SET, so a `null` (or a number with no entry) stores NULL
+ *   rather than leaving an origin that no longer describes the number.
  */
 export async function updateEntrySetRows(
   exec: Executor,
-  args: { entryId: number; set: Pick<RowValues, 'reps' | 'quantities'> },
+  args: {
+    entryId: number;
+    set: Pick<RowValues, 'reps' | 'quantities'> & Pick<EntrySetRowInput, 'origins'>;
+  },
 ): Promise<void> {
   const now = sql`now()`;
+  const { origins } = args.set;
   const sets = await exec
     .update(schema.entrySets)
-    .set({ updatedAt: now, ...(args.set.reps !== undefined ? { reps: args.set.reps } : {}) })
+    .set({
+      updatedAt: now,
+      ...(args.set.reps !== undefined ? { reps: args.set.reps } : {}),
+      ...repsOriginColumns(origins),
+    })
     .where(and(eq(schema.entrySets.entryId, args.entryId), isNull(schema.entrySets.deletedAt)))
     .returning({ id: schema.entrySets.id });
   if (sets.length !== 1) {
@@ -132,7 +189,7 @@ export async function updateEntrySetRows(
   for (const q of args.set.quantities) {
     const updated = await exec
       .update(schema.entrySetQuantities)
-      .set({ valueNum: String(q.value), updatedAt: now })
+      .set({ valueNum: String(q.value), updatedAt: now, ...quantityOriginColumns(origins, q.slot) })
       .where(
         and(
           eq(schema.entrySetQuantities.entrySetId, setId),

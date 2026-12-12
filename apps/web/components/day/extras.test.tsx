@@ -407,7 +407,12 @@ describe('Remove and Undo', () => {
     expect(undos.map((b) => b.getAttribute('aria-label'))).toEqual([EXTRA_COPY.undoLabel(CLIP)]);
     await pick(PUSH_UPS);
     await submit();
-    await waitFor(() => expect(names()).toEqual([PUSH_UPS]));
+    // The write's re-read lists the new extra at once; Undo goes in `added`, from the sheet's
+    // `onReturned`, which Radix's focus scope runs in a `setTimeout(0)` after the close. Focus on
+    // the new card is set in that same callback, so waiting for it waits for the withdrawal; the
+    // list alone can win the race under load.
+    await waitFor(() => expect(document.activeElement).toBe(cardOf(PUSH_UPS)));
+    expect(names()).toEqual([PUSH_UPS]);
     expect(within(extras()).queryByRole('button', { name: /^Undo/ })).toBeNull();
   });
 

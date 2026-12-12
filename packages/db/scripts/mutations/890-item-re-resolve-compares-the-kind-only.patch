@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
+index 65db41db..c51cf2b7 100644
+--- a/packages/db/src/erasure/erase.ts
++++ b/packages/db/src/erasure/erase.ts
+@@ -837,7 +837,7 @@ function sameTarget(x: Target, y: Target): boolean {
+     case 'workout':
+       return y.kind === 'workout' && y.id === x.id && y.blockId === x.blockId;
+     case 'item':
+-      return y.kind === 'item' && y.id === x.id;
++      return y.kind === 'item';
+     default:
+       return assertNever(x);
+   }

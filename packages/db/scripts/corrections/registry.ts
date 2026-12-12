@@ -46,7 +46,9 @@ import {
 } from './target-url';
 import {
   eraseHousehold,
+  ErasureItemNotInHousehold,
   ErasureProgramNotInHousehold,
+  ErasureWorkoutNotInHousehold,
   type ErasureGrain,
   type ErasureReport,
   HOUSEHOLD_GRAIN,
@@ -67,6 +69,7 @@ import {
   erasureLines,
   erasureProgramsTargetOf,
   EXPECT_REMOVE_PROGRAMS,
+  GRAIN_NOT_FOUND,
   missingRemovalDigestIssue,
   programsNotFound,
   removalApplyHint,
@@ -1719,12 +1722,21 @@ async function runHouseholdErasure(
           // R3b-5: a list that does not resolve is the program grain's NOT FOUND, a note, as an
           // athlete's is. An empty or repeating list is a refusal (the entry's parse prevents both).
           if (err instanceof ErasureProgramNotInHousehold && err.unresolved.length > 0) return err;
+          // R3c-1, R3c-2: a workout or an item the core does not find is a NOT FOUND too.
+          if (err instanceof ErasureWorkoutNotInHousehold) return err;
+          if (err instanceof ErasureItemNotInHousehold) return err;
           if (!migration) throw err;
           // Redacted like every other failure: the SQLSTATE and constraint, nothing bound.
           throw new CorrectionRefusal(
             `migration check: ${migration}; ${redactedFailure(entry.name, err).message}`,
           );
         });
+        if (counted instanceof ErasureWorkoutNotInHousehold) {
+          return [note(GRAIN_NOT_FOUND.workout), pin, others, ...migrationNotes];
+        }
+        if (counted instanceof ErasureItemNotInHousehold) {
+          return [note(GRAIN_NOT_FOUND.item), pin, others, ...migrationNotes];
+        }
         if (counted instanceof ErasureProgramNotInHousehold) {
           return [
             note(programsNotFound(counted.listed, counted.unresolved)),

@@ -26,6 +26,7 @@ import {
   type QuantitySlot,
   type Unit,
   UNIT_DIMENSION_BY_CODE,
+  VALUE_ORIGIN,
 } from '@mat-plan/shared';
 import { buildStrengthLog, STRENGTH_LOG_HEADER } from '@mat-plan/shared/csv';
 import { prescribedText } from '@mat-plan/shared/program/prescribed-text';
@@ -108,6 +109,9 @@ export async function verifyDay(_ctx: VerifyContext): Promise<void> {
   // 11c-i's proofs run after 11b's: the steps they share live in `row-steps.ts`, so an 11b patch
   // there must still fail on its own 11b assertion first (plan 11c, § Test plan, Order).
   await verifyAmend();
+  // Chunk 2a's origins, after the writers' own proofs: no earlier proof reads an origin column, so
+  // mutations 705–708 pass them and fail here, on the vector each breaks.
+  await verifyStoredOrigins();
   // 14a's export proof runs before 12a's: mutation 366 changes the item key the resolver shares, and
   // must fail on the export's own assertion first.
   await verifyExport();
@@ -3060,4 +3064,188 @@ async function verifyAmend(): Promise<void> {
     },
     '11c-i',
   );
+}
+
+// ── Beta 1 G1 chunk 2a — the ✓ and Change store where each number came from (L3) ───────────────────
+
+/**
+ * **Chunk 2a (plan `beta1-g1-chunk-2-thin-slice.md` § 2a; spec L3, K4, L5, § Delta 8):** every number
+ * `logRow` and `amendRow` store carries the origin the server worked out, read back from the columns
+ * themselves (plain SQL, no shared reader), on the weight-and-reps row (3 × 8 at 25 lb). Each vector
+ * is a proof of its own, so a patch fails on the one it breaks: mutations 705 (the set helper drops
+ * the origins), 706 (the ✓ stores `typed` for every number), 707 (Change keeps every stored origin),
+ * 708 (a cleared row counts as held) and 709 (Change drops a quantity's origin).
+ */
+async function verifyStoredOrigins(): Promise<void> {
+  const originProof = (name: string, body: (f: Fixture, tx: VerifyTx) => Promise<void>) =>
+    proof(name, body, 'G1 2a');
+  const { typed, prescribed } = VALUE_ORIGIN;
+  const wr = (reps: number, value: number): RowValues => ({
+    reps,
+    quantities: [{ slot: QUANTITY_SLOT.primary, unit: 'lb', value }],
+  });
+  /** Nothing typed: the screen sends an empty field as absent. */
+  const EMPTY: RowValues = { quantities: [] };
+  /** The 3 × 8 at 25 lb row, set 1. */
+  const tickWr = (f: Fixture, values: RowValues) =>
+    f.tick({ prescriptionPublicId: f.p.weightReps.publicId, values });
+
+  type Stored = {
+    reps: number | null;
+    repsOrigin: string | null;
+    repsOriginSet: number | null;
+    quantities: { slot: string; value: number; origin: string | null; originSet: number | null }[];
+  };
+  /** The entry's one live set: its numbers and their origin columns, NULL as NULL. */
+  const storedOf = async (tx: VerifyTx, entryPublicId: string): Promise<Stored> => {
+    const result = await tx.execute<Stored>(sql`
+      select s.reps, s.reps_origin as "repsOrigin", s.reps_origin_set as "repsOriginSet",
+        coalesce(json_agg(json_build_object('slot', q.slot, 'value', q.value_num::float8,
+          'origin', q.value_origin, 'originSet', q.origin_set) order by q.slot, q.id)
+          filter (where q.id is not null), '[]') as quantities
+      from entries e
+      join entry_sets s on s.entry_id = e.id and s.deleted_at is null
+      left join entry_set_quantities q on q.entry_set_id = s.id and q.deleted_at is null
+      where e.public_id = ${entryPublicId}
+      group by s.id`);
+    assert.equal(result.rows.length, 1, `G1 2a: ${entryPublicId} has one live set`);
+    return result.rows[0];
+  };
+  /** What the row stores: reps and the 25-or-other lb, each with its origin (never a copy here). */
+  const expected = (
+    reps: number,
+    repsOrigin: string | null,
+    lb: number,
+    lbOrigin: string | null,
+  ): Stored => ({
+    reps,
+    repsOrigin,
+    repsOriginSet: null,
+    quantities: [{ slot: QUANTITY_SLOT.primary, value: lb, origin: lbOrigin, originSet: null }],
+  });
+
+  await originProof('L3 1: numbers typed equal to the target are typed', async (f, tx) => {
+    const r = expectOk(await tickWr(f, wr(8, 25)), 'G1 2a 1: the ✓');
+    assert.deepEqual(
+      await storedOf(tx, r.entryPublicId),
+      expected(8, typed, 25, typed),
+      'G1 2a 1: a number sent is typed, even one equal to the target',
+    );
+  });
+
+  await originProof('L3 2: an untouched ✓ stores the prescription', async (f, tx) => {
+    const r = expectOk(await tickWr(f, EMPTY), 'G1 2a 2: the ✓');
+    assert.deepEqual(
+      await storedOf(tx, r.entryPublicId),
+      expected(8, prescribed, 25, prescribed),
+      'G1 2a 2: an untouched ✓ stores both numbers prescribed',
+    );
+  });
+
+  await originProof('L5 3: un-tick, then ✓ with the held numbers, keeps them', async (f, tx) => {
+    const first = expectOk(await tickWr(f, { reps: 6, quantities: [] }), 'G1 2a 3: the ✓');
+    expectOk(await f.untick(first.entryPublicId), 'G1 2a 3: the un-tick');
+    // The screen opens the un-ticked row holding its numbers and sends them unchanged.
+    const again = expectOk(await tickWr(f, wr(6, 25)), 'G1 2a 3: the ✓ again');
+    assert.deepEqual(
+      await storedOf(tx, again.entryPublicId),
+      expected(6, typed, 25, prescribed),
+      'G1 2a 3: a held number sent unchanged keeps its origin (the 25 lb stays prescribed)',
+    );
+  });
+
+  await originProof('L5 4: un-tick, then ✓ with one number changed', async (f, tx) => {
+    const first = expectOk(await tickWr(f, EMPTY), 'G1 2a 4: the ✓');
+    expectOk(await f.untick(first.entryPublicId), 'G1 2a 4: the un-tick');
+    const again = expectOk(await tickWr(f, wr(8, 30)), 'G1 2a 4: the ✓ again');
+    assert.deepEqual(
+      await storedOf(tx, again.entryPublicId),
+      expected(8, prescribed, 30, typed),
+      'G1 2a 4: the changed number is typed, the one sent unchanged keeps prescribed',
+    );
+  });
+
+  await originProof('L3 5: Change types the number it changes, keeps the other', async (f, tx) => {
+    const first = expectOk(await tickWr(f, EMPTY), 'G1 2a 5: the ✓');
+    expectOk(await f.amend(first.entryPublicId, wr(9, 25)), 'G1 2a 5: the Change');
+    assert.deepEqual(
+      await storedOf(tx, first.entryPublicId),
+      expected(9, typed, 25, prescribed),
+      'G1 2a 5: Change of a prescribed number is typed; a number sent unchanged keeps its origin',
+    );
+  });
+
+  await originProof('L3 6: Change sending every number unchanged keeps them all', async (f, tx) => {
+    const first = expectOk(await tickWr(f, { reps: 6, quantities: [] }), 'G1 2a 6: the ✓');
+    expectOk(await f.amend(first.entryPublicId, wr(6, 25)), 'G1 2a 6: the Change');
+    assert.deepEqual(
+      await storedOf(tx, first.entryPublicId),
+      expected(6, typed, 25, prescribed),
+      'G1 2a 6: Change sending the stored numbers keeps typed and prescribed',
+    );
+  });
+
+  // Mutation 709's vector: Change of the load alone, so a write that drops a quantity's origin keeps
+  // the 25 lb's `prescribed` on the 30 lb (5 and 6 keep the load, and pass either way).
+  await originProof('L3 10: Change types a load it changes', async (f, tx) => {
+    const first = expectOk(await tickWr(f, EMPTY), 'G1 2a 10: the ✓');
+    expectOk(await f.amend(first.entryPublicId, wr(8, 30)), 'G1 2a 10: the Change');
+    assert.deepEqual(
+      await storedOf(tx, first.entryPublicId),
+      expected(8, prescribed, 30, typed),
+      'G1 2a 10: Change of a prescribed load stores it typed; the reps sent unchanged stay prescribed',
+    );
+  });
+
+  await originProof('L3 7: a Check stores no origin', async (f, tx) => {
+    const r = expectOk(
+      await f.tick({ prescriptionPublicId: f.p.check.publicId }),
+      'G1 2a 7: the ✓',
+    );
+    assert.deepEqual(
+      await storedOf(tx, r.entryPublicId),
+      { reps: null, repsOrigin: null, repsOriginSet: null, quantities: [] },
+      'G1 2a 7: a Check has no numbers, so no origin',
+    );
+  });
+
+  // Mutation 708's vector: with a cleared row counted as held, the typed 25 lb keeps `prescribed`.
+  await originProof('§ Delta 8 8: Clear day, then ✓, is a new ✓', async (f, tx) => {
+    const first = expectOk(await tickWr(f, EMPTY), 'G1 2a 8: the ✓');
+    const cleared = await clearDay(f.exec, {
+      profilePublicId: f.athlete.publicId,
+      scope: f.H_SCOPE,
+      day: DAY,
+    });
+    assert.ok('hiddenAt' in cleared, 'G1 2a 8: Clear day hid the row');
+    const again = expectOk(await tickWr(f, wr(8, 25)), 'G1 2a 8: the ✓ after Clear day');
+    assert.equal(again.entryPublicId, first.entryPublicId, 'G1 2a 8: the cleared entry revived');
+    assert.deepEqual(
+      await storedOf(tx, again.entryPublicId),
+      expected(8, typed, 25, typed),
+      'G1 2a 8: a cleared row holds nothing, so the numbers sent are typed, as for a new ✓',
+    );
+  });
+
+  await originProof('L5 9: a held row logged before 2a stores no origin', async (f, tx) => {
+    const first = expectOk(await tickWr(f, wr(6, 30)), 'G1 2a 9: the ✓');
+    // A row logged before 2a: its origin columns are NULL.
+    const { id } = await f.entryRow(first.entryPublicId);
+    const [set] = await tx
+      .update(schema.entrySets)
+      .set({ repsOrigin: null, repsOriginSet: null })
+      .where(and(eq(schema.entrySets.entryId, id), isNull(schema.entrySets.deletedAt)))
+      .returning({ id: schema.entrySets.id });
+    await tx
+      .update(schema.entrySetQuantities)
+      .set({ valueOrigin: null, originSet: null })
+      .where(eq(schema.entrySetQuantities.entrySetId, set.id));
+    expectOk(await f.untick(first.entryPublicId), 'G1 2a 9: the un-tick');
+    const again = expectOk(await tickWr(f, wr(6, 30)), 'G1 2a 9: the ✓ again');
+    assert.deepEqual(
+      await storedOf(tx, again.entryPublicId),
+      expected(6, null, 30, null),
+      'G1 2a 9: a held number with no origin, sent unchanged, keeps none (it reads unknown)',
+    );
+  });
 }

@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/erasure/graph.ts b/packages/db/src/erasure/graph.ts
+index 1405ef53..e9a4671d 100644
+--- a/packages/db/src/erasure/graph.ts
++++ b/packages/db/src/erasure/graph.ts
+@@ -275,7 +275,7 @@ export const ITEM_GRAPH = [
+   { table: 'prescriptions', scope: (m: number) => sql`movement_id = ${m}` },
+   {
+     table: 'movement_equipment',
+-    scope: (m: number, s: HouseholdScope) => sql`movement_id IN ${householdMovement(m, s)}`,
++    scope: (m: number) => sql`movement_id = ${m}`,
+   },
+   {
+     table: 'movement_muscles',

@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
+index 65db41db..9e3a8194 100644
+--- a/packages/db/src/erasure/erase.ts
++++ b/packages/db/src/erasure/erase.ts
+@@ -901,7 +901,7 @@ async function workoutCopiesKeptOf(
+   return rowsOf<{ id: string }>(
+     await exec.execute(sql`
+       SELECT c.public_id AS id FROM workouts c
+-       WHERE c.copied_from_workout_id = ${workout.id} AND ${households(sql`c.block_id`)}`),
++       WHERE c.copied_from_workout_id = ${workout.id}`),
+   )
+     .map((r) => String(r.id))
+     .sort();

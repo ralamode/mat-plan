@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/erasure/erase.ts b/packages/db/src/erasure/erase.ts
+index 65db41db..f53de443 100644
+--- a/packages/db/src/erasure/erase.ts
++++ b/packages/db/src/erasure/erase.ts
+@@ -773,7 +773,7 @@ async function workoutOf(exec: Executor, scope: OwnerScope, publicId: string): P
+     .select({ id: w.id, blockId: w.blockId })
+     .from(w)
+     .innerJoin(schema.programBlocks, sql`${schema.programBlocks.id} = ${w.blockId}`)
+-    .where(and(sql`${w.publicId} = ${id}`, templateBlockIn(scope)));
++    .where(and(sql`${w.publicId} = ${id}`, sql`${schema.programBlocks.kind} = 'template'`));
+   if (!row) throw new ErasureWorkoutNotInHousehold();
+   return { kind: 'workout', id: Number(row.id), blockId: Number(row.blockId) };
+ }

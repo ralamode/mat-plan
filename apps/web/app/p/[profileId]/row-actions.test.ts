@@ -4,6 +4,7 @@ import {
   PROGRAM_REFUSAL,
   ROW_REFUSAL,
   type DayActions,
+  VALUE_ORIGIN,
 } from '@mat-plan/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -288,6 +289,30 @@ describe('the row actions (FAM-1 12b)', () => {
     expect(vi.mocked(amendDayRow).mock.calls[0]).toEqual([amendInput(), TODAY]);
     // PERF-3 2a: the athlete is the DAL's to check, inside the one scope it resolves.
     expect(getProfileByPublicId).not.toHaveBeenCalled();
+  });
+
+  /**
+   * Spec L3, "the client sends an origin" (Beta 1 G1 chunk 2a): an origin is the server's to work
+   * out, so one the client sends, on the write or inside its values, never reaches the DAL. The
+   * write schemas name no origin; this pins that a sent one is dropped, not passed on. What the
+   * writer then stores is `db:verify`'s `verifyStoredOrigins`.
+   */
+  it('a ✓ or a Change that sends an origin reaches the DAL without it (L3)', async () => {
+    const sent = { reps: { origin: VALUE_ORIGIN.copied, set: 1 }, quantities: [] };
+    await logRowAction({
+      ...writeInput(),
+      origins: sent,
+      values: { ...writeInput().values, origins: sent },
+    });
+    await amendRowAction({
+      ...amendInput(),
+      origins: sent,
+      values: { ...amendInput().values, origins: sent },
+    });
+    expect(vi.mocked(logDayRow).mock.calls[0]).toEqual([writeInput(), TODAY]);
+    expect(vi.mocked(amendDayRow).mock.calls[0]).toEqual([amendInput(), TODAY]);
+    expect(JSON.stringify(vi.mocked(logDayRow).mock.calls[0]![0])).not.toContain('origin');
+    expect(JSON.stringify(vi.mocked(amendDayRow).mock.calls[0]![0])).not.toContain('origin');
   });
 
   it('a success answers field by field and refreshes the page, never revalidatePath (PERF-3)', async () => {

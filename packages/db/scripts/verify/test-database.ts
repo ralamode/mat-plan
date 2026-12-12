@@ -105,15 +105,32 @@ export async function storedHide(
   return { atToken: row.atToken === true, reason: row.reason };
 }
 
-/** One stored set row of an entry: its set number, reps and quantities, as the database holds them. */
+/**
+ * One stored set row of an entry: its set number, reps and quantities, as the database holds them,
+ * with each number's origin columns (Beta 1 G1 spec K4; chunk 2a), NULL as NULL.
+ */
 export type StoredSet = {
   /** The prescription's set this row logs (`entries.prescription_set`), as the day reads it. */
   set: number | null;
   /** `false` for a row a later write soft-deleted (a ✓ after an un-tick writes a new row). */
   live: boolean;
   reps: number | null;
-  /** Each quantity row, a soft-deleted one included (`live: false`: an edit replaced it). */
-  quantities: { slot: string; unit: string; value: number; live: boolean }[];
+  /** `entry_sets.reps_origin` and `reps_origin_set`. */
+  repsOrigin: string | null;
+  repsOriginSet: number | null;
+  /**
+   * Each quantity row, a soft-deleted one included (`live: false`: an edit replaced it), with its
+   * `value_origin`, `origin_set` and `no_copy`.
+   */
+  quantities: {
+    slot: string;
+    unit: string;
+    value: number;
+    live: boolean;
+    origin: string | null;
+    originSet: number | null;
+    noCopy: boolean | null;
+  }[];
 };
 
 /**
@@ -123,8 +140,10 @@ export type StoredSet = {
 export async function storedSetsOf(db: PgliteDb, entryPublicId: string): Promise<StoredSet[]> {
   const result = await db.execute<StoredSet>(sql`
     select e.prescription_set as set, s.deleted_at is null as live, s.reps,
+      s.reps_origin as "repsOrigin", s.reps_origin_set as "repsOriginSet",
       coalesce(json_agg(json_build_object('slot', q.slot, 'unit', q.unit, 'value', q.value_num::float8,
-        'live', q.deleted_at is null) order by q.slot, q.id) filter (where q.id is not null), '[]') as quantities
+        'live', q.deleted_at is null, 'origin', q.value_origin, 'originSet', q.origin_set,
+        'noCopy', q.no_copy) order by q.slot, q.id) filter (where q.id is not null), '[]') as quantities
     from entries e
     join entry_sets s on s.entry_id = e.id
     left join entry_set_quantities q on q.entry_set_id = s.id

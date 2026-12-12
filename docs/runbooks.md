@@ -401,11 +401,22 @@ and `db:seed` runs in the **same job** immediately after `db:migrate`. So a fail
 
 **Steps.**
 
-1. Read the failing step's log and decide which of the two it is. A **data** refusal (a migration's own
-   `DO $$` pre-check raising, a constraint rejecting existing rows) means the data must be corrected
-   first — use the `db:correct` entry above. A **`lock_timeout` / `statement_timeout`** failure
-   (`canceling statement due to lock timeout`, SQLSTATE `55P03`) means nothing is wrong with the data:
-   the DDL waited out its `lock_timeout` (the migration's header gives it) behind someone else's transaction.
+1. Read the failing step's log. `db:migrate` prints one line,
+   `✗ db:migrate failed: SQLSTATE <code>, constraint <name>, table <name>`, and never Postgres's
+   message or detail: they can hold a row's values, and the log is public
+   (`packages/db/scripts/migrate-failure.ts`). A name is printed only when the schema or a checked-in
+   migration holds it, otherwise `unknown`. The SQLSTATE is a clue, not a diagnosis; confirm the cause
+   before a correction or a retry:
+   - `23xxx` (a constraint), `P0001` (a migration's own `DO $$` pre-check raising) or `22xxx` (bad
+     data, such as a cast over a row) usually means a **data** refusal: the data must be corrected
+     first, with the `db:correct` entry above.
+   - `55P03` (lock not available) or `57014` (statement cancelled, such as a timeout) usually means
+     nothing is wrong with the data: the DDL waited out its timeout (the migration's header gives it)
+     behind someone else's transaction.
+   - Anything else, `unknown` included (a dropped connection prints
+     `a database connection dropped`), means reproducing it before deciding.
+     Either way, find the cause with a read-only query on the direct string, or by running the pending
+     migration against a restore branch. Never print rows or the full error in a workflow.
 2. **Freeze merges to `main` until the wedge clears.** Any later PR that needs a migration or a seed
    row is broken in prod until then. The **one exception** is a correction PR: a correction must be on
    `main` before it can `--apply`, so it merges while migrate is wedged, and that merge's own

@@ -165,6 +165,7 @@ export async function legacyStrengthFixture(
           weight === null || weight === undefined
             ? []
             : [{ slot: QUANTITY_SLOT.primary, unit: m.unit, value: weight }],
+        origins: null, // legacy rows predate origins (Beta 1 G1, chunk 2a)
       })),
     });
     entries.push({ ...entry, clientId });
