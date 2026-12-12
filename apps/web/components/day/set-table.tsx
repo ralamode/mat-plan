@@ -268,13 +268,16 @@ const UNDER_TICK_CLASS =
  * In a `compact:` card (L1-6), each is sized from its widest value in the field's own 1rem text,
  * measured in Geist: `1012.5` 3.2rem, `1000` 2.4rem; plus the field's and the cell's `px-0.5`
  * (0.5rem together) and a typed-over field's 2px border each side (4px).
+ *
+ * A read-only day's logged values take the same compact widths (L1-7): left to share the spare width
+ * with the ✓ column, a logged `1012.5` (its medium weight is wider than the field's) needed 109px in
+ * a 91px cell at 320px with 200% text.
  */
 function fieldColumnClass(field: RowField, canLog: boolean, showPrevious: boolean) {
-  if (canLog)
-    return field === 'quantity'
-      ? 'w-16 compact:w-[calc(3.7rem+4px)]'
-      : 'w-14 compact:w-[calc(2.9rem+4px)]';
-  return showPrevious ? 'w-16' : undefined;
+  const compact =
+    field === 'quantity' ? 'compact:w-[calc(3.7rem+4px)]' : 'compact:w-[calc(2.9rem+4px)]';
+  if (canLog) return cn(field === 'quantity' ? 'w-16' : 'w-14', compact);
+  return cn(showPrevious && 'w-16', compact);
 }
 
 /** One set: its number, Previous, a field per value (or the logged values, or Change's), the ✓. */

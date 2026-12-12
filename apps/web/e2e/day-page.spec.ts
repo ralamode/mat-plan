@@ -2,7 +2,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { addDays, DEFAULT_BODYWEIGHT_UNIT, localWeekday, PROFILE_KIND } from '@mat-plan/shared';
 import { familyProgram, todayTwoPrograms } from '@mat-plan/shared/program/fixtures';
 
-import { DAY_COPY, PROGRAM_COPY } from '../components/day/day-copy';
+import { PREVIEW_DAY_PLANS, previewHref } from '../app/design/program/preview-registry';
+import { DAY_COPY, EXTRA_COPY, PROGRAM_COPY } from '../components/day/day-copy';
 import { WEIGH_IN_COPY } from '../components/day/weigh-in-copy';
 import {
   AMEND_COPY,
@@ -14,11 +15,13 @@ import {
   LOOK_AHEAD_DAYS,
   MIN_TAP_TARGET_PX,
   ROUTINE_COPY,
+  SAVE_FAILED,
 } from '../lib/constants';
 import { LIFE_ACTIVITIES } from '../lib/life/life-activities';
 
 import { expectNoAxeViolations, expectNoOverflowWithin, expectTapTargets } from './a11y-checks';
 import {
+  DESKTOP_VIEWPORT,
   expectNoHorizontalOverflow,
   MOBILE_VIEWPORT,
   NARROW_VIEWPORT,
@@ -978,3 +981,442 @@ test.describe('Bodyweight and Life on real data', () => {
     );
   });
 });
+
+/** Every day fixture the preview route can load, in the registry's order. */
+const DAY_FIXTURES = Object.keys(PREVIEW_DAY_PLANS);
+/**
+ * The states walked at the wide sizes, where no L1-6 rule applies (only `sm:` changes the workout
+ * header): the 25-athlete household, a superset (the 272px card), every item type, the two-program day.
+ */
+const WIDE_FIXTURES = [
+  'worst-case-day',
+  'heavy-a-supersets',
+  'every-type-once',
+  'today-two-programs',
+] as const;
+/** A day whose set tables reach `two-line:` at 320px with 200% text (a superset: 272px of card). */
+const LAYOUT_FIXTURE = 'heavy-a-supersets';
+/** A writable day with logged and unlogged weight × reps sets. */
+const WIDEST_FIELDS_FIXTURE = 'yesterday-half-done';
+/** Plan §8's "A ✓ that fails": the registry's failing day state. */
+const FAILING_FIXTURE = 'today-two-programs';
+const EXTRAS_FIXTURE = 'extras-today';
+/** An extra with two fields (sets and reps) in the preview's picker. */
+const EXTRA_WITH_FIELDS = 'Push-ups';
+const CLOSED_FIXTURE = 'closed-day-logged-only';
+/** The widest value each field takes (`set-table.tsx` sizes the compact columns for them). */
+const WIDEST_LOAD = '1012.5';
+const WIDEST_REPS = '1000';
+/** The narrowest width L16 measures (the spec's 320px; the app's contract is 360). */
+const SMALLEST_VIEWPORT = { width: 320, height: 780 };
+/** The browser's default text size, which 200% doubles. */
+const BROWSER_TEXT_PX = 16;
+/** What a test may spend on one state: a page load and its measurements. */
+const STATE_BUDGET_MS = 2_500;
+
+/**
+ * Which layout a size must put a set table in (`day-page.md` invariant 31), so a check that passes
+ * because the intended layout never applied cannot pass: `two-line` shows "Set N" on its own line;
+ * `one-line` shows none.
+ */
+type SetLayout = 'two-line' | 'one-line';
+
+/**
+ * **BETA1-G1 3a, L1-7 — the day page fits every width it is used at, with large text** (spec L16;
+ * plan § L1-7; the layout is `day-page.md` invariant 31, built in L1-6). On the preview route, so
+ * every day state the contract names is reached without a database: each day fixture, then the
+ * states only taps reach.
+ *
+ * **The sizes** (UX lens, L1-7): 390px and 320px with the browser's default text (320px is where the
+ * page gutter narrows, R10); 390px and 320px with the browser's text at 200% (390px is the one-line
+ * `compact:` row with 17px to spare, the tightest; 320px is `two-line:`); every fixture at each.
+ * 820px and 1280px walk the named wide states only, since no rule of L1-6's applies there.
+ *
+ * **200% text is Chromium's own font-size setting** (`Page.setFontSizes` over CDP, standard 32), the
+ * setting a person changes: a root `font-size` override leaves media queries at 16px, and page zoom
+ * changes the viewport instead. The root is asserted at 32px, so a setting that failed to apply
+ * cannot pass as a fit (`bodyweight-receipt.spec.ts` has the same steps: Tech-Debt "The 320px
+ * viewport and the 200% browser-text setup are typed inside specs, not shared from contexts.ts").
+ *
+ * What each state is measured for, beyond the page's own sideways scroll:
+ * - each set table's right edge at or inside its card's content box: the tables are `table-fixed`,
+ *   so columns that add up past the card widen the table into the card's padding, which no other
+ *   check sees (3a review log, U2-S2');
+ * - each visible cell holding its content (`scrollWidth <= clientWidth`); a zero-width cell only when
+ *   all its text is screen-reader-only (the deliberate zero-width Set and Previous columns);
+ * - each field holding the widest value it takes (`1012.5` in a load, `1000` in reps), typed in,
+ *   in the day's sets and in the Add an extra sheet (a cell check cannot see inside an input);
+ * - each visible control at least 44px wide as well as tall (the ✓ and the Change ✕ in a compact
+ *   card are sized to exactly that; `expectTapTargets` measures height only);
+ * - with 200% text, nothing in a card past the card's right edge.
+ *
+ * A failure names its size and state and the walk goes on, so one run lists every state that is
+ * wrong. ⚠️ Not reachable here: the line after a move with Move back (the preview passes no Move day
+ * control until the move integration wires one; Tech-Debt "The day page's line after a move has no
+ * screenshots"). It is `position: fixed`-free today; if it becomes fixed, `shown()` below skips it.
+ */
+test.describe('the day page at every width, and at 320px with 200% text (L16)', () => {
+  const SIZES = [
+    { name: '390px', viewport: MOBILE_VIEWPORT, doubleText: false, all: true, layout: 'one-line' },
+    {
+      name: '320px',
+      viewport: SMALLEST_VIEWPORT,
+      doubleText: false,
+      all: true,
+      layout: 'one-line',
+    },
+    {
+      name: '390px at 200% text',
+      viewport: MOBILE_VIEWPORT,
+      doubleText: true,
+      all: true,
+      layout: 'one-line',
+    },
+    {
+      name: '320px at 200% text',
+      viewport: SMALLEST_VIEWPORT,
+      doubleText: true,
+      all: true,
+      layout: 'two-line',
+    },
+    { name: '820px', viewport: TABLET_VIEWPORT, doubleText: false, all: false, layout: 'one-line' },
+    {
+      name: '1280px',
+      viewport: DESKTOP_VIEWPORT,
+      doubleText: false,
+      all: false,
+      layout: 'one-line',
+    },
+  ] as const satisfies readonly {
+    name: string;
+    viewport: { width: number; height: number };
+    doubleText: boolean;
+    all: boolean;
+    layout: SetLayout;
+  }[];
+
+  for (const size of SIZES) {
+    test(`every day state fits at ${size.name}`, async ({ page }) => {
+      const fixtures = size.all ? DAY_FIXTURES : WIDE_FIXTURES;
+      test.setTimeout((fixtures.length + 8) * STATE_BUDGET_MS + 30_000);
+      await page.setViewportSize(size.viewport);
+      if (size.doubleText) await setDoubleText(page);
+
+      const failures: string[] = [];
+      const step = async (label: string, body: () => Promise<void>) =>
+        test.step(label, async () => {
+          try {
+            await body();
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            // The assertion's own text and its received value, without the stack.
+            failures.push(`${size.name} · ${label}: ${message.split('\n    at ')[0]}`);
+          }
+        });
+      const measure = (label: string) => expectDayFits(page, `${size.name} · ${label}`, size);
+      let tables = 0;
+
+      for (const fixture of fixtures) {
+        await step(fixture, async () => {
+          await openDayPreview(page, fixture, size.doubleText);
+          tables += await measure(fixture);
+        });
+      }
+
+      // Not vacuous: the walk measured set tables, and the intended layout is the one on screen.
+      await step('the set tables are in the layout this size gets', async () => {
+        expect(tables, 'set tables measured').toBeGreaterThan(0);
+        await openDayPreview(page, LAYOUT_FIXTURE, size.doubleText);
+        const setLines = page.getByRole('main').locator('table tr[aria-hidden="true"]', {
+          hasText: new RegExp(`^${DAY_COPY.set}\\s*\\d+$`),
+        });
+        const shownLines = await setLines.evaluateAll(
+          (rows) => rows.filter((row) => (row as HTMLElement).offsetParent !== null).length,
+        );
+        if (size.layout === 'two-line') expect(shownLines, '"Set N" lines').toBeGreaterThan(0);
+        else expect(shownLines, '"Set N" lines').toBe(0);
+      });
+
+      // The widest value in every field: an unlogged set's, and a logged set's typed over (Change's
+      // wider border, invariant 31), on a day that has both.
+      await step('every field holds its widest value', async () => {
+        await openDayPreview(page, WIDEST_FIELDS_FIXTURE, size.doubleText);
+        const main = page.getByRole('main');
+        const fields: { field: Locator; logged: boolean }[] = [];
+        for (const field of await main.locator('table input').all()) {
+          if (!(await field.isVisible()) || !(await field.isEditable())) continue;
+          const logged = await field.evaluate(
+            (el) => el.closest('tr')?.querySelector('button[aria-pressed="true"]') != null,
+          );
+          fields.push({ field, logged });
+        }
+        expect(fields.filter((f) => !f.logged).length, 'unlogged fields').toBeGreaterThan(0);
+        expect(fields.filter((f) => f.logged).length, 'logged fields').toBeGreaterThan(0);
+        // Logged last: leaving a typed-over row sends its Change, so the last one stays typed over.
+        for (const { field } of [...fields].sort((a, b) => Number(a.logged) - Number(b.logged))) {
+          await field.fill(await widestFor(field));
+        }
+        await expect(main.getByText(/^Not saved\. Was /).first()).toBeVisible();
+        await expectFieldsHoldTheirText(main, 'every field typed');
+        await measure('every field typed');
+      });
+
+      // A set's ✓, not a single-value card's: the refusal line and Reload under a set row.
+      await step('a ✓ that fails', async () => {
+        await openDayPreview(page, FAILING_FIXTURE, size.doubleText, true);
+        const table = page
+          .getByRole('main')
+          .locator('table')
+          .filter({ has: page.locator('button[aria-pressed="false"]') })
+          .first();
+        await table.locator('button[aria-pressed="false"]').first().click();
+        await expect(table.getByText(SAVE_FAILED)).toBeVisible();
+        await measure('a ✓ that fails');
+      });
+
+      await step('extras: Add an extra, both sheets, the widest numbers', async () => {
+        await openDayPreview(page, EXTRAS_FIXTURE, size.doubleText);
+        await page.getByRole('button', { name: EXTRA_COPY.add, exact: true }).click();
+        const sheet = page.getByRole('dialog');
+        await expect(sheet.getByRole('searchbox')).toBeVisible();
+        await expectSheetFits(page, sheet, `${size.name} · the extra picker`, size);
+        await sheet.getByRole('searchbox').fill(EXTRA_WITH_FIELDS);
+        await sheet
+          .getByRole('button', { name: new RegExp(`^${escapeRegExp(EXTRA_WITH_FIELDS)}\\b`) })
+          .first()
+          .click();
+        const details = page.getByRole('dialog');
+        await expect(
+          details.getByRole('heading', { level: 3, name: EXTRA_WITH_FIELDS }),
+        ).toBeVisible();
+        const fields = await details.locator('input:not([type=hidden])').all();
+        expect(fields.length, 'the extra’s fields').toBeGreaterThan(0);
+        for (const field of fields) await field.fill(await widestFor(field));
+        await expectFieldsHoldTheirText(details, `${size.name} · the extra's numbers`);
+        await expectSheetFits(page, details, `${size.name} · the extra's numbers`, size);
+      });
+
+      await step('extras: Remove, then Undo', async () => {
+        await openDayPreview(page, EXTRAS_FIXTURE, size.doubleText);
+        const main = page.getByRole('main');
+        const remove = main.getByRole('button', { name: /^Remove the extra / }).first();
+        const label = (await remove.getAttribute('aria-label')) ?? '';
+        await remove.click();
+        const undo = main.getByRole('button', { name: /^Undo: put / });
+        await expect(undo).toBeVisible();
+        await measure('an extra removed, with Undo');
+        await undo.click();
+        await expect(main.getByRole('button', { name: label, exact: true })).toBeVisible();
+        await measure('an extra put back');
+      });
+
+      if (size.doubleText) {
+        // A layout-capacity probe of the CSS, not app behaviour: no closed day the e2e can reach
+        // holds a six-character load (the fixtures' are short, and the live page floors at the
+        // profile's first day), so the widest values are written into one closed day's logged cells
+        // and the table measured (board day-page-11; Tech-Debt "A read-only day's set table at
+        // 320px with 200% text has no width for its logged values").
+        await step('a closed day with the widest logged values (probe)', async () => {
+          await openDayPreview(page, CLOSED_FIXTURE, true);
+          const written = await page.getByRole('main').evaluate(
+            (main, widest) => {
+              let count = 0;
+              for (const table of main.querySelectorAll('table')) {
+                const headers = [...table.querySelectorAll('thead th')].map((th) =>
+                  (th.textContent ?? '').trim(),
+                );
+                for (const cell of table.querySelectorAll('tbody td')) {
+                  const value = cell.querySelector('span.font-medium');
+                  if (!value?.textContent?.trim()) continue;
+                  const header = headers[(cell as HTMLTableCellElement).cellIndex] ?? '';
+                  value.textContent = /reps/i.test(header) ? widest.reps : widest.load;
+                  count++;
+                }
+              }
+              return count;
+            },
+            { load: WIDEST_LOAD, reps: WIDEST_REPS },
+          );
+          expect(written, 'logged values to widen').toBeGreaterThan(0);
+          await measure('a closed day, widest logged values');
+        });
+      }
+
+      expect(failures, `day states that do not fit at ${size.name}`).toEqual([]);
+    });
+  }
+});
+
+/** The browser's own text setting at 200% (the describe above says why this one). */
+async function setDoubleText(page: Page): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 2 * BROWSER_TEXT_PX } });
+}
+
+/** One day fixture on the preview route, rendered, with the text setting checked when it is 200%. */
+async function openDayPreview(
+  page: Page,
+  fixture: string,
+  doubleText: boolean,
+  failNext = false,
+): Promise<void> {
+  await page.goto(previewHref({ screen: 'day', fixture, failNext }));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/\S/);
+  await expect(page.getByRole('main')).toBeVisible();
+  await page.waitForLoadState('load');
+  // The fields are sized in Geist: measure once it has loaded, never in the fallback font.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  if (doubleText) {
+    expect(
+      await page.evaluate(() => getComputedStyle(document.documentElement).fontSize),
+      'the browser text setting is at 200%',
+    ).toBe(`${2 * BROWSER_TEXT_PX}px`);
+  }
+}
+
+/** The widest value a field takes: a whole-number field's, or a decimal one's. */
+async function widestFor(field: Locator): Promise<string> {
+  return (await field.getAttribute('inputmode')) === 'numeric' ? WIDEST_REPS : WIDEST_LOAD;
+}
+
+/** No field in `root` clips the text it holds. */
+async function expectFieldsHoldTheirText(root: Locator, label: string): Promise<void> {
+  const clipped = await root.evaluate((el) =>
+    [...el.querySelectorAll('input')]
+      .filter((input) => input.offsetParent !== null && input.scrollWidth > input.clientWidth)
+      .map(
+        (input) =>
+          `"${input.getAttribute('aria-label') ?? input.name}" holds "${input.value}" in ` +
+          `${input.clientWidth}px (needs ${input.scrollWidth}px)`,
+      ),
+  );
+  expect(clipped, `${label}: fields that clip their value`).toEqual([]);
+}
+
+/** An open sheet: nothing wider than its box, the page not scrolling sideways, 44px controls. */
+async function expectSheetFits(
+  page: Page,
+  sheet: Locator,
+  label: string,
+  size: { doubleText: boolean },
+): Promise<void> {
+  await settleAnimations(page);
+  await expectNoOverflowWithin(sheet, label);
+  await expectNoHorizontalOverflow(page, label);
+  expect(
+    await sheet.evaluate(misfits, {
+      doubleText: size.doubleText,
+      tables: false,
+      minTarget: MIN_TAP_TARGET_PX,
+    }),
+    `${label}: what does not fit`,
+  ).toEqual([]);
+}
+
+/** Every running animation settled: a cancelled one rejects `finished`, and has settled all the same. */
+async function settleAnimations(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+  );
+}
+
+/**
+ * L16's measurements on the day as it stands (the describe above lists them and why). Returns how
+ * many set tables it measured.
+ */
+async function expectDayFits(
+  page: Page,
+  label: string,
+  size: { doubleText: boolean },
+): Promise<number> {
+  await settleAnimations(page);
+  await expectNoHorizontalOverflow(page, label);
+  const main = page.getByRole('main');
+  expect(
+    await main.evaluate(misfits, {
+      doubleText: size.doubleText,
+      tables: true,
+      minTarget: MIN_TAP_TARGET_PX,
+    }),
+    `${label}: what does not fit`,
+  ).toEqual([]);
+  return main.locator('table').count();
+}
+
+/**
+ * What in `root` does not fit, as one line each: run in the page (`Locator.evaluate`), so it is
+ * self-contained. With `tables`, each set table against its card, and each cell against its content.
+ */
+function misfits(
+  root: Element,
+  opts: { doubleText: boolean; tables: boolean; minTarget: number },
+): string[] {
+  const found: string[] = [];
+  const name = (el: Element) =>
+    `<${el.tagName.toLowerCase()}> "${(el.textContent ?? '').trim().slice(0, 30)}"`;
+  /**
+   * Inside a screen-reader-only box, by its computed style rather than its class, so a variant
+   * (`compact:sr-only`, `two-line:sr-only`) counts: `sr-only` is an absolute box 1px wide.
+   */
+  const srOnly = (el: Element | null) => {
+    for (let at = el; at && at !== root; at = at.parentElement) {
+      if (getComputedStyle(at).position === 'absolute' && at.getBoundingClientRect().width <= 1)
+        return true;
+    }
+    return false;
+  };
+  const shown = (el: Element) =>
+    !el.closest('[hidden]') && !srOnly(el) && (el as HTMLElement).offsetParent !== null;
+  /** Text a sighted person sees: any text node not inside a screen-reader-only box. */
+  const seenText = (el: Element) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode())
+      if (node.textContent?.trim() && !srOnly(node.parentElement)) return true;
+    return false;
+  };
+  const contentRight = (box: Element) => {
+    const style = getComputedStyle(box);
+    return (
+      box.getBoundingClientRect().right -
+      parseFloat(style.borderRightWidth) -
+      parseFloat(style.paddingRight)
+    );
+  };
+  if (opts.tables) {
+    for (const table of root.querySelectorAll('table')) {
+      const card = table.closest('li');
+      if (!card || !shown(table)) continue;
+      const past = table.getBoundingClientRect().right - contentRight(card);
+      if (past > 0.5)
+        found.push(`a set table ends ${Math.round(past)}px past its card's content box`);
+      for (const cell of table.querySelectorAll('td, th')) {
+        if (!shown(cell)) continue;
+        if (cell.clientWidth === 0) {
+          if (seenText(cell)) found.push(`${name(cell)} shows text in a zero-width column`);
+          continue;
+        }
+        if (cell.scrollWidth > cell.clientWidth)
+          found.push(`${name(cell)} needs ${cell.scrollWidth}px in a ${cell.clientWidth}px cell`);
+      }
+    }
+  }
+  for (const control of root.querySelectorAll(
+    'button, [role="button"], input:not([type="hidden"]), select',
+  )) {
+    if (!shown(control)) continue;
+    const box = control.getBoundingClientRect();
+    if (box.width < opts.minTarget - 0.5 || box.height < opts.minTarget - 0.5)
+      found.push(`${name(control)} is ${Math.round(box.width)}×${Math.round(box.height)}px`);
+  }
+  if (opts.doubleText) {
+    for (const card of root.querySelectorAll('li')) {
+      if (!shown(card)) continue;
+      const edge = card.getBoundingClientRect().right;
+      for (const el of card.querySelectorAll('*')) {
+        if (shown(el) && el.getBoundingClientRect().right > edge + 1)
+          found.push(`${name(el)} runs past its card's edge`);
+      }
+    }
+  }
+  return found;
+}

@@ -195,6 +195,10 @@ path and **creating** the deliberate one.
       at 360px, 112% at 390px and 118% at 412px. It is any text enlargement on a 360px phone, not
       "never on a 360px phone", and rem is still the right unit (a px threshold would keep the row
       side by side while its name column shrinks).
+    - **The search field has no minimum width** (`min-w-0 flex-1 basis-48`): `basis-48` puts Filters
+      on a line of its own when the row has no room, and the field then shrinks to the sheet. A
+      `min-w-48` floor (12rem, 384px at 200% text) made the sheet 416px wide on a 320px or 390px
+      phone (Beta 1 L1-7, proved by `e2e/day-page.spec.ts`'s Add an extra step).
     - **e2e** (`e2e/movement-picker.a11y.spec.ts`): a kind (from the keyboard) and a family at
       360px, with Goblet squat's "How to" beside its name at 100% text; the filtered tree's
       headings; and the open Squats family at 200% text and at 195 CSS px: no text-bearing span

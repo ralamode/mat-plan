@@ -945,7 +945,7 @@ export function MovementPicker({
               // The placeholder is the field's only visible label: muted text, not the 3.74:1 default.
               className={cn(
                 INPUT_CLASS,
-                'placeholder:text-muted-foreground min-w-48 flex-1 basis-48',
+                'placeholder:text-muted-foreground min-w-0 flex-1 basis-48',
               )}
             />
             {hasLibrary ? (
