@@ -18,8 +18,9 @@ import {
   MOVE_REFUSAL_COPY,
   MOVE_SHEET_COPY,
   atTheBottomText,
-  failedAtTheBottomText,
+  backElsewhereText,
   moveADayLabel,
+  moveBackFailedText,
   moveBackName,
   moveDaySaid,
   movedLineText,
@@ -27,8 +28,8 @@ import {
   movedRowParts,
   movingBackName,
   movingToName,
+  moveToLabel,
   moveToName,
-  moveToWeekdayLabel,
 } from './move-copy';
 import {
   moveBackOffer,
@@ -218,7 +219,7 @@ export function WhosOnIt({
     const action: StatusAction = home
       ? {
           key: move.clientId,
-          label: moveToWeekdayLabel(offer.toDay),
+          label: moveToLabel(offer.toDay, today),
           name: moveToName(context.from, names),
           pendingLabel: MOVE_SHEET_COPY.moving,
           pendingName: movingToName(context.from, names),
@@ -291,13 +292,14 @@ export function WhosOnIt({
       // The same action: the button, and its focus, stay; a tap resends the identical input. Held
       // behind a dialog, focus comes back to its trigger instead, so the alert says where it is.
       const behind = pageHeld();
+      const failed = moveBackFailedText(
+        { name: athlete.name, workout: moved.workout, to: moveDaySaid(toDay, today) },
+        moved.toDay === moved.firstDueDay,
+        behind ? action.label : undefined,
+      );
       whenNoDialog(() => {
         if (lastMoveRef.current?.clientId !== move.clientId) return;
-        onStatus(
-          behind ? failedAtTheBottomText(action.label) : MOVE_BACK_COPY.failed,
-          'alert',
-          action,
-        );
+        onStatus(failed, 'alert', action);
       });
       return;
     }
@@ -315,11 +317,19 @@ export function WhosOnIt({
     let stale = false;
     let refresh = false;
     if (result.ok) {
-      line = backOnText({
-        ...said,
-        from: moveDaySaid(result.fromDay, today),
-        to: moveDaySaid(result.toDay, today),
-      });
+      // Nothing to do (another device or tab moved it back first) is said as such, not "back today,
+      // not today".
+      line =
+        result.fromDay === result.toDay
+          ? backElsewhereText(
+              { ...said, to: moveDaySaid(result.toDay, today) },
+              moved.toDay === moved.firstDueDay,
+            )
+          : backOnText({
+              ...said,
+              from: moveDaySaid(result.fromDay, today),
+              to: moveDaySaid(result.toDay, today),
+            });
       tone = 'status';
       refresh = true;
     } else if (result.reason === PROGRAM_REFUSAL.limit_reached) {

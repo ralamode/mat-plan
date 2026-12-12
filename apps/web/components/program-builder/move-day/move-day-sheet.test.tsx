@@ -42,7 +42,7 @@ import {
   movedFromText,
   movedLineText,
   moveSheetTitle,
-  moveToWeekdayLabel,
+  moveToLabel,
   notListedYetText,
   nothingToMoveText,
   startedStaysText,
@@ -212,11 +212,11 @@ describe('Move day, over the preview fake (BETA1-G1 P2a)', () => {
     // A move home from the sheet: "back on", and the button names where it goes (P2b).
     await waitFor(() =>
       expect(status()).toBe(
-        `${backOnText({ name: NAME, workout: 'Heavy B', from: 'tomorrow', to: 'today' })} ${atTheBottomText(moveToWeekdayLabel(TOMORROW))}`,
+        `${backOnText({ name: NAME, workout: 'Heavy B', from: 'tomorrow', to: 'today' })} ${atTheBottomText(moveToLabel(TOMORROW, TODAY))}`,
       ),
     );
     expect(screen.getByRole('button', { name: /^Move to/ }).textContent).toBe(
-      moveToWeekdayLabel(TOMORROW),
+      moveToLabel(TOMORROW, TODAY),
     );
     open();
     // Not moved any more: no "moved from" under today's Heavy B.
@@ -550,7 +550,7 @@ describe('Move day: each answer', () => {
     submit();
     await waitFor(() =>
       expect(status()).toBe(
-        `Heavy B is already on tomorrow. Nothing changed. ${MOVE_SHEET_COPY.reasonNotSaved}`,
+        `Heavy B is already set for tomorrow. Nothing changed. ${MOVE_SHEET_COPY.reasonNotSaved}`,
       ),
     );
   });
