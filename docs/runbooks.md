@@ -3114,7 +3114,7 @@ ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" ERASE_REMOVE_PROGRAMS="$E
   DATABASE_URL_UNPOOLED="$PROD_DB" pnpm --filter @mat-plan/db db:correct remove-programs
 ```
 
-It refuses while `ERASE_ATHLETE_PUBLIC_ID` is set (one target per sitting), and resolves every id
+It refuses while another entry's target variable is set (`ERASE_ATHLETE_PUBLIC_ID`, `ERASE_REMOVE_WORKOUT`, `ERASE_REMOVE_ITEM`: one target per sitting), and resolves every id
 inside the household, hidden programs too, or none. Then:
 
 - The same `target:` as step 3, `production pin: yes`, and no `migration check:` line.
@@ -3467,7 +3467,7 @@ SELECT 'entries', e.profile_id, count(*) FROM entries e JOIN prescriptions x ON 
   JOIN profiles p ON p.id = e.profile_id
  WHERE x.workout_id = :W AND p.household_id = :H GROUP BY e.profile_id;
 -- REPORT (3): every copy of it, in this program or another (as the program case's (3)).
-SELECT c.id, c.block_id FROM workouts c WHERE c.copied_from_workout_id = :W;
+SELECT c.id, c.public_id, c.block_id FROM workouts c WHERE c.copied_from_workout_id = :W;
 -- REPORT (4): the household's own items only this workout used. A legacy prescription's workout_id
 -- is NULL, hence IS DISTINCT FROM rather than <>.
 SELECT m.id, m.public_id FROM movements m
@@ -3501,20 +3501,24 @@ name.** Read:
 - The same `target:` as the ledger's host, `production pin: yes`, and no `migration check:` line.
 - `pre-flight checks (own/foreign): targets n/n, sessions n/n, entries n/n, copies n/n`: each check
   in two halves, `own` (the household's rows) and `foreign` (any other household's).
-- `copies kept: n; on the program: n (adult a, child c)`. The copies are report (3)'s: ask the
-  household for each, keep, clear that name, or remove, as the program case does. The athletes are
-  the ones who lose this workout from their week: tell the household who they are (report (1) of the
-  program case, read as "who is on the program it leaves"), and each adult on their own channel.
 - **A `pre-flight (…, foreign) …: --apply WILL refuse` line:** another household's row. Tell the
   household nothing, start no clock, and record `held: maintainer`; the script runs once the
   maintainer's correction has cleared that row. With both halves non-zero, only this line prints:
   **the foreign one decides.**
 - **A `pre-flight (…, own) …: --apply WILL refuse` line, and no foreign one:** the workout goes back
-  to the owner, told who (report (2)) and offered the alternative. Record `refused: asked again`. On
-  an explicit yes, the hand transaction below runs it. A run with either line prints no id, no
-  digest and no apply values, only that `--apply` refuses.
+  to the owner, told who and offered the alternative. Who: report (2), and for `targets` this case's
+  STOP 1 `target` arm with `p.household_id = :H` (a target is deleted by the hand transaction's step
+  a, and report (2) does not list it). Record `refused: asked again`. On an explicit yes, the hand
+  transaction below runs it. A run with either line prints no id, no digest and no apply values,
+  only that `--apply` refuses.
+- `copies kept: n; on the program: n (adult a, child c)`, once no pre-flight line printed. The
+  copies are report (3)'s: ask the household for each, keep or remove (as the program case does; a
+  "clear that name" answer for a workout's copy waits for `PRIV-3` 3c-iii, so it is not asked yet).
+  The athletes are the ones who lose this workout from their week: tell the household who they are
+  (report (1) of the program case, read as "who is on the program it leaves"), and each adult on
+  their own channel.
 - **Every count is 0:** read the id under `WORKOUT TO REMOVE — read it back against the ledger's
-remove answer` back against the ledger, and the copies under it against report (3). Keep the
+remove answer` back against the ledger, and the copies under it against report (3)'s `public_id`s. Keep the
   `total` and the `removal digest:` for the apply.
 
 ```sh
@@ -3527,9 +3531,11 @@ The digest covers the workout, the copies it keeps, and **the program's open ass
 with what the script reads under its locks, before the commit. So an athlete put on the program since
 the dry run refuses it (`EXPECT_REMOVE_WORKOUT does not match this workout, the copies it keeps and
 the athletes on its program …`): a new answer to get, never a row to delete silently. Tell the household again, and dry run again. A `pre-flight (…)` refusal on the
-apply is a write since the dry run: as above, its half decides. The proof, the `unknown` read-back
-(a dry run that says the workout is not in this household) and the `unset` are step 5a's, with
-`ERASE_REMOVE_WORKOUT` in place of `ERASE_REMOVE_PROGRAMS`.
+apply is a write since the dry run: as above, its half decides. A `40P01` (a deadlock) or a `55P03`
+(the lock timeout, most likely on the kept copies' link) rolled back: re-run from the dry run. The
+proof, the `unknown` read-back (a dry run that says the workout is not in this household), the
+`unset`, lifting the freeze and recording the outcome (below, "The ledger, at item grain") are step
+5a's, with `ERASE_REMOVE_WORKOUT` in place of `ERASE_REMOVE_PROGRAMS`.
 
 **Apply (the hand transaction, told who and accepted).** Lock the program first, as above: the
 app's writers take the program, then its workouts (`saveWorkout` locks the block, then every workout
@@ -3588,6 +3594,11 @@ UNION ALL SELECT 'logged-against', e.id FROM entries e
 read -rs ERASE_REMOVE_ITEM
 ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" ERASE_REMOVE_ITEM="$ERASE_REMOVE_ITEM" \
   DATABASE_URL_UNPOOLED="$PROD_DB" pnpm --filter @mat-plan/db db:correct remove-item
+```
+
+Read the dry run (below) before the apply:
+
+```sh
 EXPECT_ERASED_ROWS=NNN EXPECT_REMOVE_ITEM=DIGEST ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" \
   ERASE_REMOVE_ITEM="$ERASE_REMOVE_ITEM" DATABASE_URL_UNPOOLED="$PROD_DB" \
   pnpm --filter @mat-plan/db db:correct remove-item --apply
@@ -3601,14 +3612,19 @@ whatever item that entry names). The last two are stricter than the hand case, w
 household's own targets after telling it: the script refuses them, and that case stays the hand
 transaction, told who and accepted. **No log changes**: the item is resolved inside the household
 only (a shared-catalog row is never the target), and the digest covers the item and its hidden
-prescriptions, so a workout item added or taken out since the dry run refuses the apply
-(`EXPECT_REMOVE_ITEM does not match this item and the hidden workout items naming it …`). The dry run
+prescriptions, so a hidden workout item naming it that appeared or went since the dry run refuses
+the apply (`EXPECT_REMOVE_ITEM does not match this item and the hidden workout items naming it …`); a
+live one added since refuses first, `pre-flight (live, own)`. The dry run
 prints `pre-flight checks (own/foreign): …` with the five checks and `hidden workout items naming it:
 n`, never a name. The halves decide as in the workout case: a `foreign` line is `held: maintainer`;
 an `own` line only is `refused: asked again` (for `live`, the household takes the item out of its
-workouts in the app first, then a new dry run); and only a dry run with every count at 0 prints the
-id, under `ITEM TO REMOVE — read it back against the ledger's remove answer`, the total and the
-digest.
+workouts in the app first, then a new dry run). Who to tell for an `own` line: STOP 2 for `logs`, and
+for `targets` and `logged-against` STOP 4's `target` and `logged-against` arms run with
+`p.household_id = :H` in place of `<> :H` (STOP 2 does not list an entry that names another item).
+Every run prints the total; only a dry run with every count at 0 also prints the id, under `ITEM TO
+REMOVE — read it back against the ledger's remove answer`, the digest and the apply values. A
+`40P01` or `55P03`, the proof, the `unknown` read-back, the `unset`, the freeze and the ledger are
+as the workout case's.
 
 **Apply (the hand transaction, told who and accepted).** Lock first: `SELECT id FROM movements
 WHERE id = :M AND household_id = :H FOR UPDATE;` (one row, or `ROLLBACK`). Re-run STOPs 2–4. Then count, delete and re-count to 0, each step scoped to

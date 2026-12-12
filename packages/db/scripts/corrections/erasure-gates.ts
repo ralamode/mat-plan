@@ -1383,7 +1383,10 @@ export function itemRemovalLines(
 ): CorrectionLine[] {
   const counts = [
     halvesLine(report),
-    note(`hidden workout items naming it: ${report.prescriptions.length}${idsElsewhere(at)}`),
+    note(
+      // A dry run reads the live ones too (`rowsFor` has no `deleted_at`): only hidden ones are counted.
+      `hidden workout items naming it: ${report.prescriptions.length - report.halves.live.own}${idsElsewhere(at)}`,
+    ),
   ];
   const digest = note(
     `${REMOVAL_DIGEST_PREFIX}${itemRemovalDigest(householdPublicId, itemPublicId, report)}`,

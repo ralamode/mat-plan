@@ -2428,6 +2428,15 @@ were then decided by the maintainer (lane/erasure/3c-retention), so their "propo
 - **Mutations 900–914** (board, 2026-12-12), each red on its `.expect`; 915–929 unused.
 - **Another household's open assignment on the workout's program**, left open by 3c-i, is the
   maintainer's (board question erasure-34). Built without it until that answer.
+- **Round 1 (#1076, 2026-12-12):** four P1s held, all in the runbook. (1) Report (3) selects the
+  copies' `public_id`, which is what the dry run prints and the ledger records. (2) A workout copy's
+  "clear that name" is not asked until 3c-iii, as R3c-6 places it, so no workout entry waits on an
+  answer with no end date. (3) Who to tell on an own `targets` refusal is that case's STOP 1 `target`
+  arm, and (4) on an item's own `targets` or `logged-against` refusal it is STOP 4's two arms, scoped to
+  the household, so the hand transaction is never consented to blind. One-line P2s were folded: the
+  notice's wording, the item's hidden-items count (it counted live ones on a blocked dry run), the
+  deadlock and lock-timeout lines, the item's two fenced blocks, and the one-target sentences. The
+  proof gaps went to Tech-Debt (Beta 1).
 
 ## Goal
 

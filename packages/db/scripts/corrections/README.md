@@ -75,7 +75,7 @@ still needs its own PR. Each correction below names the row that fixes the cause
    ("Remove one program, workout or typed item on request"). `ERASE_HOUSEHOLD_PUBLIC_ID` and
    `ERASE_REMOVE_WORKOUT` or `ERASE_REMOVE_ITEM` (one id; a list refuses) arrive the same way, and
    `--apply` restates `EXPECT_REMOVE_WORKOUT` or `EXPECT_REMOVE_ITEM` beside the total. Every
-   standing entry refuses while a target variable it does not read is set (one target per sitting,
+   erasure and removal entry refuses while a target variable it does not read is set (one target per sitting,
    derived from `ERASURE_TARGET_ENV`). Their rows record no household, no workout, no item and no
    date.
    **`delete-legacy-movements-2026-11-20` (CAT-3 R1) departs from rules 3 and 5:** it targets by a

@@ -1463,8 +1463,8 @@ export const REMOVE_PROGRAMS_NAME = 'remove-programs';
  *   `public_id`s on one line (`erasureProgramsTargetOf`, parsed before connecting). The core resolves
  *   every id inside the household, `kind = template`, live or hidden, or refuses: a dry run prints
  *   NOT FOUND with the positions that missed, never an id.
- * - **One target per sitting:** `ERASE_ATHLETE_PUBLIC_ID` beside the list refuses, and the other two
- *   entries refuse while the list is set.
+ * - **One target per sitting:** another erasure or removal entry's variable beside the list refuses,
+ *   and every other erasure and removal entry refuses while the list is set (`ERASURE_TARGET_ENV`).
  * - **No requester and no seed gate** (R3b-5): a program is the household's, and the `template`
  *   resolve keeps the seed's `legacy` block out.
  * - **The shared skeleton** at program grain: the dry run may read the preview, `--apply` needs
