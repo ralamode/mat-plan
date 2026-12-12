@@ -140,7 +140,13 @@ function expectedData({ screen: name, fixture }: PreviewSelection): Record<strin
       };
     case 'day':
       // "Add an extra"'s picker (crossing 3; chunk 3a R3): the builder's fixture and "How to".
-      return { plan: of(DAYS), picker: { options: pickerOptions }, howTo: previewHowTo };
+      // `copiesReps` (L4): the fake copies the set before, so the screen shows what it stores.
+      return {
+        plan: of(DAYS),
+        picker: { options: pickerOptions },
+        howTo: previewHowTo,
+        copiesReps: true,
+      };
     case 'setup':
       return { clientId: of(SETUP_SEEDS)?.clientId };
     case 'starter':
