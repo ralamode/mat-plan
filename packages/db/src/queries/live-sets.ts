@@ -1,4 +1,4 @@
-import type { EntryStatus, QuantitySlot, Unit, UnitDimension } from '@mat-plan/shared';
+import type { EntryStatus, QuantitySlot, Unit, UnitDimension, ValueOrigin } from '@mat-plan/shared';
 import { and, asc, inArray, isNull } from 'drizzle-orm';
 
 import { schema } from '../client';
@@ -12,6 +12,25 @@ export type LiveSetQuantity = {
   value: number;
 };
 
+/**
+ * A set's stored origin columns, as stored (Beta 1 G1, spec K4; chunk 2 plan D7): the reps' origin on
+ * the set, and each live quantity's by slot. NULL is NULL here; `storedOrigins`
+ * (`day/stored-row-values.ts`) is the one place it becomes "absent".
+ *
+ * 🔴 **Beside `quantities`, never inside them.** `lib/dal/entries.ts` hands `quantities` to the page
+ * as they are, so an origin column inside a quantity would reach a DTO no reader asked for.
+ */
+export type LiveSetOriginColumns = {
+  repsOrigin: ValueOrigin | null;
+  repsOriginSet: number | null;
+  quantities: {
+    slot: QuantitySlot;
+    valueOrigin: ValueOrigin | null;
+    originSet: number | null;
+    noCopy: true | null;
+  }[];
+};
+
 /** One live set of an entry, with its live quantities. `id` is internal; it never leaves the server. */
 export type LiveSet = {
   id: number;
@@ -23,6 +42,8 @@ export type LiveSet = {
   isBand: boolean;
   status: EntryStatus;
   quantities: LiveSetQuantity[];
+  /** Read for the program row's writers (chunk 2a); no DTO carries it. */
+  originColumns: LiveSetOriginColumns;
 };
 
 /**
@@ -57,6 +78,8 @@ export async function readLiveSets(
       isBodyweight: schema.entrySets.isBodyweight,
       isBand: schema.entrySets.isBand,
       status: schema.entrySets.status,
+      repsOrigin: schema.entrySets.repsOrigin,
+      repsOriginSet: schema.entrySets.repsOriginSet,
     })
     .from(schema.entrySets)
     .where(
@@ -72,6 +95,9 @@ export async function readLiveSets(
       dimension: schema.entrySetQuantities.dimension,
       unit: schema.entrySetQuantities.unit,
       valueNum: schema.entrySetQuantities.valueNum,
+      valueOrigin: schema.entrySetQuantities.valueOrigin,
+      originSet: schema.entrySetQuantities.originSet,
+      noCopy: schema.entrySetQuantities.noCopy,
     })
     .from(schema.entrySetQuantities)
     .where(
@@ -86,20 +112,27 @@ export async function readLiveSets(
     .orderBy(asc(schema.entrySetQuantities.id));
 
   const bySet = new Map<number, LiveSetQuantity[]>();
+  const originsBySet = new Map<number, LiveSetOriginColumns['quantities']>();
   for (const q of quantities) {
     const list = bySet.get(q.entrySetId) ?? [];
+    // CHECK- and FK-pinned to QUANTITY_SLOT_CODES, the dimensions and UNIT_CODES (the composite FKs).
+    const slot = q.slot as QuantitySlot;
     list.push({
-      // CHECK- and FK-pinned to QUANTITY_SLOT_CODES, the dimensions and UNIT_CODES (the composite FKs).
-      slot: q.slot as QuantitySlot,
+      slot,
       dimension: q.dimension as UnitDimension,
       unit: q.unit as Unit,
       value: Number(q.valueNum),
     });
     bySet.set(q.entrySetId, list);
+    const origins = originsBySet.get(q.entrySetId) ?? [];
+    // `no_copy` is CHECKed TRUE or NULL (migration (a)); the column type says so too.
+    origins.push({ slot, valueOrigin: q.valueOrigin, originSet: q.originSet, noCopy: q.noCopy });
+    originsBySet.set(q.entrySetId, origins);
   }
-  return sets.map((s) => ({
+  return sets.map(({ repsOrigin, repsOriginSet, ...s }) => ({
     ...s,
     status: s.status as EntryStatus,
     quantities: bySet.get(s.id) ?? [],
+    originColumns: { repsOrigin, repsOriginSet, quantities: originsBySet.get(s.id) ?? [] },
   }));
 }

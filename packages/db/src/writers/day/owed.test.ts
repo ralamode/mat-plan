@@ -23,10 +23,12 @@ describe('prescribedText: owed by its consumers', () => {
 // Beta 1 G1, chunk 0 PR 1 (docs/plans/beta1-g1-chunk-0-contract.md): owed by chunk 2, the step
 // tagged here, whose row writer and resolver produce what spec K4 and K5 describe.
 describe('Value origins and the day shape: owed by the writers and the resolver', () => {
-  it.todo(
-    '2: the row writer stores an origin it recomputed; storing `typed` everywhere turns L3 red',
-  );
+  // The row writer stores an origin it recomputed: a proof since chunk 2a, `db:verify`'s
+  // `verifyStoredOrigins` (`scripts/verify/day.ts`), with mutation 706 storing `typed` everywhere.
   it.todo('2: an un-ticked set’s values and origins survive a reload');
+  it.todo(
+    'G1b: a ✓ that keeps an un-ticked quantity unchanged keeps its `no_copy` mark: the revive re-inserts the set, and `insertEntrySetRows` writes no `no_copy` today (#1047 round 1)',
+  );
   it.todo(
     '2: the resolver emits `noCopy` only as `true`, mapping a stored `false` or NULL to absent',
   );

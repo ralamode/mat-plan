@@ -1074,7 +1074,9 @@ file; this is where to find it.
   of the spec, with its layer and, for a G1a action case, the capabilities it waits on.
   `register.test.ts` reads the ids and gates from the spec itself and holds the cases to it: an
   action entry is active when `CASES` holds its id, which a writer PR adds in the same diff as the
-  `CAPABILITIES` line it flips. The real runner fails an `RG` case whose steps never call its
+  `CAPABILITIES` line it flips. A plan may also add a `pending` capability that an owed line already
+  names or that its writer PR flips (chunk 2a: `amended-replay` for RG37, `copied-fill` for RG07 and
+  RG20); nothing else changes the file. The real runner fails an `RG` case whose steps never call its
   action. A component or correction entry is its owner's test, titled with the id.
 - **The lane blocks** (`packages/shared/src/program/fixtures/lanes.ts`, `LANE_BLOCKS`): each lane's
   patch numbers, fixture ordinals and test athletes. Blocks only grow, by appending a range.

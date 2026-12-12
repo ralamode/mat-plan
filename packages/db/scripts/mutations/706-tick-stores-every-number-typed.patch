@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/day/log-row.ts b/packages/db/src/writers/day/log-row.ts
+index f2cd4fd8..cca536b3 100644
+--- a/packages/db/src/writers/day/log-row.ts
++++ b/packages/db/src/writers/day/log-row.ts
+@@ -524,7 +524,7 @@ export async function logRow(
+     // row changes only the origins (`rowOrigins`), never the values or a refusal. A Check stores none.
+     const origins = held
+       ? fillRowWithOrigins({ trackingType, unit }, write.values, target, held)?.origins
+-      : filled.origins;
++      : fillRowWithOrigins({ trackingType, unit }, values, target)?.origins;
+     await insertEntrySetRows(tx, {
+       entryId: entry.id,
+       sets: [{ ...values, origins: origins ?? null }],

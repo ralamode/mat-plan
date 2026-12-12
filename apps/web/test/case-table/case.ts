@@ -28,8 +28,19 @@ export type StoredSet = {
   /** `false` for a row a later write soft-deleted. */
   live: boolean;
   reps: number | null;
-  /** Each quantity row; `live: false` for one an edit replaced. */
-  quantities: { slot: string; unit: string; value: number; live: boolean }[];
+  /** The reps' stored origin and the set it came from (spec K4); NULL as `null`. */
+  repsOrigin: string | null;
+  repsOriginSet: number | null;
+  /** Each quantity row, with its stored origin columns; `live: false` for one an edit replaced. */
+  quantities: {
+    slot: string;
+    unit: string;
+    value: number;
+    live: boolean;
+    origin: string | null;
+    originSet: number | null;
+    noCopy: boolean | null;
+  }[];
 };
 
 export type Transport = {

@@ -1,4 +1,5 @@
 import {
+  type HeldRow,
   ROW_REFUSAL,
   type RowRefusal,
   type RowResult,
@@ -14,7 +15,7 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { Schema } from '../../client';
 import { schema } from '../../client';
 import { liveQuantities, type PrescribedQuantity } from '../../queries/day/prescription-terms';
-import { readRowValues } from '../../queries/day/stored-row-values';
+import { readStoredRows } from '../../queries/day/stored-row-values';
 import type { HouseholdScope } from '../../scope';
 import type { Executor } from '../executor';
 import { isLiveProfile, movementIsAvailableTo } from '../ownership';
@@ -72,11 +73,19 @@ export async function openProfile(
   return profile;
 }
 
-/** What one stored row holds, read the one way (`readRowValues`). A program row always has a set. */
+/**
+ * What one stored row holds, with its origins, read the one way (`readStoredRows`). A program row
+ * always has a set. Change reads the row it replaces through it (chunk 2 plan D2).
+ */
+export async function storedRow(exec: Executor, entryId: number): Promise<HeldRow> {
+  const row = (await readStoredRows(exec, [entryId])).get(entryId);
+  if (!row) throw new Error(`program row entry ${entryId} has no live set`);
+  return row;
+}
+
+/** What one stored row holds, its numbers only: a ✓'s and a Change's answer, and a replay's. */
 export async function storedValues(exec: Executor, entryId: number): Promise<RowValues> {
-  const values = (await readRowValues(exec, [entryId])).get(entryId);
-  if (!values) throw new Error(`program row entry ${entryId} has no live set`);
-  return values;
+  return (await storedRow(exec, entryId)).values;
 }
 
 /**

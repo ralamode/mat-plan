@@ -20,13 +20,28 @@ const WORKOUT = 'Run and core';
 const ITEM = 'Side plank';
 /** 25 seconds where 30 is prescribed. */
 const SENT: RowValues = { quantities: [{ slot: 'primary', unit: 'sec', value: 25 }] };
-/** What the database holds for it, written out rather than derived from `SENT`: one live row, no reps. */
+/**
+ * What the database holds for it, written out rather than derived from `SENT`: one live row, no
+ * reps, the quantity sent, stored `typed` because it differs from the target (spec L3; chunk 2a).
+ */
 const STORED = [
   {
     set: 1,
     live: true,
     reps: null,
-    quantities: [{ slot: 'primary', unit: 'sec', value: 25, live: true }],
+    repsOrigin: null,
+    repsOriginSet: null,
+    quantities: [
+      {
+        slot: 'primary',
+        unit: 'sec',
+        value: 25,
+        live: true,
+        origin: 'typed',
+        originSet: null,
+        noCopy: null,
+      },
+    ],
   },
 ];
 
