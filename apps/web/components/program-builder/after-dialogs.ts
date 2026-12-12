@@ -33,11 +33,18 @@ export const RETURN_WAIT_MS = 100;
 export const dialogOpen = () => document.querySelector(DIALOG) !== null;
 
 /**
- * Calls `say` now when no dialog is open; otherwise once the dialog has closed and focus is back,
- * a frame later. Returns a cancel.
+ * The page is held: a dialog is in the document, or one has just left and the page is still
+ * `data-aria-hidden` (the few milliseconds before Radix un-hides it and returns focus). Focus on
+ * `<body>` is not a sign by itself: it is also an ordinary page's resting state.
+ */
+export const pageHeld = () => dialogOpen() || document.querySelector(HIDDEN) !== null;
+
+/**
+ * Calls `say` now when the page is not held (`pageHeld`); otherwise once the dialog has closed and
+ * focus is back, a frame later. Returns a cancel.
  */
 export function afterDialogs(say: () => void): () => void {
-  if (!dialogOpen()) {
+  if (!pageHeld()) {
     say();
     return () => {};
   }

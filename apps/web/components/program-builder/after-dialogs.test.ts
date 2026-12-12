@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { afterDialogs, dialogOpen, RETURN_WAIT_MS } from './after-dialogs';
+import { afterDialogs, dialogOpen, pageHeld, RETURN_WAIT_MS } from './after-dialogs';
 
 /**
  * Frames run by hand, one at a time, so a test can put a frame BEFORE the timeout Radix returns
@@ -137,6 +137,42 @@ describe('afterDialogs', () => {
     vi.advanceTimersByTime(1);
     flushFrame();
     expect(say).toHaveBeenCalledTimes(1);
+  });
+
+  it('a change inside the open dialog does not start the wait: only the dialog leaving does', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const say = vi.fn();
+    const d = openDialog();
+    afterDialogs(say);
+    // A re-render inside the sheet (a tick, the page refreshed behind it) while it stays open.
+    d.dialog.setAttribute('data-state', 'open');
+    d.dialog.append(document.createElement('span'));
+    await vi.advanceTimersByTimeAsync(RETURN_WAIT_MS - 5);
+    d.remove();
+    d.unhide();
+    await vi.advanceTimersByTimeAsync(10);
+    flushFrame();
+    // Focus is still on <body>: Radix has not returned it, and the wait started only now.
+    expect(say).not.toHaveBeenCalled();
+    trigger.focus();
+    flushFrame();
+    expect(say).toHaveBeenCalledTimes(1);
+  });
+
+  it('a line that arrives after the dialog left but before the page is un-hidden is held', async () => {
+    const say = vi.fn();
+    const d = openDialog();
+    d.remove();
+    expect(dialogOpen()).toBe(false);
+    expect(pageHeld()).toBe(true);
+    afterDialogs(say);
+    expect(say).not.toHaveBeenCalled();
+    d.unhide();
+    trigger.focus();
+    await mutations();
+    flushFrame();
+    expect(say).toHaveBeenCalledTimes(1);
+    expect(pageHeld()).toBe(false);
   });
 
   it('cancel stops a held line, and a cancelled frame never says it', async () => {

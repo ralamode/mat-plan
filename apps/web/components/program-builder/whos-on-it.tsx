@@ -37,7 +37,7 @@ import {
   type MoveBackOffer,
 } from './move-day/move-day-model';
 import { MoveDaySheet, type SheetDone, type SheetMoved } from './move-day/move-day-sheet';
-import { afterDialogs, dialogOpen } from './after-dialogs';
+import { afterDialogs, pageHeld } from './after-dialogs';
 import { PutOn } from './put-on-dialog';
 import { BuilderLink } from './route-link';
 import type { Report, StatusAction } from './status-line';
@@ -290,7 +290,7 @@ export function WhosOnIt({
     if (!result.ok && result.reason === PROGRAM_REFUSAL.retry) {
       // The same action: the button, and its focus, stay; a tap resends the identical input. Held
       // behind a dialog, focus comes back to its trigger instead, so the alert says where it is.
-      const behind = dialogOpen();
+      const behind = pageHeld();
       whenNoDialog(() => {
         if (lastMoveRef.current?.clientId !== move.clientId) return;
         onStatus(
@@ -338,22 +338,23 @@ export function WhosOnIt({
     // The reload at once, even behind a dialog: an open Move a day lists the days as they are now.
     if (refresh) router.refresh();
     const at = statusSeq();
+    const report = () => {
+      // A newer move (made while a dialog was open) owns the bar. Otherwise a refusal is said
+      // even after a dialog's own line, since it answers the parent's tap; a success only over
+      // nothing newer, since the refreshed row's "Moved" lines show it.
+      if (lastMoveRef.current?.clientId !== move.clientId) return;
+      if (result.ok && statusSeq() !== at) return;
+      if (focusStayed(tapped)) {
+        const back = stale ? null : moveButtons.current.get(athlete.profilePublicId);
+        (back ?? headingRef.current)?.focus();
+      }
+      onStatus(line, tone);
+    };
     // Focus first, then the report, in one frame (as Take off): the polite line is not cut off.
-    // Behind a dialog, both wait until it has closed and focus is back on its trigger.
-    whenNoDialog(() =>
-      requestAnimationFrame(() => {
-        // A newer move (made while a dialog was open) owns the bar. Otherwise a refusal is said
-        // even after a dialog's own line, since it answers the parent's tap; a success only over
-        // nothing newer, since the refreshed row's "Moved" lines show it.
-        if (lastMoveRef.current?.clientId !== move.clientId) return;
-        if (result.ok && statusSeq() !== at) return;
-        if (focusStayed(tapped)) {
-          const back = stale ? null : moveButtons.current.get(athlete.profilePublicId);
-          (back ?? headingRef.current)?.focus();
-        }
-        onStatus(line, tone);
-      }),
-    );
+    // Behind a dialog, both wait until it has closed and focus is back on its trigger; the hold's
+    // own release frame is that frame, so no second frame lets a new dialog open in between.
+    const behind = pageHeld();
+    whenNoDialog(() => (behind ? report() : requestAnimationFrame(report)));
   }
 
   async function takeOffAthlete(athlete: ProgramView['athletes'][number]) {

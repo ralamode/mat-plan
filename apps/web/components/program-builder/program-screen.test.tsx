@@ -935,12 +935,12 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
       await waitFor(() => expect(document.activeElement).toBe(putOnTrigger()));
     }
     /** Puts the first candidate not on it on, which says Put on's own line once focus is back. */
-    async function startSomeoneInPutOn() {
+    async function startSomeoneInPutOn({ saysItsLine = true } = {}) {
       const who = VIEW.candidates.find((c) => !c.on)!;
       fireEvent.click(within(putOnSheet()).getByRole('checkbox', { name: new RegExp(who.name) }));
       fireEvent.click(within(putOnSheet()).getByRole('button', { name: startLabel(1, VIEW.name) }));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-      await waitFor(() => expect(status()).toMatch(who.name));
+      if (saysItsLine) await waitFor(() => expect(status()).toMatch(who.name));
     }
     /** A Move back whose answer the test gives later, tapped after a plain move. */
     async function moveBackInFlight(after: Parameters<typeof page>[0] = []) {
@@ -1019,10 +1019,12 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
       const { answer } = await moveBackInFlight();
       openPutOn();
       await answer({ ok: false, reason: PROGRAM_REFUSAL.limit_reached });
-      await startSomeoneInPutOn();
+      await startSomeoneInPutOn({ saysItsLine: false });
       await waitFor(() =>
         expect(alerts()).toEqual([MOVE_BACK_REFUSAL_COPY.limit_reached(refusalContext)]),
       );
+      // The bar holds one line: the refusal replaces Put on's (who is on it shows in the list).
+      expect(status()).toBe('');
       expect(moveBack()).toBeNull();
       // Focus stays where Put on left it (everyone is on it now, so its line), not on Move a day.
       expect(document.activeElement).toBe(screen.getByText(PUT_ON_COPY.everyoneOn));
