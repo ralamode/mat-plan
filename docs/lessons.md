@@ -732,7 +732,8 @@ same-origin` (`REFERRER_POLICY`); never `serverActions.allowedOrigins: ['null']`
   in the same callback as the assertion's subject** (focus on the new card, the announcement), never
   for the read. **Reproduce it:** in the one test, `vi.spyOn(globalThis, 'setTimeout')` and pass a
   0 ms timer on to the real one as 120 ms only when `new Error().stack` names `react-focus-scope`.
-  The racy version then fails every time. Delaying every 0 ms timer hides the race, because Testing Library's `act` flush waits on one too.
+  The racy version then fails every time. Delaying every 0 ms timer hides the race, because
+  Testing Library's `act` flush waits on one too.
 
 - **Load timeouts that look like failures.** → Several lanes ran `pnpm verify`, `pnpm e2e:local`,
   `db:mutations` and the pre-push suite on one machine at once (2026-11-17, a load average around
