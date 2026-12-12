@@ -1695,6 +1695,8 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   `CLAUDE_CODE_OAUTH_TOKEN` is deliberately unset. To activate: [runbook](./runbooks.md), then the post-merge
   injection smoke (plan, tests 3–5) is the acceptance gate. #179's `.claude/settings.json` would have
   tripped the plan's blanket settings guard, so #185 pins that file by hash instead (plan, D1).
+  While dormant, a `gate` job skips the review job and the PR gets a dormant notice
+  ([plan](./plans/dx-1-gate-dormant-review.md), 2026-12-11).
 - ✅ **DX-2 — changelog fragments: no shared insertion point.** Every PR inserts its changelog entry at
   the top of `docs/status.md` → Changelog, so every merge re-conflicts the other open PRs (all seven
   on 2026-09-30). One file per change in `docs/changelog/`. ✅ **Implemented in #190:** `status:check` requires a

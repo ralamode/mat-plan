@@ -26,7 +26,6 @@ import {
   BODYWEIGHT_COPY,
   changeLabel,
   CLOSED_DAY_NOTICE,
-  INPUT_CLASS,
   LAST_TIME_PREFIX,
 } from '@/lib/constants';
 import type { LastBodyweightDTO } from '@/lib/dal/entries';
@@ -121,10 +120,22 @@ describe('BodyweightSection — its states', () => {
       ),
     );
     expect(widestChars, '500.000').toBe(7);
-    const inputClasses = INPUT_CLASS.split(' ');
-    expect(inputClasses, 'px-3 is the 1.5rem: 0.75rem each side').toContain('px-3');
-    expect(inputClasses, 'border is the 2px: 1px each side').toContain('border');
     render(section());
+    // The rendered input's classes, INPUT_CLASS plus whatever the field adds beside it. Every padding
+    // and border-width class, at any variant (narrow:px-2 applies exactly where the minimum does),
+    // so an override added beside px-3 or border cannot leave the sum stale.
+    const inputClasses = field().className.split(' ');
+    const utility = (cls: string) => cls.slice(cls.lastIndexOf(':') + 1);
+    const PADDING = /^p[xytrblse]?-/;
+    const BORDER_WIDTH = /^border(-[xytrblse])?(-\d+|-\[[^\]]+\])?$/;
+    expect(
+      inputClasses.filter((cls) => PADDING.test(utility(cls))),
+      'px-3 is the 1.5rem (0.75rem each side), and no other padding class',
+    ).toEqual(['px-3']);
+    expect(
+      inputClasses.filter((cls) => BORDER_WIDTH.test(utility(cls))),
+      'border is the 2px (1px each side), and no other border width',
+    ).toEqual(['border']);
     const wrapperClasses = field().parentElement!.className.split(' ');
     // `ch` is the wrapper's font, so the wrapper and the input must share a size for 7ch to be the input's.
     expect(inputClasses, 'the input is text-base').toContain('text-base');
@@ -679,12 +690,15 @@ describe('BodyweightSection — the change since the weigh-in before (BETA1-G1 3
     expect(changeLine()).toBeNull();
   });
 
-  it('folded, the line stays out of the section line (held for L1-6); open, it describes Change', () => {
+  it("folded, the line is the section line's detail (3a L1-6); open, it describes Change", () => {
     render(section({ logged: [weight(70.9)], prior: prior() }));
     const line = WEIGH_IN_COPY.since('Tue', '+0.4 lb', WEIGH_IN_COPY.more('0.4 lb'));
-    expect(
-      screen.getByRole('heading', { level: 2 }).querySelector('button')!.getAttribute('aria-label'),
-    ).toBe(`${BODYWEIGHT_COPY.heading}, ${shown(weight(70.9))}`);
+    const folded = screen.getByRole('heading', { level: 2 }).querySelector('button')!;
+    expect(folded.getAttribute('aria-label')).toBe(
+      `${BODYWEIGHT_COPY.heading}, ${line}, ${shown(weight(70.9))}`,
+    );
+    // Shown as well as named: the folded line's visible text carries it (WCAG 2.5.3).
+    expect(folded.textContent).toContain(line);
     openFolded();
     const change = screen.getByRole('button', {
       name: changeLabel(BODYWEIGHT_COPY.changeSubject, shown(weight(70.9))),
@@ -692,6 +706,15 @@ describe('BodyweightSection — the change since the weigh-in before (BETA1-G1 3
     const by = change.getAttribute('aria-describedby')!;
     expect(by).toBe(changeLine()!.id);
     expect(document.getElementById(by)?.textContent).toBe(line);
+  });
+
+  it('folded with the weigh-in before not read, the line has no detail (never "First weigh-in")', () => {
+    render(section({ logged: [weight(70.9)] }));
+    const folded = screen.getByRole('heading', { level: 2 }).querySelector('button')!;
+    expect(folded.getAttribute('aria-label')).toBe(
+      `${BODYWEIGHT_COPY.heading}, ${shown(weight(70.9))}`,
+    );
+    expect(folded.textContent).not.toContain(WEIGH_IN_COPY.first);
   });
 
   it('the ✓ announces the weight and the same line the logged row then shows (A-05)', async () => {

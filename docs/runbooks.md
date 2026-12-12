@@ -1309,8 +1309,9 @@ build, so the deployments built before a rotation have to be purged, not merely 
 ### `CLAUDE_CODE_OAUTH_TOKEN` (the `@claude review` workflow, DX-1)
 
 **Dormant by choice since 2026-09-30:** the secret is unset because reviews run locally (the
-`review-pr` skill). An `@claude review` comment gets the "failed or ran out of budget" notice. To
-activate, follow the steps below, then run the DX-1 plan's tests 3–5 before relying on it. While
+`review-pr` skill). An `@claude review` comment gets the "claude-review is dormant" notice: the
+workflow's `gate` job sees no secret, so the `review` job (checkout, action, CLI installer) never
+starts. To activate, follow the steps below, then run the DX-1 plan's tests 3–5 before relying on it. While
 dormant, a `claude-code-action` bump doesn't need step 6's re-read; activation does.
 
 1. On a machine logged in to a Claude Pro/Max account: `claude setup-token`, and copy the token.
@@ -1318,7 +1319,8 @@ dormant, a `claude-code-action` bump doesn't need step 6's re-read; activation d
    `CLAUDE_CODE_OAUTH_TOKEN` (or update it). Nothing else reads it; no redeploy.
 3. Check: comment `@claude review` on a PR **you** opened. Until the DX-1 injection smoke (plan,
    test 4) has passed, don't `@claude review` a PR from someone else. Within ~20 minutes there is one comment, a
-   review, or a notice with a run URL.
+   review, or a notice with a run URL. The "dormant" notice here means the secret is not seen: check
+   its name in step 2.
 4. **Expired or revoked token:** the review job fails at the action step and the PR gets
    "claude-review failed or ran out of budget" with the run URL. Rotate with steps 1–2.
 5. **If a review was ever "withheld"** (a secret pattern matched), treat the token as leaked: revoke it
@@ -1326,7 +1328,8 @@ dormant, a `claude-code-action` bump doesn't need step 6's re-read; activation d
    tool output lands in a public log.
 6. **A `claude-code-action` bump** (Dependabot opens it alone; it is excluded from the actions group):
    the action's SHA also fixes the CLI version (`src/entrypoints/run.ts`), the read-block semantics,
-   `restore-config.ts`, the step skipped by `classify_inline_comments`, and `git-config.ts`. Re-read
+   `restore-config.ts`, the step skipped by `classify_inline_comments`, `git-config.ts`, and whether
+   the CLI updates itself at run time (SECURITY.md's `curl | bash` residual depends on it). Re-read
    those at the new SHA against the DX-1 plan's threat model, then re-run the injection smoke (plan,
    test 4) before merging. A green CI says nothing about any of this.
 7. **"failed or ran out of budget" right after a `.claude/settings.json` change** is the settings pin,
@@ -4276,8 +4279,9 @@ moves them, so treat a path that does not resolve as a renamed page, not a missi
      instance has switched off, and the rule this box states — not left to look like working
      protection — is exactly what they failed. **Re-check on every `@clerk/nextjs` bump** — this changed under us
      between the pinned version's own docs and its runtime CDN build.
-- [ ] 🔴 **The sign-up consent step under Clerk's protect script: one manual check, OWED before the
-      first invite** _(maintainer, 2026-11-21)_. ⚠️ **What changed:** with every protection INACTIVE on
+- [x] ✅ **The sign-up consent step under Clerk's protect script: one manual check, owed before the
+      first invite** _(maintainer, 2026-11-21)_. **DONE 2026-12-11, accepted**: the result is recorded
+      under the table below. ⚠️ **What changed:** with every protection INACTIVE on
       the production instance ("Challenge suspicious sign-ups" and "Require Device Intelligence
       checks" both off), `cdn.protect.clerk.com/<ins_…>/c/<id>/bootstrap.js` **still loads** on
       `/sign-in`, and its `connect-src` probes to `*.client.protect.clerk.com` are refused. The weekly
@@ -4311,6 +4315,11 @@ moves them, so treat a path that does not resolve as a renamed page, not a missi
   | Styled, and the box ticks and focuses                               | **Accept.** Record it; the probe stays a known finding.                                                                                                                                                               |
   | Unstyled or misaligned, but the box ticks and the sign-up completes | **Cosmetic: accept**, with a note. It may be revisited if the vendor's styling matters.                                                                                                                               |
   | The box cannot be ticked or focused, or sign-up cannot complete     | **Broken: a narrow CSP change** before the first real invite, the bot-protection box's option 2 scoped to the `SIGN_IN_PATH` subtree and pinned in `proxy.test.ts`. It needs the maintainer's approval as its own PR. |
+
+  **Recorded 2026-12-11** _(maintainer)_: an invited spare address signed up with Google. On the consent
+  step, Tab reached the checkbox, it showed a focus ring and Space ticked it; a tap ticked it too.
+  DevTools → Issues showed no CSP refusals. Sign-up completed and landed on "No household for this
+  account". The test user was deleted afterwards. Decision: **Accept**; the probe stays a known finding.
 
 - [ ] 🔴 **The lit sign-in screen owes its own UX panel, and 1a could not give it one.** With no keys,
       Clerk renders nothing: every screenshot and every a11y assertion on the 1a PR measured the dark

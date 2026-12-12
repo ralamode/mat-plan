@@ -25,7 +25,9 @@ expect() {
   rm -f "$tmp/posts" "$tmp/body" "$tmp/review.md"
   content="$(cat)"
   [ "$content" = "-" ] || printf '%s\n' "$content" >"$tmp/review.md"
-  (PATH="$tmp/bin:$PATH" GH_TOKEN="$GH_SECRET" T="$T_SECRET" PR=7 SHA=abc123 RUN=https://run MAX_COMMENT_BYTES="${CAP:-60000}" REVIEW_RESULT="${RR:-}" \
+  (if [ -n "${ACT+set}" ]; then export ACTIVE="$ACT"; else unset ACTIVE; fi # ACT unset → ACTIVE unset
+    if [ -n "${GR+set}" ]; then export GATE_RESULT="$GR"; else unset GATE_RESULT; fi
+    PATH="$tmp/bin:$PATH" GH_TOKEN="$GH_SECRET" T="$T_SECRET" PR=7 SHA=abc123 RUN=https://run MAX_COMMENT_BYTES="${CAP:-60000}" REVIEW_RESULT="${RR:-}" \
     bash "$here/review-post.sh" "$tmp/review.md" >/dev/null 2>&1)
   code=$?
   posts="$(wc -l <"$tmp/posts" 2>/dev/null | tr -d ' ')"
@@ -39,6 +41,16 @@ RR=failure expect "a job that failed after writing findings → posted WITH an I
 RR=cancelled expect "a timed-out (cancelled) job → Incomplete banner" 0 'ended `cancelled`' <<<'**Verdict:** IN PROGRESS'
 RR='x$(id)' expect "a malformed result value is not echoed" 0 'ended `unknown`' <<<'findings'
 expect "no review file → one failure notice, never silence" 0 'failed or ran out of budget' <<<'-'
+ACT=false expect "dormant (the secret is unset) → one dormant notice, never silence" 0 'claude-review is dormant' <<<'-'
+ACT=false expect "dormant wins even over a review file" 0 'claude-review is dormant' <<<'## Review — x (#7)'
+ACT=true expect "ACTIVE=true and no review → the failure notice, not the dormant one" 0 'failed or ran out of budget' <<<'-'
+ACT='' expect "ACTIVE set but empty (no gate output) → could not check, never a review" 0 'gate job: no_answer' <<<'## Review — x (#7)'
+GR=failure expect "the gate failed → one 'could not check' notice, never silence" 0 'could not check whether it is turned on** (gate job: failure)' <<<'-'
+GR=failure ACT='' expect "a failed gate (no output, as on a real run) → could not check, not dormant" 0 'gate job: failure' <<<'## Review — x (#7)'
+GR='' expect "an empty gate result → could not check" 0 'gate job: unknown' <<<'-'
+GR=cancelled ACT=true expect "a cancelled gate wins over ACTIVE and a review file" 0 'gate job: cancelled' <<<'## Review — x (#7)'
+GR='x$(id)' expect "a malformed gate result is not echoed" 0 'gate job: unknown' <<<'-'
+GR=success ACT=true expect "gate success + active → the review is posted as before" 0 'Reviewed at `abc123`' <<<'## Review — x (#7)'
 expect "the untouched skeleton → failure notice" 0 'failed or ran out of budget' <<'EOF'
 # Review in progress for abc123
 

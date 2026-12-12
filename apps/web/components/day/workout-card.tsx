@@ -146,7 +146,8 @@ export const WorkoutCard = memo(function WorkoutCard({
     <section
       aria-labelledby={headingId}
       aria-describedby={movedHere && !folded ? movedHereId : undefined}
-      className={cn(WORKOUT_BAND_CLASS, 'flex flex-col gap-3')}
+      // A container: the header's count and Collapse stack by the band's width (`compact:`, L1-6).
+      className={cn(WORKOUT_BAND_CLASS, '@container flex flex-col gap-3')}
     >
       {folded ? (
         <h3 className="text-lg font-semibold">
@@ -211,10 +212,13 @@ export const WorkoutCard = memo(function WorkoutCard({
           </div>
           {/* 44px tall on any day that can be logged, so "Collapse" coming never moves the rows. */}
           {/* At the right on its own line, the edge it sits on from 640px; `sm:ml-auto` keeps it
-              there if a very long name still wraps the row. */}
+              there if a very long name still wraps the row. In a `compact:` band (large text on a
+              phone, L1-6) Collapse always sits under the count, right-aligned: on one line, "N not
+              saved" arriving would wrap Collapse and move the rows under a thumb (invariant 24). */}
           <div
             className={cn(
               'flex items-center gap-x-1 self-end sm:ml-auto sm:self-auto',
+              'compact:flex-col compact:items-end',
               slot && 'min-h-11',
             )}
           >
@@ -279,16 +283,21 @@ export const WorkoutCard = memo(function WorkoutCard({
               // an item added above it must not remount it (typed text and un-tick tokens live inside).
               <li
                 key={`superset:${itemKeyOf(group[0]!.item)}`}
-                className="border-primary border-l-2 pl-3"
+                className="border-primary border-l-2 pl-3 narrow:pl-0"
               >
-                <p className="text-muted-foreground mb-2 text-xs font-medium tracking-wide uppercase">
+                <p className="text-muted-foreground mb-2 text-xs font-medium tracking-wide uppercase narrow:pl-[6px]">
                   {DAY_COPY.superset(letter)}
                 </p>
                 <ul aria-label={DAY_COPY.superset(letter)} className="flex flex-col gap-3">
                   {cards}
                 </ul>
                 {rest ? (
-                  <p className={cn('text-muted-foreground mt-2 text-sm', NAME_WRAP_CLASS)}>
+                  <p
+                    className={cn(
+                      'text-muted-foreground mt-2 text-sm narrow:pl-[6px]',
+                      NAME_WRAP_CLASS,
+                    )}
+                  >
                     {DAY_COPY.rest(rest)}
                   </p>
                 ) : null}

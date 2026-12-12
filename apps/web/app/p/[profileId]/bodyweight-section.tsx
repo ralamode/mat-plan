@@ -108,11 +108,11 @@ export function BodyweightSection({
       day={day}
       headingId="log-bw-heading"
       heading={BODYWEIGHT_COPY.heading}
-      // The change line is not the folded line's detail yet, board
-      // `lane/day-page-2/folded-detail-held`: at 320px with 200% text the folded line leaves its text
-      // ~35px, and the detail made it ~1186px tall. It returns with L1-6's narrow layout of
-      // `collapsed-line.tsx`.
-      line={foldable ? { detail: null, count: formatLoggedWeights(logged)[0]! } : null}
+      // Folded, the line shows the change since the weigh-in before as its detail (L12). With large
+      // text on a phone the folded line stacks it on its own line (`collapsed-line.tsx`, L1-6).
+      line={
+        foldable ? { detail: change?.text ?? null, count: formatLoggedWeights(logged)[0]! } : null
+      }
       finished={foldable}
     >
       {/* The live region and the focus hand-off, mounted in BOTH states, so it outlives the form or
