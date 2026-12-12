@@ -299,6 +299,7 @@ export function MoveDaySheet({
 
   function pickWorkout(key: string) {
     setPickedKey(key);
+    setDroppedKey(null);
     setToDay(null);
     setMessage('');
     setWhichError(false);

@@ -431,7 +431,7 @@ flowchart LR
       absent list, and not on the render that opens it, which still reads the last opening's
       picks) and says the reason the row now shows; a day the workout is now on reads as "set for
       {day} now", with no new pick asked for. A dropped workout's key is kept (`droppedKey`, cleared
-      by the next day pick), so the one entry left is never picked in its place. With no choice
+      by the next workout or day pick), so the one entry left is never picked in its place. With no choice
       left the footer is gone, so a loss's or a mark's line (`sheetLine`, and only while it is
       still the message) goes to `Sheet`'s own `status`; a leftover "Pick…" line never does.
     - **Focus moves only if it fell** (to `<body>` or the dialog itself), once per loss and after a

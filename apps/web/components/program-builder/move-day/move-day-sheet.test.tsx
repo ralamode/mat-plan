@@ -648,6 +648,20 @@ describe('Move day: a pick the list takes away is said, and focus stays in the s
     );
   });
 
+  it('a workout said as dropped, picked again from Which day and lost again, is said again', () => {
+    const { rerender } = render(<Sheet occurrences={[heavyB, conditioning]} />);
+    const started: Occurrence[] = [{ ...heavyB, started: true }, conditioning];
+    const line = lostWorkoutText({ kind: 'started', workout: 'Heavy B' }, true);
+    pickWhich(TODAY, 'Heavy B');
+    rerender(<Sheet occurrences={started} />);
+    rerender(<Sheet occurrences={[heavyB, conditioning]} />);
+    pickWhich(conditioning.onDay, 'Conditioning');
+    pickWhich(TODAY, 'Heavy B');
+    expect(within(dialog()).queryByText(line)).toBeNull();
+    rerender(<Sheet occurrences={started} />);
+    expect(within(dialog()).getByText(line)).toBeTruthy();
+  });
+
   it('a "Pick…" line left over when the footer goes is never said in the sheet’s own status', () => {
     const { rerender } = render(<Sheet occurrences={[heavyB, conditioning]} />);
     submit();
