@@ -73,6 +73,16 @@ async function expectTheBar(page: Page, context: string): Promise<void> {
 }
 
 /**
+ * Resizes the page and waits until the page itself reports the new width. Read straight after
+ * `setViewportSize`, a box could still have the previous layout: the Copy dialog's footer check
+ * once read side-by-side buttons at 195px.
+ */
+async function resizeTo(page: Page, size: { width: number; height: number }): Promise<void> {
+  await page.setViewportSize(size);
+  await page.waitForFunction((width) => window.innerWidth === width, size.width);
+}
+
+/**
  * Every day in a days grid shows its whole name inside its own box, and the box is at least 44px
  * wide: at 200% text the grid takes fewer columns rather than clip "Wed" (`DaysFieldset`'s container
  * query). The name is a `whitespace-nowrap` flex item, so a box too narrow for it shows as the
@@ -96,17 +106,17 @@ async function expectDayNamesFit(days: Locator, columns: number, context: string
     }),
   );
   expect(cells, `${context}: seven days`).toHaveLength(7);
-  // Which branch ran: the days on the first row (a width near a threshold could pass either way).
-  expect(
-    cells.filter((cell) => cell.top === cells[0]!.top),
-    `${context}: ${columns} columns`,
-  ).toHaveLength(columns);
   for (const cell of cells) {
     expect(cell.fits, `${context}: "${cell.name}" fits inside its box`).toBe(true);
     expect(cell.width, `${context}: "${cell.name}" is at least 44px wide`).toBeGreaterThanOrEqual(
       44,
     );
   }
+  // Which branch ran: the days on the first row (a width near a threshold could pass either way).
+  expect(
+    cells.filter((cell) => cell.top === cells[0]!.top),
+    `${context}: ${columns} columns`,
+  ).toHaveLength(columns);
 }
 
 /** Home → Programs → the fixture program, by taps; answers the program page's URL. */
@@ -169,13 +179,15 @@ test('the week’s add form keeps every day name inside its box at 200% text', a
   await select.selectOption(heavyA!);
   const days = form.getByRole('group', { name: WEEK_COPY.days });
   await expect(days.getByText(WEEK_COPY.hasIt, { exact: true }).first()).toBeVisible();
-  // A 302px grid at 360px; 153px at 195px (200% text on a 390px phone); 138px at 180px (360px).
+  // A 302px grid at 360px; 153px at 195px (200% text on a 390px phone); 148px at 190px, exactly
+  // 9.25rem: three 44px boxes with "has it", the tightest; 138px at 180px (a 360px phone).
   await expectDayNamesFit(days, 4, 'add form days at 360px');
   for (const [width, columns] of [
     [195, 3],
+    [190, 3],
     [180, 2],
   ] as const) {
-    await page.setViewportSize({ width, height: 2 * width });
+    await resizeTo(page, { width, height: 2 * width });
     await expectDayNamesFit(days, columns, `add form days at ${width}px`);
     await expectNoHorizontalOverflow(page, `the week’s add form at ${width}px`);
   }
@@ -200,19 +212,24 @@ test('the Copy dialog meets the a11y bar at 360px', async ({ page }) => {
   expect(a && c && Math.abs(a.y - c.y) < 2, 'the footer buttons sit side by side at 360px').toBe(
     true,
   );
-  await page.setViewportSize({ width: 195, height: 422 });
+  await resizeTo(page, { width: 195, height: 422 });
   const [a2, c2] = [await action.boundingBox(), await cancel.boundingBox()];
   expect(a2 && c2 && c2.y >= a2.y + a2.height, 'Cancel sits under the action at 195px').toBe(true);
   await expectNoOverflowWithin(dialog, 'Copy dialog at 195px');
-  // The days: three columns at 195px (a 163px grid), two at 176px (144px, under 9.25rem); four
-  // back at 360px. 180px (200% text on a 360px phone) is a 148px grid, exactly 9.25rem, so it is
-  // checked in the add form, where the grid is narrower and clear of the threshold.
+  // The days: three columns at 195px (a 163px grid) and at 180px (200% text on a 360px phone: a
+  // 148px grid, exactly 9.25rem, so three 44px boxes, the tightest), two at 176px (144px); four
+  // back at 360px.
   const days = dialog.getByRole('group', { name: COPY_COPY.days });
-  await expectDayNamesFit(days, 3, 'Copy dialog days at 195px');
-  await page.setViewportSize({ width: 176, height: 390 });
-  await expectDayNamesFit(days, 2, 'Copy dialog days at 176px');
-  await expectNoOverflowWithin(dialog, 'Copy dialog at 176px');
-  await page.setViewportSize(NARROW_VIEWPORT);
+  for (const [width, columns] of [
+    [195, 3],
+    [180, 3],
+    [176, 2],
+  ] as const) {
+    await resizeTo(page, { width, height: 2 * width });
+    await expectDayNamesFit(days, columns, `Copy dialog days at ${width}px`);
+    await expectNoOverflowWithin(dialog, `Copy dialog at ${width}px`);
+  }
+  await resizeTo(page, NARROW_VIEWPORT);
   await expectDayNamesFit(days, 4, 'Copy dialog days at 360px');
 });
 
@@ -273,9 +290,10 @@ test('the Put-on dialog asking for days meets the a11y bar at 360px (Beta 1 spec
   await expectDayNamesFit(days, 4, 'Put-on days at 360px');
   for (const [width, columns] of [
     [195, 3],
+    [180, 3],
     [176, 2],
   ] as const) {
-    await page.setViewportSize({ width, height: 2 * width });
+    await resizeTo(page, { width, height: 2 * width });
     await expectDayNamesFit(days, columns, `Put-on days at ${width}px`);
     await expectNoOverflowWithin(dialog, `Put-on dialog with days at ${width}px`);
   }

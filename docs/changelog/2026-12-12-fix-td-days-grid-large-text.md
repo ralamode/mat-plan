@@ -9,5 +9,6 @@
     normal text and on wider screens it is four columns, as before. The days, their names, their
     order and what a tap does are unchanged.
   - The program builder's browser a11y check now measures every day name inside its box and the
-    column count, in the add form (at 360, 195 and 180px, with "has it" shown), the Copy dialog and
-    Put on's days (at 360, 195 and 176px).
+    column count, in the add form (at 360, 195, 190 and 180px, with "has it" shown), the Copy dialog
+    and Put on's days (at 360, 195, 180 and 176px). 190px and 180px give the tightest grid, 148px:
+    three boxes of exactly 44px.
