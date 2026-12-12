@@ -4279,8 +4279,9 @@ moves them, so treat a path that does not resolve as a renamed page, not a missi
      instance has switched off, and the rule this box states — not left to look like working
      protection — is exactly what they failed. **Re-check on every `@clerk/nextjs` bump** — this changed under us
      between the pinned version's own docs and its runtime CDN build.
-- [ ] 🔴 **The sign-up consent step under Clerk's protect script: one manual check, OWED before the
-      first invite** _(maintainer, 2026-11-21)_. ⚠️ **What changed:** with every protection INACTIVE on
+- [x] ✅ **The sign-up consent step under Clerk's protect script: one manual check, owed before the
+      first invite** _(maintainer, 2026-11-21)_. **DONE 2026-12-11, accepted**: the result is recorded
+      under the table below. ⚠️ **What changed:** with every protection INACTIVE on
       the production instance ("Challenge suspicious sign-ups" and "Require Device Intelligence
       checks" both off), `cdn.protect.clerk.com/<ins_…>/c/<id>/bootstrap.js` **still loads** on
       `/sign-in`, and its `connect-src` probes to `*.client.protect.clerk.com` are refused. The weekly
@@ -4314,6 +4315,11 @@ moves them, so treat a path that does not resolve as a renamed page, not a missi
   | Styled, and the box ticks and focuses                               | **Accept.** Record it; the probe stays a known finding.                                                                                                                                                               |
   | Unstyled or misaligned, but the box ticks and the sign-up completes | **Cosmetic: accept**, with a note. It may be revisited if the vendor's styling matters.                                                                                                                               |
   | The box cannot be ticked or focused, or sign-up cannot complete     | **Broken: a narrow CSP change** before the first real invite, the bot-protection box's option 2 scoped to the `SIGN_IN_PATH` subtree and pinned in `proxy.test.ts`. It needs the maintainer's approval as its own PR. |
+
+  **Recorded 2026-12-11** _(maintainer)_: an invited spare address signed up with Google. On the consent
+  step, Tab reached the checkbox, it showed a focus ring and Space ticked it; a tap ticked it too.
+  DevTools → Issues showed no CSP refusals. Sign-up completed and landed on "No household for this
+  account". The test user was deleted afterwards. Decision: **Accept**; the probe stays a known finding.
 
 - [ ] 🔴 **The lit sign-in screen owes its own UX panel, and 1a could not give it one.** With no keys,
       Clerk renders nothing: every screenshot and every a11y assertion on the 1a PR measured the dark
