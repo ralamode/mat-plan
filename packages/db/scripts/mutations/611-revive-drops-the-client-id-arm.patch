@@ -1,10 +1,10 @@
 diff --git a/packages/db/src/writers/day/log-row.ts b/packages/db/src/writers/day/log-row.ts
-index e4ab3b9c..304b8770 100644
+index f2cd4fd8..0e683d2b 100644
 --- a/packages/db/src/writers/day/log-row.ts
 +++ b/packages/db/src/writers/day/log-row.ts
-@@ -435,11 +435,6 @@ export async function logRow(
+@@ -452,11 +452,6 @@ export async function logRow(
          });
-         return revived ? { entry: revived } : null;
+         return revived ? { entry: revived, ...(held ? { held } : {}) } : null;
        } catch (error) {
 -        if (isUniqueViolationOn(error, [ENTRY_CLIENT_ID_UNIQUE_INDEX])) {
 -          const holder = await classifyRowHolder(tx, profileId, write);

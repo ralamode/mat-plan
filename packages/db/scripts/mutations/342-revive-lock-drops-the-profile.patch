@@ -1,9 +1,9 @@
 diff --git a/packages/db/src/writers/day/log-row.ts b/packages/db/src/writers/day/log-row.ts
-index 23f0a3d8..f574cd88 100644
+index f2cd4fd8..77a491a6 100644
 --- a/packages/db/src/writers/day/log-row.ts
 +++ b/packages/db/src/writers/day/log-row.ts
-@@ -398,10 +398,7 @@ export async function logRow(
-         .select({ id: schema.entries.id, deletedAt: schema.entries.deletedAt })
+@@ -419,10 +419,7 @@ export async function logRow(
+         })
          .from(schema.entries)
          .where(
 -          and(
