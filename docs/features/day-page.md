@@ -207,6 +207,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     tapped button, so a field's blur arrives before the ✓'s click and has already sent or reverted
     the edit; `use-change.ts` notes on pointer-down whether an edit was open, and such a click saves
     a change that is still open or does nothing. A keyboard press reads the row as it is.
+    **A Change or Undo is sent once,** whatever reaches it before the row re-renders: the ✕'s press
+    watch sends from a timer, outside React, so `commit` and `undo` check a ref (`amendInFlight`), not
+    only the last render's `r.pending`.
 16. 🔴 **A number that is not saved never looks logged** (invariant 10's rule for Change). Typed
     over, a field drops the green edge (`CHANGED_FIELD_CLASS`) and the row says "Not saved. Was
     30 lb." with a ✕ (cancel); a failed save keeps the typed number, says "Couldn't save. Still

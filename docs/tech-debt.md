@@ -338,7 +338,15 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
   message today (review NIT).
 - **Severity:** low. Owner: Tech Debt lane.
 
-### A Change saved from the ✕ press watch's timer may send twice if a ✓ lands before its render (added 2026-11-30, PERF-3 PR 3's audit; not reproduced)
+### A Change saved from the ✕ press watch's timer may send twice if a ✓ lands before its render (added 2026-11-30, PERF-3 PR 3's audit) — ✅ CLOSED 2026-12-12
+
+> **Closed (Tech Debt lane).** Reproduced first: in `change.test.tsx`, the watch's timer and a ✓
+> in one `act` (so React renders after both) sent two amends. `use-change.ts` now keeps its own
+> write in flight in a ref (`amendInFlight`), set and cleared around `r.amend` by `sendAmend`, and
+> `commit` reads it beside `r.pending`. The watch and the ✓ both reach the write through `commit`,
+> so one check covers both, as `keptNow` does for the kept tap. The probe fails on the old code and
+> passes now. `undo` takes the same check as a backstop (a click renders before the next click, so
+> real input cannot reach it twice); its test pins the guard. The entry is kept below as the record.
 
 - **What & why it's debt:** `noteCancel` in `use-change.ts` calls off a press that began on ✕ after
   `CANCEL_CLICK_GRACE_MS` (`callOff`), and sends the typed Change if focus has left the row. Its
