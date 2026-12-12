@@ -411,7 +411,11 @@ a.active_from) <= day AND (w.effective_to IS NULL OR w.effective_to >= day)`, an
   `idx_program_assignment_weekdays_assignment` and a filter. A change opens several rows, so no
   unique key fits either.
 - **The privacy re-read** that `schema.ts` owes for a child's weekly schedule happens here, and the
-  inventory line for each athlete's own training days is added (O4).
+  inventory line for each athlete's own training days is added (O4). _Amended 2026-12-12 (#1073,
+  privacy and correctness lenses):_ (b) registers the four columns in the inventory's §1a, §2 and §6;
+  the re-read itself is the first writer's (re-review trigger 3), the dated Put on or Change days,
+  whichever merges first, because who reads the rows and what the notice says cannot be judged before
+  a writer exists.
 - **The `42703` window:** `program_assignment_weekdays` gains four columns, and `putOn`'s insert names
   them, so (b) merges outside logging hours (§ The queue). **Merge checklist:** the promotion gate,
   as for (a).

@@ -21,8 +21,8 @@
 -- with batches that commit on their own. The row counts are in the PR, not here.
 --
 -- LOCKS: ACCESS EXCLUSIVE on program_assignment_weekdays from the first ALTER until commit, through the
--- guard and the UPDATE (a breakpoint is not a commit). putOn's and takeOff's weekday writes and an
--- erasure that reaches these rows wait for it; no day-page read touches the table. The UPDATE reads
+-- guard and the UPDATE (a breakpoint is not a commit). putOn's weekday insert and an erasure that
+-- reaches these rows wait for it (takeOff writes only program_assignments); no day read touches it. The UPDATE reads
 -- program_assignments under ACCESS SHARE, which no writer's lock conflicts with. lock_timeout 5s bounds
 -- the wait to acquire the lock; statement_timeout 60s bounds each statement; nothing bounds the hold in
 -- production: the guard bounds the work, and the M8 rehearsal measured it.
@@ -35,8 +35,8 @@
 --
 -- IF IT FAILS: the whole file rolls back and nothing is half-applied. A 55P03 or 57014 is retryable:
 -- re-dispatch the workflow that failed on a SHA that contains this file; nothing else merges while it is
--- pending (docs/runbooks.md → "A pending migration wedges prod"). The guard's exception is not
--- retryable (above). If its build was promoted, roll Vercel back first.
+-- pending (docs/runbooks.md → "A pending migration wedges prod"). SQLSTATE P0001 is the guard (the only DO
+-- block; the log prints no message): not retryable (above). If its build was promoted, roll Vercel back.
 SET lock_timeout = '5s';--> statement-breakpoint
 SET statement_timeout = '60s';--> statement-breakpoint
 ALTER TABLE "program_assignment_weekdays" ADD COLUMN "effective_from" date;--> statement-breakpoint

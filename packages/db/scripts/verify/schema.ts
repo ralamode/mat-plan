@@ -3392,6 +3392,13 @@ function chunk1bMigration(): { statements: string[]; backfill: string; guard: st
   );
   const guard = statements.find((st) => st.startsWith('DO $$'));
   assert.ok(guard, 'chunk 1 (b): the migration ships its row guard');
+  // The last breakpoint chunk is exactly the marked text: a statement beside the markers would run in
+  // production (node-postgres sends the chunk whole) and never here.
+  assert.equal(
+    statements.at(-1),
+    backfill,
+    'chunk 1 (b): the last statement is the marked backfill and nothing else',
+  );
   return { statements, backfill, guard };
 }
 
@@ -3522,7 +3529,15 @@ async function verifyChunk1b({ A_SCOPE }: VerifyContext): Promise<void> {
         ).map((r) => [r.id, r.from]),
       );
 
-    await tx.execute(backfill); // the migration's own text, verbatim, not interpolated input
+    // The migration's own text, verbatim, not interpolated input. PGlite reports `affectedRows`; the first
+    // run's count shows the field is read at all, so the second run's 0 cannot be a missing field.
+    const affected = async () =>
+      ((await tx.execute(backfill)) as unknown as { affectedRows?: number }).affectedRows;
+    const firstRun = await affected();
+    assert.ok(
+      (firstRun ?? 0) >= 4,
+      `chunk 1 (b): the first backfill run updates the four NULL probe rows at least (got ${firstRun})`,
+    );
     const after = await datesOf();
     for (const [what, id, expected] of cases) {
       assert.equal(after.get(id), expected, `chunk 1 (b): the backfill ${what}`);
@@ -3532,11 +3547,11 @@ async function verifyChunk1b({ A_SCOPE }: VerifyContext): Promise<void> {
       0,
       'chunk 1 (b): after the backfill no weekday row is left NULL (the fixtures’ rows included)',
     );
-    await tx.execute(backfill);
+    assert.equal(await affected(), 0, 'chunk 1 (b): a second run of the backfill touches no row');
     assert.deepEqual(
       await datesOf(),
       after,
-      'chunk 1 (b): a second run of the backfill changes no row',
+      'chunk 1 (b): a second run leaves every date as it was',
     );
 
     // The range: inclusive both ends, so a single-day period is from = to; reversed is refused by name.
@@ -3567,38 +3582,43 @@ async function verifyChunk1b({ A_SCOPE }: VerifyContext): Promise<void> {
       undefined,
       'chunk 1 (b): a period with no start yet (NULL effective_from) and a last day is accepted',
     );
-    // The stamps hold any UUID (validated by the shared uuidSchema, not the database).
-    assert.equal(
-      await failureOf(tx, (sp) =>
-        sp
-          .update(schema.programAssignmentWeekdays)
-          .set({ openedByChangeId: newId(), closedByChangeId: newId() })
-          .where(eq(schema.programAssignmentWeekdays.id, liveLive.id)),
-      ),
-      undefined,
-      'chunk 1 (b): both change-id stamps store a UUID',
+    // The stamps hold any UUID (validated by the shared uuidSchema, not the database), each in its column.
+    const opened = newId();
+    const closed = newId();
+    const stamped = await tx
+      .update(schema.programAssignmentWeekdays)
+      .set({ openedByChangeId: opened, closedByChangeId: closed })
+      .where(eq(schema.programAssignmentWeekdays.id, liveLive.id))
+      .returning({
+        opened: schema.programAssignmentWeekdays.openedByChangeId,
+        closed: schema.programAssignmentWeekdays.closedByChangeId,
+      });
+    assert.deepEqual(
+      stamped,
+      [{ opened, closed }],
+      'chunk 1 (b): both change-id stamps store the UUID sent, each in its own column',
     );
   });
 
-  // The guard: at the bound it passes, one past it the migration raises. Every NULL row counts,
-  // soft-deleted ones too, so the probe rows are soft-deleted (the live-only weekday key allows them).
+  // The guard: at the bound it passes, one past it the migration raises. Every NULL row counts: the
+  // first 1,000 are soft-deleted (the live-only weekday key allows them), the 1,001st is live.
   await rolledBack(async (tx) => {
     await tx.execute(backfill); // start from zero NULL rows: the fixtures' rows are dated first
     const block = await mkTemplateBlock(asTx(tx), A_SCOPE, 'chunk-1b-guard');
     const kid = await mkKid(tx, await householdOfBlock(tx, block), 'Weekday guard probe');
     const assignmentId = await mkAssignment(tx, { blockId: block, profileId: kid });
-    const plant = (n: number) =>
-      tx.execute(
-        sql`insert into program_assignment_weekdays (assignment_id, weekday, deleted_at)
-            select ${assignmentId}, g % 7, now() from generate_series(1, ${n}) g`,
-      );
-    await plant(WEEKDAY_BACKFILL_BOUND);
+    await tx.execute(
+      sql`insert into program_assignment_weekdays (assignment_id, weekday, deleted_at)
+          select ${assignmentId}, g % 7, now() from generate_series(1, ${WEEKDAY_BACKFILL_BOUND}) g`,
+    );
     assert.equal(
       await failureOf(tx, (sp) => sp.execute(guard)),
       undefined,
       `chunk 1 (b): the guard passes at ${WEEKDAY_BACKFILL_BOUND} NULL rows`,
     );
-    await plant(1);
+    // The 1,001st row is LIVE (the assignment holds no live weekday), so the raise depends on a live row
+    // being counted, not only soft-deleted ones.
+    await tx.insert(schema.programAssignmentWeekdays).values({ assignmentId, weekday: 0 });
     const tripped = await failureOf(tx, (sp) => sp.execute(guard));
     assert.match(
       tripped?.message ?? '(it did not raise)',
@@ -3626,6 +3646,6 @@ async function verifyChunk1b({ A_SCOPE }: VerifyContext): Promise<void> {
   );
 
   console.log(
-    "✓ chunk 1 (b): the four weekday columns are nullable with no default, and an insert that omits them stores NULL; the migration alters, guards, then backfills; its own backfill text gives a live or soft-deleted weekday of a live or soft-deleted assignment that assignment's active_from, keeps a set date, leaves no NULL and changes nothing on a second run; a single-day and a start-less period are accepted, a reversed one refused 23514 by name; the stamps store a UUID; the guard passes at 1000 NULL rows and raises at 1001",
+    "✓ chunk 1 (b): the four weekday columns are nullable with no default, and an insert that omits them stores NULL; the migration alters, guards, then backfills; its own backfill text gives a live or soft-deleted weekday of a live or soft-deleted assignment that assignment's active_from, keeps a set date, leaves no NULL and changes nothing on a second run; a single-day and a start-less period are accepted, a reversed one refused 23514 by name; the stamps store the UUID sent; a second run touches no row; the last statement is the marked backfill; the guard passes at 1000 NULL rows and raises at 1001 with a live row",
   );
 }

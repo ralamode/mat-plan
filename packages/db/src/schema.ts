@@ -1877,8 +1877,9 @@ export const programAssignments = pgTable(
 /**
  * program_assignment_weekday — WHICH DAYS an assignment is due, as rows (ADR 0007 decision 1). Due on D
  * is a lookup (a live row with `weekday = localWeekday(D)`), never arithmetic. FAM-1's put-on writes all
- * SEVEN (A2 §7); an athlete's own days arrive with Beta 1 G1's Change days (chunk 2w; ASSIGN-1's before),
- * which owes this table a privacy re-read, because it then becomes a child's weekly schedule.
+ * SEVEN (A2 §7); an athlete's own days arrive with Beta 1 G1's dated Put on or Change days (chunk 2w,
+ * whichever stores fewer than seven rows first; ASSIGN-1's before), which owes this table a privacy
+ * re-read, because it then becomes a child's weekly schedule.
  *
  * `weekday` is `0 = Sunday … 6 = Saturday`, `localWeekday`'s origin (`WEEKDAYS`); the CHECK inlines the
  * members and `db:verify` pins it to `WEEKDAYS` both ways, and proves the origin against literals.
