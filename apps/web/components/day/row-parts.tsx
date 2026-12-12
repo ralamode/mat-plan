@@ -329,15 +329,12 @@ export function RowInput({
   inputRef,
   className,
   last = true,
-  copyLineId,
 }: {
   r: ReturnType<typeof useRow>;
   item: DayItem;
   field: RowField;
   name: string;
   errorId: string;
-  /** L4: the item's copy line that names this set, when it shows ("Sets 3–4 copy set 2 (12)…"). */
-  copyLineId?: string;
   /** The item's other-unit note, when it shows (`rowUnitLine`). */
   unitNote?: UnitNote;
   tickRef: React.RefObject<HTMLButtonElement | null>;
@@ -380,12 +377,7 @@ export function RowInput({
         aria-label={DAY_COPY.fieldLabel(name, spoken)}
         aria-invalid={invalid || undefined}
         aria-describedby={
-          [
-            r.error ? errorId : null,
-            rowUnitLine(r, errorId, unitNote).id,
-            copy ? hintId : null,
-            copy ? copyLineId : null,
-          ]
+          [r.error ? errorId : null, rowUnitLine(r, errorId, unitNote).id, copy ? hintId : null]
             .filter(Boolean)
             .join(' ') || undefined
         }

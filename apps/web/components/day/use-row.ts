@@ -664,10 +664,13 @@ export function useRow(
     if (result.ok) {
       setAttempt(null);
       setTextState(EMPTY_TEXT);
+      // Stored reps other than the predicted ones did not come from the predicted set: the row
+      // claims no source until the page's data says one (L4; `rowResultSchema` carries no origins).
+      const from = result.values.reps === shown.reps ? copiedFrom : null;
       succeed(
-        storedFrom(result, copiedFrom),
-        copying && copiedFrom !== null
-          ? DAY_COPY.announce.loggedCopied(rowName(item, row), copiedFrom)
+        storedFrom(result, from),
+        copying && from !== null
+          ? DAY_COPY.announce.loggedCopied(rowName(item, row), from)
           : DAY_COPY.announce.logged(rowName(item, row)),
       );
       return;
@@ -956,6 +959,12 @@ export function useRow(
     otherUnit,
     error: shownError,
     logged,
+    /**
+     * What the writer holds once the write in flight lands, a tap kept behind it aside: Server
+     * Actions run one at a time, in the order sent, and a kept tap is sent only after the answer,
+     * so a later set's ✓ copies from this, not from what a kept tap shows (L4).
+     */
+    saved,
     /** The set the reps shown logged were copied from (L4), for the logged cell's "as set n". */
     copiedFrom,
     /** What an empty reps field copies (L4): its placeholder and hint. */

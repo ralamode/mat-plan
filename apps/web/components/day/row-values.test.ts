@@ -526,7 +526,7 @@ describe('the copy from the set before (L4, chunk 3a § L1-2)', () => {
   it('a copy equal to the prescription gives way to it (L2)', () => {
     expect(
       readTyped(bench, { quantity: '', reps: '' }, { copy: { reps: 8, set: 1 } }),
-    ).toMatchObject({ ok: true, shown: { reps: 8 } });
+    ).toMatchObject({ ok: true, shown: { reps: 8 }, copiedFrom: null });
   });
 
   it('the logged cell says "as set n" while set n shows the same reps, "copied" otherwise', () => {

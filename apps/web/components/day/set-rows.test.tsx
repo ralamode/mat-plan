@@ -17,7 +17,7 @@ import {
   yesterdayEditedAfterLogging,
   yesterdayHalfDone,
 } from '@mat-plan/shared/program/fixtures';
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createFakeDayActions } from '@/app/design/program/fakes';
@@ -1127,7 +1127,10 @@ describe('L4: an empty reps field copies the set before (chunk 3a § L1-2)', () 
   const tickOf = (set: number) => setTick(pp(), NAME, set);
   /** What a logged set's reps cell says of a copy ("as set 1", "copied"), or null. */
   const noteOf = (set: number) =>
-    tickOf(set).closest('tr')!.querySelector('span.block')?.textContent?.replace(/ /g, ' ') ?? null;
+    tickOf(set)
+      .closest('tr')!
+      .querySelector('span.block, label.block')
+      ?.textContent?.replace(/ /g, ' ') ?? null;
   const line = (from: number, to: number, n: number, value: number) =>
     DAY_COPY.copyLine(from, to, n, String(value));
   async function logSet(set: number, value: string) {
@@ -1143,7 +1146,7 @@ describe('L4: an empty reps field copies the set before (chunk 3a § L1-2)', () 
     expect(describedTexts(reps(2))).toEqual([]);
   });
 
-  it('shows the copy as a muted placeholder, never a value, named by a hint and the copy line', async () => {
+  it('shows the copy as a muted placeholder, never a value, described by its hint, with the copy line', async () => {
     mount(todayTwoPrograms, { copiesReps: true });
     // Nothing logged before set 2 yet: the prescription's, as today.
     expect(reps(2).getAttribute('placeholder')).toBe('6');
@@ -1153,7 +1156,8 @@ describe('L4: an empty reps field copies the set before (chunk 3a § L1-2)', () 
       expect(reps(set).getAttribute('placeholder')).toBe('8');
       expect(reps(set).value).toBe('');
       expect(reps(set).className.split(/\s+/)).toContain('placeholder:text-muted-foreground');
-      expect(describedTexts(reps(set))).toEqual([DAY_COPY.repsHint(8, 1), line(2, 4, 1, 8)]);
+      // One sentence each, not the line again (plan § L1-2; #1066 UX P2-2).
+      expect(describedTexts(reps(set))).toEqual([DAY_COPY.repsHint(8, 1)]);
     }
     // Reps only, never a load.
     expect(setField(pp(), NAME, 2, SPOKEN.lb).getAttribute('placeholder')).toBe('20');
@@ -1229,8 +1233,47 @@ describe('L4: an empty reps field copies the set before (chunk 3a § L1-2)', () 
     // A logged set's reps are a Change field here (the live page's shape since 12d).
     expect(reps(2).value).toBe('8');
     expect(noteOf(2)).toBe(DAY_COPY.asSet(1));
+    // The note labels and describes the field, and shares its 44px: the field is h-7 above it, so
+    // the row keeps its height when the save answers (#1066 UX P1-1, P2-3).
+    const note = tickOf(2).closest('tr')!.querySelector('label.block')!;
+    expect(note.getAttribute('for')).toBe(reps(2).id);
+    expect(describedTexts(reps(2))).toContain(note.textContent);
+    expect(reps(2).className.split(/\s+/)).toContain('h-7');
+    expect(reps(2).className.split(/\s+/)).not.toContain('h-11');
     fireEvent.change(reps(2), { target: { value: '9' } });
     expect(noteOf(2)).toBeNull();
+    // Typed over, the field is 44px again on its own.
+    expect(reps(2).className.split(/\s+/)).toContain('h-11');
+  });
+
+  it('names only the sets that copy: a typed set between them splits the line', async () => {
+    mount(todayTwoPrograms, { copiesReps: true });
+    await logSet(1, '8');
+    fireEvent.change(reps(3), { target: { value: '7' } });
+    expect(within(pp()).getByText(line(2, 2, 1, 8))).toBeTruthy();
+    expect(within(pp()).getByText(line(4, 4, 1, 8))).toBeTruthy();
+    expect(within(pp()).queryByText(line(2, 4, 1, 8))).toBeNull();
+  });
+
+  it('copies what the writer will hold, not what a tap kept behind a save shows (#1066 F1)', async () => {
+    const { control, hold } = mountHeld(todayTwoPrograms, undefined, { copiesReps: true });
+    await logSet(1, '8');
+    const gate = (hold.gate = held());
+    await logSet(2, '10');
+    // A second tap a second later: an un-tick kept until set 2's save answers and sent after it,
+    // so set 3's ✓, sent before it, is filled by the writer from set 2's 10.
+    await press(tickOf(2));
+    expect(reps(3).getAttribute('placeholder')).toBe('10');
+    expect(within(pp()).getByText(line(3, 4, 2, 10))).toBeTruthy();
+    await press(tickOf(3));
+    expect(noteOf(3)).toBe(DAY_COPY.asSet(2));
+    await gate.resolve();
+    const stored = item(control.plan, 'Heavy B', NAME).rows.find((r) => r.set === 3)!.logged;
+    expect(stored?.values.reps).toBe(10);
+    expect(stored?.origins?.reps).toEqual({ origin: 'copied', set: 2 });
+    // Set 2's kept un-tick has gone through: set 3 keeps 10, no longer what set 2 shows.
+    await waitFor(() => expect(control.actions.untickRow).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(noteOf(3)).toBe(DAY_COPY.copied));
   });
 
   it('a fast ✓ on set 3 while set 2 saves copies what set 2 shows, not the page’s data', async () => {
@@ -1239,7 +1282,8 @@ describe('L4: an empty reps field copies the set before (chunk 3a § L1-2)', () 
     await logSet(2, '9');
     expect(tickOf(2).getAttribute('aria-busy')).toBe('true');
     expect(reps(3).getAttribute('placeholder')).toBe('9');
-    expect(describedTexts(reps(3))).toEqual([DAY_COPY.repsHint(9, 2), line(3, 4, 2, 9)]);
+    expect(describedTexts(reps(3))).toEqual([DAY_COPY.repsHint(9, 2)]);
+    expect(within(pp()).getByText(line(3, 4, 2, 9))).toBeTruthy();
     // Set 1, before any logged set, copies nothing.
     expect(reps(1).getAttribute('placeholder')).toBe('6');
     await press(tickOf(3));

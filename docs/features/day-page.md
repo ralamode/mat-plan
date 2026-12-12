@@ -596,17 +596,23 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     `copiesReps`** (`DayScreenProps`): the live page passes it in the commit that makes its writer
     copy (2c), so what the screen shows and what the ✓ stores change in one deploy; the preview
     passes it, since its fake already copies.
-    - **One rule:** `rowCopy` (`@mat-plan/shared`, value-origins.ts) over the rows **as they show**:
-      each set row reports its logged reps to its `SetItem` (`useReports`, a layout effect), so a
-      fast ✓ on set 3 while set 2 is still saving copies what set 2 shows, not the page's data.
+    - **One rule:** `rowCopy` (`@mat-plan/shared`, value-origins.ts) over the rows **as the writer
+      will hold them**: each set row reports the reps it has saved or in flight (`useRow`'s
+      `saved`) to its `SetItem` (`useReports`, a layout effect, only where the page copies), so a
+      fast ✓ on set 3 while set 2 is still saving copies set 2's. 🔴 Never what a tap kept behind a
+      save shows: Server Actions run one at a time in the order sent, and a kept tap is sent after
+      the answer, so set 3's ✓ reaches the writer before set 2's kept un-tick (#1066 F1). A row
+      with a write or kept tap and nothing saved reports `busy`. When a ✓'s stored reps differ from
+      the predicted ones, the row claims no source.
       `readTyped` fills with `fillRowWithOrigins`, the writer's fill, and predicts `copiedFrom`
       from its origins, an un-ticked set's held origins included (L5).
     - **The copy is a placeholder, never a value, and is never sent:** typing "10" gives "10", and
       an empty ✓ sends no `reps` key (the writer fills and marks it `copied`; a sent number would be
       `typed` for good). Muted with `placeholder:text-muted-foreground` (AA on the card).
-    - **Said:** each empty reps field is described by a hidden hint ("12 reps, as set 2") and by
-      the item's copy line ("Sets 3–4 copy set 2 (12). Change any that differ."), which names only
-      sets whose reps field is empty. A ✓ that took the copy says "… logged, copied from set 2";
+    - **Said:** each empty reps field is described by a hidden hint ("12 reps, as set 2"), one
+      sentence; the item's copy line ("Sets 3–4 copy set 2 (12). Change any that differ.") is seen,
+      not described, one per run of adjacent sets that copy one set, naming only sets whose reps
+      field shows empty (not typed, not `busy`). A ✓ that took the copy says "… logged, copied from set 2";
       one with reps typed (even equal to the copy) says "… logged".
     - **The logged cell** reads "as set n" while set n shows logged with the same reps, "copied"
       otherwise (set n un-ticked or changed). `rowResultSchema` carries no origins, so a write's
@@ -614,7 +620,11 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       `origins.reps`; an un-tick keeps it for the re-tick that restores the entry. Where the page
       offers Change, a logged set's reps are a Change field, and the note sits under it until a
       number is typed over it (the e2e walk caught its absence there; the unit mount has no Change
-      unless asked).
+      unless asked). There it **shares the field's 44px**: the field is `h-7` (1.75rem) and the
+      note a 1rem `<label>` for it, so the row keeps its height when the save answers and when a
+      keystroke drops the note, a tap on the note focuses the field, and the field is described by
+      it (#1066 UX P1-1). At 200% text in the narrowest column "as set 12" can still wrap to two
+      lines and grow the row.
     - Tests: `set-rows.test.tsx` "L4: an empty reps field copies the set before",
       `row-values.test.ts` "the copy from the set before".
 
