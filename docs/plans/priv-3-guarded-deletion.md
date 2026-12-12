@@ -2371,6 +2371,29 @@ R3-2 closed, P0 0 · P1 0. One new P2, folded (one clause): if the hold's PR has
 2026-12-17, the entry is deleted at 7 days 6 hours, as the notice says. The five retention choices
 were then decided by the maintainer (lane/erasure/3c-retention), so their "proposed" marks are gone.
 
+### As built · 3c-i (2026-12-11)
+
+- **The lock statement is unchanged.** `db:verify` pins it and `lockOrderOf`'s first three arms from
+  the source, so `LOCK_SCOPES` reaches the lock through `lockOrderOf` and `rowsFor`: the workout and
+  item grains' block is a lock-only scope `walkOf` never reaches. The household, athlete and program
+  lock orders are byte-identical. `verifyLocks` pins each new grain's list as `program_blocks`, then
+  the grain's tables, and P6c and P6d pin which blocks the lock-only scope takes.
+- **The program grain keeps one half.** The own and foreign halves are the workout and item grains'
+  (`workoutRefsRows`, `itemRefsRows`); `programRefsRows`' program form and `remove-programs` are
+  unchanged. `ErasurePreflightRefused` gains an optional `half`; without one its text is 3b's.
+- **`preflightNotes` prints no halves yet**: the entries are 3c-ii's.
+- **Two proofs beyond R3c-8**, each added because a mutation stayed green without it: a target
+  replaced between the resolve and the lock (PGlite has one connection, so a proxy deletes the row and
+  writes one with the same `public_id` before the core's first `FOR UPDATE`; mutations 889, 890), and
+  `ITEM_GRAPH`'s scopes read alone, before the core's household conjunct (mutation 895).
+- **Mutations 870–899** (board, 2026-12-11), every one red on its `.expect`; 206, 833, 834, 844, 846,
+  849, 864 and 865 regenerated with their first reds unchanged. 896's added statement also sets a
+  `pattern`, since a `movements` CHECK requires one when `household_id` is null. **Not covered, the
+  block being full:** an `ITEM_EDGES` entry removed (the same `grainEdges` check 899 proves for
+  `WORKOUT_EDGES`), `movements`' exactly-1 (898 proves `workouts`'), the remaining scope conjuncts one
+  by one (893 and 894 prove one each), and `halfRefused`'s loop order (885 proves the halves' order).
+  Filed as a Tech-Debt (Beta 1) row.
+
 ## Goal
 
 Today a household deletion is a hand-typed procedure in [runbooks.md](../runbooks.md) → "Delete a
