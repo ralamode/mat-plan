@@ -2833,6 +2833,87 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     accounts, the signed form, the full copy, the questions asked first, the day-7 re-confirm),
     whether the job does it, an operator still does, or the notice changes.
 
+<a id="purge-1"></a>
+
+- **PURGE-1 — the waitlist and unused invitations are cleared on a schedule, not by hand.**
+  _(maintainer, 2026-12-11; Beta 1, before the first invite.)_ Two stores of email addresses, from people waiting to be
+  invited and from invited adults who never set up, have retention rules that only a person carries
+  out. The published notice says so ("a clean-up we run by hand"):
+  - **The waitlist at Clerk**, emptied by hand today: an entry is removed when its invitation goes
+    out, every remaining entry every 30 days, and any entry at once on request
+    ([runbooks.md](./runbooks.md) → "Clear the waitlist"; notice "How long we keep it").
+  - **Unused admissions** (`admissions`, migration `0034`, the database's first email column). The
+    table has no writer yet, so this clean-up is the stated rule from chunk 2w, when the admit
+    correction writes the table and its purge. An unused admission is deleted at a weekly clean-up
+    once 30 days have passed since it expired ([runbooks.md](./runbooks.md) → "Purge expired
+    admissions"; [data inventory](./privacy/data-inventory.md) §8). Before each apply, the same run
+    looks up each listed address's signed consent form and emails. If the signer has no household
+    and was admitted at no other address (the runbook's check), the form and emails are deleted with
+    the address, as the notice says.
+
+  Both are marked ⚠️ "By hand: nothing enforces it" in the inventory, and a missed week would hold an
+  address longer than the notice says. This row makes the scheduled parts of the two clean-ups a job.
+  - **Decided** _(maintainer, 2026-12-11)_: the scheduled parts of the two clean-ups become a job.
+    Nothing else is decided.
+  - **Open:**
+    1. **Where it runs, and with what.** No scheduled job writes anything today: the two scheduled
+       workflows (CodeQL, the sign-in drift check) only read, and `apps/web/vercel.json` sets no cron
+       ([ADR 0007](./decisions/0007-scheduling-model.md), context fact 3). The options are a scheduled
+       GitHub Actions workflow and a Vercel cron route. Either one holds a production database
+       credential and a Clerk secret key, and runs unattended. No workflow holds the production Clerk
+       key today, and that key reads every account's email, name and picture. It gets its own plan
+       with the security lens. Whichever of this job and `DEL-1`'s erase job ships first is the app's
+       first automated write to production. The two, with `PRIV-3` item 2's purge window `N`, should
+       share one scheduler rather than build three.
+    2. **What it may delete, exactly.** Admissions: exactly the purge's predicate as chunk 2w ships it
+       (unused, expired 30 or more days ago). A used admission is never its target. Whether an unused
+       join admission falls in that predicate is a question for 2w and `INVITE-1`, not decided here.
+       The waitlist: the job replaces the every-30-days step only. Removal when an invitation goes
+       out, and removal on request, stay, and the plan says who does each. Removing each entry once
+       it is 30 days old, instead of every entry every 30 days, would keep most entries longer. That
+       is the maintainer's decision and changes the notice.
+    3. **The consent-form step.** The notice's rule is that the form and its emails go when the
+       invited address does. An option that separates the two changes the notice and is the
+       maintainer's decision. The address is the only link to the form (nothing in the database
+       points to it), so the check has to come before the delete, as the runbook orders it today.
+       - The option that changes nothing: the job reports how many admissions are due, and the purge
+         of those stays operator-run after the form check. Or the job purges only admissions an
+         operator has cleared. Nothing changes only while the notice and §8 keep "by hand" for the
+         invited address and the form.
+       - Deleting first and reminding later, with no address, leaves no way to find the form.
+       - Keeping an admission until the operator confirms, with the notice stating an automatic
+         schedule, holds the address past its stated date.
+         That changes how long the address is kept.
+       - Either way, an admission the job has not removed stays removable by "Delete a household"
+         step 5b and by "Consent withdrawal", "Before setup".
+    4. **Dry run, record and failure.** No address reaches stdout, a workflow log (public on this
+       repo), an error body or Sentry, in a dry run or in a failure. The purge's address-listing dry
+       run is never run by the job. Also open: what a run records (counts and dates, never an
+       address, as the runbook's ops notes do today), where that record lives and for how long,
+       whether a first run is dry, and how a failed or skipped run reaches a person. `SEC-5b` has the
+       same question open: a scheduled run nobody is told about is not a control.
+    5. **Clerk's side.** The job does not revoke or delete a Clerk invitation unless the maintainer
+       decides it should; deleting the admission leaves Clerk's copy of the address. The waitlist
+       call must remove an entry, not reject it, and read the removal back. The inventory's two ⏳
+       items (§8: what Clerk keeps after a waitlist entry is removed; §7: an invitation's retention)
+       stay open: automation
+       does not answer them.
+    6. **The notice and inventory wording** once the clean-ups are automatic: "by hand" and the ⚠️
+       go only for the parts the job enforces (the consent form's ⚠️ stays), and the notice states the schedule the job actually keeps. Inventory §7 also records what
+       the runner (GitHub or Vercel) newly holds and handles.
+  - **Depends on** the admit correction's purge (chunk 2w): the job runs that purge on a schedule and
+    adds no second delete path for admissions. Clerk's waitlist removal goes through Clerk's Backend
+    API, which nothing in the repo calls for the waitlist today. Confirm the call against the
+    installed version before planning.
+  - **Release: Beta 1, gate 1a, before "Invite family 1"** _(maintainer, 2026-12-11)_. It sits on
+    the invite's path next to the `OPS-3` drill ([beta-1.md](./milestones/beta-1.md) → "What gates
+    the invite without being on the path"). **It owes its own plan before it is built:** where the
+    job runs, its secrets and its permissions, so the security and privacy lenses apply.
+  - **Owes when it is planned:** a plan with its panel (a runner that writes production: the plan
+    threshold, the security and privacy lenses, and a Codex read in round 1). The notice and the
+    [data inventory](./privacy/data-inventory.md) are updated in the same PR as the behaviour. The
+    runbook's two sections say what the job does and what is still done by hand.
+
 ## AUDIT-1 — baseline audit fix queue ([report](./audits/2026-09-30-baseline.md))
 
 `review-pr` in audit mode over the whole repo at `78ec41a` (2026-09-30): **2 P0 · 5 P1 · 7 P2**, plus
