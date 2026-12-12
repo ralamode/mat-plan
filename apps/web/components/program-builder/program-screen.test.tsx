@@ -940,19 +940,42 @@ describe('keepAboveBar: the focused control clears a bar that grew (P2b)', () =>
   afterEach(() => vi.restoreAllMocks());
   const rect = (el: HTMLElement, top: number, bottom: number) =>
     vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({ top, bottom } as DOMRect);
-  function setup(where: 'page' | 'bar' | 'dialog') {
+  // The bar's top is at 500 after growing by `grew` (40 unless said): its old top was at 540.
+  function setup(
+    where: 'page' | 'bar' | 'dialog',
+    [top, bottom]: [number, number] = [480, 540],
+    grew = 40,
+  ) {
     document.body.innerHTML = `<button id="page">x</button><div role="dialog"><button id="dialog">y</button></div><div id="bar"><button id="in-bar">z</button></div>`;
     const bar = document.getElementById('bar')!;
     rect(bar, 500, 600);
     const target = document.getElementById(where === 'bar' ? 'in-bar' : where)!;
-    rect(target, 480, 540);
+    rect(target, top, bottom);
     target.focus();
     const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
-    keepAboveBar(bar);
+    keepAboveBar(bar, grew);
     return scrollBy;
   }
   it('scrolls a covered control clear, with 8px to spare', () => {
     expect(setup('page')).toHaveBeenCalledWith(0, 48);
+  });
+  it('a control that showed above the old top only, now wholly under the bar, is lifted too', () => {
+    expect(setup('page', [510, 530])).toHaveBeenCalledWith(0, 38);
+  });
+  it('not for a control below the screen: the parent scrolled away from it (UX-2)', () => {
+    // Below the bar's bottom, as it is when scrolled off, or under a bar not stuck at the page's end.
+    expect(setup('page', [700, 744])).not.toHaveBeenCalled();
+  });
+  it('not for a control the parent scrolled behind the old bar: the growth did not cover it', () => {
+    expect(setup('page', [540, 584])).not.toHaveBeenCalled();
+    // A pixel higher, it showed above the old top, and the growth covered it.
+    expect(setup('page', [539, 583])).toHaveBeenCalledWith(0, 91);
+  });
+  it('after a reflow (`Infinity`), a control below the screen is lifted: the zoom moved it there', () => {
+    expect(setup('page', [700, 744], Infinity)).toHaveBeenCalledWith(0, 252);
+  });
+  it('not for a control above the bar', () => {
+    expect(setup('page', [400, 500])).not.toHaveBeenCalled();
   });
   it('not for a control in the bar (Move back itself), nor in a dialog', () => {
     expect(setup('bar')).not.toHaveBeenCalled();
@@ -966,7 +989,7 @@ describe('keepAboveBar: the focused control clears a bar that grew (P2b)', () =>
     rect(bar, 500, 600);
     rect(document.body, 0, 2000);
     const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
-    keepAboveBar(bar);
+    keepAboveBar(bar, 40);
     expect(scrollBy).not.toHaveBeenCalled();
   });
 });
