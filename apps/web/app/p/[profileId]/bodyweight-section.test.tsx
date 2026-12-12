@@ -9,7 +9,11 @@ import {
   SURE_GRACE_MS,
 } from '@mat-plan/shared';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { StrictMode } from 'react';
+import { compile } from 'tailwindcss';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The form imports the Server Action module ('use server'), which cannot be evaluated under jsdom
@@ -79,6 +83,52 @@ const clientId = () =>
 const logButton = () => screen.getByRole('button', { name: BODYWEIGHT_COPY.logLabel });
 const field = () => screen.getByLabelText(BODYWEIGHT_COPY.weightLabel) as HTMLInputElement;
 
+// Which of a class list's classes set padding or a border width, for the narrow: minimum width
+// case below, as the repo's own Tailwind compiles them: a hand-written list of spellings falls
+// behind Tailwind (`border-[thin]`, `border-[calc(…)]`, `[padding-inline:4px]` were all missed by
+// one). Variants are dropped first, at the last `:` outside a `[…]` or `(…)`, so a typed value like
+// px-[length:4px] stays whole and the app's own variants (narrow:) need no stylesheet. A child or
+// placeholder variant (`*:px-2`, `placeholder:px-2`) is counted too: stricter, never looser. Core Tailwind's theme only: an app spacing token or
+// @utility in globals.css would compile to nothing here.
+const utility = (cls: string) => {
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < cls.length; i++) {
+    if (cls[i] === '[' || cls[i] === '(') depth++;
+    else if (cls[i] === ']' || cls[i] === ')') depth--;
+    else if (cls[i] === ':' && depth === 0) start = i + 1;
+  }
+  return cls.slice(start);
+};
+// The app's own tailwindcss (apps/web/node_modules), the version that builds its CSS.
+const TAILWIND_CSS = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../node_modules/tailwindcss/index.css',
+);
+const TAILWIND_SOURCE = readFileSync(TAILWIND_CSS, 'utf8');
+/** The properties a class's utility sets. A fresh compile per class: `build` accumulates. */
+const propertiesOf = async (cls: string) => {
+  const tailwind = await compile("@import 'tailwindcss';", {
+    base: dirname(TAILWIND_CSS),
+    loadStylesheet: async () => ({
+      path: TAILWIND_CSS,
+      base: dirname(TAILWIND_CSS),
+      content: TAILWIND_SOURCE,
+    }),
+  });
+  // Only the utilities layer: preflight above it sets padding on every element.
+  const utilities = tailwind.build([utility(cls)]).split('@layer utilities')[1] ?? '';
+  return [...utilities.matchAll(/^\s*([a-z-]+):/gm)].map((match) => match[1]);
+};
+const PADDING = /^padding/;
+const BORDER_WIDTH = /^border(-(top|right|bottom|left|inline|block)(-(start|end))?)?(-width)?$/;
+const setting = async (classes: string[], property: RegExp) => {
+  const sets = await Promise.all(
+    classes.map(async (cls) => (await propertiesOf(cls)).some((name) => property.test(name))),
+  );
+  return classes.filter((_, i) => sets[i]);
+};
+
 describe('BodyweightSection — its states', () => {
   it('is headed "Bodyweight", and named so, in EVERY state (folded too)', () => {
     for (const props of [
@@ -109,7 +159,7 @@ describe('BodyweightSection — its states', () => {
     expect(screen.queryByText(new RegExp(`^${LAST_TIME_PREFIX}`))).toBeNull();
   });
 
-  it('at narrow: the field keeps room for the widest weight: its digits in ch, plus the input’s padding and border', () => {
+  it('at narrow: the field keeps room for the widest weight: its digits in ch, plus the input’s padding and border', async () => {
     // The class types the widest weight's length and INPUT_CLASS's px-3 + border by hand (Tailwind
     // needs a literal). This ties both to the constants they come from, so a change to the bounds,
     // the decimals or the input's padding fails here instead of leaving a stale minimum (wider than
@@ -125,15 +175,12 @@ describe('BodyweightSection — its states', () => {
     // and border-width class, at any variant (narrow:px-2 applies exactly where the minimum does),
     // so an override added beside px-3 or border cannot leave the sum stale.
     const inputClasses = field().className.split(' ');
-    const utility = (cls: string) => cls.slice(cls.lastIndexOf(':') + 1);
-    const PADDING = /^p[xytrblse]?-/;
-    const BORDER_WIDTH = /^border(-[xytrblse])?(-\d+|-\[[^\]]+\])?$/;
     expect(
-      inputClasses.filter((cls) => PADDING.test(utility(cls))),
+      await setting(inputClasses, PADDING),
       'px-3 is the 1.5rem (0.75rem each side), and no other padding class',
     ).toEqual(['px-3']);
     expect(
-      inputClasses.filter((cls) => BORDER_WIDTH.test(utility(cls))),
+      await setting(inputClasses, BORDER_WIDTH),
       'border is the 2px (1px each side), and no other border width',
     ).toEqual(['border']);
     const wrapperClasses = field().parentElement!.className.split(' ');
@@ -141,6 +188,46 @@ describe('BodyweightSection — its states', () => {
     expect(inputClasses, 'the input is text-base').toContain('text-base');
     expect(wrapperClasses, 'the wrapper is text-base, as the input is').toContain('text-base');
     expect(wrapperClasses).toContain(`narrow:min-w-[calc(${widestChars}ch+1.5rem+2px)]`);
+  });
+
+  it('the padding and border-width filter above sees what Tailwind compiles, variants dropped', async () => {
+    // The case above is only as strict as its filter. One row per way it could go blind: a variant
+    // left on (Tailwind alone does not know narrow:), a `:` inside brackets taken for a variant, the
+    // important marker, a typed or arbitrary value, and a colour or text class taken for a width.
+    const padding = [
+      'narrow:px-2',
+      'md:!px-2',
+      'px-2!',
+      'pe-1',
+      'pbs-1',
+      'narrow:px-[length:4px]',
+      'supports-[display:grid]:py-1',
+      '[&>*]:p-1',
+      'narrow:[padding-inline:4px]',
+    ];
+    const borderWidth = [
+      'narrow:border-0',
+      'border-2!',
+      'border-be',
+      'border-[0.5rem]',
+      'border-[thin]',
+      'border-[calc(1px+1px)]',
+      'narrow:border-[length:var(--w)]',
+      'border-(line-width:--w)',
+      '[border-width:2px]',
+      'narrow:[border:3px_solid]',
+    ];
+    const neither = [
+      'border-input',
+      'border-[#fff]',
+      'border-(--c)',
+      'border-spacing-2',
+      'placeholder:text-muted-foreground',
+      'text-base',
+    ];
+    const all = [...padding, ...borderWidth, ...neither];
+    expect(await setting(all, PADDING)).toEqual(padding);
+    expect(await setting(all, BORDER_WIDTH)).toEqual(borderWidth);
   });
 
   it('the ✓ fills while a weight waits to be sent, and goes back to outline when emptied (3b-life-b B3)', () => {
