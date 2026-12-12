@@ -885,6 +885,10 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
   `typed` works on the native re-render, but the full fix also needs native `autofocus` so the
   refusal is seen before hydration, no focus theft at hydration, Restore's unhydrated answer, and the
   byte-identical refusal matrix kept. The log lists v2's shape.
+- **v2 plan in review (2026-12-12).** Un-parked for the plan only (board, 2026-12-12):
+  [plan](./plans/td-unhydrated-refusal.md), v2 above v1. It adds one gap v1 missed: an unhydrated
+  `stale` rename answer is never latched, so the echo must seed the stale callout too, or a plain
+  Save would overwrite the newer name. Implementation is a later claim, after the plan merges.
 - **Trigger:** a report of a blank form after a refusal on a slow phone, or the next PR that
   changes the add or rename form.
 - **Severity:** low (a refusal path, a slow phone, nothing written).
