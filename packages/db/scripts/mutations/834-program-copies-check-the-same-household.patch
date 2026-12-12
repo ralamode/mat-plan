@@ -16,5 +16,5 @@ index 7bac513b..017b341f 100644
 +           WHERE b.household_id = sb.household_id AND ${about(sql`sb.id`, sql`src.id`)}`,
 +    ),
    };
-   if (!('blocks' in scope)) return refs;
+   if (!('blocks' in of)) return refs;
    return {

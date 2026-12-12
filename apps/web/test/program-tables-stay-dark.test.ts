@@ -90,6 +90,10 @@ describe('the program tables stay dark (FAM-1 4a-i, 4b, 5)', () => {
     'packages/db/src/writers/program/',
     // PRIV-3's household graph: see NEW_TABLES_ALLOWED.
     'packages/db/src/erasure/graph.ts',
+    // PRIV-3 3c-i's lock map (`LOCK_SCOPES`) names the program tables as values (`{ table:
+    // schema.workouts }`), as the graph does: no query, no barrel re-export, no `apps/web` import
+    // (`test/program-imports.test.ts`); only an operator's correction or `db:verify` runs the core.
+    'packages/db/src/erasure/erase.ts',
   ];
   const files = [
     ...globSync('apps/web/**/*.{ts,tsx}', { cwd: REPO }),

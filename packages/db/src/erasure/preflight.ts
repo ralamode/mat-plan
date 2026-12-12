@@ -370,15 +370,15 @@ export async function programRefsRows(
 ): Promise<Record<WorkoutPreflightCheck, number[]>>;
 export async function programRefsRows(
   exec: Reads,
-  scope: ProgramRefsScope,
+  of: ProgramRefsScope,
   except: IdIn | null,
 ): Promise<Record<ProgramPreflightCheck, number[]> | Record<WorkoutPreflightCheck, number[]>> {
   const counted = (profile: SQL) => (except === null ? sql`true` : sql`NOT ${except(profile)}`);
   const about: (block: SQL, workout: SQL) => SQL =
-    'blocks' in scope
-      ? scope.blocks
+    'blocks' in of
+      ? of.blocks
       : (block: SQL, workout: SQL) =>
-          sql`(${block} = ${scope.workout.blockId} AND ${workout} = ${scope.workout.id})`;
+          sql`(${block} = ${of.workout.blockId} AND ${workout} = ${of.workout.id})`;
   const refs = {
     targets: await ids(
       exec,
@@ -397,12 +397,12 @@ export async function programRefsRows(
     ),
     copies: await ids(exec, workoutCopiesAcross(about)),
   };
-  if (!('blocks' in scope)) return refs;
+  if (!('blocks' in of)) return refs;
   return {
     assignments: await ids(
       exec,
       sql`SELECT a.id FROM program_assignments a
-           WHERE ${scope.blocks(sql`a.block_id`)} AND ${counted(sql`a.profile_id`)}`,
+           WHERE ${of.blocks(sql`a.block_id`)} AND ${counted(sql`a.profile_id`)}`,
     ),
     ...refs,
   };

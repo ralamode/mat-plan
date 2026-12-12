@@ -9,5 +9,5 @@ index 7bac513b..338250e4 100644
 -    copies: await ids(exec, workoutCopiesAcross(about)),
 +    copies: [],
    };
-   if (!('blocks' in scope)) return refs;
+   if (!('blocks' in of)) return refs;
    return {
