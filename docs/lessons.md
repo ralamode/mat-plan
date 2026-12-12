@@ -723,6 +723,18 @@ same-origin` (`REFERRER_POLICY`); never `serverActions.allowedOrigins: ['null']`
   `vitest run <file> --reporter=json --outputFile=<out>.json` and sort `assertionResults` by
   `duration`; tests at 1–2s alone are the ones load pushes past 5s.
 
+- **A sheet test that waits for the re-read, then asserts what `onReturned` does, fails under
+  load.** → `extras.test.tsx`'s "Undo lasts…" (2026-12-12, red on a PR's `quality`) waited for an
+  Add's new extra to be listed, then expected Undo gone. The write re-reads in its own answer, so
+  the list changes at once. Undo is withdrawn from the sheet's `onReturned`, and Radix's focus scope
+  runs that in a `setTimeout(0)` after the close (`@radix-ui/react-focus-scope` 1.3.1,
+  `dist/index.mjs:109`), so a loaded runner can poll between the two. → **Wait for something set
+  in the same callback as the assertion's subject** (focus on the new card, the announcement), never
+  for the read. **Reproduce it:** in the one test, `vi.spyOn(globalThis, 'setTimeout')` and pass a
+  0 ms timer on to the real one as 120 ms only when `new Error().stack` names `react-focus-scope`.
+  The racy version then fails every time. Delaying every 0 ms timer hides the race, because
+  Testing Library's `act` flush waits on one too.
+
 - **Load timeouts that look like failures.** → Several lanes ran `pnpm verify`, `pnpm e2e:local`,
   `db:mutations` and the pre-push suite on one machine at once (2026-11-17, a load average around
   200). Tests failed at vitest's 5s default and Playwright waits expired, across unrelated files,
