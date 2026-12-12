@@ -14,9 +14,11 @@ import {
   ErasureAthleteNotInHousehold,
   ErasureCountMismatch,
   ErasureForeignRow,
+  ErasureItemNotInHousehold,
   ErasurePreflightRefused,
   ErasureProgramNotInHousehold,
   ErasureTargetNotFound,
+  ErasureWorkoutNotInHousehold,
   type ErasureReport,
 } from '../../src/erasure/erase';
 import {
@@ -42,6 +44,7 @@ import {
   EXPECT_ATHLETE_BLOCKS,
   EXPECT_ATHLETE_ID_TAIL,
   EXPECT_ERASED_ROWS,
+  GRAIN_NOT_FOUND,
   grainIssue,
   missingRestatementIssue,
   NOT_FOUND,
@@ -796,6 +799,32 @@ describe("the athlete's output (R3-3, PF5, PV1, PV2)", () => {
     expect(NOT_FOUND.athlete).toMatch(/^NOT FOUND: athlete not in this household/);
   });
 
+  it("the workout's and the item's NOT FOUND say what missed, and hold no id (PRIV-3 3c)", () => {
+    expect(GRAIN_NOT_FOUND.workout).toMatch(
+      /^NOT FOUND: the workout is not in this household's programs \(.*a legacy program's.*\); nothing to erase$/,
+    );
+    expect(GRAIN_NOT_FOUND.item).toMatch(
+      /^NOT FOUND: the item is not this household's own \(.*a shared-catalog item.*\); nothing to erase$/,
+    );
+    for (const text of Object.values(GRAIN_NOT_FOUND)) {
+      expect(text).not.toMatch(/[0-9a-f]{8}-/);
+    }
+  });
+
+  it('the pre-flight note at the workout and item grains names an athlete or another household (PRIV-3 3c)', () => {
+    for (const grain of ['workout', 'item'] as const) {
+      const report = {
+        grain,
+        preflights: { targets: 1 },
+        counts: [],
+        total: 0,
+      } as unknown as ErasureReport;
+      expect(lineText(preflightNotes(report)[0])).toContain(
+        'until an athlete or another household stops depending on these rows',
+      );
+    }
+  });
+
   it("the athlete's NOT FOUND says yes or no for any other household, and names none (Codex 3)", () => {
     expect(lineText(elsewhereLine(false))).toMatch(new RegExp(`^${ELSEWHERE_PREFIX}no \\(`));
     expect(lineText(elsewhereLine(true))).toMatch(
@@ -839,6 +868,50 @@ describe("the athlete's output (R3-3, PF5, PV1, PV2)", () => {
       );
     });
 
+    it('passes a workout report inside the workout tables, and refuses one outside them (PRIV-3 3c, R3c-1)', () => {
+      expect(
+        grainIssue(
+          'workout',
+          report('workout', {
+            prescription_quantities: 2,
+            prescriptions: 2,
+            block_day_workouts: 1,
+            workouts: 1,
+            program_blocks: 0,
+          }),
+        ),
+      ).toBeNull();
+      // The block is locked, never walked: a workout report that counts it refuses.
+      expect(grainIssue('workout', report('workout', { workouts: 1, program_blocks: 1 }))).toMatch(
+        /^aborted: the workout erasure counted rows outside the workout's tables \(program_blocks\); rolled back, nothing erased$/,
+      );
+      expect(grainIssue('workout', report('workout', { workouts: 1, sessions: 1 }))).toMatch(
+        /outside the workout's tables \(sessions\)/,
+      );
+    });
+
+    it('passes an item report inside the item tables, and refuses one outside them (PRIV-3 3c, R3c-2)', () => {
+      expect(
+        grainIssue(
+          'item',
+          report('item', {
+            prescription_quantities: 1,
+            prescriptions: 1,
+            movement_equipment: 2,
+            movement_muscles: 3,
+            movements: 1,
+          }),
+        ),
+      ).toBeNull();
+      // A log naming the item is the `logs` check's, never a row the item grain removes.
+      expect(grainIssue('item', report('item', { movements: 1, entries: 1 }))).toMatch(
+        /^aborted: the item erasure counted rows outside the item's tables \(entries\); rolled back, nothing erased$/,
+      );
+      expect(grainIssue('item', report('item', { movements: 1, workouts: 1 }))).toMatch(
+        /outside the item's tables \(workouts\)/,
+      );
+    });
+
     it('refuses a report of another grain than the one asked for, either way', () => {
       expect(grainIssue('athlete', report('household', { profiles: 1 }))).toMatch(
         /^aborted: the erasure was asked for athlete grain and reported household grain/,
@@ -849,6 +922,12 @@ describe("the athlete's output (R3-3, PF5, PV1, PV2)", () => {
       // An entry that asks for programs and is handed a household report (mutation 840's shape).
       expect(grainIssue('programs', report('household', { program_blocks: 1 }))).toMatch(
         /^aborted: the erasure was asked for programs grain and reported household grain/,
+      );
+      expect(grainIssue('workout', report('programs', { workouts: 1 }))).toMatch(
+        /^aborted: the erasure was asked for workout grain and reported programs grain/,
+      );
+      expect(grainIssue('item', report('household', { movements: 1 }))).toMatch(
+        /^aborted: the erasure was asked for item grain and reported household grain/,
       );
     });
   });
@@ -898,6 +977,53 @@ describe("erasureRefusal: the core's errors by their fixed fields, anything else
     expect(erasureRefusal(new ErasureTargetNotFound(), programs).message).toBe(
       'the household is not here; nothing erased',
     );
+  });
+
+  it('at the workout and item grains: the not-found classes, fixed text and no id (PRIV-3 3c)', () => {
+    const workout = { name: 'remove-workout', subject: 'the workout', grain: 'workout' } as const;
+    const item = { name: 'remove-item', subject: 'the item', grain: 'item' } as const;
+    const w = erasureRefusal(new ErasureWorkoutNotInHousehold(), workout);
+    expect(w).toBeInstanceOf(CorrectionRefusal);
+    expect(w.message).toBe(
+      "workout not found in this household's programs (another household's, a legacy program's, or removed since the dry run); rolled back, nothing erased",
+    );
+    const i = erasureRefusal(new ErasureItemNotInHousehold(), item);
+    expect(i).toBeInstanceOf(CorrectionRefusal);
+    expect(i.message).toBe(
+      "item not found among this household's own (another household's, a shared-catalog item, or removed since the dry run); rolled back, nothing erased",
+    );
+    // The core's own text holds no id either.
+    expect(new ErasureWorkoutNotInHousehold().message).toMatch(
+      /^erasure target not found: the workout/,
+    );
+    expect(new ErasureItemNotInHousehold().message).toMatch(/^erasure target not found: the item/);
+    expect(
+      erasureRefusal(new ErasureForeignRow('prescriptions', 'workout'), workout).message,
+    ).toMatch(/prescriptions row was not the workout's/);
+    expect(erasureRefusal(new ErasureForeignRow('movement_muscles', 'item'), item).message).toMatch(
+      /movement_muscles row was not the item's/,
+    );
+  });
+
+  it('a pre-flight with a half says which, and what the operator does next, never whose row (R3c-0)', () => {
+    const item = { name: 'remove-item', subject: 'the item', grain: 'item' } as const;
+    const foreign = erasureRefusal(new ErasurePreflightRefused('logs', 3, 'foreign'), item);
+    expect(foreign).toBeInstanceOf(CorrectionRefusal);
+    expect(foreign.message).toBe(
+      'pre-flight (logs, foreign) found 3 row(s) of another household; held for the maintainer, tell the household nothing yet; nothing erased',
+    );
+    const own = erasureRefusal(new ErasurePreflightRefused('targets', 1, 'own'), item);
+    expect(own.message).toBe(
+      "pre-flight (targets, own) found 1 row(s) of this household's athletes; tell the household who and offer the alternative first; nothing erased",
+    );
+    // The core's text names the half; without one it is unchanged (the older grains).
+    expect(new ErasurePreflightRefused('copies', 2, 'foreign').message).toBe(
+      'erasure refused: pre-flight (copies, foreign) found 2 row(s); nothing was erased',
+    );
+    expect(new ErasurePreflightRefused('copies', 2).message).toBe(
+      'erasure refused: pre-flight (copies) found 2 row(s); nothing was erased',
+    );
+    expect(new ErasurePreflightRefused('copies', 2).half).toBeNull();
   });
 
   it.each([

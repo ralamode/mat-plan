@@ -3,7 +3,13 @@ import { getTableConfig, type PgColumn, type PgTable } from 'drizzle-orm/pg-core
 
 import * as schema from '../schema';
 import type { HouseholdScope } from '../scope';
-import type { PreflightCheck, ProgramPreflightCheck } from './preflight';
+import type {
+  ItemPreflightCheck,
+  PreflightCheck,
+  ProgramPreflightCheck,
+  WorkoutPreflightCheck,
+  WorkoutRef,
+} from './preflight';
 import {
   admissionInHousehold,
   householdMemberInHousehold,
@@ -33,7 +39,8 @@ import {
  *   straddles two households is matched by neither;
  * - P2, at program grain (`PRIV-3` PR 3b, R3b-8): `PROGRAM_GRAPH` is the graph's program tables in
  *   graph order, and every foreign key into one of them comes from a table earlier in that walk or
- *   is in `PROGRAM_EDGES`, exactly;
+ *   is in `PROGRAM_EDGES`, exactly; at the workout and item grains (`PRIV-3` PR 3c, R3c-8) the same
+ *   for `WORKOUT_GRAPH` against `WORKOUT_EDGES` and `ITEM_GRAPH` against `ITEM_EDGES`;
  * - P8: at athlete grain, the household form selects the same rows as `ATHLETE_GRAPH`'s scopes.
  *   ⚠️ Only on data with no straddling row: an athlete's target or assignment on another
  *   household's program is taken by the per-profile scope and left by the `AND`. "Erase one
@@ -181,6 +188,123 @@ export const PROGRAM_EDGES = {
   entries_prescription_id_prescriptions_id_fk: 'entries',
   workouts_copied_from_workout_id_workouts_id_fk: 'copies',
 } as const satisfies Record<string, ProgramPreflightCheck>;
+
+// ── The workout grain: one workout of one of the household's template programs (`PRIV-3` PR 3c) ──
+
+type ProgramGraphTable = (typeof PROGRAM_GRAPH)[number]['table'];
+
+/**
+ * The workout grain's scope for every `PROGRAM_GRAPH` table but the block (R3c-1, C5): a scope MAP,
+ * so a table added to `PROGRAM_GRAPH` does not compile until the workout grain scopes it (a filtered
+ * deep-equal in `db:verify` would be a tautology). Each selects the rows of one workout `W` of block
+ * `B` by internal id. **`block_id = B` is implied three times** (by the composite keys
+ * `(workout_id, block_id)` of the two child tables, and by `workouts`' primary key): each stays as
+ * defence in depth, with no mutation (X9).
+ */
+const WORKOUT_SCOPES = {
+  prescription_quantities: (w: WorkoutRef) =>
+    sql`prescription_id IN (SELECT id FROM prescriptions WHERE workout_id = ${w.id} AND block_id = ${w.blockId})`,
+  prescriptions: (w: WorkoutRef) => sql`workout_id = ${w.id} AND block_id = ${w.blockId}`,
+  block_day_workouts: (w: WorkoutRef) => sql`workout_id = ${w.id} AND block_id = ${w.blockId}`,
+  workouts: (w: WorkoutRef) => sql`id = ${w.id} AND block_id = ${w.blockId}`,
+} as const satisfies Record<Exclude<ProgramGraphTable, 'program_blocks'>, (w: WorkoutRef) => SQL>;
+
+/**
+ * 🔴 **"Remove one workout" as ONE ordered list** (`PRIV-3` PR 3c, the plan's R3c-1): `PROGRAM_GRAPH`'s
+ * order without the block, each table scoped by `WORKOUT_SCOPES`. A hidden row is still removed, so no
+ * `deleted_at` filter anywhere. The block itself is never walked: the core locks it first through a
+ * lock-only scope (`erase.ts` → `LOCK_SCOPES`). As `PROGRAM_GRAPH`, the scopes check no household:
+ * the core resolves `W` through the household's template blocks and ANDs each scope with the table's
+ * household form.
+ */
+export const WORKOUT_GRAPH = PROGRAM_GRAPH.flatMap((r) =>
+  r.table === 'program_blocks' ? [] : [{ table: r.table, scope: WORKOUT_SCOPES[r.table] }],
+);
+export const WORKOUT_GRAPH_TABLES = WORKOUT_GRAPH.map((r) => r.table);
+
+/** Whether a graph table is workout grain: one of `WORKOUT_GRAPH`'s tables. Derived, never stored. */
+export function isWorkoutGrain(name: string): boolean {
+  return (WORKOUT_GRAPH_TABLES as readonly string[]).includes(name);
+}
+
+/**
+ * 🔴 **Every foreign key into a `WORKOUT_GRAPH` table that the walk does not delete first**, by
+ * constraint name, with the check that refuses a row of it (`WORKOUT_PREFLIGHT_CHECKS`): as
+ * `PROGRAM_EDGES` less the assignment key, which points at the block. `workouts`' own copy key is
+ * here because the walk deletes `workouts` last. R3c-8 holds it against `pg_constraint`, exactly:
+ * migration (c)'s `workout_moves` turns it red until it is mapped (R3c-7).
+ */
+export const WORKOUT_EDGES = {
+  prescription_targets_prescription_id_prescriptions_id_fk: 'targets',
+  sessions_workout_id_workouts_id_fk: 'sessions',
+  entries_prescription_id_prescriptions_id_fk: 'entries',
+  workouts_copied_from_workout_id_workouts_id_fk: 'copies',
+} as const satisfies Record<string, WorkoutPreflightCheck>;
+
+// ── The item grain: one of the household's own typed items (`PRIV-3` PR 3c) ─────────────────────
+
+/**
+ * The household's movement `m`, as a subquery: `id = m AND household_id = H`. The join tables are
+ * scoped through it, never by `movement_id = m` alone (`runbooks.md`, the typed-item case), so a
+ * scope can never reach a shared-catalog row's equipment or muscles (`household_id IS NULL` matches
+ * no household).
+ */
+const householdMovement = (m: number, s: HouseholdScope) =>
+  sql`(SELECT ${schema.movements.id} FROM ${schema.movements} WHERE ${schema.movements.id} = ${m} AND ${movementInHousehold(s)})`;
+
+/**
+ * 🔴 **"Remove one typed item" as ONE ordered list** (`PRIV-3` PR 3c, the plan's R3c-2): the rows of
+ * one of the household's own movements `m`, child before parent, in `HOUSEHOLD_GRAPH`'s order. A
+ * hidden row is still removed, so no `deleted_at` filter anywhere.
+ *
+ * - `prescription_quantities` and `prescriptions`: the prescriptions naming `m` (on the household's
+ *   programs, by the core's household conjunct; every one hidden, since a live one refuses);
+ * - `movement_equipment`, `movement_muscles`: through `householdMovement`;
+ * - `movements`: `id = m AND household_id = H`, exactly one row.
+ *
+ * 🔴 **Never `household_id = NULL`** (`runbooks.md`, the typed-item case): no scope here, and no
+ * statement of the core, ever moves an item into the shared catalog. The core resolves `m` inside its
+ * scope and ANDs each scope with the table's household form.
+ */
+export const ITEM_GRAPH = [
+  {
+    table: 'prescription_quantities',
+    scope: (m: number) =>
+      sql`prescription_id IN (SELECT id FROM prescriptions WHERE movement_id = ${m})`,
+  },
+  { table: 'prescriptions', scope: (m: number) => sql`movement_id = ${m}` },
+  {
+    table: 'movement_equipment',
+    scope: (m: number, s: HouseholdScope) => sql`movement_id IN ${householdMovement(m, s)}`,
+  },
+  {
+    table: 'movement_muscles',
+    scope: (m: number, s: HouseholdScope) => sql`movement_id IN ${householdMovement(m, s)}`,
+  },
+  {
+    table: 'movements',
+    scope: (m: number, s: HouseholdScope) => sql`id = ${m} AND ${movementInHousehold(s)}`,
+  },
+] as const;
+export const ITEM_GRAPH_TABLES = ITEM_GRAPH.map((r) => r.table);
+
+/** Whether a graph table is item grain: one of `ITEM_GRAPH`'s tables. Derived, never stored. */
+export function isItemGrain(name: string): boolean {
+  return (ITEM_GRAPH_TABLES as readonly string[]).includes(name);
+}
+
+/**
+ * 🔴 **Every foreign key into an `ITEM_GRAPH` table that the walk does not delete first**, by
+ * constraint name, with the check that refuses a row of it (`ITEM_PREFLIGHT_CHECKS`). `live` and
+ * `foreign-prescriptions` guard no edge: both guard the in-walk `prescriptions_movement_id…` key (a
+ * live prescription the walk would delete, another household's it would abort on). R3c-8 holds the
+ * map against `pg_constraint`, exactly.
+ */
+export const ITEM_EDGES = {
+  entries_movement_id_movements_id_fk: 'logs',
+  prescription_targets_prescription_id_prescriptions_id_fk: 'targets',
+  entries_prescription_id_prescriptions_id_fk: 'logged-against',
+} as const satisfies Record<string, ItemPreflightCheck>;
 
 // ── The household grain: every row of one household ──────────────────────────────────────────────
 

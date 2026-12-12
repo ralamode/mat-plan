@@ -1,3 +1,4 @@
+import { PROFILE_KIND } from '@mat-plan/shared';
 import { type SQL, sql } from 'drizzle-orm';
 
 import { movementRefsIntoHousehold } from '../queries/movement-ownership';
@@ -26,9 +27,16 @@ import { householdIdsOf, type IdIn } from './graph';
  *   guards the delete of a household-grain row (a movement, a workout, a prescription), which the
  *   athlete grain never deletes.
  *
- * And the **program check**, `programRefsRows(exec, blocks, except)` (`PRIV-3` PR 3b): every row of
- * anyone's that refers to a list of programs, by check (`PROGRAM_PREFLIGHT_CHECKS`), read by the core
- * at program grain and, with the athlete excepted, by the athlete report's `removable`.
+ * And the **program check**, `programRefsRows(exec, { blocks }, except)` (`PRIV-3` PR 3b): every row
+ * of anyone's that refers to a list of programs, by check (`PROGRAM_PREFLIGHT_CHECKS`), read by the
+ * core at program grain and, with the athlete excepted, by the athlete report's `removable`. With
+ * `{ workout }` (`PRIV-3` PR 3c, R3c-1) the same joins narrowed to one workout, read twice by
+ * `workoutRefsRows`, once per half; and the **item check**, `itemRefsRows` (R3c-2).
+ *
+ * **Two halves at the workout and item grains** (R3c-0, V4): every check counts the household's own
+ * rows (`own`: the household is told who and offered the alternative) apart from any other
+ * household's (`foreign`: held for the maintainer, the household told nothing yet). The core refuses
+ * a foreign row before an own one, across every check (`PREFLIGHT_HALVES`' order).
  *
  * **Which checks are the only guard.** (a), (b), (c), (d) and (h) find a row the delete would abort
  * on (`23503`) and name it first. **(e), (f) and (g) are the only thing that stops a silent loss**:
@@ -68,6 +76,49 @@ export const PROGRAM_PREFLIGHT_CHECKS = [
   'copies',
 ] as const;
 export type ProgramPreflightCheck = (typeof PROGRAM_PREFLIGHT_CHECKS)[number];
+
+/**
+ * The checks the workout grain runs (`PRIV-3` PR 3c, R3c-1): the program grain's, narrowed to one
+ * workout, less `assignments` (an assignment is to the program, never to a workout: the athletes on
+ * it are counted for the report instead, V3). `copies` is foreign only: a copy inside the household is
+ * kept, its link cleared, and listed in the report's `copiesKept`. `WORKOUT_EDGES` (`graph.ts`) maps
+ * each foreign key into the workout's rows that the walk does not delete to one of them.
+ */
+export const WORKOUT_PREFLIGHT_CHECKS = [
+  'targets',
+  'sessions',
+  'entries',
+  'copies',
+] as const satisfies readonly ProgramPreflightCheck[];
+export type WorkoutPreflightCheck = (typeof WORKOUT_PREFLIGHT_CHECKS)[number];
+
+/**
+ * The checks the item grain runs (`PRIV-3` PR 3c, R3c-2), the runbook's STOPs 2–4 named for the rows
+ * they find: `logs` (an entry naming the item, live or hidden), `live` (a live prescription of it in
+ * the household: own only), `foreign-prescriptions` (a prescription of it in another household's
+ * program: foreign only), `targets` (any target on one of its prescriptions) and `logged-against` (any
+ * entry on one of its prescriptions, whatever item that entry names). No `SET NULL` key into the
+ * item's rows is left unchecked, so a removal changes no log at all. `ITEM_EDGES` (`graph.ts`) maps
+ * each foreign key into the item's rows that the walk does not delete to one of them.
+ */
+export const ITEM_PREFLIGHT_CHECKS = [
+  'logs',
+  'live',
+  'foreign-prescriptions',
+  'targets',
+  'logged-against',
+] as const;
+export type ItemPreflightCheck = (typeof ITEM_PREFLIGHT_CHECKS)[number];
+
+/**
+ * A check's two halves (R3c-0), **in the order the core refuses them**: a row of another household
+ * (`foreign`) wins over the household's own (`own`) across every check, so a household is never told
+ * who while another family's row is still there. A refusal names its half, never whose row.
+ */
+export const PREFLIGHT_HALVES = ['foreign', 'own'] as const;
+export type PreflightHalf = (typeof PREFLIGHT_HALVES)[number];
+/** One check's rows, by half. */
+export type Halves<T> = { readonly own: T; readonly foreign: T };
 
 export type { IdIn, Reads };
 
@@ -119,13 +170,17 @@ export const strayEntriesInSupersets = (athletes: IdIn) => sql`
                              JOIN sessions s ON s.id = ss.session_id
                             WHERE ${athletes(sql`s.profile_id`)})`;
 
-/** (e) A workout copied from a workout in ANOTHER household. `source` receives the source's block. */
-const workoutCopiesAcross = (source: IdIn) => sql`
+/**
+ * (e) A workout copied from a workout in ANOTHER household. `source` receives the source's block and
+ * the source itself (R3c-1, C7: the workout grain narrows to one source workout; a one-argument
+ * condition, the household's and the census's, reads the block only).
+ */
+const workoutCopiesAcross = (source: (block: SQL, workout: SQL) => SQL) => sql`
   SELECT w.id FROM workouts w
     JOIN program_blocks b ON b.id = w.block_id
     JOIN workouts src ON src.id = w.copied_from_workout_id
     JOIN program_blocks sb ON sb.id = src.block_id
-   WHERE b.household_id <> sb.household_id AND ${source(sql`sb.id`)}`;
+   WHERE b.household_id <> sb.household_id AND ${source(sql`sb.id`, sql`src.id`)}`;
 
 /** (f) A session whose workout is in another household than its athlete. `program` gets the block. */
 const sessionsOnForeign = (program: IdIn) => sql`
@@ -236,10 +291,52 @@ export async function blocksOnlyThisAthleteWasOn(
     .sort();
 }
 
+/**
+ * **The open assignments to one program** (`PRIV-3` PR 3c, V3): live and with no last day
+ * (`active_to IS NULL`, the rows `openAssignments` reads), by `public_id`, sorted, and their athletes
+ * counted by `profiles.kind` (output, never a permission). The workout grain's report: an assignment
+ * is to the program, and the athletes on it lose a slot from their week, not data, so this is not a
+ * check. Under `apply` it is read after the block lock, which `putOn` and `takeOff` wait at.
+ */
+export async function openAssignmentsOn(
+  exec: Reads,
+  blockId: number,
+): Promise<{
+  onProgram: { athletes: number; adult: number; child: number };
+  assignments: string[];
+}> {
+  const rows = rowsOf<{ id: string; profile: number | string; kind: string }>(
+    await exec.execute(sql`
+      SELECT a.public_id AS id, a.profile_id AS profile, p.kind AS kind
+        FROM program_assignments a JOIN profiles p ON p.id = a.profile_id
+       WHERE a.block_id = ${blockId} AND a.deleted_at IS NULL AND a.active_to IS NULL`),
+  );
+  const athletes = (kind?: string) =>
+    new Set(rows.filter((r) => kind === undefined || r.kind === kind).map((r) => String(r.profile)))
+      .size;
+  return {
+    onProgram: {
+      athletes: athletes(),
+      adult: athletes(PROFILE_KIND.adult),
+      child: athletes(PROFILE_KIND.kid),
+    },
+    assignments: rows.map((r) => String(r.id)).sort(),
+  };
+}
+
 // ── The program check (`PRIV-3` PR 3b) ───────────────────────────────────────────────────────────
 
+/** One workout, by internal id, and its block: the workout grain's target (R3c-1). */
+export type WorkoutRef = { readonly id: number; readonly blockId: number };
+
 /**
- * **The rows that stop a program's removal**, by check, ids ascending (R3b-3). `blocks` is the
+ * What `programRefsRows` is about (C7): a list of programs (`blocks`, the condition "this block id is
+ * one of them"), or one workout of one program.
+ */
+export type ProgramRefsScope = { readonly blocks: IdIn } | { readonly workout: WorkoutRef };
+
+/**
+ * **The rows that stop a program's removal**, by check, ids ascending (R3b-3). `scope.blocks` is the
  * condition "this block id is one of the programs"; `except` is "this profile's rows do not count"
  * (the athlete report's `removable`, read before the athlete's own rows are erased), or `null` (the
  * core, after the erasure: every row counts).
@@ -253,37 +350,148 @@ export async function blocksOnlyThisAthleteWasOn(
  * - `copies`: a copy of a listed program's workout in ANOTHER household (`SET NULL`: another family's
  *   row would change). A copy inside the household is kept, its link cleared: not a refusal.
  *
+ * **With `scope.workout`** (`PRIV-3` PR 3c, R3c-1, C7) every arm but `assignments` is narrowed to one
+ * workout of one block: each arm hands its condition the block AND the workout column, since
+ * `workoutCopiesAcross` is shared with (e) and the census. No `assignments` key: an assignment is to
+ * the program, so the return type is the workout grain's record.
+ *
  * One join per shape, so a mutation on a shape reaches the core and `db:verify`'s P6 alike. 🔴 **No
  * arm filters `deleted_at`**: a hidden row still holds its foreign key.
  */
 export async function programRefsRows(
   exec: Reads,
-  blocks: IdIn,
+  scope: { readonly blocks: IdIn },
   except: IdIn | null,
-): Promise<Record<ProgramPreflightCheck, number[]>> {
+): Promise<Record<ProgramPreflightCheck, number[]>>;
+export async function programRefsRows(
+  exec: Reads,
+  scope: { readonly workout: WorkoutRef },
+  except: IdIn | null,
+): Promise<Record<WorkoutPreflightCheck, number[]>>;
+export async function programRefsRows(
+  exec: Reads,
+  scope: ProgramRefsScope,
+  except: IdIn | null,
+): Promise<Record<ProgramPreflightCheck, number[]> | Record<WorkoutPreflightCheck, number[]>> {
   const counted = (profile: SQL) => (except === null ? sql`true` : sql`NOT ${except(profile)}`);
-  return {
-    assignments: await ids(
-      exec,
-      sql`SELECT a.id FROM program_assignments a
-           WHERE ${blocks(sql`a.block_id`)} AND ${counted(sql`a.profile_id`)}`,
-    ),
+  const about: (block: SQL, workout: SQL) => SQL =
+    'blocks' in scope
+      ? scope.blocks
+      : (block: SQL, workout: SQL) =>
+          sql`(${block} = ${scope.workout.blockId} AND ${workout} = ${scope.workout.id})`;
+  const refs = {
     targets: await ids(
       exec,
       sql`SELECT t.id FROM prescription_targets t JOIN prescriptions x ON x.id = t.prescription_id
-           WHERE ${blocks(sql`x.block_id`)} AND ${counted(sql`t.profile_id`)}`,
+           WHERE ${about(sql`x.block_id`, sql`x.workout_id`)} AND ${counted(sql`t.profile_id`)}`,
     ),
     sessions: await ids(
       exec,
       sql`SELECT s.id FROM sessions s JOIN workouts w ON w.id = s.workout_id
-           WHERE ${blocks(sql`w.block_id`)} AND ${counted(sql`s.profile_id`)}`,
+           WHERE ${about(sql`w.block_id`, sql`w.id`)} AND ${counted(sql`s.profile_id`)}`,
     ),
     entries: await ids(
       exec,
       sql`SELECT e.id FROM entries e JOIN prescriptions x ON x.id = e.prescription_id
-           WHERE ${blocks(sql`x.block_id`)} AND ${counted(sql`e.profile_id`)}`,
+           WHERE ${about(sql`x.block_id`, sql`x.workout_id`)} AND ${counted(sql`e.profile_id`)}`,
     ),
-    copies: await ids(exec, workoutCopiesAcross(blocks)),
+    copies: await ids(exec, workoutCopiesAcross(about)),
+  };
+  if (!('blocks' in scope)) return refs;
+  return {
+    assignments: await ids(
+      exec,
+      sql`SELECT a.id FROM program_assignments a
+           WHERE ${scope.blocks(sql`a.block_id`)} AND ${counted(sql`a.profile_id`)}`,
+    ),
+    ...refs,
+  };
+}
+
+/**
+ * **The rows that stop one workout's removal**, by check and half, ids ascending (R3c-1, R3c-0):
+ * `programRefsRows` with `{ workout }`, read once for the household's own athletes' rows and once
+ * for everyone else's (its `except` is the half that does not count). `copies` is foreign only: a
+ * copy inside the household is kept (`copiesKept`), never a refusal, so its own half is empty.
+ */
+export async function workoutRefsRows(
+  exec: Reads,
+  scope: HouseholdScope,
+  workout: WorkoutRef,
+): Promise<Record<WorkoutPreflightCheck, Halves<number[]>>> {
+  const ours = householdIdsOf(schema.profiles, scope);
+  const own = await programRefsRows(exec, { workout }, (p) => sql`NOT ${ours(p)}`);
+  const foreign = await programRefsRows(exec, { workout }, ours);
+  return {
+    targets: { own: own.targets, foreign: foreign.targets },
+    sessions: { own: own.sessions, foreign: foreign.sessions },
+    entries: { own: own.entries, foreign: foreign.entries },
+    copies: { own: [], foreign: foreign.copies },
+  };
+}
+
+/**
+ * **The rows that stop one typed item's removal**, by check and half, ids ascending (R3c-2, R3c-0).
+ * `movementId` is the household's own movement, resolved inside the scope by the core. The halves
+ * split on whose row it is: an entry's or a target's athlete, a prescription's program.
+ *
+ * - `logs`: any entry naming the item, live or hidden (STOP 2, and STOP 4's entry half; Q10);
+ * - `live`: a LIVE prescription of the item in the household's programs (STOP 3: taken out in the app
+ *   first). Own only; its one `deleted_at` conjunct is the check's meaning, not a filter: every hidden
+ *   prescription is walked, and the other checks count hidden rows too;
+ * - `foreign-prescriptions`: a prescription of the item in another household's program (STOP 4).
+ *   Foreign only (C4): the walk deletes only the household's prescriptions, so another's must refuse
+ *   here or abort `23503` on the movement;
+ * - `targets`: any target on one of the item's prescriptions (`NO ACTION`);
+ * - `logged-against`: any entry on one of the item's prescriptions, whatever item it names (`SET
+ *   NULL`: the only guard against unlinking a log silently).
+ *
+ * 🔴 **No arm filters `deleted_at`** but `live`.
+ */
+export async function itemRefsRows(
+  exec: Reads,
+  scope: HouseholdScope,
+  movementId: number,
+): Promise<Record<ItemPreflightCheck, Halves<number[]>>> {
+  const ours = householdIdsOf(schema.profiles, scope);
+  const blocks = householdIdsOf(schema.programBlocks, scope);
+  const theirs: IdIn = (p) => sql`NOT ${ours(p)}`;
+  const split = async (shape: (half: IdIn) => SQL): Promise<Halves<number[]>> => ({
+    own: await ids(exec, shape(ours)),
+    foreign: await ids(exec, shape(theirs)),
+  });
+  return {
+    logs: await split(
+      (half) =>
+        sql`SELECT e.id FROM entries e WHERE e.movement_id = ${movementId} AND ${half(sql`e.profile_id`)}`,
+    ),
+    live: {
+      own: await ids(
+        exec,
+        sql`SELECT x.id FROM prescriptions x
+             WHERE x.movement_id = ${movementId} AND ${blocks(sql`x.block_id`)}
+               AND x.deleted_at IS NULL`,
+      ),
+      foreign: [],
+    },
+    'foreign-prescriptions': {
+      own: [],
+      foreign: await ids(
+        exec,
+        sql`SELECT x.id FROM prescriptions x
+             WHERE x.movement_id = ${movementId} AND NOT ${blocks(sql`x.block_id`)}`,
+      ),
+    },
+    targets: await split(
+      (half) =>
+        sql`SELECT t.id FROM prescription_targets t JOIN prescriptions x ON x.id = t.prescription_id
+             WHERE x.movement_id = ${movementId} AND ${half(sql`t.profile_id`)}`,
+    ),
+    'logged-against': await split(
+      (half) =>
+        sql`SELECT e.id FROM entries e JOIN prescriptions x ON x.id = e.prescription_id
+             WHERE x.movement_id = ${movementId} AND ${half(sql`e.profile_id`)}`,
+    ),
   };
 }
 
@@ -309,7 +517,7 @@ export async function removableAfter(
       sql`SELECT ${b.id} FROM ${b} WHERE ${templateBlockIn(scope)} AND ${b.publicId} = ${publicId}`,
     );
     if (blockId === undefined) continue;
-    const refs = await programRefsRows(exec, (id) => sql`${id} = ${blockId}`, athlete);
+    const refs = await programRefsRows(exec, { blocks: (id) => sql`${id} = ${blockId}` }, athlete);
     if (PROGRAM_PREFLIGHT_CHECKS.every((c) => refs[c].length === 0)) out.push(publicId);
   }
   return out.sort();

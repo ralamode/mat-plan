@@ -17,7 +17,9 @@ import {
   householdRowsOf,
   isAthleteGrain,
   isProgramGrain,
+  ITEM_GRAPH,
   PROGRAM_GRAPH,
+  WORKOUT_GRAPH,
 } from './graph';
 import {
   ATHLETE_PREFLIGHT_CHECKS,
@@ -25,13 +27,24 @@ import {
   athletePreflightRows,
   blocksOnlyThisAthleteWasOn,
   countOf,
+  type Halves,
   householdPreflights,
+  ITEM_PREFLIGHT_CHECKS,
+  type ItemPreflightCheck,
+  itemRefsRows,
   PREFLIGHT_CHECKS,
+  PREFLIGHT_HALVES,
   type PreflightCheck,
+  type PreflightHalf,
   PROGRAM_PREFLIGHT_CHECKS,
   type ProgramPreflightCheck,
   programRefsRows,
+  openAssignmentsOn,
   removableAfter,
+  WORKOUT_PREFLIGHT_CHECKS,
+  type WorkoutPreflightCheck,
+  type WorkoutRef,
+  workoutRefsRows,
 } from './preflight';
 
 /**
@@ -42,12 +55,17 @@ import {
  * `ATHLETE_GRAPH` order, and leaves the household, its programs and every other athlete as they were.
  * **At program grain** (`PRIV-3` PR 3b, R3b-2) it removes a list of the household's template
  * programs, in `PROGRAM_GRAPH` order, once nothing of anyone's refers to them; it runs as its own
- * step after an athlete erasure commits (the household's "remove" answers), never inside it.
+ * step after an athlete erasure commits (the household's "remove" answers), never inside it. **At the
+ * workout and item grains** (`PRIV-3` PR 3c, R3c-1, R3c-2) it removes one workout of one of the
+ * household's template programs (`WORKOUT_GRAPH`), or one of the household's own typed items
+ * (`ITEM_GRAPH`), once no athlete's data refers to it; each check counts the household's own rows and
+ * any other household's apart, and a foreign row refuses first (R3c-0).
  *
  * ```text
  * eraseHousehold(exec, scope, { apply, grain })
- *   grain: HOUSEHOLD_GRAIN, { kind: 'athlete', profilePublicId }, or
- *          { kind: 'programs', blockPublicIds } (required: no default)
+ *   grain: HOUSEHOLD_GRAIN, { kind: 'athlete', profilePublicId },
+ *          { kind: 'programs', blockPublicIds }, { kind: 'workout', workoutPublicId } or
+ *          { kind: 'item', movementPublicId } (required: no default)
  *   dry run (apply: false): resolve the target (athlete or programs), count every table of the walk,
  *                           run the grain's checks, read the memberships (household grain), the
  *                           programs only the athlete was on and which of them are removable
@@ -57,17 +75,19 @@ import {
  *             setLocalTimeouts(tx, '60s')                       (lock 5s, statement 60s)
  *             now(), pg_current_wal_lsn()                       (the restore point, reported)
  *             resolve the target: P, or ErasureAthleteNotInHousehold; every listed program, or
- *               ErasureProgramNotInHousehold (by position)
+ *               ErasureProgramNotInHousehold (by position); W, or ErasureWorkoutNotInHousehold;
+ *               M, or ErasureItemNotInHousehold
  *             SELECT … FOR UPDATE on the grain's rows of every parent table, in the grain's lock
  *               order, id order (household: LOCK_ORDER; athlete: ATHLETE_LOCK_ORDER, P's row first;
- *               programs: PROGRAM_LOCK_ORDER, the listed blocks first)
+ *               programs: PROGRAM_LOCK_ORDER, the listed blocks first; workout and item:
+ *               LOCK_SCOPES, the block(s) first, through a lock-only scope)
  *             the household row exists, or ErasureTargetNotFound
  *             the target resolves again, to the same rows, or the grain's not-found error
- *             the grain's checks, each zero, or ErasurePreflightRefused { check }
+ *             the grain's checks, each zero, or ErasurePreflightRefused { check, half }
  *             count every table of the walk (count()::int)
  *             DELETE … RETURNING in walk order: each length = its count (ErasureCountMismatch),
  *             every returned household_id is H's and, at the narrower grains, every returned
- *             row's owner is P, or a listed block (ErasureForeignRow))
+ *             row's owner is P, a listed block, W or M (ErasureForeignRow))
  * ```
  *
  * **One row predicate for every grain** (`rowsFor`): the household's rows of a table AND, at athlete
@@ -97,15 +117,16 @@ import {
  * `erasure-account-recheck` re-reads the memberships immediately before the deletion.
  * 🔴 The report holds Clerk ids; a caller that prints it decides what is safe to print (R0 prints
  * counts only; `erase-household` prints them under its `PERSONAL` heading, never against the
- * preview). The athlete report's `blocks` and `removable` and the program report's `copiesKept` are
- * `public_id`s only, never a name.
+ * preview). The athlete report's `blocks` and `removable`, the program and workout reports'
+ * `copiesKept` and the workout report's `assignments` are `public_id`s only, never a name.
  *
- * 🔴 **Errors: only the core's own are safe to print.** Its six typed errors carry fixed text, a
- * check's name, a table name, positions in a list and counts, never an id; its one internal error
+ * 🔴 **Errors: only the core's own are safe to print.** Its eight typed errors carry fixed text, a
+ * check's name and half, a table name, positions in a list and counts, never an id; its one internal error
  * (an unhandled grain, unreachable under the types) names the grain's kind only. Anything else is a
  * database error, a `DrizzleQueryError` whose MESSAGE holds the bound parameters: the household's id
  * and, at athlete grain, the athlete's `public_id` and internal id, or at program grain the
- * programs' `public_id`s and internal ids. So every caller catches and redacts
+ * programs' `public_id`s and internal ids, or at the workout and item grains the target's. So every
+ * caller catches and redacts
  * (`scripts/corrections/redact.ts`) and prints only `cause.code` and `cause.constraint`.
  *
  * 🔴 **The lock order: never against the program writers.** `LOCK_ORDER` takes H's `program_blocks`
@@ -145,6 +166,16 @@ import {
  * program (`55P03`), and two removals of programs copied from each other can deadlock (`40P01`);
  * both roll back whole, so one removal per household, every id in one list.
  *
+ * **At the workout and item grains** (R3c-1, R3c-2, C1/D5) the lock list is `LOCK_SCOPES`' entry for
+ * the grain, which starts with a table the grain never walks: `program_blocks`, through a lock-only
+ * scope `rowsFor` reads (the workout's block; the household's blocks holding the item's
+ * prescriptions, id order); then `workouts` (W) and `prescriptions` (W's), or `movements` (M) and
+ * `prescriptions` (M's). Block first is the program writers' order, so it is cycle-free against them as
+ * the program grain's is: `saveWorkout` takes the block, then every workout of it, and waits at the
+ * block; a write that would insert a row naming W or M waits at the insert's `KEY SHARE` and fails
+ * `23503` once the removal commits. The workout grain's kept copies' `SET NULL` is its one write
+ * outside the list, last, with the program grain's `55P03`/`40P01` caveat and answer.
+ *
  * **Never a `deleted_at` filter**, here or in the graph: a hidden household, profile or row is erased
  * like a live one (`scripts/corrections/README.md`, the deletion rules).
  *
@@ -164,7 +195,17 @@ export type ProgramsGrain = {
   readonly kind: 'programs';
   readonly blockPublicIds: readonly string[];
 };
-export type ErasureGrain = HouseholdGrain | AthleteGrain | ProgramsGrain;
+/**
+ * The workout grain (`PRIV-3` PR 3c, R3c-1): one workout of one of the household's TEMPLATE programs,
+ * named by `public_id`, live or hidden. One per run: each removal is one ledger entry.
+ */
+export type WorkoutGrain = { readonly kind: 'workout'; readonly workoutPublicId: string };
+/**
+ * The item grain (`PRIV-3` PR 3c, R3c-2): one of the household's OWN typed items (a `movements` row
+ * with its `household_id`), named by `public_id`, live or hidden. Never a shared-catalog row.
+ */
+export type ItemGrain = { readonly kind: 'item'; readonly movementPublicId: string };
+export type ErasureGrain = HouseholdGrain | AthleteGrain | ProgramsGrain | WorkoutGrain | ItemGrain;
 
 /**
  * A grain the code forgot: a compile error at the call, and a throw if one reaches it anyway. The
@@ -174,13 +215,23 @@ function assertNever(x: never): never {
   throw new Error(`PRIV-3: unhandled erasure grain ${String((x as { kind?: unknown }).kind)}`);
 }
 
-/** A pre-flight read non-zero inside the transaction: nothing was erased. Fixed text, no id. */
+/**
+ * A pre-flight read non-zero inside the transaction: nothing was erased. Fixed text, no id. At the
+ * workout and item grains it names the half that refused (R3c-0): `foreign` when any other
+ * household's row is there, whatever the household's own rows, and `count` is that half's; never
+ * whose row. At the other grains `half` is `null` and the text is as before.
+ */
 export class ErasurePreflightRefused extends Error {
   constructor(
-    readonly check: PreflightCheck | ProgramPreflightCheck,
+    readonly check: PreflightCheck | ProgramPreflightCheck | ItemPreflightCheck,
     readonly count: number,
+    readonly half: PreflightHalf | null = null,
   ) {
-    super(`erasure refused: pre-flight (${check}) found ${count} row(s); nothing was erased`);
+    super(
+      half === null
+        ? `erasure refused: pre-flight (${check}) found ${count} row(s); nothing was erased`
+        : `erasure refused: pre-flight (${check}, ${half}) found ${count} row(s); nothing was erased`,
+    );
     this.name = 'ErasurePreflightRefused';
   }
 }
@@ -230,6 +281,30 @@ export class ErasureProgramNotInHousehold extends Error {
   }
 }
 
+/**
+ * At workout grain (R3c-1), no workout of this household's TEMPLATE programs has the `public_id`: a
+ * legacy program's workout, another household's, already removed, or mistyped. Fixed text, no id.
+ */
+export class ErasureWorkoutNotInHousehold extends Error {
+  constructor() {
+    super(
+      "erasure target not found: the workout is not in this household's programs; nothing was erased",
+    );
+    this.name = 'ErasureWorkoutNotInHousehold';
+  }
+}
+
+/**
+ * At item grain (R3c-2), no movement OF this household has the `public_id`: a shared-catalog item
+ * (`household_id IS NULL`), another household's, already removed, or mistyped. Fixed text, no id.
+ */
+export class ErasureItemNotInHousehold extends Error {
+  constructor() {
+    super("erasure target not found: the item is not this household's own; nothing was erased");
+    this.name = 'ErasureItemNotInHousehold';
+  }
+}
+
 /** A `DELETE`'s `RETURNING` length differed from its pre-delete count. */
 export class ErasureCountMismatch extends Error {
   constructor(
@@ -247,12 +322,13 @@ export class ErasureCountMismatch extends Error {
 /**
  * A `DELETE` returned a row that is not the grain's: its `household_id` is not the erased
  * household's, or, at athlete grain, its owner (its `profile_id`, or its parent's) is not the
- * athlete, or, at program grain, its block is not a listed program. `owner` names which, in the text.
+ * athlete, or, at program grain, its block is not a listed program, or, at workout or item grain, its
+ * workout or movement is not the target. `owner` names which, in the text.
  */
 export class ErasureForeignRow extends Error {
   constructor(
     readonly table: string,
-    readonly owner: 'household' | 'athlete' | 'program' = 'household',
+    readonly owner: 'household' | 'athlete' | 'program' | 'workout' | 'item' = 'household',
   ) {
     super(`erasure aborted: a deleted ${table} row was not the ${owner}'s; nothing was erased`);
     this.name = 'ErasureForeignRow';
@@ -323,7 +399,50 @@ export type ProgramErasureReport = ReportBase & {
   readonly copiesKept: readonly string[];
 };
 
-export type ErasureReport = HouseholdErasureReport | AthleteErasureReport | ProgramErasureReport;
+export type WorkoutErasureReport = ReportBase & {
+  readonly grain: WorkoutGrain['kind'];
+  /** Each check's rows, both halves together: zero is the only state the core removes from. */
+  readonly preflights: Readonly<Record<WorkoutPreflightCheck, number>>;
+  /** Each check's rows by half (R3c-0): the household's own, and any other household's. */
+  readonly halves: Readonly<Record<WorkoutPreflightCheck, Halves<number>>>;
+  /** Always empty: the workout grain reads and deletes no membership. */
+  readonly members: readonly [];
+  /**
+   * The `public_id`s of the household's workouts copied from W, in any of its programs (W's own
+   * included), sorted: kept, their link cleared by the `SET NULL` key, their program name left
+   * (R3c-1). Read before the walk, which clears the link the read depends on.
+   */
+  readonly copiesKept: readonly string[];
+  /**
+   * Who loses a slot from their week (V3): the athletes with an OPEN assignment to W's program (live,
+   * no last day), by `profiles.kind`, counted as output, never as a permission. For the dry run's
+   * `on the program: n (adult a, child c)`.
+   */
+  readonly onProgram: { readonly athletes: number; readonly adult: number; readonly child: number };
+  /**
+   * Those open assignments' `public_id`s, sorted, read after the block lock (under `apply`), which
+   * `putOn` and `takeOff` wait at: `remove-workout`'s digest covers them (R3c-3), so an athlete put on
+   * between the dry run and the apply refuses as a change. No check refuses on them.
+   */
+  readonly assignments: readonly string[];
+};
+
+export type ItemErasureReport = ReportBase & {
+  readonly grain: ItemGrain['kind'];
+  /** Each check's rows, both halves together: zero is the only state the core removes from. */
+  readonly preflights: Readonly<Record<ItemPreflightCheck, number>>;
+  /** Each check's rows by half (R3c-0): the household's own, and any other household's. */
+  readonly halves: Readonly<Record<ItemPreflightCheck, Halves<number>>>;
+  /** Always empty: the item grain reads and deletes no membership. */
+  readonly members: readonly [];
+};
+
+export type ErasureReport =
+  | HouseholdErasureReport
+  | AthleteErasureReport
+  | ProgramErasureReport
+  | WorkoutErasureReport
+  | ItemErasureReport;
 
 type GraphTable = PgTable & { id: PgColumn };
 
@@ -417,13 +536,63 @@ async function members(exec: Executor, scope: OwnerScope): Promise<ErasureReport
 
 /**
  * The resolved target, tagged by grain (R3b-2): household; the athlete P by internal id, read inside
- * the scope; or the listed programs' internal block ids, ascending. Every site that differs by grain
+ * the scope; the listed programs' internal block ids, ascending; the workout W and its block B; or
+ * the household's movement M (R3c-1, R3c-2). Every site that differs by grain
  * switches on `kind` with an `assertNever` default, so a grain a site forgets does not compile.
  */
 type Target =
   | { readonly kind: 'household' }
   | { readonly kind: 'athlete'; readonly id: number }
-  | { readonly kind: 'programs'; readonly blockIds: readonly number[] };
+  | { readonly kind: 'programs'; readonly blockIds: readonly number[] }
+  | ({ readonly kind: 'workout' } & WorkoutRef)
+  | { readonly kind: 'item'; readonly id: number };
+
+/**
+ * One table a grain locks (R3c-1, C1/D5): the rows `rowsFor` gives the grain's walk, or, with
+ * `lockOnly`, rows of a table the grain never walks (`walkOf` cannot reach it), read by `rowsFor`'s
+ * lock statement through the same function. The argument is the grain's target.
+ */
+type LockScope = { readonly table: GraphTable; readonly lockOnly?: (target: never) => SQL };
+
+/**
+ * 🔴 **What each grain locks, in order** (R3c-1, R3c-2): the household, athlete and program grains'
+ * lock orders as they were, and for the two narrower grains the block first through a lock-only scope,
+ * then the target's parent rows:
+ *
+ * - workout: `program_blocks` (`id = B`), `workouts` (W), `prescriptions` (W's);
+ * - item: `program_blocks` (the household's blocks holding M's prescriptions), `movements` (M),
+ *   `prescriptions` (M's, on the household's programs).
+ *
+ * Each `FOR UPDATE`, in id order, ANDed with the table's household form as every `rowsFor` scope is.
+ * `db:verify` holds each new grain's list to `['program_blocks', …the grain's parent tables]` (R3c-8).
+ */
+export const LOCK_SCOPES = {
+  household: LOCK_ORDER.map((table) => ({ table })),
+  athlete: ATHLETE_LOCK_ORDER.map((table) => ({ table })),
+  programs: PROGRAM_LOCK_ORDER.map((table) => ({ table })),
+  workout: [
+    {
+      table: schema.programBlocks,
+      lockOnly: (w: WorkoutRef) => sql`${schema.programBlocks.id} = ${w.blockId}`,
+    },
+    { table: schema.workouts },
+    { table: schema.prescriptions },
+  ],
+  item: [
+    {
+      table: schema.programBlocks,
+      lockOnly: (m: number) =>
+        sql`${schema.programBlocks.id} IN (SELECT block_id FROM prescriptions WHERE movement_id = ${m})`,
+    },
+    { table: schema.movements },
+    { table: schema.prescriptions },
+  ],
+} as const satisfies Record<ErasureGrain['kind'], readonly LockScope[]>;
+
+/** The workout grain's lock order: `LOCK_SCOPES.workout`'s tables. */
+export const WORKOUT_LOCK_ORDER: readonly GraphTable[] = LOCK_SCOPES.workout.map((l) => l.table);
+/** The item grain's lock order: `LOCK_SCOPES.item`'s tables. */
+export const ITEM_LOCK_ORDER: readonly GraphTable[] = LOCK_SCOPES.item.map((l) => l.table);
 
 /** The graph's entry for a table, found by name (the walk at the narrower grains is by name). */
 function graphEntryNamed(name: string): (typeof HOUSEHOLD_GRAPH)[number] {
@@ -447,14 +616,42 @@ function programScopeOf(t: GraphTable): (blocks: readonly number[]) => SQL {
 }
 
 /**
+ * `WORKOUT_GRAPH`'s scope for a table, or the workout grain's lock-only scope for it (the block).
+ * Throws for any other table.
+ */
+function workoutScopeOf(t: GraphTable): (w: WorkoutRef) => SQL {
+  const a = WORKOUT_GRAPH.find((x) => x.table === graphTableName(t));
+  if (a) return a.scope;
+  const l = LOCK_SCOPES.workout.find((x) => x.table === t);
+  if (l && 'lockOnly' in l) return l.lockOnly;
+  throw new Error(`PRIV-3: ${graphTableName(t)} is not workout grain`);
+}
+
+/**
+ * `ITEM_GRAPH`'s scope for a table, or the item grain's lock-only scope for it (the blocks). Throws
+ * for any other table.
+ */
+function itemScopeOf(t: GraphTable): (m: number, s: OwnerScope) => SQL {
+  const a = ITEM_GRAPH.find((x) => x.table === graphTableName(t));
+  if (a) return a.scope;
+  const l = LOCK_SCOPES.item.find((x) => x.table === t);
+  if (l && 'lockOnly' in l) return l.lockOnly;
+  throw new Error(`PRIV-3: ${graphTableName(t)} is not item grain`);
+}
+
+/**
  * The rows of one graph table the core locks, counts AND deletes: one function for all three, so the
  * delete can never take rows the count did not (and mutation 288 can widen both at once, leaving only
- * the owner checks to refuse). At the narrower grains: the household's rows AND the table's athlete
- * or program scope.
+ * the owner checks to refuse). At the narrower grains: the household's rows AND the table's athlete,
+ * program, workout or item scope (at the last two, a lock-only scope for the block, R3c-1).
  */
 function rowsFor(t: GraphTable, scope: OwnerScope, target: Target): SQL {
   const household = householdRowsOf(t, scope);
   switch (target.kind) {
+    case 'workout':
+      return sql`(${household}) AND (${workoutScopeOf(t)(target)})`;
+    case 'item':
+      return sql`(${household}) AND (${itemScopeOf(t)(target.id, scope)})`;
     case 'household':
       return household;
     case 'athlete':
@@ -475,6 +672,10 @@ function walkOf(target: Target): readonly (typeof HOUSEHOLD_GRAPH)[number][] {
       return ATHLETE_GRAPH.map((a) => graphEntryNamed(a.table));
     case 'programs':
       return PROGRAM_GRAPH.map((a) => graphEntryNamed(a.table));
+    case 'workout':
+      return WORKOUT_GRAPH.map((a) => graphEntryNamed(a.table));
+    case 'item':
+      return ITEM_GRAPH.map((a) => graphEntryNamed(a.table));
     default:
       return assertNever(target);
   }
@@ -489,14 +690,24 @@ function lockOrderOf(target: Target): readonly GraphTable[] {
       return ATHLETE_LOCK_ORDER;
     case 'programs':
       return PROGRAM_LOCK_ORDER;
+    case 'workout':
+      return WORKOUT_LOCK_ORDER;
+    case 'item':
+      return ITEM_LOCK_ORDER;
     default:
       return assertNever(target);
   }
 }
 
 /** The grain's checks, in the order they refuse: the refusal loop iterates this list. */
-function checksOf(target: Target): readonly (PreflightCheck | ProgramPreflightCheck)[] {
+function checksOf(
+  target: Target,
+): readonly (PreflightCheck | ProgramPreflightCheck | ItemPreflightCheck)[] {
   switch (target.kind) {
+    case 'workout':
+      return WORKOUT_PREFLIGHT_CHECKS;
+    case 'item':
+      return ITEM_PREFLIGHT_CHECKS;
     case 'household':
       return PREFLIGHT_CHECKS;
     case 'athlete':
@@ -549,9 +760,47 @@ async function programsOf(
 }
 
 /**
+ * The one workout, inside the scope (R3c-1): `workouts` joined to its block, the block this
+ * household's TEMPLATE program (`templateBlockIn`, live or hidden), the workout live or hidden. No row
+ * is `ErasureWorkoutNotInHousehold`: a legacy program's workout, another household's, or a mistyped
+ * id. A malformed id never reaches the query (its text would be in the database error).
+ */
+async function workoutOf(exec: Executor, scope: OwnerScope, publicId: string): Promise<Target> {
+  const id = publicId.trim().toLowerCase();
+  if (!uuidSchema.safeParse(id).success) throw new ErasureWorkoutNotInHousehold();
+  const w = schema.workouts;
+  const [row] = await exec
+    .select({ id: w.id, blockId: w.blockId })
+    .from(w)
+    .innerJoin(schema.programBlocks, sql`${schema.programBlocks.id} = ${w.blockId}`)
+    .where(and(sql`${w.publicId} = ${id}`, templateBlockIn(scope)));
+  if (!row) throw new ErasureWorkoutNotInHousehold();
+  return { kind: 'workout', id: Number(row.id), blockId: Number(row.blockId) };
+}
+
+/**
+ * The one typed item, inside the scope (R3c-2): a `movements` row with this `public_id` AND this
+ * household's `household_id` (the graph's own predicate, `movementInHousehold`), so a shared-catalog row (`household_id IS
+ * NULL`) is never the target. Live or hidden. No row is `ErasureItemNotInHousehold`; a malformed id
+ * never reaches the query.
+ */
+async function itemOf(exec: Executor, scope: OwnerScope, publicId: string): Promise<Target> {
+  const id = publicId.trim().toLowerCase();
+  if (!uuidSchema.safeParse(id).success) throw new ErasureItemNotInHousehold();
+  const m = schema.movements;
+  const [row] = await exec
+    .select({ id: m.id })
+    .from(m)
+    .where(and(sql`${m.publicId} = ${id}`, householdRowsOf(m, scope)));
+  if (!row) throw new ErasureItemNotInHousehold();
+  return { kind: 'item', id: Number(row.id) };
+}
+
+/**
  * The target the grain names, resolved inside the scope: at athlete grain the profile
  * (`athleteInHousehold`: live or hidden, never another household's), or
- * `ErasureAthleteNotInHousehold`; at program grain `programsOf`.
+ * `ErasureAthleteNotInHousehold`; at program grain `programsOf`; at workout and item grain
+ * `workoutOf` and `itemOf`.
  */
 async function targetOf(exec: Executor, scope: OwnerScope, grain: ErasureGrain): Promise<Target> {
   switch (grain.kind) {
@@ -567,6 +816,10 @@ async function targetOf(exec: Executor, scope: OwnerScope, grain: ErasureGrain):
     }
     case 'programs':
       return programsOf(exec, scope, grain.blockPublicIds);
+    case 'workout':
+      return workoutOf(exec, scope, grain.workoutPublicId);
+    case 'item':
+      return itemOf(exec, scope, grain.movementPublicId);
     default:
       return assertNever(grain);
   }
@@ -581,6 +834,10 @@ function sameTarget(x: Target, y: Target): boolean {
       return y.kind === 'athlete' && y.id === x.id;
     case 'programs':
       return y.kind === 'programs' && y.blockIds.join(',') === x.blockIds.join(',');
+    case 'workout':
+      return y.kind === 'workout' && y.id === x.id && y.blockId === x.blockId;
+    case 'item':
+      return y.kind === 'item' && y.id === x.id;
     default:
       return assertNever(x);
   }
@@ -599,6 +856,10 @@ function targetMoved(grain: ErasureGrain): Error {
         grain.blockPublicIds.length,
         grain.blockPublicIds.map((_, i) => i + 1),
       );
+    case 'workout':
+      return new ErasureWorkoutNotInHousehold();
+    case 'item':
+      return new ErasureItemNotInHousehold();
     default:
       return assertNever(grain);
   }
@@ -626,11 +887,69 @@ async function copiesKeptOf(
     .sort();
 }
 
+/**
+ * The household's workouts copied from W, by `public_id`, sorted (R3c-1): the copies the removal
+ * keeps, their link cleared. In any of the household's programs, W's own included (a copy inside the
+ * same program is a copy too); a copy in another household is the `copies` check's, a refusal.
+ */
+async function workoutCopiesKeptOf(
+  exec: Executor,
+  scope: OwnerScope,
+  workout: WorkoutRef,
+): Promise<string[]> {
+  const households = householdIdsOf(schema.programBlocks, scope);
+  return rowsOf<{ id: string }>(
+    await exec.execute(sql`
+      SELECT c.public_id AS id FROM workouts c
+       WHERE c.copied_from_workout_id = ${workout.id} AND ${households(sql`c.block_id`)}`),
+  )
+    .map((r) => String(r.id))
+    .sort();
+}
+
+/** A check's rows by half, counted; and both halves together, the report's `preflights`. */
+function countHalves<C extends string>(
+  checks: readonly C[],
+  rows: Readonly<Record<C, Halves<readonly number[]>>>,
+): { halves: Record<C, Halves<number>>; preflights: Record<C, number> } {
+  const halves = Object.fromEntries(
+    checks.map((c) => [c, { own: rows[c].own.length, foreign: rows[c].foreign.length }]),
+  ) as Record<C, Halves<number>>;
+  const preflights = Object.fromEntries(
+    checks.map((c) => [c, halves[c].own + halves[c].foreign]),
+  ) as Record<C, number>;
+  return { halves, preflights };
+}
+
 /** What a grain's report holds besides the counts (`ReportBase`). */
 type GrainPart =
   | Omit<HouseholdErasureReport, keyof ReportBase>
   | Omit<AthleteErasureReport, keyof ReportBase>
-  | Omit<ProgramErasureReport, keyof ReportBase>;
+  | Omit<ProgramErasureReport, keyof ReportBase>
+  | Omit<WorkoutErasureReport, keyof ReportBase>
+  | Omit<ItemErasureReport, keyof ReportBase>;
+
+/**
+ * At the grains that count halves (workout, item; R3c-0), the refusal a non-zero check gets: the
+ * first check with a FOREIGN row, across every check of the grain, else the first with an own row,
+ * each naming its half and that half's count. So a household is never told who while another
+ * family's row is there. `null` at the other grains, or when no half is non-zero (the caller then
+ * refuses without a half: a report whose halves disagree with its totals still refuses).
+ */
+function halfRefused(
+  part: GrainPart,
+  checks: readonly (PreflightCheck | ProgramPreflightCheck | ItemPreflightCheck)[],
+): ErasurePreflightRefused | null {
+  if (!('halves' in part)) return null;
+  const halves: Readonly<Partial<Record<string, Halves<number>>>> = part.halves;
+  for (const half of PREFLIGHT_HALVES) {
+    for (const check of checks) {
+      const n = halves[check]?.[half] ?? 0;
+      if (n !== 0) return new ErasurePreflightRefused(check, n, half);
+    }
+  }
+  return null;
+}
 
 /** The counts of the grain's walk, then its checks and the reads its report carries. */
 async function measure(exec: Executor, scope: OwnerScope, target: Target, apply: boolean) {
@@ -672,7 +991,7 @@ async function grainPartOf(
       };
     }
     case 'programs': {
-      const rows = await programRefsRows(exec, blocksIn(target.blockIds), null);
+      const rows = await programRefsRows(exec, { blocks: blocksIn(target.blockIds) }, null);
       return {
         grain: 'programs',
         preflights: Object.fromEntries(
@@ -681,6 +1000,27 @@ async function grainPartOf(
         members: [],
         copiesKept: await copiesKeptOf(exec, scope, target.blockIds),
       };
+    }
+    case 'workout': {
+      const { halves, preflights } = countHalves(
+        WORKOUT_PREFLIGHT_CHECKS,
+        await workoutRefsRows(exec, scope, target),
+      );
+      return {
+        grain: 'workout',
+        preflights,
+        halves,
+        members: [],
+        copiesKept: await workoutCopiesKeptOf(exec, scope, target),
+        ...(await openAssignmentsOn(exec, target.blockId)),
+      };
+    }
+    case 'item': {
+      const { halves, preflights } = countHalves(
+        ITEM_PREFLIGHT_CHECKS,
+        await itemRefsRows(exec, scope, target.id),
+      );
+      return { grain: 'item', preflights, halves, members: [] };
     }
     default:
       return assertNever(target);
@@ -721,6 +1061,33 @@ const ATHLETE_OWNER = {
 } as const satisfies Record<(typeof ATHLETE_GRAPH)[number]['table'], SQL>;
 
 /**
+ * At workout grain (R3c-1), the workout a deleted row belongs to, read in its `RETURNING`: its own
+ * `workout_id`; for `workouts`, its `id`; for `prescription_quantities`, its prescription's workout,
+ * which still exists because the walk deletes child before parent. Every row must return W, so a
+ * scope widened to a sibling workout of the program refuses here.
+ */
+const WORKOUT_OWNER = {
+  prescription_quantities: sql`(SELECT x.workout_id FROM prescriptions x WHERE x.id = ${schema.prescriptionQuantities.prescriptionId})`,
+  prescriptions: sql`${schema.prescriptions.workoutId}`,
+  block_day_workouts: sql`${schema.blockDayWorkouts.workoutId}`,
+  workouts: sql`${schema.workouts.id}`,
+} as const satisfies Record<(typeof WORKOUT_GRAPH)[number]['table'], SQL>;
+
+/**
+ * At item grain (R3c-2, D4), the movement a deleted row belongs to, read in its `RETURNING`: its own
+ * `movement_id`; for `movements`, its `id`; for `prescription_quantities`, its prescription's
+ * movement. Every row must return M, so a scope widened to a sibling item of the household refuses
+ * here.
+ */
+const ITEM_OWNER = {
+  prescription_quantities: sql`(SELECT x.movement_id FROM prescriptions x WHERE x.id = ${schema.prescriptionQuantities.prescriptionId})`,
+  prescriptions: sql`${schema.prescriptions.movementId}`,
+  movement_equipment: sql`${schema.movementEquipment.movementId}`,
+  movement_muscles: sql`${schema.movementMuscles.movementId}`,
+  movements: sql`${schema.movements.id}`,
+} as const satisfies Record<(typeof ITEM_GRAPH)[number]['table'], SQL>;
+
+/**
  * At program grain, the program a deleted row belongs to, read in its `RETURNING`: its own
  * `block_id`; for `program_blocks`, its `id`; for `prescription_quantities`, its prescription's
  * block, which still exists because the walk deletes child before parent. Every row the walk deletes
@@ -743,6 +1110,10 @@ function ownerOf(target: Target, t: GraphTable): SQL {
       return ATHLETE_OWNER[graphTableName(t) as keyof typeof ATHLETE_OWNER];
     case 'programs':
       return PROGRAM_OWNER[graphTableName(t) as keyof typeof PROGRAM_OWNER];
+    case 'workout':
+      return WORKOUT_OWNER[graphTableName(t) as keyof typeof WORKOUT_OWNER];
+    case 'item':
+      return ITEM_OWNER[graphTableName(t) as keyof typeof ITEM_OWNER];
     default:
       return assertNever(target);
   }
@@ -751,12 +1122,12 @@ function ownerOf(target: Target, t: GraphTable): SQL {
 /**
  * The owner check: which deleted rows are not the grain's, by the owner `ownerOf` returned. Every row
  * at household grain (its `household_id` is checked separately); P at athlete grain; a listed block
- * at program grain. A `NULL` owner is never the grain's.
+ * at program grain; W at workout grain; M at item grain. A `NULL` owner is never the grain's.
  */
 function foreignOwner(
   target: Target,
   gone: readonly { p: number | string | null }[],
-): 'athlete' | 'program' | null {
+): 'athlete' | 'program' | 'workout' | 'item' | null {
   switch (target.kind) {
     case 'household':
       return null;
@@ -766,6 +1137,10 @@ function foreignOwner(
       return gone.some((r) => r.p === null || !target.blockIds.includes(Number(r.p)))
         ? 'program'
         : null;
+    case 'workout':
+      return gone.some((r) => r.p === null || Number(r.p) !== target.id) ? 'workout' : null;
+    case 'item':
+      return gone.some((r) => r.p === null || Number(r.p) !== target.id) ? 'item' : null;
     default:
       return assertNever(target);
   }
@@ -773,7 +1148,8 @@ function foreignOwner(
 
 /**
  * The exact row count a grain's named target table must return: one profile at athlete grain, every
- * listed block at program grain; `null` where the count check alone holds.
+ * listed block at program grain, one workout at workout grain, one movement at item grain; `null`
+ * where the count check alone holds.
  */
 function exactlyOf(target: Target, t: GraphTable): number | null {
   switch (target.kind) {
@@ -783,14 +1159,18 @@ function exactlyOf(target: Target, t: GraphTable): number | null {
       return t === schema.profiles ? 1 : null;
     case 'programs':
       return t === schema.programBlocks ? target.blockIds.length : null;
+    case 'workout':
+      return t === schema.workouts ? 1 : null;
+    case 'item':
+      return t === schema.movements ? 1 : null;
     default:
       return assertNever(target);
   }
 }
 
 /**
- * Erase one household, one athlete of it, or a list of its programs (or, with `apply: false`, report
- * what would be erased). See the module doc.
+ * Erase one household, one athlete of it, a list of its programs, one workout or one typed item (or,
+ * with `apply: false`, report what would be erased). See the module doc.
  */
 export function eraseHousehold(
   exec: Executor,
@@ -807,6 +1187,16 @@ export function eraseHousehold(
   scope: OwnerScope,
   options: { apply: boolean; grain: ProgramsGrain },
 ): Promise<ProgramErasureReport>;
+export function eraseHousehold(
+  exec: Executor,
+  scope: OwnerScope,
+  options: { apply: boolean; grain: WorkoutGrain },
+): Promise<WorkoutErasureReport>;
+export function eraseHousehold(
+  exec: Executor,
+  scope: OwnerScope,
+  options: { apply: boolean; grain: ItemGrain },
+): Promise<ItemErasureReport>;
 export function eraseHousehold(
   exec: Executor,
   scope: OwnerScope,
@@ -859,7 +1249,10 @@ export async function eraseHousehold(
     const preflights: Readonly<Partial<Record<string, number>>> = m.part.preflights;
     for (const check of checksOf(target)) {
       if (preflights[check] !== 0)
-        throw new ErasurePreflightRefused(check, preflights[check] ?? -1);
+        throw (
+          halfRefused(m.part, checksOf(target)) ??
+          new ErasurePreflightRefused(check, preflights[check] ?? -1)
+        );
     }
 
     // 3 · Delete in walk order. Each RETURNING length must equal its count; every returned row that
@@ -893,7 +1286,11 @@ export async function eraseHousehold(
   });
 }
 
-/** The report, typed by grain: the household's carries `members`, the athlete's `blocks`, the programs' `copiesKept`. */
+/**
+ * The report, typed by grain: the household's carries `members`, the athlete's `blocks`, the
+ * programs' `copiesKept`, the workout's `copiesKept`, `onProgram` and `assignments`, and the
+ * workout's and item's `halves`.
+ */
 function reportOf(
   applied: boolean,
   m: Awaited<ReturnType<typeof measure>>,

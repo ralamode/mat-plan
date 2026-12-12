@@ -1723,7 +1723,7 @@ async function verifyAthleteErasure({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
     // block would SET NULL their session's workout silently. Run after P's erasure, so its `except`
     // (P) is vacuous here; the `removable` proofs in P6b exercise it over P's live rows.
     const onlyPRefs = () =>
-      programRefsRows(asTx(tx), (id) => sql`${id} = ${f.onlyP}`, isProfile(P.id));
+      programRefsRows(asTx(tx), { blocks: (id) => sql`${id} = ${f.onlyP}` }, isProfile(P.id));
     assert.deepEqual(
       await onlyPRefs(),
       NO_PROGRAM_REFS,
