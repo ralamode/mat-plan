@@ -189,7 +189,7 @@ in L2-1. A `weigh-in-copy.test.ts` case, and the L17 word check over its output.
   the first later set, only when the copy differs from the target: "Sets 3–4 copy set 2 (12). Change
   any that differ." (`day.copy.all.one/many`, `index.html:3417-3418`). Each muted field is described
   by `col.hint.reps` ("12 reps, as set 2", `:3451`) through `aria-describedby`.
-  _(2026-12-12, UX design round P1-2, held for the maintainer as board#93: the line is built under
+  _(2026-12-12, UX design round P1-2, accepted by the maintainer as board#93: the line is built under
   the set table, before "+ Add set", naming only sets whose reps field is empty, so a ✓ that changes
   which sets copy never moves the rows; the shipit says `Prototype: differs — copy line under the
 table`.)_

@@ -645,7 +645,7 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
 - "N not saved" shows beside a workout's progress while a save has failed.
 - A Reload button appears on a refusal that means the page is out of date.
 
-**Held for the maintainer (2026-12-12, board#93):** L4's copy line sits under the set table,
+**Accepted by the maintainer (2026-12-12, board#93):** L4's copy line sits under the set table,
 before "+ Add set", not above the first later set as in the prototype: placed there, it would move
 the rows under a thumb each time a ✓ changes which sets copy.
 
