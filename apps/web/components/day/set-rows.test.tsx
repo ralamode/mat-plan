@@ -1222,6 +1222,17 @@ describe('L4: an empty reps field copies the set before (chunk 3a § L1-2)', () 
     expect(noteOf(2)).toBe(DAY_COPY.asSet(1));
   });
 
+  it('where the page offers Change, the note sits under the logged reps field until it is typed over', async () => {
+    mount(todayTwoPrograms, { copiesReps: true, change: true });
+    await logSet(1, '8');
+    await press(tickOf(2));
+    // A logged set's reps are a Change field here (the live page's shape since 12d).
+    expect(reps(2).value).toBe('8');
+    expect(noteOf(2)).toBe(DAY_COPY.asSet(1));
+    fireEvent.change(reps(2), { target: { value: '9' } });
+    expect(noteOf(2)).toBeNull();
+  });
+
   it('a fast ✓ on set 3 while set 2 saves copies what set 2 shows, not the page’s data', async () => {
     const { control, hold } = mountHeld(todayTwoPrograms, undefined, { copiesReps: true });
     const gate = (hold.gate = held());

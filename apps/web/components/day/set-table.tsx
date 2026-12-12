@@ -438,6 +438,13 @@ function SetRow({
     r.logged && r.copiedFrom !== null
       ? copyNote(r.copiedFrom, r.logged.reps, copySource(r.copiedFrom))
       : null;
+  // Its own line under the number, in small text: "as set 12" is wider than the reps column
+  // (invariant 31), so it may break after "as", never inside "set 12".
+  const noteLine = note ? (
+    <span className="block text-xs font-normal tabular-nums">
+      {note.replace(/ (\d+)$/, '\u00a0$1')}
+    </span>
+  ) : null;
   // The second line: Change's or a message (`status`), then the other-unit line when the row has one.
   const unitLine = rowUnitLine(r, errorId, unitNote);
   const changeFields = change.fields;
@@ -474,21 +481,26 @@ function SetRow({
         {fields.map((field, index) => (
           <td key={field} className="px-0.5 py-1 text-center">
             {changeFields.includes(field) ? (
-              <ChangeInput
-                change={change}
-                item={item}
-                field={field}
-                name={name}
-                lineId={errorId}
-                described={status}
-                unitLineId={unitLine.id}
-                tickRef={tickRef}
-                inputRef={(el) => {
-                  inputs.current[field] = el;
-                }}
-                last={field === changeFields[changeFields.length - 1]}
-                className="w-full px-0.5 text-center tabular-nums"
-              />
+              <>
+                <ChangeInput
+                  change={change}
+                  item={item}
+                  field={field}
+                  name={name}
+                  lineId={errorId}
+                  described={status}
+                  unitLineId={unitLine.id}
+                  tickRef={tickRef}
+                  inputRef={(el) => {
+                    inputs.current[field] = el;
+                  }}
+                  last={field === changeFields[changeFields.length - 1]}
+                  className="w-full px-0.5 text-center tabular-nums"
+                />
+                {/* Under a logged set's Change field too, until a number is typed over it, which
+                  the note would no longer describe. */}
+                {field === 'reps' && !change.fieldDirty(field) ? noteLine : null}
+              </>
             ) : shownValues || !r.hasField ? (
               <span
                 className={cn(
@@ -507,13 +519,7 @@ function SetRow({
                 ) : (
                   ''
                 )}
-                {field === 'reps' && note ? (
-                  // Its own line under the number, in small text: "as set 12" is wider than the reps
-                  // column (invariant 31), so it may break after "as", never inside "set 12".
-                  <span className="block text-xs font-normal">
-                    {note.replace(/ (\d+)$/, '\u00a0$1')}
-                  </span>
-                ) : null}
+                {field === 'reps' ? noteLine : null}
               </span>
             ) : (
               <RowInput

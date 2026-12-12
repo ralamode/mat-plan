@@ -611,7 +611,10 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     - **The logged cell** reads "as set n" while set n shows logged with the same reps, "copied"
       otherwise (set n un-ticked or changed). `rowResultSchema` carries no origins, so a write's
       set is this visit's prediction (`Override.copiedFrom`) until the page's data shows
-      `origins.reps`; an un-tick keeps it for the re-tick that restores the entry.
+      `origins.reps`; an un-tick keeps it for the re-tick that restores the entry. Where the page
+      offers Change, a logged set's reps are a Change field, and the note sits under it until a
+      number is typed over it (the e2e walk caught its absence there; the unit mount has no Change
+      unless asked).
     - Tests: `set-rows.test.tsx` "L4: an empty reps field copies the set before",
       `row-values.test.ts` "the copy from the set before".
 
