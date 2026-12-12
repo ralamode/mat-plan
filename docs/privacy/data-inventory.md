@@ -1547,6 +1547,12 @@ program builder or a test seed; its numbers are still an instruction, not testim
    (2026-12-01). The rows themselves were hard-deleted at the fresh start (2026-11-26), so the values point at nothing in production; the fresh start's restore branch holds them until it is deleted (residual 5, §8). They stay in the working tree, as the correction's own guard, and
    in history (residual 1). Noted, not acted on.
 
+7. ⚠️ **A real weekly timetable, removed from the working tree 2026-12-12.** The `SCHED-2` row in
+   [plan.md](../plan.md) quoted the household's athletes' weekly training times, by weekday, from
+   2026-09-24 (#146) until a privacy review found it. The row now describes the week in general terms.
+   The times stay in history (residual 1); the maintainer's `OSS-1` term list carries them, so the ref
+   scan finds every copy ([runbooks.md](../runbooks.md) → "Scan every ref for personal data").
+
 **Status:** `OSS-1`'s rename is **done**; the Beta 0 blocker it held is cleared.
 
 ### The scan's own copies, on the maintainer's machine (`OSS-1` scan of every ref)
