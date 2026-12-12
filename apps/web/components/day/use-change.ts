@@ -312,19 +312,21 @@ export function useChange(
    * check sits here, as the kept tap's does in `use-row.ts` (#845). Cleared when the answer comes:
    * by then the render that showed the write in flight has committed (a round trip is far longer
    * than a render), so a handler from before the answer's render still reads `r.pending` true.
+   * Undo takes the same check as a backstop: it is sent from a click, whose render comes before
+   * the next click, so no real input reaches it twice. Not `r.amending`: that is the last render's.
    */
-  const amending = useRef(false);
+  const amendInFlight = useRef(false);
   async function sendAmend(values: RowValues) {
-    amending.current = true;
+    amendInFlight.current = true;
     try {
       return await r.amend(values);
     } finally {
-      amending.current = false;
+      amendInFlight.current = false;
     }
   }
 
   async function commit() {
-    if (!dirty || !entry || r.pending || amending.current) return;
+    if (!dirty || !entry || r.pending || amendInFlight.current) return;
     const from = entry.values;
     const { send, kept } = readAmend(item, text, from, fields);
     const keptLine = keptText(item, from, kept);
@@ -358,7 +360,7 @@ export function useChange(
   }
 
   async function undo() {
-    if (!baseline || !entry || r.pending || amending.current) return;
+    if (!baseline || !entry || r.pending || amendInFlight.current) return;
     const still = entry.values;
     setSaving(true);
     const result = await sendAmend(baseline);

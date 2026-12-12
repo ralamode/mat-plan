@@ -423,7 +423,7 @@ describe('Change: Undo and what the row shows after', () => {
     expect(document.activeElement).toBe(benchTick());
   });
 
-  it('🔴 Undo pressed twice before the page re-renders sends one amend', async () => {
+  it('Undo reached twice before the page re-renders sends one amend (a backstop)', async () => {
     const gate = held();
     let sent = 0;
     const { actions } = mount(yesterdayHalfDone, {
@@ -440,6 +440,7 @@ describe('Change: Undo and what the row shows after', () => {
     const undo = button(DAY_COPY.change.undo);
     act(() => {
       // One act: React renders when it ends, so both presses read the row before Undo is sent.
+      // A real click renders before the next one, so this pins the guard, not a reachable bug.
       fireEvent.click(undo);
       fireEvent.click(undo);
     });
