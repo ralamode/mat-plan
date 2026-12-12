@@ -88,7 +88,7 @@ Each is the item that would start if that pillar got the next session.
 
 | Pillar                 | Next                                                                                                                                          |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Onboarding & Access    | The sign-in provider's bot protection, checked before an invited parent signs up (gates the first invite). Then `OSS-2` §B.                   |
+| Onboarding & Access    | `OSS-2` §B. (~~Sign-up checked under the sign-in provider's bot protection~~: accepted 2026-12-11, `runbooks.md`.)                            |
 | Profiles & Tenancy     | ~~`TEN-2b-1`~~ closed as overtaken (`LEGACY-1` C1); **`TEN-2b-2`** waits for a boundary plan before it is buildable.                          |
 | Logging & Measurement  | `PERF-3` (#821, then #822's order), then the four `CAT-3` PRs after the fresh start.                                                          |
 | Authoring & Scheduling | `FAM-1` step 16 — the week of use and its findings note. Beta 1's plan waits on it (maintainer, 2026-11-20).                                  |
