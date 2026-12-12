@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-11. This is a beta."
+            "text": "Last updated: 2026-12-12. This is a beta."
           }
         ]
       }
@@ -200,7 +200,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " — the movements, how many sets, how many reps, the weight on the bar, whether the set\nwas bodyweight or banded, and what day of the program it was. For a set logged from a program, the\napp also records whether each number was typed or filled in from the program's target."
+              "text": " — the movements, how many sets, how many reps, the weight on the bar, whether the set\nwas bodyweight or banded, and what day of the program it was. For a set logged from a program, the\napp also records whether each number was typed or filled in from the program's target. Sets\nlogged before 12 December 2026 have no such record."
             }
           ]
         }

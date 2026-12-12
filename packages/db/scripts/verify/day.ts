@@ -3073,8 +3073,8 @@ async function verifyAmend(): Promise<void> {
  * `logRow` and `amendRow` store carries the origin the server worked out, read back from the columns
  * themselves (plain SQL, no shared reader), on the weight-and-reps row (3 × 8 at 25 lb). Each vector
  * is a proof of its own, so a patch fails on the one it breaks: mutations 705 (the set helper drops
- * the origins), 706 (the ✓ stores `typed` for every number), 707 (Change keeps every stored origin)
- * and 708 (a cleared row counts as held).
+ * the origins), 706 (the ✓ stores `typed` for every number), 707 (Change keeps every stored origin),
+ * 708 (a cleared row counts as held) and 709 (Change drops a quantity's origin).
  */
 async function verifyStoredOrigins(): Promise<void> {
   const originProof = (name: string, body: (f: Fixture, tx: VerifyTx) => Promise<void>) =>
@@ -3182,6 +3182,18 @@ async function verifyStoredOrigins(): Promise<void> {
       await storedOf(tx, first.entryPublicId),
       expected(6, typed, 25, prescribed),
       'G1 2a 6: Change sending the stored numbers keeps typed and prescribed',
+    );
+  });
+
+  // Mutation 709's vector: Change of the load alone, so a write that drops a quantity's origin keeps
+  // the 25 lb's `prescribed` on the 30 lb (5 and 6 keep the load, and pass either way).
+  await originProof('L3 10: Change types a load it changes', async (f, tx) => {
+    const first = expectOk(await tickWr(f, EMPTY), 'G1 2a 10: the ✓');
+    expectOk(await f.amend(first.entryPublicId, wr(8, 30)), 'G1 2a 10: the Change');
+    assert.deepEqual(
+      await storedOf(tx, first.entryPublicId),
+      expected(8, prescribed, 30, typed),
+      'G1 2a 10: Change of a prescribed load stores it typed; the reps sent unchanged stay prescribed',
     );
   });
 

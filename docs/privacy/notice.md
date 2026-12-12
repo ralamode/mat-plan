@@ -1,6 +1,6 @@
 # Privacy notice — mat-plan
 
-**Last updated: 2026-12-11. This is a beta.**
+**Last updated: 2026-12-12. This is a beta.**
 
 mat-plan is a training log for young athletes. It records what a child did in a session — the
 movements, the sets and reps, the weight lifted, and their bodyweight when they weigh in. That is
@@ -34,7 +34,8 @@ below. Nothing is bought, imported or inferred.
 - **Bodyweight** — a number, a unit, a date, and whether it was morning or another time.
 - **Training** — the movements, how many sets, how many reps, the weight on the bar, whether the set
   was bodyweight or banded, and what day of the program it was. For a set logged from a program, the
-  app also records whether each number was typed or filled in from the program's target.
+  app also records whether each number was typed or filled in from the program's target. Sets
+  logged before 12 December 2026 have no such record.
 - **Wrestling practice** — how many minutes, and the day. Typed by whoever logs it (before 16
   November 2026 a tap always recorded 90 minutes).
 - **Earlier check-ins and wake-up times** — whether a habit was done or a count, and the day, and

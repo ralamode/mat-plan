@@ -27,6 +27,9 @@ describe('Value origins and the day shape: owed by the writers and the resolver'
   // `verifyStoredOrigins` (`scripts/verify/day.ts`), with mutation 706 storing `typed` everywhere.
   it.todo('2: an un-ticked set’s values and origins survive a reload');
   it.todo(
+    'G1b: a ✓ that keeps an un-ticked quantity unchanged keeps its `no_copy` mark: the revive re-inserts the set, and `insertEntrySetRows` writes no `no_copy` today (#1047 round 1)',
+  );
+  it.todo(
     '2: the resolver emits `noCopy` only as `true`, mapping a stored `false` or NULL to absent',
   );
   it.todo('2: each pending fixture’s producer proof deep-equals it under the strict schema');

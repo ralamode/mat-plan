@@ -15,9 +15,13 @@ import type { HideReason } from '@mat-plan/shared';
  *   `clear_day`, so a cleared row is brought back by a ✓ but holds nothing: its fields open empty
  *   and its origins are worked out as for a new ✓. An older un-tick under a newer clear is not
  *   held either, because the pick is the newer one.
- * - `hide.ts`'s `dropReasonOfItemsLeftHidden` nulls a cleared row's reason when its restore answers
- *   `slot_taken`. That cannot make it the held row: `slot_taken` means a live entry holds the slot,
- *   and once that one is hidden it is the newer hide (checked in chunk 2a, plan D5).
+ * - ⚠️ `hide.ts`'s `dropReasonOfItemsLeftHidden` nulls a cleared row's reason when its restore
+ *   answers `slot_taken`. `slot_taken` means a live entry holds the slot, so once that one is hidden it
+ *   is normally the newer hide. **Not always:** a hide stamps `now()`, its transaction's START, so an
+ *   un-tick whose transaction opened before the Clear day and commits after the failed restore hides
+ *   with an older stamp, and the cleared row is then the pick and counts as held (#1047 round 1, held
+ *   at P2: a three-write race on one set, and the effect is a provenance label). The cure is a hide
+ *   clock taken after the lock, in `hide.ts`; a Tech-Debt (Beta 1) row and a desk question track it.
  *
  * Takes the slot's rows as the caller read them (the ✓: under `FOR UPDATE`); reads nothing itself.
  */
