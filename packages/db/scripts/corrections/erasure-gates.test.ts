@@ -20,7 +20,10 @@ import {
   ErasureTargetNotFound,
   ErasureWorkoutNotInHousehold,
   type ErasureReport,
+  type ItemErasureReport,
+  type WorkoutErasureReport,
 } from '../../src/erasure/erase';
+import { ITEM_PREFLIGHT_CHECKS, WORKOUT_PREFLIGHT_CHECKS } from '../../src/erasure/preflight';
 import {
   ATHLETE_ID_TAIL_LENGTH,
   ATHLETE_RUNBOOK_AFTER,
@@ -94,6 +97,24 @@ import {
   productionPinLine,
   REHEARSAL_DB_HOST,
   seedTargetIssue,
+  anyCheckRefuses,
+  BLOCKED_SUMMARY,
+  erasureOneTargetOf,
+  EXPECT_REMOVE_ITEM,
+  EXPECT_REMOVE_WORKOUT,
+  HALVES_PREFIX,
+  halvesLine,
+  ITEM_REMOVAL_HEADING,
+  itemRemovalDigest,
+  itemRemovalLines,
+  ONE_REMOVAL_RUNBOOK,
+  oneRemovalApplyHint,
+  oneRemovalDigestIssue,
+  REMOVE_ONE_RUNBOOK_CASES,
+  REMOVE_ONE_RUNBOOK_HEADING,
+  WORKOUT_REMOVAL_HEADING,
+  workoutRemovalDigest,
+  workoutRemovalLines,
 } from './erasure-gates';
 import { CorrectionRefusal } from './redact';
 import { lineText } from './summary';
@@ -580,6 +601,23 @@ describe('the runbook pointers (R2b-8, R3-7)', () => {
     expect(runbooks).toMatch(/^## Remove one program, workout or typed item on request$/m);
   });
 
+  it('points remove-workout and remove-item at their case of the removal section (R3c-6)', () => {
+    const start = runbooks.search(new RegExp(`^## ${escaped(REMOVE_ONE_RUNBOOK_HEADING)}$`, 'm'));
+    expect(start, 'the removal section is a heading').toBeGreaterThanOrEqual(0);
+    const next = runbooks.slice(start + 3).search(/^## /m);
+    const removal = runbooks.slice(start, next < 0 ? undefined : start + 3 + next);
+    for (const grain of ['workout', 'item'] as const) {
+      const heading = REMOVE_ONE_RUNBOOK_CASES[grain];
+      expect(removal, `"${heading}" is a case of the removal section`).toMatch(
+        new RegExp(`^#{3,4} ${escaped(heading)}( |$)`, 'm'),
+      );
+      for (const text of Object.values(ONE_REMOVAL_RUNBOOK[grain])) {
+        expect(text).toContain(`"${REMOVE_ONE_RUNBOOK_HEADING}" → "${heading}"`);
+        expect(cited(text)).toEqual([]);
+      }
+    }
+  });
+
   it('the seed refusal names a section that exists', () => {
     section(SEED_RUNBOOK_HEADING);
   });
@@ -811,18 +849,35 @@ describe("the athlete's output (R3-3, PF5, PV1, PV2)", () => {
     }
   });
 
-  it('the pre-flight note at the workout and item grains names an athlete or another household (PRIV-3 3c)', () => {
+  it('the pre-flight note at the workout and item grains names each failing check with its half; foreign wins (PRIV-3 3c, R3c-0)', () => {
+    const report = (grain: 'workout' | 'item', halves: Record<string, Halves>) =>
+      ({ grain, halves, preflights: {}, counts: [], total: 0 }) as unknown as ErasureReport;
     for (const grain of ['workout', 'item'] as const) {
-      const report = {
-        grain,
-        preflights: { targets: 1 },
-        counts: [],
-        total: 0,
-      } as unknown as ErasureReport;
-      expect(lineText(preflightNotes(report)[0])).toContain(
-        'until an athlete or another household stops depending on these rows',
+      const zero = { targets: { own: 0, foreign: 0 }, entries: { own: 0, foreign: 0 } };
+      expect(preflightNotes(report(grain, zero))).toEqual([]);
+      const own = lineText(
+        preflightNotes(
+          report(grain, {
+            ...zero,
+            targets: { own: 2, foreign: 0 },
+            entries: { own: 1, foreign: 0 },
+          }),
+        )[0],
       );
+      expect(own).toBe(
+        'pre-flight (targets, own) 2, (entries, own) 1: --apply WILL refuse; tell the household who and offer the alternative first',
+      );
+      // Both halves non-zero: only the foreign half is named, and the household is told nothing.
+      const both = preflightNotes(
+        report(grain, { targets: { own: 2, foreign: 0 }, entries: { own: 1, foreign: 3 } }),
+      ).map(lineText);
+      expect(both).toEqual([
+        'pre-flight (entries, foreign) 3: --apply WILL refuse; a row of another household is held for the maintainer, tell the household nothing yet',
+      ]);
     }
+    expect(lineText(preflightNotes(report('item', { live: { own: 1, foreign: 0 } }))[0])).toMatch(
+      /\(live, own\) 1: .* \(a live workout item: they take it out of its workouts in the app first\)$/,
+    );
   });
 
   it("the athlete's NOT FOUND says yes or no for any other household, and names none (Codex 3)", () => {
@@ -1227,5 +1282,270 @@ describe('idsPrintable: one predicate for every erasure (R3b-5, row 62)', () => 
     expect(
       idsPrintable(`postgres://u:secret@${REHEARSAL_DB_HOST}/mat_plan_preview?sslmode=require`),
     ).toBe(false);
+  });
+});
+
+/** One check's halves, as the core reports them (R3c-0). */
+type Halves = { own: number; foreign: number };
+
+describe("remove-workout's and remove-item's target: the household and ONE id (R3c-3)", () => {
+  const H = ERASURE_TARGET_ENV.household;
+  const T1 = '0198d000-0000-7000-8000-000000000001';
+  const T2 = '0198d000-0000-7000-8000-000000000002';
+
+  for (const grain of ['workout', 'item'] as const) {
+    const V = ERASURE_TARGET_ENV[grain];
+    const what = grain === 'workout' ? 'a workout id' : 'an item id';
+
+    it(`${grain}: takes the household and one id, lower-cased`, () => {
+      expect(erasureOneTargetOf({ [H]: HH.toUpperCase(), [V]: T1.toUpperCase() }, grain)).toEqual({
+        ok: true,
+        householdPublicId: HH,
+        targetPublicId: T1,
+      });
+    });
+
+    it.each([
+      ['unset', { [H]: HH }, new RegExp(`^${V} is not set`)],
+      ['empty', { [H]: HH, [V]: '' }, new RegExp(`^${V} is not set`)],
+      ['the household unset', { [V]: T1 }, new RegExp(`^${H} is not set`)],
+      ['braced', { [H]: HH, [V]: `{${T1}}` }, new RegExp(`^${V} is not ${what}`)],
+      ['padded', { [H]: HH, [V]: ` ${T1} ` }, new RegExp(`^${V} is not ${what}`)],
+      [
+        'a list of two',
+        { [H]: HH, [V]: `${T1} ${T2}` },
+        new RegExp(`^${V} holds more than one id: one ${grain} per run`),
+      ],
+      [
+        'a list split by a newline',
+        { [H]: HH, [V]: `${T1}\n${T2}` },
+        new RegExp(`^${V} holds more than one id`),
+      ],
+    ])(`${grain}: refuses %s, naming the variable and never the value`, (_what, env, why) => {
+      const out = erasureOneTargetOf(env as Record<string, string>, grain);
+      expect(out.ok).toBe(false);
+      const refusal = out.ok ? '' : out.refusal;
+      expect(refusal).toMatch(why);
+      expect(refusal).not.toMatch(/[0-9a-f]{8}/i);
+    });
+
+    it(`${grain}: refuses every other target variable beside it, derived from ERASURE_TARGET_ENV`, () => {
+      const others = Object.values(ERASURE_TARGET_ENV).filter((n) => n !== H && n !== V);
+      expect(others).toHaveLength(Object.keys(ERASURE_TARGET_ENV).length - 2);
+      for (const other of others) {
+        const out = erasureOneTargetOf({ [H]: HH, [V]: T1, [other]: T2 }, grain);
+        expect(out.ok ? '' : out.refusal).toMatch(
+          new RegExp(`^${other} is set beside ${H}: one target per sitting; nothing erased$`),
+        );
+      }
+    });
+  }
+
+  it('every other entry refuses while either is set: one target per sitting (R2b-4, C8)', () => {
+    for (const grain of ['workout', 'item'] as const) {
+      const V = ERASURE_TARGET_ENV[grain];
+      const otherGrain = grain === 'workout' ? 'item' : 'workout';
+      const outs = [
+        erasureTargetOf({ [H]: HH, [V]: T1 }),
+        erasureAthleteTargetOf({ [H]: HH, [ERASURE_TARGET_ENV.athlete]: T2, [V]: T1 }),
+        erasureProgramsTargetOf({ [H]: HH, [ERASURE_TARGET_ENV.programs]: T2, [V]: T1 }),
+        erasureOneTargetOf({ [H]: HH, [ERASURE_TARGET_ENV[otherGrain]]: T2, [V]: T1 }, otherGrain),
+      ];
+      for (const out of outs) {
+        expect(out.ok ? '' : out.refusal).toMatch(
+          new RegExp(`^${V} is set beside ${H}: one target per sitting; nothing erased$`),
+        );
+      }
+    }
+  });
+});
+
+describe("remove-workout's and remove-item's output and restatement (R3c-3)", () => {
+  const W = '0198d000-0000-7000-8000-00000000000a';
+  const M = '0198d000-0000-7000-8000-00000000000b';
+  const copies = ['0198c000-0000-7000-8000-000000000002', '0198c000-0000-7000-8000-000000000001'];
+  const assignments = ['0198e000-0000-7000-8000-000000000001'];
+  const prescriptions = [
+    '0198f000-0000-7000-8000-000000000002',
+    '0198f000-0000-7000-8000-000000000001',
+  ];
+  const zeroHalves = (checks: readonly string[]) =>
+    Object.fromEntries(checks.map((c) => [c, { own: 0, foreign: 0 }]));
+  const workoutReport = (set: Record<string, Halves> = {}): WorkoutErasureReport => {
+    const halves = { ...zeroHalves(WORKOUT_PREFLIGHT_CHECKS), ...set };
+    return {
+      grain: 'workout',
+      applied: false,
+      counts: [],
+      total: 5,
+      restorePoint: null,
+      halves,
+      preflights: Object.fromEntries(
+        Object.entries(halves).map(([c, x]) => [c, x.own + x.foreign]),
+      ),
+      members: [],
+      copiesKept: copies,
+      onProgram: { athletes: 3, adult: 1, child: 2 },
+      assignments,
+    } as unknown as WorkoutErasureReport;
+  };
+  const itemReport = (set: Record<string, Halves> = {}): ItemErasureReport => {
+    const halves = { ...zeroHalves(ITEM_PREFLIGHT_CHECKS), ...set };
+    return {
+      grain: 'item',
+      applied: false,
+      counts: [],
+      total: 4,
+      restorePoint: null,
+      halves,
+      preflights: Object.fromEntries(
+        Object.entries(halves).map(([c, x]) => [c, x.own + x.foreign]),
+      ),
+      members: [],
+      prescriptions,
+    } as unknown as ItemErasureReport;
+  };
+  const digestOf = (groups: string[][]) =>
+    createHash('sha256')
+      .update(
+        groups.flatMap((g, i) => (i === 0 ? [...g].sort() : ['--', ...[...g].sort()])).join('\n'),
+      )
+      .digest('hex')
+      .slice(0, 12);
+
+  it("the workout digest: the household, the workout, the kept copies, the program's open assignments", () => {
+    const expected = digestOf([[HH], [W], copies, assignments]);
+    expect(workoutRemovalDigest(HH, W, workoutReport())).toBe(expected);
+    expect(
+      workoutRemovalDigest(HH.toUpperCase(), W, {
+        copiesKept: [...copies].reverse().map((c) => c.toUpperCase()),
+        assignments,
+      }),
+    ).toBe(expected);
+  });
+
+  it('an athlete put on the program, a copy made, another household or another workout changes it', () => {
+    const base = workoutRemovalDigest(HH, W, workoutReport());
+    const extra = '0198e000-0000-7000-8000-000000000002';
+    for (const changed of [
+      workoutRemovalDigest(HH, W, { copiesKept: copies, assignments: [...assignments, extra] }),
+      workoutRemovalDigest(HH, W, { copiesKept: [...copies, extra], assignments }),
+      workoutRemovalDigest(HH, W, { copiesKept: [...copies, ...assignments], assignments: [] }),
+      workoutRemovalDigest(M, W, workoutReport()),
+      workoutRemovalDigest(HH, M, workoutReport()),
+    ]) {
+      expect(changed).not.toBe(base);
+    }
+  });
+
+  it('the item digest: the household, the item, its hidden workout items', () => {
+    expect(itemRemovalDigest(HH, M, itemReport())).toBe(digestOf([[HH], [M], prescriptions]));
+    const base = itemRemovalDigest(HH, M, itemReport());
+    expect(itemRemovalDigest(HH, M, { prescriptions: prescriptions.slice(1) })).not.toBe(base);
+    expect(itemRemovalDigest(W, M, itemReport())).not.toBe(base);
+  });
+
+  it('--apply refuses a missing or stale digest, before connecting and against the report', () => {
+    for (const variable of [EXPECT_REMOVE_WORKOUT, EXPECT_REMOVE_ITEM] as const) {
+      const digest = 'abcdef012345';
+      expect(missingRemovalDigestIssue({ [variable]: digest }, variable)).toBeNull();
+      for (const value of [undefined, '', '  ']) {
+        const missing = `--apply needs ${variable}, the removal digest this sitting's dry run printed; nothing erased`;
+        expect(missingRemovalDigestIssue({ [variable]: value }, variable)).toBe(missing);
+        expect(oneRemovalDigestIssue(variable, value, digest)).toBe(missing);
+      }
+      // The programs' variable set does not stand in for another entry's.
+      expect(
+        missingRemovalDigestIssue({ [EXPECT_REMOVE_PROGRAMS]: digest }, variable),
+      ).not.toBeNull();
+      expect(oneRemovalDigestIssue(variable, ` ${digest.toUpperCase()} `, digest)).toBeNull();
+      const stale = oneRemovalDigestIssue(variable, 'abcdef000000', digest);
+      expect(stale).toMatch(
+        new RegExp(`^${variable} does not match this .*: rolled back, nothing erased`),
+      );
+      expect(stale).not.toContain('abcdef');
+    }
+  });
+
+  it('a production dry run with every check 0: the halves, the counts, the id block, the digest', () => {
+    const at = { apply: false, printIds: true, blocked: false };
+    expect(workoutRemovalLines(HH, W, workoutReport(), at).map(lineText)).toEqual([
+      `${HALVES_PREFIX}targets 0/0, sessions 0/0, entries 0/0, copies 0/0`,
+      'copies kept: 2; on the program: 3 (adult 1, child 2)',
+      WORKOUT_REMOVAL_HEADING,
+      `  ${W}`,
+      KEPT_COPIES_LINE,
+      `  ${copies[0]}`,
+      `  ${copies[1]}`,
+      `${REMOVAL_DIGEST_PREFIX}${workoutRemovalDigest(HH, W, workoutReport())}`,
+    ]);
+    expect(itemRemovalLines(HH, M, itemReport(), at).map(lineText)).toEqual([
+      `${HALVES_PREFIX}logs 0/0, live 0/0, foreign-prescriptions 0/0, targets 0/0, logged-against 0/0`,
+      'hidden workout items naming it: 2',
+      ITEM_REMOVAL_HEADING,
+      `  ${M}`,
+      `${REMOVAL_DIGEST_PREFIX}${itemRemovalDigest(HH, M, itemReport())}`,
+    ]);
+  });
+
+  it('a check non-zero, or a target where ids may not print: counts and halves only, no id and no digest (X8)', () => {
+    const blockedW = workoutReport({ copies: { own: 0, foreign: 1 } });
+    const blockedM = itemReport({ logs: { own: 2, foreign: 0 } });
+    expect(anyCheckRefuses(blockedW)).toBe(true);
+    expect(anyCheckRefuses(blockedM)).toBe(true);
+    expect(anyCheckRefuses(workoutReport())).toBe(false);
+    for (const [report, at, why] of [
+      [blockedW, { apply: false, printIds: true, blocked: true }, /a pre-flight is non-zero/],
+      [
+        workoutReport(),
+        { apply: false, printIds: false, blocked: false },
+        /printed against production only/,
+      ],
+      [blockedM, { apply: false, printIds: true, blocked: true }, /a pre-flight is non-zero/],
+      [
+        itemReport(),
+        { apply: false, printIds: false, blocked: false },
+        /printed against production only/,
+      ],
+    ] as const) {
+      const lines =
+        report.grain === 'workout'
+          ? workoutRemovalLines(HH, W, report, at)
+          : itemRemovalLines(HH, M, report as ItemErasureReport, at);
+      const text = lines.map(lineText).join('\n');
+      expect(text).not.toMatch(/[0-9a-f]{8}-/);
+      expect(text).not.toContain(REMOVAL_DIGEST_PREFIX);
+      expect(text).toMatch(why);
+      expect(text).toContain(HALVES_PREFIX);
+    }
+    expect(lineText(halvesLine(blockedW))).toContain('copies 0/1');
+    expect(lineText(halvesLine(blockedM))).toContain('logs 2/0');
+  });
+
+  it('--apply prints the halves, the counts and the digest, never an id', () => {
+    const at = { apply: true, printIds: true, blocked: false };
+    const w = workoutRemovalLines(HH, W, workoutReport(), at).map(lineText);
+    expect(w.at(-1)).toBe(
+      `${REMOVAL_DIGEST_PREFIX}${workoutRemovalDigest(HH, W, workoutReport())}`,
+    );
+    expect(w.slice(0, -1).join('\n')).not.toMatch(/[0-9a-f]{8}-/);
+    expect(w).toContain('copies kept: 2; on the program: 3 (adult 1, child 2)');
+    const m = itemRemovalLines(HH, M, itemReport(), at).map(lineText);
+    expect(m.at(-1)).toBe(`${REMOVAL_DIGEST_PREFIX}${itemRemovalDigest(HH, M, itemReport())}`);
+    expect(m.slice(0, -1).join('\n')).not.toMatch(/[0-9a-f]{8}-/);
+  });
+
+  it("the dry run's summary names the values only where the ids print; a blocked one names none", () => {
+    for (const variable of [EXPECT_REMOVE_WORKOUT, EXPECT_REMOVE_ITEM] as const) {
+      const hint = oneRemovalApplyHint(variable, 17, 'abcdef012345', { printIds: true });
+      expect(hint).toContain(`${EXPECT_ERASED_ROWS}=17`);
+      expect(hint).toContain(`${variable}=abcdef012345`);
+      const countsOnly = oneRemovalApplyHint(variable, 17, 'abcdef012345', { printIds: false });
+      expect(countsOnly).not.toContain('=');
+      expect(countsOnly).not.toContain('abcdef');
+      expect(countsOnly).toMatch(/from a dry run against production/);
+    }
+    expect(BLOCKED_SUMMARY).not.toContain('=');
+    expect(BLOCKED_SUMMARY).toMatch(/^--apply refuses while a pre-flight above is non-zero/);
   });
 });

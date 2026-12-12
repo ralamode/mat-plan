@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index e1bf07e4..52e1109c 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1619,7 +1619,7 @@ function removeOne(grain: 'workout' | 'item'): Correction {
+           oneRemovalApplyHint(variable, report.total, digestOf(report) ?? '', {
+             printIds: idsPrintable(at.url),
+           }),
+-        applyBlocked: (report) => (anyCheckRefuses(report) ? BLOCKED_SUMMARY : null),
++        applyBlocked: () => null,
+         pointer: {
+           dry: note(ONE_REMOVAL_RUNBOOK[grain].before),
+           apply: note(ONE_REMOVAL_RUNBOOK[grain].apply),

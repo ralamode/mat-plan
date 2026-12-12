@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index e1bf07e4..2ef9a907 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1609,7 +1609,7 @@ function removeOne(grain: 'workout' | 'item'): Correction {
+           const print = {
+             apply: at.apply,
+             printIds: idsPrintable(at.url),
+-            blocked: anyCheckRefuses(report),
++            blocked: false,
+           };
+           if (report.grain === 'workout') return workoutRemovalLines(household, id, report, print);
+           if (report.grain === 'item') return itemRemovalLines(household, id, report, print);

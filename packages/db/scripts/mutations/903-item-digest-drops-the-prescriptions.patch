@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/erasure-gates.ts b/packages/db/scripts/corrections/erasure-gates.ts
+index b4b9d0c5..3462b64c 100644
+--- a/packages/db/scripts/corrections/erasure-gates.ts
++++ b/packages/db/scripts/corrections/erasure-gates.ts
+@@ -1300,7 +1300,7 @@ export function itemRemovalDigest(
+   itemPublicId: string,
+   report: Pick<ItemErasureReport, 'prescriptions'>,
+ ): string {
+-  return idsDigest([[householdPublicId], [itemPublicId], report.prescriptions]);
++  return idsDigest([[householdPublicId], [itemPublicId]]);
+ }
+ 
+ /**

@@ -29,7 +29,7 @@ still needs its own PR. Each correction below names the row that fixes the cause
    deleted row.
 6. **Keep them after they run.** A correction is a record of what was wrong and when. They are cheap
    to keep and they document the failure; a row in the **Applied** table below marks one as done.
-   A **standing** entry (`erase-household`, `erase-athlete`) is an operation, not a record of a defect: it runs on
+   A **standing** entry (`erase-household`, `erase-athlete`, the `remove-` entries) is an operation, not a record of a defect: it runs on
    request, again and again, and its row says `standing — never dated`.
 7. **All writes in one `db.transaction`.** The runner's refusal message tells the operator a failure
    rolled back; that is only true when every write is inside one transaction.
@@ -70,6 +70,14 @@ still needs its own PR. Each correction below names the row that fixes the cause
    data refers to, on request ("Erase one athlete" step 5a). `ERASE_HOUSEHOLD_PUBLIC_ID` and
    `ERASE_REMOVE_PROGRAMS` (the "remove" answers, one line) arrive the same way; its row records no
    household, no program and no date.
+   **`remove-workout` and `remove-item` (`PRIV-3` 3c-ii) are the fifth and sixth**: ONE workout of a
+   household's programs, or ONE of its own typed items, that no one's data refers to, on request
+   ("Remove one program, workout or typed item on request"). `ERASE_HOUSEHOLD_PUBLIC_ID` and
+   `ERASE_REMOVE_WORKOUT` or `ERASE_REMOVE_ITEM` (one id; a list refuses) arrive the same way, and
+   `--apply` restates `EXPECT_REMOVE_WORKOUT` or `EXPECT_REMOVE_ITEM` beside the total. Every
+   standing entry refuses while a target variable it does not read is set (one target per sitting,
+   derived from `ERASURE_TARGET_ENV`). Their rows record no household, no workout, no item and no
+   date.
    **`delete-legacy-movements-2026-11-20` (CAT-3 R1) departs from rules 3 and 5:** it targets by a
    predicate (`legacyMovement()`: global rows that are not catalog rows, or carry a legacy seed
    `public_id`) and deletes by the internal ids it locked, never a `public_id` given to it; and, as a
@@ -84,7 +92,10 @@ still needs its own PR. Each correction below names the row that fixes the cause
    included**: its name and id tail are for the operator to compare by eye; its programs block goes
    to the household and the ledger as `public_id`s only, never a name, and its `removable` marks go
    nowhere. **`remove-programs`' `PROGRAMS TO REMOVE` block** is for the operator's read-back and the
-   ledger's removal entry, ids only. From a preview walk, only the `would erase … row(s)` lines and the total.
+   ledger's removal entry, ids only; so are `remove-workout`'s `WORKOUT TO REMOVE` and
+   `remove-item`'s `ITEM TO REMOVE` blocks, which never print beside a non-zero pre-flight, and whose
+   other lines are counts (each check's own and foreign halves, the kept copies, the athletes on the
+   program by kind), never a name. From a preview walk, only the `would erase … row(s)` lines and the total.
 
 10. **A correction's `name` describes the DEFECT, never the person.** `kb-swings-2026-09-28`, not a
     child's first name — this repo is public and these rows belong to minors (AGENTS.md → "No personal
@@ -123,6 +134,8 @@ before it is run, so a row lands here as `pending` and is dated in a follow-up c
 | `erasure-account-recheck`            | Before a household erasure deletes a sign-in account: does it still have a live membership?        | PRIV-3            | standing — never dated |
 | `erase-athlete`                      | One athlete asked to be erased, or their household asked for them; never names one                 | PRIV-3            | standing — never dated |
 | `remove-programs`                    | A household asked for programs no one's data refers to to be removed; never names one              | PRIV-3            | standing — never dated |
+| `remove-workout`                     | A household asked for one workout no one's data refers to to be removed; never names one           | PRIV-3            | standing — never dated |
+| `remove-item`                        | A household asked for one typed item no one's data refers to to be removed; never names one        | PRIV-3            | standing — never dated |
 
 ⚠️ **`household-claim-2026-10-25` carries NEITHER target in this table, deliberately.** It takes a
 household `public_id` and a Clerk user id from the **environment**, and both are personal data in a

@@ -2406,6 +2406,29 @@ were then decided by the maintainer (lane/erasure/3c-retention), so their "propo
   (no writer moves a profile or a workout today), and `ITEM_EDGES`' two `entries` keys. The Tech-Debt
   row of uncovered mutations was widened to the full list, the two `prescriptions` scopes first.
 
+### As built · 3c-ii (2026-12-12)
+
+- **Names:** `remove-workout` and `remove-item` on `runHouseholdErasure`; target variables
+  `ERASE_REMOVE_WORKOUT` and `ERASE_REMOVE_ITEM` in `ERASURE_TARGET_ENV`; digests
+  `EXPECT_REMOVE_WORKOUT` and `EXPECT_REMOVE_ITEM`. Every entry's one-target rule is now derived from
+  `ERASURE_TARGET_ENV` in both directions (C8), which regenerated 839 and 869.
+- **The item report gained `prescriptions`**, the ids of the hidden workout items naming the item,
+  read through `rowsFor` under the lock: digest input only, never printed.
+- **`removalDigest` builds on a private `idsDigest(groups)`**, the same construction and output; 868
+  was regenerated, its first red unchanged.
+- **A blocked dry run prints counts only** (beyond R3c-3): no id block, no digest and no apply values,
+  and the summary ends in `BLOCKED_SUMMARY`, so no apply values are ever copied from a run `--apply`
+  would refuse. The halves print in both modes (`pre-flight checks (own/foreign): …`); the
+  `--apply WILL refuse` line names the foreign half alone when both are non-zero.
+- **The entry proofs run last in `verifyErasure`**, so no earlier mutation's first red moves.
+- **The ledger entry holds no digest.** R3c-3 lists "the digest" among its fields while saying it
+  takes `remove-programs`' shape, whose entry holds none (`runbooks.md` → "The ledger, at item
+  grain"). Kept to `remove-programs`' shape: the digest is a check between two runs of one sitting,
+  not a record.
+- **Mutations 900–914** (board, 2026-12-12), each red on its `.expect`; 915–929 unused.
+- **Another household's open assignment on the workout's program**, left open by 3c-i, is the
+  maintainer's (board question erasure-34). Built without it until that answer.
+
 ## Goal
 
 Today a household deletion is a hand-typed procedure in [runbooks.md](../runbooks.md) → "Delete a

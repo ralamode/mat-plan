@@ -37,7 +37,9 @@ import {
   ERASE_SEEDED_HOUSEHOLD_NAME,
   ERASURE_ACCOUNT_RECHECK_NAME,
   MOVEMENTS_OWNERSHIP_REPORT_NAME,
+  REMOVE_ITEM_NAME,
   REMOVE_PROGRAMS_NAME,
+  REMOVE_WORKOUT_NAME,
 } from '../corrections/registry';
 import { CREATE_HOUSEHOLD_ACCOUNTS_ENV } from '../corrections/accounts';
 import {
@@ -70,6 +72,16 @@ import {
   PRODUCTION_PIN_PREFIX,
   REHEARSAL_DB_HOST,
   REQUESTER_PREFIX,
+  BLOCKED_SUMMARY,
+  EXPECT_REMOVE_ITEM,
+  EXPECT_REMOVE_WORKOUT,
+  GRAIN_NOT_FOUND,
+  HALVES_PREFIX,
+  ITEM_REMOVAL_HEADING,
+  itemRemovalDigest,
+  ONE_REMOVAL_RUNBOOK,
+  WORKOUT_REMOVAL_HEADING,
+  workoutRemovalDigest,
 } from '../corrections/erasure-gates';
 import { LEGACY_COUNT_ENV } from '../corrections/movement-gates';
 import {
@@ -218,6 +230,8 @@ export async function verifyErasure(ctx: VerifyContext): Promise<void> {
   await verifyAccountRecheck();
   await verifyLegacyMovementDeletion();
   await verifyFreshStartCounts();
+  // Last (PRIV-3 3c-ii): no earlier proof's first red moves.
+  await verifyRemoveOneEntries(ctx);
 }
 
 const GRAPH_NAMES = HOUSEHOLD_GRAPH.map((g) => graphTableName(g.table));
@@ -4461,6 +4475,10 @@ const NO_2B_ENV = {
   [ERASURE_TARGET_ENV.athlete]: undefined,
   [ERASURE_TARGET_ENV.programs]: undefined,
   [EXPECT_REMOVE_PROGRAMS]: undefined,
+  [ERASURE_TARGET_ENV.workout]: undefined,
+  [ERASURE_TARGET_ENV.item]: undefined,
+  [EXPECT_REMOVE_WORKOUT]: undefined,
+  [EXPECT_REMOVE_ITEM]: undefined,
 } as const;
 const PREVIEW_URL = `postgres://u:p@${REHEARSAL_DB_HOST}/mat_plan_preview?sslmode=require`;
 
@@ -6107,6 +6125,543 @@ async function verifyRemoveProgramsEntry({ A_SCOPE, B_SCOPE }: VerifyContext): P
   assert.ok(blocks > 0, 'PRIV-3 3b-ii: the privacy check read at least one id block');
   console.log(
     "✓ PRIV-3 3b-ii: remove-programs removes exactly the listed programs through a dry run and --apply (household A's other rows and B's unchanged, the kept copy unlinked), says NOT FOUND by position, refuses each bad variable, an athlete id beside the list (and the other entries refuse the list), the preview, a copy of production, a missing total or digest, a copy made since the dry run and a program an athlete is on, and prints ids only in a production dry run's removal block",
+  );
+}
+
+// ── PRIV-3 3c-ii: `remove-workout` and `remove-item` through the registry ───────────────────────
+//
+// R3c-8's entry proofs, as 3b-ii's: P6c's and P6d's worlds, the entry run as the runbook runs it
+// (production's host, the household and one id), the successful `--apply` first (mutation 912's
+// first red), then each input refusal, the counts-only runs, the `--apply` gates and a change since
+// the dry run. Run last, so no earlier proof's first red moves.
+
+/** The ids `remove-workout` or `remove-item` printed under its heading, up to the digest. */
+function oneRemovalOutputParts(lines: readonly string[], heading: string) {
+  const r = lines.indexOf(heading);
+  const d = lines.findIndex((l) => l.startsWith(REMOVAL_DIGEST_PREFIX));
+  const inBlock = (i: number) => r >= 0 && i > r && i < d;
+  return {
+    block: r < 0 ? null : lines.slice(r + 1, d),
+    rest: lines.filter((_, i) => i !== r && !inBlock(i)),
+  };
+}
+
+/** Every name of households A's and B's athletes, programs, workouts and items: none may print. */
+async function namesIn(tx: VerifyTx, scopes: readonly HouseholdScope[]): Promise<string[]> {
+  const ids = scopes.map((s) => s.householdId);
+  const households = sql.join(
+    ids.map((id) => sql`${id}`),
+    sql`, `,
+  );
+  return rowsOf<{ n: string }>(
+    await tx.execute(sql`
+      SELECT name AS n FROM profiles WHERE household_id IN (${households})
+      UNION SELECT name FROM program_blocks WHERE household_id IN (${households})
+      UNION SELECT w.name FROM workouts w JOIN program_blocks b ON b.id = w.block_id
+             WHERE b.household_id IN (${households})
+      UNION SELECT w.copied_from_program_name FROM workouts w JOIN program_blocks b ON b.id = w.block_id
+             WHERE b.household_id IN (${households}) AND w.copied_from_program_name IS NOT NULL
+      UNION SELECT name FROM movements WHERE household_id IN (${households})`),
+  )
+    .map((r) => String(r.n))
+    .filter((n) => n.length >= 4);
+}
+
+/** What differs between the two entries' proofs; the steps are `verifyOneRemovalEntry`'s. */
+type OneRemovalSpec = {
+  grain: 'workout' | 'item';
+  name: string;
+  variable: string;
+  expect: typeof EXPECT_REMOVE_WORKOUT | typeof EXPECT_REMOVE_ITEM;
+  heading: string;
+  /**
+   * The world, and what a clean removal prints and takes: the target, the rows it removes, the id
+   * block, the counts line and the digest; and the plants: one own check, one foreign check, and a
+   * change since the dry run that a digest alone can see.
+   */
+  family: (tx: VerifyTx) => Promise<{
+    target: string;
+    removed: Map<string, number[]>;
+    block: string[];
+    counts: string;
+    digest: (householdPublicId: string) => string;
+    own: () => Promise<{ check: string; count: number }>;
+    foreign: () => Promise<{ check: string; count: number }>;
+    change: () => Promise<void>;
+  }>;
+};
+
+async function verifyRemoveOneEntries(ctx: VerifyContext): Promise<void> {
+  const { A_SCOPE, B_SCOPE } = ctx;
+  await verifyOneRemovalEntry(ctx, {
+    grain: 'workout',
+    name: REMOVE_WORKOUT_NAME,
+    variable: ERASURE_TARGET_ENV.workout,
+    expect: EXPECT_REMOVE_WORKOUT,
+    heading: WORKOUT_REMOVAL_HEADING,
+    async family(tx) {
+      const f = await workoutFamily(tx, A_SCOPE, B_SCOPE);
+      const copies = f.copies.map((c) => c.publicId).sort();
+      return {
+        target: f.W.workoutPublicId,
+        removed: f.W.rows,
+        block: [`  ${f.W.workoutPublicId}`, KEPT_COPIES_LINE, ...copies.map((c) => `  ${c}`)],
+        counts: 'copies kept: 2; on the program: 2 (adult 1, child 1)',
+        digest: (household) =>
+          workoutRemovalDigest(household, f.W.workoutPublicId, {
+            copiesKept: copies,
+            assignments: f.assignments,
+          }),
+        // The household's own athlete's target on W's prescription.
+        own: async () => {
+          await f.p.target(f.W.prescriptionId, f.S.id);
+          return { check: 'targets', count: 1 };
+        },
+        // Household B's athlete's session of W.
+        foreign: async () => {
+          await f.p.sessionOn(f.bKid, f.W.workoutId);
+          return { check: 'sessions', count: 1 };
+        },
+        // V3: an athlete put on W's program after the dry run, which no count of the walk sees.
+        change: async () => {
+          const late = await mkKid(tx, f.householdId, 'Entry late athlete');
+          await mkAssignment(tx, { blockId: f.sharedBlock, profileId: late, idx: 0 }, WEEKDAYS);
+        },
+      };
+    },
+  });
+  await verifyOneRemovalEntry(ctx, {
+    grain: 'item',
+    name: REMOVE_ITEM_NAME,
+    variable: ERASURE_TARGET_ENV.item,
+    expect: EXPECT_REMOVE_ITEM,
+    heading: ITEM_REMOVAL_HEADING,
+    async family(tx) {
+      const f = await itemFamily(tx, A_SCOPE, B_SCOPE);
+      const hidden = await publicIdsOf(tx, 'prescriptions', [f.mx.prescriptionId]);
+      return {
+        target: f.M.publicId,
+        removed: f.removed,
+        block: [`  ${f.M.publicId}`],
+        counts: 'hidden workout items naming it: 1',
+        digest: (household) =>
+          itemRemovalDigest(household, f.M.publicId, { prescriptions: hidden }),
+        // The household's own athlete's log naming M.
+        own: async () => {
+          await f.p.entryOn(f.S.id, await f.p.sessionOn(f.S.id, null), { movementId: f.M.id });
+          return { check: 'logs', count: 1 };
+        },
+        // Household B's athlete's log naming M.
+        foreign: async () => {
+          await f.p.entryOn(f.bKid, f.bSession, { movementId: f.M.id });
+          return { check: 'logs', count: 1 };
+        },
+        // A second hidden workout item naming M, made after the dry run: the total changes with it,
+        // so the proof restates the new total beside the old digest.
+        change: async () => {
+          await f.p.prescription(f.sharedBlock, f.day.id, f.M.id, 2, true);
+        },
+      };
+    },
+  });
+}
+
+async function verifyOneRemovalEntry(
+  { A_SCOPE, B_SCOPE }: VerifyContext,
+  spec: OneRemovalSpec,
+): Promise<void> {
+  const tag = `PRIV-3 3c-ii: ${spec.name}`;
+  const entry = correctionNamed(spec.name);
+  const otherGrain = spec.grain === 'workout' ? 'item' : 'workout';
+  const pointers = ONE_REMOVAL_RUNBOOK[spec.grain];
+  /** Every output and refusal, with whether a production dry run's id block may print in it. */
+  const seen: { what: string; lines: string[]; ids: boolean }[] = [];
+  const names = new Set<string>();
+  const settle = (p: Promise<string[]>) =>
+    p.then(
+      (lines) => ({ lines, error: undefined as unknown }),
+      (error: unknown) => ({ lines: [] as string[], error }),
+    );
+
+  const family = async (tx: VerifyTx) => {
+    const f = await spec.family(tx);
+    for (const n of await namesIn(tx, [A_SCOPE, B_SCOPE])) names.add(n);
+    const [{ publicId: aPublicId }] = await tx
+      .select({ publicId: schema.households.publicId })
+      .from(schema.households)
+      .where(householdRowIs(A_SCOPE));
+    const asDb = tx as unknown as Database;
+    /** The entry, as the runbook runs it: production's host, the household and the one id. */
+    const run = async (
+      env: Record<string, string | undefined>,
+      apply: boolean,
+      on: Database = asDb,
+    ): Promise<string[]> => {
+      const sink: string[] = [];
+      const vars = {
+        ...NO_2B_ENV,
+        ...NO_3II_ENV,
+        DATABASE_URL_UNPOOLED: REMOTE,
+        [ERASURE_TARGET_ENV.household]: aPublicId,
+        [spec.variable]: f.target,
+        ...env,
+      };
+      const what = `${apply ? '--apply' : 'dry run'} ${JSON.stringify(Object.keys(env))}`;
+      const out = await settle(
+        withEnv(vars, async () => (await entry.run(on, apply)).map(lineText), sink),
+      );
+      const production = vars.DATABASE_URL_UNPOOLED === REMOTE;
+      seen.push({ what, lines: out.lines, ids: !apply && production });
+      seen.push({ what: `${what} console`, lines: sink, ids: false });
+      if (out.error !== undefined) {
+        const e = out.error as Error;
+        seen.push({
+          what: `${what} refusal`,
+          lines: [String(e.message), String(e.cause ?? '')],
+          ids: false,
+        });
+        throw out.error;
+      }
+      return out.lines;
+    };
+    /** The dry run's total and digest, as the operator types them back. */
+    const restated = (dry: readonly string[]) => {
+      const value = (prefix: string) =>
+        dry.find((l) => l.startsWith(prefix))?.slice(prefix.length) ?? '';
+      return {
+        [EXPECT_ERASED_ROWS]: value('total: ').replace(/ row\(s\)$/, ''),
+        [spec.expect]: value(REMOVAL_DIGEST_PREFIX),
+      };
+    };
+    return { ...f, aPublicId, run, restated, asDb };
+  };
+  const refuses = async (p: Promise<unknown>, re: RegExp, what: string) => {
+    const err = await thrownBy(() => p);
+    assert.ok(
+      err instanceof Error && re.test(err.message),
+      `${tag} ${what} (got: ${err === undefined ? 'no refusal' : messageOf(err)})`,
+    );
+  };
+  /** Nothing `--apply` could restate: no digest, and no value of a restatement. */
+  const noApplyValues = (lines: readonly string[]) =>
+    !lines.some(
+      (l) =>
+        l.startsWith(REMOVAL_DIGEST_PREFIX) ||
+        l.includes(`${spec.expect}=`) ||
+        l.includes(`${EXPECT_ERASED_ROWS}=`),
+    );
+
+  // ── 1 · Through --apply: exactly the target's rows go; A's other rows and B's stay (912) ────────
+  await rolledBack(async (tx) => {
+    const f = await family(tx);
+    const total = [...f.removed.values()].reduce((n, ids) => n + ids.length, 0);
+    const bBefore = await graphRowTexts(tx, B_SCOPE);
+    const dry = await settle(f.run({}, false));
+    const values = f.restated(dry.lines);
+    const applied = await settle(f.run(values, true));
+    assert.equal(
+      applied.error,
+      undefined,
+      `${tag} removes its target through a dry run and --apply (dry run: ${messageOf(dry.error)}; --apply: ${messageOf(applied.error)})`,
+    );
+    for (const [t, ids] of f.removed) {
+      assert.deepEqual(await presentIds(tx, t, ids), [], `${tag}: the target's ${t} rows are gone`);
+    }
+    assert.deepEqual(
+      await graphRowTexts(tx, B_SCOPE),
+      bBefore,
+      `${tag} leaves household B's rows exactly as they were`,
+    );
+    const digest = f.digest(f.aPublicId);
+    assert.deepEqual(
+      oneRemovalOutputParts(dry.lines, spec.heading).block,
+      f.block,
+      `${tag}: a production dry run prints the target's id (and a workout's kept copies) under its heading, ids only`,
+    );
+    assert.deepEqual(
+      values,
+      { [EXPECT_ERASED_ROWS]: String(total), [spec.expect]: digest },
+      `${tag}: the dry run prints the planted total and the digest over the household, the target and its rows read under the lock`,
+    );
+    assert.ok(
+      dry.lines.includes(f.counts) &&
+        dry.lines.some((l) => l.startsWith(HALVES_PREFIX) && /^[^1-9]*$/.test(l)) &&
+        applied.lines.includes(f.counts),
+      `${tag}: both modes print the counts line and every check's halves, all 0`,
+    );
+    assert.ok(
+      dry.lines.includes(pointers.before) &&
+        applied.lines.includes(pointers.apply) &&
+        !dry.lines.includes(PERSONAL_HEADING) &&
+        !dry.lines.includes(BLOCKS_HEADING) &&
+        !dry.lines.includes(REMOVAL_HEADING),
+      `${tag}: the dry run and --apply point at the runbook's case; no other entry's block`,
+    );
+    assert.ok(
+      applied.lines.includes(`✓ erased ${f.removed.size} table(s), ${total} row(s).`) &&
+        applied.lines.includes(`${REMOVAL_DIGEST_PREFIX}${digest}`) &&
+        oneRemovalOutputParts(applied.lines, spec.heading).block === null,
+      `${tag}: --apply removes the dry run's total, prints the digest, and prints no id`,
+    );
+    // A second run: NOT FOUND, and nothing changes.
+    const again = await f.run({}, false);
+    assert.ok(
+      again.includes(GRAIN_NOT_FOUND[spec.grain]) && noApplyValues(again),
+      `${tag}: a dry run after the commit says NOT FOUND, with no id and no apply values`,
+    );
+    await refuses(
+      f.run(values, true),
+      new RegExp(`^${spec.grain} not found`),
+      'a second --apply refuses as not found',
+    );
+  });
+
+  // ── 2 · The input: each variable missing, malformed or a list; one target per sitting, both ways ─
+  await rolledBack(async (tx) => {
+    const f = await family(tx);
+    const before = await graphCounts(tx);
+    const V = spec.variable;
+    for (const apply of [false, true]) {
+      const at = apply ? { [EXPECT_ERASED_ROWS]: '1', [spec.expect]: 'x' } : {};
+      const mode = apply ? '--apply' : 'dry run';
+      for (const other of [
+        ERASURE_TARGET_ENV.athlete,
+        ERASURE_TARGET_ENV.programs,
+        ERASURE_TARGET_ENV[otherGrain],
+      ]) {
+        await refuses(
+          f.run({ ...at, [other]: newId() }, apply),
+          new RegExp(`^${other} is set beside .*one target per sitting`),
+          `refuses ${other} beside it (${mode}; mutation 904)`,
+        );
+      }
+      for (const [what, value, re, n] of [
+        ['unset', undefined, new RegExp(`^${V} is not set`), ''],
+        ['malformed', `{${f.target}}`, new RegExp(`^${V} is not (a|an) ${spec.grain} id`), ''],
+        [
+          'a list',
+          `${f.target} ${newId()}`,
+          new RegExp(`^${V} holds more than one id: one ${spec.grain} per run`),
+          '; mutation 905',
+        ],
+      ] as const) {
+        await refuses(
+          f.run({ ...at, [V]: value }, apply),
+          re,
+          `refuses ${V} ${what} (${mode}${n})`,
+        );
+      }
+      await refuses(
+        f.run({ ...at, [ERASURE_TARGET_ENV.household]: undefined }, apply),
+        new RegExp(`^${ERASURE_TARGET_ENV.household} is not set`),
+        `refuses ${ERASURE_TARGET_ENV.household} unset (${mode})`,
+      );
+    }
+    // The other direction: every other entry refuses while this variable is set (derived, C8).
+    const otherEntry = otherGrain === 'workout' ? REMOVE_WORKOUT_NAME : REMOVE_ITEM_NAME;
+    for (const name of [
+      ERASE_HOUSEHOLD_NAME,
+      ERASE_ATHLETE_NAME,
+      REMOVE_PROGRAMS_NAME,
+      otherEntry,
+    ]) {
+      const mutation =
+        name === ERASE_HOUSEHOLD_NAME && spec.grain === 'workout'
+          ? ' (mutation 906)'
+          : name === REMOVE_PROGRAMS_NAME && spec.grain === 'item'
+            ? ' (mutation 907)'
+            : '';
+      await refuses(
+        withEnv(
+          {
+            ...NO_2B_ENV,
+            ...NO_3II_ENV,
+            DATABASE_URL_UNPOOLED: REMOTE,
+            [ERASURE_TARGET_ENV.household]: newId(),
+            [ERASURE_TARGET_ENV.athlete]: name === ERASE_ATHLETE_NAME ? newId() : undefined,
+            [ERASURE_TARGET_ENV.programs]: name === REMOVE_PROGRAMS_NAME ? newId() : undefined,
+            [ERASURE_TARGET_ENV[otherGrain]]: name === otherEntry ? newId() : undefined,
+            [ERASE_REQUESTER_ENV]: HOUSEHOLD_ROLE.owner,
+            [V]: f.target,
+          },
+          () => correctionNamed(name).run(tx as unknown as Database, false),
+        ),
+        new RegExp(`^${V} is set beside .*one target per sitting`),
+        `beside ${name}: ${name} refuses while ${V} is set${mutation}`,
+      );
+    }
+    assert.deepEqual(await graphCounts(tx), before, `${tag}: an input refusal erases nothing`);
+  });
+
+  // ── 3 · Counts only: the preview, a copy, a check non-zero; --apply's gates ─────────────────────
+  await rolledBack(async (tx) => {
+    const f = await family(tx);
+    const before = await graphCounts(tx);
+    assert.ok(
+      (await f.run({ [ERASURE_TARGET_ENV.household]: newId() }, false)).includes(
+        NOT_FOUND.household,
+      ),
+      `${tag}: an unknown household is NOT FOUND`,
+    );
+    const missing = await f.run({ [spec.variable]: newId() }, false);
+    assert.ok(
+      missing.includes(GRAIN_NOT_FOUND[spec.grain]) && noApplyValues(missing),
+      `${tag}: an id that is not the household's is NOT FOUND, with no apply values`,
+    );
+    for (const [what, url, n] of [
+      ['the preview', PREVIEW_URL, ' (mutation 909)'],
+      ['a copy of production on another host', COPY_URL, ' (mutation 913)'],
+    ] as const) {
+      const lines = await f.run({ DATABASE_URL_UNPOOLED: url }, false);
+      assert.ok(
+        lines.some(
+          (l) => l.startsWith(f.counts) && l.endsWith('ids are printed against production only'),
+        ) &&
+          oneRemovalOutputParts(lines, spec.heading).block === null &&
+          noApplyValues(lines),
+        `${tag}: a dry run against ${what} prints counts only, no id, no digest and no apply values${n}`,
+      );
+    }
+    const values = f.restated(await f.run({}, false));
+    await refuses(
+      f.run({ ...values, DATABASE_URL_UNPOOLED: COPY_URL }, true),
+      /not production's pinned host/,
+      '--apply refuses a copy of production on another host (the pin)',
+    );
+    await refuses(
+      f.run({ ...values, DATABASE_URL_UNPOOLED: PREVIEW_URL }, true),
+      /preview database: --apply does not run against the preview/,
+      '--apply refuses the preview',
+    );
+    await refuses(
+      f.run({ ...values, [EXPECT_ERASED_ROWS]: undefined }, true),
+      new RegExp(`needs ${EXPECT_ERASED_ROWS}`),
+      `--apply refuses without ${EXPECT_ERASED_ROWS}`,
+    );
+    const untouched = new Proxy(
+      {},
+      {
+        get() {
+          throw new Error(`${tag}: the entry reached the database`);
+        },
+      },
+    ) as unknown as Database;
+    await refuses(
+      f.run({ ...values, [spec.expect]: undefined }, true, untouched),
+      new RegExp(`^--apply needs ${spec.expect}, .*; nothing erased$`),
+      `--apply refuses without ${spec.expect}, before it connects (mutation 911)`,
+    );
+    await refuses(
+      f.run(
+        { ...values, [EXPECT_ERASED_ROWS]: String(Number(values[EXPECT_ERASED_ROWS]) + 1) },
+        true,
+      ),
+      new RegExp(`but ${EXPECT_ERASED_ROWS} is `),
+      '--apply refuses a total unlike the dry run, with the right digest',
+    );
+    assert.deepEqual(await graphCounts(tx), before, `${tag}: a refused removal erases nothing`);
+  });
+
+  // A check non-zero, each half alone and then both: the dry run names it and prints no digest and
+  // no apply values, against production too; --apply refuses as the core's typed refusal.
+  for (const plant of ['own', 'foreign', 'both'] as const) {
+    await rolledBack(async (tx) => {
+      const f = await family(tx);
+      const values = f.restated(await f.run({}, false));
+      const own = plant === 'foreign' ? null : await f.own();
+      const foreign = plant === 'own' ? null : await f.foreign();
+      const refused = foreign ?? own!;
+      const half = foreign ? 'foreign' : 'own';
+      const dry = await f.run({}, false);
+      const failing = dry.filter((l) => l.startsWith('pre-flight ('));
+      assert.ok(
+        failing.length === 1 &&
+          failing[0].startsWith(`pre-flight (${refused.check}, ${half}) ${refused.count}`) &&
+          !failing[0].includes(`, ${half === 'foreign' ? 'own' : 'foreign'})`),
+        `${tag}: a dry run with ${plant === 'both' ? 'an own and a foreign row' : `an ${plant} row`} names only the ${half} half (foreign wins; mutation 914) (got: ${failing.join(' | ')})`,
+      );
+      assert.ok(
+        noApplyValues(dry) &&
+          oneRemovalOutputParts(dry, spec.heading).block === null &&
+          dry.some((l) => l.includes(BLOCKED_SUMMARY)),
+        `${tag}: a production dry run with a check non-zero prints no id, no digest and no apply values (${plant}; mutations 908, 910)`,
+      );
+      await refuses(
+        f.run(values, true),
+        half === 'foreign'
+          ? new RegExp(
+              `^pre-flight \\(${refused.check}, foreign\\) found ${refused.count} row\\(s\\) of another household; held for the maintainer`,
+            )
+          : new RegExp(`^pre-flight \\(${refused.check}, own\\) found ${refused.count} row\\(s\\)`),
+        `--apply refuses a check non-zero as the core's typed refusal, naming its half (${plant})`,
+      );
+    });
+  }
+
+  // ── 4 · --apply restates the dry run: a change since refuses on the digest (900–903) ────────────
+  await rolledBack(async (tx) => {
+    const f = await family(tx);
+    const values = f.restated(await f.run({}, false));
+    await f.change();
+    // The current total beside the old digest, so only the digest can refuse it.
+    const now = f.restated(await f.run({}, false));
+    const aBefore = await graphRowTexts(tx, A_SCOPE);
+    await refuses(
+      f.run({ ...values, [EXPECT_ERASED_ROWS]: now[EXPECT_ERASED_ROWS] }, true),
+      new RegExp(
+        `^${spec.expect} does not match this ${spec.grain}.*: rolled back, nothing erased`,
+      ),
+      `--apply refuses a change since the dry run, with the current total (${spec.grain === 'workout' ? 'an athlete put on the program; mutations 900, 902' : 'a hidden workout item naming it; mutations 901, 903'})`,
+    );
+    assert.deepEqual(
+      await graphRowTexts(tx, A_SCOPE),
+      aBefore,
+      `${tag}: a refused digest changes no row of A`,
+    );
+    assert.notEqual(
+      now[spec.expect],
+      values[spec.expect],
+      `${tag}: a fresh dry run prints a new digest after the change`,
+    );
+  });
+
+  // ── 5 · What every run printed: an id only in a production dry run's block; never a name ───────
+  let blocks = 0;
+  for (const { what, lines, ids } of seen) {
+    const parts = oneRemovalOutputParts(lines, spec.heading);
+    if (!ids) {
+      assert.equal(parts.block, null, `${tag}: only a production dry run prints ids (${what})`);
+    } else if (parts.block !== null) {
+      blocks += 1;
+      assert.ok(
+        parts.block.every(
+          (l) =>
+            l === '  none' ||
+            l === KEPT_COPIES_LINE ||
+            new RegExp(`^  ${UUID.source}$`, 'i').test(l),
+        ),
+        `${tag}: the id block holds ids only (${what})`,
+      );
+    }
+    for (const line of parts.rest) {
+      assert.ok(
+        !UUID.test(line) && !/user_/.test(line),
+        `${tag}: no public_id or account id outside the id block (${what}: ${line.slice(0, 40)})`,
+      );
+      const named = [...names].find((n) => line.includes(n));
+      assert.equal(
+        named,
+        undefined,
+        `${tag}: no athlete, program, workout or item name in the output (${what}: ${line.slice(0, 40)})`,
+      );
+    }
+  }
+  assert.ok(
+    blocks > 0 && names.size > 0,
+    `${tag}: the privacy check read an id block and the names`,
+  );
+  console.log(
+    `✓ ${tag} removes exactly its one target through a dry run and --apply (household A's other rows and B's unchanged), says NOT FOUND with no id, refuses each bad variable and a list, refuses every other target variable beside it (and every other entry refuses it), prints counts only against the preview and a copy of production, prints each check's halves and no digest or apply values when one is non-zero (a foreign row winning), refuses the pin, a missing total or digest, a check non-zero (typed, by half) and a change since the dry run, and prints an id only in a production dry run's block, never a name`,
   );
 }
 

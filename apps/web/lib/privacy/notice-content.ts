@@ -2556,7 +2556,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "children": [
       {
         "k": "text",
-        "text": "The removal keeps a short record: the internal identifier of what was removed (and, for a rename, the new name), how we confirmed the request, your answers and the dates, and no one's name. It is deleted 7 days and 6 hours after the removal, longer than that copy is kept, so that it outlasts every backup copy we keep that could still hold what was removed. If you asked us to clear the name a kept copy of a removed program carries, the record is kept as the erasure section above describes."
+        "text": "The removal keeps a short record: the internal identifier of your household and of what was removed (and, for a rename, the new name), how we confirmed the request, your answers, whether the removal was carried out and on which database, how many adult athletes were told and when, and the dates, and no one's name. It is deleted 7 days and 6 hours after the removal, longer than that copy is kept, so that it outlasts every backup copy we keep that could still hold what was removed. If a workout or a movement is not removed because someone's data still refers to it, we tell you and ask you again; the record is kept until you answer, and if you don't reply within 30 days of that question, the workout or movement is kept and the record is deleted. If something on our side holds a removal up, the record is kept until we have fixed that, and we ask you again if it takes more than a week. If you asked us to clear the name a kept copy of a removed program carries, the record is kept as the erasure section above describes."
       }
     ]
   },
@@ -3378,6 +3378,26 @@ export const NOTICE_BLOCKS: readonly Block[] = [
   {
     "k": "ul",
     "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Removing one workout or one movement you typed now keeps its record while it waits on you."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": "\nIf someone's data still refers to it, it is not removed: we ask you again, and the record is kept\nuntil you answer, at most 30 days after we ask (before, it was deleted at once). The record now\nalso lists your household's internal identifier, whether the removal was carried out and on which\ndatabase, and how many adult athletes were told. Still no one's name."
+            }
+          ]
+        }
+      ],
       [
         {
           "k": "p",
