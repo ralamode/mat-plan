@@ -79,7 +79,7 @@ This is the progress view only.
 | `PRIV-1` sign-off                                           | ✅ 2026-11-26, the maintainer (#827): a dated line in [notice.md](./privacy/notice.md) → "About this notice". Ahead of the run-through, by choice                                              |
 | The scan of every ref, and the maintainer's three steps     | ☐ `OSS-1` follow-up                                                                                                                                                                            |
 | `DX-5(a)` required checks                                   | ✅ 2026-12-01: `quality` + `gitleaks` required                                                                                                                                                 |
-| `OPS-3`, one household restored from backup, rehearsed      | ◐ **building** ([plan](./plans/ops-3-restore-drill.md)): copy core (#956), ledger reader (#966), ledger format (#985) and notice merged; left: a runner and one drill; before the first invite |
+| `OPS-3`, one household restored from backup, rehearsed      | ◐ **building** ([plan](./plans/ops-3-restore-drill.md)): copy core (#956), ledger reader (#966), ledger format (#985), notice, runner (#1008) merged; left: one drill; before the first invite |
 | PRs beside it, all planned                                  | four `CAT-3` PRs · `PRIV-3` 2b, 3, 3b · the ref scan                                                                                                                                           |
 
 ## Next per pillar
@@ -93,7 +93,7 @@ Each is the item that would start if that pillar got the next session.
 | Logging & Measurement  | `PERF-3` (#821, then #822's order), then the four `CAT-3` PRs after the fresh start.                                                          |
 | Authoring & Scheduling | `FAM-1` step 16 — the week of use and its findings note. Beta 1's plan waits on it (maintainer, 2026-11-20).                                  |
 | Insight                | `V1-16` (Beta 1).                                                                                                                             |
-| Platform               | The `OSS-1` ref scan · `PRIV-3` 2b → 3 → 3b · `OPS-3` tool+drill · `LEGACY-1` ✅ (closed) · `DX-5(a)` ✅ done 12/1 · `SEC-5b` · `PERF-1` (a). |
+| Platform               | The `OSS-1` ref scan · `PRIV-3` 2b → 3 → 3b · `OPS-3` drill left · `LEGACY-1` ✅ (closed) · `DX-5(a)` ✅ done 12/1 · `SEC-5b` · `PERF-1` (a). |
 | Product & Spec         | Beta 1 gate 1: the contract is frozen (Gate A, 2026-12-09); then G2's spec.                                                                   |
 
 ⚠️ **This table is the membership test, and it has already failed once.** `AI-1`, `PRIV-1` and `DX-1`
