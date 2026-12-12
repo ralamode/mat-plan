@@ -137,12 +137,12 @@ test('log with ✓, change, clear with a blank ✓, then re-enter, with focus at
   const sinceAgain = gainSince(AGAIN, YESTERDAY, isoDaysAgo(1));
   await expect(status).toHaveText(announcedLog(AGAIN, sinceAgain));
   // A fresh server render agrees: the writes reached the rows, not only the client. Coming back to
-  // a logged day, the weight is one line that shows it (FAM-1 12c-iii). Its change line is inside,
-  // not the folded line's detail yet, board `lane/day-page-2/folded-detail-held`.
+  // a logged day, the weight is one line that shows it (FAM-1 12c-iii), with its change line as the
+  // line's detail (L12; 3a L1-6 lays it out at 320px with 200% text, the test below).
   await page.reload({ waitUntil: 'networkidle' });
   await expect(
     section.getByRole('heading').getByRole('button', { expanded: false }),
-  ).toHaveAccessibleName(`${BODYWEIGHT_COPY.heading}, ${shownWeight(AGAIN)}`);
+  ).toHaveAccessibleName(`${BODYWEIGHT_COPY.heading}, ${sinceAgain}, ${shownWeight(AGAIN)}`);
   // Opened, the fresh render's change line is still the one since yesterday's.
   await openCollapsed(section, BODYWEIGHT_COPY.heading);
   await expectDescribesChange(page, AGAIN, sinceAgain);
@@ -392,6 +392,31 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   await expect(loggedWeight(page, FIXED)).toBeVisible({ timeout: 15_000 });
   await expect(status).toHaveText(BODYWEIGHT_COPY.announcedChanged(shownWeight(FIXED)));
   await expect(changeWeight(page, FIXED)).toBeFocused();
+
+  // ── 3a L1-6: coming back, the weigh-in is one folded line, its change line the detail ───────
+  // At 320px with 200% text the line stacks (`collapsed-line.tsx`): "Bodyweight" whole on the
+  // tick's line, the change line under it, then the weight. Nothing spills, at 320px or 390px.
+  const sinceFixed = gainSince(FIXED, REFERENCE, yesterday);
+  const folded = section.getByRole('heading').getByRole('button', { expanded: false });
+  for (const width of [SMALLEST_VIEWPORT.width, 390]) {
+    await page.setViewportSize({ width, height: SMALLEST_VIEWPORT.height });
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(folded).toHaveAccessibleName(
+      `${BODYWEIGHT_COPY.heading}, ${sinceFixed}, ${shownWeight(FIXED)}`,
+    );
+    const label = `the folded weigh-in with its change line at ${width}px, 200% text`;
+    await expectSectionFits(page, section, label);
+    // The name on one line: a word broken a letter at a time (#1010's 35px column) is many lines.
+    const name = folded.getByText(BODYWEIGHT_COPY.heading, { exact: true });
+    const [height, lineHeight] = await name.evaluate((el) => [
+      el.getBoundingClientRect().height,
+      parseFloat(getComputedStyle(el).lineHeight),
+    ]);
+    expect(height, `${label}: "${BODYWEIGHT_COPY.heading}" is one line`).toBeLessThan(
+      lineHeight * 1.5,
+    );
+    await expectTapTargets(page, label);
+  }
 });
 
 /**

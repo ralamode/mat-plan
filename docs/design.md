@@ -56,6 +56,9 @@ Every authenticated **app screen** is rendered inside **`apps/web/components/lay
   **A departure from the prototype, on purpose:** the prototype narrows only with enlarged text; a
   width-only query also covers page zoom, which shrinks the viewport and leaves rem at 16px. The day's
   workout band bleeds through exactly this gutter at both sizes (`app/band-tokens.test.ts`).
+  What lays out inside a day page card, band or folded line follows that box instead, through two
+  container variants beside it, `compact:` and `two-line:` (BETA1-G1 3a L1-6; their arithmetic is
+  `features/day-page.md` invariant 31).
 
 Plan and the alternatives that were rejected: [plans/ui-5-app-shell.md](./plans/ui-5-app-shell.md).
 Regions in context: [architecture.md](./architecture.md).

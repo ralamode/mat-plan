@@ -825,8 +825,9 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
   // Retry-safe: the three widths share one database, and only the first finds the button.
   'practice-logged': (page) => logPractice(page),
   'bodyweight-closed-empty': gotoDaysAgo(CLOSED_DAY_EMPTY),
-  // The page's own Next arrow, not `gotoDaysAgo(-1)`: that counts from the app's default zone, which
-  // can be a day behind the zone the page renders in, and then "tomorrow" is the page's today.
+  // The page's own Next arrow, not `gotoDaysAgo(-1)`: that counts from the app's default zone,
+  // which can be a day behind the zone a `--tz` capture renders in, and then "tomorrow" is the
+  // page's today.
   'day-change-typed-over': async (page) => {
     const superset = page.getByRole('list', { name: DAY_COPY.superset('A'), exact: true }).first();
     if ((await superset.count()) === 0) {
@@ -1458,7 +1459,13 @@ async function runEphemeral(
       route,
       baseUrl,
       name,
-      timeZone,
+      // 🔴 **Never the host's zone here.** The seeders above write "today" (and `gotoDaysAgo`
+      // counts back) in DEFAULT_TIME_ZONE. Left to the host's zone, the browser's today runs a day
+      // ahead of the seeded rows on an East Coast machine from midnight to 3 AM, and a state that
+      // waits for today's logged row times out. Same pin as playwright.config.ts's `timezoneId`.
+      // An explicit `--tz` still wins: it moves the browser's day on purpose, and the seeded rows
+      // stay on DEFAULT_TIME_ZONE's day.
+      timeZone: timeZone ?? DEFAULT_TIME_ZONE,
       colorScheme,
       interact: INTERACTIONS[state],
       allowConsole,
@@ -1522,7 +1529,9 @@ async function main(): Promise<void> {
 
   // `--tz <IANA>` emulates the browser's zone, so a weekday-conditional screen (V1-10's Mon/Wed/Fri
   // program card) can be captured on any host day — the app derives "today" from the DEVICE zone
-  // (V1-6c). E.g. `--tz Pacific/Kiritimati` (UTC+14) renders tomorrow's local day.
+  // (V1-6c). E.g. `--tz Pacific/Kiritimati` (UTC+14) renders tomorrow's local day. Without it, the
+  // throwaway-DB capture runs in DEFAULT_TIME_ZONE, the seeders' zone (runEphemeral); the
+  // `--use-live-db` capture keeps the host's zone.
   const tzFlagIdx = argv.indexOf('--tz');
   const timeZone = tzFlagIdx >= 0 ? argv[tzFlagIdx + 1] : undefined;
 

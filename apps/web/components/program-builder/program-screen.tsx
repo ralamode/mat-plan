@@ -44,8 +44,9 @@ import { BuilderLink } from './route-link';
  * **The bar can carry a button** (BETA1-G1 P2b: Move back after a move). The line is always the
  * bar's first child, so its live region never remounts when a button appears; below 20rem of bar
  * (200% text on a phone) the button stacks under the line. **The bar never covers the focused
- * control:** its height is measured (`ResizeObserver`) into `--status-bar-h`, the scroll margin
- * every focusable child takes, and when it grows, `keepAboveBar` lifts the focused control clear.
+ * control the parent can see:** its height is measured (`ResizeObserver`) into `--status-bar-h`, the
+ * scroll margin of every focusable child outside the bar, and when it grows, `keepAboveBar` lifts
+ * the focused control clear, unless the parent had scrolled it off screen below the bar.
  */
 export type ProgramScreenProps = {
   program: ProgramView;
@@ -57,15 +58,23 @@ const ABOVE_BAR_PX = 8;
 
 /**
  * The "never under the bar" step that ends `holdUnderThumb` (`ui/use-attempt.ts`), for the focused
- * element after the bar grew. Not for `<body>` (its bottom is the document's), a control in the bar
- * (Move back itself), or one in a dialog (a fixed overlay the page's scroll does not move).
+ * element after the bar grew. A control under the bar is lifted, including one the page pushed
+ * there (a first move's re-read adds the row's "Moved" line above its Move a day before the bar
+ * grows); one off screen below the bar is left alone, since the parent scrolled away from it (a
+ * late line never pulls the page back to it). After a `reflow` (a new bar width: a zoom, a turned
+ * phone) nothing says where they left it, so it is lifted wherever it fell. Measured on the bar's
+ * own box (`innerHeight` counts a scrollbar, and the bar is not stuck at the page's end). Not for
+ * `<body>` (its bottom is the document's), a control in the bar (Move back itself), or one in a
+ * dialog (a fixed overlay the page's scroll does not move).
  */
-export function keepAboveBar(bar: HTMLElement) {
+export function keepAboveBar(bar: HTMLElement, reflow: boolean) {
   const at = document.activeElement;
   if (!(at instanceof HTMLElement) || at === document.body) return;
   if (bar.contains(at) || at.closest('[role="dialog"]')) return;
-  const over = at.getBoundingClientRect().bottom - bar.getBoundingClientRect().top;
-  if (over > 0) window.scrollBy(0, over + ABOVE_BAR_PX);
+  const r = at.getBoundingClientRect();
+  const { top, bottom } = bar.getBoundingClientRect();
+  if (!reflow && r.top >= bottom) return;
+  if (r.bottom > top) window.scrollBy(0, r.bottom - top + ABOVE_BAR_PX);
 }
 
 /**
@@ -104,13 +113,14 @@ export function ProgramScreen({ program, actions }: ProgramScreenProps) {
     const root = rootRef.current;
     if (!bar || !root || typeof ResizeObserver === 'undefined') return;
     // Set from script, never in the server's markup: the production CSP's `style-src` would block it.
-    let last: number | null = null;
+    let last: { height: number; width: number } | null = null;
     const observer = new ResizeObserver(() => {
-      const height = bar.getBoundingClientRect().height;
+      const { height, width } = bar.getBoundingClientRect();
       root.style.setProperty('--status-bar-h', `${height}px`);
-      // Only on a rise, never on the first measure: a bar that grew may now cover the focus.
-      if (last !== null && height > last) keepAboveBar(bar);
-      last = height;
+      // Only on a rise, never on the first measure: a bar that grew may now cover the focus. A new
+      // width (a zoom, a turned phone) reflowed the whole page.
+      if (last !== null && height > last.height) keepAboveBar(bar, width !== last.width);
+      last = { height, width };
     });
     observer.observe(bar);
     return () => observer.disconnect();
@@ -126,10 +136,11 @@ export function ProgramScreen({ program, actions }: ProgramScreenProps) {
   const startedFrom = useArrivedAthlete(programPublicId);
   return (
     // Controls scroll clear of the status bar when focused near the bottom: its measured height,
-    // and 7rem (a two-line message and the iPhone's home bar) until the first measure.
+    // and 7rem (a two-line message and the iPhone's home bar) until the first measure. Never the
+    // bar's own (Move back): a margin on a control inside the sticky bar scrolls the page by a bar.
     <div
       ref={rootRef}
-      className="flex flex-col gap-6 [&_:is(input,select,textarea,button,a)]:scroll-mb-[calc(var(--status-bar-h,7rem)+0.5rem)]"
+      className="flex flex-col gap-6 [&_:is(input,select,textarea,button,a):not([data-status-bar]_*)]:scroll-mb-[calc(var(--status-bar-h,7rem)+0.5rem)]"
     >
       <div className="flex flex-col gap-2">
         <BuilderLink href={PROGRAMS_PATH} className={NAV_LINK_CLASS}>
@@ -167,6 +178,7 @@ export function ProgramScreen({ program, actions }: ProgramScreenProps) {
       {/* The page's one status bar, in view wherever the change was made. */}
       <div
         ref={barRef}
+        data-status-bar=""
         className="bg-background @container sticky bottom-0 border-t pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       >
         {/* Side by side while the bar holds 20rem; below it (200% text on a phone), the button

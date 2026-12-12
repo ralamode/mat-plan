@@ -3,6 +3,7 @@ import { addDays, DEFAULT_BODYWEIGHT_UNIT, localWeekday, PROFILE_KIND } from '@m
 import { familyProgram, todayTwoPrograms } from '@mat-plan/shared/program/fixtures';
 
 import { DAY_COPY, PROGRAM_COPY } from '../components/day/day-copy';
+import { WEIGH_IN_COPY } from '../components/day/weigh-in-copy';
 import {
   AMEND_COPY,
   athleteRoutinePath,
@@ -941,8 +942,9 @@ test.describe('Bodyweight and Life on real data', () => {
     await expect(lineOf(bodyweight)).toBeVisible();
     await expect(lineOf(life)).toBeVisible();
     await page.reload({ waitUntil: 'networkidle' });
+    // The athlete's only weigh-in, so the line's detail is the first one's change line (L12).
     await expect(lineOf(bodyweight)).toHaveAccessibleName(
-      `${BODYWEIGHT_COPY.heading}, ${shownWeight(WEIGHT)}`,
+      `${BODYWEIGHT_COPY.heading}, ${WEIGH_IN_COPY.first}, ${shownWeight(WEIGHT)}`,
     );
     await expect(lineOf(life)).toHaveAccessibleName(
       `${LIFE_COPY.heading}, ${practice} ${PRACTICE_SHOWN}`,
@@ -972,7 +974,7 @@ test.describe('Bodyweight and Life on real data', () => {
     await collapseOf(bodyweight, BODYWEIGHT_COPY.heading).click();
     await expect(lineOf(bodyweight)).toBeFocused();
     await expect(lineOf(bodyweight)).toHaveAccessibleName(
-      `${BODYWEIGHT_COPY.heading}, ${shownWeight(CORRECTED)}`,
+      `${BODYWEIGHT_COPY.heading}, ${WEIGH_IN_COPY.first}, ${shownWeight(CORRECTED)}`,
     );
   });
 });
