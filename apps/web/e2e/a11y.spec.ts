@@ -11,6 +11,7 @@ import {
 import {
   ADD_ATHLETE_PATH,
   APP_HOME_PATH,
+  ATHLETE_SWITCHER_LABEL,
   BODYWEIGHT_COPY,
   LOADING_LABEL,
   MAIN_CONTENT_ID,
@@ -800,6 +801,61 @@ test('household settings lands where its loading skeleton drew the header', asyn
     Math.abs(headerBottom - skeletonBottom),
     'the header lands where its skeleton ended',
   ).toBeLessThanOrEqual(1);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+/**
+ * **A keyboard switch from the day page's switcher row keeps focus on the athlete opened** (below
+ * `lg`, where the row stands in for the rail). Enter removes the focused pill with the page, and
+ * Next leaves focus on `<body>`; the rail's memory restores it to the marked pill, in the fallback's
+ * row and then in the landed one (`nav-rail-memory.tsx` → "The switcher row too"). Held, as the
+ * rail's own test below is, so the fallback is asserted rather than raced. Before the fix both
+ * `toBeFocused` checks failed: focus was on `<body>`.
+ */
+test("a keyboard switch from the day page's switcher row keeps focus on the athlete opened", async ({
+  page,
+}) => {
+  await page.goto(SEED_PROFILE_ROUTE, { waitUntil: 'networkidle' });
+
+  const switcher = page.getByRole('navigation', { name: ATHLETE_SWITCHER_LABEL });
+  const pills = switcher.getByRole('link');
+  expect(await pills.count(), 'a switch needs a second athlete in the seed').toBeGreaterThan(1);
+  const target = pills.and(page.locator(':not([aria-current])')).first();
+  const href = await target.getAttribute('href');
+  expect(href).not.toBeNull();
+  const opened = () => switcher.locator(`a[href="${href}"]`);
+  const focusVisible = () => opened().evaluate((el) => el.matches(':focus-visible'));
+
+  const { held, release } = await holdNavigation(page, href!);
+  try {
+    // By keyboard from the top of the page: Tab to the pill, then Enter. Bounded, so a missing
+    // pill fails here, not later.
+    for (let i = 0; i < 40; i++) {
+      if (await target.evaluate((el) => el === document.activeElement)) break;
+      await page.keyboard.press('Tab');
+    }
+    await expect(target).toBeFocused();
+    await page.keyboard.press('Enter');
+    await held;
+
+    await expect(page.locator('main[aria-busy="true"]'), 'the fallback is on screen').toHaveCount(
+      1,
+    );
+    await expect(opened(), 'the athlete being opened is marked').toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(opened(), "focus is on the fallback row's marked pill, not <body>").toBeFocused();
+    expect(await focusVisible(), 'a keyboard switch: the ring shows').toBe(true);
+  } finally {
+    release();
+  }
+
+  await expect(page.locator('main[aria-busy="true"]')).toHaveCount(0);
+  await expect(opened()).toHaveAttribute('aria-current', 'page');
+  // The landed row is the page's own `<nav>`: the shell's mount takes focus back from `<body>`.
+  await expect(opened(), 'focus followed into the landed row').toBeFocused();
+  expect(await focusVisible(), 'and the ring still shows').toBe(true);
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 

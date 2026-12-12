@@ -13,7 +13,13 @@ import {
   type NavRailCurrent,
 } from '@/components/layout/nav-rail';
 import { AthleteSwitcherLinks } from '@/components/day/athlete-switcher';
-import { APP_HOME_PATH, athleteEditPath, athletePath, NAV_RAIL_COPY } from '@/lib/constants';
+import {
+  APP_HOME_PATH,
+  ATHLETE_SWITCHER_LABEL,
+  athleteEditPath,
+  athletePath,
+  NAV_RAIL_COPY,
+} from '@/lib/constants';
 
 /**
  * The nav rail's memory: the rail keeps its athletes through a switch between athletes.
@@ -63,6 +69,18 @@ import { APP_HOME_PATH, athleteEditPath, athletePath, NAV_RAIL_COPY } from '@/li
  * its label, as `e2e/contexts.ts`'s `navRail` finds it. When the fallback's rail or the landed rail
  * mounts with focus on `<body>` and the flag set, focus moves to the rail's `aria-current` link with
  * `preventScroll`. A keyboard switch stays in the rail; focus that was anywhere else is never moved.
+ *
+ * **The switcher row too.** Below `lg` the same switch starts from the day page's switcher row
+ * (`ATHLETE_SWITCHER_LABEL`), so the flag records WHICH nav focus was in (`focusHome`: the rail,
+ * the switcher, or neither), and a restore goes back to that nav's `aria-current` link: the pill of
+ * the athlete just opened, which a screen reader reads with "current page", the landing cue the
+ * day page's title does not give. Unlike the rail's, it may scroll the page (see `restoreNavFocus`).
+ * ⚠️ **Keyboard focus only**, as for the rail: a tap clears the flag, so a touch screen reader's
+ * switch (VoiceOver, TalkBack) is not restored unless the activation moves DOM focus without a
+ * `pointerdown`, which no device check has shown (`docs/tech-debt.md`). The fallback's row (`RememberedSwitcher`) restores on its own
+ * mount, the landed row through the shell's `RememberRail` (the page renders the row in the same
+ * commit). A fallback that cannot trust the memory draws neither nav, so it restores nothing and
+ * the flag waits for the landed page.
  *
  * The flag **expires**, as `lib/a11y/focus-handoff.ts`'s claims do, because a late mount must never
  * pull someone back from where they went: a restore clears it before calling `focus()` (one shot per
@@ -118,18 +136,40 @@ const getSnapshot = () => remembered;
 /** The server never holds memory: the reader's server render is always the placeholder. */
 const getServerSnapshot = () => null;
 
-let focusWasInRail = false;
+/**
+ * Which athlete nav keyboard focus was last in: the rail (from `lg`), the day page's switcher row
+ * (below it), or neither. One flag for both, so a `focusin` in one clears the other.
+ */
+type FocusHome = 'rail' | 'switcher';
+let focusHome: FocusHome | null = null;
 let tracking = false;
 /** The athlete list's last `scrollTop` in this tab, or `null` before the list has scrolled. */
 let listScrollTop: number | null = null;
 
-/** The rail's `<nav>`, found by its accessible name: the one selector the e2e uses too. */
-function isRailNav(node: Element | null): boolean {
-  return node?.getAttribute('aria-label') === NAV_RAIL_COPY.label;
+/** Each nav's accessible name: the one selector the e2e uses too. */
+const NAV_LABELS: Record<FocusHome, string> = {
+  rail: NAV_RAIL_COPY.label,
+  switcher: ATHLETE_SWITCHER_LABEL,
+};
+
+/** The mounted `<nav>` with that name. Each is drawn once at a time: the fallback's, or the page's. */
+function findNav(home: FocusHome): HTMLElement | undefined {
+  return Array.from(document.querySelectorAll('nav')).find(
+    (nav) => nav.getAttribute('aria-label') === NAV_LABELS[home],
+  );
+}
+
+/** The athlete nav `target` sits in, if any. */
+function homeOf(target: EventTarget | null): FocusHome | null {
+  if (!(target instanceof Element)) return null;
+  const label = target.closest('nav')?.getAttribute('aria-label');
+  if (label === NAV_LABELS.rail) return 'rail';
+  if (label === NAV_LABELS.switcher) return 'switcher';
+  return null;
 }
 
 function isInRail(target: EventTarget | null): boolean {
-  return target instanceof Element && isRailNav(target.closest('nav'));
+  return homeOf(target) === 'rail';
 }
 
 /** The rail's scrolling athlete list, found by the label id `NavRail` gives it. */
@@ -144,8 +184,7 @@ function isRailList(target: EventTarget | null): target is HTMLElement {
  * into the list's view. Scrolls the list only, never the document; see the docblock above.
  */
 function placeRailList() {
-  const nav = Array.from(document.querySelectorAll('nav')).find(isRailNav);
-  const list = nav?.querySelector<HTMLElement>(RAIL_LIST_SELECTOR);
+  const list = findNav('rail')?.querySelector<HTMLElement>(RAIL_LIST_SELECTOR);
   if (!list || list.clientHeight === 0) return;
   if (listScrollTop !== null) list.scrollTop = listScrollTop;
   // A hard load: the parent scrolled the server-rendered list before hydration. Theirs wins.
@@ -171,12 +210,12 @@ function trackRail() {
   if (tracking) return;
   tracking = true;
   document.addEventListener('focusin', (event) => {
-    focusWasInRail = isInRail(event.target);
+    focusHome = homeOf(event.target);
   });
   // A tap or click ends the keyboard hand-off. In Chrome a click on a rail link then focuses it,
   // and that `focusin` sets the flag again; see the docblock for the other browsers.
   document.addEventListener('pointerdown', () => {
-    focusWasInRail = false;
+    focusHome = null;
   });
   // `scroll` does not bubble, so the list's own scrolling is seen in the capture phase.
   document.addEventListener(
@@ -187,29 +226,38 @@ function trackRail() {
     { capture: true, passive: true },
   );
   document.addEventListener('focusout', (event) => {
-    if (event.relatedTarget !== null || !isInRail(event.target)) return;
+    if (event.relatedTarget !== null || homeOf(event.target) === null) return;
     const left = event.target as Element;
-    // Focus left the rail for nowhere: a click on blank page or the window losing focus clears the
+    // Focus left the nav for nowhere: a click on blank page or the window losing focus clears the
     // flag; the focused link being REMOVED (a switch) keeps it. React's commit removes the node
     // synchronously, so a microtask later the two are told apart by `isConnected`.
     queueMicrotask(() => {
-      if (left.isConnected) focusWasInRail = false;
+      if (left.isConnected) focusHome = null;
     });
   });
 }
 
-function restoreRailFocus() {
-  if (!focusWasInRail || document.activeElement !== document.body) return;
-  // One shot: cleared BEFORE `focus()`, whose `focusin` sets it again (the target is in the rail).
+/**
+ * Puts focus back on the marked link of the nav it was last in, if it fell to `<body>`. Called by
+ * every mount that can draw one: the fallback's rail and switcher row, and the landed shell.
+ */
+function restoreNavFocus() {
+  const home = focusHome;
+  if (home === null || document.activeElement !== document.body) return;
+  // One shot: cleared BEFORE `focus()`, whose `focusin` sets it again (the target is in the nav).
   // With no marked link to take focus (`/p/new`, the picker) it stays cleared.
-  focusWasInRail = false;
-  const nav = Array.from(document.querySelectorAll('nav')).find(isRailNav);
-  nav?.querySelector<HTMLElement>('[aria-current="page"]')?.focus({ preventScroll: true });
+  focusHome = null;
+  // The rail is sticky and scrolls its own list (`placeRailList`), so it must not scroll the page.
+  // The switcher row sits in the page's flow: at 200% text its pills wrap and the marked one can
+  // land below a short landscape screen's fold, so the browser scrolls it into view if it must.
+  findNav(home)
+    ?.querySelector<HTMLElement>('[aria-current="page"]')
+    ?.focus(home === 'rail' ? { preventScroll: true } : undefined);
 }
 
 /** Clears the memory (and the focus flag). The sign-out button, the sign-in page and tests call it. */
 export function forgetRail() {
-  focusWasInRail = false;
+  focusHome = null;
   listScrollTop = null;
   setRemembered(null);
 }
@@ -231,9 +279,10 @@ export function RememberRail({ athletes }: { athletes: readonly NavRailAthlete[]
     placeRailList();
   }, []);
 
-  // Mount only: the landed rail takes focus back from `<body>` after a keyboard switch.
+  // Mount only: the landed rail, or the landed switcher row, takes focus back from `<body>` after a
+  // keyboard switch. The row is the page's own (a server component), in the same commit as this.
   useEffect(() => {
-    restoreRailFocus();
+    restoreNavFocus();
   }, []);
 
   return null;
@@ -265,7 +314,7 @@ export function RememberedRail({
   }, [show]);
 
   useEffect(() => {
-    if (show) restoreRailFocus();
+    if (show) restoreNavFocus();
   }, [show]);
 
   if (memory === null) return placeholder;
@@ -338,11 +387,22 @@ export function ForgetRail() {
 export function RememberedSwitcher({ placeholder }: { placeholder: ReactNode }) {
   const memory = useRememberedAthletes();
   const pathname = usePathname();
-  if (memory?.profileId === undefined || !onDayPage(pathname, memory.profileId)) return placeholder;
+  // The athlete marked in the row, or `undefined` when the placeholder stands in for it.
+  const currentId =
+    memory?.profileId !== undefined && onDayPage(pathname, memory.profileId)
+      ? memory.profileId
+      : undefined;
+
+  // Its own mount, as the fallback's rail has: the rail's restore runs only when the rail is drawn.
+  useEffect(() => {
+    if (currentId !== undefined) restoreNavFocus();
+  }, [currentId]);
+
+  if (memory === null || currentId === undefined) return placeholder;
   return (
     <AthleteSwitcherLinks
       athletes={memory.athletes.map((a) => ({ profilePublicId: a.id, name: a.name }))}
-      currentId={memory.profileId}
+      currentId={currentId}
       hrefFor={athletePath}
       className="lg:hidden"
       inertCurrent

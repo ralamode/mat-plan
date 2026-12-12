@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useLayoutEffect, type ReactNode } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
@@ -7,14 +7,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PROFILE_KIND } from '@mat-plan/shared';
 
-import { NAV_RAIL_COPY } from '@/lib/constants';
+import { AthleteSwitcherLinks } from '@/components/day/athlete-switcher';
+import { ATHLETE_SWITCHER_LABEL, athletePath, NAV_RAIL_COPY } from '@/lib/constants';
 
 import { AppShell } from './app-shell';
 import { ATHLETES_LABEL_ID, NavRail, type NavRailAthlete, type NavRailCurrent } from './nav-rail';
-import { forgetRail, RememberedRail, RememberRail } from './nav-rail-memory';
+import { forgetRail, RememberedRail, RememberedSwitcher, RememberRail } from './nav-rail-memory';
 
 const params = vi.hoisted(() => ({ value: {} as Record<string, string> }));
-vi.mock('next/navigation', () => ({ usePathname: () => '/p', useParams: () => params.value }));
+const pathname = vi.hoisted(() => ({ value: '/p' }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => pathname.value,
+  useParams: () => params.value,
+}));
 
 // The real `NavRail`, spied, so a test can read exactly what the memory handed it.
 vi.mock('./nav-rail', async (importOriginal) => {
@@ -48,6 +53,7 @@ afterEach(() => {
   cleanup();
   forgetRail();
   params.value = {};
+  pathname.value = '/p';
   vi.mocked(NavRail).mockClear();
 });
 
@@ -454,5 +460,125 @@ describe('the athlete list keeps its place through a switch, and shows the marke
     expect(ul.scrollTop).toBe(30);
     act(() => root.unmount());
     container.remove();
+  });
+});
+
+/**
+ * The switcher row's half of the hand-off (the docblock's **The switcher row too.**): below `lg` a
+ * keyboard switch starts from the day page's row, not the rail. jsdom lays nothing out, so both
+ * navs are in the document at once here, which is what lets a test show that each restore goes to
+ * the nav focus was in and never the other. The browser half is `e2e/a11y.spec.ts`.
+ */
+describe('focus: a keyboard switch from the switcher row lands on the opened pill', () => {
+  /** Athlete `a`'s day page: the shell (rail) and the page's own switcher row, as `page.tsx` draws. */
+  const dayPage = (a: NavRailAthlete) => (
+    <AppShell athletes={ATHLETES.map((x) => ({ ...x, avatar: null }))} current={{ athlete: a.id }}>
+      <AthleteSwitcherLinks
+        athletes={ATHLETES.map((x) => ({ profilePublicId: x.id, name: x.name }))}
+        currentId={a.id}
+        hrefFor={athletePath}
+      />
+    </AppShell>
+  );
+  /** The day fallback's row, opening `a`: what `[profileId]/loading.tsx` draws below `lg`. */
+  const fallbackRow = (a: NavRailAthlete) => {
+    params.value = { profileId: a.id };
+    pathname.value = athletePath(a.id);
+    return <RememberedSwitcher placeholder={<Placeholder />} />;
+  };
+  const switcherNav = () => screen.getByRole('navigation', { name: ATHLETE_SWITCHER_LABEL });
+  const pill = (a: NavRailAthlete) =>
+    within(switcherNav()).getByRole('link', { name: a.name }) as HTMLElement;
+  const railLink = (a: NavRailAthlete) =>
+    within(rail()!).getByRole('link', { name: new RegExp(a.name) }) as HTMLElement;
+  const settle = () => act(async () => {});
+
+  /** On athlete One's day page, focus `from()`, then the page goes; focus falls to `<body>`. */
+  async function leave(from: () => HTMLElement = () => pill(ATHLETES[1])) {
+    const { unmount } = render(dayPage(ATHLETES[0]));
+    from().focus();
+    unmount();
+    await settle();
+    expect(document.activeElement, 'the switch left focus on <body>').toBe(document.body);
+  }
+
+  it("the fallback's row takes focus on the opened pill, and the landed row after it (the control)", async () => {
+    await leave();
+
+    const { unmount } = render(fallbackRow(ATHLETES[1]));
+    expect(pill(ATHLETES[1]).getAttribute('aria-current')).toBe('page');
+    expect(document.activeElement, "the fallback's row").toBe(pill(ATHLETES[1]));
+
+    unmount();
+    await settle();
+    render(dayPage(ATHLETES[1]));
+    expect(document.activeElement, 'the landed row').toBe(pill(ATHLETES[1]));
+  });
+
+  it('the landed row restores when the fallback drew the bar, not the row (memory not trusted)', async () => {
+    await leave();
+    // An id the memory does not hold (stale memory): the fallback draws the 44px bar.
+    params.value = { profileId: 'not-in-memory' };
+    pathname.value = athletePath('not-in-memory');
+    const { unmount } = render(<RememberedSwitcher placeholder={<Placeholder />} />);
+    expect(placeholder(), 'the bar, not the row').not.toBeNull();
+    expect(document.activeElement).toBe(document.body);
+
+    unmount();
+    render(dayPage(ATHLETES[1]));
+    expect(document.activeElement, 'the landed row').toBe(pill(ATHLETES[1]));
+  });
+
+  it("focus moved along the fallback's row is not lost to <body> when the page lands", async () => {
+    await leave();
+    const { unmount } = render(fallbackRow(ATHLETES[1]));
+    pill(ATHLETES[0]).focus(); // a Tab, or Shift+Tab, to another pill while the page loads
+
+    unmount();
+    await settle();
+    render(dayPage(ATHLETES[1]));
+    // ⚠️ To the OPENED pill, not the one tabbed to: the flag records the nav, not the link. The
+    // rail does the same; a tech-debt row ("A Tab during a switch's loading…") tracks both.
+    expect(document.activeElement).toBe(pill(ATHLETES[1]));
+  });
+
+  it('a tap or click after the switch expires it', async () => {
+    await leave();
+    fireEvent.pointerDown(document.body);
+
+    render(dayPage(ATHLETES[1]));
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('a blur from the row to nowhere clears it', async () => {
+    const { unmount } = render(dayPage(ATHLETES[0]));
+    pill(ATHLETES[1]).focus();
+    pill(ATHLETES[1]).blur();
+    await settle();
+    unmount();
+    await settle();
+
+    render(dayPage(ATHLETES[1]));
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('focus is restored to the nav it was in, never the other', async () => {
+    await leave(() => pill(ATHLETES[1]));
+    render(dayPage(ATHLETES[1]));
+    expect(document.activeElement, 'from the row: the row').toBe(pill(ATHLETES[1]));
+    cleanup();
+
+    await leave(() => railLink(ATHLETES[1]));
+    render(dayPage(ATHLETES[1]));
+    expect(document.activeElement, 'from the rail: the rail').toBe(railLink(ATHLETES[1]));
+  });
+
+  it('focus on an input elsewhere is never moved', async () => {
+    const { getByRole } = render(<input aria-label="elsewhere" />);
+    await leave();
+    (getByRole('textbox', { name: 'elsewhere' }) as HTMLElement).focus();
+
+    render(dayPage(ATHLETES[1]));
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'elsewhere' }));
   });
 });
