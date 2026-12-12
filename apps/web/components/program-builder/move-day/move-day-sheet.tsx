@@ -11,7 +11,7 @@ import {
   type Occurrence,
 } from '@mat-plan/shared';
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState, type RefObject } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 
 import { FieldLabel } from '@/components/ui/field-label';
@@ -29,6 +29,10 @@ import {
   hasWorkoutsText,
   hereNowText,
   homeNotOfferedText,
+  lostDayGoneText,
+  lostDayHereText,
+  lostDayText,
+  lostWorkoutText,
   MOVE_REFUSAL_COPY,
   MOVE_SHEET_COPY,
   moveActionText,
@@ -167,6 +171,11 @@ export function MoveDaySheet({
   const [refused, setRefused] = useState<Refused>(NO_REFUSALS);
   const [stale, setStale] = useState(false);
   const [clientId, setClientId] = useState(newId);
+  // A Which-day pick the list took away, once said: kept so it is said once, and `pickedKey` is
+  // kept too, so the one entry left is never picked in its place.
+  const [droppedKey, setDroppedKey] = useState<string | null>(null);
+  // A pick the list took away: the group focus goes to if it fell, and a number per loss.
+  const [lost, setLost] = useState<{ seq: number; group: 'which' | 'to' } | null>(null);
   const renew = () => setClientId(newId());
   const said = useRef<SheetDone | null>(null);
   const { begin, isCurrent, cancel } = useAttempt();
@@ -185,6 +194,8 @@ export function MoveDaySheet({
       setPending(false);
       setRefused(NO_REFUSALS);
       setStale(false);
+      setDroppedKey(null);
+      setLost(null);
       setClientId(newId());
     }
   }
@@ -207,6 +218,76 @@ export function MoveDaySheet({
   const noDayLeft = !!picked && !rows.some((r) => r.choosable);
   const showFooter = !!occurrences && movable.length > 0 && !(noDayLeft && movable.length === 1);
 
+  const firstRadio = (fieldset: HTMLFieldSetElement | null) =>
+    fieldset?.querySelector<HTMLInputElement>('input[type="radio"]') ?? null;
+  const dialogOf = () => document.getElementById(formId)?.closest<HTMLElement>('[role="dialog"]');
+  /**
+   * Focus into a group whose choice just went: its first radio, else Which day's, else the sheet's
+   * Close (no radio left means no footer, and its Close is the sheet's last button). Never the
+   * dialog itself, where Radix puts focus when the focused node leaves.
+   */
+  function focusGroup(group: 'which' | 'to') {
+    focusField(
+      firstRadio(group === 'to' ? toRef.current : whichRef.current) ??
+        firstRadio(whichRef.current) ??
+        Array.from(dialogOf()?.querySelectorAll<HTMLElement>('button') ?? []).at(-1),
+    );
+  }
+
+  // A refresh under the open sheet (a Move back's answer, another phone) can take a pick away: the
+  // picked workout stops being movable, or the picked day stops being a choice. The pick is dropped
+  // and said, with the reason its row now shows. Not while a move is in flight (its answer decides,
+  // and this runs once it ends), and not over an absent list ("not known yet" is its own line).
+  if (open && occurrences && !pending) {
+    if (pickedKey !== null && !picked && droppedKey !== pickedKey) {
+      const entry = entries.find((e) => occurrenceKey(e.occurrence) === pickedKey);
+      setDroppedKey(pickedKey);
+      setToDay(null);
+      setToError(false);
+      setMessage(
+        lostWorkoutText(
+          entry && entry.kind !== 'movable'
+            ? { kind: entry.kind, workout: entry.occurrence.name }
+            : { kind: 'gone' },
+          movable.length > 0,
+        ),
+      );
+      setLost((was) => ({ seq: (was?.seq ?? 0) + 1, group: 'which' }));
+      renew();
+    } else if (picked && toDay !== null && !to) {
+      const row = rows.find((r) => r.day === toDay);
+      const label = moveDayLabel(toDay, today);
+      const more = rows.some((r) => r.choosable);
+      setToDay(null);
+      setToError(false);
+      setMessage(
+        !row
+          ? lostDayGoneText(label, more)
+          : row.kind === 'here'
+            ? lostDayHereText(picked.name, toDay, today)
+            : lostDayText(label, targetText(row, picked), more),
+      );
+      setLost((was) => ({ seq: (was?.seq ?? 0) + 1, group: 'to' }));
+      renew();
+    }
+  }
+
+  // Focus only if it fell (its radio left the page; Radix then focuses the dialog itself, or the
+  // browser `<body>`). A person on another control (the reason, Cancel) keeps it. Once per loss.
+  const focusedLoss = useRef(0);
+  useLayoutEffect(() => {
+    if (!lost) {
+      focusedLoss.current = 0; // a reopen numbers its losses from 1 again
+      return;
+    }
+    if (focusedLoss.current === lost.seq) return;
+    focusedLoss.current = lost.seq;
+    const dialog = dialogOf();
+    const active = document.activeElement;
+    if (!dialog || (active && active !== document.body && active !== dialog)) return;
+    focusGroup(lost.group);
+  });
+
   const title = fixed
     ? moveSheetTitle({ workout: entries[0]?.occurrence.name ?? '' })
     : moveSheetTitle({ name: athlete.name });
@@ -228,9 +309,6 @@ export function MoveDaySheet({
     setToError(false);
     renew();
   }
-
-  const firstRadio = (fieldset: HTMLFieldSetElement | null) =>
-    fieldset?.querySelector<HTMLInputElement>('input[type="radio"]') ?? null;
 
   function close() {
     cancel();
@@ -331,7 +409,8 @@ export function MoveDaySheet({
         setToDay(null);
         setMessage(answer.line);
       });
-      focusField(firstRadio(toRef.current));
+      // The last open day marked: no radio is left in Move to, and with one entry no footer either.
+      focusGroup('to');
       return;
     }
     // Stale: the page reloads to the truth; focus goes to the section, since the row may leave.
@@ -355,6 +434,9 @@ export function MoveDaySheet({
         if (!next) close();
       }}
       title={title}
+      // With no footer, its live region is gone too: the sheet's own says a lost pick.
+      status={showFooter ? undefined : message}
+      statusKey={lost?.seq}
       returnFocusTo={stale ? staleFocusTo : returnFocusTo}
       onReturned={() => {
         const done = said.current;

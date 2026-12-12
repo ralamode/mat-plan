@@ -425,6 +425,16 @@ flowchart LR
       picked line and the row's Moved line all name `firstDueDay`, the day Move home returns to; a
       chained move's `fromDay` is never said there. One value, gated on `isMoved` alone, drives
       both the hint and the radio's `aria-describedby`.
+    - **A pick the list takes away is said, never dropped silently.** A refresh under the open
+      sheet (a Move back's answer, another phone) can make the picked workout unmovable or the
+      picked day text. The sheet drops it during render (not while a move is in flight, not over an
+      absent list) and says the reason the row now shows; a day the workout is now on reads as
+      "set for {day} now", with no new pick asked for. A dropped workout's key is kept
+      (`droppedKey`), so the one entry left is never picked in its place. With no choice left the
+      footer is gone, so the line goes to `Sheet`'s own `status`.
+    - **Focus moves only if it fell** (to `<body>` or the dialog itself), once per loss and after a
+      refusal marks a day: `focusGroup` tries the group's first radio, then Which day's, then the
+      sheet's Close. A person on another control keeps it.
     - **One `clientId` per attempt**: renewed on opening and on any change of workout, day or
       reason, and after any answer but a retry or a throw, which resend the identical input.
     - **Focus after close:** the row's trigger on a success or Cancel; the section's heading on a
