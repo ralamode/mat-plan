@@ -2,6 +2,36 @@ import { withSentryConfig } from '@sentry/nextjs/config';
 import type { NextConfig } from 'next';
 
 /**
+ * Next.js's OWN telemetry is off, for the reason Clerk's and Sentry's are below. By default
+ * `next build`, `next dev` and `next upgrade` POST an install id, a salted project hash (of the git
+ * remote, when there is one), machine details and feature-usage events to `telemetry.nextjs.org`.
+ * No app-user data, but an SDK deciding on its own what to send to a vendor is the trade this file
+ * declines.
+ *
+ * It is a process variable, not an `env` entry: `env` is inlined into the bundles and never
+ * reaches Next's own collector. Setting it HERE covers CI, every Vercel build and every `pnpm dev`
+ * with no variable to remember per environment, because Next evaluates this file before it starts
+ * the collector. Read in the installed `next` (16.5.0): `build/index.js` loads this config
+ * (`:505`) before `new Telemetry` (`:563`), which reads the variable in its constructor. Under
+ * `next dev` the server child loads it before its own `new Telemetry`
+ * (`server/lib/router-server.js:165`) and sends the value to the CLI parent with its ready message
+ * (`server/lib/start-server.js:585`); the parent creates its collector only after that message
+ * (`cli/next-dev.js:155-160`). Any non-empty value disables it (`telemetry/storage.js:315`).
+ *
+ * ⚠️ Two commands do not load this file, so this line does not reach them.
+ * `pnpm exec next telemetry status` reports only the shell's own setting, and sends nothing.
+ * `next internal agent-feedback-instructions` (`cli/internal/agent-feedback-instructions.js:58`)
+ * runs only for `experimental.agentFeedback`, which is off by default and unset here; re-read this
+ * before turning it on.
+ *
+ * ⚠️ Under `next dev`, editing a `.env*` file reloads the environment without this line
+ * (`server/lib/router-utils/setup-dev-bundler.js:705-708`). Harmless in 16.5.0, whose collectors
+ * keep the value they were built with, but not if a later Next builds a new one after a reload.
+ * Re-read the line numbers above on a Next bump.
+ */
+process.env.NEXT_TELEMETRY_DISABLED = '1';
+
+/**
  * AUTH-1 1a — Clerk's two opt-outs, pinned HERE rather than left to an environment variable.
  *
  * `next.config.ts`'s `env` is inlined at build time into both bundles, so these hold for every build,
