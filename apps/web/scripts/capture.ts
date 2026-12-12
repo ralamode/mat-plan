@@ -79,7 +79,9 @@ export async function captureScreenshot(opts: {
    * PROGRAM — from the device's local calendar date (V1-6c: `TimeZoneSync` reports the browser zone via
    * the `tz` cookie, and the RSC re-renders on it). Setting this captures a screen as it renders on a
    * chosen local day, which is the only way to shoot a weekday-conditional surface (the Mon/Wed/Fri
-   * program card) without waiting for that weekday. Omitted → the host's zone, the normal case.
+   * program card) without waiting for that weekday. Omitted → the host's zone. The throwaway-DB
+   * capture (`screenshot-ephemeral.ts`) never omits it: it passes DEFAULT_TIME_ZONE, the zone its
+   * seeders write "today" in.
    */
   timeZone?: string;
   /**
