@@ -825,8 +825,9 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
   // Retry-safe: the three widths share one database, and only the first finds the button.
   'practice-logged': (page) => logPractice(page),
   'bodyweight-closed-empty': gotoDaysAgo(CLOSED_DAY_EMPTY),
-  // The page's own Next arrow, not `gotoDaysAgo(-1)`: that counts from the app's default zone, which
-  // can be a day behind the zone the page renders in, and then "tomorrow" is the page's today.
+  // The page's own Next arrow, not `gotoDaysAgo(-1)`: that counts from the app's default zone,
+  // which can be a day behind the zone a `--tz` capture renders in, and then "tomorrow" is the
+  // page's today.
   'day-change-typed-over': async (page) => {
     const superset = page.getByRole('list', { name: DAY_COPY.superset('A'), exact: true }).first();
     if ((await superset.count()) === 0) {
