@@ -47,9 +47,10 @@ import { noteArrival, takeArrival } from '@/lib/arrival';
 import {
   atTheBottomText,
   backOnText,
-  failedAtTheBottomText,
   MOVE_BACK_COPY,
   MOVE_BACK_REFUSAL_COPY,
+  moveBackFailedText,
+  backElsewhereText,
   MOVE_COPY,
   MOVE_REFUSAL_COPY,
   moveADayLabel,
@@ -59,7 +60,7 @@ import {
   movedNoBackText,
   movedRowParts,
   moveSheetTitle,
-  moveToWeekdayLabel,
+  moveToLabel,
   MOVE_SHEET_COPY,
   whichLabel,
 } from './move-copy';
@@ -732,7 +733,11 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     const node = moveBack()!;
     node.focus();
     fireEvent.click(node);
-    await waitFor(() => expect(alerts()).toEqual([MOVE_BACK_COPY.failed]));
+    await waitFor(() =>
+      expect(alerts()).toEqual([
+        moveBackFailedText({ name: ONE.name, workout: 'Conditioning', to: 'today' }, false),
+      ]),
+    );
     await frames();
     expect(moveBack()).toBe(node);
     expect(document.activeElement).toBe(node);
@@ -746,6 +751,22 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     );
     expect(new Set(calls.slice(1).map((c) => c.clientId)).size).toBe(1);
     expect(calls[2]).toEqual(calls[1]);
+  });
+
+  it('ok with nothing to do (moved back elsewhere first): says so, refreshes, focus on Move a day', async () => {
+    await plainMove([{ ok: true, fromDay: TODAY, toDay: TODAY }]);
+    refresh.mockClear();
+    const node = moveBack()!;
+    node.focus();
+    fireEvent.click(node);
+    await waitFor(() =>
+      expect(status()).toBe(
+        backElsewhereText({ name: ONE.name, workout: 'Conditioning', to: 'today' }, false),
+      ),
+    );
+    expect(moveBack()).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+    expect(refresh).toHaveBeenCalled();
   });
 
   const refusalContext = {
@@ -908,14 +929,57 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
       expect(status()).toBe(
         withPointer(
           backOnText(said(ONE, 'Heavy B', 'tomorrow', 'today')),
-          moveToWeekdayLabel(TOMORROW),
+          moveToLabel(TOMORROW, TODAY),
         ),
       ),
     );
-    expect(moveBack()!.textContent).toBe(moveToWeekdayLabel(TOMORROW));
+    expect(moveBack()!.textContent).toBe(moveToLabel(TOMORROW, TODAY));
     fireEvent.click(moveBack()!);
     await waitFor(() => expect(calls.length).toBe(2));
     expect(calls[1]).toMatchObject({ firstDueDay: TODAY, toDay: TOMORROW });
+  });
+
+  it('a move home from the sheet, its Move to refused for a retry: the alert says "to", not "back to"', async () => {
+    page(
+      [
+        { ok: true, fromDay: TOMORROW, toDay: TODAY },
+        { ok: false, reason: PROGRAM_REFUSAL.retry },
+      ],
+      reRead(true),
+    );
+    await moveVia(ONE.name, TOMORROW, 'Heavy B', TODAY);
+    await waitFor(() => expect(moveBack()).toBeTruthy());
+    const node = moveBack()!;
+    node.focus();
+    fireEvent.click(node);
+    await waitFor(() =>
+      expect(alerts()).toEqual([
+        moveBackFailedText({ name: ONE.name, workout: 'Heavy B', to: 'tomorrow' }, true),
+      ]),
+    );
+    expect(alerts()[0]).not.toContain('back to');
+    expect(moveBack()).toBe(node);
+  });
+
+  it('a move home from the sheet, its Move to already done elsewhere: "already", not "already back"', async () => {
+    page(
+      [
+        { ok: true, fromDay: TOMORROW, toDay: TODAY },
+        { ok: true, fromDay: TOMORROW, toDay: TOMORROW },
+      ],
+      reRead(true),
+    );
+    await moveVia(ONE.name, TOMORROW, 'Heavy B', TODAY);
+    await waitFor(() => expect(moveBack()).toBeTruthy());
+    moveBack()!.focus();
+    fireEvent.click(moveBack()!);
+    await waitFor(() =>
+      expect(status()).toBe(
+        backElsewhereText({ name: ONE.name, workout: 'Heavy B', to: 'tomorrow' }, true),
+      ),
+    );
+    expect(status()).not.toContain('back');
+    expect(moveBack()).toBeNull();
   });
 
   describe('never behind a dialog: held until it closes and focus is back', () => {
@@ -1038,7 +1102,13 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
       expect(document.querySelector('[data-status-bar] [role="alert"]')?.textContent).toBe('');
       await cancelPutOn();
       await waitFor(() =>
-        expect(alerts()).toEqual([failedAtTheBottomText(MOVE_BACK_COPY.moveBack)]),
+        expect(alerts()).toEqual([
+          moveBackFailedText(
+            { name: ONE.name, workout: 'Conditioning', to: 'today' },
+            false,
+            MOVE_BACK_COPY.moveBack,
+          ),
+        ]),
       );
       expect(moveBack()).toBe(node);
       expect(document.activeElement).toBe(putOnTrigger());

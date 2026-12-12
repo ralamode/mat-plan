@@ -29,6 +29,7 @@ import { SHEET_COPY } from '@/components/ui/sheet';
 import { BUILDER_COPY } from '../builder-text';
 import {
   alreadyHasText,
+  alreadyMovedText,
   atTheBottomText,
   backOnText,
   hereNowText,
@@ -42,7 +43,7 @@ import {
   movedFromText,
   movedLineText,
   moveSheetTitle,
-  moveToWeekdayLabel,
+  moveToLabel,
   notListedYetText,
   nothingToMoveText,
   startedStaysText,
@@ -152,6 +153,53 @@ describe('Move day, over the preview fake (BETA1-G1 P2a)', () => {
     expect(within(which()).queryByRole('radio', { name: /Evening stretch/ })).toBeNull();
   });
 
+  /** Athlete one's view with Heavy A (first due Monday) moved to Tuesday, its active move's from-day as given. */
+  const heavyAOnTuesday = (fromDay: string | undefined) => {
+    const heavyA = athleteOne.occurrences!.find((o) => o.name === 'Heavy A' && o.onDay === MONDAY)!;
+    // Unmoved on the fixture, so it has no fromDay of its own to drop.
+    expect(heavyA.fromDay).toBeUndefined();
+    const moved: Occurrence = {
+      ...heavyA,
+      onDay: addDays(TODAY, 3),
+      ...(fromDay ? { fromDay } : {}),
+    };
+    const occurrences = athleteOne.occurrences!.map((o) => (o === heavyA ? moved : o));
+    return {
+      ...VIEW,
+      athletes: VIEW.athletes.map((a) => (a.profilePublicId === ONE ? { ...a, occurrences } : a)),
+    } satisfies ProgramView;
+  };
+  /** The radio's description, read through its aria-describedby. */
+  const describedAs = (radio: HTMLElement) =>
+    document.getElementById(radio.getAttribute('aria-describedby') ?? '')?.textContent;
+
+  it('a chained move (Mon → Tue → Wed → Tue) reads "moved from" its own day, the day the picked line names', () => {
+    const tuesday = addDays(TODAY, 3);
+    const wednesday = addDays(TODAY, 4);
+    // Its active move left Wednesday; its own day is Monday.
+    stubPage(vi.fn(), heavyAOnTuesday(wednesday));
+    open();
+    const radio = within(which()).getByRole('radio', {
+      name: whichLabel(tuesday, TODAY, 'Heavy A'),
+    });
+    expect(describedAs(radio)).toBe(movedFromText(MONDAY, TODAY));
+    expect(within(which()).queryByText(movedFromText(wednesday, TODAY))).toBeNull();
+    fireEvent.click(radio);
+    expect(within(dialog()).getByText(alreadyMovedText(MONDAY, tuesday, TODAY))).toBeTruthy();
+  });
+
+  // The read always sends a moved entry's fromDay (program-shapes.ts); this pins the hint's gate
+  // on isMoved alone, against an input that breaks that contract.
+  it('a moved entry sent without its from-day (off contract) still reads "moved from" its own day', () => {
+    const tuesday = addDays(TODAY, 3);
+    stubPage(vi.fn(), heavyAOnTuesday(undefined));
+    open();
+    const radio = within(which()).getByRole('radio', {
+      name: whichLabel(tuesday, TODAY, 'Heavy A'),
+    });
+    expect(describedAs(radio)).toBe(movedFromText(MONDAY, TODAY));
+  });
+
   it('picks, moves and sends exactly the input; the sheet closes and the bar offers Move back', async () => {
     const calls = fakePage();
     open();
@@ -212,11 +260,11 @@ describe('Move day, over the preview fake (BETA1-G1 P2a)', () => {
     // A move home from the sheet: "back on", and the button names where it goes (P2b).
     await waitFor(() =>
       expect(status()).toBe(
-        `${backOnText({ name: NAME, workout: 'Heavy B', from: 'tomorrow', to: 'today' })} ${atTheBottomText(moveToWeekdayLabel(TOMORROW))}`,
+        `${backOnText({ name: NAME, workout: 'Heavy B', from: 'tomorrow', to: 'today' })} ${atTheBottomText(moveToLabel(TOMORROW, TODAY))}`,
       ),
     );
     expect(screen.getByRole('button', { name: /^Move to/ }).textContent).toBe(
-      moveToWeekdayLabel(TOMORROW),
+      moveToLabel(TOMORROW, TODAY),
     );
     open();
     // Not moved any more: no "moved from" under today's Heavy B.
@@ -550,7 +598,7 @@ describe('Move day: each answer', () => {
     submit();
     await waitFor(() =>
       expect(status()).toBe(
-        `Heavy B is already on tomorrow. Nothing changed. ${MOVE_SHEET_COPY.reasonNotSaved}`,
+        `Heavy B is already set for tomorrow. Nothing changed. ${MOVE_SHEET_COPY.reasonNotSaved}`,
       ),
     );
   });

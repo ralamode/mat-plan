@@ -326,6 +326,15 @@ rather than overflow it, so a table can spill into the padding unseen by the oth
 a load, `1000` in reps), which a cell check cannot see (WCAG 1.4.4).
 Superset Previous already spills at 320 px on `main`; L1-6 owns that.
 
+_Amended 2026-12-12 (L1-7's UX lens, before implementation): the sizes are 390 and 320 px at 100%
+and at 200% text, every fixture at each, because R11's container variants (after this section was
+written) put the one-line `compact:` row at 390 px with 200% text and the narrowed gutter at 320 px
+with normal text, which the four sizes above never reach; 820 and 1280 px walk a named wide set,
+where no L1-6 rule applies. The run asserts the layout each size gets, and measures Add an extra's
+sheet through its fields. It found two defects, fixed here: a closed day's logged values (board
+day-page-11, a CSS probe) and the movement picker's search field at 200% text (board day-page-12,
+`lane/day-page/picker-min-w`)._
+
 ### L2-1 · The weigh-in's change since last time (L12, L17)
 
 - **The reference:** R4 has the page read the weigh-in before the day into a new page prop whenever

@@ -421,6 +421,10 @@ flowchart LR
       predict, `limit_reached` and a move home's `not_scheduled`, keep the sheet open and mark the
       day (the home, for the latter) until it closes; the others reach the sheet only from a stale
       page, which reloads.
+    - **A moved entry names its own day, never the last hop**: its radio's "moved from" hint, the
+      picked line and the row's Moved line all name `firstDueDay`, the day Move home returns to; a
+      chained move's `fromDay` is never said there. One value, gated on `isMoved` alone, drives
+      both the hint and the radio's `aria-describedby`.
     - **One `clientId` per attempt**: renewed on opening and on any change of workout, day or
       reason, and after any answer but a retry or a throw, which resend the identical input.
     - **Focus after close:** the row's trigger on a success or Cancel; the section's heading on a
@@ -455,6 +459,16 @@ flowchart LR
     - **The button acts on the move it was made for** (`run` closes over it, with a `clientId`
       minted once per move); an answer that lands after a newer move refreshes and says nothing.
       **No Move back after a Move back**: its line names the day it left instead.
+    - **The lines say the same day the same way** (`move-copy.ts`): `moveDaySaid` gives "today",
+      "tomorrow" or the date, and `onDaySaid` puts "on" before a date only, never "on today"; a
+      line that keeps a workout where it is says "stays set for {day}". After a move home the
+      button reads `moveToLabel`: the line's own "today"/"tomorrow", else the date's weekday,
+      always the start of its accessible name (WCAG 2.5.3). Its day is a receipt's `fromDay`, at
+      most `MOVE_AHEAD_DAYS` ahead, so the weekday is never today's (a guard takes the date if that
+      window reaches a week). After a move home, the lines that answer its "Move to" drop "back":
+      the retry alert names whose workout and the day, and an `ok` whose two days are one (moved
+      there somewhere else) says so. `move-copy.test.ts` pins the words and sweeps every line for
+      "on today".
     - **The bar never covers the focused control, unless it is off screen below the bar**: its
       measured height is `--status-bar-h` (set from script; the production CSP blocks it in server
       markup), the scroll margin of every focusable child outside the bar (`data-status-bar`: a
