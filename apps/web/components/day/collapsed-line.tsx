@@ -50,33 +50,48 @@ export function CollapsedLine({
       className={cn(
         LOGGED_ROW_CLASS,
         TICK_FOCUS_CLASS,
-        'flex min-h-12 w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-base font-semibold',
+        '@container flex min-h-12 w-full items-center rounded-lg border px-3 py-2 text-left text-base font-semibold narrow:px-2',
       )}
     >
-      <DoneTick />
-      <span className="min-w-0 flex-1">
-        <span id={nameId} className={NAME_WRAP_CLASS}>
-          {name}
+      {/* In a `compact:` line (large text on a phone, L1-6) the parts stack in a grid: the tick and
+          the name on line one, the detail on its own line, then the count with the chevron at the
+          right, so a name is never broken a letter at a time beside the count. */}
+      <span className="flex min-w-0 flex-1 items-center gap-2.5 compact:grid compact:grid-cols-[auto_1fr] compact:gap-x-2 compact:gap-y-0.5">
+        <DoneTick />
+        <span className="min-w-0 flex-1 compact:contents">
+          <span id={nameId} className={NAME_WRAP_CLASS}>
+            {name}
+          </span>
+          {detail ? (
+            <>
+              <span
+                aria-hidden="true"
+                className="text-done-muted-foreground font-normal compact:hidden"
+              >
+                {' · '}
+              </span>
+              <span
+                className={cn(
+                  'text-done-muted-foreground text-sm font-normal compact:col-span-2 compact:block',
+                  NAME_WRAP_CLASS,
+                )}
+              >
+                {detail}
+              </span>
+            </>
+          ) : null}
         </span>
-        {detail ? (
-          <>
-            <span aria-hidden="true" className="text-done-muted-foreground font-normal">
-              {' · '}
+        <span className="flex shrink-0 items-center gap-2.5 compact:col-span-2 compact:justify-end">
+          {count ? (
+            <span className="text-done-muted-foreground text-sm font-normal whitespace-nowrap compact:mr-auto">
+              {count}
             </span>
-            <span className={cn('text-done-muted-foreground text-sm font-normal', NAME_WRAP_CLASS)}>
-              {detail}
-            </span>
-          </>
-        ) : null}
-      </span>
-      {count ? (
-        <span className="text-done-muted-foreground shrink-0 text-sm font-normal whitespace-nowrap">
-          {count}
+          ) : null}
+          {/* Closed points right, as the app's other disclosures (the movement picker) and the prototype. */}
+          <span aria-hidden="true" className="text-done-muted-foreground text-sm">
+            ▸
+          </span>
         </span>
-      ) : null}
-      {/* Closed points right, as the app's other disclosures (the movement picker) and the prototype. */}
-      <span aria-hidden="true" className="text-done-muted-foreground shrink-0 text-sm">
-        ▸
       </span>
     </button>
   );
