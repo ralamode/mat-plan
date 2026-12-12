@@ -44,8 +44,9 @@ import { BuilderLink } from './route-link';
  * **The bar can carry a button** (BETA1-G1 P2b: Move back after a move). The line is always the
  * bar's first child, so its live region never remounts when a button appears; below 20rem of bar
  * (200% text on a phone) the button stacks under the line. **The bar never covers the focused
- * control:** its height is measured (`ResizeObserver`) into `--status-bar-h`, the scroll margin
- * every focusable child takes, and when it grows, `keepAboveBar` lifts the focused control clear.
+ * control the parent can see:** its height is measured (`ResizeObserver`) into `--status-bar-h`, the
+ * scroll margin of every focusable child outside the bar, and when it grows, `keepAboveBar` lifts
+ * the focused control clear, unless the parent had scrolled it off screen below the bar.
  */
 export type ProgramScreenProps = {
   program: ProgramView;
@@ -57,22 +58,23 @@ const ABOVE_BAR_PX = 8;
 
 /**
  * The "never under the bar" step that ends `holdUnderThumb` (`ui/use-attempt.ts`), for the focused
- * element after the bar grew by `grew` px (`Infinity` after a reflow: any control under the bar's
- * top is lifted). Only for a control the growth covered: one that showed
- * above the bar's old top and now reaches under its new one, measured against the bar's own box
- * (`innerHeight` counts a scrollbar, and the bar is not stuck at the page's end). A control the
- * parent scrolled away from, off screen or behind the old bar, stays where they left it (a late
- * line must not pull the page back). Not for `<body>` (its bottom is the document's), a control in
- * the bar (Move back itself), or one in a dialog (a fixed overlay the page's scroll does not move).
+ * element after the bar grew. A control under the bar is lifted, including one the page pushed
+ * there (a first move's re-read adds the row's "Moved" line above its Move a day before the bar
+ * grows); one off screen below the bar is left alone, since the parent scrolled away from it (a
+ * late line never pulls the page back to it). After a `reflow` (a new bar width: a zoom, a turned
+ * phone) nothing says where they left it, so it is lifted wherever it fell. Measured on the bar's
+ * own box (`innerHeight` counts a scrollbar, and the bar is not stuck at the page's end). Not for
+ * `<body>` (its bottom is the document's), a control in the bar (Move back itself), or one in a
+ * dialog (a fixed overlay the page's scroll does not move).
  */
-export function keepAboveBar(bar: HTMLElement, grew: number) {
+export function keepAboveBar(bar: HTMLElement, reflow: boolean) {
   const at = document.activeElement;
   if (!(at instanceof HTMLElement) || at === document.body) return;
   if (bar.contains(at) || at.closest('[role="dialog"]')) return;
   const r = at.getBoundingClientRect();
-  const { top } = bar.getBoundingClientRect();
-  if (r.top >= top + grew || r.bottom <= top) return;
-  window.scrollBy(0, r.bottom - top + ABOVE_BAR_PX);
+  const { top, bottom } = bar.getBoundingClientRect();
+  if (!reflow && r.top >= bottom) return;
+  if (r.bottom > top) window.scrollBy(0, r.bottom - top + ABOVE_BAR_PX);
 }
 
 /**
@@ -116,10 +118,8 @@ export function ProgramScreen({ program, actions }: ProgramScreenProps) {
       const { height, width } = bar.getBoundingClientRect();
       root.style.setProperty('--status-bar-h', `${height}px`);
       // Only on a rise, never on the first measure: a bar that grew may now cover the focus. A new
-      // width (a zoom, a turned phone) reflowed the whole page, so where the old bar was says
-      // nothing: the focused control is lifted wherever it fell under the bar.
-      if (last !== null && height > last.height)
-        keepAboveBar(bar, width === last.width ? height - last.height : Infinity);
+      // width (a zoom, a turned phone) reflowed the whole page.
+      if (last !== null && height > last.height) keepAboveBar(bar, width !== last.width);
       last = { height, width };
     });
     observer.observe(bar);

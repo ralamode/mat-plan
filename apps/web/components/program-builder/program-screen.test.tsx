@@ -940,11 +940,11 @@ describe('keepAboveBar: the focused control clears a bar that grew (P2b)', () =>
   afterEach(() => vi.restoreAllMocks());
   const rect = (el: HTMLElement, top: number, bottom: number) =>
     vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({ top, bottom } as DOMRect);
-  // The bar's top is at 500 after growing by `grew` (40 unless said): its old top was at 540.
+  // The grown bar is at 500–600, stuck to the bottom of the screen.
   function setup(
     where: 'page' | 'bar' | 'dialog',
     [top, bottom]: [number, number] = [480, 540],
-    grew = 40,
+    reflow = false,
   ) {
     document.body.innerHTML = `<button id="page">x</button><div role="dialog"><button id="dialog">y</button></div><div id="bar"><button id="in-bar">z</button></div>`;
     const bar = document.getElementById('bar')!;
@@ -953,29 +953,27 @@ describe('keepAboveBar: the focused control clears a bar that grew (P2b)', () =>
     rect(target, top, bottom);
     target.focus();
     const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
-    keepAboveBar(bar, grew);
+    keepAboveBar(bar, reflow);
     return scrollBy;
   }
   it('scrolls a covered control clear, with 8px to spare', () => {
     expect(setup('page')).toHaveBeenCalledWith(0, 48);
   });
-  it('a control that showed above the old top only, now wholly under the bar, is lifted too', () => {
-    expect(setup('page', [510, 530])).toHaveBeenCalledWith(0, 38);
+  it('a control wholly behind the bar is lifted too (the page pushed it there, or the parent left it there)', () => {
+    expect(setup('page', [540, 584])).toHaveBeenCalledWith(0, 92);
   });
-  it('not for a control below the screen: the parent scrolled away from it (UX-2)', () => {
-    // Below the bar's bottom, as it is when scrolled off, or under a bar not stuck at the page's end.
+  it('not for a control off screen below the bar: the parent scrolled away from it (UX-2)', () => {
+    expect(setup('page', [600, 644])).not.toHaveBeenCalled();
     expect(setup('page', [700, 744])).not.toHaveBeenCalled();
+    // A pixel of it on screen, behind the bar: lifted.
+    expect(setup('page', [599, 643])).toHaveBeenCalledWith(0, 151);
   });
-  it('not for a control the parent scrolled behind the old bar: the growth did not cover it', () => {
-    expect(setup('page', [540, 584])).not.toHaveBeenCalled();
-    // A pixel higher, it showed above the old top, and the growth covered it.
-    expect(setup('page', [539, 583])).toHaveBeenCalledWith(0, 91);
-  });
-  it('after a reflow (`Infinity`), a control below the screen is lifted: the zoom moved it there', () => {
-    expect(setup('page', [700, 744], Infinity)).toHaveBeenCalledWith(0, 252);
+  it('after a reflow (a new width), a control below the screen is lifted: the zoom moved it there', () => {
+    expect(setup('page', [700, 744], true)).toHaveBeenCalledWith(0, 252);
   });
   it('not for a control above the bar', () => {
     expect(setup('page', [400, 500])).not.toHaveBeenCalled();
+    expect(setup('page', [400, 500], true)).not.toHaveBeenCalled();
   });
   it('not for a control in the bar (Move back itself), nor in a dialog', () => {
     expect(setup('bar')).not.toHaveBeenCalled();
@@ -989,7 +987,81 @@ describe('keepAboveBar: the focused control clears a bar that grew (P2b)', () =>
     rect(bar, 500, 600);
     rect(document.body, 0, 2000);
     const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
-    keepAboveBar(bar, 40);
+    keepAboveBar(bar, true);
+    expect(scrollBy).not.toHaveBeenCalled();
+  });
+});
+
+describe('the program page lifts the focus when its bar grows, unless it is off screen (P2b, UX-2)', () => {
+  let resized: () => void;
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  /**
+   * The page with its bar at 500–600, 320 wide, measured once, and a link focused. `grow` raises
+   * the bar's top to 460 (at a new width if given) and lets the observer see it.
+   */
+  function setup(linkTop: number) {
+    render(<ProgramScreen program={familyProgram} actions={actions()} />);
+    const bar = document.querySelector<HTMLElement>('[data-status-bar]')!;
+    const box = { top: 500, bottom: 600, height: 100, width: 320 };
+    vi.spyOn(bar, 'getBoundingClientRect').mockImplementation(() => ({ ...box }) as DOMRect);
+    const link = screen.getAllByRole('link')[0]!;
+    vi.spyOn(link, 'getBoundingClientRect').mockReturnValue({
+      top: linkTop,
+      bottom: linkTop + 44,
+    } as DOMRect);
+    resized();
+    act(() => link.focus());
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    const grow = (width = box.width) => {
+      Object.assign(box, { top: 460, height: 140, width });
+      resized();
+    };
+    return { scrollBy, grow };
+  }
+  it('a control the page pushed under the bar before it grew is lifted (a first move’s re-read)', () => {
+    const { scrollBy, grow } = setup(520);
+    grow();
+    expect(scrollBy).toHaveBeenCalledWith(0, 564 - 460 + 8);
+  });
+  it('not one off screen below: the parent scrolled away from it', () => {
+    const { scrollBy, grow } = setup(700);
+    grow();
+    expect(scrollBy).not.toHaveBeenCalled();
+  });
+  it('after a new width (a zoom, a turned phone), it is lifted wherever it fell', () => {
+    const { scrollBy, grow } = setup(700);
+    grow(300);
+    expect(scrollBy).toHaveBeenCalledWith(0, 744 - 460 + 8);
+  });
+  it('never on the first measure', () => {
+    render(<ProgramScreen program={familyProgram} actions={actions()} />);
+    const bar = document.querySelector<HTMLElement>('[data-status-bar]')!;
+    vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue({
+      top: 460,
+      bottom: 600,
+      height: 140,
+      width: 320,
+    } as DOMRect);
+    const link = screen.getAllByRole('link')[0]!;
+    vi.spyOn(link, 'getBoundingClientRect').mockReturnValue({ top: 520, bottom: 564 } as DOMRect);
+    act(() => link.focus());
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    resized();
     expect(scrollBy).not.toHaveBeenCalled();
   });
 });

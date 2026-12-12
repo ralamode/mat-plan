@@ -295,6 +295,9 @@ test('the bar with Move back meets the a11y bar at 360px and 195px (Beta 1 spec 
   await last.evaluate((el) =>
     window.scrollBy(0, el.getBoundingClientRect().top - (window.innerHeight - 20)),
   );
+  const [c0, r0] = [(await last.boundingBox())!, (await bar.boundingBox())!];
+  expect(c0.y, 'the control starts under the bar').toBeGreaterThan(r0.y);
+  expect(c0.y, 'and partly on screen').toBeLessThan(422);
   await last.focus();
   await expect
     .poll(
@@ -347,7 +350,6 @@ test('a first move’s late line lifts the focused control clear; a move home of
     const bar = document.querySelector('[data-status-bar]')!.getBoundingClientRect();
     window.scrollBy(0, el.getBoundingClientRect().bottom - (bar.top - 8));
   });
-  const parked = await scrollY();
   const [t0, b0] = [(await trigger.boundingBox())!, (await bar.boundingBox())!];
   expect(t0.y + t0.height, 'the trigger clears the bar before the move').toBeLessThanOrEqual(b0.y);
   expect(t0.y + t0.height, 'the trigger sits just above the bar').toBeGreaterThan(b0.y - 24);
@@ -380,7 +382,6 @@ test('a first move’s late line lifts the focused control clear; a move home of
       { message: 'the focused trigger clears the bar the late line grew' },
     )
     .toBe(true);
-  expect(await scrollY(), 'the page scrolled to lift it').toBeGreaterThan(parked);
   await expectNoHorizontalOverflow(page, 'a first move’s bar at 195px');
 
   // A move home from the sheet, at 360px: the button says where it goes, not "Move back".
