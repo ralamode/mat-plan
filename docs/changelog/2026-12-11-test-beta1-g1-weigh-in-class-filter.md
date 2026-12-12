@@ -10,8 +10,8 @@
   border width.
 - **What changed:**
   - The test compiles each of the input's classes with the repo's own Tailwind, variants dropped,
-    and counts the ones whose CSS sets a padding or a border-width property. No hand-written
-    pattern is left to fall behind Tailwind.
+    and counts the ones whose CSS sets a padding or a border-width property. No list of class
+    spellings is left to fall behind Tailwind.
   - A new case checks that filter against one class for each way it could go blind: a variant
     left on, a `:` inside brackets, the important marker, typed and arbitrary values, and colour or
     text classes that set neither.

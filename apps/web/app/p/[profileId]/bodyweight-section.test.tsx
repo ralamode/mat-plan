@@ -88,7 +88,8 @@ const field = () => screen.getByLabelText(BODYWEIGHT_COPY.weightLabel) as HTMLIn
 // behind Tailwind (`border-[thin]`, `border-[calc(…)]`, `[padding-inline:4px]` were all missed by
 // one). Variants are dropped first, at the last `:` outside a `[…]` or `(…)`, so a typed value like
 // px-[length:4px] stays whole and the app's own variants (narrow:) need no stylesheet. A child or
-// placeholder variant (`*:px-2`, `placeholder:px-2`) is counted too: stricter, never looser.
+// placeholder variant (`*:px-2`, `placeholder:px-2`) is counted too: stricter, never looser. Core Tailwind's theme only: an app spacing token or
+// @utility in globals.css would compile to nothing here.
 const utility = (cls: string) => {
   let depth = 0;
   let start = 0;
@@ -120,7 +121,7 @@ const propertiesOf = async (cls: string) => {
   return [...utilities.matchAll(/^\s*([a-z-]+):/gm)].map((match) => match[1]);
 };
 const PADDING = /^padding/;
-const BORDER_WIDTH = /^border(-[a-z]+)*-width$/;
+const BORDER_WIDTH = /^border(-(top|right|bottom|left|inline|block)(-(start|end))?)?(-width)?$/;
 const setting = async (classes: string[], property: RegExp) => {
   const sets = await Promise.all(
     classes.map(async (cls) => (await propertiesOf(cls)).some((name) => property.test(name))),
@@ -214,6 +215,7 @@ describe('BodyweightSection — its states', () => {
       'narrow:border-[length:var(--w)]',
       'border-(line-width:--w)',
       '[border-width:2px]',
+      'narrow:[border:3px_solid]',
     ];
     const neither = [
       'border-input',
