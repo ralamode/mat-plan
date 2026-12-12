@@ -680,13 +680,15 @@ gantt
   O4's test is on main                                 :milestone, o4m, after o4, 0d
   Lane O - O5's runbook entries, one PR                :done,   o5r, after lanes, 2d
   O5's runbook entries are on main                     :milestone, o5m, after o5r, 0d
-  Chunk 1 - migration (a), seen applied                :active, ma, after ga o4m, 1d
-  Chunk 1 - migration (d), admissions                  :        md, after ma, 1d
+  Chunk 1 - migration (a), seen applied                :done,   ma, after ga o4m, 1d
+  Chunk 1 - migration (d), admissions                  :done,   md, after ma, 1d
   Chunk 1 - migration (b)                              :        mb, after md, 1d
   Chunk 1 - migration (c)                              :        mc, after mb o5m priv3, 1d
   Chunk 1 - migration (e)                              :        me, after mc c03, 1d
-  Chunk 2 - the thin slice (slice 1)                   :        ts, after ma, 2d
+  Chunk 2 - the thin slice (slice 1)                   :active, ts, after ma, 2d
   Chunk 2w - household setup writer (slice 2)          :crit,   w2h, after ts md, 1d
+  PURGE-1 plan - the scheduled purge                   :active, pg1p, 2026-12-11, 1d
+  PURGE-1 job - dry run, then apply                    :crit,   pg1, after pg1p w2h, 3d
   Lane O - setup and not-linked-yet screens (5a)       :crit, active, o5, after ga lanes, 4d
   Slice 2 - the contract owner's integration PR        :crit,   s2i, after w2h o5, 12h
   Contract owner - e2e admission seam (lane O's O-7)   :crit,   seam, after w2h, 12h
@@ -703,7 +705,7 @@ gantt
   Lane O - documents and tests that need no contract   :active, o0, after lanes, 4d
   Lane O - the starter screen (5a)                     :        o5s, after o5, 4d
   Chunk 6 - the invite week                            :crit,   iw, after w2s mlm l3 p4 o0 o5s hh, 7d
-  Invite family 1                                      :milestone, inv, after iw ops3 clerk, 0d
+  Invite family 1                                      :milestone, inv, after iw ops3 clerk pg1, 0d
 
   section G1b - the weight work
   Chunk 7 - G1b migrations                             :        m7, after mlm, 4d
@@ -761,7 +763,7 @@ gantt
   same way, at its own Gate B, inside these bars: its integration PR takes a slot in the writer
   queue, and its lane's e2e follows. So there is no integration bar at the end.
 - **The invite waits for every gate it has:** the writers, the migrations, all three lanes and lane
-  O's documents, then the invite week, the `OPS-3` drill and The Daily Five.
+  O's documents, then the invite week, the `OPS-3` drill, `PURGE-1`'s job and The Daily Five.
 - **G1b and G2 hold nothing of each other's** (spec § Delta 2). No G2 bar waits for a G1b bar, and
   none the other way: each is drawn at its own earliest start. Where chunk 9 and a G2 bar overlap on
   a surface they share, the order book runs them one after the other, whichever is ready first.
