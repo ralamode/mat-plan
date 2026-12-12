@@ -891,6 +891,10 @@ erDiagram
   program_assignment_weekdays {
     bigint assignment_id FK
     int weekday "0 is Sunday"
+    date effective_from "inclusive first day; backfilled from active_from (0035)"
+    date effective_to "inclusive last day; NULL while open (0035)"
+    uuid opened_by_change_id "the Change days clientId that opened it (0035)"
+    uuid closed_by_change_id "the Change days clientId that closed it (0035)"
   }
 ```
 
