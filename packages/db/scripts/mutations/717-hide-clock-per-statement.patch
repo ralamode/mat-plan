@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/hide.ts b/packages/db/src/writers/hide.ts
+index 3623db4a..7839fe01 100644
+--- a/packages/db/src/writers/hide.ts
++++ b/packages/db/src/writers/hide.ts
+@@ -94,7 +94,7 @@ const HIDE_CLOCK_SETTING = 'mat_plan.hide_clock';
+  * - The text is the token's own fixed UTC format, which `::timestamptz` reads back to the
+  *   microsecond whatever the session's `DateStyle` (the module docblock).
+  */
+-const HIDE_CLOCK = sql`(select set_config(${HIDE_CLOCK_SETTING}, coalesce(nullif(current_setting(${HIDE_CLOCK_SETTING}, true), ''), ${tokenTextOf(sql`clock_timestamp()`)}), true))::timestamptz`;
++const HIDE_CLOCK = sql`(select clock_timestamp())`;
+ 
+ /**
+  * The entries hidden under one event. ⚠️ A **bound** text parameter cast in SQL, never a `Date`: a JS

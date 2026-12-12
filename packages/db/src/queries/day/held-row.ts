@@ -17,11 +17,12 @@ import type { HideReason } from '@mat-plan/shared';
  *   held either, because the pick is the newer one.
  * - ⚠️ `hide.ts`'s `dropReasonOfItemsLeftHidden` nulls a cleared row's reason when its restore
  *   answers `slot_taken`. `slot_taken` means a live entry holds the slot, so once that one is hidden it
- *   is normally the newer hide. **Not always:** a hide stamps `now()`, its transaction's START, so an
- *   un-tick whose transaction opened before the Clear day and commits after the failed restore hides
- *   with an older stamp, and the cleared row is then the pick and counts as held (#1047 round 1, held
- *   at P2: a three-write race on one set, and the effect is a provenance label). The cure is a hide
- *   clock taken after the lock, in `hide.ts`; a Tech-Debt (Beta 1) row and a desk question track it.
+ *   is the newer hide, and the pick is right. That rests on `hide.ts`'s `HIDE_CLOCK`, read after the
+ *   hide's lock: with `now()`, its transaction's START, an un-tick whose transaction opened before
+ *   the Clear day and committed after the failed restore hid with an OLDER stamp, and the cleared
+ *   row became the pick and counted as held (#1047 round 1). It holds while a transaction hides a
+ *   program slot at most once, as every app path does: a later hide in one transaction reuses the
+ *   first one's clock (delete-and-restore.md invariant 5).
  *
  * Takes the slot's rows as the caller read them (the ✓: under `FOR UPDATE`); reads nothing itself.
  */
