@@ -623,8 +623,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       unless asked). There it **sits inside the field's 44px box**, over a 1rem bottom padding
       (`pb-4`), taking no taps and describing the field, so the row keeps its height when the save
       answers and when a keystroke drops the note (#1066 UX P1-1). The field stays 44px: L16's
-      target check fails a shorter one. In a compact table (a phone with large text) the note may
-      need two lines, so there it flows under the field and the row grows.
+      target check fails a shorter one. Where the note may need two lines, a compact table (a phone with large text) or "as set 10"
+      and up, it flows under the field and the row grows: a known exception, since inside it
+      would grow upward over the number.
     - Tests: `set-rows.test.tsx` "L4: an empty reps field copies the set before",
       `row-values.test.ts` "the copy from the set before".
 

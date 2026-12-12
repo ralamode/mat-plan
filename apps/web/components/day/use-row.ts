@@ -960,7 +960,8 @@ export function useRow(
     error: shownError,
     logged,
     /**
-     * What the writer holds once the write in flight lands, a tap kept behind it aside: Server
+     * What the writer holds once a ✓ or un-tick in flight lands, a tap kept behind it aside (a
+     * Change in flight still gives the old values: filed with #1066's re-check): Server
      * Actions run one at a time, in the order sent, and a kept tap is sent only after the answer,
      * so a later set's ✓ copies from this, not from what a kept tap shows (L4).
      */

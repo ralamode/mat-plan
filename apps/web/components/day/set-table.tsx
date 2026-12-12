@@ -453,9 +453,11 @@ function SetRow({
   // Under a Change field, the note sits inside the field's own 44px box, over a 1rem bottom padding,
   // instead of adding a line under it, so the row keeps its height when the save answers and when
   // a first keystroke drops the note (#1066 UX P1-1). It takes no taps (they reach the field) and
-  // describes the field. In a compact table (a phone with large text) it may need two lines, so
-  // there it goes under the field, as in a logged cell without Change.
+  // describes the field. Where it may need two lines, a compact table (a phone with large text) or
+  // "as set 10" and up (invariant 31), it goes under the field instead, as in a logged cell without
+  // Change: inside, a second line would grow upward over the number.
   const noteBase = useId();
+  const noteInside = r.copiedFrom !== null && r.copiedFrom < 10;
   const changeNoteShown = (field: RowField) =>
     field === 'reps' && noteText !== null && !change.fieldDirty(field);
   // The second line: Change's or a message (`status`), then the other-unit line when the row has one.
@@ -511,7 +513,7 @@ function SetRow({
                   noteId={changeNoteShown(field) ? `${noteBase}-${field}-note` : null}
                   className={cn(
                     'w-full px-0.5 text-center tabular-nums',
-                    changeNoteShown(field) && 'pb-4 compact:pb-0',
+                    changeNoteShown(field) && noteInside && 'pb-4 compact:pb-0',
                   )}
                 />
                 {/* Under a logged set's Change field too, until a number is typed over it, which
@@ -519,7 +521,11 @@ function SetRow({
                 {changeNoteShown(field) ? (
                   <span
                     id={`${noteBase}-${field}-note`}
-                    className="pointer-events-none absolute inset-x-0 bottom-0.5 block text-xs leading-4 font-normal tabular-nums compact:static"
+                    className={cn(
+                      'block text-xs leading-4 font-normal tabular-nums',
+                      noteInside &&
+                        'pointer-events-none absolute inset-x-0 bottom-0.5 compact:static',
+                    )}
                   >
                     {noteText}
                   </span>
