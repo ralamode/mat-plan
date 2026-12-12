@@ -13,12 +13,19 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ back: routerBack, replace: routerReplace, push: vi.fn(), refresh: vi.fn() }),
 }));
 
-import { renameAthleteAction } from '@/app/p/profile-actions';
-import { ATHLETE_FORM_COPY } from '@/lib/constants';
+// `useActionState` seeded with a FIRST state, as a page that arrived by a native POST is
+// (td-unhydrated-refusal, Proofs). Every other test falls through to the real hook.
+const arrived = await vi.hoisted(() => import('@/test/arrived-answer'));
+vi.mock('react', (importOriginal) => arrived.reactWithFirstAnswers(importOriginal));
 
+import { renameAthleteAction } from '@/app/p/profile-actions';
+import { ATHLETE_FORM_COPY, NO_ATHLETE_SAVE } from '@/lib/constants';
+
+import type { ActionState } from '../action-state';
 import { RenameForm } from './rename-form';
 
 afterEach(cleanup);
+afterEach(arrived.reset);
 
 const PROFILE_ID = '019826b4-0000-7000-8000-000000000001';
 const nameField = () => screen.getByLabelText(ATHLETE_FORM_COPY.nameLabel) as HTMLInputElement;
@@ -296,5 +303,182 @@ describe('RenameForm — refusals (a-r, pinned here for the first time)', () => 
     expect(screen.getByRole('alert')).toBeTruthy();
     expect(document.activeElement).not.toBe(document.body);
     expect(document.activeElement?.contains(screen.getByRole('alert'))).toBe(true);
+  });
+});
+
+/**
+ * `td-unhydrated-refusal.md` — **a refusal that ARRIVES before hydration.** The answer is seeded as
+ * `useActionState`'s FIRST state (`@/test/arrived-answer`), rendered with `renderToString` as the
+ * native POST's answer is, and for the hydration cases `hydrateRoot` runs over that HTML.
+ *
+ * 🔴 The rename form's risk is not only lost typing: an echo of the NAME alone would show the typed
+ * name while the compared `seenName` held a newer stored one, and a plain Save would overwrite it
+ * with no refusal (D3). So every case here also says what a submit from this HTML would post.
+ */
+describe('RenameForm — an answer that arrives before hydration (td-unhydrated-refusal)', () => {
+  /** The name the parent was SHOWN, and the newer one now stored (someone renamed meanwhile). */
+  const SHOWN = 'Ada';
+  const STORED = 'Cy';
+  const TYPED = ' Bea ';
+  const ui = (from: string | null = null) => (
+    <RenameForm
+      profileId={PROFILE_ID}
+      name={STORED}
+      kind={PROFILE_KIND.kid}
+      from={from}
+      fallbackPath="/p/x"
+    />
+  );
+  const answer = (over: Partial<ActionState>): ActionState => ({ ok: false, error: null, ...over });
+  const arriveWith = (first: ActionState, from: string | null = null) => {
+    arrived.firstAnswers.set(renameAthleteAction, first);
+    return arrived.serverRender(ui(from));
+  };
+  const inContainer = (c: HTMLElement) => ({
+    nameField: () => c.querySelector<HTMLInputElement>('input[name="name"]')!,
+    hiddenSeen: () => c.querySelector<HTMLInputElement>('input[type="hidden"][name="seenName"]'),
+    submits: () => Array.from(c.querySelectorAll<HTMLButtonElement>('button[type="submit"]')),
+    region: () => c.querySelector('[role="status"]')!,
+    autofocused: () => Array.from(c.querySelectorAll('[autofocus]')),
+  });
+  /** Every `seenName` a submit from this HTML could post: the hidden field's, or a submitter's. */
+  const postableSeenNames = (c: ReturnType<typeof inContainer>) => [
+    ...(c.hiddenSeen() ? [c.hiddenSeen()!.value] : []),
+    ...c
+      .submits()
+      .filter((b) => b.getAttribute('name') === 'seenName')
+      .map((b) => b.value),
+  ];
+
+  const duplicateAnswer = answer({
+    duplicate: {
+      match: { publicId: 'p-match', name: 'Bea', kind: PROFILE_KIND.kid, archived: false },
+      folded: foldName(TYPED),
+    },
+    typed: { name: TYPED, seenName: SHOWN },
+  });
+  const staleAnswer = answer({
+    stale: { current: STORED },
+    typed: { name: TYPED, seenName: SHOWN },
+  });
+
+  describe('the server render', () => {
+    it('a DUPLICATE: the typed name, the callout, autofocus on it, and the SHOWN name compared', () => {
+      const { html, container } = arriveWith(duplicateAnswer);
+      const c = inContainer(container);
+      expect(c.nameField().value).toBe(TYPED);
+      const callout = container.querySelector('[role="group"]')!;
+      expect(callout.textContent).toContain('Another athlete looks like');
+      expect(arrived.autofocusCount(html)).toBe(1);
+      expect(c.autofocused()).toEqual([callout]);
+      // 🔴 The echo's `seenName`, never the stored prop: the plain Save the parent reaches after
+      // editing past the match must still be refused as stale, not overwrite `Cy`.
+      expect(c.hiddenSeen()?.value).toBe(SHOWN);
+      expect(postableSeenNames(c)).not.toContain(STORED);
+    });
+
+    it('a NAME error: autofocus on the field, and the hidden seenName is the echoed one', () => {
+      const { html, container } = arriveWith(
+        answer({
+          fieldErrors: { name: ['Enter a name.'] },
+          typed: { name: '   ', seenName: SHOWN },
+        }),
+      );
+      const c = inContainer(container);
+      expect(c.nameField().value).toBe('   ');
+      expect(arrived.autofocusCount(html)).toBe(1);
+      expect(c.autofocused()).toEqual([c.nameField()]);
+      expect(c.hiddenSeen()?.value).toBe(SHOWN);
+    });
+
+    it('STALE: the structure that keeps Enter safe before any script runs', () => {
+      const { html, container } = arriveWith(staleAnswer);
+      const c = inContainer(container);
+      expect(c.nameField().value).toBe(TYPED);
+      const callout = container.querySelector('[role="group"]')!;
+      expect(callout.textContent).toContain(ATHLETE_FORM_COPY.renameStale(STORED));
+      expect(arrived.autofocusCount(html)).toBe(1);
+      expect(c.autofocused()).toEqual([callout]);
+      const all = c.submits();
+      // The FIRST submit (the one Enter / Go activates) is the sentinel, posting an EMPTY seenName.
+      expect(all[0]!.hasAttribute('hidden')).toBe(true);
+      expect([all[0]!.getAttribute('name'), all[0]!.getAttribute('value')]).toEqual([
+        'seenName',
+        '',
+      ]);
+      // No hidden seenName to collide with, and the only visible submit is Save anyway, carrying
+      // the stored name: the deliberate overwrite.
+      expect(c.hiddenSeen()).toBeNull();
+      const visible = all.filter((b) => !b.hasAttribute('hidden'));
+      expect(visible.map((b) => b.textContent)).toEqual([ATHLETE_FORM_COPY.saveAnyway]);
+      expect([visible[0]!.name, visible[0]!.value]).toEqual(['seenName', STORED]);
+    });
+
+    it('stale, then a blank Go, as two native answers: no plain Save posts the stored name', () => {
+      // The second answer is the first state here: a field error whose echo carries the sentinel's
+      // EMPTY seenName (D3). No stored name is blank, so a plain Save is refused as stale again.
+      const { container } = arriveWith(
+        answer({ fieldErrors: { name: ['Enter a name.'] }, typed: { name: '', seenName: '' } }),
+      );
+      const c = inContainer(container);
+      expect(c.hiddenSeen()?.value).toBe('');
+      expect(postableSeenNames(c)).toEqual(['']);
+      // The plain Save is back (the stale latch is not seeded from a field error), and it posts "".
+      expect(c.submits().map((b) => b.textContent)).toEqual([ATHLETE_FORM_COPY.save]);
+    });
+
+    it('a PAGE-level refusal: autofocus on its wrapper, which can take focus', () => {
+      const { html, container } = arriveWith({ ok: false, error: NO_ATHLETE_SAVE });
+      const alert = container.querySelector('[role="alert"]')!;
+      expect(alert.textContent).toBe(NO_ATHLETE_SAVE);
+      expect(arrived.autofocusCount(html)).toBe(1);
+      expect(inContainer(container).autofocused()).toEqual([alert.parentElement]);
+      expect(alert.parentElement?.getAttribute('tabindex')).toBe('-1');
+    });
+  });
+
+  describe('hydration', () => {
+    it('focus already in the field: it stays, and the status line says the form was not saved', async () => {
+      const { container } = arriveWith(duplicateAnswer);
+      const c = inContainer(container);
+      c.nameField().focus();
+      arrived.expectOnlyJsdomAutofocusMismatch(await arrived.hydrate(container, ui()));
+      expect(document.activeElement).toBe(c.nameField());
+      expect(c.region().textContent).toBe(ATHLETE_FORM_COPY.notSavedCheckMessage);
+    });
+
+    it('focus on <body>: focus lands on the callout, and the status line stays empty', async () => {
+      const { container } = arriveWith(duplicateAnswer);
+      const c = inContainer(container);
+      expect(document.activeElement).toBe(document.body);
+      arrived.expectOnlyJsdomAutofocusMismatch(await arrived.hydrate(container, ui()));
+      expect(document.activeElement).toBe(container.querySelector('[role="group"]'));
+      expect(c.region().textContent).toBe('');
+    });
+
+    it('D7: text typed BEFORE hydration reaches state, so the callout follows it', async () => {
+      const { container } = arriveWith(duplicateAnswer);
+      const c = inContainer(container);
+      c.nameField().value = 'Bea B';
+      arrived.expectOnlyJsdomAutofocusMismatch(await arrived.hydrate(container, ui()));
+      expect(container.querySelector('[role="group"]')).toBeNull();
+      expect(c.nameField().value).toBe('Bea B');
+      // The plain Save is back, still comparing against the SHOWN name.
+      expect(c.hiddenSeen()?.value).toBe(SHOWN);
+    });
+
+    it('a save that arrived by POST navigates by replace, never back() onto the same form', async () => {
+      // D5: the browser's own submit pushed the answer as a history entry, so `back()` would land on
+      // this form again. `from` is set and the tab has history, the two conditions for `back()`.
+      routerBack.mockClear();
+      routerReplace.mockClear();
+      window.history.pushState({}, '', window.location.href);
+      expect(window.history.length).toBeGreaterThan(1);
+      const { container } = arriveWith({ ok: true, error: null }, '/p/from');
+      const errors = await arrived.hydrate(container, ui('/p/from'));
+      expect(errors).toEqual([]);
+      expect(routerBack).not.toHaveBeenCalled();
+      expect(routerReplace).toHaveBeenCalledWith('/p/from');
+    });
   });
 });

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
 import { createRef } from 'react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { Callout } from './callout';
@@ -82,5 +83,26 @@ describe('Callout', () => {
     // The `children ? … : null` guard. Without it an empty flex row adds a stray gap under every
     // callout that only carries a message.
     expect(container.querySelectorAll('div')).toHaveLength(2); // the group + the mark/message row
+  });
+
+  /**
+   * `td-unhydrated-refusal.md` D4: a callout in the page as it LOADS (a refusal that came back
+   * before hydration) takes focus by the native attribute, the one focus move that needs no script.
+   * So what matters is the SERVER's HTML.
+   */
+  it('`autoFocus` is the native `autofocus` attribute in the server HTML, on the focusable group', () => {
+    const html = renderToString(<Callout messageId="m" message="That looks like Ada." autoFocus />);
+    expect(html.match(/autofocus=""/g)).toHaveLength(1);
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    const group = container.querySelector('[role="group"]');
+    expect(group?.hasAttribute('autofocus')).toBe(true);
+    expect(group?.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('…and is absent by default, so the other callers are unchanged', () => {
+    expect(renderToString(<Callout messageId="m" message="That looks like Ada." />)).not.toContain(
+      'autofocus',
+    );
   });
 });

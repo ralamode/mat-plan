@@ -25,14 +25,28 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: routerReplace, push: vi.fn(), back: vi.fn(), refresh: vi.fn() }),
 }));
 
+// `useActionState` seeded BY ACTION, so a test can make a refusal the FIRST state, as a page that
+// arrived by a native POST does (td-unhydrated-refusal, Proofs). Every other test falls through to
+// the real hook with its own initial state.
+const arrived = await vi.hoisted(() => import('@/test/arrived-answer'));
+vi.mock('react', (importOriginal) => arrived.reactWithFirstAnswers(importOriginal));
+
 import { BUILDER_COPY } from '@/components/program-builder/builder-text';
-import { athletePath, ATHLETE_FORM_COPY, HOUSEHOLD_FULL } from '@/lib/constants';
+import {
+  athletePath,
+  ATHLETE_FORM_COPY,
+  HOUSEHOLD_FULL,
+  SETTINGS_COPY,
+  SETTINGS_PATH,
+} from '@/lib/constants';
 
 import { addAthleteAction, restoreAthleteAction } from '@/app/p/profile-actions';
 
+import type { ActionState } from '../[profileId]/action-state';
 import { AddAthleteForm } from './add-athlete-form';
 
 afterEach(cleanup);
+afterEach(arrived.reset);
 
 const CLIENT_ID = '019826b4-0000-7000-8000-0000000000c1';
 
@@ -688,11 +702,200 @@ describe('AddAthleteForm (PROF-1 a-1u)', () => {
     expect(screen.getByRole('button', { name: ATHLETE_FORM_COPY.add })).toBeTruthy();
   });
 
-  it('renders no live region — success is a server redirect, so there is nothing to announce', () => {
+  it('mounts ONE polite region, EMPTY on a client mount — success is a redirect, never announced', () => {
     renderForm();
-    // The rename form mounts an `<Announcer>` because a no-JS rename has no navigation to confirm it.
-    // Here the action ends in `redirect(…)`, so this component is gone before a status could render.
-    expect(document.querySelector('[role="status"]')).toBeNull();
-    expect(document.querySelector('[aria-live]')).toBeNull();
+    // Success ends in `redirect(…)`, so this component is gone before a status could render. The one
+    // line the region can hold is a refusal that ARRIVED before hydration while the parent's focus
+    // was elsewhere (td-unhydrated-refusal D5), and a client mount never arrived with anything.
+    // Mounted empty, because a region that mounts together with its text is never announced.
+    const regions = document.querySelectorAll('[role="status"], [aria-live]');
+    expect(regions).toHaveLength(1);
+    expect(regions[0]!.getAttribute('role')).toBe('status');
+    expect(regions[0]!.textContent).toBe('');
+  });
+});
+
+/**
+ * `td-unhydrated-refusal.md` — **a refusal (or a Restore) that ARRIVES before hydration.**
+ *
+ * Each case seeds `useActionState`'s FIRST state by action (`@/test/arrived-answer`), renders it
+ * with `renderToString` (the HTML the browser receives from the native POST), and for the
+ * hydration cases runs `hydrateRoot` over that HTML. A submit-driven test cannot reach any of this:
+ * its first state is always the initial one.
+ */
+describe('AddAthleteForm — an answer that arrives before hydration (td-unhydrated-refusal)', () => {
+  const ui = () => <AddAthleteForm clientId={CLIENT_ID} />;
+  const SAVED_ID = '019826b4-0000-7000-8000-0000000000aa';
+  /** What the parent typed: surrounding spaces kept, as the echo keeps them (D2). */
+  const TYPED = ' Ada ';
+  /** A Restore refusal's text, whose wording this file does not assert. */
+  const NOPE = 'nope';
+
+  const answer = (over: Partial<ActionState>): ActionState => ({ ok: false, error: null, ...over });
+  const kindError = answer({
+    fieldErrors: { kind: ['Choose Child or Adult.'] },
+    typed: { name: TYPED },
+  });
+  const duplicateAnswer = answer({
+    duplicate: {
+      match: { publicId: 'p-match', name: 'Ada', kind: PROFILE_KIND.kid, archived: false },
+      atCap: false,
+      folded: foldName(TYPED),
+    },
+    typed: { name: TYPED, kind: PROFILE_KIND.adult },
+  });
+
+  /** The server's HTML with `first` as the add form's first state (and `restore` as Restore's). */
+  const arriveWith = (first: ActionState | null, restore?: ActionState) => {
+    if (first) arrived.firstAnswers.set(addAthleteAction, first);
+    if (restore) arrived.firstAnswers.set(restoreAthleteAction, restore);
+    return arrived.serverRender(ui());
+  };
+  const inContainer = (c: HTMLElement) => ({
+    nameField: () => c.querySelector<HTMLInputElement>('input[name="name"]')!,
+    radios: () => Array.from(c.querySelectorAll<HTMLInputElement>('input[name="kind"]')),
+    region: () => c.querySelector('[role="status"]')!,
+    autofocused: () => Array.from(c.querySelectorAll('[autofocus]')),
+  });
+
+  describe('the server render', () => {
+    it('a DUPLICATE: the typed name, the checked kind, the callout, autofocus on the callout', () => {
+      const { html, container } = arriveWith(duplicateAnswer);
+      const c = inContainer(container);
+      // 🔴 The defect: the island mounted blank, so `foldName('')` never matched and the callout
+      // never showed. Seeded from the echo, all three are back.
+      expect(c.nameField().value).toBe(TYPED);
+      expect(c.radios().map((r) => r.checked)).toEqual([false, true]);
+      const callout = container.querySelector('[role="group"]')!;
+      expect(callout.textContent).toContain(
+        ATHLETE_FORM_COPY.duplicateLive('Ada', PROFILE_KIND_LABELS[PROFILE_KIND.kid]),
+      );
+      // Exactly ONE `autofocus`, and it is D4's target: the callout.
+      expect(arrived.autofocusCount(html)).toBe(1);
+      expect(c.autofocused()).toEqual([callout]);
+      // The callout's acknowledgement is there before any script runs.
+      expect(
+        container.querySelector<HTMLButtonElement>('button[name="acknowledgedDuplicate"]')?.value,
+      ).toBe(foldName(TYPED));
+    });
+
+    it('a KIND error: the typed name kept, nothing checked, autofocus on the first radio', () => {
+      const { html, container } = arriveWith(kindError);
+      const c = inContainer(container);
+      expect(c.nameField().value).toBe(TYPED);
+      expect(c.radios().some((r) => r.checked)).toBe(false);
+      expect(arrived.autofocusCount(html)).toBe(1);
+      expect(c.autofocused()).toEqual([c.radios()[0]]);
+    });
+
+    it('a NAME error: the kind stays checked, autofocus on the name field', () => {
+      const { html, container } = arriveWith(
+        answer({
+          fieldErrors: { name: ['Enter a name.'] },
+          typed: { name: '   ', kind: PROFILE_KIND.kid },
+        }),
+      );
+      const c = inContainer(container);
+      expect(c.nameField().value).toBe('   ');
+      expect(c.radios().map((r) => r.checked)).toEqual([true, false]);
+      expect(arrived.autofocusCount(html)).toBe(1);
+      expect(c.autofocused()).toEqual([c.nameField()]);
+    });
+
+    it('a FULL household: the line autofocused in its wrapper, the typing kept', () => {
+      const { html, container } = arriveWith(
+        answer({ error: HOUSEHOLD_FULL, typed: { name: TYPED, kind: PROFILE_KIND.kid } }),
+      );
+      const c = inContainer(container);
+      const alert = container.querySelector('[role="alert"]')!;
+      expect(alert.textContent).toBe(HOUSEHOLD_FULL);
+      expect(arrived.autofocusCount(html)).toBe(1);
+      // The WRAPPER (focusable, `tabIndex=-1`), not the bare `<p>`.
+      expect(c.autofocused()).toEqual([alert.parentElement]);
+      expect(alert.parentElement?.getAttribute('tabindex')).toBe('-1');
+      expect(c.nameField().value).toBe(TYPED);
+    });
+
+    it('a client mount carries NO autofocus anywhere', () => {
+      const { html } = arriveWith(null);
+      expect(arrived.autofocusCount(html)).toBe(0);
+    });
+
+    it('D6: a Restore that SUCCEEDED replaces the form with the line and a link to the athlete', () => {
+      const { html, container } = arriveWith(null, { ok: true, error: null, savedId: SAVED_ID });
+      expect(container.textContent).toContain(ATHLETE_FORM_COPY.restoredBeforeLoad);
+      const link = container.querySelector('a')!;
+      expect(link.getAttribute('href')).toBe(athletePath(SAVED_ID));
+      expect(link.textContent).toBe(ATHLETE_FORM_COPY.openRestored);
+      // INSTEAD of the form: a late `replace` at hydration then strands nothing.
+      expect(container.querySelector('form')).toBeNull();
+      expect(arrived.autofocusCount(html)).toBe(1);
+      expect(container.querySelector('[autofocus]')?.textContent).toBe(
+        ATHLETE_FORM_COPY.restoredBeforeLoad,
+      );
+    });
+
+    it('D6: a Restore that FAILED says so above the form, with the route that still works', () => {
+      const { html, container } = arriveWith(null, { ok: false, error: NOPE });
+      const block = container.querySelector('[autofocus]')!;
+      expect(block.textContent).toContain(ATHLETE_FORM_COPY.restoreFailedBeforeLoad);
+      const link = block.querySelector('a')!;
+      expect(link.getAttribute('href')).toBe(SETTINGS_PATH);
+      expect(link.textContent).toBe(SETTINGS_COPY.heading);
+      // ABOVE the form, which is still there to use.
+      const form = container.querySelector('form')!;
+      expect(block.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(arrived.autofocusCount(html)).toBe(1);
+    });
+  });
+
+  describe('hydration', () => {
+    it('focus already in the name field: it stays, and the region says the form was not saved', async () => {
+      const { container } = arriveWith(kindError);
+      const c = inContainer(container);
+      c.nameField().focus();
+      const errors = await arrived.hydrate(container, ui());
+      expect(errors).toEqual([]);
+      // 🔴 Before D5 the `[state]` effect moved focus to the first radio here, out of the field the
+      // parent was already typing in.
+      expect(document.activeElement).toBe(c.nameField());
+      expect(c.region().textContent).toBe(ATHLETE_FORM_COPY.notSavedCheckMessage);
+    });
+
+    it('focus on <body> (autofocus did not take): focus lands on the target, the region stays empty', async () => {
+      const { container } = arriveWith(kindError);
+      const c = inContainer(container);
+      expect(document.activeElement).toBe(document.body);
+      const errors = await arrived.hydrate(container, ui());
+      expect(errors).toEqual([]);
+      expect(document.activeElement).toBe(c.radios()[0]);
+      expect(c.region().textContent).toBe('');
+    });
+
+    it('D7: text typed BEFORE hydration reaches state, so the callout follows it', async () => {
+      const { container } = arriveWith(duplicateAnswer);
+      const c = inContainer(container);
+      expect(container.querySelector('[role="group"]')).not.toBeNull();
+      // The callout's own advice ("Add an initial…"), taken before the page loaded.
+      c.nameField().value = 'Ada B';
+      const errors = await arrived.hydrate(container, ui());
+      // The callout is a `div` carrying `autofocus`: jsdom's mismatch, and nothing else.
+      arrived.expectOnlyJsdomAutofocusMismatch(errors);
+      // In state, so the derived duplicate no longer matches and the callout goes; and a re-render
+      // (choosing a kind) leaves the field holding what was typed rather than the echo.
+      expect(container.querySelector('[role="group"]')).toBeNull();
+      act(() => c.radios()[0]!.click());
+      expect(c.nameField().value).toBe('Ada B');
+    });
+
+    it('D6 failure with focus elsewhere: the failure sentence is the polite line', async () => {
+      const { container } = arriveWith(null, { ok: false, error: NOPE });
+      const c = inContainer(container);
+      c.nameField().focus();
+      const errors = await arrived.hydrate(container, ui());
+      arrived.expectOnlyJsdomAutofocusMismatch(errors);
+      expect(document.activeElement).toBe(c.nameField());
+      expect(c.region().textContent).toBe(ATHLETE_FORM_COPY.restoreFailedBeforeLoad);
+    });
   });
 });

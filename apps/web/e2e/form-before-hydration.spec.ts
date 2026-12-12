@@ -1,4 +1,4 @@
-import { PROFILE_KIND, PROFILE_KIND_LABELS } from '@mat-plan/shared';
+import { PROFILE_KIND, PROFILE_KIND_LABELS, SEED_PROFILE_NAME } from '@mat-plan/shared';
 import { expect, test } from '@playwright/test';
 
 import {
@@ -62,4 +62,72 @@ test('an add submitted before the page hydrates is saved and lands on the day pa
   await expect(
     page.getByRole('button', { name: SETTINGS_COPY.archiveFor(name), exact: true }),
   ).toHaveCount(1);
+});
+
+/**
+ * **A refusal answered before hydration keeps what was typed, and shows itself** (plan
+ * td-unhydrated-refusal, Proofs). The same blocked chunks, so the answer is the page re-rendered
+ * from the browser's own POST: the field must hold the typed text (D3), the kind stay checked, and
+ * the duplicate callout render and take focus by the native `autofocus` (D4), at a phone's size
+ * where it could otherwise sit below the fold.
+ *
+ * The seeded athlete's name, in another case and with a trailing space, so the answer is a
+ * duplicate and nothing is created: nothing is tracked or archived, and a retry costs no slot.
+ *
+ * ⚠️ **Streaming is the open question** (D4): both routes have a `loading.tsx`, so the form may
+ * arrive in a hidden streamed segment that an inline script moves into place. The test records
+ * whether it did (`<div hidden id="S:` in the answer) beside `toBeFocused()`, and `history.length`
+ * before and after the native submit (D5's probe for rename's `back()`).
+ */
+test('a duplicate refused before the page hydrates keeps the typing and focuses the warning', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const typed = `${SEED_PROFILE_NAME.toLowerCase()} `;
+  const kind = page.getByRole('radio', {
+    name: new RegExp(`^${PROFILE_KIND_LABELS[PROFILE_KIND.adult]}`),
+  });
+
+  await page.route(CHUNKS, (route) => route.abort());
+  await page.goto(ADD_ATHLETE_PATH);
+  await kind.check();
+  await page.getByLabel(ATHLETE_FORM_COPY.nameLabel).fill(typed);
+  const historyBefore = await page.evaluate(() => window.history.length);
+
+  const answered = page.waitForResponse(
+    (res) => res.request().method() === 'POST' && new URL(res.url()).pathname === ADD_ATHLETE_PATH,
+  );
+  await page.getByRole('button', { name: ATHLETE_FORM_COPY.add, exact: true }).click();
+  const res = await answered;
+  expect(res.request().isNavigationRequest(), 'the browser’s own submit, not a fetch').toBe(true);
+  expect(res.request().headers()['next-action'], 'no next-action header: native').toBeUndefined();
+  expect(res.status(), 'a refusal is the page re-rendered, not a redirect').toBe(200);
+  const streamedSegments = ((await res.text()).match(/<div hidden id="S:/g) ?? []).length;
+
+  // Still unhydrated, on the re-rendered form.
+  const field = page.getByLabel(ATHLETE_FORM_COPY.nameLabel);
+  await expect(field).toHaveValue(typed);
+  await expect(kind).toBeChecked();
+  const callout = page.getByRole('group');
+  await expect(callout).toBeVisible();
+  await expect(callout).toContainText(/looks like/);
+  await expect(
+    page.getByRole('button', { name: ATHLETE_FORM_COPY.addAnother(typed.trim()), exact: true }),
+    'the acknowledgement is there before any script runs',
+  ).toBeVisible();
+
+  const historyAfter = await page.evaluate(() => window.history.length);
+  testInfo.annotations.push(
+    { type: 'history.length', description: `${historyBefore} before, ${historyAfter} after` },
+    { type: 'streamed segments', description: String(streamedSegments) },
+  );
+  console.log(
+    `[td-unhydrated-refusal] history.length ${historyBefore} -> ${historyAfter}; ` +
+      `streamed segments (<div hidden id="S:) in the answer: ${streamedSegments}`,
+  );
+
+  // The native `autofocus` is the only thing that can move focus before scripts run, and focus is
+  // what scrolls the callout into a 640px-tall view.
+  await expect(callout).toBeFocused();
+  await expect(callout).toBeInViewport();
 });
