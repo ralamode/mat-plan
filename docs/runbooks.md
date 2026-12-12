@@ -401,11 +401,15 @@ and `db:seed` runs in the **same job** immediately after `db:migrate`. So a fail
 
 **Steps.**
 
-1. Read the failing step's log and decide which of the two it is. A **data** refusal (a migration's own
-   `DO $$` pre-check raising, a constraint rejecting existing rows) means the data must be corrected
-   first — use the `db:correct` entry above. A **`lock_timeout` / `statement_timeout`** failure
-   (`canceling statement due to lock timeout`, SQLSTATE `55P03`) means nothing is wrong with the data:
-   the DDL waited out its `lock_timeout` (the migration's header gives it) behind someone else's transaction.
+1. Read the failing step's log and decide by its SQLSTATE which of the two it is. `db:migrate` prints
+   one line, `✗ db:migrate failed: SQLSTATE <code>, constraint <name>, table <name>`, and never
+   Postgres's message or detail: they can hold a row's values, and the log is public
+   (`packages/db/scripts/migrate-failure.ts`). A **data** refusal (`23xxx`, a constraint rejecting
+   existing rows; `P0001`, a migration's own `DO $$` pre-check raising; `22xxx`, a cast over a row)
+   means the data must be corrected first — use the `db:correct` entry above. Find the rows with a
+   read-only query on the direct string, never by printing them in a workflow. A **`55P03`** (lock
+   timeout) or **`57014`** (statement timeout) means nothing is wrong with the data: the DDL waited out
+   its timeout (the migration's header gives it) behind someone else's transaction.
 2. **Freeze merges to `main` until the wedge clears.** Any later PR that needs a migration or a seed
    row is broken in prod until then. The **one exception** is a correction PR: a correction must be on
    `main` before it can `--apply`, so it merges while migrate is wedged, and that merge's own
