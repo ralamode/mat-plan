@@ -31,7 +31,7 @@ import {
   moveDaySaid,
   moveSheetTitle,
   moveToName,
-  moveToWeekdayLabel,
+  moveToLabel,
   whichLabel,
 } from '../components/program-builder/move-copy';
 import { PREVIEW_PROGRAM_VIEWS, previewHref } from '../app/design/program/preview-registry';
@@ -392,7 +392,7 @@ test('a first move’s late line lifts the focused control clear; a move home of
     name: moveToName(moveDaySaid(tomorrow, view.today), said),
     exact: true,
   });
-  await expect(toTomorrow).toHaveText(moveToWeekdayLabel(tomorrow));
+  await expect(toTomorrow).toHaveText(moveToLabel(tomorrow, view.today));
   await expect(
     page.getByText(
       backOnText({

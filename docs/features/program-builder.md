@@ -455,6 +455,14 @@ flowchart LR
     - **The button acts on the move it was made for** (`run` closes over it, with a `clientId`
       minted once per move); an answer that lands after a newer move refreshes and says nothing.
       **No Move back after a Move back**: its line names the day it left instead.
+    - **The lines say the same day the same way** (`move-copy.ts`): `moveDaySaid` gives "today",
+      "tomorrow" or the date, and `onDaySaid` puts "on" before a date only, never "on today"; a
+      line that keeps a workout where it is says "stays set for {day}". After a move home the
+      button reads `moveToLabel`: the line's own "today"/"tomorrow", else the date's weekday (the
+      date itself on today's weekday), always the start of its accessible name (WCAG 2.5.3). The
+      retry alert names whose workout and the day ("to", not "back to", after a move home), and an
+      `ok` whose two days are one (moved back somewhere else) says so. `move-copy.test.ts` pins
+      the words and sweeps every line for "on today".
     - **The bar never covers the focused control, unless it is off screen below the bar**: its
       measured height is `--status-bar-h` (set from script; the production CSP blocks it in server
       markup), the scroll margin of every focusable child outside the bar (`data-status-bar`: a

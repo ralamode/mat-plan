@@ -1,0 +1,105 @@
+import { addDays, MOVE_WORKOUT_REFUSALS } from '@mat-plan/shared';
+import { describe, expect, it } from 'vitest';
+
+import {
+  backElsewhereText,
+  backOnText,
+  MOVE_BACK_REFUSAL_COPY,
+  MOVE_REFUSAL_COPY,
+  moveBackFailedText,
+  moveDaySaid,
+  movedLineText,
+  movedText,
+  moveLeadText,
+  moveToLabel,
+  moveToName,
+  onDaySaid,
+  staysOnText,
+} from './move-copy';
+
+// A Saturday, so the window's two Saturdays are today and a week on.
+const TODAY = '2026-11-14';
+const TOMORROW = addDays(TODAY, 1);
+const who = { name: 'Athlete One', workout: 'Heavy B' };
+
+describe('the days in a move’s lines', () => {
+  it('"on" only before a date: never "on today"', () => {
+    expect(onDaySaid(moveDaySaid(TODAY, TODAY))).toBe('today');
+    expect(onDaySaid(moveDaySaid(TOMORROW, TODAY))).toBe('tomorrow');
+    expect(onDaySaid(moveDaySaid('2026-11-17', TODAY))).toBe('on Tue, Nov 17');
+  });
+
+  it('every line said with today and tomorrow reads without "on today" or "on tomorrow"', () => {
+    const [to, from] = ['today', 'tomorrow'];
+    const lines = [
+      backOnText({ ...who, from, to }),
+      backElsewhereText({ ...who, to }),
+      movedLineText({ ...who, from, to }),
+      moveLeadText(who.name, who.workout, to, from),
+      staysOnText(['Family'], TODAY, TODAY),
+      movedText(
+        { workout: who.workout, fromDay: TODAY, toDay: TODAY, firstDueDay: TODAY, today: TODAY },
+        true,
+      ),
+      movedText(
+        { workout: who.workout, fromDay: TOMORROW, toDay: TODAY, firstDueDay: TODAY, today: TODAY },
+        false,
+      ),
+      ...MOVE_WORKOUT_REFUSALS.map(
+        (r) => MOVE_REFUSAL_COPY[r]({ ...who, to, on: from, home: false }).line,
+      ),
+      ...Object.values(MOVE_BACK_REFUSAL_COPY).map((line) => line({ ...who, to, on: from })),
+    ];
+    for (const line of lines) expect(line).not.toMatch(/\bon (today|tomorrow)\b/);
+  });
+
+  // Contract pins: the words the row asked for, written out once.
+  it('a Move back home that is not due there any more', () => {
+    expect(MOVE_BACK_REFUSAL_COPY.not_scheduled({ ...who, to: 'today', on: 'tomorrow' })).toBe(
+      'Heavy B isn’t due today any more, so Athlete One’s Heavy B stays set for tomorrow. Use Move a day to pick another day.',
+    );
+  });
+
+  it('Move back’s success, and an ok that had nothing to do', () => {
+    expect(backOnText({ ...who, from: 'tomorrow', to: 'today' })).toBe(
+      'Athlete One’s Heavy B is back today, not tomorrow.',
+    );
+    expect(backElsewhereText({ ...who, to: 'Tue, Nov 17' })).toBe(
+      'Athlete One’s Heavy B is already back on Tue, Nov 17. It was moved back somewhere else.',
+    );
+  });
+});
+
+describe('Move back’s retry alert', () => {
+  it('names whose and where; after a move home, "to", not "back to"', () => {
+    expect(moveBackFailedText({ ...who, to: 'today' }, false)).toBe(
+      'Couldn’t move Athlete One’s Heavy B back to today. Check the connection and try again.',
+    );
+    expect(moveBackFailedText({ ...who, to: 'tomorrow' }, true)).toBe(
+      'Couldn’t move Athlete One’s Heavy B to tomorrow. Check the connection and try again.',
+    );
+  });
+
+  it('held behind a dialog: where the button is, in one sentence', () => {
+    expect(moveBackFailedText({ ...who, to: 'today' }, false, 'Move back')).toBe(
+      'Couldn’t move Athlete One’s Heavy B back to today. Try again with Move back, at the bottom of the screen.',
+    );
+  });
+});
+
+describe('the "Move to" button after a move home', () => {
+  it('says the line’s own word, else the weekday; today’s weekday takes the date', () => {
+    expect(moveToLabel(TODAY, TODAY)).toBe('Move to today');
+    expect(moveToLabel(TOMORROW, TODAY)).toBe('Move to tomorrow');
+    expect(moveToLabel('2026-11-17', TODAY)).toBe('Move to Tue');
+    expect(moveToLabel('2026-11-21', TODAY)).toBe('Move to Sat, Nov 21');
+  });
+
+  it('its visible label starts its accessible name on every day of the window (WCAG 2.5.3)', () => {
+    for (let i = 0; i < 14; i++) {
+      const day = addDays(TODAY, i);
+      const label = moveToLabel(day, TODAY);
+      expect(moveToName(moveDaySaid(day, TODAY), who).startsWith(label)).toBe(true);
+    }
+  });
+});
