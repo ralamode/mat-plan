@@ -2,10 +2,11 @@ import { withSentryConfig } from '@sentry/nextjs/config';
 import type { NextConfig } from 'next';
 
 /**
- * Next.js's OWN telemetry is off, for the reason Clerk's and Sentry's are below. `next build` and
- * `next dev` POST an install id, a salted hash of the git remote, machine details and
- * feature-usage events to `telemetry.nextjs.org`. No app-user data, but an SDK deciding on its own
- * what to send to a vendor is the trade this file declines.
+ * Next.js's OWN telemetry is off, for the reason Clerk's and Sentry's are below. By default
+ * `next build`, `next dev` and `next upgrade` POST an install id, a salted project hash (of the git
+ * remote, when there is one), machine details and feature-usage events to `telemetry.nextjs.org`.
+ * No app-user data, but an SDK deciding on its own what to send to a vendor is the trade this file
+ * declines.
  *
  * It is a process variable, not an `env` entry: `env` is inlined into the bundles and never
  * reaches Next's own collector. Setting it HERE covers CI, every Vercel build and every `pnpm dev`
@@ -17,8 +18,8 @@ import type { NextConfig } from 'next';
  * (`server/lib/start-server.js:585`); the parent creates its collector only after that message
  * (`cli/next-dev.js:155-160`). Any non-empty value disables it (`telemetry/storage.js:315`).
  *
- * ⚠️ Two commands do not load this file, so they still read telemetry as on.
- * `pnpm exec next telemetry status` prints "Enabled" and sends nothing.
+ * ⚠️ Two commands do not load this file, so this line does not reach them.
+ * `pnpm exec next telemetry status` reports only the shell's own setting, and sends nothing.
  * `next internal agent-feedback-instructions` (`cli/internal/agent-feedback-instructions.js:58`)
  * runs only for `experimental.agentFeedback`, which is off by default and unset here; re-read this
  * before turning it on.
