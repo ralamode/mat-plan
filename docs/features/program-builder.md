@@ -444,7 +444,8 @@ flowchart LR
       readers hear the line once, from the live region. When focus did not fall, the footer's line is
       scrolled into view (`nearest`), then the focused control, so it wins; never while the reason
       select has focus, whose native picker may be open. The fixed sheet has no Which day list: a
-      lost workout is shown there by its own row's text ("started today, so it stays").
+      lost workout still listed shows by its own row's text (started, or too old); one no longer
+      listed is said only by the sheet's status.
     - **One `clientId` per attempt**: renewed on opening and on any change of workout, day or
       reason, and after any answer but a retry or a throw, which resend the identical input.
     - **Focus after close:** the row's trigger on a success or Cancel; the section's heading on a
