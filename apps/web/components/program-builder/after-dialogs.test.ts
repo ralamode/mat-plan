@@ -175,6 +175,22 @@ describe('afterDialogs', () => {
     expect(pageHeld()).toBe(false);
   });
 
+  it('held by a leftover marker and nothing else changes: said RETURN_WAIT_MS later', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const say = vi.fn();
+    const page = document.getElementById('page')!;
+    page.setAttribute('data-aria-hidden', 'true');
+    trigger.focus();
+    afterDialogs(say);
+    expect(say).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(RETURN_WAIT_MS - 1);
+    flushFrame();
+    expect(say).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    flushFrame();
+    expect(say).toHaveBeenCalledTimes(1);
+  });
+
   it('cancel stops a held line, and a cancelled frame never says it', async () => {
     const say = vi.fn();
     const d = openDialog();

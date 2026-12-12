@@ -85,6 +85,9 @@ export function afterDialogs(say: () => void): () => void {
     });
   }
   watch();
+  // Held by a leftover marker alone, nothing may change on the page: check once now, which also
+  // starts the RETURN_WAIT_MS limit when no dialog is in the document.
+  check();
   return () => {
     unwatch();
     cancelAnimationFrame(frame);

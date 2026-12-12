@@ -1015,7 +1015,7 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
       expect(alerts()).toEqual([]);
     });
 
-    it('a Move back refusal behind Put on is still said after Put on’s own line', async () => {
+    it('a Move back refusal behind Put on is still said, and replaces Put on’s own line', async () => {
       const { answer } = await moveBackInFlight();
       openPutOn();
       await answer({ ok: false, reason: PROGRAM_REFUSAL.limit_reached });
