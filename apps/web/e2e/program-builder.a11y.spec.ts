@@ -19,6 +19,7 @@ import {
   startingNamesText,
 } from '../components/program-builder/builder-text';
 import {
+  atTheBottomText,
   backOnText,
   dayWorkoutsLabel,
   daysLegend,
@@ -248,12 +249,41 @@ test('the bar with Move back meets the a11y bar at 360px and 195px (Beta 1 spec 
 
   const back = page.getByRole('button', { name: new RegExp(`^${MOVE_BACK_COPY.moveBack} to`) });
   await expect(back).toBeVisible();
-  // The visible line is the live region's aria-hidden twin; the bar is the sticky block holding both.
-  const line = page.getByText(
-    movedLineText({ name: athlete!.name, workout: 'Conditioning', from: 'today', to: 'tomorrow' }),
-    { exact: true },
-  );
+  // The visible line is the bar's live region's first node (no aria-hidden twin), the pointer its
+  // second, hidden from sight only; the bar is the sticky block holding the region and the button.
   const bar = page.locator('div.sticky', { has: back });
+  const region = bar.getByRole('status');
+  const moved = movedLineText({
+    name: athlete!.name,
+    workout: 'Conditioning',
+    from: 'today',
+    to: 'tomorrow',
+  });
+  const line = region.getByText(moved, { exact: true });
+  const pointer = region.getByText(atTheBottomText(MOVE_BACK_COPY.moveBack));
+  await expect(line).toBeVisible();
+  expect(await line.evaluate((el) => !!el.closest('[aria-hidden="true"]'))).toBe(false);
+  expect(
+    await pointer.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width <= 1 && r.height <= 1 && getComputedStyle(el).position === 'absolute';
+    }),
+    'the pointer is sr-only: in the region, taking no space',
+  ).toBe(true);
+  // What the browser exposes: the line, then the pointer, once each (the twin is gone, not hidden).
+  const exposed = await region.ariaSnapshot();
+  test.info().annotations.push({ type: 'status region', description: exposed });
+  const [at, then] = [
+    exposed.indexOf(moved),
+    exposed.indexOf(atTheBottomText(MOVE_BACK_COPY.moveBack)),
+  ];
+  expect(at >= 0 && then > at, `the line, then the pointer:\n${exposed}`).toBe(true);
+  expect(exposed.split(moved).length, `the line once:\n${exposed}`).toBe(2);
+  expect(
+    exposed.split(atTheBottomText(MOVE_BACK_COPY.moveBack)).length,
+    `the pointer once:\n${exposed}`,
+  ).toBe(2);
+  await expect(page.getByText(moved, { exact: true })).toHaveCount(1);
   await expect(trigger).toBeFocused();
   await expectNoAxeViolations(page, 'the bar with Move back');
   await expectTapTargets(page, 'the bar with Move back');

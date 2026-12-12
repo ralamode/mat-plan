@@ -462,6 +462,12 @@ flowchart LR
       same action `key` keeps the button's node and focus (Move back's retry), and any report
       without one removes it. The line is always the bar's first child, so the live region never
       remounts when a button appears.
+    - **The pointer to the button is spoken, not shown** (`spoken`, "Move back is at the bottom of
+      the screen."): the live region is the visible banner itself, the line and the pointer its two
+      nodes, the pointer's `sr-only`. No `aria-hidden` twin, so a finger on the line hears it. The
+      nodes are keyed by the report, since the pointer's words repeat from move to move. The
+      button's pending state (label, `aria-disabled`, the tap guard) clears a frame after `run`, so
+      an answer that removes the button in its own frame removes it still pending.
     - **A first move's line waits for the re-read**, or `MOVE_BACK_WAIT_MS`, with the bar cleared
       at once. It is said at most once, and never if anything was said meanwhile (`seq()`) or Move a
       day was opened again. An answered move stays `lastMove` with `phase: 'said'`, so a re-read
