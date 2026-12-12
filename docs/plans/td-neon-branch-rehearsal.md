@@ -2,10 +2,10 @@
 
 > Debt row: [tech-debt.md](../tech-debt.md) → "The Neon-branch migration apply is the last unwired CI
 > gate" (audit 2026-09-23). No `plan.md` row: a tech-debt payoff. Implementation branches, when
-> claimed: `chore/td-migrate-upgrade-ci` (PR 1) and `docs/td-migration-rehearsal-runbook` (PR 2).
+> claimed: `chore/td-migrate-upgrade-ci` (PR 1) and `db/td-migration-rehearsal` (PR 2).
 
-> **Status: v1, in review (2026-12-12).** Plan only. Implementation is a later claim, after this plan
-> merges.
+> **Status: v2, in review (2026-12-12).** Plan only. v2 answers round 1's three P0s and eleven P1s
+> (review-response log at the end). Implementation is a later claim, after this plan merges.
 
 _Roadmap alignment (2026-12-12): checked against the private roadmap; nothing to add here. Gates
 nothing on Beta 1's chart. Its trigger has fired: chunk 1's migrations
@@ -30,8 +30,10 @@ So a migration that is valid SQL, passes Squawk and every proof, and still fails
 (a `NOT NULL` added to a populated table, a `UNIQUE` or `CHECK` the existing data violates, a
 backfill that hits an unexpected row) is first seen by production. Production is never partly
 migrated (drizzle's `migrate()` runs every pending file in one transaction; AGENTS.md → Database
-GOTCHA), but `main` then holds a migration that cannot apply, `migrate.yml` stays red on every push
-until a fix-forward PR, and reference data stops reaching production meanwhile.
+GOTCHA), but `main` then holds a migration that cannot apply. That is an **incident, not a
+fix-forward**: a later migration cannot repair an earlier one that never applied, so the queue
+freezes until a recovery PR the board and the maintainer approve
+([chunk 1 plan](./beta1-g1-chunk-1-migrations.md), "A migration that can't apply is an incident").
 
 The debt row proposed a per-PR Neon branch of production. OPS-1 ruled that shape out
 ([runbooks.md](../runbooks.md) → "Never a Neon branch of production"), and the row says to re-scope
@@ -39,12 +41,12 @@ it before building. This plan is that re-scope. It splits the gap in two, becaus
 different costs:
 
 1. **Shape against existing rows** (the failure is a constraint or a statement, not a size). Free,
-   automatic, and needs no credential: apply `main`'s migrations, write data with `main`'s seed, then
-   apply the PR's migrations on top, in CI.
+   automatic, and needs no credential: apply the base's migrations, write data with the base's seed,
+   then apply the PR's migrations on top, in CI.
 2. **Size and timing against production's real rows** (how long a lock is held, how many rows a
    backfill touches). This needs production's data and cannot leave Neon. It stays a maintainer step,
-   as M8 and CAT-3 A2-ii already did it, written once in the runbook with a guard against the one
-   mistake that would make it a production write.
+   as M8 and CAT-3 A2-ii did it, written once in the runbook, run from `main`'s code with the PR's
+   migrations as data, behind a guard that names the child branch positively.
 
 ## Acceptance
 
@@ -55,20 +57,27 @@ anonymized snapshot"_. This plan replaces the per-PR Neon branch with the two ha
 
 Done when:
 
-- **PR 1.** A PR that adds a migration file, or changes the seed's inputs, runs a CI job that applies
-  the base's migrations, seeds the base's reference data and fixtures, then applies the head's
-  migrations and runs the head's production seed (no fixtures) against the same database. It goes red
-  when the head's migration fails on the base's rows. A mutation-style self-test proves it: a
-  migration that adds a `NOT NULL` column with no default to a table the fixtures populate passes
-  `db:verify` and `e2e`, and fails this job.
-- **PR 1.** A PR that changes neither skips the job's work and reports success (step-level skip, as
-  `e2e` does), so the job could later be required without stalling.
-- **PR 2.** The runbook has one section, "Rehearse a migration on a child branch of production",
-  with its trigger list, steps, what may be recorded and where, and the 7-day cap; chunk 1's M8 and
-  CAT-3 A2-ii's rehearsal are cited as its two earlier instances.
-- **PR 2.** `pnpm --filter @mat-plan/db db:rehearse` applies the pending migrations to a target and
-  prints the elapsed time. It refuses production's pinned host, a local host and a preview database,
-  and prints no row data.
+- **PR 1.** On a pull request whose scopes set `run_upgrade`, a CI job applies the base's migrations,
+  seeds the base's reference data and fixtures, then applies the head's migrations and runs the
+  head's production seed (no fixtures) against the same database. It goes red when the head's
+  migration fails on the base's rows, and when the number of applied journal rows differs from the
+  head journal's entry count.
+- **PR 1.** A self-test proves the job can fail for the right reason: a probe migration that is
+  green from zero (migrate + fixture seed) is red on the upgrade path, with SQLSTATE `23502` on the
+  probe column, after the base steps passed.
+- **PR 1.** A pull request that sets no `run_upgrade`, and every push to `main`, skips the job's
+  work at step level and reports success (as `e2e` does), so the job could later be required without
+  stalling.
+- **PR 2.** The runbook has one section, "Rehearse a migration on a child branch of production":
+  when it is owed (by effect, below), the read-only pre-check that comes first, the steps, what may
+  be recorded and where, the branch's record and lifetime, and its exclusion with erasure and restore
+  sittings. Chunk 1's M8 and CAT-3 A2-ii are cited as its two earlier instances.
+- **PR 2.** `pnpm --filter @mat-plan/db db:rehearse --migrations <dir> --expect <tag>` runs from a
+  checkout of `origin/main`, applies exactly the named pending migration to a positively identified
+  child branch, **rolls back by default**, and prints the tag, the statement count, the time from the
+  first migration statement to the rollback or commit, and the longest statement (ordinal and ms).
+  It refuses production in every form round 1 named (below), and prints no value read from the
+  database or from an error.
 - **PR 2.** AGENTS.md's "The Neon-branch apply … is NOT wired" line and the debt row are rewritten to
   say what is wired (PR 1's job) and what stays manual (the timed rehearsal), so nothing cites an
   unwired gate.
@@ -83,11 +92,12 @@ sequence on CI's throwaway Postgres:
 
 ```mermaid
 flowchart LR
-  A[base checkout<br/>git worktree at BASE_SHA] --> B[base db:migrate<br/>0000…base]
+  A[base checkout<br/>git worktree at the resolved base] --> B[base db:migrate<br/>0000…base]
   B --> C[base db:seed<br/>SEED_FIXTURES=1]
   C --> D[head db:migrate<br/>only the new files]
   D --> E[head db:seed<br/>no fixtures, as migrate.yml]
-  E --> F{green?}
+  E --> F[assert journal rows<br/>= head entries]
+  F --> G{green?}
 ```
 
 - **Why the base's seed, not the head's.** The head's seed writes the head's columns, which the
@@ -95,16 +105,29 @@ flowchart LR
   right writer.
 - **Why fixtures.** Production's seed writes reference data only (OPS-2 PR 1). Without the fixtures,
   every household table is empty and the job proves nothing a fresh migrate does not. The fixtures are
-  the legacy program household and `seedProgramFixtures`' programs (`packages/db/src/seed.ts:141-150`),
-  with their athletes, assignments and workouts. Which tables they leave empty is PR 1's first
-  finding to record (a `count(*)` per table after the base seed, in the job log). The fixture flag is refused for a non-local URL
-  (`packages/db/src/seed.ts:152-161`), and this job's URL is `localhost`.
+  the seed household and its four athletes, `LEGACY_PROGRAM_FIXTURE` and `seedProgramFixtures`'
+  programs (`packages/db/src/seed.ts:141-150`). Which tables they leave empty is PR 1's first finding
+  to record (a `count(*)` per table after the base seed, in the job log; fixture rows are invented,
+  never shaped from a production row). The fixture flag is refused for a URL that is not local or the
+  preview (`assertFixturesTargetAllowed`, `seed.ts:179-181`, called from `resolveSeedOptions`,
+  `:194-201`), and this job's URL is `localhost`.
 - **Why the head's seed without fixtures.** That is what `migrate.yml` runs after `db:migrate`, so it
   proves the seed also succeeds over existing rows (the class `CAT-3`'s shadow guard was written
-  for).
-- **Base SHA.** `github.event.pull_request.base.sha`, the same one `changed-scopes.mjs` diffs
-  against (`decide()`, `.github/scripts/changed-scopes.mjs`). On a stacked PR it is the parent
-  branch, which is the state that PR lands on.
+  for). Optional, if cheap: re-run the base's fixture seed after the head migrate, for the window
+  where the deployed base code still writes against the head's schema.
+- **Base SHA.** The job's own "Resolve PR base" step (`steps.base.outputs.sha`, from
+  `.github/scripts/resolve-pr-base.sh`), as `e2e` and the scopes step do: `HEAD^1` of the merge ref
+  CI checked out. Not `github.event.pull_request.base.sha`, which goes stale when `main` moves (#388)
+  and would charge `main`'s newer migrations to this PR. On a stacked PR it is the parent branch,
+  which is the state that PR lands on.
+- **A push to `main`.** There is no base (`resolve-pr-base.sh` prints nothing), so every work step
+  skips with a notice, which also keeps a push from saving this job's cache into `main`'s scope.
+- **The journal assert.** After the head migrate, `count(*)` of `drizzle.__drizzle_migrations`
+  equals the head `_journal.json`'s `entries.length` ([lessons.md](../lessons.md): drizzle skips a
+  file whose `when` is not newer than the last applied, silently).
+- **A notice, not a gate.** When an added `.sql` matches a class in Half 2's "Owed when" list, the
+  job prints a GitHub notice naming the class, so the migration's PR is reminded that a rehearsal or
+  its pre-check is owed.
 - **What it does not prove.** Row counts (the fixtures are tens of rows), lock duration, and data
   shapes the fixtures never write. Half 2 covers the first two; the third is why fixtures should grow
   with each table a migration constrains, which is stated as a rule for the migration's own PR, not
@@ -119,62 +142,129 @@ only from a freshly fetched `origin/main`") and chunk 1's M8 ([plan](./beta1-g1-
 
 - **Who:** the maintainer only. No lane holds a production credential, and a child branch carries the
   same rows as production.
-- **Where the data stays:** inside the production Neon project, on a branch deleted in the same
-  sitting. It never reaches CI, a preview, a laptop file or a log. This is why it is consistent with
-  OPS-1: the copy has production's access boundary and a lifetime of minutes, under the runbook's
-  existing 7-day cap on any branch of production.
-- **The trigger** (the migration's PR says which applies, in the template's Database section): a
-  backfill or `UPDATE` over an existing table; a `VALIDATE CONSTRAINT`; a new `UNIQUE`, `CHECK` or
-  `FK` on a populated table; any statement the plan says holds `ACCESS EXCLUSIVE` across a scan. A
-  migration that only adds a nullable column, a table or an index on a new table needs none.
-- **What is recorded, and where:** the elapsed time and the counts the migration's plan names, in the
-  PR. Never a row, a name or the branch's connection string.
-- **The guard, `db:rehearse`:** a thin script over the existing `migrate.ts`, so the rehearsal applies
-  exactly what `migrate.yml` would. It refuses the target when `productionPinned(url)` is true
-  (`packages/db/scripts/corrections/erasure-gates.ts:200`, CX2's pinned host). A child branch has its
-  own endpoint host, which is why it passes every other gate and fails only the pin
-  ([runbooks.md](../runbooks.md) → the restore branch's "Never attach compute" bullet). It also
-  refuses a local host (nothing to rehearse) and a database whose name contains `preview` (the wrong
-  project). It prints the elapsed time from the first statement to the commit, and nothing read from
-  the database.
+- **Owed when, by effect.** A migration whose statements **read, rewrite, validate or index existing
+  rows of a populated table**. The named classes: a backfill, `UPDATE` or `DELETE`; a
+  `VALIDATE CONSTRAINT`; a `UNIQUE`, `CHECK`, `FK` or `EXCLUDE` added without `NOT VALID` to a
+  populated table; `CREATE [UNIQUE] INDEX` on an existing table; `SET NOT NULL` without a validated
+  `CHECK`; `ALTER COLUMN … TYPE`; a volatile or `GENERATED … STORED` default on an existing table; a
+  seed-input change that meets household rows (A2-ii's case). **Exempt, a closed list:** a new
+  table; a nullable column with no default or a constant one; an index on a table created in the
+  same migration; a constraint added `NOT VALID` (its `VALIDATE` is owed instead); a reference-data
+  insert `ON CONFLICT DO NOTHING`. Anything not on either list is owed.
+- **Necessity: the read-only pre-check first.** A copy of every family's data is cut only when the
+  answer needs lock time under the real distribution. The migration's plan first answers what it can
+  with a read-only count on production (the negated predicate, as chunk 1's M3, M5–M7 do). If that
+  count settles it (zero rows violate; the backfill touches a known small number), no branch is cut,
+  and the PR says so.
+- **Where the code comes from.** A fresh checkout of `origin/main`, installed from `main`'s lockfile.
+  The PR's head is never installed or run while the string is set: its migrations come in **as
+  data**, `git archive <reviewed sha> -- packages/db/migrations | tar -x -C <dir>`, at the SHA its
+  db-safety review read. `db:rehearse` refuses a pending file containing `CREATE EXTENSION`,
+  `dblink`, `_fdw`, `COPY … TO`, `COPY … PROGRAM` or `lo_import`/`lo_export`.
+- **The credential.** One sitting, one shell, as the erasure runbook's step 2: the child's direct
+  string read once with `read -rs`, passed inline, never `export`ed, `unset` at the end and on any
+  stop. A child branch opens with production's role passwords, so the role's password is reset on
+  the branch before connecting (OPS-3 SEC8, accepted), or production's is rotated after; if Neon does
+  not allow the reset, the step says rotate, and the PR records which was done.
+- **The branch.** Always a new branch, from production at now, never an existing branch and never a
+  restore branch. Not while an erasure or restore sitting, or a merge freeze, is open (the erasure
+  runbook's step 2 and the restore's precondition each require no other compute branch). Before it is
+  cut, the previous migration is seen applied on production (chunk 1's M10 check), so the pending set
+  is exactly the PR's. A ledger entry is written **at creation** with a same-day expiry; its lifetime
+  is the sitting, with the 7-day cap as the outer limit only. It is deleted in the same sitting, and
+  the PR records the deleted date and does not merge without it. Neon's own branch expiry is set to
+  the same day if the console offers it (⚠️ unverified; OPS-3 open unknown (c)).
+- **What is recorded, and where:** in the PR, the tag, the reviewed SHA, the statement count, the
+  time and the longest statement, and the counts the migration's plan names: whole-table totals and
+  rows affected only, never grouped, per-household, minimum, maximum or dated. Never a row, a name or
+  the connection string.
+- **What the time means.** The span from the first migration statement to the rollback or commit,
+  measured after a connect and `SELECT 1`, so cold start and drizzle's three pre-`BEGIN` statements
+  (`drizzle-orm` `pg-core/dialect.js:54-59`) are outside it. It is **uncontended hold time at the
+  rehearsed row count**: a branch has no concurrent writers, so it shows no lock wait and no queued
+  writers. The pass criterion is M8's unless the migration's plan sets one: at most 2 s, and the
+  longest statement well under `statement_timeout`. The rehearsal is re-run if the pre-merge count
+  exceeds the rehearsed count by more than half, or the SQL changes after it (chunk 1 plan, M8).
+- **The guard.** `db:rehearse` accepts a target only when every check passes, each with fixed text
+  and the host never echoed:
+  1. none of `RESTORE_REFUSED_ENV` is set (`pg`'s fallbacks and `PGSSLMODE`;
+     `packages/db/scripts/restore/run.ts:64`);
+  2. `sourceUrlIssue(url) === null`, exported from `restore/run.ts:123`: the pin's shape rules
+     (`sslmode` `require`/`verify-full`, port 5432, no other parameter, no `endpoint=` password, no
+     escapes), **answered `PIN_REFUSAL`** (well-shaped, not production) and a Neon endpoint host;
+  3. the endpoint label (`endpointLabelOf`) has no `-pooler` suffix, and the host, lower-cased with a
+     trailing dot and a `-pooler` label suffix stripped, does not digest to
+     `PRODUCTION_DB_HOST_SHA256` (`productionHostDigest`);
+  4. **positive identification:** the operator types the child's endpoint id (`ep-…`) at a hidden
+     prompt, and it must equal the endpoint label. A stale or rotated pin then fails closed, since the
+     check no longer depends on the pin alone;
+  5. after connecting, `current_database()` equals the URL's database name, and it is not the
+     preview's (`isPreviewTarget`).
+- **Rollback by default.** `--commit` exists only for a plan that names a post-apply check, and the
+  branch is deleted after it either way.
+- **`--expect <tag>`.** The pending set, the journal entries newer than the branch's last applied
+  `created_at`, must be exactly the one named tag, or it refuses before `BEGIN`. That catches zero
+  files (the wrong checkout, an older `when`, a branch cut after production applied it) and two
+  (`main` holding an unapplied migration, such as a NOT VALID and its VALIDATE together).
+- **The printer.** On failure it prints SQLSTATE and the catalog identifiers (`schema`, `table`,
+  `column`, `constraint`) and the statement ordinal, never the `message`, `detail`, `where`, `hint`
+  or query: those quote values (22P02, 22003, 22007/22008, a formatted `RAISE`, and `detail`'s
+  `Key (…)=(…)`). It reuses the quiet printer that the migrate-log row's PR adds to `migrate.ts`
+  (below), and wraps everything through `pool.end()`.
+
+**One related fix that is not in this plan.** A failed production migration prints Postgres's
+`detail` into `migrate.yml`'s public log today: `migrate.ts` has no error handling. That is the
+Tech-Debt row "A failed production migration prints the failing row into the public migrate log",
+which the board gave its own small gated PR, owned by the migrations lane, to merge before the next
+migration and **before this plan's PR 2**. PR 2 reuses its printer and does not start until it has
+merged.
 
 ## File-by-file changes
 
 ### PR 1 — `chore/td-migrate-upgrade-ci`
 
-| File                                                   | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.github/scripts/changed-scopes.mjs`                   | **EDIT.** A new flag, `run_upgrade`, from the predicate `run_mutations` already uses minus its patch-paths arm: a file under `MUTATION_TRIGGERS` (`packages/db/`, `packages/shared/`, the lockfile and manifests, `changed-scopes.mjs:71-79`) or a workflow or script change. One predicate, not a second glob list. `ALL_RUN` gains it.                                                                                                                                                                                                                            |
-| `.github/scripts/changed-scopes.test.sh`               | **EDIT.** Cases: a migration-only PR sets it; a docs-only PR does not; a workflow change does.                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `.github/workflows/ci.yml`                             | **EDIT.** A new job, `migrate-upgrade`, beside `e2e`: `postgres:17` service (copy `e2e`'s), `permissions: contents: read`, no secret, the same three pinned setup actions. Steps: scope guard (step-level skip, never a job-level `if:`, as `e2e`); `git worktree add "$RUNNER_TEMP/base" "$BASE_SHA"`; install there (`--frozen-lockfile`; the pnpm store is shared, so most of it is cached); base `db:migrate` and `SEED_FIXTURES=1 db:seed` from the base worktree; head `db:migrate` and `db:seed`. `fetch-depth` must reach `BASE_SHA`. Not a required check. |
-| `.github/scripts/upgrade-selftest.sh`                  | **NEW.** The proof that the job can fail: in a scratch copy, adds a migration `ALTER TABLE profiles ADD COLUMN probe text NOT NULL` with its journal entry, runs the base-then-head sequence against the job's database, and asserts it exits non-zero; then asserts the same migration passes a from-zero migrate (the gap this job closes). Run by the job after its own green pass, against a fresh database name; it needs a Postgres, so it is not in `guards:test`.                                                                                           |
-| `AGENTS.md`                                            | **EDIT.** "Local hooks vs CI merge-gates": one line in the CI checks list for `migrate-upgrade`, and the "Neon-branch apply … NOT wired" warning narrowed to the timed half.                                                                                                                                                                                                                                                                                                                                                                                        |
-| `docs/tech-debt.md`                                    | **EDIT.** The row's table gains a "✅ shape half wired (PR 1)" line; the timed half stays open until PR 2.                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `docs/changelog/<date>-chore-td-migrate-upgrade-ci.md` | **NEW.**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| File                                                   | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.github/scripts/changed-scopes.mjs`                   | **EDIT.** A new flag, `run_upgrade`, from the predicate `run_mutations` already uses minus its patch-paths arm: a file under `MUTATION_TRIGGERS` (`packages/db/`, `packages/shared/`, the lockfile and manifests, `changed-scopes.mjs:71-79`) or a workflow or script change. One predicate, not a second glob list. `ALL_RUN` gains it, and the header's "four flags" becomes five.                                                                                                                                                                                                                                                                                                                                                                    |
+| `.github/scripts/scopes-step.sh`                       | **EDIT.** `all()` writes `run_upgrade=true` too. CI runs the **base's** `changed-scopes.mjs` (`scopes-step.sh:5`), so on PR 1's own run the flag is missing, and the job runs because its guard tests `!= 'false'`, not because the flag is set. That polarity is stated in the job's comment.                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `.github/scripts/changed-scopes.test.sh`               | **EDIT.** Cases: a migration-only PR sets it; a docs-only PR does not; an `apps/web`-only PR does not; a catalog-data-only PR does; a workflow change does; a push (no base) is fail-safe.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `.github/workflows/ci.yml`                             | **EDIT.** A new job, `migrate-upgrade`, beside `e2e`: `postgres:17` service (copy `e2e`'s), `permissions: contents: read`, no secret, the same three pinned setup actions, checkout with `fetch-depth: 0` and `persist-credentials: false`. Steps: resolve the base (`resolve-pr-base.sh`); scope guard (step-level skip, never a job-level `if:`, as `e2e`), which also skips on an empty base; `git worktree add "$RUNNER_TEMP/base" "$BASE"`; install there with the base's `packageManager` pnpm (`--frozen-lockfile`); base `db:migrate`, then `SEED_FIXTURES=1 db:seed` on its own line; head `db:migrate`, then `db:seed` on its own line; the journal-count assert; the class notice. Not a required check.                                     |
+| `apps/web/test/seed-fixtures-is-contained.test.ts`     | **EDIT.** The bare `db:seed` in `ci.yml` fails `:99-105` today (only `migrate.yml` may seed without the flag). A named exemption for the `migrate-upgrade` job: its database is a CI service the app never reads. The test still fails a bare seed anywhere else in `ci.yml`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `packages/db/src/seed.ts`                              | **EDIT.** Comment only: `:149-151`'s list of runners that set the flag gains `ci.yml`'s `migrate-upgrade` job.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `docs/features/movement-catalog.md`                    | **EDIT.** The line on which runners seed fixtures (`:31`) names the new job.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `.github/scripts/upgrade-selftest.sh`                  | **NEW.** The proof that the job fails for the right reason. In a scratch copy: add `probe text` to `profiles` in `schema.ts` with `.notNull().$defaultFn(() => 'x')`, so the app writes it and the fresh path stays green; generate its migration with the journal `when` set to the base's maximum plus one. Then (a) from zero: migrate + `SEED_FIXTURES=1` seed, assert green; (b) upgrade: base migrate + fixture seed, assert green, then head migrate, assert it fails with SQLSTATE `23502` naming `probe`. Run by the job after its own green pass, against a fresh database name. It sets the fixture flag inside a script, so the containment test's glob (workflows only) is extended to name it. Needs a Postgres, so not in `guards:test`. |
+| `AGENTS.md`                                            | **EDIT.** "Local hooks vs CI merge-gates": one line in the CI checks list for `migrate-upgrade`, and the "Neon-branch apply … NOT wired" warning narrowed to the timed half.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `docs/tech-debt.md`                                    | **EDIT.** The row's table gains a "✅ shape half wired (PR 1)" line; the timed half stays open until PR 2.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `docs/changelog/<date>-chore-td-migrate-upgrade-ci.md` | **NEW.**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
-About 120 lines of workflow and script, plus tests. CI and hooks row in "Review by risk": a plan is
-owed (this one), and the diff gets `correctness-reviewer`; `security-reviewer` too, because a job is
-added to a workflow (its permissions and third-party actions are new lines, even though they copy
-`e2e`'s).
+About 150 lines of workflow and script, plus tests. CI and hooks row in "Review by risk": a plan is
+owed (this one), and the diff gets `correctness-reviewer` and `security-reviewer` (a job is added to
+a workflow: its permissions and actions are new lines, even though they copy `e2e`'s).
 
-### PR 2 — `docs/td-migration-rehearsal-runbook`
+### PR 2 — `db/td-migration-rehearsal`
 
-| File                                                           | Change                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `packages/db/scripts/rehearse.ts`                              | **NEW.** Reads `DATABASE_URL_UNPOOLED`; refuses as above (fixed text, the host never echoed, as `pinnedHostIssue` does); then calls the same `migrate()` with the same `migrationsFolder` as `migrate.ts`, timing it with `performance.now()`, and prints `✓ applied in <ms> ms` or the error's SQLSTATE and message only. `EXPECTED_DB_ENV=production` is passed so `assertMigrationTarget` agrees with the branch's database name. |
-| `packages/db/scripts/rehearse.test.ts`                         | **NEW.** The three refusals and the pass, with the pin's digest stubbed: production's pinned host refused, `localhost` refused, a `*preview*` database refused, another Neon host accepted (no connection made: `migrate` mocked).                                                                                                                                                                                                   |
-| `packages/db/package.json`                                     | **EDIT.** `"db:rehearse": "tsx scripts/rehearse.ts"`.                                                                                                                                                                                                                                                                                                                                                                                |
-| `docs/runbooks.md`                                             | **EDIT.** New section "Rehearse a migration on a child branch of production": trigger, steps (Neon console: branch from production at now; connect as the migrator role; `db:rehearse` from the PR's head; record time and counts in the PR; delete the branch; note the deletion), the 7-day cap cited, M8 and A2-ii linked as its earlier instances.                                                                               |
-| `.github/PULL_REQUEST_TEMPLATE.md`                             | **EDIT.** The Database section gains one line: "Rehearsal on a child branch of production: not needed (why) / elapsed time and counts".                                                                                                                                                                                                                                                                                              |
-| `AGENTS.md`                                                    | **EDIT.** The narrowed warning now points at the runbook section; Database / migration PR rules gain one line: a data-shaped migration's PR records the rehearsal before merge.                                                                                                                                                                                                                                                      |
-| `docs/tech-debt.md`                                            | **EDIT.** The row closes, pointing at both PRs.                                                                                                                                                                                                                                                                                                                                                                                      |
-| `docs/roadmap.md`                                              | **EDIT.** The "Neon-branch migration apply is still not wired" bullet is removed or rewritten to the manual half.                                                                                                                                                                                                                                                                                                                    |
-| `docs/changelog/<date>-docs-td-migration-rehearsal-runbook.md` | **NEW.**                                                                                                                                                                                                                                                                                                                                                                                                                             |
+Starts only after the migrate-log row's PR has merged (its printer is reused).
 
-PR 2 adds a script that runs DDL against a copy of production, so it matches the
-"Schema, migration, seed or correction" row by intent: `db-safety-reviewer`, `privacy-reviewer`,
-`correctness-reviewer`, and the external read. It is gated for the maintainer's double-check
-(merge/maintainer-double-check on the board: it is a migration-path change).
+| File                                                 | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/db/scripts/migrate.ts`                     | **EDIT.** Extract `applyMigrations(url, { migrationsFolder, onStatement? })` so the rehearsal applies through the same path as `migrate.yml` (folder resolution, pool, options); `migrate.ts`'s behaviour is unchanged. If the migrate-log PR has already moved this code, the extraction follows its shape.                                                                                                                                                                                                                                                                                                                                                               |
+| `packages/db/scripts/restore/run.ts`                 | **EDIT.** Export `sourceUrlIssue` (today module-private), unchanged.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `packages/db/scripts/rehearse.ts`                    | **NEW.** Arguments `--migrations <dir>`, `--expect <tag>`, `--commit`. Reads the URL from the inline variable only. The five guard checks, then the hidden endpoint-id prompt; the forbidden-statement scan over the pending files; connect + `SELECT 1`; the `--expect` check before `BEGIN`; apply with per-statement timing; roll back unless `--commit`; print tag, statement count, span and longest statement. Every failure through the quiet printer; exit 1. `EXPECTED_DB_ENV=production` is passed so `assertMigrationTarget` agrees with the branch's database name.                                                                                            |
+| `packages/db/scripts/rehearse.test.ts`               | **NEW.** One refusal per fail-open form round 1 found, each refused: production's direct host; its `-pooler` host; a trailing dot; no `sslmode`; `sslmode=prefer`; another port; an extra or repeated parameter; `options=endpoint=…`; an `endpoint=` password; an empty host; each `RESTORE_REFUSED_ENV` variable set; a typed endpoint id that differs; a preview database; `current_database()` differing. Then: `--expect` with zero and with two pending files; each forbidden statement; a sentinel value in an error's `message` and `detail` appearing in neither stdout nor stderr; rollback by default (`migrate` mocked, no connection).                        |
+| `packages/db/package.json`                           | **EDIT.** `"db:rehearse": "tsx scripts/rehearse.ts"`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `docs/runbooks.md`                                   | **EDIT.** New section "Rehearse a migration on a child branch of production": owed-when (by effect, the exempt list); the read-only pre-check first; preconditions (no erasure or restore sitting or freeze open, previous migration applied); steps (fresh `origin/main` checkout and install; `git archive` the reviewed SHA's migrations; Neon console: new branch from production at now, ledger entry with same-day expiry; reset the role's password on the branch or plan the rotation; one shell, `read -rs`; `db:rehearse`; record in the PR; delete the branch; `unset`; record the deleted date; rotate if owed). M8 and A2-ii linked as its earlier instances. |
+| `docs/privacy/data-inventory.md`                     | **EDIT.** §8 gains a row: "A child branch of production for a migration rehearsal": a whole-database copy with compute, for one sitting, ledger-recorded with a same-day expiry and the 7-day cap as the outer limit, its password reset or production's rotated, deleted in the sitting. A2-ii's and M8's branches are named as its earlier instances.                                                                                                                                                                                                                                                                                                                    |
+| `docs/privacy/notice.md`                             | **Re-read, recorded in the PR.** The notice describes copies as backups for recovery; PR 2 says whether a minutes-long rehearsal copy inside production's project changes that sentence, and edits it if it does.                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `.github/PULL_REQUEST_TEMPLATE.md`                   | **EDIT.** The Database section gains one line: "Rehearsal: not owed (exempt class) / settled by the read-only pre-check (count) / rehearsed (tag, SHA, span, longest statement, branch deleted on)".                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `AGENTS.md`                                          | **EDIT.** The narrowed warning now points at the runbook section; Database / migration PR rules gain one line: a migration owed a rehearsal records it, or its pre-check, before merge.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `docs/tech-debt.md`                                  | **EDIT.** The row closes, pointing at both PRs.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `docs/roadmap.md`                                    | **EDIT.** The "Neon-branch migration apply is still not wired" bullet is removed or rewritten to the manual half.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `docs/changelog/<date>-db-td-migration-rehearsal.md` | **NEW.**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+
+PR 2 adds a script that runs DDL against a copy of production and handles its credential, so its
+diff gets `db-safety-reviewer`, `privacy-reviewer` and `security-reviewer`, plus the external read.
+`correctness-reviewer` is the lens dropped by the cap of three, named here and in its PR. It is gated
+for the maintainer's double-check (a migration-path change).
 
 ### This PR (the plan)
 
@@ -184,43 +274,46 @@ its bullet stays true until PR 1.
 
 ## Alternatives considered and rejected
 
-| Option                                                                               | Why not                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A per-PR Neon branch of **production** (the debt row's original fix)                 | OPS-1: a copy of every family's data in a database CI can reach, for every PR, held by a token in repo secrets. The rehearsal value does not justify a standing copy of minors' health data outside production's access boundary.                                                                                                                                                                                          |
-| A per-PR Neon branch of **the preview project**                                      | Its data is the same seed and fixtures this plan's PR 1 writes locally, plus whatever reviewers typed. It adds a Neon API token in repo secrets, a create/delete step that can leak branches on a cancelled run, and per-branch cost, for a rehearsal no more production-shaped than PR 1's. The one thing it adds is Neon's own Postgres (extensions, roles), which chunk 1's M2 already checks by hand where it matters. |
-| An anonymized snapshot of production, restored in CI                                 | An anonymization pipeline over minors' health data, its own review, and a re-identification risk in a three-family dataset where shape alone can identify. Out of all proportion at this scale.                                                                                                                                                                                                                            |
-| Fold the upgrade apply into the `e2e` job (build e2e's database by the upgrade path) | Saves a job, but the smoke would then run against the upgrade path only, the base worktree's install would be added to every e2e run, and an upgrade failure would read as a smoke failure. A separate job, skipped on most PRs, keeps the signal clean.                                                                                                                                                                   |
-| Do it in `db:verify` (PGlite)                                                        | `db:verify` would need the base's seed, i.e. a second checkout with its own dependencies, inside a local gate. CI already has the Postgres and the base SHA.                                                                                                                                                                                                                                                               |
-| Automate the timed rehearsal too (a dispatchable workflow on a child branch)         | Needs a production-scoped Neon token in GitHub, which is exactly the standing credential OPS-1 avoided, for an action the maintainer runs a few times a year. Revisit if the trigger fires more than monthly.                                                                                                                                                                                                              |
+| Option                                                                               | Why not                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A per-PR Neon branch of **production** (the debt row's original fix)                 | OPS-1: a copy of every family's data in a database CI can reach, for every PR, created by automation holding a Neon API key that can create and delete branches of production. The rehearsal value does not justify a standing copy of minors' health data outside production's access boundary.                                                                                                                                                                                                                     |
+| A per-PR Neon branch of **the preview project**                                      | Its data is the same seed and fixtures this plan's PR 1 writes locally, plus whatever reviewers typed. It adds a Neon API key in repo secrets (an account key unless one is deliberately scoped to the project, which is unverified here), a create/delete step that can leak branches on a cancelled run, and per-branch cost, for a rehearsal no more production-shaped than PR 1's. The one thing it adds is Neon's own Postgres (extensions, roles), which chunk 1's M2 already checks by hand where it matters. |
+| An anonymized snapshot of production, restored in CI                                 | An anonymization pipeline over minors' health data, its own review, and a re-identification risk in a three-family dataset where shape alone can identify. Out of all proportion at this scale.                                                                                                                                                                                                                                                                                                                      |
+| Fold the upgrade apply into the `e2e` job (build e2e's database by the upgrade path) | Saves a job, but the smoke would then run against the upgrade path only, the base worktree's install would be added to every e2e run, and an upgrade failure would read as a smoke failure. A separate job, skipped on most PRs, keeps the signal clean.                                                                                                                                                                                                                                                             |
+| Do it in `db:verify` (PGlite)                                                        | `db:verify` would need the base's seed, i.e. a second checkout with its own dependencies, inside a local gate. CI already has the Postgres and the base SHA.                                                                                                                                                                                                                                                                                                                                                         |
+| Automate the timed rehearsal too (a dispatchable workflow on a child branch)         | Production's migrator string already sits in an environment secret (`migrate.yml`); what automation would add is a key that creates and deletes branches of production, and a runner that holds a whole copy. For an action the maintainer runs a few times a year, that is the wrong trade. Revisit if the trigger fires more than monthly.                                                                                                                                                                         |
+| A runbook step alone, no script                                                      | The one mistake that turns a rehearsal into an unreviewed production apply is a pasted string, and round 1 showed that the obvious check (the pin, negated) lets production through in a dozen forms. A tested guard with a positive identification is the part a checklist cannot give.                                                                                                                                                                                                                             |
 
 ## Test plan
 
-- **PR 1:** `changed-scopes.test.sh` for the flag; the self-test above (red on a migration that
-  breaks only over existing rows, green from zero); the job itself on PR 1's own run (it touches
-  workflows, so the flag is set and the job runs end to end against PR 1's base). CI only, per DX-18:
-  the job needs a base worktree and a Postgres.
-- **PR 2:** `rehearse.test.ts` for the refusals. No run against Neon in CI. The PR's author records
-  one real rehearsal only if a data-shaped migration is waiting; otherwise the first use is the next
-  such migration's PR, and that PR is the evidence.
+- **PR 1:** `changed-scopes.test.sh` for the flag; the self-test above (green from zero, red on the
+  upgrade path with `23502` on `probe`, base steps asserted green first); the job itself on PR 1's own
+  run (it touches workflows, so the job runs end to end against PR 1's base); the containment test's
+  exemption. CI only, per DX-18: the job needs a base worktree and a Postgres.
+- **PR 2:** `rehearse.test.ts` as its file row lists. No run against Neon in CI. The PR's author
+  records one real rehearsal only if a migration owed one is waiting; otherwise the first use is the
+  next such migration's PR, and that PR is the evidence.
 
 ## Risks / rollback
 
 - **The base worktree's install fails or drifts** (a lockfile changed by the PR). The base installs
-  from its own lockfile, so it is the state `main` built with. If the pnpm store misses, the job is
-  slower, not wrong. Rollback: the job is not required; remove it.
+  from its own lockfile, with its own `packageManager` pnpm, so it is the state `main` built with. If
+  the pnpm store misses, the job is slower, not wrong. Rollback: the job is not required; remove it.
 - **A fixture write the base's seed does on a table the PR drops or renames.** Expand–contract keeps
   the base's tables alive across the PR, so this is a migration that breaks the rules, which the job
   should flag.
 - **False green:** a migration that fails only on a shape the fixtures never write. Stated as the
-  limit; the PR template line asks the migration's author which tables it constrains.
-- **The rehearsal script pointed at production.** Refused by the pin. If the pin were wrong (a
-  rotated host the digest misses), the script would apply the PR's migrations to production before
-  merge. Mitigation: the runbook's step 1 is to read the branch name in the Neon console next to the
-  connection string, and `db:rehearse` refuses unless the pin's digest is set at all (an empty pin
-  fails closed). ⚠️ _Unverified:_ that the pin's current digest matches production's host today; PR 2
-  checks it with the runbook's existing pin check before merge.
-- **A branch of production left behind.** The runbook's existing 7-day cap and its "record the
-  deleted date" rule apply; the step list deletes in the same sitting.
+  limit; the class notice and the PR template line point the author at the rehearsal or its
+  pre-check.
+- **The rehearsal pointed at production.** Five independent checks, of which the positive one (the
+  typed endpoint id) does not depend on the pin being current; the default is a rollback; and the
+  PR's code never runs while the string is set. ⚠️ _Unverified:_ that the pin's digest matches
+  production's host today; PR 2 runs the runbook's existing pin check before merge.
+- **A copy of production left behind.** The ledger entry at creation, the same-day expiry, the PR
+  not merging without the deleted date, and the exclusion with erasure and restore sittings.
+- **The branch's credential.** Reset on the branch or production's rotated after; never exported.
+  ⚠️ _Unverified:_ whether Neon lets a branch's role password be reset independently (OPS-3 open
+  unknown (d)); the runbook falls back to rotation.
 
 ## Out-of-scope / deferred
 
@@ -228,21 +321,51 @@ its bullet stays true until PR 1.
 - Making `migrate-upgrade` a required check. It soaks first, as `e2e` did.
 - Any change to chunk 1's M-steps. That plan is merged and its migrations are in flight.
 - Neon's Postgres version and extension parity in CI. M2 covers the one extension in use.
+- Rehearsing the seed on the branch (a guarded `--seed`). The rehearsal times the migration; the
+  seed over existing rows is PR 1's job.
+- The migrate-log redaction: its own PR (above).
 
 ## Open questions
 
-1. **Who builds PR 1?** It edits `ci.yml`, which the ci-savings lane has worked in. The board decides
-   the claim (a desk question when PR 1 is claimed, not now).
-2. **Is PR 2's script worth it over a runbook step alone?** The plan says yes: the single mistake that
-   turns a rehearsal into an unreviewed production apply is a pasted connection string, and the pin
-   already exists to catch exactly that. A lens may argue the runbook step is enough.
+1. **Who builds PR 1 and PR 2?** Decided by the board when this plan merges, not now.
 
 ## Review-response log (adversarial panel)
 
-Lenses (AGENTS.md → "Review by risk"): the change is CI (PR 1) and a script that applies migrations
-to a copy of production (PR 2), so `correctness-reviewer`, `db-safety-reviewer` and
-`privacy-reviewer`. `security-reviewer` is not run on the plan (no secret, permission or new
-third-party action in either PR's design; it reviews PR 1's diff, where the job's lines are new). No
-external read (a plan).
+Lenses: the change is CI (PR 1) and a script that applies migrations to a copy of production (PR 2).
+Round 1 ran four: `correctness-reviewer` (Opus), `security-reviewer` (Opus, added by the board
+because the plan names a workflow permission and a token), `db-safety-reviewer` (Fable) and
+`privacy-reviewer` (Fable). Four exceeds AGENTS.md's cap of three; the deviation was recorded in the
+author's verdicts on the PR. No external read (a plan). Totals: P0 3 · P1 11 (security's counted P0 2
+· P1 4; the four P0s from the guard are one defect).
 
-_Round 1 pending._
+Ids: C = correctness, S = security, D = db-safety, P = privacy.
+
+| Id                            | Sev | Finding                                                                                                                  | Verdict | Where v2 answers it                                                                                                     |
+| ----------------------------- | --- | ------------------------------------------------------------------------------------------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------- |
+| C-P0-1 · S-B1 · D-P0-1 · P-B1 | P0  | The guard negates `productionPinned`, so production's pooled host, missing `sslmode`, a set `NODE_OPTIONS` and more pass | holds   | Half 2 → "The guard", checks 1–5; `rehearse.test.ts` one case per form; roll back by default                            |
+| S-B2                          | P0  | The rehearsal runs the PR head's code and install while holding a string to a copy of production                         | holds   | Half 2 → "Where the code comes from": fresh `origin/main`, migrations as data at the reviewed SHA, forbidden statements |
+| S-S1 · D-P2-7                 | P1  | "An empty pin fails closed" is false; a stale pin fails open                                                             | holds   | Sentence dropped; check 4, the typed endpoint id, does not depend on the pin                                            |
+| C-P1-1 · S-S3                 | P1  | Wrong base SHA (`pull_request.base.sha` goes stale)                                                                      | holds   | Half 1 → "Base SHA": `steps.base.outputs.sha`                                                                           |
+| C-P1-2 · S-S3                 | P1  | A push to `main` has no base, so the worktree step fails                                                                 | holds   | Half 1 → "A push to `main`": skip at step level with a notice                                                           |
+| C-P1-3                        | P1  | A bare `db:seed` in `ci.yml` fails `seed-fixtures-is-contained.test.ts`                                                  | holds   | PR 1 rows: the test's named exemption, `seed.ts:149-151`, `movement-catalog.md:31`                                      |
+| C-P1-4                        | P1  | The self-test probe is already caught by existing gates, and can pass for the wrong reason                               | holds   | `upgrade-selftest.sh`: `$defaultFn` in `schema.ts`, `when` = base max + 1, `23502` on `probe`                           |
+| S-S2 · P-S2 · C-P2-4          | P1  | "SQLSTATE and message" prints a value into a public PR                                                                   | holds   | Half 2 → "The printer": SQLSTATE + catalog identifiers + ordinal; sentinel test                                         |
+| D-P1-2                        | P1  | Success after applying zero files, or two                                                                                | holds   | `--expect <tag>`; M10 precondition; PR 1's journal-count assert (C-P2-2)                                                |
+| D-P1-3                        | P1  | The time is not the named span, has no criterion, and its limits are unstated                                            | holds   | Half 2 → "What the time means"                                                                                          |
+| D-P1-4 · P-S6                 | P1  | The trigger list misses classes; a whole copy is the default where a read-only count answers                             | holds   | Half 2 → "Owed when, by effect" and "Necessity"; PR 1's class notice                                                    |
+| D-P1-5 · P-S5                 | P1  | The 7-day cap is the wrong bound; nothing records the branch; no exclusion with erasure or restore                       | holds   | Half 2 → "The branch"                                                                                                   |
+| P-S3                          | P1  | The child opens with production's passwords; no one-shell rule                                                           | holds   | Half 2 → "The credential"                                                                                               |
+| S-S4                          | P1  | The lens choice omitted security                                                                                         | holds   | Security ran on this plan; PR 1 and PR 2 lens lists include it                                                          |
+| P-S4                          | P1  | PR 2 creates a standing kind of copy; inventory and notice missing                                                       | holds   | PR 2 rows: `data-inventory.md` §8, `notice.md` re-read                                                                  |
+| C-P2-1                        | P2  | `scopes-step.sh` `all()` and the "four flags" header missing; flag polarity unstated                                     | fixed   | PR 1 rows                                                                                                               |
+| C-P2-2                        | P2  | Assert the journal row count                                                                                             | fixed   | Half 1 → "The journal assert"                                                                                           |
+| C-P2-3 · D-P2-7 · P-N8        | P2  | Wrong `seed.ts` cites; "fix-forward" contradicts chunk 1's incident rule                                                 | fixed   | Half 1 "Why fixtures"; Goal                                                                                             |
+| D-P2-6                        | P2  | `migrate.ts` exports nothing; say the seed is not rehearsed                                                              | fixed   | PR 2's `migrate.ts` row (`applyMigrations`); Out-of-scope                                                               |
+| S-N1                          | P2  | `fetch-depth: 0`, `persist-credentials: false`                                                                           | fixed   | PR 1's `ci.yml` row                                                                                                     |
+| S-N2                          | P2  | Neon-token wording                                                                                                       | fixed   | Alternatives, rows 1, 2 and 6                                                                                           |
+| P-N7                          | P2  | Counts in a public PR: totals and rows affected only                                                                     | fixed   | Half 2 → "What is recorded"                                                                                             |
+| D (also)                      | P2  | Re-run the base fixture seed after the head migrate                                                                      | fixed   | Half 1, optional                                                                                                        |
+| S · P (outside the diff)      | —   | A failed production migration prints the failing row into `migrate.yml`'s public log                                     | filed   | Its own gated PR (migrations lane), ahead of PR 2; PR 2 reuses its printer                                              |
+
+Re-checks: each lens that raised a P0 or P1 re-reads only the v2 diff (fix-only, effort medium).
+_Pending._
