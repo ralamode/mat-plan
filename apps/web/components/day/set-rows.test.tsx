@@ -1233,17 +1233,18 @@ describe('L4: an empty reps field copies the set before (chunk 3a § L1-2)', () 
     // A logged set's reps are a Change field here (the live page's shape since 12d).
     expect(reps(2).value).toBe('8');
     expect(noteOf(2)).toBe(DAY_COPY.asSet(1));
-    // The note labels and describes the field, and shares its 44px: the field is h-7 above it, so
-    // the row keeps its height when the save answers (#1066 UX P1-1, P2-3).
-    const note = tickOf(2).closest('tr')!.querySelector('label.block')!;
-    expect(note.getAttribute('for')).toBe(reps(2).id);
+    // The note describes the field and sits inside its 44px box, over its bottom padding, so the
+    // row keeps its height when the save answers (#1066 UX P1-1, P2-3); taps pass through it.
+    const note = tickOf(2).closest('tr')!.querySelector('span.block')!;
     expect(describedTexts(reps(2))).toContain(note.textContent);
-    expect(reps(2).className.split(/\s+/)).toContain('h-7');
-    expect(reps(2).className.split(/\s+/)).not.toContain('h-11');
+    expect(note.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(['absolute', 'pointer-events-none']),
+    );
+    expect(reps(2).className.split(/\s+/)).toEqual(expect.arrayContaining(['h-11', 'pb-4']));
     fireEvent.change(reps(2), { target: { value: '9' } });
     expect(noteOf(2)).toBeNull();
-    // Typed over, the field is 44px again on its own.
-    expect(reps(2).className.split(/\s+/)).toContain('h-11');
+    // Typed over, no padding is kept for it.
+    expect(reps(2).className.split(/\s+/)).not.toContain('pb-4');
   });
 
   it('names only the sets that copy: a typed set between them splits the line', async () => {

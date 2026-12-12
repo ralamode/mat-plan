@@ -620,11 +620,11 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       `origins.reps`; an un-tick keeps it for the re-tick that restores the entry. Where the page
       offers Change, a logged set's reps are a Change field, and the note sits under it until a
       number is typed over it (the e2e walk caught its absence there; the unit mount has no Change
-      unless asked). There it **shares the field's 44px**: the field is `h-7` (1.75rem) and the
-      note a 1rem `<label>` for it, so the row keeps its height when the save answers and when a
-      keystroke drops the note, a tap on the note focuses the field, and the field is described by
-      it (#1066 UX P1-1). At 200% text in the narrowest column "as set 12" can still wrap to two
-      lines and grow the row.
+      unless asked). There it **sits inside the field's 44px box**, over a 1rem bottom padding
+      (`pb-4`), taking no taps and describing the field, so the row keeps its height when the save
+      answers and when a keystroke drops the note (#1066 UX P1-1). The field stays 44px: L16's
+      target check fails a shorter one. In a compact table (a phone with large text) the note may
+      need two lines, so there it flows under the field and the row grows.
     - Tests: `set-rows.test.tsx` "L4: an empty reps field copies the set before",
       `row-values.test.ts` "the copy from the set before".
 

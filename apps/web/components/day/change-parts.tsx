@@ -41,7 +41,6 @@ export function ChangeInput({
   described,
   unitLineId = null,
   noteId = null,
-  id,
   tickRef,
   inputRef,
   className,
@@ -58,8 +57,6 @@ export function ChangeInput({
   unitLineId?: string | null;
   /** A note under the field that describes its number (L4's "as set n"), while it shows. */
   noteId?: string | null;
-  /** The field's id, for a note that labels it. */
-  id?: string;
   tickRef: React.RefObject<HTMLButtonElement | null>;
   inputRef: (el: HTMLInputElement | null) => void;
   className: string;
@@ -69,7 +66,6 @@ export function ChangeInput({
     <input
       ref={inputRef}
       {...numberFieldProps(field, last)}
-      id={id}
       value={change.text[field]}
       readOnly={change.pending}
       onChange={(e) => change.setText(field, e.target.value)}

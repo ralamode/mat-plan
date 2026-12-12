@@ -450,10 +450,11 @@ function SetRow({
   const noteLine = noteText ? (
     <span className="block text-xs font-normal tabular-nums">{noteText}</span>
   ) : null;
-  // Under a Change field, the note shares the field's 44px (2.75rem) instead of adding to it: the
-  // field is 1.75rem and the note's line 1rem, so the row keeps its height when the save answers
-  // and when a first keystroke drops the note (#1066 UX P1-1). The note is the field's label
-  // element, so a tap on it focuses the field (the 44px target), and describes it.
+  // Under a Change field, the note sits inside the field's own 44px box, over a 1rem bottom padding,
+  // instead of adding a line under it, so the row keeps its height when the save answers and when
+  // a first keystroke drops the note (#1066 UX P1-1). It takes no taps (they reach the field) and
+  // describes the field. In a compact table (a phone with large text) it may need two lines, so
+  // there it goes under the field, as in a logged cell without Change.
   const noteBase = useId();
   const changeNoteShown = (field: RowField) =>
     field === 'reps' && noteText !== null && !change.fieldDirty(field);
@@ -493,7 +494,7 @@ function SetRow({
         {fields.map((field, index) => (
           <td key={field} className="px-0.5 py-1 text-center">
             {changeFields.includes(field) ? (
-              <>
+              <div className="relative">
                 <ChangeInput
                   change={change}
                   item={item}
@@ -507,25 +508,23 @@ function SetRow({
                     inputs.current[field] = el;
                   }}
                   last={field === changeFields[changeFields.length - 1]}
-                  id={`${noteBase}-${field}`}
                   noteId={changeNoteShown(field) ? `${noteBase}-${field}-note` : null}
                   className={cn(
                     'w-full px-0.5 text-center tabular-nums',
-                    changeNoteShown(field) && 'h-7',
+                    changeNoteShown(field) && 'pb-4 compact:pb-0',
                   )}
                 />
                 {/* Under a logged set's Change field too, until a number is typed over it, which
                   the note would no longer describe. */}
                 {changeNoteShown(field) ? (
-                  <label
+                  <span
                     id={`${noteBase}-${field}-note`}
-                    htmlFor={`${noteBase}-${field}`}
-                    className="block text-xs leading-4 font-normal tabular-nums"
+                    className="pointer-events-none absolute inset-x-0 bottom-0.5 block text-xs leading-4 font-normal tabular-nums compact:static"
                   >
                     {noteText}
-                  </label>
+                  </span>
                 ) : null}
-              </>
+              </div>
             ) : shownValues || !r.hasField ? (
               <span
                 className={cn(
