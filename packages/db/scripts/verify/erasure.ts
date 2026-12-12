@@ -1025,8 +1025,9 @@ async function verifyLocks(): Promise<void> {
   );
   // PRIV-3 3c-i (R3c-1, R3c-2, R3c-8; C1/D5): each narrower grain locks the block first, through a
   // lock-only scope its walk never reaches, then the grain's tables some FK points into, parent
-  // first (the program grain's order cut to one workout or one item), each once; and its lock order
-  // is `LOCK_SCOPES`' entry for it, so the list `rowsFor` reads is the list pinned here.
+  // first (the program grain's order cut to one workout or one item), each once. (Its lock order is
+  // defined as `LOCK_SCOPES`' tables, so the list `rowsFor` reads is the list pinned here; P6c and
+  // P6d observe the ids each lock takes.)
   const narrowerLocks: string[] = [];
   for (const [grain, order, scopes, isGrain, tables] of [
     ['workout', WORKOUT_LOCK_ORDER, LOCK_SCOPES.workout, isWorkoutGrain, WORKOUT_GRAPH_TABLES],
@@ -1042,11 +1043,6 @@ async function verifyLocks(): Promise<void> {
       sorted(locks.slice(1)),
       sorted(parents.filter(isGrain)),
       `PRIV-3 3c-i: the ${grain} grain locks exactly the ${grain} tables a foreign key points into, after the block`,
-    );
-    assert.deepEqual(
-      scopes.map((l) => graphTableName(l.table)),
-      locks,
-      `PRIV-3 3c-i: the ${grain} grain's lock order is LOCK_SCOPES.${grain}'s tables`,
     );
     assert.ok(
       'lockOnly' in scopes[0] &&
@@ -2993,10 +2989,15 @@ function programPieces(tx: VerifyTx, entryBase: Awaited<ReturnType<typeof probeE
         })
         .returning({ id: schema.entries.id })
     )[0].id;
-  const target = (prescriptionId: number, profileId: number) =>
-    tx
-      .insert(schema.prescriptionTargets)
-      .values({ publicId: newId(), prescriptionId, profileId, load: '40' });
+  /** A target on `prescriptionId` for a profile, hidden if asked. */
+  const target = (prescriptionId: number, profileId: number, hidden = false) =>
+    tx.insert(schema.prescriptionTargets).values({
+      publicId: newId(),
+      prescriptionId,
+      profileId,
+      load: '40',
+      deletedAt: hidden ? new Date() : null,
+    });
   return { hide, workout, prescription, day, sessionOn, entryOn, target };
 }
 
@@ -3023,32 +3024,27 @@ async function writesOneRowThrough(
 }
 
 /**
- * `exec`, except that `change` runs inside the core's transaction just before its first `FOR UPDATE`:
- * after the first resolve, before the lock and the re-resolve (R3c-8: the re-resolve after the lock,
- * at each grain). PGlite has one connection, so this is how a proof moves the target between the
- * two resolves. `fired` says the change ran, so a lock that is never reached cannot pass vacuously.
+ * `exec`, except that inside the core's transaction each `FOR UPDATE` statement runs through `around`
+ * (its transaction, and the statement itself to run). PGlite has one connection, so this is how a
+ * proof sees, or acts between, the core's locks.
  */
-function changedAtTheLock(
+function aroundEachLock(
   exec: Executor,
-  change: (tx: Executor) => Promise<unknown>,
-): { exec: Executor; fired: () => boolean } {
+  around: (tx: Executor, run: () => Promise<unknown>) => Promise<unknown>,
+): Executor {
   const dialect = new PgDialect();
-  let fired = false;
   const inner = (tx: Executor): Executor =>
     new Proxy(tx, {
       get(t, key, receiver) {
         const value = Reflect.get(t, key, receiver) as unknown;
         if (key !== 'execute' || typeof value !== 'function') return value;
-        return async (query: SQL) => {
-          if (!fired && /\bFOR UPDATE\b/.test(dialect.sqlToQuery(query).sql)) {
-            fired = true;
-            await change(t);
-          }
-          return (value as (q: SQL) => Promise<unknown>).call(t, query);
+        return (query: SQL) => {
+          const run = () => (value as (q: SQL) => Promise<unknown>).call(t, query);
+          return /\bFOR UPDATE\b/.test(dialect.sqlToQuery(query).sql) ? around(t, run) : run();
         };
       },
     });
-  const outer = new Proxy(exec, {
+  return new Proxy(exec, {
     get(t, key, receiver) {
       const value = Reflect.get(t, key, receiver) as unknown;
       if (key !== 'transaction' || typeof value !== 'function') return value;
@@ -3060,7 +3056,41 @@ function changedAtTheLock(
         );
     },
   });
-  return { exec: outer, fired: () => fired };
+}
+
+/**
+ * `exec`, except that `change` runs inside the core's transaction just before its first `FOR UPDATE`:
+ * after the first resolve, before the lock and the re-resolve (R3c-8: the re-resolve after the lock,
+ * at each grain). This is how a proof moves the target between the two resolves. `fired` says the
+ * change ran, so a lock that is never reached cannot pass vacuously.
+ */
+function changedAtTheLock(
+  exec: Executor,
+  change: (tx: Executor) => Promise<unknown>,
+): { exec: Executor; fired: () => boolean } {
+  let fired = false;
+  const changed = aroundEachLock(exec, async (tx, run) => {
+    if (!fired) {
+      fired = true;
+      await change(tx);
+    }
+    return run();
+  });
+  return { exec: changed, fired: () => fired };
+}
+
+/**
+ * `exec`, recording the ids each of the core's `FOR UPDATE` statements returned, in the order it ran
+ * them: the rows the core actually locked, not the scope a proof reads beside it.
+ */
+function locksTaken(exec: Executor): { exec: Executor; locks: number[][] } {
+  const locks: number[][] = [];
+  const observed = aroundEachLock(exec, async (_tx, run) => {
+    const res = await run();
+    locks.push(idsOf(res));
+    return res;
+  });
+  return { exec: observed, locks };
 }
 
 /**
@@ -3070,7 +3100,8 @@ function changedAtTheLock(
  * (hidden slots, prescription and quantity) with a hidden copy in the other program (kept). Athlete
  * S (a kid) and an adult are each on the program by one open assignment (S also by a closed and a
  * hidden one). Household B mirrors it: a program with a workout and a sibling, an athlete on it with
- * a session, an entry and a target on the sibling, and a copy inside B.
+ * a session, an entry and a target on the sibling, and a copy inside B; that athlete is also on A's
+ * shared program by an open assignment (never counted or listed in A's report).
  */
 async function workoutFamily(tx: VerifyTx, A_SCOPE: HouseholdScope, B_SCOPE: HouseholdScope) {
   const f = await athleteFamily(tx, A_SCOPE);
@@ -3122,6 +3153,13 @@ async function workoutFamily(tx: VerifyTx, A_SCOPE: HouseholdScope, B_SCOPE: Hou
   const bBlock = await mkTemplateBlock(asTx(tx), B_SCOPE, 'priv-3-3c-i-b-program');
   const bKid = await mkKid(tx, await householdOf(tx, bBlock), 'Workout probe B');
   await mkAssignment(tx, { blockId: bBlock, profileId: bKid, idx: 0 }, WEEKDAYS);
+  // Household B's athlete on A's shared program, by an open assignment: no writer makes it, so it is
+  // planted as the schema allows. The report counts and lists the household's own athletes only.
+  const bOnA = await mkAssignment(
+    tx,
+    { blockId: f.sharedBlock, profileId: bKid, idx: 1 },
+    WEEKDAYS,
+  );
   const bW = await p.day(B_SCOPE, bBlock, 'B workout', 0, movementId);
   const bSibling = await p.day(B_SCOPE, bBlock, 'B sibling', 1, movementId);
   const bSession = await p.sessionOn(bKid, bSibling.workoutId);
@@ -3153,6 +3191,7 @@ async function workoutFamily(tx: VerifyTx, A_SCOPE: HouseholdScope, B_SCOPE: Hou
     bW,
     bSession,
     assignments: await publicIdsOf(tx, 'program_assignments', [sOpen, adultOpen]),
+    bOnA: await publicIdsOf(tx, 'program_assignments', [bOnA]),
   };
 }
 type WorkoutFamily = Awaited<ReturnType<typeof workoutFamily>>;
@@ -3217,17 +3256,25 @@ async function verifyWorkoutRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
       assert.deepEqual(
         dry.onProgram,
         { athletes: 2, adult: 1, child: 1 },
-        `PRIV-3 3c-i: P6c the dry run counts the athletes with an open assignment to ${what}'s program, by kind`,
+        `PRIV-3 3c-i: P6c the dry run counts the household's athletes with an open assignment to ${what}'s program, by kind (household B's athlete on it not counted)`,
       );
       assert.deepEqual(
         dry.assignments,
         f.assignments,
-        `PRIV-3 3c-i: P6c the dry run lists the open assignments to ${what}'s program, never a closed or hidden one`,
+        `PRIV-3 3c-i: P6c the dry run lists the household's open assignments to ${what}'s program, never a closed or hidden one, nor household B's`,
+      );
+      assert.ok(
+        f.bOnA.length === 1 && !dry.assignments.includes(f.bOnA[0]),
+        `PRIV-3 3c-i: P6c household B's athlete's open assignment to ${what}'s program is not in the report's assignments`,
       );
 
       let report: Awaited<ReturnType<typeof remove>> | undefined;
+      const observed = locksTaken(asTx(tx));
       const thrown = await thrownBy(async () => {
-        report = await remove(tx, w.workoutPublicId, true);
+        report = await eraseHousehold(observed.exec, h, {
+          apply: true,
+          grain: workoutGrain(w.workoutPublicId),
+        });
       });
       assert.ok(
         !(thrown instanceof ErasureForeignRow),
@@ -3237,6 +3284,11 @@ async function verifyWorkoutRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
         thrown,
         undefined,
         `PRIV-3 3c-i: P6c the core removes ${what} (threw: ${messageOf(thrown)})`,
+      );
+      assert.deepEqual(
+        observed.locks,
+        [[f.sharedBlock], [w.workoutId], [w.prescriptionId]],
+        `PRIV-3 3c-i: P6c the core locks exactly ${what}'s block, then ${what}, then ${what}'s prescriptions, the rows each FOR UPDATE returned`,
       );
       for (const [t, ids] of w.rows) {
         assert.deepEqual(
@@ -3388,47 +3440,68 @@ async function verifyWorkoutRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
   // compile without a row that refuses under its check. `copies` is foreign only: a copy inside the
   // household is kept (section 1), never a refusal.
   type Plant = (f: WorkoutFamily, tx: VerifyTx) => Promise<unknown>;
+  // A target is planted live and hidden, so a `deleted_at` filter on the arm turns red.
   const plants: Record<
     keyof typeof WORKOUT_EDGES,
-    Partial<Record<PreflightHalf, [string, Plant]>>
+    Partial<Record<PreflightHalf, [string, Plant][]>>
   > = {
     prescription_targets_prescription_id_prescriptions_id_fk: {
-      own: ["S's target on W's prescription", (f) => f.p.target(f.W.prescriptionId, f.S.id)],
+      own: [
+        ["S's target on W's prescription", (f) => f.p.target(f.W.prescriptionId, f.S.id)],
+        [
+          "S's hidden target on W's prescription",
+          (f) => f.p.target(f.W.prescriptionId, f.S.id, true),
+        ],
+      ],
       foreign: [
-        "household B's athlete's target on W's prescription",
-        (f) => f.p.target(f.W.prescriptionId, f.bKid),
+        [
+          "household B's athlete's target on W's prescription",
+          (f) => f.p.target(f.W.prescriptionId, f.bKid),
+        ],
+        [
+          "household B's athlete's hidden target on W's prescription",
+          (f) => f.p.target(f.W.prescriptionId, f.bKid, true),
+        ],
       ],
     },
     sessions_workout_id_workouts_id_fk: {
-      own: ["S's hidden session of W", (f) => f.p.sessionOn(f.S.id, f.W.workoutId, true)],
+      own: [["S's hidden session of W", (f) => f.p.sessionOn(f.S.id, f.W.workoutId, true)]],
       foreign: [
-        "household B's athlete's hidden session of W",
-        (f) => f.p.sessionOn(f.bKid, f.W.workoutId, true),
+        [
+          "household B's athlete's hidden session of W",
+          (f) => f.p.sessionOn(f.bKid, f.W.workoutId, true),
+        ],
       ],
     },
     entries_prescription_id_prescriptions_id_fk: {
       own: [
-        "S's hidden entry on W's prescription, in a session of no workout",
-        (f) => f.p.entryOn(f.S.id, f.S.sessionId, { prescriptionId: f.W.prescriptionId }, true),
+        [
+          "S's hidden entry on W's prescription, in a session of no workout",
+          (f) => f.p.entryOn(f.S.id, f.S.sessionId, { prescriptionId: f.W.prescriptionId }, true),
+        ],
       ],
       foreign: [
-        "household B's athlete's hidden entry on W's prescription",
-        (f) => f.p.entryOn(f.bKid, f.bSession, { prescriptionId: f.W.prescriptionId }, true),
+        [
+          "household B's athlete's hidden entry on W's prescription",
+          (f) => f.p.entryOn(f.bKid, f.bSession, { prescriptionId: f.W.prescriptionId }, true),
+        ],
       ],
     },
     workouts_copied_from_workout_id_workouts_id_fk: {
       foreign: [
-        'a hidden copy of W in household B',
-        (f, tx) =>
-          tx.insert(schema.workouts).values({
-            publicId: newId(),
-            clientId: newId(),
-            blockId: f.bBlock,
-            name: 'W copy in B',
-            copiedFromWorkoutId: f.W.workoutId,
-            copiedFromProgramName: 'Shared program',
-            deletedAt: new Date(),
-          }),
+        [
+          'a hidden copy of W in household B',
+          (f, tx) =>
+            tx.insert(schema.workouts).values({
+              publicId: newId(),
+              clientId: newId(),
+              blockId: f.bBlock,
+              name: 'W copy in B',
+              copiedFromWorkoutId: f.W.workoutId,
+              copiedFromProgramName: 'Shared program',
+              deletedAt: new Date(),
+            }),
+        ],
       ],
     },
   };
@@ -3436,11 +3509,10 @@ async function verifyWorkoutRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
     Object.entries(plants).flatMap(([fk, byHalf]) => {
       const check = WORKOUT_EDGES[fk as keyof typeof WORKOUT_EDGES];
       assert.ok(
-        byHalf.foreign && (check === 'copies' || byHalf.own),
+        byHalf.foreign?.length && (check === 'copies' || byHalf.own?.length),
         `PRIV-3 3c-i: P6c ${fk} has a planted refusal for each half \`${check}\` counts`,
       );
-      const one = byHalf[half];
-      return one ? [[fk, check, half, ...one] as const] : [];
+      return (byHalf[half] ?? []).map((one) => [fk, check, half, ...one] as const);
     }),
   );
   for (const [fk, check, half, what, plant] of halvesPlanted) {
@@ -3535,7 +3607,7 @@ async function verifyWorkoutRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
   });
 
   console.log(
-    `✓ PRIV-3 3c-i: P6c the workout grain removes exactly W (removed, not hidden; a hidden W too), keeps and unlinks its copies in the household and lists them, leaves the sibling, every other row of A and B and the shared catalog as they were, refuses each of the ${WORKOUT_PREFLIGHT_CHECKS.length} checks planted alone, own then foreign, naming the check and half in both modes, lets a foreign row win, reports an athlete put on after the dry run, resolves only a workout of the household's template programs, and resolves it again after the lock`,
+    `✓ PRIV-3 3c-i: P6c the workout grain removes exactly W (removed, not hidden; a hidden W too), keeps and unlinks its copies in the household and lists them, leaves the sibling, every other row of A and B and the shared catalog as they were, locks exactly W's block, W and W's prescriptions, reports only the household's own athletes on the program, refuses each of the ${WORKOUT_PREFLIGHT_CHECKS.length} checks planted alone (live and hidden), own then foreign, naming the check and half in both modes, lets a foreign row win, reports an athlete put on after the dry run, resolves only a workout of the household's template programs, and resolves it again after the lock`,
   );
 }
 
@@ -3681,8 +3753,12 @@ async function verifyItemRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<v
       "PRIV-3 3c-i: P6d the dry run's preflights for M are each zero",
     );
     let report: Awaited<ReturnType<typeof remove>> | undefined;
+    const observed = locksTaken(asTx(tx));
     const thrown = await thrownBy(async () => {
-      report = await remove(tx, f.M.publicId, true);
+      report = await eraseHousehold(observed.exec, h, {
+        apply: true,
+        grain: itemGrain(f.M.publicId),
+      });
     });
     assert.ok(
       !(thrown instanceof ErasureForeignRow),
@@ -3692,6 +3768,11 @@ async function verifyItemRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<v
       thrown,
       undefined,
       `PRIV-3 3c-i: P6d the core removes M (threw: ${messageOf(thrown)})`,
+    );
+    assert.deepEqual(
+      observed.locks,
+      [[f.sharedBlock], [f.M.id], [f.mx.prescriptionId]],
+      "PRIV-3 3c-i: P6d the core locks exactly the blocks holding M's prescriptions, then M, then M's prescriptions, the rows each FOR UPDATE returned",
     );
     for (const [t, ids] of f.removed) {
       assert.deepEqual(
@@ -3768,7 +3849,10 @@ async function verifyItemRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<v
 
   // ── 3 · The checks: each planted alone, own then foreign, refuses naming its check and half ─────
   // Keyed by check, so a check added to ITEM_PREFLIGHT_CHECKS does not compile without a plant.
-  // `live` is own only and `foreign-prescriptions` foreign only (R3c-2).
+  // `live` is own only and `foreign-prescriptions` foreign only (R3c-2). Household B's LIVE
+  // prescription of M counts under `foreign-prescriptions` only, so `live`'s household conjunct is
+  // discriminated; a target or a log against M's prescription is planted live and hidden, so a
+  // `deleted_at` filter on its arm turns red.
   type Plant = (f: ItemFamily, tx: VerifyTx) => Promise<unknown>;
   const plants: Record<ItemPreflightCheck, [string, PreflightHalf, Plant][]> = {
     logs: [
@@ -3806,6 +3890,11 @@ async function verifyItemRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<v
         'foreign',
         (f) => f.p.prescription(f.bBlock, f.bDay.id, f.M.id, 1, true),
       ],
+      [
+        "household B's live prescription naming M",
+        'foreign',
+        (f) => f.p.prescription(f.bBlock, f.bDay.id, f.M.id, 1),
+      ],
     ],
     targets: [
       [
@@ -3818,6 +3907,16 @@ async function verifyItemRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<v
         'foreign',
         (f) => f.p.target(f.mx.prescriptionId, f.bKid),
       ],
+      [
+        "S's hidden target on M's hidden prescription",
+        'own',
+        (f) => f.p.target(f.mx.prescriptionId, f.S.id, true),
+      ],
+      [
+        "household B's athlete's hidden target on M's hidden prescription",
+        'foreign',
+        (f) => f.p.target(f.mx.prescriptionId, f.bKid, true),
+      ],
     ],
     'logged-against': [
       [
@@ -3829,6 +3928,16 @@ async function verifyItemRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<v
         "household B's athlete's entry logged against M's hidden prescription, naming another movement",
         'foreign',
         (f) => f.p.entryOn(f.bKid, f.bSession, { prescriptionId: f.mx.prescriptionId }),
+      ],
+      [
+        "S's hidden entry logged against M's hidden prescription, naming another movement",
+        'own',
+        (f) => f.p.entryOn(f.S.id, f.S.sessionId, { prescriptionId: f.mx.prescriptionId }, true),
+      ],
+      [
+        "household B's athlete's hidden entry logged against M's hidden prescription, naming another movement",
+        'foreign',
+        (f) => f.p.entryOn(f.bKid, f.bSession, { prescriptionId: f.mx.prescriptionId }, true),
       ],
     ],
   };
@@ -3909,7 +4018,7 @@ async function verifyItemRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<v
   });
 
   console.log(
-    `✓ PRIV-3 3c-i: P6d the item grain removes exactly M (its hidden prescription and quantity, its equipment and muscle rows), leaves a sibling item, household B's item with the same slug, every other row of A and B and the shared catalog as they were, refuses each of the ${ITEM_PREFLIGHT_CHECKS.length} checks planted alone, own then foreign, naming the check and half in both modes, lets a foreign row win, resolves only the household's own item, and resolves it again after the lock`,
+    `✓ PRIV-3 3c-i: P6d the item grain removes exactly M (its hidden prescription and quantity, its equipment and muscle rows), leaves a sibling item, household B's item with the same slug, every other row of A and B and the shared catalog as they were, locks exactly the blocks holding M's prescriptions, M and M's prescriptions, refuses each of the ${ITEM_PREFLIGHT_CHECKS.length} checks planted alone (live and hidden), own then foreign, naming the check and half in both modes, lets a foreign row win, resolves only the household's own item, and resolves it again after the lock`,
   );
 }
 

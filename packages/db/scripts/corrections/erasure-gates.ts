@@ -1164,6 +1164,15 @@ export function erasureRefusal(
         'the maintainer, tell the household nothing yet; nothing erased',
     );
   }
+  if (err instanceof ErasurePreflightRefused && err.half === 'own' && err.check === 'live') {
+    // The item grain's `live`: the household's own live workout items, no athlete's row (runbook
+    // STOP 3), so there is no one to name; the household takes the item out in the app first.
+    return new CorrectionRefusal(
+      `pre-flight (live, own) found ${err.count} live workout item(s) of this household naming it; ` +
+        'ask the household to take it out of those workouts in the app first, then re-run from the ' +
+        'dry run; nothing erased',
+    );
+  }
   if (err instanceof ErasurePreflightRefused && err.half === 'own') {
     return new CorrectionRefusal(
       `pre-flight (${err.check}, own) found ${err.count} row(s) of this household's athletes; tell ` +

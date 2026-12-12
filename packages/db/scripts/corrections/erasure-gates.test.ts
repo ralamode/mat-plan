@@ -1016,6 +1016,14 @@ describe("erasureRefusal: the core's errors by their fixed fields, anything else
     expect(own.message).toBe(
       "pre-flight (targets, own) found 1 row(s) of this household's athletes; tell the household who and offer the alternative first; nothing erased",
     );
+    // `live` is the household's own live workout items, no athlete's row: no one to tell who
+    // (runbook STOP 3), so the refusal says to take the item out in the app first.
+    const live = erasureRefusal(new ErasurePreflightRefused('live', 2, 'own'), item);
+    expect(live).toBeInstanceOf(CorrectionRefusal);
+    expect(live.message).toBe(
+      'pre-flight (live, own) found 2 live workout item(s) of this household naming it; ask the household to take it out of those workouts in the app first, then re-run from the dry run; nothing erased',
+    );
+    expect(live.message).not.toMatch(/tell the household who/);
     // The core's text names the half; without one it is unchanged (the older grains).
     expect(new ErasurePreflightRefused('copies', 2, 'foreign').message).toBe(
       'erasure refused: pre-flight (copies, foreign) found 2 row(s); nothing was erased',

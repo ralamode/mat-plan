@@ -118,7 +118,9 @@ import {
  * 🔴 The report holds Clerk ids; a caller that prints it decides what is safe to print (R0 prints
  * counts only; `erase-household` prints them under its `PERSONAL` heading, never against the
  * preview). The athlete report's `blocks` and `removable`, the program and workout reports'
- * `copiesKept` and the workout report's `assignments` are `public_id`s only, never a name.
+ * `copiesKept` and the workout report's `assignments` are `public_id`s only, never a name; the
+ * workout report's `assignments` is digest input only, never printed and never ledgered as a list
+ * (its count, `onProgram`, is what is shown).
  *
  * 🔴 **Errors: only the core's own are safe to print.** Its eight typed errors carry fixed text, a
  * check's name and half, a table name, positions in a list and counts, never an id; its one internal error
@@ -170,11 +172,16 @@ import {
  * the grain, which starts with a table the grain never walks: `program_blocks`, through a lock-only
  * scope `rowsFor` reads (the workout's block; the household's blocks holding the item's
  * prescriptions, id order); then `workouts` (W) and `prescriptions` (W's), or `movements` (M) and
- * `prescriptions` (M's). Block first is the program writers' order, so it is cycle-free against them as
- * the program grain's is: `saveWorkout` takes the block, then every workout of it, and waits at the
- * block; a write that would insert a row naming W or M waits at the insert's `KEY SHARE` and fails
- * `23503` once the removal commits. The workout grain's kept copies' `SET NULL` is its one write
- * outside the list, last, with the program grain's `55P03`/`40P01` caveat and answer.
+ * `prescriptions` (M's). Block first is the program writers' order, so it is cycle-free against them
+ * as the program grain's is, but for the one item-grain case below: `saveWorkout` takes the block,
+ * then every workout of it, and waits at the block; a write that would insert a row naming W or M
+ * waits at the insert's `KEY SHARE` and fails `23503` once the removal commits.
+ * ⚠️ **One narrow `40P01` at the item grain:** a save commits a block's FIRST prescription of M
+ * after the core read the block set (so that block is not locked), and a second save holding that
+ * prescription waits on M's `KEY SHARE` while the core waits on the prescription. Postgres aborts
+ * one side whole, with no wrong row; if it is the erasure, re-run from the dry run. The workout
+ * grain's kept copies' `SET NULL` is its one write outside the list, last, with the program grain's
+ * `55P03`/`40P01` caveat and answer.
  *
  * **Never a `deleted_at` filter**, here or in the graph: a hidden household, profile or row is erased
  * like a live one (`scripts/corrections/README.md`, the deletion rules).
@@ -422,7 +429,9 @@ export type WorkoutErasureReport = ReportBase & {
   /**
    * Those open assignments' `public_id`s, sorted, read after the block lock (under `apply`), which
    * `putOn` and `takeOff` wait at: `remove-workout`'s digest covers them (R3c-3), so an athlete put on
-   * between the dry run and the apply refuses as a change. No check refuses on them.
+   * between the dry run and the apply refuses as a change. No check refuses on them. The household's
+   * own athletes only. Digest input only: never printed and never ledgered as a list; the count
+   * (`onProgram`) is what is shown.
    */
   readonly assignments: readonly string[];
 };
@@ -1012,7 +1021,7 @@ async function grainPartOf(
         halves,
         members: [],
         copiesKept: await workoutCopiesKeptOf(exec, scope, target),
-        ...(await openAssignmentsOn(exec, target.blockId)),
+        ...(await openAssignmentsOn(exec, scope, target.blockId)),
       };
     }
     case 'item': {

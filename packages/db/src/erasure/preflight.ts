@@ -297,9 +297,13 @@ export async function blocksOnlyThisAthleteWasOn(
  * counted by `profiles.kind` (output, never a permission). The workout grain's report: an assignment
  * is to the program, and the athletes on it lose a slot from their week, not data, so this is not a
  * check. Under `apply` it is read after the block lock, which `putOn` and `takeOff` wait at.
+ * Scoped to the household's own athletes (`householdIdsOf(profiles)`): another household's athlete
+ * on a shared program is neither counted nor listed. Whether such an assignment should refuse is
+ * `PRIV-3` 3c-ii's decision, not this report's.
  */
 export async function openAssignmentsOn(
   exec: Reads,
+  scope: HouseholdScope,
   blockId: number,
 ): Promise<{
   onProgram: { athletes: number; adult: number; child: number };
@@ -309,7 +313,8 @@ export async function openAssignmentsOn(
     await exec.execute(sql`
       SELECT a.public_id AS id, a.profile_id AS profile, p.kind AS kind
         FROM program_assignments a JOIN profiles p ON p.id = a.profile_id
-       WHERE a.block_id = ${blockId} AND a.deleted_at IS NULL AND a.active_to IS NULL`),
+       WHERE a.block_id = ${blockId} AND a.deleted_at IS NULL AND a.active_to IS NULL
+         AND ${householdIdsOf(schema.profiles, scope)(sql`a.profile_id`)}`),
   );
   const athletes = (kind?: string) =>
     new Set(rows.filter((r) => kind === undefined || r.kind === kind).map((r) => String(r.profile)))
