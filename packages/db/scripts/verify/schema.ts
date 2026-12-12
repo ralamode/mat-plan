@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 import {
   DEFAULT_TRACKING_TYPE,
@@ -144,6 +144,7 @@ export async function verifySchema(ctx: VerifyContext): Promise<void> {
   await verifyStep1();
   await verifyChunk1a(ctx);
   await verifyChunk1d();
+  await verifyChunk1b(ctx);
 }
 
 // The marker the migration puts on the line above its typing statement.
@@ -3335,5 +3336,296 @@ async function verifyChunk1d(): Promise<void> {
 
   console.log(
     '✓ chunk 1 (d): admissions has its five columns as specified; each CHECK refuses one bad row per arm by name (an upper-case email, an empty one, an inner space, a trailing tab, no @, a no-break space, a zero-width space; used_at without the client id and the reverse; an unused row with no email; a used row that kept its email or has no household; a row used after it expired), and the FK refuses an unknown household; a create, a join and a used admission are storable, as are an ASCII address with punctuation and a row used as it expires; a second live create admission for one email is refused (an expired one too), a join for it coexists; one used_client_id is refused twice, by a key with no WHERE',
+  );
+}
+
+// ── Beta 1 G1 chunk 1 (b): the weekday dates, the change-id stamps and the backfill ─────────────────
+
+/** The four columns (b) adds, with their catalog type. All nullable, no default (spec K7). */
+const CHUNK_1B_COLUMNS = [
+  ['effective_from', 'date'],
+  ['effective_to', 'date'],
+  ['opened_by_change_id', 'uuid'],
+  ['closed_by_change_id', 'uuid'],
+] as const;
+
+const WEEKDAY_RANGE_CHECK = 'program_assignment_weekdays_effective_range_check';
+const BACKFILL_BEGIN = '-- backfill:weekday-effective-from:begin';
+const BACKFILL_END = '-- backfill:weekday-effective-from:end';
+/** The guard's bound, as the plan approves it (§ (b)): above this many NULL rows the file rolls back. */
+const WEEKDAY_BACKFILL_BOUND = 1000;
+
+/**
+ * Migration (b)'s own text, found by its SLUG (the number is fixed at generation, so it is not named
+ * here; the `verify/single-values.ts` precedent): the statements in order, the backfill between its
+ * markers and the guard. 🔴 No TypeScript copy of either exists: a proof of a lookalike is not a
+ * proof of the migration.
+ */
+function chunk1bMigration(): { statements: string[]; backfill: string; guard: string } {
+  const dir = new URL('../../migrations/', import.meta.url);
+  const files = readdirSync(dir).filter((f) => f.endsWith('_beta1_g1_1b_weekday_dates.sql'));
+  assert.equal(files.length, 1, 'chunk 1 (b): exactly one weekday-dates migration ships');
+  const text = readFileSync(new URL(files[0], dir), 'utf8');
+
+  const begins = text.split(BACKFILL_BEGIN).length - 1;
+  const ends = text.split(BACKFILL_END).length - 1;
+  assert.deepEqual(
+    [begins, ends],
+    [1, 1],
+    'chunk 1 (b): the backfill markers occur exactly once each',
+  );
+  const backfill = text
+    .slice(text.indexOf(BACKFILL_BEGIN) + BACKFILL_BEGIN.length, text.indexOf(BACKFILL_END))
+    .trim();
+  assert.match(
+    backfill,
+    /^UPDATE program_assignment_weekdays w SET effective_from = a\.active_from\b/,
+    'chunk 1 (b): the text between the markers is the backfill UPDATE',
+  );
+
+  const statements = text.split('--> statement-breakpoint').map((part) =>
+    part
+      .split('\n')
+      .filter((line) => line.trim() !== '' && !line.trim().startsWith('--'))
+      .join('\n')
+      .trim(),
+  );
+  const guard = statements.find((st) => st.startsWith('DO $$'));
+  assert.ok(guard, 'chunk 1 (b): the migration ships its row guard');
+  return { statements, backfill, guard };
+}
+
+/** The message and cause of a statement's failure, or `undefined` when it did not fail. */
+async function failureOf(
+  tx: VerifyTx,
+  fn: (sp: VerifyTx) => Promise<unknown>,
+): Promise<{ code?: string; constraint?: string; message: string } | undefined> {
+  try {
+    await tx.transaction(async (sp) => {
+      await fn(sp);
+    });
+  } catch (e) {
+    const cause = (e as { cause?: { code?: string; constraint?: string; message?: string } }).cause;
+    return {
+      code: cause?.code,
+      constraint: cause?.constraint,
+      message: cause?.message ?? String(e),
+    };
+  }
+  return undefined;
+}
+
+/**
+ * Migration (b) (`docs/plans/beta1-g1-chunk-1-migrations.md` § (b)). Migrations run before every
+ * fixture (`verify.ts`), so no fixture can show the backfill ran: the proof runs the migration's own
+ * backfill text against rows it inserts with NULL, one assignment `active_from` per case, so a wrong
+ * join shows as a wrong date rather than merely a date. Then the range CHECK, then the guard at its
+ * bound and one past it. Everything inside {@link rolledBack}.
+ */
+async function verifyChunk1b({ A_SCOPE }: VerifyContext): Promise<void> {
+  for (const [column, type] of CHUNK_1B_COLUMNS) {
+    assert.deepEqual(
+      await columnCatalogShape('program_assignment_weekdays', column),
+      { data_type: type, is_nullable: 'YES', column_default: null },
+      `chunk 1 (b): program_assignment_weekdays.${column} is a nullable ${type} with no default`,
+    );
+  }
+
+  const { statements, backfill, guard } = chunk1bMigration();
+  await rolledBack(async (tx) => {
+    const exec = asTx(tx);
+    const blocks: number[] = [];
+    for (const n of [1, 2, 3, 4])
+      blocks.push(await mkTemplateBlock(exec, A_SCOPE, `chunk-1b-${n}`));
+    const kid = await mkKid(tx, await householdOfBlock(tx, blocks[0]), 'Weekday dates probe');
+    const gone = new Date('2026-11-30T12:00:00Z');
+    // Four assignments, four different starts: two live, two soft-deleted.
+    const starts = ['2026-01-05', '2026-02-02', '2026-03-02', '2026-04-06'] as const;
+    const assignment: number[] = [];
+    for (const [i, activeFrom] of starts.entries()) {
+      assignment.push(
+        await mkAssignment(tx, {
+          blockId: blocks[i],
+          profileId: kid,
+          idx: i,
+          activeFrom,
+          deletedAt: i >= 2 ? gone : null,
+        }),
+      );
+    }
+    const weekday = async (
+      assignmentId: number,
+      day: number,
+      v: Partial<typeof schema.programAssignmentWeekdays.$inferInsert> = {},
+    ) =>
+      (
+        await tx
+          .insert(schema.programAssignmentWeekdays)
+          .values({ assignmentId, weekday: day, ...v })
+          .returning({
+            id: schema.programAssignmentWeekdays.id,
+            effectiveFrom: schema.programAssignmentWeekdays.effectiveFrom,
+            effectiveTo: schema.programAssignmentWeekdays.effectiveTo,
+            openedByChangeId: schema.programAssignmentWeekdays.openedByChangeId,
+            closedByChangeId: schema.programAssignmentWeekdays.closedByChangeId,
+          })
+      )[0];
+
+    // What the deployed putOn sends: no new column. Each stores NULL.
+    const liveLive = await weekday(assignment[0], 1);
+    assert.deepEqual(
+      [
+        liveLive.effectiveFrom,
+        liveLive.effectiveTo,
+        liveLive.openedByChangeId,
+        liveLive.closedByChangeId,
+      ],
+      [null, null, null, null],
+      'chunk 1 (b): a weekday insert that omits the four new columns stores NULL in each',
+    );
+    const cases = [
+      [
+        "dates a live weekday of a live assignment from that assignment's active_from",
+        liveLive.id,
+        starts[0],
+      ],
+      [
+        "dates a soft-deleted weekday of a live assignment from that assignment's active_from",
+        (await weekday(assignment[1], 2, { deletedAt: gone })).id,
+        starts[1],
+      ],
+      [
+        "dates a live weekday of a soft-deleted assignment from that assignment's active_from",
+        (await weekday(assignment[2], 3)).id,
+        starts[2],
+      ],
+      [
+        "dates a soft-deleted weekday of a soft-deleted assignment from that assignment's active_from",
+        (await weekday(assignment[3], 4, { deletedAt: gone })).id,
+        starts[3],
+      ],
+      [
+        'keeps the date of a row whose effective_from is already set',
+        (await weekday(assignment[0], 5, { effectiveFrom: '2025-12-01' })).id,
+        '2025-12-01',
+      ],
+    ] as const;
+    const datesOf = async () =>
+      new Map(
+        (
+          await tx
+            .select({
+              id: schema.programAssignmentWeekdays.id,
+              from: schema.programAssignmentWeekdays.effectiveFrom,
+            })
+            .from(schema.programAssignmentWeekdays)
+        ).map((r) => [r.id, r.from]),
+      );
+
+    await tx.execute(backfill); // the migration's own text, verbatim, not interpolated input
+    const after = await datesOf();
+    for (const [what, id, expected] of cases) {
+      assert.equal(after.get(id), expected, `chunk 1 (b): the backfill ${what}`);
+    }
+    assert.equal(
+      [...after.values()].filter((d) => d === null).length,
+      0,
+      'chunk 1 (b): after the backfill no weekday row is left NULL (the fixtures’ rows included)',
+    );
+    await tx.execute(backfill);
+    assert.deepEqual(
+      await datesOf(),
+      after,
+      'chunk 1 (b): a second run of the backfill changes no row',
+    );
+
+    // The range: inclusive both ends, so a single-day period is from = to; reversed is refused by name.
+    const setRange = (from: string, to: string) =>
+      tx
+        .update(schema.programAssignmentWeekdays)
+        .set({ effectiveFrom: from, effectiveTo: to })
+        .where(eq(schema.programAssignmentWeekdays.id, liveLive.id));
+    assert.equal(
+      await failureOf(tx, () => setRange('2026-05-04', '2026-05-04')),
+      undefined,
+      'chunk 1 (b): a single-day period (effective_to = effective_from) is accepted',
+    );
+    const reversed = await failureOf(tx, () => setRange('2026-05-04', '2026-05-03'));
+    assert.deepEqual(
+      [reversed?.code, reversed?.constraint],
+      ['23514', WEEKDAY_RANGE_CHECK],
+      'chunk 1 (b): a reversed period is refused with 23514 by the range CHECK',
+    );
+    // An open period, and a NULL start (the deployed putOn's row, until (f)), both pass.
+    assert.equal(
+      await failureOf(tx, (sp) =>
+        sp
+          .update(schema.programAssignmentWeekdays)
+          .set({ effectiveFrom: null, effectiveTo: '2026-05-03' })
+          .where(eq(schema.programAssignmentWeekdays.id, liveLive.id)),
+      ),
+      undefined,
+      'chunk 1 (b): a period with no start yet (NULL effective_from) and a last day is accepted',
+    );
+    // The stamps hold any UUID (validated by the shared uuidSchema, not the database).
+    assert.equal(
+      await failureOf(tx, (sp) =>
+        sp
+          .update(schema.programAssignmentWeekdays)
+          .set({ openedByChangeId: newId(), closedByChangeId: newId() })
+          .where(eq(schema.programAssignmentWeekdays.id, liveLive.id)),
+      ),
+      undefined,
+      'chunk 1 (b): both change-id stamps store a UUID',
+    );
+  });
+
+  // The guard: at the bound it passes, one past it the migration raises. Every NULL row counts,
+  // soft-deleted ones too, so the probe rows are soft-deleted (the live-only weekday key allows them).
+  await rolledBack(async (tx) => {
+    await tx.execute(backfill); // start from zero NULL rows: the fixtures' rows are dated first
+    const block = await mkTemplateBlock(asTx(tx), A_SCOPE, 'chunk-1b-guard');
+    const kid = await mkKid(tx, await householdOfBlock(tx, block), 'Weekday guard probe');
+    const assignmentId = await mkAssignment(tx, { blockId: block, profileId: kid });
+    const plant = (n: number) =>
+      tx.execute(
+        sql`insert into program_assignment_weekdays (assignment_id, weekday, deleted_at)
+            select ${assignmentId}, g % 7, now() from generate_series(1, ${n}) g`,
+      );
+    await plant(WEEKDAY_BACKFILL_BOUND);
+    assert.equal(
+      await failureOf(tx, (sp) => sp.execute(guard)),
+      undefined,
+      `chunk 1 (b): the guard passes at ${WEEKDAY_BACKFILL_BOUND} NULL rows`,
+    );
+    await plant(1);
+    const tripped = await failureOf(tx, (sp) => sp.execute(guard));
+    assert.match(
+      tripped?.message ?? '(it did not raise)',
+      /weekday backfill exceeds its approved bound of 1000 rows/,
+      `chunk 1 (b): the guard raises at ${WEEKDAY_BACKFILL_BOUND + 1} NULL rows`,
+    );
+  });
+
+  // The order is the guard's safety argument: the first ALTER takes ACCESS EXCLUSIVE, so the count the
+  // guard reads is the count the UPDATE meets. The timeouts are pinned whole: a regenerate could move them.
+  assert.deepEqual(
+    statements.map((st) => (st.startsWith('SET ') ? st : st.split(/\s+/).slice(0, 2).join(' '))),
+    [
+      "SET lock_timeout = '5s';",
+      "SET statement_timeout = '60s';",
+      'ALTER TABLE',
+      'ALTER TABLE',
+      'ALTER TABLE',
+      'ALTER TABLE',
+      'ALTER TABLE',
+      'DO $$',
+      'UPDATE program_assignment_weekdays',
+    ],
+    'chunk 1 (b): the migration sets its timeouts, alters (taking the lock), guards, then backfills, in that order',
+  );
+
+  console.log(
+    "✓ chunk 1 (b): the four weekday columns are nullable with no default, and an insert that omits them stores NULL; the migration alters, guards, then backfills; its own backfill text gives a live or soft-deleted weekday of a live or soft-deleted assignment that assignment's active_from, keeps a set date, leaves no NULL and changes nothing on a second run; a single-day and a start-less period are accepted, a reversed one refused 23514 by name; the stamps store a UUID; the guard passes at 1000 NULL rows and raises at 1001",
   );
 }

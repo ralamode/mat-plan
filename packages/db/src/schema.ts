@@ -1885,6 +1885,15 @@ export const programAssignments = pgTable(
  * No `public_id` (the `block_day_workouts` precedent: nothing outside the server addresses one); its
  * address is (assignment, weekday). The FK is named explicitly because drizzle's generated name is 67
  * bytes and Postgres truncates at 63.
+ *
+ * **Dated periods (Beta 1 G1, chunk 1 (b), spec K7):** a row says its weekday is due from
+ * `effective_from` through `effective_to`, both INCLUSIVE; `effective_to` NULL means open. Migration (b)
+ * backfills `effective_from` with the assignment's `active_from`, and until (f)'s CHECK a NULL still
+ * reads "from `active_from`", because the deployed `putOn` inserts without it. A weekday added back is a
+ * new row, never a revived one (K7). `opened_by_change_id` / `closed_by_change_id` are the `changeDays`
+ * `clientId` (a UUIDv7) that opened or closed the row: an idempotency key and nothing else, no foreign
+ * key, no index (a replay knows its assignment, so `idx_program_assignment_weekdays_assignment` serves
+ * it), and never erased by a later change (spec § Change ids). No writer stores any of the four yet.
  */
 export const programAssignmentWeekdays = pgTable(
   'program_assignment_weekdays',
@@ -1892,6 +1901,10 @@ export const programAssignmentWeekdays = pgTable(
     id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
     assignmentId: bigint('assignment_id', { mode: 'number' }).notNull(),
     weekday: integer('weekday').notNull(),
+    effectiveFrom: date('effective_from'), // INCLUSIVE first day; NULL = the assignment's active_from until (f)
+    effectiveTo: date('effective_to'), // INCLUSIVE last day; NULL while open
+    openedByChangeId: uuid('opened_by_change_id'), // the changeDays clientId that opened the row
+    closedByChangeId: uuid('closed_by_change_id'), // the changeDays clientId that closed it
     ...timestamps,
   },
   (t) => [
@@ -1905,5 +1918,10 @@ export const programAssignmentWeekdays = pgTable(
       .on(t.assignmentId, t.weekday)
       .where(sql`${t.deletedAt} is null`),
     check('program_assignment_weekdays_weekday_check', sql`${t.weekday} in (0, 1, 2, 3, 4, 5, 6)`),
+    // A single-day period is from = to; NULL on either side passes (open, or not yet backfilled).
+    check(
+      'program_assignment_weekdays_effective_range_check',
+      sql`${t.effectiveTo} is null or ${t.effectiveFrom} is null or ${t.effectiveTo} >= ${t.effectiveFrom}`,
+    ),
   ],
 );
