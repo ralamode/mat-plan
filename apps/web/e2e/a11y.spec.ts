@@ -809,8 +809,8 @@ test('household settings lands where its loading skeleton drew the header', asyn
  * `lg`, where the row stands in for the rail). Enter removes the focused pill with the page, and
  * Next leaves focus on `<body>`; the rail's memory restores it to the marked pill, in the fallback's
  * row and then in the landed one (`nav-rail-memory.tsx` → "The switcher row too"). Held, as the
- * rail's own test below is, so the fallback is asserted rather than raced. Before the fix both
- * `toBeFocused` checks failed: focus was on `<body>`.
+ * rail's own test below is, so the fallback is asserted rather than raced. Against the module
+ * before the fix it failed at the fallback's `toBeFocused`: focus was on `<body>` (2026-12-11).
  */
 test("a keyboard switch from the day page's switcher row keeps focus on the athlete opened", async ({
   page,
