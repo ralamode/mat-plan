@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/hide.ts b/packages/db/src/writers/hide.ts
+index cc8d98f9..46295de8 100644
+--- a/packages/db/src/writers/hide.ts
++++ b/packages/db/src/writers/hide.ts
+@@ -238,7 +238,7 @@ async function hideRows(
+   // in-statement check left.
+   const updated = await exec
+     .update(schema.entries)
+-    .set({ deletedAt: HIDE_CLOCK, hideReason: reason })
++    .set({ deletedAt: sql`now()`, hideReason: reason })
+     .where(and(inArray(schema.entries.id, ownedIds), isNull(schema.entries.deletedAt)))
+     .returning({ hiddenAt: hiddenAtText });
+ 

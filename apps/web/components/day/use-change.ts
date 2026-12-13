@@ -304,8 +304,29 @@ export function useChange(
     });
   }
 
+  /**
+   * A Change or Undo this hook has sent and not yet had answered, as it is NOW. `r.pending` is the
+   * last render's: the ✕'s press watch sends from a timer, outside React, so a ✓ handled before the
+   * next render reads that render's row (changed, nothing in flight) and would send the same amend
+   * again. Both go through `commit` (the watch through `latest`, the ✓ through `pressTick`), so the
+   * check sits here, as the kept tap's does in `use-row.ts` (#845). Cleared when the answer comes:
+   * by then the render that showed the write in flight has committed (a round trip is far longer
+   * than a render), so a handler from before the answer's render still reads `r.pending` true.
+   * Undo takes the same check as a backstop: it is sent from a click, whose render comes before
+   * the next click, so no real input reaches it twice. Not `r.amending`: that is the last render's.
+   */
+  const amendInFlight = useRef(false);
+  async function sendAmend(values: RowValues) {
+    amendInFlight.current = true;
+    try {
+      return await r.amend(values);
+    } finally {
+      amendInFlight.current = false;
+    }
+  }
+
   async function commit() {
-    if (!dirty || !entry || r.pending) return;
+    if (!dirty || !entry || r.pending || amendInFlight.current) return;
     const from = entry.values;
     const { send, kept } = readAmend(item, text, from, fields);
     const keptLine = keptText(item, from, kept);
@@ -319,7 +340,7 @@ export function useChange(
       return;
     }
     setSaving(true);
-    const result = await r.amend(send);
+    const result = await sendAmend(send);
     // Cleared with the draft (same batch), never before it.
     setSaving(false);
     if (!result.ok) return refused(result.reason, from, 'save');
@@ -339,10 +360,10 @@ export function useChange(
   }
 
   async function undo() {
-    if (!baseline || !entry || r.pending) return;
+    if (!baseline || !entry || r.pending || amendInFlight.current) return;
     const still = entry.values;
     setSaving(true);
-    const result = await r.amend(baseline);
+    const result = await sendAmend(baseline);
     setSaving(false);
     if (!result.ok) return refused(result.reason, still, 'undo');
     setLine({ kind: 'back', to: result.values, kept: null });

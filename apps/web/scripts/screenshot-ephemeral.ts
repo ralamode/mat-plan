@@ -403,6 +403,10 @@ const STATES = {
   // Interaction-only: both exist only after taps on the preview's in-memory fake.
   'sheet-add-extra': null,
   'day-extra-undo': null,
+  // Beta 1 L4 (chunk 3a L1-2) — on the preview route (`/design/program?screen=day&fixture=today-two-programs`,
+  // which passes `copiesReps`): a set logged with reps other than the prescription's, the later sets'
+  // muted copy and the copy line, then the next set ticked empty ("as set n"). Interaction-only.
+  'day-set-copy': null,
   // Round 3 on #180 — a save the plausibility bound REJECTS: the alert under the field, the typed value
   // and the chosen unit still there (React 19's form reset used to wipe both). Interaction-only.
   'bodyweight-rejected': null,
@@ -889,6 +893,29 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     const undo = extras.getByRole('button', { name: EXTRA_COPY.undoLabel(item) });
     await undo.waitFor();
     await undo.evaluate((el) => el.closest('section')?.scrollIntoView({ block: 'start' }));
+  },
+  'day-set-copy': async (page) => {
+    // The first set table with three sets to log, read off the page rather than re-typed.
+    const repsLabel = DAY_COPY.reps.toLowerCase();
+    const table = page
+      .getByRole('main')
+      .locator('table')
+      .filter({ has: page.locator('input[inputmode="numeric"]') })
+      .filter({
+        has: page.getByRole('textbox', {
+          name: new RegExp(` set 3${DAY_COPY.fieldLabel('', repsLabel)}$`),
+        }),
+      })
+      .first();
+    const name = (await table.locator('caption').textContent())!;
+    const set = (n: number) => DAY_COPY.setLabel(name, n);
+    const reps2 = table.getByRole('textbox', { name: DAY_COPY.fieldLabel(set(2), repsLabel) });
+    const placeholder = Number((await reps2.getAttribute('placeholder')) ?? '6');
+    await reps2.fill(String(placeholder + 2));
+    await table.getByRole('button', { name: DAY_COPY.logLabel(set(2)), exact: true }).click();
+    await table.getByRole('button', { name: DAY_COPY.logLabel(set(3)), exact: true }).click();
+    await table.getByText(/^as\s+set\s+2$/).waitFor();
+    await table.evaluate((el) => el.closest('li')?.scrollIntoView({ block: 'center' }));
   },
   'switcher-switch-held': async (page) => {
     const switcher = page.locator(`nav[aria-label="${ATHLETE_SWITCHER_LABEL}"]`);
