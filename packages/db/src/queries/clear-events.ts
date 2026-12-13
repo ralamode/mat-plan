@@ -1,5 +1,5 @@
 import { HIDE_REASON, type ClearEvent } from '@mat-plan/shared';
-import { and, desc, eq, isNotNull, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 
 import { schema } from '../client';
 import type { HouseholdScope } from '../scope';
@@ -23,12 +23,21 @@ import { isLiveProfile } from '../writers/ownership';
  */
 
 /**
+ * A timestamp rendered as the fixed-format UTC text a token is: six fractional digits, fixed width in
+ * every field, so tokens compare as text in time order. The one place the format is written: the
+ * token read (`hiddenAtText`), the hide clock (`writers/hide.ts`'s `HIDE_CLOCK`) and `db:verify`'s
+ * reads of a transaction's start all go through it.
+ */
+export const tokenTextOf = (ts: SQL | AnyColumn) =>
+  sql<string>`to_char(${ts} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+
+/**
  * `deleted_at`, rendered as the fixed-format UTC text a token is.
  *
  * ⚠️ Used for the SELECT that produces a token and the UPDATE that returns one, so the two can never
  * disagree about the format. Its home before B1-2 was `writers/hide.ts`, which imports it from here.
  */
-export const hiddenAtText = sql<string>`to_char(${schema.entries.deletedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+export const hiddenAtText = tokenTextOf(schema.entries.deletedAt);
 
 /** The owned athlete's entries on one day: the join to `profiles` is the caller's. */
 export function ownedOnDay(args: {
