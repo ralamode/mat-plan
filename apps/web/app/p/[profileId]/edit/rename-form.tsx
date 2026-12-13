@@ -172,7 +172,7 @@ export function RenameForm({
 
   const duplicateMessageId = `${NAME_INPUT_ID}-duplicate`;
   const staleMessageId = `${NAME_INPUT_ID}-stale`;
-  const errorMessageId = `${NAME_INPUT_ID}-error`;
+  const errorMessageId = `${NAME_INPUT_ID}-page-error`;
   /**
    * "Both will show as X" is true only when the two tiles really would be identical — same spelling
    * AND same kind. `collapseWhitespace` is not needed here: `initialName` and the field both pass

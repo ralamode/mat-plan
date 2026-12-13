@@ -19,7 +19,7 @@ const arrived = await vi.hoisted(() => import('@/test/arrived-answer'));
 vi.mock('react', (importOriginal) => arrived.reactWithFirstAnswers(importOriginal));
 
 import { renameAthleteAction } from '@/app/p/profile-actions';
-import { ATHLETE_FORM_COPY, NO_ATHLETE_SAVE } from '@/lib/constants';
+import { ATHLETE_FORM_COPY, NAME_ERROR_ID, NO_ATHLETE_SAVE, RATE_LIMITED } from '@/lib/constants';
 
 import type { ActionState } from '../action-state';
 import { RenameForm } from './rename-form';
@@ -438,6 +438,8 @@ describe('RenameForm — an answer that arrives before hydration (td-unhydrated-
       expect(within(container).getByRole('group', { name: NO_ATHLETE_SAVE })).toBe(
         alert.parentElement,
       );
+      // Its own id, never the name field's error id: one id, one element (round 2 re-check).
+      expect(alert.id).not.toBe(NAME_ERROR_ID);
     });
   });
 
@@ -458,6 +460,28 @@ describe('RenameForm — an answer that arrives before hydration (td-unhydrated-
       arrived.expectOnlyJsdomAutofocusMismatch(await arrived.hydrate(container, ui()));
       expect(document.activeElement).toBe(container.querySelector('[role="group"]'));
       expect(c.region().textContent).toBe('');
+    });
+
+    it('a PAGE-level refusal with focus on <body>: the named wrapper takes focus; a later answer drops the name', async () => {
+      const { container } = arriveWith({ ok: false, error: NO_ATHLETE_SAVE });
+      const c = inContainer(container);
+      arrived.expectOnlyJsdomAutofocusMismatch(await arrived.hydrate(container, ui()));
+      expect(document.activeElement).toBe(
+        within(container).getByRole('group', { name: NO_ATHLETE_SAVE }),
+      );
+      // A hydrated answer INSERTS its alert, which fires: named as well, it would be read twice.
+      vi.mocked(renameAthleteAction).mockResolvedValue({
+        ok: false,
+        error: RATE_LIMITED,
+      } as Awaited<ReturnType<typeof renameAthleteAction>>);
+      await act(async () => {
+        fireEvent.submit(c.nameField().form!);
+      });
+      vi.mocked(renameAthleteAction).mockReset();
+      const alert = container.querySelector('[role="alert"]')!;
+      expect(alert.textContent).toBe(RATE_LIMITED);
+      expect(alert.parentElement?.hasAttribute('role')).toBe(false);
+      expect(alert.parentElement?.hasAttribute('aria-labelledby')).toBe(false);
     });
 
     it('D7: text typed BEFORE hydration reaches state, so the callout follows it', async () => {
