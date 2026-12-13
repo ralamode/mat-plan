@@ -15,7 +15,7 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
-### Two copies of a removed timetable outlive the working tree, and the scan doesn't cover them yet (added 2026-12-12, #1077)
+### Three copies of a removed timetable remain, and the scan does not cover them yet (added 2026-12-13, #1077)
 
 - **What & why it's debt:** #1077 took a real weekly timetable out of the working tree. The data
   inventory's §9 residual 7 lists the copies it could not remove: git history, an applied
