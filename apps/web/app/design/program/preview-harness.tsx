@@ -310,8 +310,16 @@ function DayPreview({ selection }: { selection: PreviewSelection }) {
             : undefined
         }
       />
-      {/* "Add an extra"'s picker (crossing 3, R3): the same fixture the builder's picker lists. */}
-      <DayScreen plan={plan} actions={fake.actions} picker={DAY_PICKER} howTo={previewHowTo} />
+      {/* "Add an extra"'s picker (crossing 3, R3): the same fixture the builder's picker lists.
+          `copiesReps` (L4): the fake's ✓ already copies the set before (`rowCopy`), so the screen
+          shows the copy it stores; the live page passes it once its writer copies too (2c). */}
+      <DayScreen
+        plan={plan}
+        actions={fake.actions}
+        picker={DAY_PICKER}
+        howTo={previewHowTo}
+        copiesReps
+      />
     </>
   );
 }
