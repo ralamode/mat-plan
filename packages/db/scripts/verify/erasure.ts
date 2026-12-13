@@ -145,6 +145,7 @@ import {
   programRefsRows,
   removableAfter,
   WORKOUT_PREFLIGHT_CHECKS,
+  type WorkoutPreflightCheck,
 } from '../../src/erasure/preflight';
 import { type HouseholdScope } from '../../src/scope';
 import { setLocalTimeouts, type Executor } from '../../src/writers/executor';
@@ -368,14 +369,15 @@ async function verifyCatalog(): Promise<void> {
   // PRIV-3 3c-i (R3c-8): the workout and item grains, the same assertions each. That the workout
   // grain scopes every PROGRAM_GRAPH table but the block is a compile error otherwise
   // (`WORKOUT_SCOPES`' `satisfies`, C5); here each walk is graph order, every FK into it that it
-  // does not delete first is its EDGES map exactly, each check guards an edge (but the item's `live`
+  // does not delete first is its EDGES map exactly, each check guards an edge (but the workout's
+  // `assignments`, which guards no key: the walk deletes no assignment, 3c-ii; and the item's `live`
   // and `foreign-prescriptions`, which guard the in-walk `prescriptions → movements` key), and every
   // key inside the walk aborts: the item walk deletes only H's prescriptions, so B's prescription of
   // M must abort `23503`, never be nulled or cascaded.
   const narrower = [
     grainEdges(fks, 'workout', WORKOUT_GRAPH_TABLES, isWorkoutGrain, WORKOUT_EDGES, {
       checks: WORKOUT_PREFLIGHT_CHECKS,
-      edgeless: [],
+      edgeless: ['assignments'],
     }),
     grainEdges(fks, 'item', ITEM_GRAPH_TABLES, isItemGrain, ITEM_EDGES, {
       checks: ITEM_PREFLIGHT_CHECKS,
@@ -3114,8 +3116,9 @@ function locksTaken(exec: Executor): { exec: Executor; locks: number[][] } {
  * (hidden slots, prescription and quantity) with a hidden copy in the other program (kept). Athlete
  * S (a kid) and an adult are each on the program by one open assignment (S also by a closed and a
  * hidden one). Household B mirrors it: a program with a workout and a sibling, an athlete on it with
- * a session, an entry and a target on the sibling, and a copy inside B; that athlete is also on A's
- * shared program by an open assignment (never counted or listed in A's report).
+ * a session, an entry and a target on the sibling, and a copy inside B. That athlete is NOT on A's
+ * shared program: an assignment of theirs to it refuses (`assignments`' foreign half, planted alone
+ * in section 4, _(maintainer, 2026-12-12)_).
  */
 async function workoutFamily(tx: VerifyTx, A_SCOPE: HouseholdScope, B_SCOPE: HouseholdScope) {
   const f = await athleteFamily(tx, A_SCOPE);
@@ -3167,13 +3170,6 @@ async function workoutFamily(tx: VerifyTx, A_SCOPE: HouseholdScope, B_SCOPE: Hou
   const bBlock = await mkTemplateBlock(asTx(tx), B_SCOPE, 'priv-3-3c-i-b-program');
   const bKid = await mkKid(tx, await householdOf(tx, bBlock), 'Workout probe B');
   await mkAssignment(tx, { blockId: bBlock, profileId: bKid, idx: 0 }, WEEKDAYS);
-  // Household B's athlete on A's shared program, by an open assignment: no writer makes it, so it is
-  // planted as the schema allows. The report counts and lists the household's own athletes only.
-  const bOnA = await mkAssignment(
-    tx,
-    { blockId: f.sharedBlock, profileId: bKid, idx: 1 },
-    WEEKDAYS,
-  );
   const bW = await p.day(B_SCOPE, bBlock, 'B workout', 0, movementId);
   const bSibling = await p.day(B_SCOPE, bBlock, 'B sibling', 1, movementId);
   const bSession = await p.sessionOn(bKid, bSibling.workoutId);
@@ -3205,7 +3201,6 @@ async function workoutFamily(tx: VerifyTx, A_SCOPE: HouseholdScope, B_SCOPE: Hou
     bW,
     bSession,
     assignments: await publicIdsOf(tx, 'program_assignments', [sOpen, adultOpen]),
-    bOnA: await publicIdsOf(tx, 'program_assignments', [bOnA]),
   };
 }
 type WorkoutFamily = Awaited<ReturnType<typeof workoutFamily>>;
@@ -3270,16 +3265,12 @@ async function verifyWorkoutRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
       assert.deepEqual(
         dry.onProgram,
         { athletes: 2, adult: 1, child: 1 },
-        `PRIV-3 3c-i: P6c the dry run counts the household's athletes with an open assignment to ${what}'s program, by kind (household B's athlete on it not counted)`,
+        `PRIV-3 3c-i: P6c the dry run counts the household's athletes with an open assignment to ${what}'s program, by kind`,
       );
       assert.deepEqual(
         dry.assignments,
         f.assignments,
-        `PRIV-3 3c-i: P6c the dry run lists the household's open assignments to ${what}'s program, never a closed or hidden one, nor household B's`,
-      );
-      assert.ok(
-        f.bOnA.length === 1 && !dry.assignments.includes(f.bOnA[0]),
-        `PRIV-3 3c-i: P6c household B's athlete's open assignment to ${what}'s program is not in the report's assignments`,
+        `PRIV-3 3c-i: P6c the dry run lists the household's open assignments to ${what}'s program, never a closed or hidden one`,
       );
 
       let report: Awaited<ReturnType<typeof remove>> | undefined;
@@ -3452,7 +3443,9 @@ async function verifyWorkoutRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
   // ── 4 · The checks: each planted alone, own then foreign, refuses naming its check and half ─────
   // Keyed by the foreign key each plant writes through, so a key added to WORKOUT_EDGES does not
   // compile without a row that refuses under its check. `copies` is foreign only: a copy inside the
-  // household is kept (section 1), never a refusal.
+  // household is kept (section 1), never a refusal. `assignments` is foreign only and guards no edge
+  // (`edgeless` below): the household's own athletes on the program are section 1's world, which
+  // removes W.
   type Plant = (f: WorkoutFamily, tx: VerifyTx) => Promise<unknown>;
   // A target is planted live and hidden, so a `deleted_at` filter on the arm turns red.
   const plants: Record<
@@ -3519,8 +3512,37 @@ async function verifyWorkoutRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
       ],
     },
   };
-  const halvesPlanted = (['own', 'foreign'] as const).flatMap((half) =>
-    Object.entries(plants).flatMap(([fk, byHalf]) => {
+  // `assignments` (3c-ii, _(maintainer, 2026-12-12)_): another household's athlete assigned to W's
+  // program, open, closed and hidden, each through the assignment's own key into the block. No app
+  // path makes one, so each is planted as the schema allows. The report still counts and lists the
+  // household's own athletes only.
+  const bOnA =
+    (more: Partial<typeof schema.programAssignments.$inferInsert>): Plant =>
+    (f, tx) =>
+      mkAssignment(tx, { blockId: f.sharedBlock, profileId: f.bKid, idx: 1, ...more });
+  const edgeless: Record<
+    'program_assignments_block_id_program_blocks_id_fk',
+    [WorkoutPreflightCheck, Partial<Record<PreflightHalf, [string, Plant][]>>]
+  > = {
+    program_assignments_block_id_program_blocks_id_fk: [
+      'assignments',
+      {
+        foreign: [
+          ["household B's athlete's open assignment to W's program", bOnA({})],
+          [
+            "household B's athlete's closed assignment to W's program",
+            bOnA({ idx: 2, activeTo: '2026-11-09' }),
+          ],
+          [
+            "household B's athlete's hidden assignment to W's program",
+            bOnA({ idx: 3, deletedAt: new Date() }),
+          ],
+        ],
+      },
+    ],
+  };
+  const halvesPlanted = (['own', 'foreign'] as const).flatMap((half) => [
+    ...Object.entries(plants).flatMap(([fk, byHalf]) => {
       const check = WORKOUT_EDGES[fk as keyof typeof WORKOUT_EDGES];
       assert.ok(
         byHalf.foreign?.length && (check === 'copies' || byHalf.own?.length),
@@ -3528,6 +3550,14 @@ async function verifyWorkoutRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
       );
       return (byHalf[half] ?? []).map((one) => [fk, check, half, ...one] as const);
     }),
+    ...Object.entries(edgeless).flatMap(([fk, [check, byHalf]]) =>
+      (byHalf[half] ?? []).map((one) => [fk, check, half, ...one] as const),
+    ),
+  ]);
+  assert.deepEqual(
+    WORKOUT_PREFLIGHT_CHECKS.filter((c) => !halvesPlanted.some(([, check]) => check === c)),
+    [],
+    'PRIV-3 3c-ii: P6c every workout check has a planted refusal',
   );
   for (const [fk, check, half, what, plant] of halvesPlanted) {
     await rolledBack(async (tx) => {
@@ -3549,6 +3579,11 @@ async function verifyWorkoutRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
         dry.copiesKept,
         f.copies.map((c) => c.publicId).sort(),
         `PRIV-3 3c-i: P6c ${what}: copiesKept lists the household's own copies only, never another household's`,
+      );
+      assert.deepEqual(
+        [dry.onProgram, dry.assignments],
+        [{ athletes: 2, adult: 1, child: 1 }, f.assignments],
+        `PRIV-3 3c-ii: P6c ${what}: the report counts and lists the household's own athletes on the program only, never household B's`,
       );
     });
   }
@@ -3577,6 +3612,15 @@ async function verifyWorkoutRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
       },
       { targets: { own: 1 }, sessions: { foreign: 1 } },
       { check: 'sessions', count: 1 },
+    ],
+    [
+      "S's target on W's prescription and household B's athlete's open assignment to W's program",
+      async (f, tx) => {
+        await f.p.target(f.W.prescriptionId, f.S.id);
+        await bOnA({})(f, tx);
+      },
+      { targets: { own: 1 }, assignments: { foreign: 1 } },
+      { check: 'assignments', count: 1 },
     ],
   ];
   for (const [what, plant, expected, refused] of foreignWins) {
@@ -3621,7 +3665,7 @@ async function verifyWorkoutRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
   });
 
   console.log(
-    `✓ PRIV-3 3c-i: P6c the workout grain removes exactly W (removed, not hidden; a hidden W too), keeps and unlinks its copies in the household and lists them, leaves the sibling, every other row of A and B and the shared catalog as they were, locks exactly W's block, W and W's prescriptions, reports only the household's own athletes on the program, refuses each of the ${WORKOUT_PREFLIGHT_CHECKS.length} checks planted alone (live and hidden), own then foreign, naming the check and half in both modes, lets a foreign row win, reports an athlete put on after the dry run, resolves only a workout of the household's template programs, and resolves it again after the lock`,
+    `✓ PRIV-3 3c-i: P6c the workout grain removes exactly W (removed, not hidden; a hidden W too), keeps and unlinks its copies in the household and lists them, leaves the sibling, every other row of A and B and the shared catalog as they were, locks exactly W's block, W and W's prescriptions, reports only the household's own athletes on the program and refuses another household's (open, closed or hidden), refuses each of the ${WORKOUT_PREFLIGHT_CHECKS.length} checks planted alone (live and hidden), own then foreign, naming the check and half in both modes, lets a foreign row win, reports an athlete put on after the dry run, resolves only a workout of the household's template programs, and resolves it again after the lock`,
   );
 }
 

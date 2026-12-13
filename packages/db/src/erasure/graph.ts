@@ -230,8 +230,9 @@ export function isWorkoutGrain(name: string): boolean {
 /**
  * 🔴 **Every foreign key into a `WORKOUT_GRAPH` table that the walk does not delete first**, by
  * constraint name, with the check that refuses a row of it (`WORKOUT_PREFLIGHT_CHECKS`): as
- * `PROGRAM_EDGES` less the assignment key, which points at the block. `workouts`' own copy key is
- * here because the walk deletes `workouts` last. R3c-8 holds it against `pg_constraint`, exactly:
+ * `PROGRAM_EDGES` less the assignment key, which points at the block (the workout grain's
+ * `assignments` check, foreign only, guards no key: the walk deletes no assignment). `workouts`' own
+ * copy key is here because the walk deletes `workouts` last. R3c-8 holds it against `pg_constraint`, exactly:
  * migration (c)'s `workout_moves` turns it red until it is mapped (R3c-7).
  */
 export const WORKOUT_EDGES = {

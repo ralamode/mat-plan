@@ -878,6 +878,12 @@ describe("the athlete's output (R3-3, PF5, PV1, PV2)", () => {
     expect(lineText(preflightNotes(report('item', { live: { own: 1, foreign: 0 } }))[0])).toMatch(
       /\(live, own\) 1: .* \(a live workout item: they take it out of its workouts in the app first\)$/,
     );
+    // 3c-ii (maintainer, 2026-12-12): another household's athlete on the workout's program is held.
+    expect(
+      preflightNotes(report('workout', { assignments: { own: 0, foreign: 1 } })).map(lineText),
+    ).toEqual([
+      'pre-flight (assignments, foreign) 1: --apply WILL refuse; a row of another household is held for the maintainer, tell the household nothing yet',
+    ]);
   });
 
   it("the athlete's NOT FOUND says yes or no for any other household, and names none (Codex 3)", () => {
@@ -1470,7 +1476,7 @@ describe("remove-workout's and remove-item's output and restatement (R3c-3)", ()
   it('a production dry run with every check 0: the halves, the counts, the id block, the digest', () => {
     const at = { apply: false, printIds: true, blocked: false };
     expect(workoutRemovalLines(HH, W, workoutReport(), at).map(lineText)).toEqual([
-      `${HALVES_PREFIX}targets 0/0, sessions 0/0, entries 0/0, copies 0/0`,
+      `${HALVES_PREFIX}assignments 0/0, targets 0/0, sessions 0/0, entries 0/0, copies 0/0`,
       'copies kept: 2; on the program: 3 (adult 1, child 2)',
       WORKOUT_REMOVAL_HEADING,
       `  ${W}`,

@@ -430,8 +430,9 @@ export type WorkoutErasureReport = ReportBase & {
    * Those open assignments' `public_id`s, sorted, read after the block lock (under `apply`), which
    * `putOn` and `takeOff` wait at: `remove-workout`'s digest covers them (R3c-3), so an athlete put on
    * between the dry run and the apply refuses as a change. No check refuses on them. The household's
-   * own athletes only. Digest input only: never printed and never ledgered as a list; the count
-   * (`onProgram`) is what is shown.
+   * own athletes only: another household's athlete assigned to the program refuses as
+   * `assignments`' foreign half instead (`workoutRefsRows`). Digest input only: never printed and
+   * never ledgered as a list; the count (`onProgram`) is what is shown.
    */
   readonly assignments: readonly string[];
 };
