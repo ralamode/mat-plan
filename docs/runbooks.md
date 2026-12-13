@@ -3513,7 +3513,7 @@ name.** Read:
   **the foreign one decides.**
 - **A `pre-flight (…, own) …: --apply WILL refuse` line, and no foreign one:** the workout goes back
   to the owner, told who and offered the alternative. Who: report (2), and for `targets` this case's
-  STOP 1 `target` arm with `p.household_id = :H` and `t.profile_id, count(*)` selected, grouped by
+  STOP 1 `target` arm, run on its own, with `p.household_id = :H` and `t.profile_id, count(*)` selected, grouped by
   `t.profile_id`, in place of `t.id` (a target is deleted by the hand transaction's step a, and
   report (2) does not list it). Record `refused: asked again`. On an explicit yes, the hand
   transaction below runs it. A run with either line prints no id, no digest and no apply values,
@@ -3627,7 +3627,7 @@ prints `pre-flight checks (own/foreign): …` with the five checks and `hidden w
 n`, never a name. The halves decide as in the workout case: a `foreign` line is `held: maintainer`;
 an `own` line only is `refused: asked again` (for `live`, the household takes the item out of its
 workouts in the app first, then a new dry run). Who to tell for an `own` line: STOP 2 for `logs`, and
-for `targets` and `logged-against` STOP 4's `target` and `logged-against` arms run with
+for `targets` and `logged-against` STOP 4's `target` and `logged-against` arms, those two only, run with
 `p.household_id = :H` in place of `<> :H`, selecting `t.profile_id` or `e.profile_id` with
 `count(*)`, grouped by it, in place of the row id (STOP 2 does not list an entry that names another
 item).
