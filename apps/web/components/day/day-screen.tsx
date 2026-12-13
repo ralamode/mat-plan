@@ -65,6 +65,14 @@ export type DayScreenProps = {
    * workout editor does.
    */
   howTo?: MovementPickerProps['howTo'];
+  /**
+   * **An empty reps field copies the set before** (L4; chunk 3a § L1-2, ruling
+   * lane/day-page/l1-2-copies-reps): its placeholder, the ✓'s predicted value and the "as set n"
+   * line follow `rowCopy`. Unset, the screen behaves as before (the prescription's reps). The chunk
+   * 2 thin slice's 2c sets it in the commit that wires `rowCopy` into the day writer, so what the
+   * screen shows and what the ✓ stores change in one deploy. Reps only, never a load.
+   */
+  copiesReps?: boolean;
 };
 
 /**
@@ -117,20 +125,18 @@ function pinned(actions: DayActions, plan: Pick<DayPlan, 'day' | 'today'>): DayA
   };
 }
 
-export function DayScreen({ plan, actions, moveControl, picker, howTo }: DayScreenProps) {
-  return (
-    <DayBody
-      key={`${plan.profilePublicId}/${plan.day}`}
-      plan={plan}
-      actions={actions}
-      moveControl={moveControl}
-      picker={picker}
-      howTo={howTo}
-    />
-  );
+export function DayScreen(props: DayScreenProps) {
+  return <DayBody key={`${props.plan.profilePublicId}/${props.plan.day}`} {...props} />;
 }
 
-function DayBody({ plan, actions, moveControl, picker, howTo }: DayScreenProps) {
+function DayBody({
+  plan,
+  actions,
+  moveControl,
+  picker,
+  howTo,
+  copiesReps = false,
+}: DayScreenProps) {
   const router = useRouter();
   const headingId = useId();
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
@@ -201,6 +207,7 @@ function DayBody({ plan, actions, moveControl, picker, howTo }: DayScreenProps) 
       day: viewedDay,
       actions: pinned(actions, { day: viewedDay, today }),
       readOnly,
+      copiesReps,
       announce: (text, kind = 'local') => {
         const now = performance.now();
         setSaid((was) => ({
@@ -228,6 +235,7 @@ function DayBody({ plan, actions, moveControl, picker, howTo }: DayScreenProps) 
       today,
       actions,
       readOnly,
+      copiesReps,
       setRowFailed,
       setRowPending,
       setRowShown,

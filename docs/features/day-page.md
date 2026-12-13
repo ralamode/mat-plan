@@ -207,6 +207,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     tapped button, so a field's blur arrives before the ✓'s click and has already sent or reverted
     the edit; `use-change.ts` notes on pointer-down whether an edit was open, and such a click saves
     a change that is still open or does nothing. A keyboard press reads the row as it is.
+    **A Change or Undo is sent once,** whatever reaches it before the row re-renders: the ✕'s press
+    watch sends from a timer, outside React, so `commit` and `undo` check a ref (`amendInFlight`), not
+    only the last render's `r.pending`.
 16. 🔴 **A number that is not saved never looks logged** (invariant 10's rule for Change). Typed
     over, a field drops the green edge (`CHANGED_FIELD_CLASS`) and the row says "Not saved. Was
     30 lb." with a ✕ (cancel); a failed save keeps the typed number, says "Couldn't save. Still
@@ -589,6 +592,49 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       Remove then Undo, and a closed day with `1012.5` written into its logged cells (a CSS
       capacity probe: no reachable closed day holds one; board day-page-11). ⚠️ Not reached: the
       line after a move (no Move day control on the preview until the move integration).
+    - **A copied set's "as set n"** (invariant 32) is its own `text-xs` line under the logged reps,
+      breaking only after "as": the reps column's content is 52px (`w-14` less `px-0.5`), or
+      2.9rem at `compact:`, and "as set 12" at 12px Geist is about 56px, wider than either. The
+      space in "set 12" is a no-break space, so the number never leaves "set". The walk ticks a
+      copied set and measures it.
+
+32. 🔴 **An empty reps field copies the set before, by the writer's own rule** (Beta 1 L4; chunk 3a
+    L1-2, [plan](../plans/beta1-g1-3a-day-page.md) § L1-2). **Off unless the page passes
+    `copiesReps`** (`DayScreenProps`): the live page passes it in the commit that makes its writer
+    copy (2c), so what the screen shows and what the ✓ stores change in one deploy; the preview
+    passes it, since its fake already copies.
+    - **One rule:** `rowCopy` (`@mat-plan/shared`, value-origins.ts) over the rows **as the writer
+      will hold them**: each set row reports the reps it has saved or in flight (`useRow`'s
+      `saved`) to its `SetItem` (`useReports`, a layout effect, only where the page copies), so a
+      fast ✓ on set 3 while set 2 is still saving copies set 2's. 🔴 Never what a tap kept behind a
+      save shows: Server Actions run one at a time in the order sent, and a kept tap is sent after
+      the answer, so set 3's ✓ reaches the writer before set 2's kept un-tick (#1066 F1). A row
+      with a write or kept tap and nothing saved reports `busy`. When a ✓'s stored reps differ from
+      the predicted ones, the row claims no source.
+      `readTyped` fills with `fillRowWithOrigins`, the writer's fill, and predicts `copiedFrom`
+      from its origins, an un-ticked set's held origins included (L5).
+    - **The copy is a placeholder, never a value, and is never sent:** typing "10" gives "10", and
+      an empty ✓ sends no `reps` key (the writer fills and marks it `copied`; a sent number would be
+      `typed` for good). Muted with `placeholder:text-muted-foreground` (AA on the card).
+    - **Said:** each empty reps field is described by a hidden hint ("12 reps, as set 2"), one
+      sentence; the item's copy line ("Sets 3–4 copy set 2 (12). Change any that differ.") is seen,
+      not described, one per run of adjacent sets that copy one set, naming only sets whose reps
+      field shows empty (not typed, not `busy`). A ✓ that took the copy says "… logged, copied from set 2";
+      one with reps typed (even equal to the copy) says "… logged".
+    - **The logged cell** reads "as set n" while set n shows logged with the same reps, "copied"
+      otherwise (set n un-ticked or changed). `rowResultSchema` carries no origins, so a write's
+      set is this visit's prediction (`Override.copiedFrom`) until the page's data shows
+      `origins.reps`; an un-tick keeps it for the re-tick that restores the entry. Where the page
+      offers Change, a logged set's reps are a Change field, and the note sits under it until a
+      number is typed over it (the e2e walk caught its absence there; the unit mount has no Change
+      unless asked). There it **sits inside the field's 44px box**, over a 1rem bottom padding
+      (`pb-4`), taking no taps and describing the field, so the row keeps its height when the save
+      answers and when a keystroke drops the note (#1066 UX P1-1). The field stays 44px: L16's
+      target check fails a shorter one. Where the note may need two lines, a compact table (a phone with large text) or "as set 10"
+      and up, it flows under the field and the row grows: a known exception, since inside it
+      would grow upward over the number.
+    - Tests: `set-rows.test.tsx` "L4: an empty reps field copies the set before",
+      `row-values.test.ts` "the copy from the set before".
 
 ## Recorded differences from the prototype (v12)
 
@@ -601,6 +647,10 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
   focus outline outside the ✓.
 - "N not saved" shows beside a workout's progress while a save has failed.
 - A Reload button appears on a refusal that means the page is out of date.
+
+**Accepted by the maintainer (2026-12-12, board#93):** L4's copy line sits under the set table,
+before "+ Add set", not above the first later set as in the prototype: placed there, it would move
+the rows under a thumb each time a ✓ changes which sets copy.
 
 **Calls made inside the step's row:**
 

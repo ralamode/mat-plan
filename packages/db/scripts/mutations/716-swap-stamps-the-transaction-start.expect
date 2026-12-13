@@ -1,0 +1,1 @@
+chunk 2 D5: 🔴 HIDE_CLOCK is read only as the two hides' deleted_at, after hideRows' FOR UPDATE and after the swap's live read of its holder (uses 2, stamps 1

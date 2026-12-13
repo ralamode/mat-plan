@@ -6,9 +6,12 @@ import {
   newId,
   ROW_REFUSAL,
   slotQuantity,
+  VALUE_ORIGIN,
   type DayItem,
   type DayRow,
   type DayWorkout,
+  type HeldRow,
+  type RowCopy,
   type RowRefusal,
   type RowResult,
   type RowValues,
@@ -77,11 +80,22 @@ type Logged = { entryPublicId: string; values: RowValues };
  *   page's data has shown the set empty since: until then, data still showing the entry is data
  *   that has not caught up; after it, the entry shown again (possibly the same id: another phone's
  *   ✓, or this phone's ✓ whose answer was lost) is the truth, and the override ends.
+ *
+ * `copiedFrom` (L4, chunk 3a § L1-2): the set the entry's reps say they came from, as this visit
+ * predicted it (`readTyped`): a write's answer carries no origins, so the logged cell reads this
+ * until the page's data takes over, and an un-tick keeps it for the re-tick that restores it.
  */
-type Override =
+type Override = (
   | ({ kind: 'logged'; planValues: RowValues | null } & Logged)
   | ({ kind: 'amended'; lagging: RowValues[]; planShown: boolean } & Logged)
-  | ({ kind: 'unticked'; hiddenAt: string | null; sawEntry: boolean; sawEmpty: boolean } & Logged);
+  | ({ kind: 'unticked'; hiddenAt: string | null; sawEntry: boolean; sawEmpty: boolean } & Logged)
+) & { copiedFrom: number | null };
+
+/** The set a stored row's reps were copied from (L4), read from its origins; `null` otherwise. */
+function copiedFromOrigins(origins: { reps?: { origin: string; set?: number } } | undefined) {
+  const reps = origins?.reps;
+  return reps?.origin === VALUE_ORIGIN.copied ? (reps.set ?? null) : null;
+}
 /**
  * A row's message.
  * - `counts`: a ✓ that did not save, which the workout counts as "not saved". A number the field
@@ -188,7 +202,9 @@ export type ShownReport = (set: number, shown: boolean | undefined) => void;
 
 /** A write in flight. An un-tick keeps the numbers it removes, shown as text until the row is quiet. */
 type Pending =
-  { write: 'tick'; shown: RowValues } | { write: 'untick'; values: RowValues } | { write: 'amend' };
+  | { write: 'tick'; shown: RowValues; copiedFrom: number | null }
+  | { write: 'untick'; values: RowValues }
+  | { write: 'amend' };
 
 /**
  * A tap kept while a ✓ or un-tick saves (PERF-3 PR 3): what the person asked the row to show, not
@@ -203,6 +219,12 @@ export function useRow(
   item: DayItem,
   row: DayRow,
   onShown?: ShownReport,
+  /**
+   * What an empty reps field on this set copies (L4, chunk 3a § L1-2): `rowCopy`'s answer over the
+   * rows as the set table shows them, `null` where the page does not copy (`copiesReps` unset) or
+   * nothing is copied. Its placeholder, whether an empty ✓ can log, and what that ✓ shows.
+   */
+  copy: RowCopy | null = null,
 ) {
   const day = useDay();
   const rowKey = rowKeyOf(workoutKey, item, row);
@@ -343,6 +365,13 @@ export function useRow(
    * `clientId`, which settles it (UX review of L1-5, P1-1).
    */
   const [unsure, setUnsure] = useState(false);
+  /** The set the settled entry's reps were copied from (L4): this visit's prediction, else the read's. */
+  const settledCopiedFrom: number | null =
+    settled === null
+      ? null
+      : override?.kind === 'logged' || override?.kind === 'amended'
+        ? override.copiedFrom
+        : copiedFromOrigins(fromPlan?.origins);
   /** What the row holds through a ✓ or un-tick and the tap kept behind it. */
   const through: RowValues | null =
     pending?.write === 'tick'
@@ -363,6 +392,15 @@ export function useRow(
       ? (saved ?? through)
       : null
     : saved;
+  /** The set the reps the row shows logged were copied from (L4): its logged cell's "as set n". */
+  const copiedFrom: number | null =
+    logged === null
+      ? null
+      : pending?.write === 'tick'
+        ? pending.copiedFrom
+        : settled
+          ? settledCopiedFrom
+          : (unticked?.copiedFrom ?? null);
   /** The entry a Change edits: only once stored, so never during a ✓, an un-tick or a kept tap. */
   const entry: Logged | null =
     pending?.write === 'tick' || pending?.write === 'untick' || tapKept ? null : settled;
@@ -511,6 +549,8 @@ export function useRow(
           ...(override?.kind === 'amended' ? override.lagging : []),
         ],
         planShown: fromPlan?.entryPublicId === target.entryPublicId,
+        // An amend sends every number: reps sent as they were keep their origin (`rowOrigins`).
+        copiedFrom: result.values.reps === target.values.reps ? settledCopiedFrom : null,
       });
       setError(null);
     } else if (result.reason === ROW_REFUSAL.closed_day) {
@@ -585,20 +625,30 @@ export function useRow(
   }
 
   /** What a ✓ or re-tick stored, held until the page's data shows it. */
-  function storedFrom(result: RowResult & { ok: true }): Override {
+  function storedFrom(result: RowResult & { ok: true }, copiedFrom: number | null): Override {
     return {
       kind: 'logged',
       entryPublicId: result.entryPublicId,
       values: result.values,
       planValues: fromPlan?.values ?? null,
+      copiedFrom,
     };
   }
 
-  async function log(values: RowValues, shown: RowValues) {
+  /**
+   * A new ✓. `copiedFrom`: the set its reps will say they came from (`readTyped`); `copying`: they
+   * are a copy of it, nothing typed, so the sentence says so (L4: "copied from set n" only then).
+   */
+  async function log(
+    values: RowValues,
+    shown: RowValues,
+    copiedFrom: number | null,
+    copying = false,
+  ) {
     if (!workout.workoutPublicId || !item.prescriptionPublicId) return;
     const clientId = attempt && sameValues(attempt.values, values) ? attempt.clientId : newId();
     setAttempt({ clientId, values });
-    start({ write: 'tick', shown });
+    start({ write: 'tick', shown, copiedFrom });
     const result = await settle(() =>
       day.actions.logRow({
         clientId,
@@ -614,7 +664,15 @@ export function useRow(
     if (result.ok) {
       setAttempt(null);
       setTextState(EMPTY_TEXT);
-      succeed(storedFrom(result), DAY_COPY.announce.logged(rowName(item, row)));
+      // Stored reps other than the predicted ones did not come from the predicted set: the row
+      // claims no source until the page's data says one (L4; `rowResultSchema` carries no origins).
+      const from = result.values.reps === shown.reps ? copiedFrom : null;
+      succeed(
+        storedFrom(result, from),
+        copying && from !== null
+          ? DAY_COPY.announce.loggedCopied(rowName(item, row), from)
+          : DAY_COPY.announce.logged(rowName(item, row)),
+      );
       return;
     }
     // A `clientId` refused as `own_hidden` is not sent again: the next try mints a new one.
@@ -623,7 +681,7 @@ export function useRow(
   }
 
   async function retick(token: Override & { kind: 'unticked' }, hiddenAt: string) {
-    start({ write: 'tick', shown: token.values });
+    start({ write: 'tick', shown: token.values, copiedFrom: token.copiedFrom });
     const result = await settle(() =>
       day.actions.retickRow({
         profilePublicId: day.profilePublicId,
@@ -635,18 +693,19 @@ export function useRow(
     setPending(null);
     if (result.ok) {
       setTextState(EMPTY_TEXT);
-      succeed(storedFrom(result), DAY_COPY.announce.logged(rowName(item, row)));
+      succeed(storedFrom(result, token.copiedFrom), DAY_COPY.announce.logged(rowName(item, row)));
       return;
     }
-    // The token is gone (a reload would show the row empty): log it as a new ✓ instead.
+    // The token is gone (a reload would show the row empty): log it as a new ✓ instead. Its numbers
+    // are sent as they were held, so the writer keeps their origins, a copy's set included.
     if (result.reason === ROW_REFUSAL.not_found && canLog) {
-      await log(token.values, token.values);
+      await log(token.values, token.values, token.copiedFrom);
       return;
     }
     fail(result.reason, 'tick');
   }
 
-  async function untick(entry: Logged) {
+  async function untick(entry: Logged, copiedFrom: number | null) {
     start({ write: 'untick', values: entry.values });
     const result = await settle(() =>
       day.actions.untickRow({
@@ -669,6 +728,7 @@ export function useRow(
           hiddenAt: result.hiddenAt ?? null,
           sawEntry: fromPlan?.entryPublicId === result.entryPublicId,
           sawEmpty: false,
+          copiedFrom,
         },
         DAY_COPY.announce.unticked(rowName(item, row)),
       );
@@ -838,21 +898,38 @@ export function useRow(
       return;
     }
     if (!canWrite) return;
-    if (settled) return untick(settled);
+    if (settled) return untick(settled, settledCopiedFrom);
 
     if (unticked?.hiddenAt) {
       // Re-tick when nothing new was typed: no field (a Check, a removed prescription), the field
       // untouched since the un-tick, or the same number typed again in the same unit.
       const left = textOf(item, unticked.values);
       const untouched = !hasField || sameText(text, left);
-      const read = hasField ? readTyped(item, text) : null;
+      const read = hasField ? readTyped(item, text, { copy }) : null;
       const same = read?.ok && !read.empty && sameValues(read.values, unticked.values);
       if (untouched || same) return retick(unticked, unticked.hiddenAt);
     }
     if (!canLog) return;
     // H9 (12d-ii): a row un-ticked this visit whose load was logged in another unit is never
     // filled from the prescription: the load must be typed.
-    const read = readTyped(item, text, { fillQuantity: retypeFrom === null });
+    // What an un-ticked set held, origins included, so a reps sent unchanged keeps a held copy's
+    // set (L5): this visit's un-tick, or the read's after a reload (L1-1).
+    const held: HeldRow | undefined = unticked
+      ? {
+          values: unticked.values,
+          ...(unticked.copiedFrom === null
+            ? {}
+            : {
+                origins: {
+                  quantities: [],
+                  reps: { origin: VALUE_ORIGIN.copied, set: unticked.copiedFrom },
+                },
+              }),
+        }
+      : !fromPlan && override === null
+        ? row.unticked
+        : undefined;
+    const read = readTyped(item, text, { fillQuantity: retypeFrom === null, copy, held });
     if (!read.ok) {
       showError({
         // Named with both units, so nobody types the old unit's number into the new unit's field.
@@ -869,7 +946,7 @@ export function useRow(
       return;
     }
     // The un-tick token stays until this ✓ succeeds, so a failed one can still be re-ticked.
-    await log(read.values, read.shown);
+    await log(read.values, read.shown, read.copiedFrom, text.reps.trim() === '');
   }
 
   return {
@@ -882,6 +959,17 @@ export function useRow(
     otherUnit,
     error: shownError,
     logged,
+    /**
+     * What the writer holds once a ✓ or un-tick in flight lands, a tap kept behind it aside (a
+     * Change in flight still gives the old values: filed with #1066's re-check): Server
+     * Actions run one at a time, in the order sent, and a kept tap is sent only after the answer,
+     * so a later set's ✓ copies from this, not from what a kept tap shows (L4).
+     */
+    saved,
+    /** The set the reps shown logged were copied from (L4), for the logged cell's "as set n". */
+    copiedFrom,
+    /** What an empty reps field copies (L4): its placeholder and hint. */
+    copy,
     /**
      * Shown as muted text, not logged: an un-ticked row with no field (a Check, a removed
      * prescription), and any row not yet quiet (PERF-3 PR 3), so its field comes back once, filled.

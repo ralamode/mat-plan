@@ -22,7 +22,8 @@ import { NameField } from '@/components/ui/name-field';
  * the same fields, so the two cannot drift).
  *
  * - **Days are checkboxes in four columns**, 44px tall: seven in one row would leave 43px each at
- *   360px. Each is named by the full weekday; the visible text is the short one.
+ *   360px. Fewer columns at large text (`DaysFieldset`). Each is named by the full weekday; the
+ *   visible text is the short one.
  * - **A day that already has the workout is shown ticked and inactive**, with "has it": the
  *   once-a-day rule is visible before the tap, and the skip message is only the backstop.
  * - **A full day (`MAX_DAY_SLOTS`) is shown unticked and inactive**, with "full" (7b-i), the same
@@ -74,6 +75,13 @@ export function DaysLabelFields({
  * The days, Monday first, in four 44px-tall columns. The week editor's add form says the once-a-day
  * rule under them; 10b's Copy dialog asks for optional days and says nothing (a new copy has no day
  * that "has it").
+ *
+ * - **Fewer columns when the grid is narrow** (a container query on its own width): three below
+ *   12.5rem, two below 9.25rem, so a day is never narrower than 2.75rem (44px), the room "Wed" and
+ *   "has it" need inside the padding at 200% text. Four need 4 × 2.75 + 3 gaps × 0.5 = 12.5rem;
+ *   three need 9.25rem. Without it, 200% text on a 360px phone (a 148px grid) left each day ~31px
+ *   and "Wed" ran over the box. Below 9.25rem both queries match and two columns win: Tailwind
+ *   emits `@max-*` container rules widest first, whatever the class order.
  */
 export function DaysFieldset({
   idPrefix,
@@ -124,58 +132,60 @@ export function DaysFieldset({
       aria-invalid={error ? true : undefined}
     >
       <legend className="mb-2 text-sm font-medium">{legend}</legend>
-      <div className="grid grid-cols-4 gap-2">
-        {MONDAY_FIRST.map((day) => {
-          const has = hasIt.has(day);
-          // "Has it" wins: a full day that already has the workout is skipped, not refused.
-          const isFull = !has && full.has(day);
-          const isRest = !has && !isFull && rest.has(day);
-          const inactive = has || isFull || isRest;
-          const checked = has || (!isFull && !isRest && days.has(day));
-          return (
-            <label
-              key={day}
-              // Stacked: at 360px a column is ~70px, too narrow for a box, "Wed" and "has it"
-              // side by side.
-              className={cn(
-                'flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-lg border px-1 py-1 text-sm',
-                inactive && 'text-muted-foreground',
-              )}
-            >
-              <input
-                type="checkbox"
-                checked={checked}
-                aria-disabled={inactive || undefined}
-                aria-label={
-                  has
-                    ? hasItLabel(day)
-                    : isFull
-                      ? dayFullLabel(day)
-                      : isRest && restLabel
-                        ? restLabel(day)
-                        : dayLabel(day)
-                }
-                onChange={() => {
-                  if (inactive) return;
-                  const next = new Set(days);
-                  if (next.has(day)) next.delete(day);
-                  else next.add(day);
-                  onDays(next);
-                }}
-                // Dimmed, so a day that has it does not look like one the person ticked.
-                className="size-4 aria-disabled:opacity-50"
-              />
-              <span aria-hidden className="text-center whitespace-nowrap">
-                {weekdayName(day, 'short')}
-                {inactive ? (
-                  <span className="block text-xs">
-                    {has ? WEEK_COPY.hasIt : isFull ? WEEK_COPY.full : DAYS_COPY.rest}
-                  </span>
-                ) : null}
-              </span>
-            </label>
-          );
-        })}
+      <div className="@container">
+        <div className="grid grid-cols-4 gap-2 @max-[12.5rem]:grid-cols-3 @max-[9.25rem]:grid-cols-2">
+          {MONDAY_FIRST.map((day) => {
+            const has = hasIt.has(day);
+            // "Has it" wins: a full day that already has the workout is skipped, not refused.
+            const isFull = !has && full.has(day);
+            const isRest = !has && !isFull && rest.has(day);
+            const inactive = has || isFull || isRest;
+            const checked = has || (!isFull && !isRest && days.has(day));
+            return (
+              <label
+                key={day}
+                // Stacked: at 360px a column is ~70px, too narrow for a box, "Wed" and "has it"
+                // side by side.
+                className={cn(
+                  'flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-lg border px-1 py-1 text-sm',
+                  inactive && 'text-muted-foreground',
+                )}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  aria-disabled={inactive || undefined}
+                  aria-label={
+                    has
+                      ? hasItLabel(day)
+                      : isFull
+                        ? dayFullLabel(day)
+                        : isRest && restLabel
+                          ? restLabel(day)
+                          : dayLabel(day)
+                  }
+                  onChange={() => {
+                    if (inactive) return;
+                    const next = new Set(days);
+                    if (next.has(day)) next.delete(day);
+                    else next.add(day);
+                    onDays(next);
+                  }}
+                  // Dimmed, so a day that has it does not look like one the person ticked.
+                  className="size-4 aria-disabled:opacity-50"
+                />
+                <span aria-hidden className="text-center whitespace-nowrap">
+                  {weekdayName(day, 'short')}
+                  {inactive ? (
+                    <span className="block text-xs">
+                      {has ? WEEK_COPY.hasIt : isFull ? WEEK_COPY.full : DAYS_COPY.rest}
+                    </span>
+                  ) : null}
+                </span>
+              </label>
+            );
+          })}
+        </div>
       </div>
       {said ? (
         <p

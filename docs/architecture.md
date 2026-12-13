@@ -355,11 +355,11 @@ branch was already excluded for the adjacent reason — a rail pointing at the p
 full reader audit are in [delete-and-restore.md](./features/delete-and-restore.md); this is the shape.
 
 🔴 **Two things decide everything else here.** A hide event is `(profile, day, deleted_at)` carried
-as **fixed-format UTC text** — one transaction shares one `now()`, so a folded row is one event, and
-the token never passes through a JS `Date` (Postgres keeps microseconds, a `Date` keeps
-milliseconds). And `ON DELETE CASCADE` is **hard-delete only**, so a hidden entry keeps **live
-children**: every reader must reach ownership through the parent, or it returns the sets of a row
-the person deleted.
+as **fixed-format UTC text** — one transaction shares one clock, read after its first hide's lock,
+so a folded row is one event, and the token never passes through a JS `Date` (Postgres keeps
+microseconds, a `Date` keeps milliseconds). And `ON DELETE CASCADE` is **hard-delete only**, so a
+hidden entry keeps **live children**: every reader must reach ownership through the parent, or it
+returns the sets of a row the person deleted.
 
 **The app's first caller (V1-24 3b-bw).** A blank Save on a weigh-in reaches `writers/hide.ts`
 through `writers/single-value.ts`'s `clearBodyweight`: it opens the transaction, locks the one row
@@ -389,7 +389,7 @@ sequenceDiagram
 
   P->>W: hide [ids] on (profile, day)
   W->>DB: one tx — every id owned, that day? else notFound
-  DB-->>W: deleted_at = now() · ONE token
+  DB-->>W: deleted_at = HIDE_CLOCK (one per tx, after the lock) · ONE token
   W-->>P: hiddenAt (six-digit UTC text)
   Note over DB,R: children keep deleted_at IS NULL —<br/>readers reach ownership through the PARENT
   R->>DB: month export · adherence · amends
@@ -416,7 +416,7 @@ sequenceDiagram
   alt nothing live
     W-->>P: ok · count 0 (or a replay's count)
   else
-    W->>DB: deleted_at = now() · hide_reason = clear_day · ONE token
+    W->>DB: deleted_at = HIDE_CLOCK · hide_reason = clear_day · ONE token
     W-->>P: ok · count (no token leaves the action)
   end
 

@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/hide.ts b/packages/db/src/writers/hide.ts
+index 0d7ec0d9..6c439d39 100644
+--- a/packages/db/src/writers/hide.ts
++++ b/packages/db/src/writers/hide.ts
+@@ -183,6 +183,7 @@ async function hideRows(
+   // Ownership is `isLiveProfile` itself — an inner join to `profiles` plus its conjunct — never a
+   // copy of them (the seam: a PUBLIC id from the request, resolved inside the scope). Matching on the day too is what makes a
+   // wrong-day id indistinguishable from a foreign one, which is the single message Decision 5 wants.
++  await exec.execute(sql`select ${HIDE_CLOCK}`);
+   const owned = await exec
+     .select({
+       id: schema.entries.id,
