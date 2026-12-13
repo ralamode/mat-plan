@@ -264,7 +264,9 @@ export function useChange(
     // A Change in flight cannot be called back: Escape then would say "cancelled" over a write
     // that still lands (the ✕ is invisible then, for the same reason). `amendInFlight` too: a ✕
     // clicked after the press watch's timer has sent, before the next render, reads `r.pending`
-    // false and would say "cancelled" just before the save says "changed".
+    // false and would say "cancelled" just before the save says "changed". Its press watch stays
+    // set: `callOff` then finds the row saved or saving, or after a failed save sends it again only
+    // if focus has left the row, as leaving it would.
     if (r.pending || amendInFlight.current) return;
     cancelling.current = false;
     // The ✕'s click (or Escape) is the cancel the press watch was waiting for.
