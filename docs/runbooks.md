@@ -3468,7 +3468,8 @@ UNION ALL
 SELECT 'entries', e.profile_id, count(*) FROM entries e JOIN prescriptions x ON x.id = e.prescription_id
   JOIN profiles p ON p.id = e.profile_id
  WHERE x.workout_id = :W AND p.household_id = :H GROUP BY e.profile_id;
--- REPORT (3): every copy of it, in this program or another (as the program case's (3)).
+-- REPORT (3): every copy of it, in this program or another (as the program case's (3), but each
+-- answer is keep or remove only: "clear that name" for a workout's copy waits for PRIV-3 3c-iii).
 SELECT c.id, c.public_id, c.block_id FROM workouts c WHERE c.copied_from_workout_id = :W;
 -- REPORT (4): the household's own items only this workout used. A legacy prescription's workout_id
 -- is NULL, hence IS DISTINCT FROM rather than <>.
@@ -3512,8 +3513,9 @@ name.** Read:
   **the foreign one decides.**
 - **A `pre-flight (…, own) …: --apply WILL refuse` line, and no foreign one:** the workout goes back
   to the owner, told who and offered the alternative. Who: report (2), and for `targets` this case's
-  STOP 1 `target` arm with `p.household_id = :H` (a target is deleted by the hand transaction's step
-  a, and report (2) does not list it). Record `refused: asked again`. On an explicit yes, the hand
+  STOP 1 `target` arm with `p.household_id = :H` and `t.profile_id, count(*)` selected, grouped by
+  `t.profile_id`, in place of `t.id` (a target is deleted by the hand transaction's step a, and
+  report (2) does not list it). Record `refused: asked again`. On an explicit yes, the hand
   transaction below runs it. A run with either line prints no id, no digest and no apply values,
   only that `--apply` refuses.
 - `copies kept: n; on the program: n (adult a, child c)`, once no pre-flight line printed. The
@@ -3545,7 +3547,8 @@ proof, the `unknown` read-back (a dry run that says the workout is not in this h
 **Apply (the hand transaction, told who and accepted).** Lock the program first, as above: the
 app's writers take the program, then its workouts (`saveWorkout` locks the block, then every workout
 of it), so this is their order. Then `SELECT id FROM workouts WHERE id = :W FOR UPDATE;` and `SELECT id FROM prescriptions WHERE
-workout_id = :W FOR UPDATE;`, which stop a log against it, then:
+workout_id = :W FOR UPDATE;`, which stop a log against it. Re-run STOP 1 (0 rows, or `ROLLBACK`):
+its assignment arm guards no key, so a row that landed since would not abort the delete. Then:
 
 | Step | Table                     | Scoped by                                                      |
 | ---- | ------------------------- | -------------------------------------------------------------- |
@@ -3625,7 +3628,9 @@ n`, never a name. The halves decide as in the workout case: a `foreign` line is 
 an `own` line only is `refused: asked again` (for `live`, the household takes the item out of its
 workouts in the app first, then a new dry run). Who to tell for an `own` line: STOP 2 for `logs`, and
 for `targets` and `logged-against` STOP 4's `target` and `logged-against` arms run with
-`p.household_id = :H` in place of `<> :H` (STOP 2 does not list an entry that names another item).
+`p.household_id = :H` in place of `<> :H`, selecting `t.profile_id` or `e.profile_id` with
+`count(*)`, grouped by it, in place of the row id (STOP 2 does not list an entry that names another
+item).
 Every run prints the total; only a dry run with every count at 0 also prints the id, under `ITEM TO
 REMOVE — read it back against the ledger's remove answer`, the digest and the apply values. A
 `40P01` or `55P03`, the proof, the `unknown` read-back, the `unset`, the freeze and the ledger are
@@ -3781,7 +3786,8 @@ program (the `on the program:` line is told, not recorded); never which check re
 `target: item <public_id> renamed`. Outcome `committed` is `removed`; `unknown` is `pending` until
 its read-back; `refused: asked again` and `held: maintainer` are `pending`. The run's kept copies are
 answers written once on its first entry (`<public_id> keep`, `<public_id> clear the name` or
-`<public_id> remove`), never targets.
+`<public_id> remove`), never targets. A workout's kept copy takes `keep` or `remove` only: its "clear
+the name" waits for `PRIV-3` 3c-iii.
 
 **Kept:** 7 days and 6 hours after its apply, as every entry (§ "The deletion ledger"), whether it
 follows an athlete erasure (no second branch is cut, and a replay re-applies it from this entry) or

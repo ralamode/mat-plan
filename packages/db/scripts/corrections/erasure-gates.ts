@@ -1204,6 +1204,14 @@ export const REMOVAL_HEADING =
 export const KEPT_COPIES_LINE =
   'COPIES KEPT (their link to the program is cleared; ask keep, clear the name, or remove for each)';
 
+/**
+ * The workout grain's line before its kept copies (R3c-6): keep or remove only. A "clear the name"
+ * answer for a workout's copy waits for `PRIV-3` 3c-iii, so no workout entry waits on an answer
+ * with no end date.
+ */
+export const WORKOUT_KEPT_COPIES_LINE =
+  'COPIES KEPT (their link to the removed workout is cleared; ask keep or remove for each)';
+
 /** The start of the digest line, in both modes; `db:verify` reads the value after it. */
 export const REMOVAL_DIGEST_PREFIX = 'removal digest: ';
 
@@ -1361,7 +1369,7 @@ export function workoutRemovalLines(
     ...counts,
     note(WORKOUT_REMOVAL_HEADING),
     note(`  ${workoutPublicId}`),
-    note(KEPT_COPIES_LINE),
+    note(WORKOUT_KEPT_COPIES_LINE),
     ...(report.copiesKept.length === 0
       ? [note('  none')]
       : report.copiesKept.map((id) => note(`  ${id}`))),

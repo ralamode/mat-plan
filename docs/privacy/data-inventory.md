@@ -1426,8 +1426,8 @@ whose row it was. **A workout or item removal run by `remove-workout` or `remove
 `public_id`, the workout's or item's `public_id`, for a workout its kept copies' `public_id`s with
 the household's answer and a count of adult athletes told (the adults on the program it leaves,
 counted by `profiles.kind`, never listed), the outcome (`refused: asked again` when only the
-household's own rows refer to it; `held: maintainer` when another household's do, whatever the
-household's own), the target host and the dates; never which check refused, whose row it was, or who
+household's own rows refer to it; `held: maintainer` when another household's do, or another
+household's athlete is assigned to the workout's program, whatever the household's own), the target host and the dates; never which check refused, whose row it was, or who
 is on the program. Every entry, at every grain, also holds one target line naming the id it is about
 and its state (`pending`, `removed`, `renamed`, `reversing` or `reversed`; runbooks.md → "How an entry
 is written"), and is kept 7 days and 6 hours after its apply (`OPS-3`, 2026-12-10; item entries were

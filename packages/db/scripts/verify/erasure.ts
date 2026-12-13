@@ -80,6 +80,7 @@ import {
   ITEM_REMOVAL_HEADING,
   itemRemovalDigest,
   ONE_REMOVAL_RUNBOOK,
+  WORKOUT_KEPT_COPIES_LINE,
   WORKOUT_REMOVAL_HEADING,
   workoutRemovalDigest,
 } from '../corrections/erasure-gates';
@@ -6249,7 +6250,11 @@ async function verifyRemoveOneEntries(ctx: VerifyContext): Promise<void> {
       return {
         target: f.W.workoutPublicId,
         removed: f.W.rows,
-        block: [`  ${f.W.workoutPublicId}`, KEPT_COPIES_LINE, ...copies.map((c) => `  ${c}`)],
+        block: [
+          `  ${f.W.workoutPublicId}`,
+          WORKOUT_KEPT_COPIES_LINE,
+          ...copies.map((c) => `  ${c}`),
+        ],
         counts: 'copies kept: 2; on the program: 2 (adult 1, child 1)',
         digest: (household) =>
           workoutRemovalDigest(household, f.W.workoutPublicId, {
@@ -6682,6 +6687,7 @@ async function verifyOneRemovalEntry(
           (l) =>
             l === '  none' ||
             l === KEPT_COPIES_LINE ||
+            l === WORKOUT_KEPT_COPIES_LINE ||
             new RegExp(`^  ${UUID.source}$`, 'i').test(l),
         ),
         `${tag}: the id block holds ids only (${what})`,
