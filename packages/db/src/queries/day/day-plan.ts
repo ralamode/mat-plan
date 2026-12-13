@@ -226,8 +226,6 @@ export async function resolveDayPlan(
         // assignments, so a live workout logged on a day no assignment covers any more keeps both
         // (its program is then not in `programs`).
         return {
-          // Shows only logged rows, so it holds no un-ticked set.
-          workoutId: null,
           programPublicId: first.blockLive ? first.programPublicId : null,
           workoutPublicId: first.workoutLive ? first.workoutPublicId : null,
           // R2: a workout that left the week has no label.
@@ -241,6 +239,8 @@ export async function resolveDayPlan(
             first.workoutId !== null && first.workoutLive
               ? prescriptions.filter((p) => p.workoutId === first.workoutId)
               : [],
+          // Shows only logged rows, so it holds no un-ticked set.
+          workoutId: null,
           rows,
         };
       }),
