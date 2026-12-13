@@ -116,11 +116,7 @@ describe('a plain Move back (the move left a day that is not the workout’s fir
     const p = plan();
     show(p, later(p), [{ ok: true, fromDay: p.day, toDay: later(p) }]);
     await tap('Move Conditioning');
-    const text = DAY_COPY.moveLine.moved(
-      'Conditioning',
-      'today',
-      DAY_COPY.daySaid(later(p), p.today),
-    );
+    const text = DAY_COPY.moveLine.moved('Conditioning', p.day, later(p), p.today);
     expect(document.activeElement).toBe(group(text));
     expect(screen.getByRole('button', { name: DAY_COPY.moveBackLabel('today') }).textContent).toBe(
       DAY_COPY.moveBack,
@@ -146,7 +142,7 @@ describe('a plain Move back (the move left a day that is not the workout’s fir
       toDay: p.day,
     });
     expect(back!.clientId).not.toBe(move!.clientId);
-    const text = DAY_COPY.moveLine.back('Conditioning', 'today');
+    const text = DAY_COPY.moveLine.back('Conditioning', p.day, p.today);
     expect(document.activeElement).toBe(group(text));
     expect(screen.queryByRole('button', { name: DAY_COPY.moveBackLabel('today') })).toBeNull();
     expect(refresh).toHaveBeenCalled();
@@ -176,7 +172,7 @@ describe('a plain Move back (the move left a day that is not the workout’s fir
     ]);
     await tap('Move Conditioning');
     await tap(DAY_COPY.moveBackLabel('today'));
-    const text = DAY_COPY.moveLine.started('Conditioning', DAY_COPY.daySaid(later(p), p.today));
+    const text = DAY_COPY.moveLine.started('Conditioning', later(p), p.today);
     expect(document.activeElement).toBe(group(text));
     expect(screen.queryByRole('button', { name: /Move back/ })).toBeNull();
     expect(refresh).toHaveBeenCalled();
@@ -233,7 +229,7 @@ describe('a move home’s Move back (the move left the workout’s first due day
     const { rerender } = show(p, later(p), [{ ok: true, fromDay: p.day, toDay: later(p) }]);
     await tap('Move Heavy B');
     expect(document.activeElement).toBe(
-      group(DAY_COPY.moveLine.moved('Heavy B', 'today', DAY_COPY.daySaid(later(p), p.today))),
+      group(DAY_COPY.moveLine.moved('Heavy B', p.day, later(p), p.today)),
     );
     expect(screen.queryByRole('button', { name: /Move back/ })).toBeNull();
     rerender(reRead(p, true));
@@ -270,7 +266,7 @@ describe('a move home’s Move back (the move left the workout’s first due day
     await tap('Move Heavy B');
     rerender(reRead(p, true));
     await tap(DAY_COPY.moveBackLabel('today'));
-    const text = DAY_COPY.moveLine.notDue('Heavy B', 'today', DAY_COPY.daySaid(later(p), p.today));
+    const text = DAY_COPY.moveLine.notDue('Heavy B', p.day, later(p), p.today);
     expect(document.activeElement).toBe(group(text));
   });
 });
@@ -281,7 +277,7 @@ describe('the other answers', () => {
     show(p, p.day, [{ ok: true, fromDay: p.day, toDay: p.day }], 'travel');
     await tap('Move Heavy B');
     const text = [
-      DAY_COPY.moveLine.already('Heavy B', 'today'),
+      DAY_COPY.moveLine.already('Heavy B', p.day, p.today),
       DAY_COPY.moveLine.reasonNotSaved,
     ].join(' ');
     expect(document.activeElement).toBe(group(text));
@@ -324,5 +320,48 @@ describe('the other answers', () => {
     expect(screen.getAllByText('no move').length).toBeGreaterThan(0);
     expect(screen.queryByText('move')).toBeNull();
     expect(screen.queryByRole('group')).toBeNull();
+  });
+});
+
+describe('DAY_COPY.moveLine says its days as a sentence does', () => {
+  // The program page's rule (#1063): "on" before a date only, "set for" where a day is kept.
+  const TODAY = '2026-12-14';
+  const TOMORROW = '2026-12-15';
+  const DATE = '2026-12-17';
+
+  it('back: "on" before a date only', () => {
+    expect(DAY_COPY.moveLine.back('Heavy B', TODAY, TODAY)).toBe('Heavy B is back today.');
+    expect(DAY_COPY.moveLine.back('Heavy B', TOMORROW, TODAY)).toBe('Heavy B is back tomorrow.');
+    expect(DAY_COPY.moveLine.back('Heavy B', DATE, TODAY)).toBe('Heavy B is back on Thu, Dec 17.');
+  });
+
+  it('notDue: the home day takes "on" only as a date; the day it stays on is "set for"', () => {
+    expect(DAY_COPY.moveLine.notDue('Heavy B', TODAY, TOMORROW, TODAY)).toBe(
+      'Heavy B isn’t due today any more, so it stays set for tomorrow.',
+    );
+    expect(DAY_COPY.moveLine.notDue('Heavy B', DATE, TODAY, TODAY)).toBe(
+      'Heavy B isn’t due on Thu, Dec 17 any more, so it stays set for today.',
+    );
+  });
+
+  it('started and already: "set for" the day, never "on today"; a started past day stays "on" it', () => {
+    expect(DAY_COPY.moveLine.started('Heavy B', TODAY, TODAY)).toBe(
+      'Heavy B has been started, so it stays set for today.',
+    );
+    expect(DAY_COPY.moveLine.started('Heavy B', '2026-12-12', TODAY)).toBe(
+      'Heavy B has been started, so it stays on Sat, Dec 12.',
+    );
+    expect(DAY_COPY.moveLine.already('Heavy B', TODAY, TODAY)).toBe(
+      'Heavy B is already set for today. Nothing changed.',
+    );
+    expect(DAY_COPY.moveLine.already('Heavy B', DATE, TODAY)).toBe(
+      'Heavy B is already set for Thu, Dec 17. Nothing changed.',
+    );
+  });
+
+  it('moved: "from … to …" takes the bare days', () => {
+    expect(DAY_COPY.moveLine.moved('Heavy B', TODAY, DATE, TODAY)).toBe(
+      'Moved Heavy B from today to Thu, Dec 17.',
+    );
   });
 });
