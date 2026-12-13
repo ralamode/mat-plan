@@ -7,4 +7,4 @@
     occasional early-morning private"), which is all the row's reasoning needs. Six other files that
     repeated the time the household logs at now say "in the evening"; two of them are code comments.
   - `docs/privacy/data-inventory.md` §9 records it as residual 7: the times remain in git history and
-    in an old pull request's description, and adding them to the ref scan's term list is still owed.
+    in an old pull request's description history, and adding them to the ref scan's term list is still owed.

@@ -1549,18 +1549,18 @@ program builder or a test seed; its numbers are still an instruction, not testim
 
 7. ⚠️ **A real weekly timetable, removed from the working tree 2026-12-12.** The `SCHED-2` row in
    [plan.md](../plan.md) quoted the household's athletes' weekly training times by weekday from
-   2026-09-24 (#146), and six other files repeated the time the household logs at, until a privacy
+   2026-09-24, and six other files repeated the time the household logs at, until a privacy
    review found them. Each now says "in the evening" or describes the week in general terms. Two
    copies remain outside the working tree:
-   - **Git history** (residual 1): `git log -S` finds every form.
-   - **PR #146's description** shows the whole timetable, and its edit history keeps every revision.
-     Removing it means editing the description and then deleting the old revisions from its history,
-     as the runbook's step 4 does for a comment ([runbooks.md](../runbooks.md) → "Scan every ref for
-     personal data"). _Owed by the maintainer, 2026-12-12._
+   - **Git history** (residual 1), including the removal's own diff: `git log -S` finds the commits that
+     add or remove a given form.
+   - **An old pull request's description edit history.** Its current text was replaced on 2026-12-13,
+     but GitHub keeps each earlier revision until it is deleted from the description's "edited" menu.
+     _Owed by the maintainer._
 
    **The ref scan does not cover them yet.** Adding the times to the maintainer's `OSS-1` term list is
-   owed. Even then the scan finds only the exact forms the list carries: each dash and each spelling
-   of "pm" is its own term, and a bare clock time also matches unrelated timestamps.
+   owed. Even then the scan finds only the forms the list carries: it ignores case, but an en dash and
+   a hyphen are different terms, and a bare clock time also matches unrelated timestamps.
 
 **Status:** `OSS-1`'s rename is **done**; the Beta 0 blocker it held is cleared.
 
