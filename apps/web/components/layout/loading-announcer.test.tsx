@@ -31,7 +31,7 @@ const region = () => screen.getByRole('status');
 
 /**
  * Every Suspense fallback, by its path under apps/web. #992 listed the three it converted by hand, and
- * the programs pages' fallback, never in the list, stayed silent; the test above it now fails when a
+ * the programs pages' fallback, never in the list, stayed silent; the test below now fails when a
  * `loading.tsx` exists that this table does not name.
  */
 const FALLBACKS = {
@@ -117,8 +117,8 @@ describe('the loading announcement', () => {
     expect(screen.getByText(LOADING_LABEL).className).toBe('sr-only');
   });
 
-  it('every loading.tsx under app/ is in the table below', () => {
-    const onDisk = globSync('app/**/loading.tsx', { cwd: WEB_DIR }).sort();
+  it('every loading.tsx under app/ is in FALLBACKS', () => {
+    const onDisk = globSync('app/**/loading.{tsx,ts,jsx,js}', { cwd: WEB_DIR }).sort();
     expect(onDisk).toEqual(Object.keys(FALLBACKS).sort());
   });
 
