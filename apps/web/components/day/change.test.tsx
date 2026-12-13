@@ -1128,6 +1128,44 @@ describe('Change: Escape from any control, and a ✕ press that ends elsewhere',
     expect(load().value).toBe('30');
   });
 
+  it('🔴 a ✕ that lands after the press watch has sent, before the page re-renders, does not say "cancelled"', async () => {
+    // As above, with the ✕ in place of the ✓: its click reads the last render's row (changed,
+    // nothing in flight), so it would put the number back and say "cancelled" over a save that
+    // then lands and says "changed".
+    const gate = held();
+    const { actions } = mount(yesterdayHalfDone, {
+      change: true,
+      wrap: (a) => ({ amendRow: (input) => gate.after(() => a.amendRow(input)) }),
+    });
+    type(load(), '30');
+    await act(async () => {
+      fireEvent.pointerDown(cancelX(), { pointerId: 1 });
+      load().blur(); // Safari blurs the field at pointer-down and does not focus the ✕
+      fireEvent.pointerUp(document.body, { pointerId: 1 });
+    });
+    const x = cancelX();
+    act(() => {
+      vi.advanceTimersByTime(1_000); // the grace ends: the watch sends the Change
+      // One act: React renders when it ends, so the ✕ below is handled before that render.
+      fireEvent.pointerDown(x, { pointerId: 2 });
+      fireEvent.pointerUp(x, { pointerId: 2 });
+      fireEvent.click(x);
+    });
+    expect(status()).not.toContain(DAY_COPY.announce.cancelled(setLabel(1)));
+    expect(load().value).toBe('30'); // the number being saved stays on screen
+    await gate.resolve();
+    expect(actions.amendRow).toHaveBeenCalledTimes(1);
+    expect(status()).toContain(
+      DAY_COPY.announce.changed(
+        setLabel(1),
+        `27.5 ${SPOKEN.lb}, 8 reps`,
+        `30 ${SPOKEN.lb}, 8 reps`,
+      ),
+    );
+    expect(status()).not.toContain(DAY_COPY.announce.cancelled(setLabel(1)));
+    expect(load().value).toBe('30');
+  });
+
   it('an iPhone slide-off (the field still focused) is called off, and leaving the row then sends once', async () => {
     const { actions } = mount(yesterdayHalfDone, {
       change: true,
