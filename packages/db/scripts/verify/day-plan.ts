@@ -39,7 +39,12 @@ import {
   workoutDraft,
   workoutOf as protoWorkoutOf,
 } from '@mat-plan/shared/program/fixtures';
-import type { CatalogMovement } from '@mat-plan/shared';
+import {
+  type CatalogMovement,
+  READ_VALUE_ORIGIN,
+  type ValueOrigin,
+  type ValueOrigins,
+} from '@mat-plan/shared';
 import { CATALOG_FIXTURE } from '@mat-plan/shared/catalog/fixture';
 import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
 
@@ -321,6 +326,10 @@ async function seedWorld(tx: VerifyTx, world: World, label: string, activityType
       .update(schema.entries)
       .set({ createdAt: loggedAt(n) })
       .where(eq(schema.entries.publicId, publicId));
+    // Chunk 2b: the ✓ above stored the origins it worked out (every number sent is `typed`); the
+    // world says what its rows store, so plant that: a G1 world's `origins`, else none, as a row
+    // logged before 2a (the main map's fixtures carry no origins).
+    await plantOrigins(tx, publicId, world.g1 ? world.origins?.[n] : undefined);
   }
   // Lane A's pre-flight (f) and (g) detectors read nothing on a seeded world: the planted rows below
   // are the only foreign pointers any proof sees.
@@ -612,6 +621,56 @@ async function plantRow(
     sets: [{ ...(row.values ?? { quantities: [] }), origins: null }],
   });
   return entry;
+}
+
+/**
+ * Set a row's stored origin columns to `origins` (chunk 2b's world writer): the reps' on its live set,
+ * each quantity's by slot, `no_copy` only as TRUE. `undefined`: every column NULL, a row logged
+ * before 2a, which the read hands back with no `origins`.
+ */
+async function plantOrigins(
+  tx: VerifyTx,
+  entryPublicId: string,
+  origins: ValueOrigins | undefined,
+): Promise<void> {
+  const [set] = await tx
+    .select({ id: schema.entrySets.id })
+    .from(schema.entrySets)
+    .innerJoin(schema.entries, eq(schema.entries.id, schema.entrySets.entryId))
+    .where(and(eq(schema.entries.publicId, entryPublicId), isNull(schema.entrySets.deletedAt)));
+  assert.ok(set, `G1 2b: ${entryPublicId} has a live set`);
+  await tx
+    .update(schema.entrySets)
+    .set({
+      repsOrigin: storedOrigin(origins?.reps?.origin),
+      repsOriginSet: origins?.reps?.set ?? null,
+    })
+    .where(eq(schema.entrySets.id, set.id));
+  const quantities = await tx
+    .select({ id: schema.entrySetQuantities.id, slot: schema.entrySetQuantities.slot })
+    .from(schema.entrySetQuantities)
+    .where(
+      and(
+        eq(schema.entrySetQuantities.entrySetId, set.id),
+        isNull(schema.entrySetQuantities.deletedAt),
+      ),
+    );
+  for (const q of quantities) {
+    const o = origins?.quantities.find((x) => x.slot === q.slot);
+    await tx
+      .update(schema.entrySetQuantities)
+      .set({
+        valueOrigin: storedOrigin(o?.origin),
+        originSet: o?.set ?? null,
+        noCopy: o?.noCopy ?? null,
+      })
+      .where(eq(schema.entrySetQuantities.id, q.id));
+  }
+}
+
+/** A read origin as a column stores it: `unknown` is NULL (`storedOrigins` reads NULL as unknown). */
+function storedOrigin(origin: ValueOrigin | typeof READ_VALUE_ORIGIN.unknown | undefined) {
+  return origin === undefined || origin === READ_VALUE_ORIGIN.unknown ? null : origin;
 }
 
 async function plantSession(

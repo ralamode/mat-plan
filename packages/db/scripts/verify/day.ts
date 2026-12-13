@@ -40,6 +40,7 @@ import {
   strengthMonthRows,
 } from '../../src/queries/export-month';
 import { resolvePrescribed } from '../../src/queries/export-prescribed';
+import { resolveDayPlan } from '../../src/queries/day/day-plan';
 import { readRowValues } from '../../src/queries/day/stored-row-values';
 import { amendRow } from '../../src/writers/day/amend-row';
 import { logRow, retickRow, rowWorkout, untickRow } from '../../src/writers/day/log-row';
@@ -112,6 +113,9 @@ export async function verifyDay(_ctx: VerifyContext): Promise<void> {
   // Chunk 2a's origins, after the writers' own proofs: no earlier proof reads an origin column, so
   // mutations 705–708 pass them and fail here, on the vector each breaks.
   await verifyStoredOrigins();
+  // Chunk 2b's read, after 2a's writers: mutations 710, 712 and 713 change only the read, so they
+  // pass every writer proof and fail here.
+  await verifyUntickedRead();
   // 14a's export proof runs before 12a's: mutation 366 changes the item key the resolver shares, and
   // must fail on the export's own assertion first.
   await verifyExport();
@@ -3246,6 +3250,227 @@ async function verifyStoredOrigins(): Promise<void> {
       await storedOf(tx, again.entryPublicId),
       expected(6, null, 30, null),
       'G1 2a 9: a held number with no origin, sent unchanged, keeps none (it reads unknown)',
+    );
+  });
+}
+
+// ── Beta 1 G1 chunk 2b — the day's read hands back origins and an un-ticked set ────────────────────
+
+/**
+ * **Chunk 2b (plan D7, D8; spec L5, § Delta 8 decision 2), through the real writers and the real
+ * resolver on PGlite.** A logged row reads its stored origins; an un-ticked set reads back as
+ * `unticked` with its numbers and origins, today and yesterday; a cleared day's row, a removed
+ * prescription's and an added set's are on no list; and the read holds the entry the ✓ would revive
+ * when a slot holds two hidden entries. Mutations 710 (the read drops `origins`), 712 (a cleared
+ * row is listed) and 713 (the day form picks the oldest hidden entry) each fail one vector here.
+ */
+async function verifyUntickedRead(): Promise<void> {
+  const readProof = (name: string, body: (f: Fixture, tx: VerifyTx) => Promise<void>) =>
+    proof(name, body, 'G1 2b');
+  const { typed, prescribed } = VALUE_ORIGIN;
+  const wr = (reps: number, value: number): RowValues => ({
+    reps,
+    quantities: [{ slot: QUANTITY_SLOT.primary, unit: 'lb', value }],
+  });
+  /** Origins as the read hands them back: reps and the one load, neither copied. */
+  const origins = (reps: string, lb: string) => ({
+    reps: { origin: reps },
+    quantities: [{ slot: QUANTITY_SLOT.primary, origin: lb }],
+  });
+  /** The 3 × 8 at 25 lb item's row `set` on `day`, as the day page would receive it (today: DAY). */
+  const rowOf = async (
+    f: Fixture,
+    set: number,
+    day = DAY,
+    prescriptionPublicId = f.p.weightReps.publicId,
+  ) => {
+    const plan = await resolveDayPlan(f.exec, {
+      scope: f.H_SCOPE,
+      profilePublicId: f.athlete.publicId,
+      day,
+      today: DAY,
+      catalog: [],
+    });
+    assert.ok(plan, 'G1 2b: the athlete resolves');
+    const rows = plan.workouts
+      .flatMap((w) => w.items)
+      .filter((i) => i.prescriptionPublicId === prescriptionPublicId)
+      .flatMap((i) => i.rows);
+    return { row: rows.find((r) => r.set === set), rows };
+  };
+
+  // Mutation 710's vector.
+  await readProof('D7 1: a logged row reads its stored origins', async (f) => {
+    expectOk(
+      await f.tick({
+        prescriptionPublicId: f.p.weightReps.publicId,
+        values: { reps: 6, quantities: [] },
+      }),
+      'G1 2b 1: the ✓',
+    );
+    const { row } = await rowOf(f, 1);
+    assert.deepEqual(
+      [row?.logged?.values, row?.logged?.origins, row?.unticked],
+      [wr(6, 25), origins(typed, prescribed), undefined],
+      'G1 2b 1: the typed 6 and the prescribed 25 lb read back with their origins, and no unticked',
+    );
+  });
+
+  await readProof('L5 2: an un-ticked set reads back held, today', async (f) => {
+    const first = expectOk(
+      await f.tick({ prescriptionPublicId: f.p.weightReps.publicId, values: wr(6, 30) }),
+      'G1 2b 2: the ✓',
+    );
+    expectOk(await f.untick(first.entryPublicId), 'G1 2b 2: the un-tick');
+    const { row } = await rowOf(f, 1);
+    assert.deepEqual(
+      [row?.logged, row?.unticked],
+      [null, { values: wr(6, 30), origins: origins(typed, typed) }],
+      'G1 2b 2: the row is not logged, and holds what it held, with its origins',
+    );
+    // A ✓ with the held numbers logs it again, and the read carries `logged`, never both.
+    expectOk(
+      await f.tick({ prescriptionPublicId: f.p.weightReps.publicId, values: wr(6, 30) }),
+      'G1 2b 2: the ✓ again',
+    );
+    const again = (await rowOf(f, 1)).row;
+    assert.deepEqual(
+      [again?.logged?.values, again?.logged?.origins, again?.unticked],
+      [wr(6, 30), origins(typed, typed), undefined],
+      'G1 2b 2: logged again, the same numbers and origins, and no unticked',
+    );
+  });
+
+  await readProof('L5 3: an un-ticked set reads back held, yesterday', async (f, tx) => {
+    const first = expectOk(
+      await f.tick({
+        prescriptionPublicId: f.p.weightReps.publicId,
+        day: YESTERDAY,
+        values: wr(7, 25),
+      }),
+      'G1 2b 3: the ✓ yesterday',
+    );
+    expectOk(
+      await settle(
+        untickRow(asDb(tx), {
+          scope: f.H_SCOPE,
+          today: DAY,
+          input: {
+            profilePublicId: f.athlete.publicId,
+            day: YESTERDAY,
+            entryPublicId: first.entryPublicId,
+          },
+        }),
+      ),
+      'G1 2b 3: the un-tick yesterday',
+    );
+    const { row } = await rowOf(f, 1, YESTERDAY);
+    assert.deepEqual(
+      [row?.logged, row?.unticked],
+      [null, { values: wr(7, 25), origins: origins(typed, typed) }],
+      'G1 2b 3: yesterday is writable, so its un-ticked set reads back held',
+    );
+  });
+
+  // Mutation 712's vector.
+  await readProof('§ Delta 8 4: a cleared day’s row is on no list', async (f) => {
+    expectOk(
+      await f.tick({ prescriptionPublicId: f.p.weightReps.publicId, values: wr(6, 30) }),
+      'G1 2b 4: the ✓',
+    );
+    const cleared = await clearDay(f.exec, {
+      profilePublicId: f.athlete.publicId,
+      scope: f.H_SCOPE,
+      day: DAY,
+    });
+    assert.ok('hiddenAt' in cleared, 'G1 2b 4: Clear day hid the row');
+    const { row } = await rowOf(f, 1);
+    assert.deepEqual(
+      [row?.logged, row?.unticked],
+      [null, undefined],
+      'G1 2b 4: a cleared row is not held: its fields open empty',
+    );
+  });
+
+  await readProof(
+    'P78 5: an added set’s and a removed prescription’s rows are on no list',
+    async (f, tx) => {
+      // An added set (4 of 3), un-ticked: R3 lists a set beyond N only while it is logged.
+      const added = expectOk(
+        await f.tick({ prescriptionPublicId: f.p.weightReps.publicId, set: 4, values: wr(5, 25) }),
+        'G1 2b 5: the added set',
+      );
+      expectOk(await f.untick(added.entryPublicId), 'G1 2b 5: its un-tick');
+      const { rows } = await rowOf(f, 4);
+      assert.deepEqual(
+        rows.map((r) => [r.set, r.logged, r.unticked]),
+        [1, 2, 3].map((set) => [set, null, undefined]),
+        'G1 2b 5: the item shows its three prescribed sets, none held, and no set 4',
+      );
+      // A removed prescription: its rows show only while logged (R4), so its held row has no item.
+      const reps = expectOk(
+        await f.tick({
+          prescriptionPublicId: f.p.reps.publicId,
+          values: { reps: 9, quantities: [] },
+        }),
+        'G1 2b 5: the reps ✓',
+      );
+      expectOk(await f.untick(reps.entryPublicId), 'G1 2b 5: the reps un-tick');
+      await tx
+        .update(schema.prescriptions)
+        .set({ deletedAt: new Date() })
+        .where(eq(schema.prescriptions.publicId, f.p.reps.publicId));
+      const plan = await resolveDayPlan(f.exec, {
+        scope: f.H_SCOPE,
+        profilePublicId: f.athlete.publicId,
+        day: DAY,
+        today: DAY,
+        catalog: [],
+      });
+      assert.deepEqual(
+        plan!.workouts
+          .flatMap((w) => w.items)
+          .flatMap((i) => i.rows)
+          .filter((r) => r.unticked !== undefined),
+        [],
+        'G1 2b 5: no row anywhere on the day holds a set',
+      );
+    },
+  );
+
+  // Mutation 713's vector: two hidden entries in one slot. The ✓ revives the newer (2a, D5), so the
+  // read must hold the newer one's numbers, never the older's 99.
+  await readProof('D5 6: the read holds the entry the ✓ would revive', async (f, tx) => {
+    const first = expectOk(
+      await f.tick({ prescriptionPublicId: f.p.weightReps.publicId, values: wr(6, 30) }),
+      'G1 2b 6: the ✓',
+    );
+    expectOk(await f.untick(first.entryPublicId), 'G1 2b 6: the un-tick');
+    // An older un-tick in the same slot, as an operator's restore can leave one: the same row,
+    // hidden an hour earlier, holding 99 × 99 lb.
+    await tx.execute(sql`
+      with older as (
+        insert into entries (public_id, client_id, profile_id, activity_date, unit, movement_name,
+            activity_type_id, movement_id, session_id, prescription_id, prescription_set,
+            prescribed_snapshot, status, deleted_at)
+          select gen_random_uuid(), gen_random_uuid(), e.profile_id, e.activity_date, e.unit,
+            e.movement_name, e.activity_type_id, e.movement_id, e.session_id, e.prescription_id,
+            e.prescription_set, e.prescribed_snapshot, e.status, e.deleted_at - interval '1 hour'
+          from entries e where e.public_id = ${first.entryPublicId}::uuid
+          returning id
+      ), older_set as (
+        insert into entry_sets (public_id, client_id, entry_id, idx, reps)
+          select gen_random_uuid(), gen_random_uuid(), older.id, 1, 99 from older
+          returning id
+      )
+      insert into entry_set_quantities (client_id, entry_set_id, slot, dimension, unit, value_num)
+        select gen_random_uuid(), older_set.id, ${QUANTITY_SLOT.primary},
+          ${UNIT_DIMENSION_BY_CODE.lb}, 'lb', 99 from older_set`);
+    const { row } = await rowOf(f, 1);
+    assert.deepEqual(
+      row?.unticked?.values,
+      wr(6, 30),
+      'G1 2b 6: the read holds the newest hide, the one the ✓ revives, not the older 99',
     );
   });
 }
