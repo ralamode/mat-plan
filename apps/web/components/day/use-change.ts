@@ -262,8 +262,10 @@ export function useChange(
 
   function revert() {
     // A Change in flight cannot be called back: Escape then would say "cancelled" over a write
-    // that still lands (the ✕ is invisible then, for the same reason).
-    if (r.pending) return;
+    // that still lands (the ✕ is invisible then, for the same reason). `amendInFlight` too: a ✕
+    // clicked after the press watch's timer has sent, before the next render, reads `r.pending`
+    // false and would say "cancelled" just before the save says "changed".
+    if (r.pending || amendInFlight.current) return;
     cancelling.current = false;
     // The ✕'s click (or Escape) is the cancel the press watch was waiting for.
     stopPressWatch();
@@ -309,7 +311,8 @@ export function useChange(
    * last render's: the ✕'s press watch sends from a timer, outside React, so a ✓ handled before the
    * next render reads that render's row (changed, nothing in flight) and would send the same amend
    * again. Both go through `commit` (the watch through `latest`, the ✓ through `pressTick`), so the
-   * check sits here, as the kept tap's does in `use-row.ts` (#845). Cleared when the answer comes:
+   * check sits here, as the kept tap's does in `use-row.ts` (#845); `revert` reads it as well, so a
+   * ✕ in the same gap does not say "cancelled" over the save. Cleared when the answer comes:
    * by then the render that showed the write in flight has committed (a round trip is far longer
    * than a render), so a handler from before the answer's render still reads `r.pending` true.
    * Undo takes the same check as a backstop: it is sent from a click, whose render comes before
