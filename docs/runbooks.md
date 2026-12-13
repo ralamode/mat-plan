@@ -3446,9 +3446,11 @@ The athletes on `:B` lose this workout from their week; tell the household who t
 of the program case, read as "who is on the program it leaves").
 
 ```sql
--- STOP 1 (must be 0), narrowed to the workout. There is no assignment arm: an assignment is to the
--- program.
-SELECT 'target' k, t.id FROM prescription_targets t
+-- STOP 1 (must be 0), narrowed to the workout. The assignment arm is the program's, foreign only:
+-- the household's own athletes on it are told, never refused (maintainer, 2026-12-12).
+SELECT 'assignment' k, a.id FROM program_assignments a JOIN profiles p ON p.id = a.profile_id
+ WHERE a.block_id = :B AND p.household_id <> :H
+UNION ALL SELECT 'target', t.id FROM prescription_targets t
   JOIN prescriptions x ON x.id = t.prescription_id JOIN profiles p ON p.id = t.profile_id
  WHERE x.workout_id = :W AND p.household_id <> :H
 UNION ALL SELECT 'entry', e.id FROM entries e
@@ -3481,7 +3483,8 @@ SELECT m.id, m.public_id FROM movements m
 **When every check reads 0, run the script, not the transaction below**: `remove-workout`
 (`PRIV-3` 3c-ii). It checks what STOP 1 checks, and the household's own rows too: a target, session
 or entry on the workout, and a copy of it in another household, each counted in two halves, `own`
-(the household's) and `foreign` (any other household's). In a sitting of its own under ["Erase one
+(the household's) and `foreign` (any other household's); and another household's athlete assigned
+to the program (open, closed or hidden), `foreign` only. In a sitting of its own under ["Erase one
 athlete"](#erase-one-athlete-fam-1-step-5) → step 2's rules (one shell, each value by hidden prompt,
 merges to `main` frozen), with the household id (taken as that section's step 0 takes it, from the
 requester's own sign-in, never from the workout row), the workout's `public_id` and the direct
@@ -3499,8 +3502,10 @@ One workout per run, one `public_id`; it refuses while any other entry's target 
 name.** Read:
 
 - The same `target:` as the ledger's host, `production pin: yes`, and no `migration check:` line.
-- `pre-flight checks (own/foreign): targets n/n, sessions n/n, entries n/n, copies n/n`: each check
-  in two halves, `own` (the household's rows) and `foreign` (any other household's).
+- The halves, each check's `own` (the household's rows) and `foreign` (any other household's):
+  `pre-flight checks (own/foreign): assignments 0/n, targets n/n, sessions n/n, entries n/n, copies 0/n`.
+  `assignments` and `copies` count only another household's: the household's own athletes on the
+  program are the `on the program:` line below, and its own copies are kept.
 - **A `pre-flight (…, foreign) …: --apply WILL refuse` line:** another household's row. Tell the
   household nothing, start no clock, and record `held: maintainer`; the script runs once the
   maintainer's correction has cleared that row. With both halves non-zero, only this line prints:

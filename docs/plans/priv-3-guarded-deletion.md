@@ -2425,9 +2425,19 @@ were then decided by the maintainer (lane/erasure/3c-retention), so their "propo
   takes `remove-programs`' shape, whose entry holds none (`runbooks.md` → "The ledger, at item
   grain"). Kept to `remove-programs`' shape: the digest is a check between two runs of one sitting,
   not a record.
-- **Mutations 900–914** (board, 2026-12-12), each red on its `.expect`; 915–929 unused.
-- **Another household's open assignment on the workout's program**, left open by 3c-i, is the
-  maintainer's (board question erasure-34). Built without it until that answer.
+- **Mutations 900–916** (board, 2026-12-12), each red on its `.expect`; 917–929 unused.
+- **Another household's athlete assigned to the workout's program refuses** _(maintainer,
+  2026-12-12)_, closing what 3c-i left open: the workout grain gains an `assignments` check, foreign
+  only, `held: maintainer` (R3c-0's one rule). It is `programRefsRows`' program arm narrowed to the
+  workout's block, so the two grains cannot select assignments by different rules, and it counts an
+  open, closed or hidden assignment alike: the ruling names an open one, and every foreign
+  assignment is the same state no app path makes (`putOn` refuses an athlete outside the
+  household), so the check fails closed rather than deciding which is harmless. The household's
+  own athletes on the program stay counted and told (`on the program:`), never refused (R3c-1). It
+  guards no foreign key (the walk deletes no assignment), so the catalog proof lists it as
+  `edgeless`, as the item's `live`. P6c plants an open, a closed and a hidden one alone, and one
+  beside an own target (the foreign one wins); 915 drops the arm and 916 counts the household's own
+  athletes in it. The runbook's STOP 1 gained the same arm.
 - **Round 1 (#1076, 2026-12-12):** four P1s held, all in the runbook. (1) Report (3) selects the
   copies' `public_id`, which is what the dry run prints and the ledger records. (2) A workout copy's
   "clear that name" is not asked until 3c-iii, as R3c-6 places it, so no workout entry waits on an
