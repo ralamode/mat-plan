@@ -716,8 +716,9 @@ export const LIFE_COPY = {
 } as const;
 
 /**
- * The ring on an element focused by script, never by Tab (the program builder's headings and the
- * athlete switcher). With `tabIndex={-1}` at the use site. The day page's rows hand focus to a real
+ * The ring on an element focused by script, never by Tab (the program builder's headings, the
+ * athlete switcher, and a refusal or line a form arrived with, `td-unhydrated-refusal.md` D4). With
+ * `tabIndex={-1}` at the use site. The day page's rows hand focus to a real
  * control instead since V1-24 3b-life.
  */
 export const FOCUS_TARGET_CLASS = 'focus-visible:ring-ring outline-none focus-visible:ring-3';

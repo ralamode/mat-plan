@@ -6,7 +6,7 @@ import {
   PROFILE_NAME_MAX,
   type ProfileKind,
 } from '@mat-plan/shared';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // The form imports a `'use server'` module, which cannot be evaluated under jsdom. Mocked here —
@@ -36,6 +36,7 @@ import {
   athletePath,
   ATHLETE_FORM_COPY,
   HOUSEHOLD_FULL,
+  RATE_LIMITED,
   SETTINGS_COPY,
   SETTINGS_PATH,
 } from '@/lib/constants';
@@ -813,6 +814,11 @@ describe('AddAthleteForm — an answer that arrives before hydration (td-unhydra
       // The WRAPPER (focusable, `tabIndex=-1`), not the bare `<p>`.
       expect(c.autofocused()).toEqual([alert.parentElement]);
       expect(alert.parentElement?.getAttribute('tabindex')).toBe('-1');
+      // Named by its refusal: an alert in the page as it loads does not fire, so focus on a nameless
+      // wrapper would be heard as nothing (round 1, Codex P1-3).
+      expect(within(container).getByRole('group', { name: HOUSEHOLD_FULL })).toBe(
+        alert.parentElement,
+      );
       expect(c.nameField().value).toBe(TYPED);
     });
 
@@ -842,6 +848,10 @@ describe('AddAthleteForm — an answer that arrives before hydration (td-unhydra
       const link = block.querySelector('a')!;
       expect(link.getAttribute('href')).toBe(SETTINGS_PATH);
       expect(link.textContent).toBe(SETTINGS_COPY.heading);
+      // Named from its own sentence, as `Callout` is, so focusing it is heard (round 1, Codex P1-3).
+      expect(
+        within(container).getByRole('group', { name: ATHLETE_FORM_COPY.restoreFailedBeforeLoad }),
+      ).toBe(block);
       // ABOVE the form, which is still there to use.
       const form = container.querySelector('form')!;
       expect(block.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -896,6 +906,51 @@ describe('AddAthleteForm — an answer that arrives before hydration (td-unhydra
       arrived.expectOnlyJsdomAutofocusMismatch(errors);
       expect(document.activeElement).toBe(c.nameField());
       expect(c.region().textContent).toBe(ATHLETE_FORM_COPY.restoreFailedBeforeLoad);
+    });
+
+    /**
+     * 🔴 **The branch the region does not cover** (round 1, Codex P1-3). With focus on `<body>`,
+     * `settle` focuses the target and leaves the region empty, so the target's own name is the only
+     * thing a screen reader can say.
+     */
+    it('D6 failure with focus on <body>: focus lands on the block, which is named by the failure', async () => {
+      const { container } = arriveWith(null, { ok: false, error: NOPE });
+      const c = inContainer(container);
+      expect(document.activeElement).toBe(document.body);
+      const errors = await arrived.hydrate(container, ui());
+      arrived.expectOnlyJsdomAutofocusMismatch(errors);
+      expect(document.activeElement).toBe(
+        within(container).getByRole('group', { name: ATHLETE_FORM_COPY.restoreFailedBeforeLoad }),
+      );
+      expect(c.region().textContent).toBe('');
+    });
+
+    it('a FULL household with focus on <body>: the named wrapper takes focus; a later answer drops the name', async () => {
+      const { container } = arriveWith(
+        answer({ error: HOUSEHOLD_FULL, typed: { name: TYPED, kind: PROFILE_KIND.kid } }),
+      );
+      const c = inContainer(container);
+      const errors = await arrived.hydrate(container, ui());
+      arrived.expectOnlyJsdomAutofocusMismatch(errors);
+      const wrapper = within(container).getByRole('group', { name: HOUSEHOLD_FULL });
+      expect(document.activeElement).toBe(wrapper);
+      expect(c.region().textContent).toBe('');
+
+      // A hydrated answer INSERTS its alert, which fires: named as well, the reason would be read
+      // twice. So the wrapper is a plain focus target again.
+      vi.mocked(addAthleteAction).mockResolvedValue({
+        ok: false,
+        error: RATE_LIMITED,
+      } as Awaited<ReturnType<typeof addAthleteAction>>);
+      await act(async () => {
+        fireEvent.submit(c.nameField().form!);
+      });
+      vi.mocked(addAthleteAction).mockReset();
+      const alert = container.querySelector('[role="alert"]')!;
+      expect(alert.textContent).toBe(RATE_LIMITED);
+      expect(alert.parentElement?.hasAttribute('role')).toBe(false);
+      expect(alert.parentElement?.hasAttribute('aria-labelledby')).toBe(false);
+      expect(document.activeElement).toBe(alert.parentElement);
     });
   });
 });

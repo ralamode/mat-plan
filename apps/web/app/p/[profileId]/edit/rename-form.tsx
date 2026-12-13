@@ -20,6 +20,7 @@ import {
   INPUT_CLASS,
   NAME_ERROR_ID,
   NAME_WRAP_CLASS,
+  FOCUS_TARGET_CLASS,
   NAV_LINK_CLASS,
   SAVING_LABEL,
 } from '@/lib/constants';
@@ -171,6 +172,7 @@ export function RenameForm({
 
   const duplicateMessageId = `${NAME_INPUT_ID}-duplicate`;
   const staleMessageId = `${NAME_INPUT_ID}-stale`;
+  const errorMessageId = `${NAME_INPUT_ID}-error`;
   /**
    * "Both will show as X" is true only when the two tiles really would be identical — same spelling
    * AND same kind. `collapseWhitespace` is not needed here: `initialName` and the field both pass
@@ -456,13 +458,16 @@ export function RenameForm({
         {state.error ? (
           // `tabIndex={-1}` so the effect above can move focus here: the callout has unmounted by
           // now, so there is nothing else to return to and focus would otherwise sit on `<body>`.
+          // Named only while it is the arrival's target: the add form's error wrapper says why.
           <div
             ref={errorRef}
             tabIndex={-1}
             autoFocus={autoFocusOn === 'error'}
-            className="flex flex-col gap-1 outline-none"
+            role={autoFocusOn === 'error' ? 'group' : undefined}
+            aria-labelledby={autoFocusOn === 'error' ? errorMessageId : undefined}
+            className={`${FOCUS_TARGET_CLASS} flex flex-col gap-1`}
           >
-            <p role="alert" className="text-destructive text-sm">
+            <p id={errorMessageId} role="alert" className="text-destructive text-sm">
               {state.error}
             </p>
             <Link href={fallbackPath} className={NAV_LINK_CLASS}>

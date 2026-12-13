@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { foldName, PROFILE_KIND, type ProfileKind } from '@mat-plan/shared';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // The form imports a `'use server'` module, which cannot be evaluated under jsdom. The action's own
@@ -434,6 +434,10 @@ describe('RenameForm — an answer that arrives before hydration (td-unhydrated-
       expect(arrived.autofocusCount(html)).toBe(1);
       expect(inContainer(container).autofocused()).toEqual([alert.parentElement]);
       expect(alert.parentElement?.getAttribute('tabindex')).toBe('-1');
+      // Named by its refusal while it is the arrival's target (round 1, Codex P1-3).
+      expect(within(container).getByRole('group', { name: NO_ATHLETE_SAVE })).toBe(
+        alert.parentElement,
+      );
     });
   });
 

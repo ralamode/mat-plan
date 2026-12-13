@@ -25,6 +25,7 @@ import {
   HOUSEHOLD_FULL,
   INPUT_CLASS,
   NAME_WRAP_CLASS,
+  FOCUS_TARGET_CLASS,
   NAV_LINK_CLASS,
   SETTINGS_COPY,
   SETTINGS_PATH,
@@ -175,6 +176,8 @@ export function AddAthleteForm({
   const nameErrorId = `${uid}-name-error`;
   const duplicateMessageId = `${uid}-duplicate`;
   const restoreFormId = `${uid}-restore`;
+  const restoreFailedMessageId = `${uid}-restore-failed`;
+  const errorMessageId = `${uid}-error`;
 
   /**
    * 🔴 **The callout is shown only while the typed name still FOLDS to what it was issued for.**
@@ -360,10 +363,10 @@ export function AddAthleteForm({
   if (restoredOnArrival) {
     return (
       <div className="flex flex-col gap-3">
-        <p tabIndex={-1} autoFocus className="text-base outline-none">
+        <p tabIndex={-1} autoFocus className={`${FOCUS_TARGET_CLASS} text-base`}>
           {ATHLETE_FORM_COPY.restoredBeforeLoad}
         </p>
-        <Link href={athletePath(restoredOnArrival)} className={`${NAV_LINK_CLASS} min-h-11`}>
+        <Link href={athletePath(restoredOnArrival)} className={NAV_LINK_CLASS}>
           {ATHLETE_FORM_COPY.openRestored}
         </Link>
         {announcer}
@@ -373,16 +376,23 @@ export function AddAthleteForm({
 
   return (
     <>
-      {/* D6, failure: above the form, with the route that still works. */}
+      {/* D6, failure: above the form, with the route that still works. 🔴 **Named from its own
+          line**, as `Callout` is: when the native `autofocus` did not take, `settle` focuses this
+          block and the live region stays empty, and a focused bare `<div tabindex=-1>` reads as
+          silence on some screen readers, so the failure would go unheard. */}
       {restoreFailedOnArrival ? (
         <div
           ref={restoreFailedRef}
           tabIndex={-1}
           autoFocus
-          className="mb-6 flex flex-col gap-1 outline-none"
+          role="group"
+          aria-labelledby={restoreFailedMessageId}
+          className={`${FOCUS_TARGET_CLASS} mb-6 flex flex-col gap-1`}
         >
-          <p className="text-destructive text-sm">{ATHLETE_FORM_COPY.restoreFailedBeforeLoad}</p>
-          <Link href={SETTINGS_PATH} className={`${NAV_LINK_CLASS} min-h-11`}>
+          <p id={restoreFailedMessageId} className="text-destructive text-sm">
+            {ATHLETE_FORM_COPY.restoreFailedBeforeLoad}
+          </p>
+          <Link href={SETTINGS_PATH} className={NAV_LINK_CLASS}>
             {SETTINGS_COPY.heading}
           </Link>
         </div>
@@ -666,14 +676,20 @@ export function AddAthleteForm({
           {/* `tabIndex={-1}` and the wrapper are the rename form's (D4): a target the `[state]` effect
             and the arrival's `autofocus` can move focus to, so this refusal no longer leaves focus on
             `<body>`. */}
+          {/* 🔴 **Named only while it is the arrival's target.** Its `role="alert"` is in the page as
+            it loads, so it does not fire, and `settle` may focus this wrapper with the live region
+            empty: the name is what gets the refusal heard. A later answer inserts the alert, which
+            fires, so the wrapper is unnamed again and the reason is not read twice. */}
           {state.error ? (
             <div
               ref={errorRef}
               tabIndex={-1}
               autoFocus={autoFocusOn === 'error'}
-              className="outline-none"
+              role={autoFocusOn === 'error' ? 'group' : undefined}
+              aria-labelledby={autoFocusOn === 'error' ? errorMessageId : undefined}
+              className={FOCUS_TARGET_CLASS}
             >
-              <p role="alert" className="text-destructive text-sm">
+              <p id={errorMessageId} role="alert" className="text-destructive text-sm">
                 {state.error}
               </p>
             </div>
