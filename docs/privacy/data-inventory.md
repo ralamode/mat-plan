@@ -1547,6 +1547,25 @@ program builder or a test seed; its numbers are still an instruction, not testim
    (2026-12-01). The rows themselves were hard-deleted at the fresh start (2026-11-26), so the values point at nothing in production; the fresh start's restore branch holds them until it is deleted (residual 5, §8). They stay in the working tree, as the correction's own guard, and
    in history (residual 1). Noted, not acted on.
 
+7. ⚠️ **A real weekly timetable, removed from the working tree 2026-12-12, but for one comment.** The `SCHED-2` row in
+   [plan.md](../plan.md) quoted the household's athletes' weekly training times by weekday from
+   2026-09-24, and six other files repeated the time the household logs at, until a privacy
+   review found them. Each now says "in the evening" or describes the week in general terms. One copy
+   stays in the working tree, and two outside it:
+   - **An applied migration's comment.** `packages/db/migrations/0032_cat3_a1_catalog_tables.sql`
+     states the logging window in 24-hour form as a merge condition. The forward-only guard forbids
+     editing an applied migration (residual 2's reason), so it goes only if history is rewritten.
+   - **Git history** (residual 1), including the removal's own diff: `git log -S` finds the commits that
+     add or remove a given form.
+   - **An old pull request's description edit history.** Its current text was replaced on 2026-12-13,
+     but GitHub keeps each earlier revision until it is deleted from the description's "edited" menu.
+     _Owed by the maintainer._
+
+   **The ref scan does not cover them yet.** Adding the times to the maintainer's `OSS-1` term list is
+   owed. Even then the scan finds only the forms the list carries. It ignores case, but an en dash and a
+   hyphen are different terms, as are a time with and without a space before "pm", "pm" and "p.m.", and
+   the 12-hour and 24-hour forms. A bare clock time also matches unrelated timestamps.
+
 **Status:** `OSS-1`'s rename is **done**; the Beta 0 blocker it held is cleared.
 
 ### The scan's own copies, on the maintainer's machine (`OSS-1` scan of every ref)

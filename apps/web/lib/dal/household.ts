@@ -56,7 +56,7 @@ import { getCurrentUser } from './session';
  * invariant violation onto the unknown-profile path, which renders the picker's empty state — so
  * *"the server cannot tell whose data this is"* would reach the operator as *"your data does not
  * exist"*, with a production write as the suggested remedy. A Sentry message is loud to a dashboard;
- * the empty state is what a parent reads on a gym floor at 6:30pm.
+ * the empty state is what a parent reads on a gym floor in the evening.
  *
  * ⚠️ **And a state-C fallback to "the one live household" must never be written.** It would
  * reinstate exactly the widening 1c-4 removed, which is what made `1d` safe.

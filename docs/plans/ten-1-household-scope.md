@@ -426,8 +426,8 @@ first draft returned `null` for both and mapped it onto the unknown-profile path
 the picker's existing empty state — _"No profiles found. Seed the database to get started."_ So an
 **invariant violation** ("the server cannot tell whose data this is") would be reported to the
 operator as _"your data does not exist"_, together with an instruction whose remedy under `migrate.yml`
-is a **production write**. A Sentry message is loud to a dashboard, not to a parent on a gym floor at
-6:30pm.
+is a **production write**. A Sentry message is loud to a dashboard, not to a parent on a gym floor in
+the evening.
 
 - **Zero live households → `null`.** A genuinely empty database; the empty state is the honest answer.
 - **≥2 live households → throw.** `write-path.md`'s invariant 4 routes the unexpected to a throw →
