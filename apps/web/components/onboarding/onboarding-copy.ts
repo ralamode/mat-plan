@@ -76,6 +76,10 @@ export const ONBOARDING_COPY = {
        * does, with the name and profile picture Google gives it, and this app keeps an opaque
        * account id). "Your … from your Google account" so no one reads the picture as a child's.
        * No reasons for moving a workout: nothing stores one, and the notice does not list one.
+       * Owed back, with the notice's line, by the first writer of `workout_moves.reason` (chunk 1
+       * migration (c)). ⚠️ Before setup the app also holds the address the reader was invited at
+       * (notice → "If you were invited"); nothing writes it yet. Chunk 2w's admit correction
+       * re-reads this line.
        */
       'The app keeps what your household enters: names, Child or Adult, programs, what was logged and weigh-ins. Clerk, which runs sign-in, keeps your email address, name and profile picture from your Google account.',
       /** "Children": "the thing to know before you hand over the phone"; "Who can see it". */
