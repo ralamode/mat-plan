@@ -122,7 +122,7 @@ public landing still follow the device.
 The first draft put a bar in the root layout. The arithmetic the UX panel did is why it moved: Today
 already spends ~300px above the first logging surface at 390px (`py-12` + back link + `h1` + a
 two-row `DayNav` + the export link + `gap-8`), and a ~52px bar would push the strength section — the
-actual task after 6:30pm — fully below the fold **on every route**, to host a preference a household
+actual task in the evening — fully below the fold **on every route**, to host a preference a household
 sets once per device. The picker is the app's front door past the gate, every "← All profiles" tap
 returns to it, it is not a task screen, and at the bottom of a short page the control takes nothing
 from "who's logging today?".

@@ -15,6 +15,22 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### Three copies of a removed timetable remain, and the scan does not cover them yet (added 2026-12-13, #1077)
+
+- **What & why it's debt:** #1077 took a real weekly timetable out of the working tree. The data
+  inventory's §9 residual 7 lists the copies it could not remove: git history, an applied
+  migration's comment, and an old pull request's description edit history.
+  - Deleting the description revisions is a manual step in GitHub's web UI. Only the maintainer can do it.
+  - The ref scan finds only terms on the private `OSS-1` term list, and the times aren't on it yet.
+- **Impact:** until both are done, the edit history is a readable public copy, and a scan of every
+  ref passes without seeing the times.
+- **Proposed fix (the maintainer):**
+  - Delete the description's earlier revisions.
+  - Add each form of the times to the term list: both dashes, with and without a space before "pm",
+    "pm" and "p.m.", and the 12-hour and 24-hour forms.
+  - Run `pnpm scan:refs` ([runbooks.md](./runbooks.md) → "Scan every ref for personal data").
+- **Severity:** P1 (privacy: a minor's routine in a public place).
+
 ### Nothing measures code health, so the maintenance work has no queue (added 2026-12-09)
 
 - **What & why it's debt:** the code grows with every feature and nothing counts it: the largest
