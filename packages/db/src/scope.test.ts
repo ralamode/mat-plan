@@ -52,10 +52,18 @@ function code(file: string): string {
   return stripComments(readFileSync(file, 'utf8'), file);
 }
 
-const sources = (pattern: string) =>
-  globSync(pattern, { cwd: REPO })
-    .filter((f) => !f.includes('node_modules'))
-    .filter((f) => !f.endsWith('scope.test.ts'));
+/**
+ * This file, repo-relative. It is the one source the sweeps skip: its docblocks are stripped, but its
+ * planted fixtures are strings, and strings are kept. Excluded by its EXACT path: a suffix
+ * (`scope.test.ts`, until 2026-12) also skipped `lib/dal/day/row-scope.test.ts` and any later
+ * `*-scope.test.ts`, which could then name a resolver above `lib/dal` unseen.
+ */
+const SELF = relative(REPO, fileURLToPath(import.meta.url));
+
+/** Whether a globbed path is read by the sweeps below (the planted case calls it directly). */
+const isSwept = (f: string) => !f.includes('node_modules') && f !== SELF;
+
+const sources = (pattern: string) => globSync(pattern, { cwd: REPO }).filter(isSwept);
 
 const DB_SOURCES = [
   ...sources('packages/db/src/**/*.ts'),
@@ -161,6 +169,25 @@ describe('the scope seam is structurally contained (TEN-1 1b)', () => {
   it('finds the sources (an empty glob would pass everything below)', () => {
     expect(DB_SOURCES.length).toBeGreaterThan(10);
     expect(WEB_SOURCES.length).toBeGreaterThan(50);
+  });
+
+  it('skips only this file, not every *scope.test.ts (planted)', () => {
+    // The exclusion is keyed on SELF, so SELF has to be this file: a wrong `REPO` would make it a
+    // path no glob returns, and the sweeps would then read this file's planted strings.
+    expect(SELF).toBe('packages/db/src/scope.test.ts');
+    expect(globSync(SELF, { cwd: REPO }), 'the glob returns this path in the same form').toEqual([
+      SELF,
+    ]);
+    expect(DB_SOURCES).not.toContain(SELF);
+    // A test file under lib/dal that shares the suffix is read like any other (it was skipped).
+    expect(WEB_SOURCES).toContain('apps/web/lib/dal/day/row-scope.test.ts');
+    // And one above lib/dal, which is where guard 5 would need to see it.
+    expect(isSwept('apps/web/app/p/athlete-scope.test.ts'), 'a *-scope.test.ts above lib/dal').toBe(
+      true,
+    );
+    expect(isSwept('apps/web/lib/dal/scope.test.ts'), 'a file of the same name elsewhere').toBe(
+      true,
+    );
   });
 
   it('no packages/db function DEFAULTS its scope parameter', () => {

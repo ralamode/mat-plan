@@ -425,7 +425,8 @@ The shapes those lanes agree on, the fakes and the preview route are
    - 🔴 **A `lib/dal` function that RETURNS a scope is a household resolver, and joins
      `packages/db/src/scope.test.ts` → `SCOPE_RESOLVERS` in the PR that adds it** (`getHouseholdScope`,
      `rowScope` today). That list is what the guards actually check: guard 5 fails any source file
-     outside `lib/dal` (`.ts`, `.tsx` and, under `allowJs`, `.js`/`.jsx`/`.mjs`) that names a listed
+     outside `lib/dal` (`.ts`, `.tsx` and, under `allowJs`, `.js`/`.jsx`/`.mjs`; test files too, the
+     guard skipping only itself by exact path) that names a listed
      resolver (an import or a call), and any `lib/dal` file that re-publishes one under another name
      (`{ rowScope as x }`, `= rowScope`), each with planted fixtures proving it fires;
      `lib/dal/scoped.test.ts` reads `await <resolver>(` as a resolved scope from a copy it checks
