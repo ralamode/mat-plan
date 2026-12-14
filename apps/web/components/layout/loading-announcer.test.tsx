@@ -1,13 +1,18 @@
 // @vitest-environment jsdom
+import { globSync } from 'node:fs';
+
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LOADING_LABEL } from '@/lib/constants';
+import { WEB_DIR } from '@/test/source-scan';
 
 import PickerLoading from '@/app/p/loading';
 import NewAthleteLoading from '@/app/p/new/loading';
 import DayLoading from '@/app/p/[profileId]/loading';
+import ProgramsLoading from '@/app/programs/loading';
+import SettingsLoading from '@/app/settings/loading';
 
 import { LOADING_ANNOUNCE_DELAY_MS, LoadingAnnouncer, LoadingStatus } from './loading-announcer';
 
@@ -23,6 +28,19 @@ vi.mock('next/navigation', () => ({
 }));
 
 const region = () => screen.getByRole('status');
+
+/**
+ * Every Suspense fallback, by its path under apps/web. #992 listed the three it converted by hand, and
+ * the programs pages' fallback, never in the list, stayed silent; the test below now fails when a
+ * `loading.tsx` exists that this table does not name.
+ */
+const FALLBACKS = {
+  'app/p/loading.tsx': PickerLoading,
+  'app/p/new/loading.tsx': NewAthleteLoading,
+  'app/p/[profileId]/loading.tsx': DayLoading,
+  'app/programs/loading.tsx': ProgramsLoading,
+  'app/settings/loading.tsx': SettingsLoading,
+};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -99,11 +117,12 @@ describe('the loading announcement', () => {
     expect(screen.getByText(LOADING_LABEL).className).toBe('sr-only');
   });
 
-  it.each([
-    ['the picker', PickerLoading],
-    ['the add-athlete screen', NewAthleteLoading],
-    ['the day page', DayLoading],
-  ])('%s fallback reaches the region when it is slow', (_, Fallback) => {
+  it('every loading.tsx under app/ is in FALLBACKS', () => {
+    const onDisk = globSync('app/**/loading.{tsx,ts,jsx,js}', { cwd: WEB_DIR }).sort();
+    expect(onDisk).toEqual(Object.keys(FALLBACKS).sort());
+  });
+
+  it.each(Object.entries(FALLBACKS))('%s reaches the region when it is slow', (_, Fallback) => {
     render(<LoadingAnnouncer />);
     const fallback = render(<Fallback />);
     act(() => vi.advanceTimersByTime(LOADING_ANNOUNCE_DELAY_MS));
