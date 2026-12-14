@@ -1,4 +1,5 @@
 import type { NameMatch } from '@mat-plan/db';
+import type { ProfileKind } from '@mat-plan/shared';
 
 /**
  * The typed result envelope every Server Action in this route returns, plus its initial value for
@@ -57,6 +58,28 @@ export type ActionState = {
     /** The folded name this warning was issued for. */
     folded: string;
   };
+  /**
+   * What the parent typed, echoed on a refusal so a form that mounts FROM this answer starts from it
+   * (`td-unhydrated-refusal.md`, D1). Without JavaScript, a refusal is the page re-rendered with this
+   * envelope as `useActionState`'s FIRST state, and the island mounts fresh: without the echo the
+   * add form starts blank and its duplicate callout can never match, and the rename form re-seeds
+   * from the stored name.
+   *
+   * 🔴 **Set on named branches only**: the add form's field error, duplicate and `full`; the rename
+   * form's field error, `stale` and duplicate (`profile-actions.ts`, `typedFrom`). Never on a
+   * page-level refusal that must stay byte-identical to the no-session answer (`enterMutation`'s,
+   * `NO_ATHLETE_ADD`, `NO_ATHLETE_SAVE`; `test/action-matrix.ts`), or the echo would tell them apart.
+   *
+   * - `name`: the raw submitted text, never trimmed or folded, sliced to `PROFILE_NAME_MAX` (it
+   *   refills a field with that `maxLength`).
+   * - `kind`: add only, and only when it parses.
+   * - `seenName`: rename only, as submitted; the form compares against it next time (D3), so a
+   *   newer stored name is still refused as `stale` rather than overwritten.
+   *
+   * No zod schema, by the precedent `stale` set: additive, and its one client is the co-deployed form.
+   * The name goes back to the session that sent it, in the same response; it is not stored or logged.
+   */
+  typed?: { name: string; kind?: ProfileKind; seenName?: string };
 };
 
 export const INITIAL_ACTION_STATE: ActionState = { ok: false, error: null };
