@@ -1851,7 +1851,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "Point-in-time recovery: 6 hours. A copy made before deleting data, or before changing how the database is laid out, is kept at most 7 days (see below)."
+            "text": "Point-in-time recovery: 6 hours. A copy made before deleting data, or before changing the database's structure or the data in it, is kept at most 7 days (see below)."
           }
         ]
       },
@@ -2792,13 +2792,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "A copy made before a change to how the database is laid out."
+                  "text": "A copy made before a change to the database."
                 }
               ]
             },
             {
               "k": "text",
-              "text": " Before some changes to the\ndatabase's structure we save a copy of the whole database, kept at most 7 days, and sometimes a\nsecond copy to try the change on first, deleted the same day. A household deleted while such a\ncopy exists is still in it until that copy is deleted."
+              "text": " Before some changes to the database's\nstructure, or to the data already in it, we save a copy of the whole database, kept at most 7 days,\nand sometimes a second copy to try the change on first, deleted when that work is finished and\nnever kept more than 7 days. Anything deleted or removed while such a copy exists (a household,\none athlete, a program) is still in it until that copy is deleted."
             }
           ]
         }
@@ -3337,7 +3337,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " re-reviewed against the copies of the whole database made before a change to its structure: the one kept at most 7 days in case the change goes wrong, and the one made to try the change on first and deleted the same day. Both were already made; neither is a new kind of data, and only the provider that already holds the database holds them.\n"
+        "text": " re-reviewed against the copies of the whole database made before a change to its structure or to the data in it: the one kept at most 7 days in case the change goes wrong, and the one made to try the change on first, deleted when that work is finished and never kept more than 7 days. These copies were already being made; the notice now lists them. Neither is a new kind of data, and only the provider that already holds the database holds them.\n"
       },
       {
         "k": "strong",
@@ -3420,13 +3420,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "Copies of the database made before a change to its structure are now listed."
+                  "text": "Copies of the database made before a change to it are now listed."
                 }
               ]
             },
             {
               "k": "text",
-              "text": " They are kept\nat most 7 days, and a copy made only to try the change on is deleted the same day. This was\nalready done; the notice now says so."
+              "text": " They are kept at most 7\ndays, and a copy made only to try the change on is deleted when that work is finished. These\ncopies were already being made; the notice now lists them."
             }
           ]
         }

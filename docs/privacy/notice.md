@@ -256,7 +256,7 @@ Clerk's own usage reporting is switched off in this app's code rather than left 
 | The signed-in account identifier, used for rate limiting                      | Minutes. ⚠️ No IP address is used for this any more.                                                                                                                                              |
 | Server error reports                                                          | 30 days                                                                                                                                                                                           |
 | Server request logs                                                           | 24 hours                                                                                                                                                                                          |
-| Database backups                                                              | Point-in-time recovery: 6 hours. A copy made before deleting data, or before changing how the database is laid out, is kept at most 7 days (see below).                                           |
+| Database backups                                                              | Point-in-time recovery: 6 hours. A copy made before deleting data, or before changing the database's structure or the data in it, is kept at most 7 days (see below).                             |
 | A record of a deletion or removal you asked for                               | 7 days and 6 hours after it is carried out. No one's name. Longer only in the cases under "Deleting your data".                                                                                   |
 | An export you have downloaded                                                 | Yours — we cannot keep or delete it                                                                                                                                                               |
 | The public source code                                                        | Permanently, including its history                                                                                                                                                                |
@@ -439,10 +439,11 @@ both of the steps below stay in place:
   there, exactly as for a deletion, and they sign the consent form again first. Only that adult's
   sign-in gets access back; anyone else gets access again only if that adult invites them. A household deleted because its consent was withdrawn is never put back because someone else asked, and an adult athlete's own erasure stays erased if the household is put back. What is
   being built puts back a whole household, not one athlete.
-- **A copy made before a change to how the database is laid out.** Before some changes to the
-  database's structure we save a copy of the whole database, kept at most 7 days, and sometimes a
-  second copy to try the change on first, deleted the same day. A household deleted while such a
-  copy exists is still in it until that copy is deleted.
+- **A copy made before a change to the database.** Before some changes to the database's
+  structure, or to the data already in it, we save a copy of the whole database, kept at most 7 days,
+  and sometimes a second copy to try the change on first, deleted when that work is finished and
+  never kept more than 7 days. Anything deleted or removed while such a copy exists (a household,
+  one athlete, a program) is still in it until that copy is deleted.
 - **A short record of the deletion itself.** So that if a backup ever has to be restored, your
   deletion is applied again rather than quietly undone. It holds an internal identifier for your
   household, your login ids, which of them signed the consent form and whether each was deleted or
@@ -505,7 +506,7 @@ the fresh start, covering every re-review above.
 **2026-12-10:** re-reviewed against the deletion record's new format and the restore it serves: every record of a deletion or removal is kept 7 days and 6 hours, the household's record says which sign-in signed the consent form, who may ask for a deleted household to be put back once that is built, and that today a deletion cannot be undone. Later the same day: everything about a person in the record kept when one athlete is erased is listed, the 3-day copy after removing one program, workout or movement is said not to be a way to undo it, and the contact address and this section now come before the change history _(the maintainer approved it)_.
 **2026-12-11:** re-reviewed against the database's new place for an invited adult's email address, held until they set up their household, and the stores outside the app an invitation brings: the invitation at Clerk, the signed consent form in Google Drive, the maintainer's mailbox, and how long a waitlist entry is kept; a consent form for a household never set up is deleted, with its emails, when the invited address is _(the maintainer approved it)_.
 **2026-12-11:** re-reviewed against keeping a program removal's record until a kept copy's "clear the name" answer has run, rather than deleting it 7 days and 6 hours after the removal; the choice to clear that name is listed, with the fact that we cannot do it yet. Nothing new is kept in that record. The household's deletion record now says whether the signer or another owner asked, and a household is put back only for a deletion the signer asked for _(the maintainer approved it)_.
-**2026-12-13:** re-reviewed against the copies of the whole database made before a change to its structure: the one kept at most 7 days in case the change goes wrong, and the one made to try the change on first and deleted the same day. Both were already made; neither is a new kind of data, and only the provider that already holds the database holds them.
+**2026-12-13:** re-reviewed against the copies of the whole database made before a change to its structure or to the data in it: the one kept at most 7 days in case the change goes wrong, and the one made to try the change on first, deleted when that work is finished and never kept more than 7 days. These copies were already being made; the notice now lists them. Neither is a new kind of data, and only the provider that already holds the database holds them.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
@@ -518,9 +519,9 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
 
 ## What changed on 13 December 2026
 
-- **Copies of the database made before a change to its structure are now listed.** They are kept
-  at most 7 days, and a copy made only to try the change on is deleted the same day. This was
-  already done; the notice now says so.
+- **Copies of the database made before a change to it are now listed.** They are kept at most 7
+  days, and a copy made only to try the change on is deleted when that work is finished. These
+  copies were already being made; the notice now lists them.
 
 ## What changed on 12 December 2026
 
