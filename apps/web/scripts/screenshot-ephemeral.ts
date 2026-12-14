@@ -407,6 +407,10 @@ const STATES = {
   // which passes `copiesReps`): a set logged with reps other than the prescription's, the later sets'
   // muted copy and the copy line, then the next set ticked empty ("as set n"). Interaction-only.
   'day-set-copy': null,
+  // Beta 1 L5 (chunk 2b) — after a reload, an un-ticked set beside a logged one: set 1 logged, set 2
+  // typed (7 reps), ticked and un-ticked, then the page reloaded, so the read's `unticked` fills it.
+  // Interaction-only: it needs a ✓ and an un-tick on the live page.
+  'day-unticked-reload': null,
   // Round 3 on #180 — a save the plausibility bound REJECTS: the alert under the field, the typed value
   // and the chosen unit still there (React 19's form reset used to wipe both). Interaction-only.
   'bodyweight-rejected': null,
@@ -916,6 +920,46 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await table.getByRole('button', { name: DAY_COPY.logLabel(set(3)), exact: true }).click();
     await table.getByText(/^as\s+set\s+2$/).waitFor();
     await table.evaluate((el) => el.closest('li')?.scrollIntoView({ block: 'center' }));
+  },
+  'day-unticked-reload': async (page) => {
+    const repsLabel = DAY_COPY.reps.toLowerCase();
+    const table = () =>
+      page
+        .getByRole('main')
+        .locator('table')
+        .filter({
+          has: page.getByRole('textbox', {
+            name: new RegExp(` set 2${DAY_COPY.fieldLabel('', repsLabel)}$`),
+          }),
+        })
+        .first();
+    const name = (await table().locator('caption').textContent())!;
+    const set = (n: number) => DAY_COPY.setLabel(name, n);
+    const tick = (n: number) =>
+      table().getByRole('button', { name: DAY_COPY.logLabel(set(n)), exact: true });
+    const reps2 = () =>
+      table().getByRole('textbox', { name: DAY_COPY.fieldLabel(set(2), repsLabel) });
+    const settle = async (n: number, pressed: 'true' | 'false') =>
+      page.waitForFunction(
+        ([el, want]) => el?.getAttribute('aria-pressed') === want && !el.getAttribute('aria-busy'),
+        [await tick(n).elementHandle(), pressed] as const,
+      );
+    // Retry-safe: the next width finds set 1 logged and set 2 held, and logs and un-ticks set 2 again.
+    if ((await tick(1).getAttribute('aria-pressed')) !== 'true') {
+      await tick(1).click();
+      await settle(1, 'true');
+    }
+    await reps2().fill('7');
+    await tick(2).click();
+    await settle(2, 'true');
+    await tick(2).click();
+    await settle(2, 'false');
+    await page.reload();
+    await reps2().waitFor();
+    const held = await reps2().inputValue();
+    if (held !== '7')
+      throw new Error(`day-unticked-reload: set 2 holds "${held}" after the reload`);
+    await table().evaluate((el) => el.closest('li')?.scrollIntoView({ block: 'center' }));
   },
   'switcher-switch-held': async (page) => {
     const switcher = page.locator(`nav[aria-label="${ATHLETE_SWITCHER_LABEL}"]`);
