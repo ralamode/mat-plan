@@ -3261,8 +3261,10 @@ async function verifyStoredOrigins(): Promise<void> {
  * resolver on PGlite.** A logged row reads its stored origins; an un-ticked set reads back as
  * `unticked` with its numbers and origins, today and yesterday; a cleared day's row, a removed
  * prescription's and an added set's are on no list; and the read holds the entry the ✓ would revive
- * when a slot holds two hidden entries. Mutations 710 (the read drops `origins`), 712 (a cleared
- * row is listed) and 713 (the day form picks the oldest hidden entry) each fail one vector here.
+ * when a slot holds two hidden entries, never another athlete's planted in its session. Mutations
+ * 710 (the read drops `origins`), 711 (the day form's slot loses its athlete conjunct), 712 (a
+ * cleared row is listed) and 713 (the day form picks the oldest hidden entry) each fail one vector
+ * here.
  */
 async function verifyUntickedRead(): Promise<void> {
   const readProof = (name: string, body: (f: Fixture, tx: VerifyTx) => Promise<void>) =>
@@ -3471,6 +3473,56 @@ async function verifyUntickedRead(): Promise<void> {
       row?.unticked?.values,
       wr(6, 30),
       'G1 2b 6: the read holds the newest hide, the one the ✓ revives, not the older 99',
+    );
+  });
+
+  // Mutation 711's vector: R5's plant on the read. A sibling's entry in THIS athlete's session, on
+  // the same set, hidden an hour later and holding 77 × 77 lb. The ✓ never revives it (R5), so the
+  // read must not hold it either: the slot is this athlete's entries only.
+  await readProof('R5 7: the read never holds another athlete’s entry', async (f, tx) => {
+    const first = expectOk(
+      await f.tick({ prescriptionPublicId: f.p.weightReps.publicId, values: wr(6, 30) }),
+      'G1 2b 7: the ✓',
+    );
+    expectOk(await f.untick(first.entryPublicId), 'G1 2b 7: the un-tick');
+    await tx.execute(sql`
+      with planted as (
+        insert into entries (public_id, client_id, profile_id, activity_date, unit, movement_name,
+            activity_type_id, movement_id, session_id, prescription_id, prescription_set,
+            prescribed_snapshot, status, deleted_at)
+          select gen_random_uuid(), gen_random_uuid(), ${f.sibling.id}, e.activity_date, e.unit,
+            e.movement_name, e.activity_type_id, e.movement_id, e.session_id, e.prescription_id,
+            e.prescription_set, e.prescribed_snapshot, e.status, e.deleted_at + interval '1 hour'
+          from entries e where e.public_id = ${first.entryPublicId}::uuid
+          returning id
+      ), planted_set as (
+        insert into entry_sets (public_id, client_id, entry_id, idx, reps)
+          select gen_random_uuid(), gen_random_uuid(), planted.id, 1, 77 from planted
+          returning id
+      )
+      insert into entry_set_quantities (client_id, entry_set_id, slot, dimension, unit, value_num)
+        select gen_random_uuid(), planted_set.id, ${QUANTITY_SLOT.primary},
+          ${UNIT_DIMENSION_BY_CODE.lb}, 'lb', 77 from planted_set`);
+    const { row } = await rowOf(f, 1);
+    // Unplanted before the assert, as R5 does: lane A's detector (i) reads a sibling's entry in
+    // this athlete's session after every proof (its sets and quantities go with it, ON DELETE
+    // CASCADE).
+    const [own] = await tx
+      .select({ sessionId: schema.entries.sessionId })
+      .from(schema.entries)
+      .where(eq(schema.entries.publicId, first.entryPublicId));
+    await tx
+      .delete(schema.entries)
+      .where(
+        and(
+          eq(schema.entries.profileId, f.sibling.id),
+          eq(schema.entries.sessionId, own.sessionId!),
+        ),
+      );
+    assert.deepEqual(
+      [row?.logged, row?.unticked?.values],
+      [null, wr(6, 30)],
+      'G1 2b 7: the read holds this athlete’s own 6 × 30 lb, never the sibling’s 77 in its session',
     );
   });
 }

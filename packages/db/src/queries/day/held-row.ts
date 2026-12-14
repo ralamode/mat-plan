@@ -86,6 +86,7 @@ export async function heldEntriesOnDay(
       and(
         programRowOf(profileId, day),
         eq(s.profileId, profileId),
+        eq(s.activityDate, day),
         isNull(s.deletedAt),
         isNotNull(s.workoutId),
         isNotNull(e.prescriptionId),

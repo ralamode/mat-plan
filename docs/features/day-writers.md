@@ -273,9 +273,11 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
     entries' values and origins (`readStoredRows`, one statement for both) run beside them; PREVIOUS waits for all of it (it needs the
     movements' tracking types). Every statement is the one it was, with the same arguments: 11
     round trips in a row become 8 on a day with all of them; the held slots add one statement and
-    no round trip (20 statements in 10 rounds on the reads test's page). On the app's pool each read takes its
-    own connection, and the resolver holds at most **2** at once (the page's count and the pool
-    ceiling: `day-page.md` invariant 8). 🔴 So in the app `exec` must be a **pool**: on one
+    no round trip (20 statements in 10 rounds on the reads test's page). A held-only day (un-ticked
+    sets, nothing logged) adds the held read and the two value reads, which would otherwise not run.
+    On the app's pool each read takes its own connection, and the resolver holds at most **3** at
+    once on a writable day (assignments, logged rows, held slots), 2 on any other (the page's count
+    and the pool ceiling: `day-page.md` invariant 8). 🔴 So in the app `exec` must be a **pool**: on one
     node-postgres client or transaction, pg 8 queues the overlapping queries with a deprecation
     warning and pg 9 drops that (the docblock on `resolveDayPlan`; no type or runtime guard, since
     the `Executor` type admits transactions and `db:verify` passes PGlite's). PGlite serialises its
@@ -372,11 +374,13 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
       and only where the day form of the revive's own pick (`heldEntriesOnDay`) holds the slot. So
       the read and the ✓ never choose different entries, a Clear day's row (`hide_reason` set) is on
       no list, and neither is an added set's or a removed prescription's hidden row (P78; an added
-      set's would need R3's `setsOf` to list a set past N, so mutation 711 is unused).
-    - **The proof:** `verifyUntickedRead` (`scripts/verify/day.ts`, six vectors), and the pending
+      set's would need R3's `setsOf` to list a set past N). The slot is this athlete's entries in
+      this athlete's session, so another athlete's entry planted there is never held (R5).
+    - **The proof:** `verifyUntickedRead` (`scripts/verify/day.ts`, seven vectors), and the pending
       fixtures `unticked-set`, `unticked-yesterday` and `origins-and-marked-weight` deep-equal the
       resolver on their planted worlds, less 2w's keys (`verifyPendingOrigins`). Mutations 710 (the
-      read drops the origins), 712 (a cleared row is held) and 713 (the read takes the oldest hide).
+      read drops the origins), 711 (the read's slot loses its athlete conjunct), 712 (a cleared row
+      is held) and 713 (the read takes the oldest hide).
       The case table's `untick-reload-retick`, RG08 and RG11 run both runners.
 
 ## Fake parity

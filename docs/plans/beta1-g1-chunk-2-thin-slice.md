@@ -195,9 +195,12 @@ an un-tick but never reads the field, and it is lane L's file, so L5's browser p
 
 _2026-12-13, as built:_ four differences from the table above, each named in the PR.
 
-- **Mutation 711 is unused.** An added set's hidden row cannot be listed without rewriting R3: the
-  read lists a set past N only while it is logged (`setsOf`), so no one-line patch makes the read
-  list it. The vector stays (`verifyUntickedRead` P78 5); 710, 712 and 713 are the proofs.
+- **Mutation 711 proves a different property.** An added set's hidden row cannot be listed without
+  rewriting R3: the read lists a set past N only while it is logged (`setsOf`), so no one-line patch
+  makes the read list it. The vector stays (`verifyUntickedRead` P78 5). The number went instead,
+  after round 1, to the day form's athlete conjunct: 711 makes `heldEntriesOnDay`'s slot day-only,
+  and vector 7 plants a sibling's newer hidden entry in the athlete's session (R5's plant) so the
+  read would hold it. 710–713 are the proofs.
 - **Two files outside the table.** `apps/web/app/p/[profileId]/day-page.reads.test.ts` counts the
   held-slots read (20 statements, still 10 rounds, widest 4), and the fixtures gain one helper,
   `untickedValues` (`fixtures/build.ts`), so the fixture's `unticked` and the world writer's ✓

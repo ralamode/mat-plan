@@ -55,8 +55,8 @@ import { readStoredRows } from './stored-row-values';
  * Returns `null` for a profile that is not live in the scope, uniform with a missing one (no oracle).
  *
  * 🔴 **`exec` must be a POOL in the app** (PERF-3 PR 4, invariant 30 in
- * [day-writers.md](../../../../../docs/features/day-writers.md)). The resolver sends up to two
- * queries at once on whatever it is given. On the app's `db` (a pg `Pool`) each takes its own
+ * [day-writers.md](../../../../../docs/features/day-writers.md)). The resolver sends up to three
+ * queries at once on whatever it is given (two on a day that is not writable). On the app's `db` (a pg `Pool`) each takes its own
  * connection. On a single node-postgres client or transaction they would be queued on one
  * connection by pg 8, which warns that calling `query` on a client already executing one is
  * deprecated, and pg 9 drops that queueing: the same trigger as `docs/tech-debt.md` → "The
