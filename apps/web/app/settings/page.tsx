@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { AppShell } from '@/components/layout/app-shell';
+import { NOTICE_CONTACT_ID } from '@/app/privacy/notice-article';
 import { AthleteList } from '@/app/settings/athlete-list';
 import { NoHouseholdPage } from '@/components/onboarding/no-household-page';
 import { ONBOARDING_COPY } from '@/components/onboarding/onboarding-copy';
@@ -75,16 +76,21 @@ export default async function SettingsPage() {
         canArchive={canArchiveAthletes}
         canExport={canExportAthletes}
       />
-      {/* O5's way to reach the maintainer: prose pointing at the notice's address, never a copy. */}
+      {/* O5's way to reach the maintainer: prose pointing at the notice's address, never a copy.
+          A plain `<a>`, not `<Link>`: a full load to the fragment moves the browser's focus start
+          to "Asking for anything", so the next Tab or swipe begins there. Next's soft navigation
+          scrolls but leaves focus at the top of the page (layout-router's scroll handler). A full
+          load runs clerkMiddleware, so a stale session goes through Clerk's Frontend API with
+          `redirect_url=/privacy` (no id): an edge data-inventory.md already lists, no change there. */}
       <section aria-labelledby="settings-help" className="flex flex-col gap-3">
         <h2 id="settings-help" className="text-lg font-semibold">
           {HELP.heading}
         </h2>
         <p>
           {HELP.feedbackBefore}
-          <Link href={PRIVACY_PATH} className={INLINE_LINK_CLASS}>
+          <a href={`${PRIVACY_PATH}#${NOTICE_CONTACT_ID}`} className={INLINE_LINK_CLASS}>
             {HELP.feedbackLink}
-          </Link>
+          </a>
           {HELP.feedbackAfter}
         </p>
       </section>
