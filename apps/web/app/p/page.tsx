@@ -44,7 +44,7 @@ export const runtime = 'nodejs';
  *
  * UI-4 puts the THEME SWITCH here, and only here, after the panel priced the alternative. In the root
  * layout it would cost ~52px at the top of every screen — and on Today that is the screen with ~300px
- * of header before the first logging surface, on a phone, at 6:30pm. A theme is a settings-grade
+ * of header before the first logging surface, on a phone, in the evening. A theme is a settings-grade
  * preference set once per device; the picker is the app's front door past the gate (every "← All
  * profiles" tap returns here), it is not a task screen, so a mis-tap costs nothing, and at the bottom
  * of a short page it takes no attention from "who's logging today?". The provider still lives in the
