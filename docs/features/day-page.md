@@ -393,7 +393,7 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     items with a prescription count; a row the page does not list counts in `done` and `total`
     while it reports logged; a listed extra set (`set > prescribedSets`, the contract's field) leaves
     `total` with its un-tick, as the page drops it. A row the read lists as `unticked` (held numbers,
-    no `logged`) is not done: it is out of `done` until its ✓ (`unticked-reload.test.tsx`). **"Done ✓" and Collapse wait for the last save**
+    no `logged`) is not done: it is out of `done` until its ✓, and stays in `total` (`unticked-reload.test.tsx`). **"Done ✓" and Collapse wait for the last save**
     (decided 1): `start` reports the ✓ or un-tick in flight in the tap's batch (`setRowPending` with
     its kind), so the heading never reads "Done ✓" for a commit while the save that made it done is
     going; `saving` (computed in `shownProgress`'s loop: a ✓ or un-tick of a prescribed item's row

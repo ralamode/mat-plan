@@ -235,7 +235,7 @@ describe('an un-ticked set after a reload (L5)', () => {
 
   // lane/day-page/held-row-progress-test: a held row shows numbers, but it is not done.
   it.each(['unticked-set', 'unticked-yesterday'] as const)(
-    '%s: the held row is not counted in the workout’s “n of m”, and its ✓ adds one',
+    '%s: the held row is not counted as done, stays in the total, and its ✓ adds one',
     async (name) => {
       const plan = fixture(name);
       const workout = plan.workouts.find((w) => w.name === CASES[name].workout)!;
@@ -243,24 +243,25 @@ describe('an un-ticked set after a reload (L5)', () => {
       // The read's shape: held numbers, no stored entry.
       expect(row.unticked).toBeDefined();
       expect(row.logged).toBeNull();
-      // Done, counted from the rows themselves (prescribed items, a stored entry), not from the
-      // page's own `progress`, so a fixture that counted the held row would fail here.
-      const logged = workout.items
+      // Both numbers counted from the rows themselves (prescribed items; done = a stored entry),
+      // not from the page's own `progress`, so a fixture that counted the held row as done, or
+      // left it out of the total, would fail here.
+      const rows = workout.items
         .filter((item) => item.prescriptionPublicId !== null)
-        .flatMap((item) => item.rows)
-        .filter((r) => r.logged !== null).length;
-      const { total } = workout.progress;
-      // Room for the ✓ to add one, so the count is a number, not "Done ✓".
-      expect(logged).toBeLessThan(total);
+        .flatMap((item) => item.rows);
+      const logged = rows.filter((r) => r.logged !== null).length;
+      const total = rows.length;
+      // Room for the ✓ to add one and still show a number, not "Done ✓".
+      expect(logged + 1).toBeLessThan(total);
       open(name, plan);
-      const count = () => headingRow(CASES[name].workout).textContent ?? '';
-      expect(count()).toContain(DAY_COPY.progress(logged, total));
+      // The count's own element, matched whole: "0 of 17" must not match "10 of 17".
+      const count = (done: number) =>
+        within(headingRow(CASES[name].workout)).getByText(DAY_COPY.progress(done, total));
+      expect(count(logged)).toBeTruthy();
 
       // The ✓ is what makes it done: the count moves by exactly one.
       await press(tickOf(name));
-      expect(count()).toContain(
-        logged + 1 >= total ? DAY_COPY.doneMark : DAY_COPY.progress(logged + 1, total),
-      );
+      expect(count(logged + 1)).toBeTruthy();
     },
   );
 
