@@ -99,15 +99,15 @@ export const ONBOARDING_COPY = {
   /**
    * O-6: household settings' Help section (the prototype's "Help → Feedback", O5). 🔴 **Never the
    * address itself**: it lives once, in `docs/privacy/notice.md` → "Asking for anything", and a second
-   * copy here would drift from it. The link's words name the section a reader scrolls to.
+   * copy here would drift from it. The link opens the notice at that section (`NOTICE_CONTACT_ID`);
+   * the sentence still names it, so a reader who lands there knows which heading they are under.
    */
   help: {
     heading: 'Help',
     feedbackBefore:
       'Questions, feedback, or a request about your data: write to the address in the ',
     feedbackLink: 'privacy notice',
-    /** The notice is long and its headings have no anchors yet: say where the section is. */
-    feedbackAfter: ', under “Asking for anything”, just after “Deleting your data”.',
+    feedbackAfter: ', under “Asking for anything”.',
   },
 } as const;
 

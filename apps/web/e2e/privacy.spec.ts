@@ -6,8 +6,11 @@ import {
   GITHUB_REPO_URL,
   MIN_TAP_TARGET_PX,
   PRIVACY_PATH,
+  SETTINGS_PATH,
 } from '../lib/constants';
 import { NOTICE_TITLE } from '../lib/privacy/notice-content';
+import { NOTICE_CONTACT_ID } from '../app/privacy/notice-article';
+import { ONBOARDING_COPY } from '../components/onboarding/onboarding-copy';
 
 import { MOBILE_VIEWPORT } from './contexts';
 import { SIGNED_OUT_ORIGIN } from '../playwright.config';
@@ -116,5 +119,28 @@ test.describe('authenticated', () => {
       .click();
     await expect(page).toHaveURL(PRIVACY_PATH);
     await expect(page.getByRole('heading', noticeHeading)).toBeVisible();
+  });
+
+  test('household settings’ Help link opens the notice at the address, and Tab starts there', async ({
+    page,
+  }) => {
+    await page.setViewportSize(MOBILE_VIEWPORT);
+    await page.goto(SETTINGS_PATH);
+    await page.getByRole('link', { name: ONBOARDING_COPY.help.feedbackLink, exact: true }).click();
+    await expect(page).toHaveURL(`${PRIVACY_PATH}#${NOTICE_CONTACT_ID}`);
+    const section = page.getByRole('heading', { level: 2, name: 'Asking for anything' });
+    await expect(section).toHaveAttribute('id', NOTICE_CONTACT_ID);
+    await expect(section).toBeInViewport();
+    // A plain `<a>` (a full load to the fragment) moves the browser's focus start to the section,
+    // so the next Tab lands after it, not on the page's first link (Next's soft navigation would not).
+    await page.keyboard.press('Tab');
+    const afterSection = await section.evaluate(
+      (h) =>
+        document.activeElement !== null &&
+        document.activeElement !== document.body &&
+        (h.compareDocumentPosition(document.activeElement) & Node.DOCUMENT_POSITION_FOLLOWING) !==
+          0,
+    );
+    expect(afterSection).toBe(true);
   });
 });
