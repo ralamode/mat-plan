@@ -507,38 +507,6 @@ client is already executing a query is deprecated and will be removed in pg@9.0`
   database passes), or the fresh start itself, which erases the seed-id household.
 - **Severity:** low today; it closes at R2.
 
-### The builder's copy is split into its own chunk in four route groups, so moving between them downloads it again (added 2026-11-20, from #805's diagnosis)
-
-- **What & why it's debt:** Turbopack now puts the program builder's copy into its own chunk of
-  about 35 KiB in four route groups: `/p/[profileId]`, `/programs/[programId]`, the two workout
-  pages and `/design/program`. That copy is `components/program-builder/builder-text.ts`'s
-  `BUILDER_COPY`, plus what it pulls from `lib/constants` (`AMEND_COPY`, `HOME_LINK`,
-  `itemCountText`). It used to share one chunk. Tiny edits in lane C's #798 set off the regrouping
-  (Native Scaling's #805 diagnosis).
-
-  Two import paths keep that copy reachable from both sides:
-  - **Code outside the builder imports pieces of it:**
-    - `components/day/day-copy.ts`: `BUILDER_COPY.programs` and `weekdayName`;
-    - `components/day/program-order-dialog.tsx`: `lastDayText`;
-    - `components/layout/nav-rail.tsx`: `BUILDER_COPY.programs`;
-    - `app/p/new/add-athlete-form.tsx`: `BUILDER_COPY.programs`;
-    - `app/p/page.tsx`: `programsNavLink`.
-  - **`builder-text.ts` imports from `lib/constants`**, the app's widest-shared module.
-
-- **Impact:** each page's own first load is unchanged (+1 KiB at most). The cost is a repeated
-  download of about 35 KiB when moving between those pages on a phone. It is not measured by any
-  gate: #805 moved the bundle check's synthetic row to lazy chunks, and the PERF-1 entry names it.
-- **The fix, to weigh (not yet chosen):**
-  - **(a)** Move the few pieces used outside the builder into a small shared module (for example
-    `lib/program-copy.ts`: the `programs` label, `programsNavLink`, `weekdayName`, `lastDayText`),
-    so `BUILDER_COPY` is reached only from the builder's routes.
-  - **(b)** Cut `builder-text.ts`'s import of `lib/constants` (or the reverse dependency), so the
-    bundler keeps one shared chunk.
-  - Either may be enough, and they combine. **Measure before and after:** a local `pnpm build`, then
-    compare `.next/static/chunks` across the four routes for a chunk holding `BUILDER_COPY`.
-- **Severity:** low. Lane B owns `builder-text.ts`; the day files are lane C's, so edits there would
-  be guest edits.
-
 ### A DAL can forward a writer through a wrapper function (added 2026-11-20, narrowed from #779's row by #790)
 
 - **What & why it's debt:** `apps/web/test/program-imports.test.ts` keys each `@mat-plan/db` name by
@@ -990,9 +958,17 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
 > a committed `.github/bundle-baseline.json` and failed a move either way). What it
 > measures and does not, and the tolerance, are in `check-bundle-size.mjs`'s header.
 > **Still unmeasured:** total distinct client JS. A bundler regrouping that copies shared code into
-> several route groups (#798: the program builder's copy, ~35 KiB in four groups) costs a re-download
-> between those pages, and no row sees it. Moving builder copy out of `lib/constants`' import graph
-> may stop the regroup; that is lane B's to weigh.
+> several route groups costs a re-download between those pages, and no row sees it. A split can
+> even read as a win: each route's first load shrinks while the total grows.
+> Re-measured 2026-12-13 on `a0db2c37` (two identical local builds): the program builder's copy
+> (`BUILDER_COPY`) sits in one 36 KiB chunk that all five program routes share, plus a 21 KiB copy
+> that only Add athlete (`/p/new`) loads, through `add-athlete-form.tsx`'s `BUILDER_COPY.programs`.
+> The day page loads neither. So the four-group split #798 set off is gone. The obvious fix,
+> importing `PROGRAMS_LABEL` there instead, makes it worse: the bundler then splits the copy into a
+> separate 19–23 KiB chunk for each program route, so moving between program pages downloads it
+> again each time. Leave that import alone unless a build shows the program routes still sharing
+> one chunk after the change. To check: build, then find which `.next/static/chunks/*.js` hold
+> `+ Create a program`, and which routes list them in `.next/diagnostics/route-bundle-stats.json`.
 > ⚠️ **The entry's premise changed under it.** It said `next build` prints First Load JS per route;
 > Next 16 removed that column. The guard reads `.next/diagnostics/route-bundle-stats.json`, which is
 > undocumented, so a Next bump that drops or reshapes it makes the step exit 2 and name the file.
