@@ -70,6 +70,7 @@ import { type Database, schema } from '../src/client';
 import { writeCheckinEntries } from '../src/writers/checkin';
 import { SEED_PROGRAM_CLIENT_IDS } from '../src/writers/program/seed-fixtures';
 import { hideEntries, restoreHidden } from '../src/writers/hide';
+import { hiddenAtText, tokenTextOf } from '../src/queries/clear-events';
 import { hiddenDayCounts, hiddenEntriesForDay } from '../src/queries/hidden-entries';
 import {
   bodyweightMonthRows,
@@ -8423,6 +8424,14 @@ console.log(
   const bwActivityId = await activityTypeIdByKey('weigh_in');
 
   const uuidArrayOf = (ids: readonly string[]) => sql`${sql.param(ids)}::uuid[]`;
+  // The transaction's start (`now()`) in the token's fixed format, so it compares with a token as
+  // text, which is chronological (the format is fixed-width).
+  const transactionStartText = async (tx: Parameters<typeof asTx>[0]): Promise<string> => {
+    const [row] = (await tx.execute(sql`select ${tokenTextOf(sql`now()`)} as t`)).rows as Array<{
+      t: string;
+    }>;
+    return row.t;
+  };
 
   const bwEntry = async (publicId: string, day: string, value: number) => {
     const [row] = await db
@@ -8452,7 +8461,7 @@ console.log(
   const E2 = '019826b4-0000-7000-8000-00000000d102';
   await bwEntry(E1, HIDE_DAY, 60);
 
-  // Three ids hidden in ONE transaction share ONE token — `now()`, not `clock_timestamp()`.
+  // Three ids hidden in ONE transaction share ONE token — `HIDE_CLOCK`, not a bare `clock_timestamp()`.
   const M1 = '019826b4-0000-7000-8000-00000000d201';
   const M2 = '019826b4-0000-7000-8000-00000000d202';
   const M3 = '019826b4-0000-7000-8000-00000000d203';
@@ -8502,7 +8511,7 @@ console.log(
   assert.ok('hiddenAt' in multi, 'V1-9b B1-1b: hiding three ids in one call succeeds');
   const multiTokens = await db
     .select({
-      t: sql<string>`to_char(${schema.entries.deletedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+      t: hiddenAtText,
     })
     .from(schema.entries)
     .where(
@@ -8514,13 +8523,100 @@ console.log(
   assert.equal(
     new Set(multiTokens.map((r) => r.t)).size,
     1,
-    'V1-9b B1-1b: three rows hidden in ONE transaction share ONE token — now(), not clock_timestamp()',
+    'V1-9b B1-1b: three rows hidden in ONE transaction share ONE token — one hide clock, not a bare clock_timestamp()',
   );
   assert.match(
     multi.hiddenAt,
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/,
     'V1-9b B1-1b: the token is fixed-format UTC text with six fractional digits',
   );
+
+  // 🔴 **The hide clock is read AFTER the lock, never at the transaction's start** (chunk 2 plan D5;
+  // `HIDE_CLOCK` in hide.ts). With `now()`, an un-tick whose transaction opened before a Clear day
+  // and hid after it was stamped OLDER, and the ✓'s held pick (`slotRevivePick`) took the cleared
+  // row. PGlite has one connection, so the race itself cannot be staged here; what is pinned is its
+  // cause: a hide that runs 10 ms into its transaction is stamped after the transaction's start, and
+  // a second hide in the same transaction still shares the first one's token. Mutation 715 puts
+  // `now()` back and this goes red.
+  const LATE_DAY = '2026-08-07';
+  const L1 = '019826b4-0000-7000-8000-00000000d204';
+  const L2 = '019826b4-0000-7000-8000-00000000d205';
+  for (const [i, id] of [L1, L2].entries()) {
+    await db.insert(schema.entries).values({
+      publicId: id,
+      clientId: newId(),
+      profileId: sessionProfileA.id,
+      activityDate: LATE_DAY,
+      unit: 'count',
+      valueNum: String(i + 1),
+      activityTypeId: await activityTypeIdByKey('brush_teeth'),
+      metricKey: null,
+      status: ENTRY_STATUS.done,
+    });
+  }
+  await db.transaction(async (tx) => {
+    const started = await transactionStartText(tx);
+    await tx.execute(sql`select pg_sleep(0.01)`);
+    const first = await hideEntries(asTx(tx), {
+      profilePublicId: hideProfilePublicId,
+      scope: hideScope,
+      day: LATE_DAY,
+      entryPublicIds: [L1],
+    });
+    await tx.execute(sql`select pg_sleep(0.01)`);
+    const second = await hideEntries(asTx(tx), {
+      profilePublicId: hideProfilePublicId,
+      scope: hideScope,
+      day: LATE_DAY,
+      entryPublicIds: [L2],
+    });
+    assert.ok('hiddenAt' in first && 'hiddenAt' in second, 'chunk 2 D5: both late hides succeed');
+    assert.ok(
+      first.hiddenAt > started,
+      `chunk 2 D5: 🔴 a hide 10 ms into its transaction is stamped after the transaction's start ` +
+        `(${first.hiddenAt} > ${started}); now() would stamp the start, so a hide that waited on a ` +
+        'lock would sort before the hide it waited for',
+    );
+    assert.equal(
+      second.hiddenAt,
+      first.hiddenAt,
+      'chunk 2 D5: …and a later hide in the same transaction reuses that clock: one event, one token',
+    );
+  });
+
+  // 🔴 **"After the lock" is pinned from the source**, because the assertions above compare only with
+  // the transaction's start: a clock primed at the top of `hideRows`, before its `FOR UPDATE`, would
+  // keep them green and bring the race back (the transaction would read its clock, wait on the row,
+  // and stamp a time older than the hide it waited for). PGlite cannot interleave two writers, so
+  // the order is read from `hide.ts`, as clearDay's lock is (`verify/single-values.ts`). Comments
+  // are stripped first, so a docblock naming `HIDE_CLOCK` neither counts nor hides a use.
+  // Mutation 718 primes the clock before the lock and this goes red.
+  {
+    const hideCode = readFileSync(new URL('../src/writers/hide.ts', import.meta.url), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/.*$/gm, '');
+    const uses = hideCode.match(/\bHIDE_CLOCK\b/g)?.length ?? 0;
+    const stamps = hideCode.match(/\.set\(\{ deletedAt: HIDE_CLOCK\b/g)?.length ?? 0;
+    const body = (from: string, to: string) =>
+      hideCode.slice(hideCode.indexOf(from), hideCode.indexOf(to, hideCode.indexOf(from)));
+    const hide = body('async function hideRows(', 'export type RestoreItemResult');
+    const restore = body('async function restoreOne(', 'export type ClearDayResult');
+    const hideLock = hide.indexOf(".for('update'");
+    const hideStamp = hide.indexOf('deletedAt: HIDE_CLOCK');
+    const holderRead = restore.indexOf('const [holder] = await exec');
+    const swapStamp = restore.indexOf('deletedAt: HIDE_CLOCK');
+    assert.ok(
+      uses === 3 &&
+        stamps === 2 &&
+        hideLock !== -1 &&
+        hideStamp > hideLock &&
+        holderRead !== -1 &&
+        swapStamp > holderRead,
+      `chunk 2 D5: 🔴 HIDE_CLOCK is read only as the two hides' deleted_at, after hideRows' FOR ` +
+        `UPDATE and after the swap's live read of its holder (uses ${uses}, stamps ${stamps}, ` +
+        `hide lock ${hideLock} < stamp ${hideStamp}, holder read ${holderRead} < stamp ${swapStamp})`,
+    );
+  }
 
   // 🔴 **The microsecond case needs a hand-written `deleted_at`, and finding that out is the point.**
   // The first version of this proof restored by the token `now()` had just produced and called that
@@ -8534,7 +8630,7 @@ console.log(
     .where(sql`${schema.entries.publicId} = any(${uuidArrayOf([M1, M2, M3])})`);
   const [microToken] = await db
     .select({
-      t: sql<string>`to_char(${schema.entries.deletedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+      t: hiddenAtText,
     })
     .from(schema.entries)
     .where(eq(schema.entries.publicId, M1));
@@ -8748,18 +8844,32 @@ console.log(
     'V1-9b B1-1b: naming a holder that does not hold the slot refuses rather than guessing',
   );
 
-  // The swap, correctly ordered: A comes back live and B goes hidden under a NEW token.
-  const swap = await db.transaction((tx) =>
-    restoreHidden(asTx(tx), {
+  // The swap, correctly ordered: A comes back live and B goes hidden under a NEW token, stamped by
+  // the same hide clock as every other hide, read after its live read of the holder (chunk 2 D5;
+  // mutation 716 puts `now()` back on the swap alone).
+  const { swap, swapStarted } = await db.transaction(async (tx) => {
+    const swapStarted = await transactionStartText(tx);
+    await tx.execute(sql`select pg_sleep(0.01)`);
+    const swap = await restoreHidden(asTx(tx), {
       profilePublicId: hideProfilePublicId,
       scope: hideScope,
       day: HIDE_DAY,
       hiddenAt: hide1.hiddenAt,
       entryPublicIds: [E1],
       keepInsteadOf: B_WEIGH,
-    }),
-  );
+    });
+    return { swap, swapStarted };
+  });
   assert.equal(swap[0].reason, 'ok', 'V1-9b B1-1b: the swap succeeds');
+  const [swapToken] = await db
+    .select({ t: hiddenAtText })
+    .from(schema.entries)
+    .where(eq(schema.entries.publicId, B_WEIGH));
+  assert.ok(
+    swapToken.t > swapStarted,
+    `chunk 2 D5: 🔴 the swap hides its holder with the hide clock, read after its live read of the holder (${swapToken.t} > ` +
+      `${swapStarted}), not the transaction's start`,
+  );
   const swapped = await db
     .select({ publicId: schema.entries.publicId, deletedAt: schema.entries.deletedAt })
     .from(schema.entries)

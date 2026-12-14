@@ -32,6 +32,7 @@ import {
 import { eq, isNull, sql } from 'drizzle-orm';
 
 import {
+  ADD_ATHLETE_PATH,
   AMEND_COPY,
   ATHLETE_SWITCHER_LABEL,
   APP_HOME_PATH,
@@ -52,6 +53,7 @@ import {
 } from '../lib/constants';
 import { isIanaTimeZone, localDayIso, weekdayName } from '../lib/date';
 import {
+  archiveAdded,
   bodyweightSection,
   changePrefix,
   logPractice,
@@ -403,6 +405,10 @@ const STATES = {
   // Interaction-only: both exist only after taps on the preview's in-memory fake.
   'sheet-add-extra': null,
   'day-extra-undo': null,
+  // Beta 1 L4 (chunk 3a L1-2) — on the preview route (`/design/program?screen=day&fixture=today-two-programs`,
+  // which passes `copiesReps`): a set logged with reps other than the prescription's, the later sets'
+  // muted copy and the copy line, then the next set ticked empty ("as set n"). Interaction-only.
+  'day-set-copy': null,
   // Round 3 on #180 — a save the plausibility bound REJECTS: the alert under the field, the typed value
   // and the chosen unit still there (React 19's form reset used to wipe both). Interaction-only.
   'bodyweight-rejected': null,
@@ -475,6 +481,13 @@ const STATES = {
   // `duplicate-at-cap`: a FULL household still warned about a duplicate, with NO "Add another" (the
   // endpoint would refuse it) and the cap sentence saying why the choice is missing.
   'duplicate-at-cap': seedHouseholdAtCap,
+  // td-unhydrated-refusal: the add form answered BEFORE the page hydrated (the app's chunks blocked,
+  // so every submit is the browser's own POST). The duplicate warning with what was typed kept, then
+  // a Restore from it that succeeded (D6, the form replaced) and one the server refused (D6, the
+  // line and the Settings link above a blank form). See INTERACTIONS.
+  'unhydrated-duplicate': null,
+  'unhydrated-restored': seedArchivedAthlete,
+  'unhydrated-restore-failed': seedArchivedAthlete,
 } as const;
 type StateName = keyof typeof STATES;
 
@@ -499,6 +512,32 @@ const warnOnDuplicate = (name: string, kind: ProfileKind) => async (page: Page) 
   // the Server Action round trip.
   await page.getByRole('group').waitFor();
 };
+
+/**
+ * td-unhydrated-refusal: block the app's script chunks (as `e2e/form-before-hydration.spec.ts`
+ * does), reload `/p/new`, and submit a seeded athlete's name as a Child, so the answer is the
+ * duplicate warning rendered by the server with no script to run it. ⚠️ Aborted chunks log console
+ * errors by design: capture these states with `--allow-console`.
+ */
+const warnBeforeHydration = (name: string) => async (page: Page) => {
+  // The SCRIPTS only. The e2e's glob also blocks the stylesheets, which live under the same path, and
+  // a page before hydration has its styles (they are render-blocking, not hydration).
+  await page.route(
+    (url) => url.pathname.startsWith('/_next/static/chunks/') && url.pathname.endsWith('.js'),
+    (route) => route.abort(),
+  );
+  await page.goto(ADD_ATHLETE_PATH, { waitUntil: 'load' });
+  await page
+    .getByRole('radio', { name: new RegExp(`^${PROFILE_KIND_LABELS[PROFILE_KIND.kid]}`) })
+    .check();
+  await page.getByRole('textbox', { name: ATHLETE_FORM_COPY.nameLabel, exact: true }).fill(name);
+  await page.getByRole('button', { name: ATHLETE_FORM_COPY.add, exact: true }).click();
+  // The callout, in the page the POST answered with.
+  await page.getByRole('group').waitFor();
+};
+
+/** A well-formed public id that names no athlete. */
+const UNKNOWN_PROFILE_ID = '01982600-0000-7000-8000-000000000000';
 
 /** Every picker state's name starts with this: they are captured in its sheet, after `load`. */
 const PICKER_STATE_PREFIX = 'picker-';
@@ -821,6 +860,30 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await warnOnDuplicate(SEED_PROFILE_NAME, PROFILE_KIND.kid)(page);
     await page.getByText(HOUSEHOLD_FULL).waitFor();
   },
+  'unhydrated-duplicate': warnBeforeHydration(SEED_PROFILE_NAME),
+  // ⚠️ The three widths share one database and the first width's Restore brings the athlete back,
+  // so each width archives them again first, while the page still has its scripts (`archiveAdded`
+  // finds nothing to archive on the first width, which the seeder already did).
+  'unhydrated-restored': async (page: Page) => {
+    await archiveAdded(page, [SEED_PROFILE_3_NAME]);
+    await warnBeforeHydration(SEED_PROFILE_3_NAME)(page);
+    await page
+      .getByRole('button', { name: ATHLETE_FORM_COPY.restoreMatch(SEED_PROFILE_3_NAME) })
+      .click();
+    await page.getByText(ATHLETE_FORM_COPY.restoredBeforeLoad).waitFor();
+  },
+  // A Restore the server refuses: the match's id swapped, in the DOM, for one that names nobody, as
+  // if the athlete had been erased under the open page. The swap needs no app script.
+  'unhydrated-restore-failed': async (page: Page) => {
+    await warnBeforeHydration(SEED_PROFILE_3_NAME)(page);
+    await page
+      .locator('input[type="hidden"][name="profileId"]')
+      .evaluate((el, id) => ((el as HTMLInputElement).value = id), UNKNOWN_PROFILE_ID);
+    await page
+      .getByRole('button', { name: ATHLETE_FORM_COPY.restoreMatch(SEED_PROFILE_3_NAME) })
+      .click();
+    await page.getByText(ATHLETE_FORM_COPY.restoreFailedBeforeLoad).waitFor();
+  },
   'bodyweight-closed': gotoDaysAgo(CLOSED_DAY_WITH_WEIGHT),
   // Retry-safe: the three widths share one database, and only the first finds the button.
   'practice-logged': (page) => logPractice(page),
@@ -889,6 +952,29 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     const undo = extras.getByRole('button', { name: EXTRA_COPY.undoLabel(item) });
     await undo.waitFor();
     await undo.evaluate((el) => el.closest('section')?.scrollIntoView({ block: 'start' }));
+  },
+  'day-set-copy': async (page) => {
+    // The first set table with three sets to log, read off the page rather than re-typed.
+    const repsLabel = DAY_COPY.reps.toLowerCase();
+    const table = page
+      .getByRole('main')
+      .locator('table')
+      .filter({ has: page.locator('input[inputmode="numeric"]') })
+      .filter({
+        has: page.getByRole('textbox', {
+          name: new RegExp(` set 3${DAY_COPY.fieldLabel('', repsLabel)}$`),
+        }),
+      })
+      .first();
+    const name = (await table.locator('caption').textContent())!;
+    const set = (n: number) => DAY_COPY.setLabel(name, n);
+    const reps2 = table.getByRole('textbox', { name: DAY_COPY.fieldLabel(set(2), repsLabel) });
+    const placeholder = Number((await reps2.getAttribute('placeholder')) ?? '6');
+    await reps2.fill(String(placeholder + 2));
+    await table.getByRole('button', { name: DAY_COPY.logLabel(set(2)), exact: true }).click();
+    await table.getByRole('button', { name: DAY_COPY.logLabel(set(3)), exact: true }).click();
+    await table.getByText(/^as\s+set\s+2$/).waitFor();
+    await table.evaluate((el) => el.closest('li')?.scrollIntoView({ block: 'center' }));
   },
   'switcher-switch-held': async (page) => {
     const switcher = page.locator(`nav[aria-label="${ATHLETE_SWITCHER_LABEL}"]`);

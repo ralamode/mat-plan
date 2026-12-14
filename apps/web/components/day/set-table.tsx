@@ -2,9 +2,13 @@
 
 import {
   MAX_SETS_PER_MOVEMENT,
+  rowCopy,
   type DayItem,
   type DayRow,
   type DayWorkout,
+  type RowCopy,
+  type RowCopyInput,
+  type RowValues,
 } from '@mat-plan/shared';
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
@@ -14,7 +18,7 @@ import { cn } from '@/lib/utils';
 import { useDay } from './day-context';
 import { ChangeInput, hasRowStatus, RowStatus } from './change-parts';
 import { DAY_COPY } from './day-copy';
-import { fieldsOf, fieldText, previousParts, type RowField } from './row-values';
+import { copyNote, fieldsOf, fieldText, previousParts, type RowField } from './row-values';
 import { changeRowProps, useChange } from './use-change';
 import { useReports } from './use-reports';
 import { itemKeyOf, rowAccess, rowName, useRow, type ShownReport } from './use-row';
@@ -97,6 +101,10 @@ export function SetItem({
   const [shown, reportShown] = useReports<number, boolean>();
   // Which rows could be removed: never logged, nothing in flight (L7, `useRow`'s `removable`).
   const [removable, reportRemovable] = useReports<number, true>();
+  // L4 (chunk 3a § L1-2): the reps each row shows logged, so an empty set copies the set before as
+  // it shows NOW (a ✓ still saving included), not as the page's data last said; a row that has not
+  // reported reads its prop.
+  const [repsShown, reportReps] = useReports<number, RepsShown>();
   // The sets this visit keeps beyond the page's data: every set the page has shown logged (so an
   // un-ticked one keeps its row when the data drops it), and every set added here. A set the page
   // listed but never logged is not kept: if the program cuts it, it goes.
@@ -137,6 +145,39 @@ export function SetItem({
   // The other-unit note, once for the item under its heading (#688 follow-up), kept for the visit.
   const noteUnit = useOtherUnitNote(item);
   const noteId = useId();
+
+  // L4: what each set's empty reps field copies, by the writer's own rule (`rowCopy`) over the rows
+  // as they show; nothing unless the page copies (`copiesReps`, set by the writer's PR) and the day
+  // can be logged.
+  const copyRows: RowCopyInput['rows'] = rows.map((r) => ({
+    set: r.set,
+    logged: loggedFromReport(repsShown.get(r.set), r),
+  }));
+  const copies = new Map<number, RowCopy>();
+  if (day.copiesReps && canLog) {
+    const input = { trackingType: item.trackingType, target: item.target, rows: copyRows };
+    for (const r of copyRows) {
+      const copy = r.logged ? null : rowCopy(input, r.set);
+      if (copy) copies.set(r.set, copy);
+    }
+  }
+  // The copy line (the prototype's `day.copy.all`): one per run of adjacent rows that copy one set,
+  // naming only sets whose reps field shows empty. A set with reps typed in copies nothing until
+  // they are cleared, and a set with a write in flight shows no field (`busy`).
+  const copyLines: { source: number; from: number; to: number; toIndex: number; reps: number }[] =
+    [];
+  rows.forEach((r, index) => {
+    const copy = copies.get(r.set);
+    const report = repsShown.get(r.set);
+    if (!copy || report === 'typed' || report === 'busy') return;
+    const run = copyLines.at(-1);
+    if (run && run.source === copy.set && run.toIndex === index - 1) {
+      run.to = r.set;
+      run.toIndex = index;
+    } else
+      copyLines.push({ source: copy.set, from: r.set, to: r.set, toIndex: index, reps: copy.reps });
+  });
+  const repsOf = (set: number) => copyRows.find((r) => r.set === set)?.logged?.values ?? null;
 
   // The added row's first field takes focus once it is on screen, and only then; after a Remove,
   // "+ Add set" does, once it is back.
@@ -206,12 +247,23 @@ export function SetItem({
               onMessage={reportMessage}
               onShown={reportShown}
               onRemovable={reportRemovable}
+              onReps={day.copiesReps && canLog ? reportReps : undefined}
+              copy={copies.get(row.set) ?? null}
+              copySource={repsOf}
               unitNote={noteUnit ? { id: noteId, unit: noteUnit } : undefined}
               focusRef={row.set === nextSet - 1 && !fromPage.has(row.set) ? addedFocus : undefined}
             />
           ))}
         </tbody>
       </table>
+      {/* L4: under the table, before "+ Add set" (a held prototype difference: the prototype puts it
+          above the first later set, which moves the rows under a thumb). Each empty field it names
+          is described by its own hint, not by this line (plan § L1-2: one sentence, not two). */}
+      {copyLines.map((line) => (
+        <p key={line.from} className={cn('mt-1 text-sm', secondaryText(onTint))}>
+          {DAY_COPY.copyLine(line.from, line.to, line.source, String(line.reps))}
+        </p>
+      ))}
       {/* Two elements, keyed apart: focus moves to "+ Add set" (it is not the same button renamed). */}
       {removeSet !== null ? (
         <Button
@@ -280,6 +332,24 @@ function fieldColumnClass(field: RowField, canLog: boolean, showPrevious: boolea
   return cn(showPrevious && 'w-16', compact);
 }
 
+/**
+ * What a row reports of its logged reps (L4): the number, `none` when it shows logged without reps,
+ * `unlogged` when it shows nothing logged, `typed` when it shows nothing logged with reps typed in
+ * (it copies nothing, so the copy line leaves it out). Primitives, so a report that changes nothing
+ * re-renders nothing (`useReports`).
+ */
+type RepsShown = number | 'none' | 'unlogged' | 'typed' | 'busy';
+
+/** A row as `rowCopy` reads it: as it reported itself, else as the page's data has it. */
+function loggedFromReport(
+  report: RepsShown | undefined,
+  row: DayRow,
+): RowCopyInput['rows'][number]['logged'] {
+  if (report === undefined) return row.logged;
+  if (report === 'unlogged' || report === 'typed' || report === 'busy') return null;
+  return { values: report === 'none' ? { quantities: [] } : { quantities: [], reps: report } };
+}
+
 /** One set: its number, Previous, a field per value (or the logged values, or Change's), the ✓. */
 function SetRow({
   workout,
@@ -292,6 +362,9 @@ function SetRow({
   onMessage,
   onShown,
   onRemovable,
+  onReps,
+  copy,
+  copySource,
   unitNote,
   focusRef,
 }: {
@@ -308,13 +381,19 @@ function SetRow({
   onShown: ShownReport;
   /** Reports whether this row could be removed (L7): never logged, nothing in flight. */
   onRemovable: (set: number, removable: true | undefined) => void;
+  /** Reports the reps this row shows logged (L4), so a later set copies them. */
+  onReps?: (set: number, reps: RepsShown | undefined) => void;
+  /** What this set's empty reps field copies (L4), `null` for none. */
+  copy: RowCopy | null;
+  /** What set n shows logged now, for the logged cell's "as set n" (L4). */
+  copySource: (set: number) => RowValues | null;
   /** The item's other-unit note, when it shows: a logged row in its unit points at it (`rowUnitLine`). */
   unitNote?: UnitNote;
   focusRef?: React.RefObject<HTMLInputElement | null>;
 }) {
   const inputs = useRef<Partial<Record<RowField, HTMLInputElement | null>>>({});
   const tickRef = useRef<HTMLButtonElement>(null);
-  const r = useRow(workout, workoutKey, item, row, onShown);
+  const r = useRow(workout, workoutKey, item, row, onShown, copy);
   const errorId = useId();
   const rowId = useId();
   const change = useChange(r, item, row, rowId, tickRef);
@@ -341,7 +420,46 @@ function SetRow({
     onRemovable(set, true);
     return () => onRemovable(set, undefined);
   }, [removable, onRemovable, set]);
+  // L4: the reps this row will hold saved, reported before the paint so a later set's copy and its
+  // muted field change in the same paint as this row's ✓. What is saved or in flight, never what a
+  // tap kept behind a save shows: the writer runs the writes in the order sent, and a kept tap goes
+  // after the answer. A row with a write or a kept tap and nothing saved is `busy`: no source, and
+  // not named on the copy line. Reported only on a page that copies (`onReps`), so the live page
+  // pays no render for it.
+  const repsShown: RepsShown = r.saved
+    ? (r.saved.reps ?? 'none')
+    : r.pending || r.logged
+      ? 'busy'
+      : r.text.reps.trim() === ''
+        ? 'unlogged'
+        : 'typed';
+  useLayoutEffect(() => {
+    if (!onReps) return;
+    onReps(set, repsShown);
+    return () => onReps(set, undefined);
+  }, [repsShown, onReps, set]);
   const shownValues = r.logged ?? r.kept;
+  // "as set n" or "copied" under logged reps that came from another set (L4).
+  const note =
+    r.logged && r.copiedFrom !== null
+      ? copyNote(r.copiedFrom, r.logged.reps, copySource(r.copiedFrom))
+      : null;
+  // Its own line under the number, in small text: "as set 12" is wider than the reps column
+  // (invariant 31), so it may break after "as", never inside "set 12".
+  const noteText = note?.replace(/ (\d+)$/, '\u00a0$1') ?? null;
+  const noteLine = noteText ? (
+    <span className="block text-xs font-normal tabular-nums">{noteText}</span>
+  ) : null;
+  // Under a Change field, the note sits inside the field's own 44px box, over a 1rem bottom padding,
+  // instead of adding a line under it, so the row keeps its height when the save answers and when
+  // a first keystroke drops the note (#1066 UX P1-1). It takes no taps (they reach the field) and
+  // describes the field. Where it may need two lines, a compact table (a phone with large text) or
+  // "as set 10" and up (invariant 31), it goes under the field instead, as in a logged cell without
+  // Change: inside, a second line would grow upward over the number.
+  const noteBase = useId();
+  const noteInside = r.copiedFrom !== null && r.copiedFrom < 10;
+  const changeNoteShown = (field: RowField) =>
+    field === 'reps' && noteText !== null && !change.fieldDirty(field);
   // The second line: Change's or a message (`status`), then the other-unit line when the row has one.
   const unitLine = rowUnitLine(r, errorId, unitNote);
   const changeFields = change.fields;
@@ -378,21 +496,41 @@ function SetRow({
         {fields.map((field, index) => (
           <td key={field} className="px-0.5 py-1 text-center">
             {changeFields.includes(field) ? (
-              <ChangeInput
-                change={change}
-                item={item}
-                field={field}
-                name={name}
-                lineId={errorId}
-                described={status}
-                unitLineId={unitLine.id}
-                tickRef={tickRef}
-                inputRef={(el) => {
-                  inputs.current[field] = el;
-                }}
-                last={field === changeFields[changeFields.length - 1]}
-                className="w-full px-0.5 text-center tabular-nums"
-              />
+              <div className="relative">
+                <ChangeInput
+                  change={change}
+                  item={item}
+                  field={field}
+                  name={name}
+                  lineId={errorId}
+                  described={status}
+                  unitLineId={unitLine.id}
+                  tickRef={tickRef}
+                  inputRef={(el) => {
+                    inputs.current[field] = el;
+                  }}
+                  last={field === changeFields[changeFields.length - 1]}
+                  noteId={changeNoteShown(field) ? `${noteBase}-${field}-note` : null}
+                  className={cn(
+                    'w-full px-0.5 text-center tabular-nums',
+                    changeNoteShown(field) && noteInside && 'pb-4 compact:pb-0',
+                  )}
+                />
+                {/* Under a logged set's Change field too, until a number is typed over it, which
+                  the note would no longer describe. */}
+                {changeNoteShown(field) ? (
+                  <span
+                    id={`${noteBase}-${field}-note`}
+                    className={cn(
+                      'block text-xs leading-4 font-normal tabular-nums',
+                      noteInside &&
+                        'pointer-events-none absolute inset-x-0 bottom-0.5 compact:static',
+                    )}
+                  >
+                    {noteText}
+                  </span>
+                ) : null}
+              </div>
             ) : shownValues || !r.hasField ? (
               <span
                 className={cn(
@@ -411,6 +549,7 @@ function SetRow({
                 ) : (
                   ''
                 )}
+                {field === 'reps' ? noteLine : null}
               </span>
             ) : (
               <RowInput
