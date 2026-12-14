@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDayActions } from '@/app/design/program/fakes';
 
 import { DAY_COPY, refusalCopy } from './day-copy';
-import { card, makeMount, press } from './day-test-utils';
+import { card, headingRow, makeMount, press } from './day-test-utils';
 import { placeholderOf, spokenValues, unitSpoken } from './row-values';
 
 /**
@@ -232,6 +232,37 @@ describe('an un-ticked set after a reload (L5)', () => {
     expect(second!.clientId).toBe(first!.clientId);
     expect(tickOf('unticked-yesterday').getAttribute('aria-pressed')).toBe('true');
   });
+
+  // lane/day-page/held-row-progress-test: a held row shows numbers, but it is not done.
+  it.each(['unticked-set', 'unticked-yesterday'] as const)(
+    '%s: the held row is not counted in the workout’s “n of m”, and its ✓ adds one',
+    async (name) => {
+      const plan = fixture(name);
+      const workout = plan.workouts.find((w) => w.name === CASES[name].workout)!;
+      const row = itemOf(plan, name).rows[0]!;
+      // The read's shape: held numbers, no stored entry.
+      expect(row.unticked).toBeDefined();
+      expect(row.logged).toBeNull();
+      // Done, counted from the rows themselves (prescribed items, a stored entry), not from the
+      // page's own `progress`, so a fixture that counted the held row would fail here.
+      const logged = workout.items
+        .filter((item) => item.prescriptionPublicId !== null)
+        .flatMap((item) => item.rows)
+        .filter((r) => r.logged !== null).length;
+      const { total } = workout.progress;
+      // Room for the ✓ to add one, so the count is a number, not "Done ✓".
+      expect(logged).toBeLessThan(total);
+      open(name, plan);
+      const count = () => headingRow(CASES[name].workout).textContent ?? '';
+      expect(count()).toContain(DAY_COPY.progress(logged, total));
+
+      // The ✓ is what makes it done: the count moves by exactly one.
+      await press(tickOf(name));
+      expect(count()).toContain(
+        logged + 1 >= total ? DAY_COPY.doneMark : DAY_COPY.progress(logged + 1, total),
+      );
+    },
+  );
 
   it('a set with no `unticked` opens empty, as before', () => {
     const plan = fixture('unticked-yesterday', (item) => {
