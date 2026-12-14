@@ -964,15 +964,15 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
 > (`BUILDER_COPY`) sits in one 36 KiB chunk that all five program routes share, plus a 21 KiB copy
 > that only Add athlete (`/p/new`) loads, through `add-athlete-form.tsx`'s `BUILDER_COPY.programs`.
 > The day page loads neither on first load, and imports nothing that could load one later (nothing
-> under `components/day` or `components/layout` imports a `program-builder` module). So the
-> four-group split #798 set off is gone. The obvious fix, importing `PROGRAMS_LABEL` there instead,
-> makes it worse: the bundler then splits the copy four ways, `/programs` 19 KiB,
-> `/programs/[programId]` 20 KiB, the two workout pages one shared 23 KiB, and `/design/program`
-> 40 KiB, so moving from the list to a program to a workout downloads it again at each step. Leave
-> that import alone unless a build shows the program routes still sharing one chunk after the
-> change. To check: build, then find which `.next/static/chunks/*.js` hold `+ Create a program`,
-> `Checked off in one tap.` (with the period) or `e.g. Heavy A`, and which routes list them in
-> `.next/diagnostics/route-bundle-stats.json`.
+> under `app/p/[profileId]`, `components/day` or `components/layout` imports a `program-builder`
+> module). So the four-group split #798 set off is gone. The obvious fix, importing
+> `PROGRAMS_LABEL` there instead, makes it worse: the bundler then splits the copy four ways,
+> `/programs` 19 KiB, `/programs/[programId]` 20 KiB, the two workout pages one shared 23 KiB, and
+> `/design/program` 40 KiB, so moving from the list to a program to a workout downloads it again at
+> each step. Leave that import alone unless a build shows the program routes still sharing one
+> chunk after the change. To check: build, then find which `.next/static/chunks/*.js` hold
+> `+ Create a program`, `Checked off in one tap.` (with the period) or `e.g. Heavy A`, and which
+> routes list them in `.next/diagnostics/route-bundle-stats.json`.
 > ⚠️ **The entry's premise changed under it.** It said `next build` prints First Load JS per route;
 > Next 16 removed that column. The guard reads `.next/diagnostics/route-bundle-stats.json`, which is
 > undocumented, so a Next bump that drops or reshapes it makes the step exit 2 and name the file.
