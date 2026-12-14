@@ -130,9 +130,8 @@ describe('The pending fixtures and the named results: owed by the contract owner
   it.todo(
     '2w: `copyStarter` names the cap behind its `limit_reached` in `copyStarterResultSchema`’s docblock; the preview’s starter fake answers it from an `atCap` seed with no cap named (PR 13, K3)',
   );
-  it.todo(
-    '2: the day read lists `unticked` on a prescribed set whose entry is hidden on a writable day, and a removed prescription’s or an added set’s hidden row on no list (PR 13, P78; the fake’s rule)',
-  );
+  // P78, the day read's `unticked` by the fake's rule: a proof since chunk 2b, `db:verify`'s
+  // `verifyUntickedRead` (`scripts/verify/day.ts`) and the pending `unticked-*` fixtures.
   it.todo(
     '2w: the resolver’s three `canMoveBack`s and `days`, and the schedule writers’ answers and writes, agree with `schedule-rules.ts` on the case table',
   );
