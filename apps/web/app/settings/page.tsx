@@ -79,7 +79,9 @@ export default async function SettingsPage() {
       {/* O5's way to reach the maintainer: prose pointing at the notice's address, never a copy.
           A plain `<a>`, not `<Link>`: a full load to the fragment moves the browser's focus start
           to "Asking for anything", so the next Tab or swipe begins there. Next's soft navigation
-          scrolls but leaves focus at the top of the page (layout-router's scroll handler). */}
+          scrolls but leaves focus at the top of the page (layout-router's scroll handler). A full
+          load runs clerkMiddleware, so a stale session goes through Clerk's Frontend API with
+          `redirect_url=/privacy` (no id): an edge data-inventory.md already lists, no change there. */}
       <section aria-labelledby="settings-help" className="flex flex-col gap-3">
         <h2 id="settings-help" className="text-lg font-semibold">
           {HELP.heading}
