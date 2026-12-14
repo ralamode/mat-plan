@@ -1559,8 +1559,9 @@ and it is **never in git**:
   a household or an athlete; 3 for a program, workout or item; the one-time fresh start's as its
   procedure set).
 - **Anything that is not an erasure** (a migration, such as chunk 1's M1
-  ([plan](./plans/beta1-g1-chunk-1-migrations.md) → "Maintainer steps"); a backfill or retype run as
-  a correction; a seed change): two comments on the PR that ships it, in these words and with
+  ([plan](./plans/beta1-g1-chunk-1-migrations.md) → "Maintainer steps"), or a test branch cut for
+  one, such as M2's; a backfill or retype run as a correction; a seed change): two comments on the
+  PR that ships it, in these words (`test branch` for a test branch) and with
   **dates only**, never a time, the branch's name, host or id, nor a console screenshot:
   - when it is cut: `restore branch cut <date>; to be deleted by <date + 7 days>`;
   - when it is deleted: `restore branch deleted <date>`.
