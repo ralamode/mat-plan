@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/hide.ts b/packages/db/src/writers/hide.ts
+index cc8d98f9..699f5027 100644
+--- a/packages/db/src/writers/hide.ts
++++ b/packages/db/src/writers/hide.ts
+@@ -529,7 +529,7 @@ async function restoreOne(
+       // under us, which is `changed` and rolls this item back.
+       const hidden = await exec
+         .update(schema.entries)
+-        .set({ deletedAt: HIDE_CLOCK })
++        .set({ deletedAt: sql`now()` })
+         .where(
+           and(
+             eq(schema.entries.id, holder.id),
