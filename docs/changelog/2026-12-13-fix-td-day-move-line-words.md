@@ -11,7 +11,9 @@
     "stays on Sat, Dec 12", since "set for" a past day would read as a booking.
 - **Code:** `DAY_COPY.moveLine`'s sentences take the ISO days and `today` and say the days
   themselves, so no caller can hand one the wrong form. The "on" form reuses `onDayText`.
-- **Proofs:** `move-back-line.test.tsx` pins each sentence's words for today, tomorrow, a date and a
-  past day; the existing tests compared the copy with itself.
+- **Proofs:** `move-back-line.test.tsx` pins the sentences' words across today, tomorrow, a date
+  and a past day; the existing tests compared the copy with itself.
 - **Not changed:** the card's "Started today, so it stays on today." is the accepted prototype's
-  wording; a Tech-Debt row asks whether to follow #1063 there too.
+  wording; the Tech-Debt (Beta 1) row "The day card's 'Started today, so it stays on today.' keeps
+  the prototype's 'on today', which the move lines and the program page no longer say" asks whether
+  to follow #1063 there too.
