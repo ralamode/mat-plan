@@ -2901,7 +2901,7 @@ ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" ERASE_ATHLETE_PUBLIC_ID="
   and record it.** Steps 4 and 5 must print the same host.
 - **`production pin: yes`**, before any `--apply`, exactly as the household's step 3 says. `no` is
   followed by its reason (not production's direct string, or a setting to remove): stop. Under `no`
-  the script prints counts only, never the name, the tail, the programs or their digest.
+  the script prints counts, the kind and the requester, never the name, the tail, the programs or their digest.
 - No `migration check:` line. One means the checkout and the database disagree; it says which way.
 - **The household is the requester's.** Open the read session (below) and run its first statement:
   the requester's sign-in account must be a live `owner` of the household the script was given. `0`:

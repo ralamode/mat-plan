@@ -7,9 +7,9 @@
     the row total and that digest by value. With the id ending the operator typed, that was enough
     to run the real erasure without the compare block, where the name and the programs are read
     back, ever printing.
-  - Now such a run prints no digest, and its summary gives no value to paste: it names the three
+  - Now such a run prints no digest, and its summary gives no `NAME=value` to paste: it names the three
     values and says to take them from a dry run against production. Removing a household's
-    programs already worked this way. The row total still prints, as a count.
+    programs already worked this way. The row total still prints, as a count, in the summary too.
   - Not closed: for an athlete on no program of their own, the run says `0` and the digest is
     always `none`, so the real erasure can still be confirmed without the compare block. That case
     is tracked on its own.

@@ -5593,8 +5593,8 @@ async function verifyAthleteEntry({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<
         athleteOutputParts(preview).blocks === null,
       'PRIV-3 3-ii: a dry run against the preview prints counts only: no compare block, no programs ids',
     );
-    // #968's hole, closed here too: no digest and no value --apply could restate where the compare
-    // block never printed; the summary says where to get them instead.
+    // #968's hole, narrowed here too: no digest and no `NAME=value` to paste where the compare block
+    // never printed (the zero-program case is the Tech-Debt row named in athleteLines' docblock).
     const countsOnlyHint = `re-run with ${athleteApplyHint(0, [], { printIds: false })}.`;
     for (const [what, lines] of [
       ['a copy of production', copy],
