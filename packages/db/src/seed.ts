@@ -145,9 +145,11 @@ export {
  * `migrate.yml` seeds **production**, it writes reference data only (`seedReference`), and household
  * rows a database already holds stay as they are. Only the exact value `1` turns it on.
  *
- * The runners that set it: CI's e2e job (`ci.yml`), the preview migration (`migrate-preview.yml`) and
- * the local harnesses (`apps/web/scripts/embedded-pg.ts` → `migrateAndSeed`). A test pins that no
- * other workflow names it (`apps/web/test/seed-fixtures-is-contained.test.ts`).
+ * The runners that set it: CI's e2e job (`ci.yml`), CI's `migrate-upgrade` job (`ci.yml`: the base's
+ * seed, and its self-test `.github/scripts/upgrade-selftest.sh`), the preview migration
+ * (`migrate-preview.yml`) and the local harnesses (`apps/web/scripts/embedded-pg.ts` →
+ * `migrateAndSeed`). A test pins that no other workflow or CI script names it
+ * (`apps/web/test/seed-fixtures-is-contained.test.ts`).
  */
 export const SEED_FIXTURES_ENV = 'SEED_FIXTURES';
 

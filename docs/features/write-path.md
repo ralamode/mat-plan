@@ -806,6 +806,12 @@ in the [V1-9b plan](../plans/v1-9b-delete-and-restore.md); `delete-and-restore.m
   with it `CATALOG_FIXTURE`, both from `seedLibraryOf`, and no legacy row on either since F1-i. With fixtures,
   `assertSeedOwnsDatabase` runs before any write: the library is global, so a refused run must not
   leave it behind ([plan](../plans/cat-3-a2-ii-seed-switch.md), D1, D2).
+- **The seed also runs over rows an older seed wrote, in CI** (`migrate-upgrade`, `ci.yml`;
+  [plan](../plans/td-neon-branch-rehearsal.md), PR 1). The base branch's migrations and fixture seed
+  run first, then the head's migrations and production's seed (no fixtures), as `migrate.yml` does on
+  a merge. A seed change that only works on an empty database fails there, not in production. The
+  runners allowed to set the fixtures flag are listed in `seed.ts` → `SEED_FIXTURES_ENV`, and
+  `seed-fixtures-is-contained.test.ts` pins them.
 - **The seed's report is counts only** (`CAT-3` A2-i). `seedReference` returns `SeedCounts`, numbers
   only, and `seed()` prints them through `reportSeed`. `migrate.yml`'s log is public, so never print a
   slug a household also holds or a row's `name`; list them from your own console (`docs/runbooks.md` →
