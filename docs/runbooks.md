@@ -1556,7 +1556,8 @@ and it is **never in git**:
 
 - **An erasure** (a household, an athlete, a program, a workout or an item, or the fresh start): its
   name and the expiry its procedure sets go in that erasure's ledger entry (7 days after the apply for
-  a household or an athlete; 3 for a program, workout or item).
+  a household or an athlete; 3 for a program, workout or item; the one-time fresh start's as its
+  procedure set).
 - **Anything that is not an erasure** (a migration, such as chunk 1's M1
   ([plan](./plans/beta1-g1-chunk-1-migrations.md) → "Maintainer steps"); a backfill or retype run as
   a correction; a seed change): two comments on the PR that ships it, in these words and with
@@ -1569,12 +1570,15 @@ and it is **never in git**:
   there names one deletion target, and its reader refuses an entry without one
   (`packages/db/scripts/restore/ledger.ts`), so such a branch there would make the next household
   restore refuse. Its expiry is **7 days after it was cut**, whether or not the change has applied by
-  then (the cap below). If the merge slips past that, delete it, post its second comment, and cut a
-  new one with its own pair. The deleted comment is owed even after the PR has merged; set Neon's
-  own branch expiry to the delete-by date if the console offers it (⚠️ unverified; OPS-3 open unknown
-  (c)). The cut's time is read from the Neon console while the branch exists, never posted: a restore
-  from it treats every ledger entry dated on or after the cut's date as after the cut (§ "Recover
-  prod after a bad migration").
+  then (the cap below), and it is deleted before the cut's time of day on the delete-by date (read
+  from the console). If the merge slips past that, delete it, post its second comment, and cut a
+  new one with its own pair. The deleted comment is owed even after the PR has merged, so before
+  cutting any new restore branch, check that no earlier cut comment is past its delete-by date
+  without its deleted comment. Set Neon's own branch expiry to the delete-by date if the console
+  offers it (⚠️ unverified; OPS-3 open unknown (c)). The cut's time is read from the Neon console while the branch exists, never posted: a restore
+  from it treats every ledger entry dated on or after the cut's date as after the cut, which is
+  stricter than § "Recover prod after a bad migration" ("after the cut"), because a date alone
+  cannot order a same-day entry.
 
 - **Never attach compute to it while the destructive step's sitting is open**: it holds the same
   database name and rows as production, so it passes every gate a correction has, except the erasure
