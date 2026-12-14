@@ -71,10 +71,13 @@ export const ONBOARDING_COPY = {
     privacyHeading: 'Privacy notice',
     privacy: [
       /**
-       * "What we store" and "Technical bits" (the prototype said the app keeps the email; the
-       * notice says Clerk does, and this app keeps an opaque account id).
+       * "What we store", "Technical bits", the "Signing in with Google" bullets and "Who else it
+       * passes through" → Clerk (the prototype said the app keeps the email; the notice says Clerk
+       * does, with the name and profile picture Google gives it, and this app keeps an opaque
+       * account id). "Your … from your Google account" so no one reads the picture as a child's.
+       * No reasons for moving a workout: nothing stores one, and the notice does not list one.
        */
-      'The app keeps what you enter: names, Child or Adult, programs, what was logged, weigh-ins, and the reasons given for moving a workout. Clerk, which runs sign-in, keeps the email you sign in with.',
+      'The app keeps what your household enters: names, Child or Adult, programs, what was logged and weigh-ins. Clerk, which runs sign-in, keeps your email address, name and profile picture from your Google account.',
       /** "Children": "the thing to know before you hand over the phone"; "Who can see it". */
       'Anyone using a phone signed in to this household, children included, can see every athlete’s history, each other’s weigh-ins too.',
       /** "Who can see it" → "The maintainer" (never a person's name: the repo is public). */
