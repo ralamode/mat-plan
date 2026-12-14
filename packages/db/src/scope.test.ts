@@ -172,16 +172,20 @@ describe('the scope seam is structurally contained (TEN-1 1b)', () => {
   });
 
   it('skips only this file, not every *scope.test.ts (planted)', () => {
-    // The exclusion is keyed on SELF, so SELF has to be this file: a wrong `REPO` would make it a
-    // path no glob returns, and the sweeps would then read this file's planted strings.
     expect(SELF).toBe('packages/db/src/scope.test.ts');
-    expect(globSync(SELF, { cwd: REPO }), 'the glob returns this path in the same form').toEqual([
-      SELF,
-    ]);
-    expect(DB_SOURCES).not.toContain(SELF);
-    // A test file under lib/dal that shares the suffix is read like any other (it was skipped).
-    expect(WEB_SOURCES).toContain('apps/web/lib/dal/day/row-scope.test.ts');
-    // And one above lib/dal, which is where guard 5 would need to see it.
+    // What the sweeps' OWN patterns drop, which is red both when the exclusion goes dead (SELF in a
+    // form the glob does not return) and when it is too broad (it dropped row-scope.test.ts).
+    expect(
+      globSync('packages/db/src/**/*.ts', { cwd: REPO }).filter((f) => !isSwept(f)),
+      'packages/db drops only this file',
+    ).toEqual([SELF]);
+    expect(
+      globSync('apps/web/**/*.{ts,tsx,js,jsx,mjs}', { cwd: REPO }).filter(
+        (f) => !f.includes('node_modules') && !isSwept(f),
+      ),
+      'apps/web drops nothing but node_modules',
+    ).toEqual([]);
+    // A *-scope.test.ts above lib/dal, which is where guard 5 would need to see it.
     expect(isSwept('apps/web/app/p/athlete-scope.test.ts'), 'a *-scope.test.ts above lib/dal').toBe(
       true,
     );
