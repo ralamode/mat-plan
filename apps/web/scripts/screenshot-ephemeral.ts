@@ -933,6 +933,17 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
           }),
         })
         .first();
+    // Yesterday when today has no such table (a rest day), as `holdLastSetTick` does.
+    if ((await table().count()) === 0) {
+      await page
+        .getByRole('navigation', { name: DAY_NAV_LABEL })
+        .getByRole('link', { name: /^Previous day/ })
+        .click();
+      await dayLineText(page, /^Yesterday ·/).waitFor();
+    }
+    if ((await table().count()) === 0) {
+      throw new Error('day-unticked-reload: no set table with reps today or yesterday; pass a ?d=');
+    }
     const name = (await table().locator('caption').textContent())!;
     const set = (n: number) => DAY_COPY.setLabel(name, n);
     const tick = (n: number) =>
@@ -952,6 +963,8 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await reps2().fill('7');
     await tick(2).click();
     await settle(2, 'true');
+    // Past the double-tap guard, so the un-tick is kept, not ignored.
+    await page.waitForTimeout(TICK_DOUBLE_TAP_MS + 100);
     await tick(2).click();
     await settle(2, 'false');
     await page.reload();
