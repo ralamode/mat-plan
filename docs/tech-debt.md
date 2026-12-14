@@ -959,16 +959,20 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
 > measures and does not, and the tolerance, are in `check-bundle-size.mjs`'s header.
 > **Still unmeasured:** total distinct client JS. A bundler regrouping that copies shared code into
 > several route groups costs a re-download between those pages, and no row sees it. A split can
-> even read as a win: each route's first load shrinks while the total grows.
+> even read as a win: most routes' first loads shrink while the total grows.
 > Re-measured 2026-12-13 on `a0db2c37` (two identical local builds): the program builder's copy
 > (`BUILDER_COPY`) sits in one 36 KiB chunk that all five program routes share, plus a 21 KiB copy
 > that only Add athlete (`/p/new`) loads, through `add-athlete-form.tsx`'s `BUILDER_COPY.programs`.
-> The day page loads neither. So the four-group split #798 set off is gone. The obvious fix,
-> importing `PROGRAMS_LABEL` there instead, makes it worse: the bundler then splits the copy into a
-> separate 19–23 KiB chunk for each program route, so moving between program pages downloads it
-> again each time. Leave that import alone unless a build shows the program routes still sharing
-> one chunk after the change. To check: build, then find which `.next/static/chunks/*.js` hold
-> `+ Create a program`, and which routes list them in `.next/diagnostics/route-bundle-stats.json`.
+> The day page loads neither on first load, and imports nothing that could load one later (nothing
+> under `components/day` or `components/layout` imports a `program-builder` module). So the
+> four-group split #798 set off is gone. The obvious fix, importing `PROGRAMS_LABEL` there instead,
+> makes it worse: the bundler then splits the copy four ways, `/programs` 19 KiB,
+> `/programs/[programId]` 20 KiB, the two workout pages one shared 23 KiB, and `/design/program`
+> 40 KiB, so moving from the list to a program to a workout downloads it again at each step. Leave
+> that import alone unless a build shows the program routes still sharing one chunk after the
+> change. To check: build, then find which `.next/static/chunks/*.js` hold `+ Create a program`,
+> `Checked off in one tap.` (with the period) or `e.g. Heavy A`, and which routes list them in
+> `.next/diagnostics/route-bundle-stats.json`.
 > ⚠️ **The entry's premise changed under it.** It said `next build` prints First Load JS per route;
 > Next 16 removed that column. The guard reads `.next/diagnostics/route-bundle-stats.json`, which is
 > undocumented, so a Next bump that drops or reshapes it makes the step exit 2 and name the file.
