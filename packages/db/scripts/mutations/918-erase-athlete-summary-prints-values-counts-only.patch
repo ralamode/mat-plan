@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index 33cc97e5..6426f715 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1427,7 +1427,7 @@ const eraseAthleteEntry: Correction = {
+         }),
+       applyHint: (report, at) =>
+         athleteApplyHint(report.total, report.grain === 'athlete' ? report.blocks : [], {
+-          printIds: idsPrintable(at.url),
++          printIds: true,
+         }),
+       pointer: { dry: note(ATHLETE_RUNBOOK_BEFORE), apply: note(ATHLETE_RUNBOOK_AFTER) },
+     });
