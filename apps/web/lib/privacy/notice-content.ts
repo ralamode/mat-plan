@@ -1851,7 +1851,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "Point-in-time recovery: 6 hours. See below for the separate 7-day restore point."
+            "text": "Point-in-time recovery: 6 hours. A copy made before deleting data, or before changing how the database is laid out, is kept at most 7 days (see below)."
           }
         ]
       },
@@ -2792,6 +2792,26 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
+                  "text": "A copy made before a change to how the database is laid out."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " Before some changes to the\ndatabase's structure we save a copy of the whole database, kept at most 7 days, and sometimes a\nsecond copy to try the change on first, deleted the same day. A household deleted while such a\ncopy exists is still in it until that copy is deleted."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
                   "text": "A short record of the deletion itself."
                 }
               ]
@@ -3311,6 +3331,19 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
+            "text": "2026-12-13:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " re-reviewed against the copies of the whole database made before a change to its structure: the one kept at most 7 days in case the change goes wrong, and the one made to try the change on first and deleted the same day. Both were already made; neither is a new kind of data, and only the provider that already holds the database holds them.\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
             "text": "Previously re-reviewed 2026-11-03"
           }
         ]
@@ -3364,6 +3397,40 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "k": "text",
         "text": "."
       }
+    ]
+  },
+  {
+    "k": "h2",
+    "children": [
+      {
+        "k": "text",
+        "text": "What changed on 13 December 2026"
+      }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Copies of the database made before a change to its structure are now listed."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " They are kept\nat most 7 days, and a copy made only to try the change on is deleted the same day. This was\nalready done; the notice now says so."
+            }
+          ]
+        }
+      ]
     ]
   },
   {
