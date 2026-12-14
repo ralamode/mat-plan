@@ -506,6 +506,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       A Move back keeps one `clientId` across a dropped attempt, whose sentence is announced with
       focus left on the button; every other answer takes the button away and focuses the line.
       No timer; it goes when the day changes or the next move replaces it; no button on a read-only day.
+      `DAY_COPY.moveLine` takes ISO days and `today` and says them itself, as the program page's
+      lines do: "on" before a date only ("is back today"), "set for" a day a workout keeps.
     - **Not here:** the missed-workout link sits under the day nav, which is the page's.
 
 30. 🔴 **Extras: each control waits on its member, and focus is handed, never pulled** (Beta 1 L11,
