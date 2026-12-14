@@ -1,6 +1,6 @@
 # Privacy notice — mat-plan
 
-**Last updated: 2026-12-12. This is a beta.**
+**Last updated: 2026-12-14. This is a beta.**
 
 mat-plan is a training log for young athletes. It records what a child did in a session — the
 movements, the sets and reps, the weight lifted, and their bodyweight when they weigh in. That is
@@ -500,7 +500,7 @@ the fresh start, covering every re-review above.
 **2026-12-10:** re-reviewed against the deletion record's new format and the restore it serves: every record of a deletion or removal is kept 7 days and 6 hours, the household's record says which sign-in signed the consent form, who may ask for a deleted household to be put back once that is built, and that today a deletion cannot be undone. Later the same day: everything about a person in the record kept when one athlete is erased is listed, the 3-day copy after removing one program, workout or movement is said not to be a way to undo it, and the contact address and this section now come before the change history _(the maintainer approved it)_.
 **2026-12-11:** re-reviewed against the database's new place for an invited adult's email address, held until they set up their household, and the stores outside the app an invitation brings: the invitation at Clerk, the signed consent form in Google Drive, the maintainer's mailbox, and how long a waitlist entry is kept; a consent form for a household never set up is deleted, with its emails, when the invited address is _(the maintainer approved it)_.
 **2026-12-11:** re-reviewed against keeping a program removal's record until a kept copy's "clear the name" answer has run, rather than deleting it 7 days and 6 hours after the removal; the choice to clear that name is listed, with the fact that we cannot do it yet. Nothing new is kept in that record. The household's deletion record now says whether the signer or another owner asked, and a household is put back only for a deletion the signer asked for _(the maintainer approved it)_.
-**2026-12-14:** re-reviewed against closing the waitlist: the sign-in screen no longer offers to join it, no new address is taken, and an entry made before it closed is kept and removed under the same rule.
+**2026-12-14:** re-reviewed against closing the waitlist: the sign-in screen no longer offers to join it, and an entry made before it closed is kept and removed under the same rule.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
@@ -513,16 +513,17 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
 
 ## What changed on 14 December 2026
 
-- **The waitlist is closed.** The sign-in screen no longer offers _"Join waitlist"_, and nothing in
-  this app or on Clerk's pages takes a new address for it. Getting an account is by invitation only.
-- **If you joined the waitlist before it closed, Clerk still holds your email address**, under the
-  same rule as before: it is removed when your invitation goes out, and otherwise at a clean-up we
+- **The waitlist is closed.** The sign-in screen no longer offers _"Join waitlist"_. Getting an
+  account is by invitation only.
+- **If you joined the waitlist before it closed, Clerk may still hold your email address**, under
+  the same rule as before: it is removed when your invitation goes out, and otherwise at a clean-up we
   run by hand every 30 days. You can ask to be taken off it sooner: write to the address under
   "Asking for anything".
-- **If you are not invited and try to sign in,** Google's consent screen still comes first, so Clerk
-  is given your email address, your name and your profile picture before the sign-in is refused. That
-  was true before the waitlist opened; the section of 5 November 2026 says what we do and do not know
-  about what Clerk keeps of a refused sign-in, and that you can ask for it to be deleted.
+- **If you are not invited and try to sign in,** Google's consent screen still comes first. Once you
+  agree on it, Clerk is given your email address, your name, your profile picture and your Google
+  account identifier, and only then is the sign-in refused. That was true before the waitlist opened.
+  We do not yet know whether Clerk keeps a record of a refused sign-in. If you want one deleted,
+  write to the address under "Asking for anything", and we will tell you what we found either way.
 
 ## What changed on 12 December 2026
 
@@ -666,9 +667,6 @@ household before deleting anything.
 _(The waitlist half of this section was superseded on 14 December 2026, when the waitlist closed — see
 the section of that date. The text is left as published rather than rewritten.)_
 
-_(The waitlist half of this section was superseded on 14 December 2026, when the waitlist closed — see
-the section of that date. The text is left as published rather than rewritten.)_
-
 **The shared access code is retired.** Until now getting into the app took two things: this
 household's access code AND a sign-in. The code is gone, and **signing in with your own Google
 account is the only way in**. Nothing else opens the app. This supersedes the paragraph below, which
@@ -699,7 +697,8 @@ to be deleted, and we will tell you what was found either way.
 ## What changed on 1 November 2026
 
 _(This section describes what was true on 1 November 2026. The access-code half of it was superseded
-on 5 November 2026 — see the section above. The text is left as published rather than rewritten.)_
+on 5 November 2026, and what it says about the waitlist on 14 December 2026, when the waitlist closed —
+see those sections above. The text is left as published rather than rewritten.)_
 
 **Sign-in with Google is switched on.** You sign in with your Google account, and you **also** need
 this household's access code — both are required until the code is retired in a later release. Clerk

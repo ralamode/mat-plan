@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-12. This is a beta."
+            "text": "Last updated: 2026-12-14. This is a beta."
           }
         ]
       }
@@ -3317,7 +3317,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " re-reviewed against closing the waitlist: the sign-in screen no longer offers to join it, no new address is taken, and an entry made before it closed is kept and removed under the same rule.\n"
+        "text": " re-reviewed against closing the waitlist: the sign-in screen no longer offers to join it, and an entry made before it closed is kept and removed under the same rule.\n"
       },
       {
         "k": "strong",
@@ -3419,7 +3419,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ", and nothing in\nthis app or on Clerk's pages takes a new address for it. Getting an account is by invitation only."
+              "text": ". Getting an\naccount is by invitation only."
             }
           ]
         }
@@ -3433,13 +3433,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "If you joined the waitlist before it closed, Clerk still holds your email address"
+                  "text": "If you joined the waitlist before it closed, Clerk may still hold your email address"
                 }
               ]
             },
             {
               "k": "text",
-              "text": ", under the\nsame rule as before: it is removed when your invitation goes out, and otherwise at a clean-up we\nrun by hand every 30 days. You can ask to be taken off it sooner: write to the address under\n\"Asking for anything\"."
+              "text": ", under\nthe same rule as before: it is removed when your invitation goes out, and otherwise at a clean-up we\nrun by hand every 30 days. You can ask to be taken off it sooner: write to the address under\n\"Asking for anything\"."
             }
           ]
         }
@@ -3459,7 +3459,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " Google's consent screen still comes first, so Clerk\nis given your email address, your name and your profile picture before the sign-in is refused. That\nwas true before the waitlist opened; the section of 5 November 2026 says what we do and do not know\nabout what Clerk keeps of a refused sign-in, and that you can ask for it to be deleted."
+              "text": " Google's consent screen still comes first. Once you\nagree on it, Clerk is given your email address, your name, your profile picture and your Google\naccount identifier, and only then is the sign-in refused. That was true before the waitlist opened.\nWe do not yet know whether Clerk keeps a record of a refused sign-in. If you want one deleted,\nwrite to the address under \"Asking for anything\", and we will tell you what we found either way."
             }
           ]
         }
@@ -4143,20 +4143,6 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "k": "p",
     "children": [
       {
-        "k": "em",
-        "children": [
-          {
-            "k": "text",
-            "text": "(The waitlist half of this section was superseded on 14 December 2026, when the waitlist closed — see\nthe section of that date. The text is left as published rather than rewritten.)"
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "k": "p",
-    "children": [
-      {
         "k": "strong",
         "children": [
           {
@@ -4359,7 +4345,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "(This section describes what was true on 1 November 2026. The access-code half of it was superseded\non 5 November 2026 — see the section above. The text is left as published rather than rewritten.)"
+            "text": "(This section describes what was true on 1 November 2026. The access-code half of it was superseded\non 5 November 2026, and what it says about the waitlist on 14 December 2026, when the waitlist closed —\nsee those sections above. The text is left as published rather than rewritten.)"
           }
         ]
       }

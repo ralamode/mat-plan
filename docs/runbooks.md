@@ -3943,9 +3943,11 @@ every 30 days otherwise. It is stated in inventory §8 and the notice with migra
 
 The notice and inventory §8 have stated this rule since 2026-12-11 (with migration (d)).
 
-**The waitlist is closed** (access mode `Invite-only` again since December 2026), so no new entry
-arrives. Steps 1–3 still apply to the entries made before it closed; once step 2 has run, the
-dashboard's Waitlist page is empty and stays empty while the mode is `Invite-only`.
+**The waitlist is closed** (access mode `Invite-only` again since December 2026): the sign-in screen
+no longer offers it. Steps 1–3 still apply to the entries made before it closed. ⏳ **Confirm once,
+before relying on them:** that the dashboard's Waitlist page is still reachable under `Invite-only`
+and lists those entries (count only, never an address), and that `accounts.mat-plan.dev/waitlist`
+no longer takes an address (load it, never submit). Record both, dated, here.
 
 ## Purge expired admissions (BETA1-G1 K13)
 
@@ -4101,9 +4103,9 @@ moves them, so treat a path that does not resolve as a renamed page, not a missi
       ⚠️ **This mode is load-bearing for published copy.** `docs/privacy/notice.md`,
       `SIGN_IN_COPY.invitation` and the drift check's expected links (`e2e/signin.drift.ts`) describe
       it, and nothing in the repo can read the mode at runtime — so **changing it here means changing
-      all three in the same breath**, or the published notice becomes false. ⏳ Owed until migration (d) states it in `data-inventory.md` §8: the
-      waitlist's retention. The rule is the maintainer's (2026-12-01), and the procedure is
-      [Clear the waitlist](#clear-the-waitlist-beta1-g1-o5). ✅ **It exists, it is called
+      all three in the same breath**, or the published notice becomes false. The waitlist's retention
+      is stated in `data-inventory.md` §8 (since 2026-12-11); the rule is the maintainer's
+      (2026-12-01), and the procedure is [Clear the waitlist](#clear-the-waitlist-beta1-g1-o5). ✅ **It exists, it is called
       `Invite-only`** (API value `restricted`), on the **Access mode** page
       (`dashboard.clerk.com/~/user-authentication/access-mode`), one of three modes with `Open`
       (`public`) and `Waitlist` (`waitlist`). ✅ **It blocks**, per Clerk's
