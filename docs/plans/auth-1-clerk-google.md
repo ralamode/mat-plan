@@ -621,7 +621,7 @@ Three properties the implementation must have, the third added by the panel:
   apart. **The repo's own answer is the opposite of silence:** `getHouseholdScope`'s zero-household
   branch emits `Sentry.captureMessage(…, { tags: { scope_outcome: 'no_household' } })` and its docblock
   argues why — _"A Sentry message is loud to a dashboard; the empty state is what a parent reads on a
-  gym floor at 6:30pm."_ So the `catch` captures, tagged `auth_outcome: 'auth_unavailable'`, carrying
+  gym floor in the evening."_ So the `catch` captures, tagged `auth_outcome: 'auth_unavailable'`, carrying
   **no headers, no cookie and no `params`** (SEC-3's scar — `reportScopeMiss`'s docblock states the
   rule), with a Vitest case asserting both that it fires **and** that nothing header-shaped is
   attached. That outcome value is also the honest resolution of Open question 5 — see § Design 3.

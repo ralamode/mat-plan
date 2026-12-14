@@ -506,7 +506,7 @@ values, per AGENTS.md's blast-radius rule — the same class as `MUTATION_RATE_L
 | **Daily** — a fixed-window per-day cap on the order of 100 calls | the route's `profileId`                                                                                                                                                                                                                                                                                                                                                                                                                                          | a **cost ceiling and a UX signal, explicitly not a security bound** — stated in the docblock so nobody later mistakes it for one |
 
 Both **fail closed** (**S9**), and both are a single knob to tune when the real evening pattern is
-known (the household logs after 6:30pm, so the daily cap is sized against a session, not a day of
+known (the household logs in the evening, so the daily cap is sized against a session, not a day of
 browsing). With the burst limit the worst case an attacker **with an invited account and a household
 membership** can spend is bounded by identifier × window × ~$0.04; without it, it is not bounded at
 all. ⚠️ Said "an attacker holding the gate code" until `1d`; the attacker model is now narrower,
