@@ -1711,7 +1711,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "Held by Clerk. The waitlist is closed: no new entries. One made before goes when your invitation does, or at a clean-up we run by hand every 30 days. Ask to be removed sooner and you will be."
+            "text": "Held by Clerk. The sign-in screen no longer offers to join. One made before goes when your invitation does, or at a clean-up we run by hand every 30 days. Ask and it is removed sooner."
           }
         ]
       },
@@ -3317,7 +3317,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " re-reviewed against closing the waitlist: the sign-in screen no longer offers to join it, and an entry made before it closed is kept and removed under the same rule.\n"
+        "text": " re-reviewed against closing the waitlist: the sign-in screen no longer offers to join it, and an entry made before it closed is removed under the same rule.\n"
       },
       {
         "k": "strong",
