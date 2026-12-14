@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDayActions } from '@/app/design/program/fakes';
 
 import { DAY_COPY, refusalCopy } from './day-copy';
-import { card, makeMount, press } from './day-test-utils';
+import { card, headingRow, makeMount, press } from './day-test-utils';
 import { placeholderOf, spokenValues, unitSpoken } from './row-values';
 
 /**
@@ -232,6 +232,38 @@ describe('an un-ticked set after a reload (L5)', () => {
     expect(second!.clientId).toBe(first!.clientId);
     expect(tickOf('unticked-yesterday').getAttribute('aria-pressed')).toBe('true');
   });
+
+  // lane/day-page/held-row-progress-test: a held row shows numbers, but it is not done.
+  it.each(['unticked-set', 'unticked-yesterday'] as const)(
+    '%s: the held row is not counted as done, stays in the total, and its ✓ adds one',
+    async (name) => {
+      const plan = fixture(name);
+      const workout = plan.workouts.find((w) => w.name === CASES[name].workout)!;
+      const row = itemOf(plan, name).rows[0]!;
+      // The read's shape: held numbers, no stored entry.
+      expect(row.unticked).toBeDefined();
+      expect(row.logged).toBeNull();
+      // Both numbers counted from the rows themselves (prescribed items; done = a stored entry),
+      // not from the page's own `progress`, so a fixture that counted the held row as done, or
+      // left it out of the total, would fail here.
+      const rows = workout.items
+        .filter((item) => item.prescriptionPublicId !== null)
+        .flatMap((item) => item.rows);
+      const logged = rows.filter((r) => r.logged !== null).length;
+      const total = rows.length;
+      // Room for the ✓ to add one and still show a number, not "Done ✓".
+      expect(logged + 1).toBeLessThan(total);
+      open(name, plan);
+      // The count's own element, matched whole: "0 of 17" must not match "10 of 17".
+      const count = (done: number) =>
+        within(headingRow(CASES[name].workout)).getByText(DAY_COPY.progress(done, total));
+      expect(count(logged)).toBeTruthy();
+
+      // The ✓ is what makes it done: the count moves by exactly one.
+      await press(tickOf(name));
+      expect(count(logged + 1)).toBeTruthy();
+    },
+  );
 
   it('a set with no `unticked` opens empty, as before', () => {
     const plan = fixture('unticked-yesterday', (item) => {

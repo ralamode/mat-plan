@@ -394,7 +394,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     row's prop at render (never a stored delta, so the page catching up counts nothing twice); only
     items with a prescription count; a row the page does not list counts in `done` and `total`
     while it reports logged; a listed extra set (`set > prescribedSets`, the contract's field) leaves
-    `total` with its un-tick, as the page drops it. **"Done ✓" and Collapse wait for the last save**
+    `total` with its un-tick, as the page drops it. A row the read lists as `unticked` (held numbers,
+    no `logged`) is not done: it is out of `done` until its ✓, and stays in `total` (`unticked-reload.test.tsx`). **"Done ✓" and Collapse wait for the last save**
     (decided 1): `start` reports the ✓ or un-tick in flight in the tap's batch (`setRowPending` with
     its kind), so the heading never reads "Done ✓" for a commit while the save that made it done is
     going; `saving` (computed in `shownProgress`'s loop: a ✓ or un-tick of a prescribed item's row
@@ -508,6 +509,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       A Move back keeps one `clientId` across a dropped attempt, whose sentence is announced with
       focus left on the button; every other answer takes the button away and focuses the line.
       No timer; it goes when the day changes or the next move replaces it; no button on a read-only day.
+      `DAY_COPY.moveLine` takes ISO days and `today` and says them itself, as the program page's
+      lines do: "on" before a date only ("is back today"), "set for" a day a workout keeps.
     - **Not here:** the missed-workout link sits under the day nav, which is the page's.
 
 30. 🔴 **Extras: each control waits on its member, and focus is handed, never pulled** (Beta 1 L11,
