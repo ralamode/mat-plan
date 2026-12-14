@@ -70,15 +70,26 @@ fail() {
 }
 
 # ── The probe: schema entry, migration file, journal entry ─────────────────────────────────────
-# The anchor is profiles' public_id line; a schema that moved it fails here, loudly, not silently.
-ANCHOR="    publicId: uuid('public_id').notNull().unique(), // UUIDv7, app-generated (anti-IDOR)"
-[ "$(grep -cF "$ANCHOR" "$SCHEMA")" = 1 ] || fail "the profiles anchor line is not in $SCHEMA exactly once"
+# The column goes after the first `publicId` line inside `profiles`' own pgTable call: that line is
+# shared by every table with a public id, so it is found from profiles' declaration, and it must sit
+# before the next table's. A schema that moved either fails here, loudly, not on the wrong table.
 node -e '
   const fs = require("node:fs");
-  const [file, anchor] = process.argv.slice(1);
+  const file = process.argv[1];
   const text = fs.readFileSync(file, "utf8");
-  fs.writeFileSync(file, text.replace(anchor, anchor + "\n    probe: text(\"probe\").notNull().$defaultFn(() => \"x\"),"));
-' "$SCHEMA" "$ANCHOR"
+  const header = "export const profiles = pgTable(\n  \x27profiles\x27,";
+  const table = text.indexOf(header);
+  const anchor = "    publicId: uuid(\x27public_id\x27)";
+  const at = table === -1 ? -1 : text.indexOf(anchor, table + header.length);
+  const next = table === -1 ? -1 : text.indexOf("pgTable(", table + header.length);
+  if (table === -1 || at === -1 || (next !== -1 && at > next)) {
+    console.error("✗ upgrade-selftest: no publicId line inside the pgTable call of profiles in " + file);
+    process.exit(1);
+  }
+  const eol = text.indexOf("\n", at);
+  const probe = "\n    probe: text(\x27probe\x27).notNull().$defaultFn(() => \x27x\x27),";
+  fs.writeFileSync(file, text.slice(0, eol) + probe + text.slice(eol));
+' "$SCHEMA" || fail "could not place the probe column in profiles"
 printf '%s\n' "$STATEMENT" >"$PROBE_SQL"
 # `when` past the head journal's newest, so drizzle never skips it as older than the last applied
 # (docs/lessons.md), even on a PR that adds its own migration.

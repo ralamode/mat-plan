@@ -788,7 +788,7 @@ jobs:
         run: |
           git diff --name-only --diff-filter=A -z "$BASE_SHA" HEAD -- 'packages/db/migrations/*.sql' |
             while IFS= read -r -d '' f; do
-              classes="$(grep -oiE '\b(UPDATE [^ ]+ SET|DELETE FROM|VALIDATE CONSTRAINT|ADD CONSTRAINT|CREATE (UNIQUE )?INDEX|SET NOT NULL|ALTER COLUMN [^ ]+ (SET DATA )?TYPE|GENERATED ALWAYS AS \(|INSERT INTO "?movements)' "$f" |
+              classes="$(grep -oiE '\b(UPDATE "|DELETE FROM|VALIDATE CONSTRAINT|ADD CONSTRAINT|REFERENCES|CHECK ?\(|UNIQUE|CREATE (UNIQUE )?INDEX|SET NOT NULL|ALTER COLUMN [^ ]+ (SET DATA )?TYPE|GENERATED ALWAYS AS \(|INSERT INTO "?movements)' "$f" |
                 tr '[:lower:]' '[:upper:]' | sort -u | paste -sd, - || true)"
               [ -z "$classes" ] || echo "::notice file=$f::$f has $classes: a timed rehearsal on a child branch, or its read-only pre-check, may be owed (docs/plans/td-neon-branch-rehearsal.md, half 2)"
             done
