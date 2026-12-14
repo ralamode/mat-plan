@@ -2844,6 +2844,10 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   - **The waitlist at Clerk**, emptied by hand today: an entry is removed when its invitation goes
     out, every remaining entry every 30 days, and any entry at once on request
     ([runbooks.md](./runbooks.md) → "Clear the waitlist"; notice "How long we keep it").
+    ⚠️ **The waitlist closed in December 2026** (production's access mode is `Invite-only` again,
+    on purpose; issue #1084). No new entries arrive, so once the next 30-day clean-up has run there
+    may be nothing left for this half to clear. Whether the waitlist half is still built is the
+    maintainer's call, not settled here.
   - **Unused admissions** (`admissions`, migration `0034`, the database's first email column). The
     table has no writer yet, so this clean-up is the stated rule from chunk 2w, when the admit
     correction writes the table and its purge. An unused admission is deleted at a weekly clean-up

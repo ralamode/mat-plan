@@ -3943,6 +3943,10 @@ every 30 days otherwise. It is stated in inventory §8 and the notice with migra
 
 The notice and inventory §8 have stated this rule since 2026-12-11 (with migration (d)).
 
+**The waitlist is closed** (access mode `Invite-only` again since December 2026), so no new entry
+arrives. Steps 1–3 still apply to the entries made before it closed; once step 2 has run, the
+dashboard's Waitlist page is empty and stays empty while the mode is `Invite-only`.
+
 ## Purge expired admissions (BETA1-G1 K13)
 
 🚧 _Owed by the admit correction's PR (chunk 2w), which writes the purge and fills this section in._
@@ -4089,10 +4093,15 @@ moves them, so treat a path that does not resolve as a renamed page, not a missi
       🔴 **CHANGED AGAIN 2026-11-05: production is now `Waitlist`** _(maintainer)_, verified on the
       instance. The sign-in card gains "Want early access? Join waitlist", which leaves the app for
       `accounts.mat-plan.dev/waitlist` — Clerk's hosted page, no link to the notice.
-      ⚠️ **This mode is load-bearing for published copy.** `docs/privacy/notice.md` and
-      `SIGN_IN_COPY.invitation`/`.waitlist` describe it, and nothing in the repo can read the mode at
-      runtime — so **changing it here means changing both in the same breath**, or the published
-      notice becomes false. ⏳ Owed until migration (d) states it in `data-inventory.md` §8: the
+      🔴 **BACK TO `Invite-only` in December 2026** _(maintainer)_, on purpose. The weekly sign-in
+      drift check saw the "Join waitlist" link go between 2026-12-11 and 2026-12-12 (issue #1084).
+      The card offers no way to ask in; an uninvited sign-up is refused inside it. Entries made
+      while the waitlist was open stay at Clerk until [Clear the waitlist](#clear-the-waitlist-beta1-g1-o5)
+      removes them.
+      ⚠️ **This mode is load-bearing for published copy.** `docs/privacy/notice.md`,
+      `SIGN_IN_COPY.invitation` and the drift check's expected links (`e2e/signin.drift.ts`) describe
+      it, and nothing in the repo can read the mode at runtime — so **changing it here means changing
+      all three in the same breath**, or the published notice becomes false. ⏳ Owed until migration (d) states it in `data-inventory.md` §8: the
       waitlist's retention. The rule is the maintainer's (2026-12-01), and the procedure is
       [Clear the waitlist](#clear-the-waitlist-beta1-g1-o5). ✅ **It exists, it is called
       `Invite-only`** (API value `restricted`), on the **Access mode** page
