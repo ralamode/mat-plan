@@ -35,10 +35,15 @@ import {
   type FixtureItemKey,
   programOf,
   programView,
+  untickedValues,
   type World,
   workoutDraft,
   workoutOf as protoWorkoutOf,
 } from '@mat-plan/shared/program/fixtures';
+import {
+  PENDING_DAY_PLAN_FIXTURE_SOURCES,
+  PENDING_DAY_PLAN_FIXTURES,
+} from '@mat-plan/shared/program/fixtures/pending';
 import {
   type CatalogMovement,
   READ_VALUE_ORIGIN,
@@ -76,6 +81,7 @@ import {
   REPLAY_FIXTURES,
 } from './fixture-groups';
 import { entriesOnForeignPrescriptions, sessionsOnForeignWorkouts } from './schema';
+import { withoutPaths } from '../../../shared/src/test-support/deep-keys';
 
 /**
  * `db:verify` proofs for **the day resolver** (FAM-1 steps 12a-i and 12a-ii; plan
@@ -118,6 +124,7 @@ export async function verifyDayPlan(): Promise<void> {
   await verifyReplays();
   await verifyReplayRules();
   await verifyRules();
+  await verifyPendingOrigins();
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────────────────────────
@@ -330,6 +337,40 @@ async function seedWorld(tx: VerifyTx, world: World, label: string, activityType
     // world says what its rows store, so plant that: a G1 world's `origins`, else none, as a row
     // logged before 2a (the main map's fixtures carry no origins).
     await plantOrigins(tx, publicId, world.g1 ? world.origins?.[n] : undefined);
+  }
+  // Chunk 2b: a G1 world's un-ticked sets (K5, L5), each as a person made it: ✓ with what it held,
+  // un-tick (a hide with no reason), then its stored origins planted as the world says.
+  for (const u of world.g1 ? (world.unticked ?? []) : []) {
+    const r = expectOk(
+      await logRow(asDb(tx), {
+        scope: SEEDED_SCOPE,
+        today: u.day,
+        activityTypeId,
+        write: {
+          clientId: newId(),
+          profilePublicId: profiles.get(u.ath)!.publicId,
+          day: u.day,
+          workoutPublicId: ids.get(fixtureIds.workout(u.wid))!,
+          prescriptionPublicId: ids.get(fixtureIds.prescription(u.wid, u.iid))!,
+          set: u.set,
+          values: untickedValues(world, u),
+        },
+      }),
+      `G1 2b ${label}: the seeder logs un-ticked e${u.n}`,
+    );
+    expectOk(
+      await untickRow(asDb(tx), {
+        scope: SEEDED_SCOPE,
+        today: u.day,
+        input: {
+          profilePublicId: profiles.get(u.ath)!.publicId,
+          day: u.day,
+          entryPublicId: r.entryPublicId,
+        },
+      }),
+      `G1 2b ${label}: the seeder un-ticks e${u.n}`,
+    );
+    await plantOrigins(tx, r.entryPublicId, u.origins);
   }
   // Lane A's pre-flight (f) and (g) detectors read nothing on a seeded world: the planted rows below
   // are the only foreign pointers any proof sees.
@@ -562,6 +603,47 @@ async function roundTrip(
       `FAM-1 12a ${name}: a returned entryPublicId un-ticks`,
     );
   });
+}
+
+// ── Chunk 2b: the pending fixtures the day's read now produces ───────────────────────────────────
+
+/** The pending day fixtures whose G1 keys 2b's read produces: origins, and an un-ticked set. */
+const ORIGIN_FIXTURES = [
+  'origins-and-marked-weight',
+  'unticked-set',
+  'unticked-yesterday',
+] as const;
+
+/**
+ * The G1 keys no producer emits yet, removed from both sides (P48's paths): extras and moves are
+ * chunk 2w's. `noCopy` is compared: no writer stores it until G1b, but the read hands back a planted
+ * one, and `origins-and-marked-weight` plants it.
+ */
+const NOT_PRODUCED_YET = ['extras', 'movedAway', 'occurrences'];
+
+/**
+ * **Chunk 2b's read against its pending fixtures** (plan § 2b): each one's G1 world seeded, its
+ * un-ticked sets ✓'d and un-ticked through the writers and its origins planted, then the resolver
+ * deep-equals the fixture, less the keys no producer emits yet. **The fixtures stay pending**: they
+ * move to the main map with the 2w PR that produces the last of those keys (Gate B).
+ */
+async function verifyPendingOrigins(): Promise<void> {
+  for (const name of ORIGIN_FIXTURES) {
+    await rolledBack(async (tx) => {
+      const { world, athlete, day } = PENDING_DAY_PLAN_FIXTURE_SOURCES[name];
+      assert.ok(world.g1, `G1 2b: ${name} is a G1 world`);
+      const activityTypeId = await workoutItemTypeId(tx);
+      const seeded = await seedWorld(tx, world as World, name, activityTypeId);
+      const actual = await resolve(tx, seeded, athlete, day, world.today);
+      const { athletes: _athletes, ...fixture } = PENDING_DAY_PLAN_FIXTURES[name] as DayPlan;
+      assert.deepStrictEqual(
+        withoutPaths(actual, NOT_PRODUCED_YET),
+        withoutPaths(asJson(translate(fixture, seeded.ids, name)), NOT_PRODUCED_YET),
+        `G1 2b: the resolver, on the planted state, deep-equals pending ${name}`,
+      );
+      console.log(`✓ G1 2b: the resolver deep-equals pending ${name}, less the keys of 2w`);
+    });
+  }
 }
 
 // ── The rules no fixture exercises ────────────────────────────────────────────────────────────────
