@@ -2797,8 +2797,9 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   lists every such process with where its steps live, its owner if it has one, and a starting
   proposal: part of the app, an automatic job, or kept by hand on purpose.
   - **What the discussion decides:** that choice for each row; an owner for the rows with none
-    (in-app invites and member removal, roles, in-app consent, household rename); whether `DEL-1`
-    also covers erasing one athlete; and the order against the Pilot.
+    (in-app invites and member removal, roles, in-app consent, household rename); whether `DEL-1`'s
+    plan builds erasing one athlete (its decision 3 already covers the case); and the order against
+    the Pilot.
   - **Not a build row.** Each decision becomes its own row, or a line in gate 2's spec, or a
     recorded "kept by hand". The rows already owned (`PURGE-1`, `DEL-1`, chunk 2w's setup, gate 2's
     invites) keep their own plans.
