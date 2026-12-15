@@ -199,11 +199,13 @@ ignoreExisting: false, expiresInDays: ADMIT_DAYS })`) and **delete**
        `createdAt` plus `ADMIT_DAYS`, so it never outlives an invitation the correction created. A
        dashboard invitation's own expiry cannot be read (the SDK's `Invitation` has none), so that
        one can outlive the admission until the purge or `--remove` deletes it;
-     - a pending one older than that → nothing written, reported as its own row; the operator runs
-       `--remove`, then a plain admit (a test and a mutation for it);
+     - a pending one older than that → nothing written, reported as its own row, unless `--fresh`
+       (which deletes it in step 4); otherwise the operator runs `--remove`, then a plain admit (a
+       test and a mutation for it);
      - a `revoked` or `expired` one and no pending one → nothing written (RG50(c)), unless `--fresh`;
        the operator's other route is `--remove`, then a plain admit;
-     - two pending, an unknown status or a missing field → fail closed.
+     - an `accepted` one with no step-2 match (its account deleted), two pending, an unknown status
+       or a missing field → fail closed.
   4. **Act.** `--fresh` refuses unless step 1 found an expired row, and refuses when step 3 found a
      usable pending invitation (that row is step 3's: no second email). Without `--fresh`: create the
      invitation, then write the admission → "created". With `--fresh`: delete that address's invitations, any status, create a
@@ -321,7 +323,13 @@ row, the second waits, shown by `pg_locks`.
     runs `db:mutations --runner concurrency` against its Postgres service, and `mutations-total`
     reads its report;
   - `pnpm verify` runs `--runner verify` only; a race patch is proved locally by
-    `db:concurrency:local` with `--only <n>`.
+    `db:concurrency:local` with `--only <n>`;
+  - the details that fail loudly if missed: `mutations-total` gains `needs: e2e`, and the e2e job
+    uploads its report under a matching name with `if: always()`, so a failed smoke never reads as
+    "never run"; the concurrency report is its own kind, outside `verifyReports`' shard-index check
+    (`mutations.mjs:366-373`); 2w0 ships one harness patch (the proof's `FOR UPDATE` dropped), since an
+    empty set fails the gate (`:422-430`); each race patch runs on a database created for that run,
+    not the smoke's `mat_plan_test`; the mutation half runs only when `run_mutations` is true.
 - Later PRs add their cases here: RG02's second half and the ✓ against a move home (2w6), P3's cap
   (2w6), setup's race (2w1), RG50(f) and the lock refusal (2w2). Lenses: correctness, security (a
   workflow change).
@@ -684,4 +692,9 @@ is obtained (db-safety); `erasure/erase.ts`'s path (db-safety); a dashboard invi
 admission, said (correctness); `--fresh` refused with no expired row or beside a usable pending one
 (correctness); `ADMIT_DAYS` given a value, under Needs a decision 4 (correctness).
 
-**Round 4**: the fix-only re-check of AC (db-safety) and AD (correctness).
+**Round 4** (2026-12-14, head `cee3ca07`; the desk raised the cap once, B-20261214-2140): db-safety
+(Fable) P0 0 · P1 0 · P2 4, AC resolved; correctness (Opus) P0 0 · P1 0 · P2 2, AD resolved. No P0 or
+P1 open. **P2s, taken** (one line each, no re-check): `mutations-total`'s wait on e2e, the
+concurrency report's own kind, a harness patch so the set is never empty, a database per race patch,
+the mutation half scoped by `run_mutations` (db-safety, § 2w0); an `accepted` invitation with no
+account fails closed, and `--fresh` wins over an old pending invitation (correctness, D7 step 3).
