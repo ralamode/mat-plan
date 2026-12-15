@@ -12,9 +12,10 @@
 //
 // The index, not HEAD: in CI they are the same checkout, and locally the index is what the next
 // commit holds. It records mode 120000 whatever core.symlinks is. `-z`, so a path with a newline, tab
-// or quote is read whole, and read as bytes: git stores a path as bytes, and decoded as text two paths
-// that differ only by a byte that is not valid UTF-8 would read the same and be named once. It lists from the top of the work tree with no pathspec, so it sees the
-// whole repository from any directory and a GIT_*_PATHSPECS variable cannot narrow it.
+// or quote is read whole. Read as bytes: git stores a path as bytes, and decoded as text, two paths
+// that differ only by a byte that is not valid UTF-8 would read the same and be named once. It lists
+// from the top of the work tree with no pathspec, so it sees the whole repository from any directory
+// and a GIT_*_PATHSPECS variable cannot narrow it.
 import { spawnSync } from 'node:child_process';
 
 const git = (args, cwd, encoding = 'utf8') =>

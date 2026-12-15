@@ -6,6 +6,6 @@
     paths differed only by such a byte read the same and the failure named one of them. The check
     still failed; it just under-reported what to remove.
   - Now it reads the listing as bytes and de-duplicates the links by their bytes. A path that is not
-    valid UTF-8 is printed with each such byte as `\xNN` and marked `(not valid UTF-8)`, so the two
+    valid UTF-8 is printed with each byte outside printable ASCII as `\xNN` and marked `(not valid UTF-8)`, so the two
     print differently. Its self-test gains the case (two links held only in the index, since APFS
     refuses such a name on disk).
