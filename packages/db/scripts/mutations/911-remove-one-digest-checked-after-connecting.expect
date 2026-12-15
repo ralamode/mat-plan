@@ -1,0 +1,1 @@
+PRIV-3 3c-ii: remove-workout --apply refuses without EXPECT_REMOVE_WORKOUT, before it connects (mutation 911)

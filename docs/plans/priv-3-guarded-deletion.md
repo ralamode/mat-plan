@@ -2406,6 +2406,48 @@ were then decided by the maintainer (lane/erasure/3c-retention), so their "propo
   (no writer moves a profile or a workout today), and `ITEM_EDGES`' two `entries` keys. The Tech-Debt
   row of uncovered mutations was widened to the full list, the two `prescriptions` scopes first.
 
+### As built · 3c-ii (2026-12-12)
+
+- **Names:** `remove-workout` and `remove-item` on `runHouseholdErasure`; target variables
+  `ERASE_REMOVE_WORKOUT` and `ERASE_REMOVE_ITEM` in `ERASURE_TARGET_ENV`; digests
+  `EXPECT_REMOVE_WORKOUT` and `EXPECT_REMOVE_ITEM`. Every entry's one-target rule is now derived from
+  `ERASURE_TARGET_ENV` in both directions (C8), which regenerated 839 and 869.
+- **The item report gained `prescriptions`**, the ids of the hidden workout items naming the item,
+  read through `rowsFor` under the lock: digest input only, never printed.
+- **`removalDigest` builds on a private `idsDigest(groups)`**, the same construction and output; 868
+  was regenerated, its first red unchanged.
+- **A blocked dry run prints counts only** (beyond R3c-3): no id block, no digest and no apply values,
+  and the summary ends in `BLOCKED_SUMMARY`, so no apply values are ever copied from a run `--apply`
+  would refuse. The halves print in both modes (`pre-flight checks (own/foreign): …`); the
+  `--apply WILL refuse` line names the foreign half alone when both are non-zero.
+- **The entry proofs run last in `verifyErasure`**, so no earlier mutation's first red moves.
+- **The ledger entry holds no digest.** R3c-3 lists "the digest" among its fields while saying it
+  takes `remove-programs`' shape, whose entry holds none (`runbooks.md` → "The ledger, at item
+  grain"). Kept to `remove-programs`' shape: the digest is a check between two runs of one sitting,
+  not a record.
+- **Mutations 900–916** (board, 2026-12-12), each red on its `.expect`; 917–929 unused.
+- **Another household's athlete assigned to the workout's program refuses** _(maintainer,
+  2026-12-12)_, closing what 3c-i left open: the workout grain gains an `assignments` check, foreign
+  only, `held: maintainer` (R3c-0's one rule). It is `programRefsRows`' program arm narrowed to the
+  workout's block, so the two grains cannot select assignments by different rules, and it counts an
+  open, closed or hidden assignment alike: the ruling names an open one, and every foreign
+  assignment is the same state no app path makes (`putOn` refuses an athlete outside the
+  household), so the check fails closed rather than deciding which is harmless. The household's
+  own athletes on the program stay counted and told (`on the program:`), never refused (R3c-1). It
+  guards no foreign key (the walk deletes no assignment), so the catalog proof lists it as
+  `edgeless`, as the item's `live`. P6c plants an open, a closed and a hidden one alone, and one
+  beside an own target (the foreign one wins); 915 drops the arm and 916 counts the household's own
+  athletes in it. The runbook's STOP 1 gained the same arm.
+- **Round 1 (#1076, 2026-12-12):** four P1s held, all in the runbook. (1) Report (3) selects the
+  copies' `public_id`, which is what the dry run prints and the ledger records. (2) A workout copy's
+  "clear that name" is not asked until 3c-iii, as R3c-6 places it, so no workout entry waits on an
+  answer with no end date. (3) Who to tell on an own `targets` refusal is that case's STOP 1 `target`
+  arm, and (4) on an item's own `targets` or `logged-against` refusal it is STOP 4's two arms, scoped to
+  the household, so the hand transaction is never consented to blind. One-line P2s were folded: the
+  notice's wording, the item's hidden-items count (it counted live ones on a blocked dry run), the
+  deadlock and lock-timeout lines, the item's two fenced blocks, and the one-target sentences. The
+  proof gaps went to Tech-Debt (Beta 1).
+
 ## Goal
 
 Today a household deletion is a hand-typed procedure in [runbooks.md](../runbooks.md) → "Delete a

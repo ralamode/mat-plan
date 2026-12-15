@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/erasure-gates.ts b/packages/db/scripts/corrections/erasure-gates.ts
+index b4b9d0c5..46fad90b 100644
+--- a/packages/db/scripts/corrections/erasure-gates.ts
++++ b/packages/db/scripts/corrections/erasure-gates.ts
+@@ -369,7 +369,7 @@ export function parseExpectedRows(raw: string | undefined): number | null {
+ export function erasureTargetOf(
+   env: Readonly<Record<string, string | undefined>>,
+ ): { ok: true; publicId: string } | { ok: false; refusal: string } {
+-  const beside = otherTargetIssue(env, [ERASURE_TARGET_ENV.household]);
++  const beside = otherTargetIssue(env, [ERASURE_TARGET_ENV.household, ERASURE_TARGET_ENV.workout]);
+   if (beside) return { ok: false, refusal: beside };
+   return targetIdOf(env, ERASURE_TARGET_ENV.household, 'a household id');
+ }

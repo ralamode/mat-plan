@@ -1,0 +1,15 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index e1bf07e4..713920f2 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1602,7 +1602,9 @@ function removeOne(grain: 'workout' | 'item'): Correction {
+           const digest = digestOf(report);
+           return digest === null
+             ? `aborted: the removal reported ${report.grain} grain; rolled back, nothing erased`
+-            : oneRemovalDigestIssue(variable, process.env[variable], digest);
++            : grain === 'item'
++              ? null
++              : oneRemovalDigestIssue(variable, process.env[variable], digest);
+         },
+         notFound: { household: NOT_FOUND.household },
+         accounts: async (_txDb, _scope, report, at) => {

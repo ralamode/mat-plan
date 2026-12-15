@@ -1,0 +1,17 @@
+diff --git a/packages/db/scripts/corrections/erasure-gates.ts b/packages/db/scripts/corrections/erasure-gates.ts
+index b4b9d0c5..146bdbaa 100644
+--- a/packages/db/scripts/corrections/erasure-gates.ts
++++ b/packages/db/scripts/corrections/erasure-gates.ts
+@@ -476,12 +476,6 @@ export function erasureOneTargetOf(
+   if (beside) return { ok: false, refusal: beside };
+   const household = targetIdOf(env, ERASURE_TARGET_ENV.household, 'a household id');
+   if (!household.ok) return household;
+-  if ((env[name] ?? '').trim().split(/\s+/).length > 1) {
+-    return {
+-      ok: false,
+-      refusal: `${name} holds more than one id: one ${grain} per run, each its own dry run and ledger entry; nothing erased`,
+-    };
+-  }
+   const target = targetIdOf(env, name, grain === 'workout' ? 'a workout id' : 'an item id');
+   if (!target.ok) return target;
+   return { ok: true, householdPublicId: household.publicId, targetPublicId: target.publicId };

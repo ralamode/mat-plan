@@ -1,0 +1,15 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index e1bf07e4..e16d6e7a 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1591,9 +1591,7 @@ function removeOne(grain: 'workout' | 'item'): Correction {
+             ? { kind: 'workout', workoutPublicId: id }
+             : { kind: 'item', movementPublicId: id },
+         targetIssue: target.ok
+-          ? apply
+-            ? missingRemovalDigestIssue(process.env, variable)
+-            : null
++          ? null
+           : target.refusal,
+         resolve: async (txDb) =>
+           householdTarget(target.ok ? await householdScopeByPublicId(txDb, household) : null),

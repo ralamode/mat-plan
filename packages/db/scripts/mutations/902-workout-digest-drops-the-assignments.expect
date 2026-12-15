@@ -1,0 +1,1 @@
+PRIV-3 3c-ii: remove-workout --apply refuses a change since the dry run, with the current total (an athlete put on the program; mutations 900, 902)
