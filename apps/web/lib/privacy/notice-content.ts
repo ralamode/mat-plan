@@ -3337,7 +3337,20 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " re-reviewed against the copies of the whole database made before a change to its structure or to the data in it: the one kept at most 7 days in case the change goes wrong, and the one made to try the change on first, deleted when that work is finished and never kept more than 7 days. These copies were already being made; the notice now lists them. Neither is a new kind of data, and only the provider that already holds the database holds them.\n"
+        "text": " re-reviewed against the copies of the whole database made before a change to its structure or to the data in it: the one kept at most 7 days in case the change goes wrong, and the one made to try the change on first, deleted when that work is finished and never kept more than 7 days. These copies were already being made; the notice now lists them. Neither is a new kind of data, and only the provider that already holds the database holds them "
+      },
+      {
+        "k": "em",
+        "children": [
+          {
+            "k": "text",
+            "text": "(the maintainer approved it)"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": ".\n"
       },
       {
         "k": "strong",
