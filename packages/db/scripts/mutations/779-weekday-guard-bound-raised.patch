@@ -1,0 +1,13 @@
+diff --git a/packages/db/migrations/0035_beta1_g1_1b_weekday_dates.sql b/packages/db/migrations/0035_beta1_g1_1b_weekday_dates.sql
+index cc0e0d5d..1cdfe5fe 100644
+--- a/packages/db/migrations/0035_beta1_g1_1b_weekday_dates.sql
++++ b/packages/db/migrations/0035_beta1_g1_1b_weekday_dates.sql
+@@ -47,7 +47,7 @@ ALTER TABLE "program_assignment_weekdays" ADD COLUMN "closed_by_change_id" uuid;
+ -- squawk-ignore constraint-missing-not-valid
+ ALTER TABLE "program_assignment_weekdays" ADD CONSTRAINT "program_assignment_weekdays_effective_range_check" CHECK ("program_assignment_weekdays"."effective_to" is null or "program_assignment_weekdays"."effective_from" is null or "program_assignment_weekdays"."effective_to" >= "program_assignment_weekdays"."effective_from");--> statement-breakpoint
+ DO $$ BEGIN
+-  IF (SELECT count(*) FROM program_assignment_weekdays WHERE effective_from IS NULL) > 1000 THEN
++  IF (SELECT count(*) FROM program_assignment_weekdays WHERE effective_from IS NULL) > 1000000 THEN
+     RAISE EXCEPTION 'weekday backfill exceeds its approved bound of 1000 rows';
+   END IF;
+ END $$;--> statement-breakpoint
