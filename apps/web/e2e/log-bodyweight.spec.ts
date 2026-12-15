@@ -68,7 +68,7 @@ test('picks a profile then logs a bodyweight in its scoped Today', async ({ page
     await weightField.fill('72.5');
     await expect(weightTick).toHaveAttribute('data-ready', 'true');
   }
-  await logBodyweight(page, '72.5');
+  await logBodyweight(page, '72.5', { farNote: 'confirm' }); // export-full-day's yesterday may be first
 
   // V1-24 3b-life-b: practice is typed minutes. At 360px the unlogged row is ONE line, with the label
   // on one line and a ≥44px ✓; a number that reads as hours is refused in the browser (no request);
