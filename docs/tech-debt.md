@@ -15,6 +15,22 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### Three copies of a removed timetable remain, and the scan does not cover them yet (added 2026-12-13, #1077)
+
+- **What & why it's debt:** #1077 took a real weekly timetable out of the working tree. The data
+  inventory's §9 residual 7 lists the copies it could not remove: git history, an applied
+  migration's comment, and an old pull request's description edit history.
+  - Deleting the description revisions is a manual step in GitHub's web UI. Only the maintainer can do it.
+  - The ref scan finds only terms on the private `OSS-1` term list, and the times aren't on it yet.
+- **Impact:** until both are done, the edit history is a readable public copy, and a scan of every
+  ref passes without seeing the times.
+- **Proposed fix (the maintainer):**
+  - Delete the description's earlier revisions.
+  - Add each form of the times to the term list: both dashes, with and without a space before "pm",
+    "pm" and "p.m.", and the 12-hour and 24-hour forms.
+  - Run `pnpm scan:refs` ([runbooks.md](./runbooks.md) → "Scan every ref for personal data").
+- **Severity:** P1 (privacy: a minor's routine in a public place).
+
 ### Nothing measures code health, so the maintenance work has no queue (added 2026-12-09)
 
 - **What & why it's debt:** the code grows with every feature and nothing counts it: the largest
@@ -338,7 +354,15 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
   message today (review NIT).
 - **Severity:** low. Owner: Tech Debt lane.
 
-### A Change saved from the ✕ press watch's timer may send twice if a ✓ lands before its render (added 2026-11-30, PERF-3 PR 3's audit; not reproduced)
+### A Change saved from the ✕ press watch's timer may send twice if a ✓ lands before its render (added 2026-11-30, PERF-3 PR 3's audit) — ✅ CLOSED 2026-12-12
+
+> **Closed (Tech Debt lane).** Reproduced first: in `change.test.tsx`, the watch's timer and a ✓
+> in one `act` (so React renders after both) sent two amends. `use-change.ts` now keeps its own
+> write in flight in a ref (`amendInFlight`), set and cleared around `r.amend` by `sendAmend`, and
+> `commit` reads it beside `r.pending`. The watch and the ✓ both reach the write through `commit`,
+> so one check covers both, as `keptNow` does for the kept tap. The probe fails on the old code and
+> passes now. `undo` takes the same check as a backstop (a click renders before the next click, so
+> real input cannot reach it twice); its test pins the guard. The entry is kept below as the record.
 
 - **What & why it's debt:** `noteCancel` in `use-change.ts` calls off a press that began on ✕ after
   `CANCEL_CLICK_GRACE_MS` (`callOff`), and sends the typed Change if focus has left the row. Its
@@ -375,6 +399,9 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
   a household resolver: it joins `packages/db/src/scope.test.ts` → `SCOPE_RESOLVERS` in its own PR.
   That list is what guard 5 checks (no file outside `lib/dal` may name a listed resolver) and what
   `lib/dal/scoped.test.ts` reads as a resolved scope; an unlisted resolver is seen by neither.
+- **Plan:** [td-action-scope-once.md](./plans/td-action-scope-once.md) (v1 in review, 2026-12-12):
+  the row writes' shape for all ten, in four PRs, through one new resolver that also returns the
+  athlete's archived flag; the per-request memo is weighed there and rejected.
 - **Severity:** low.
 
 ### The page's `<title>` briefly disappears after a Server Action's re-render (added 2026-11-26, from #830's e2e retry)
@@ -495,38 +522,6 @@ client is already executing a query is deprecated and will be removed in pg@9.0`
   `household_members` principal is not the committed fixture principal, after checking the preview
   database passes), or the fresh start itself, which erases the seed-id household.
 - **Severity:** low today; it closes at R2.
-
-### The builder's copy is split into its own chunk in four route groups, so moving between them downloads it again (added 2026-11-20, from #805's diagnosis)
-
-- **What & why it's debt:** Turbopack now puts the program builder's copy into its own chunk of
-  about 35 KiB in four route groups: `/p/[profileId]`, `/programs/[programId]`, the two workout
-  pages and `/design/program`. That copy is `components/program-builder/builder-text.ts`'s
-  `BUILDER_COPY`, plus what it pulls from `lib/constants` (`AMEND_COPY`, `HOME_LINK`,
-  `itemCountText`). It used to share one chunk. Tiny edits in lane C's #798 set off the regrouping
-  (Native Scaling's #805 diagnosis).
-
-  Two import paths keep that copy reachable from both sides:
-  - **Code outside the builder imports pieces of it:**
-    - `components/day/day-copy.ts`: `BUILDER_COPY.programs` and `weekdayName`;
-    - `components/day/program-order-dialog.tsx`: `lastDayText`;
-    - `components/layout/nav-rail.tsx`: `BUILDER_COPY.programs`;
-    - `app/p/new/add-athlete-form.tsx`: `BUILDER_COPY.programs`;
-    - `app/p/page.tsx`: `programsNavLink`.
-  - **`builder-text.ts` imports from `lib/constants`**, the app's widest-shared module.
-
-- **Impact:** each page's own first load is unchanged (+1 KiB at most). The cost is a repeated
-  download of about 35 KiB when moving between those pages on a phone. It is not measured by any
-  gate: #805 moved the bundle check's synthetic row to lazy chunks, and the PERF-1 entry names it.
-- **The fix, to weigh (not yet chosen):**
-  - **(a)** Move the few pieces used outside the builder into a small shared module (for example
-    `lib/program-copy.ts`: the `programs` label, `programsNavLink`, `weekdayName`, `lastDayText`),
-    so `BUILDER_COPY` is reached only from the builder's routes.
-  - **(b)** Cut `builder-text.ts`'s import of `lib/constants` (or the reverse dependency), so the
-    bundler keeps one shared chunk.
-  - Either may be enough, and they combine. **Measure before and after:** a local `pnpm build`, then
-    compare `.next/static/chunks` across the four routes for a chunk holding `BUILDER_COPY`.
-- **Severity:** low. Lane B owns `builder-text.ts`; the day files are lane C's, so edits there would
-  be guest edits.
 
 ### A DAL can forward a writer through a wrapper function (added 2026-11-20, narrowed from #779's row by #790)
 
@@ -851,7 +846,23 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
   form, which FAM-1 12f deleted (#725), so settle it in the next PR that touches the day page's
   `loading.tsx` or `AppShell`'s grid.
 
-### A refusal on the add or rename form, submitted before hydration, re-renders a blank form (narrowed 2026-11-19; added 2026-11-10)
+### A refusal on the add or rename form, submitted before hydration, re-renders a blank form (narrowed 2026-11-19; added 2026-11-10) — ✅ CLOSED 2026-12-12
+
+> **Closed (tech-debt-2), by the v2 [plan](./plans/td-unhydrated-refusal.md).** A refusal on add or
+> rename now echoes what was typed (`ActionState.typed`, on six named branches; never on a refusal
+> that must match the no-session answer), and both forms mount from it: the field keeps the text, the
+> radio stays checked, the duplicate or stale callout shows, and the refusal's target carries the
+> native `autofocus`. At hydration the form focuses that target only if nothing else has focus, and
+> otherwise says "Not saved. Check the message on this form." in a polite region
+> (`app/p/[profileId]/use-arrival-focus.ts`). A Restore tapped before hydration answers at the top of
+> `/p/new`. Text typed before hydration is copied into state at mount, on these two forms. A rename
+> that arrived by POST navigates with `replace`, never `back()`. Proofs: `profile-actions.test.ts`,
+> the two forms' server-render and hydration tests, and `e2e/form-before-hydration.spec.ts` at
+> 360x640. **Not closed, kept here:** Chromium (e2e) is verified; iOS Safari, VoiceOver and TalkBack
+> are not, and the maintainer's device check is owed. Every OTHER form keeps #361's behaviour (text
+> typed before hydration can be overwritten by the next re-render). A reload after a native POST asks
+> to resend the form; every case is data-safe (a refusal refuses again; Restore and an unchanged
+> rename write nothing), so it is not changed. The text below is the original record.
 
 - **What was here, and what changed.** The entry recorded that an unhydrated submit of `/p/new`
   never reached its Server Action, cause unknown. **Cause found and fixed 2026-11-19**
@@ -979,9 +990,21 @@ check`), and AGENTS.md → "Database / migration PR rules" named it first among 
 > a committed `.github/bundle-baseline.json` and failed a move either way). What it
 > measures and does not, and the tolerance, are in `check-bundle-size.mjs`'s header.
 > **Still unmeasured:** total distinct client JS. A bundler regrouping that copies shared code into
-> several route groups (#798: the program builder's copy, ~35 KiB in four groups) costs a re-download
-> between those pages, and no row sees it. Moving builder copy out of `lib/constants`' import graph
-> may stop the regroup; that is lane B's to weigh.
+> several route groups costs a re-download between those pages, and no row sees it. A split can
+> even read as a win: most routes' first loads shrink while the total grows.
+> Re-measured 2026-12-13 on `a0db2c37` (two identical local builds): the program builder's copy
+> (`BUILDER_COPY`) sits in one 36 KiB chunk that all five program routes share, plus a 21 KiB copy
+> that only Add athlete (`/p/new`) loads, through `add-athlete-form.tsx`'s `BUILDER_COPY.programs`.
+> The day page loads neither on first load, and imports nothing that could load one later (nothing
+> under `app/p/[profileId]`, `components/day` or `components/layout` imports a `program-builder`
+> module). So the four-group split #798 set off is gone. The obvious fix, importing
+> `PROGRAMS_LABEL` there instead, makes it worse: the bundler then splits the copy four ways,
+> `/programs` 19 KiB, `/programs/[programId]` 20 KiB, the two workout pages one shared 23 KiB, and
+> `/design/program` 40 KiB, so moving from the list to a program to a workout downloads it again at
+> each step. Leave that import alone unless a build shows the program routes still sharing one
+> chunk after the change. To check: build, then find which `.next/static/chunks/*.js` hold
+> `+ Create a program`, `Checked off in one tap.` (with the period) or `e.g. Heavy A`, and which
+> routes list them in `.next/diagnostics/route-bundle-stats.json`.
 > ⚠️ **The entry's premise changed under it.** It said `next build` prints First Load JS per route;
 > Next 16 removed that column. The guard reads `.next/diagnostics/route-bundle-stats.json`, which is
 > undocumented, so a Next bump that drops or reshapes it makes the step exit 2 and name the file.
@@ -1514,7 +1537,7 @@ success.` Harmless there — nothing referenced the files yet.
   | **Squawk** migration lint                                       | ✅ wired — `ci.yml` `quality`, added migrations only (#135)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
   | **`pnpm audit`** (fail high/critical)                           | ✅ **wired — SEC-5** ([plan](./plans/sec-5-verify-in-ci.md)): `pnpm audit:check` runs in `ci.yml`'s `quality` job on **every PR and every push to `main`**, after the install, and its self-test runs before it. The rule is stated once, in [SECURITY.md](../.github/SECURITY.md) → Supply chain. It was local-only for the two weeks after this audit, and in that window **four** advisories reached `main` with CI green — `next` RCE (GHSA-vcvr-r3jv-pc5j, #182), `source-map-js` DoS (GHSA-68fv-2mgg-jv7q, #222), `fast-uri` + a critical `proxy-addr` (#227), `sharp` → librsvg (GHSA-wq5f-xc86-pv6w, #235) — **every one found by accident** during unrelated work, never by a gate. The gap was the gate, not the advisories |
   | **CodeQL**                                                      | ✅ wired — `codeql.yml`, on PRs into `main` too, **advisory** (see below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-  | **Neon-branch apply** on PRs                                    | ❌ **still absent** — `migrate.yml` runs only on merge to `main`, and (since `OPS-2` PR 1) fails if `PROD_DATABASE_URL_UNPOOLED` is unset                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+  | **Neon-branch apply** on PRs                                    | ✅ **shape half wired** — `ci.yml` `migrate-upgrade` (plan PR 1): the base's migrations and fixture seed, then the PR's migrations and production's seed on top, on CI's own Postgres; advisory. ❌ **timed half still absent**: nothing applies a migration to production's real rows before `migrate.yml` does (plan PR 2)                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 - **What CodeQL being "wired" does and does not mean.** `codeql.yml` runs `javascript-typescript` over the
   whole workspace on **every pull request into `main`** (Dependabot's skipped), **push to `main`, weekly
@@ -1542,7 +1565,13 @@ success.` Harmless there — nothing referenced the files yet.
   reach, the exact shape [OPS-1](./plans/ops-1-preview-isolation.md) rejected for previews. When this
   is built it must branch the **`mat-plan-preview`** project or use an anonymized snapshot. The
   rehearsal value (real row counts) is partly lost that way, which is a trade to make deliberately.
-- **Proposed fix:** a PR job that cuts a Neon branch from `main` and applies the migration against it
+- **Plan (merged 2026-12-12):** [td-neon-branch-rehearsal.md](./plans/td-neon-branch-rehearsal.md)
+  re-scopes the fix below in two halves: an upgrade apply in CI (the base's migrations and seeded
+  fixtures, then the PR's migrations on top; no credential) and a guarded, timed rehearsal on a child
+  branch of production that the maintainer runs for data-shaped migrations. **PR 1, the upgrade
+  apply, is wired** (`migrate-upgrade`, with a self-test that proves it goes red on a NOT NULL over
+  existing rows); PR 2, the timed rehearsal, is open, so this entry stays open.
+- **Proposed fix (the original, superseded by the plan above):** a PR job that cuts a Neon branch from `main` and applies the migration against it
   (the one gate AGENTS.md → "Local hooks vs CI merge-gates" still lists as NOT wired). Needs a Neon API token in repo secrets and a
   create/delete branch step — the reason it has been deferred is credentials plus per-PR cost, not
   difficulty. Trigger: the first migration whose risk is **data-shaped** (a backfill over real row counts)

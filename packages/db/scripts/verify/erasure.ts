@@ -5342,7 +5342,9 @@ async function verifyAthleteEntry({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<
       'PRIV-3 3-ii: the dry run and --apply each print who asked (security 4)',
     );
     assert.ok(
-      steps.dry.some((l) => l.endsWith(`re-run with ${athleteApplyHint(total, [onlyP])}.`)),
+      steps.dry.some((l) =>
+        l.endsWith(`re-run with ${athleteApplyHint(total, [onlyP], { printIds: true })}.`),
+      ),
       "PRIV-3 3-ii: the dry run's summary names the total, the digest and the id tail --apply restates (correctness 4)",
     );
     // --apply: the kind and the digest; no name, no tail, no programs block.
@@ -5591,6 +5593,25 @@ async function verifyAthleteEntry({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<
         athleteOutputParts(preview).blocks === null,
       'PRIV-3 3-ii: a dry run against the preview prints counts only: no compare block, no programs ids',
     );
+    // #968's hole, narrowed here too: no digest and no `NAME=value` to paste where the compare block
+    // never printed (the zero-program case is the Tech-Debt row named in athleteLines' docblock).
+    const countsOnlyHint = `re-run with ${athleteApplyHint(0, [], { printIds: false })}.`;
+    for (const [what, lines] of [
+      ['a copy of production', copy],
+      ['the preview', preview],
+    ] as const) {
+      assert.ok(
+        !lines.some((l) => l.startsWith('programs digest: ')),
+        `PRIV-3 3-ii: a dry run against ${what} prints no programs digest (mutation 917)`,
+      );
+      assert.ok(
+        lines.some((l) => l.endsWith(countsOnlyHint)) &&
+          !lines.some((l) =>
+            [EXPECT_ERASED_ROWS, EXPECT_ATHLETE_BLOCKS].some((v) => l.includes(`${v}=`)),
+          ),
+        `PRIV-3 3-ii: a dry run against ${what} names no value to paste, only where to get them (mutation 918)`,
+      );
+    }
     await refuses(
       run({ DATABASE_URL_UNPOOLED: PREVIEW_URL, [EXPECT_ERASED_ROWS]: '1' }, true),
       /preview database: --apply does not run against the preview/,

@@ -25,7 +25,7 @@ describe('the program-fixtures flag is contained (FAM-1 D10)', () => {
 
   const workflows = globSync('.github/workflows/*.{yml,yaml}', { cwd: REPO });
 
-  it('only the CI smoke job and the preview migration set it', () => {
+  it('only CI and the preview migration set it', () => {
     // Non-vacuity: a mis-rooted glob must fail loudly rather than pass by finding nothing.
     expect(workflows.length).toBeGreaterThan(3);
     const naming = workflows.filter((f) => readFileSync(join(REPO, f), 'utf8').includes(FLAG));
@@ -33,6 +33,22 @@ describe('the program-fixtures flag is contained (FAM-1 D10)', () => {
       naming.sort(),
       'migrate.yml seeds PRODUCTION: the program fixtures must never be seeded from it',
     ).toEqual(['.github/workflows/ci.yml', '.github/workflows/migrate-preview.yml']);
+  });
+
+  /**
+   * The upgrade apply's self-test (`docs/plans/td-neon-branch-rehearsal.md`, PR 1) sets the flag
+   * inside a script, which the workflow glob above cannot see. It seeds throwaway databases on CI's
+   * service, by `localhost` URLs only; no other CI script may name the flag.
+   */
+  it('of the CI scripts, only the upgrade self-test sets it, and only against localhost', () => {
+    const scripts = globSync('.github/scripts/*', { cwd: REPO });
+    // Non-vacuity, as above.
+    expect(scripts.length).toBeGreaterThan(10);
+    const naming = scripts.filter((f) => readFileSync(join(REPO, f), 'utf8').includes(FLAG));
+    expect(naming).toEqual(['.github/scripts/upgrade-selftest.sh']);
+    const text = readFileSync(join(REPO, naming[0]!), 'utf8');
+    expect(text).toContain('HOSTPORT="${PGHOSTPORT:-localhost:5432}"');
+    expect(text).not.toMatch(/secrets\.|neon\.tech/i);
   });
 
   it('no workflow that targets production names it', () => {
@@ -76,6 +92,23 @@ describe('the program-fixtures flag is contained (FAM-1 D10)', () => {
 });
 
 /**
+ * `ci.yml`'s text split in two: the job named `job` (from its `  <job>:` key to the next job's) and
+ * every other line. `undefined` when the file has no such job. Split by position, not by text, so a
+ * copy of one of the job's lines elsewhere in the file stays in `rest`.
+ */
+function splitJob(text: string, job: string): { job: string; rest: string } | undefined {
+  const lines = text.split('\n');
+  const start = lines.indexOf(`  ${job}:`);
+  if (start === -1) return undefined;
+  const next = lines.findIndex((line, i) => i > start && /^ {2}[a-z][a-z0-9-]*:$/.test(line));
+  const end = next === -1 ? lines.length : next;
+  return {
+    job: lines.slice(start, end).join('\n'),
+    rest: [...lines.slice(0, start), ...lines.slice(end)].join('\n'),
+  };
+}
+
+/**
  * 🔴 **CAT-3 K29 condition 1: every database the app reads with the test library is seeded with it.**
  *
  * The app reads `CATALOG_FIXTURE` on a local or preview-named database (`catalogLibraryNameFor`), and
@@ -84,6 +117,10 @@ describe('the program-fixtures flag is contained (FAM-1 D10)', () => {
  * preview migration, the runbook's manual preview seed, and the local harness (above, `migrateAndSeed`,
  * which `dev-local`, `e2e-local` and `screenshot-ephemeral` all call). Production's one seed, in
  * `migrate.yml`, must not set it.
+ *
+ * One named exemption: `ci.yml`'s `migrate-upgrade` job runs production's seed (no fixtures) after the
+ * head's migrations, because that is what `migrate.yml` runs. Its database is a CI service the app
+ * never reads, so K29 does not apply to it. A bare seed anywhere else in `ci.yml` still fails.
  */
 describe('every fixtures-database seed sets the flag (CAT-3 K29)', () => {
   const FLAG = SEED_FIXTURES_ENV;
@@ -92,17 +129,28 @@ describe('every fixtures-database seed sets the flag (CAT-3 K29)', () => {
   const seedRuns = (text: string) =>
     text.split('\n').filter((line) => SEED.test(line) && /\bpnpm\b/.test(line));
 
-  it("each workflow seed line but production's sets SEED_FIXTURES=1", () => {
+  const UPGRADE_JOB = 'migrate-upgrade';
+
+  it("each workflow seed line but production's and the upgrade job's sets SEED_FIXTURES=1", () => {
+    const CI = '.github/workflows/ci.yml';
+    const split = splitJob(readFileSync(join(REPO, CI), 'utf8'), UPGRADE_JOB);
+    expect(split, `ci.yml has a ${UPGRADE_JOB} job`).toBeDefined();
+    // The job's one bare seed is the exemption, and it is one line, not the whole job.
+    const upgradeBare = seedRuns(split!.job)
+      .map((l) => l.trim())
+      .filter((l) => !l.startsWith(`${FLAG}=1 `));
+    expect(upgradeBare).toEqual(['pnpm --filter @mat-plan/db db:seed']);
+
     const lines = globSync('.github/workflows/*.{yml,yaml}', { cwd: REPO }).flatMap((f) =>
-      seedRuns(readFileSync(join(REPO, f), 'utf8')).map((line) => ({ f, line: line.trim() })),
+      seedRuns(f === CI ? split!.rest : readFileSync(join(REPO, f), 'utf8')).map((line) => ({
+        f,
+        line: line.trim(),
+      })),
     );
     const flagged = lines.filter((l) => l.line.startsWith(`${FLAG}=1 `)).map((l) => l.f);
     const bare = lines.filter((l) => !l.line.startsWith(`${FLAG}=1 `)).map((l) => l.f);
-    expect(flagged.sort()).toEqual([
-      '.github/workflows/ci.yml',
-      '.github/workflows/migrate-preview.yml',
-    ]);
-    expect(bare, 'only production seeds without fixtures').toEqual([
+    expect([...new Set(flagged)].sort()).toEqual([CI, '.github/workflows/migrate-preview.yml']);
+    expect(bare, 'only production seeds without fixtures, outside the upgrade job').toEqual([
       '.github/workflows/migrate.yml',
     ]);
   });

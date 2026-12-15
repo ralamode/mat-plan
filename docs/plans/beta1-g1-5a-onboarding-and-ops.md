@@ -390,7 +390,9 @@ without a change here.
 - privacy heading: _"Privacy notice"_ (an `<h2>`, its `<section>` `aria-labelledby` it)
 - _"The app keeps what you enter: names, Child or Adult, programs, what was logged, weigh-ins, and
   the reasons given for moving a workout. "_ Then: _"Clerk, which runs sign-in, keeps the email you sign in with."_ (`notice.md:89-92`;
-  the prototype said the app keeps it, which the notice does not)
+  the prototype said the app keeps it, which the notice does not) _(2026-12-14: superseded; the line
+  is `onboarding-copy.ts` → `setup.privacy[0]`, which drops the move reasons and names the email
+  address, name and profile picture.)_
 - _"Anyone using a phone signed in to this household, children included, can see every athlete's
   history, each other's weigh-ins too."_ (the notice's "the thing to know before you hand over the phone")
 - _"The person who runs ${APP_NAME} can also see everything in the database."_ (`notice.md:124`;

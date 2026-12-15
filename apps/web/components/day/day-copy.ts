@@ -20,6 +20,16 @@ import { formatList, plural } from '@/lib/i18n/plural';
 
 import type { RowWriteKind, TypedProblem } from './row-values';
 
+/** A day inside the move line's sentences: "today", "tomorrow", or the date. */
+function daySaid(day: string, today: string): string {
+  return day === addDays(today, 1) ? 'tomorrow' : day === today ? 'today' : formatDayShort(day);
+}
+
+/** `daySaid` where a sentence puts "on" before a date only: "today", "tomorrow", "on Tue, Dec 15". */
+function onDaySaid(day: string, today: string): string {
+  return day === addDays(today, 1) ? 'tomorrow' : onDayText(day, today);
+}
+
 /** P2's Move back, which its accessible name starts with. */
 const MOVE_BACK = 'Move back';
 
@@ -118,6 +128,16 @@ export const DAY_COPY = {
   copied: 'copied',
   copiedFrom: (n: number) => `copied from set ${n}`,
   /**
+   * L4 (chunk 3a § L1-2): the line under an item's set table when its empty sets copy set n's reps,
+   * and the sr-only hint each muted reps field is described by (the prototype's `day.copy.all.one`,
+   * `day.copy.all.many` and `col.hint.reps`, `index.html:3417-3418, 3451`).
+   */
+  copyLine: (from: number, to: number, n: number, value: string) =>
+    from === to
+      ? `Set ${from} copies set ${n} (${value}). Change it if it differs.`
+      : `Sets ${from}–${to} copy set ${n} (${value}). Change any that differ.`,
+  repsHint: (value: number, n: number) => `${value} reps, as set ${n}`,
+  /**
    * L7 (chunk 3a L1-5): an added set never logged, removed by the control in "+ Add set"'s place:
    * its visible text, its accessible name (the item and that nothing is lost), and what is said
    * (the prototype's `day.removeSet`, `day.removeSetLabel`, `day.announce.setRemoved`).
@@ -156,26 +176,31 @@ export const DAY_COPY = {
   moveBackLabel: (day: string) => `${MOVE_BACK} to ${day}`,
   /**
    * P2: the line after a move from a card, and after its Move back (chunk 3a L1-3b; the
-   * prototype's `change.move` and `undone.move`). Days are `daySaid`'s. Its own words, not the
-   * sheet's, whose "use Move a day again" would contradict the Move back beside it.
+   * prototype's `change.move` and `undone.move`). Each takes the ISO days and `today`, and says
+   * them itself: "on" before a date only ("is back today", "is back on Tue, Dec 15"), and "set for"
+   * where a day is kept, as the program page's move lines (#1063). Its own words, not the sheet's,
+   * whose "use Move a day again" would contradict the Move back beside it.
    */
   moveLine: {
-    moved: (workout: string, from: string, to: string) => `Moved ${workout} from ${from} to ${to}.`,
-    back: (workout: string, day: string) => `${workout} is back on ${day}.`,
-    already: (workout: string, day: string) => `${workout} is already on ${day}. Nothing changed.`,
+    moved: (workout: string, from: string, to: string, today: string) =>
+      `Moved ${workout} from ${daySaid(from, today)} to ${daySaid(to, today)}.`,
+    back: (workout: string, day: string, today: string) =>
+      `${workout} is back ${onDaySaid(day, today)}.`,
+    already: (workout: string, day: string, today: string) =>
+      `${workout} is already set for ${daySaid(day, today)}. Nothing changed.`,
     reasonNotSaved: 'The reason wasn’t saved.',
     failed: 'Couldn’t move it back. Check the connection and try again.',
-    started: (workout: string, day: string) =>
-      `${workout} has been started, so it stays on ${day}.`,
-    notDue: (workout: string, home: string, day: string) =>
-      `${workout} isn’t due on ${home} any more, so it stays on ${day}.`,
+    /** A started day is today or a past day (only those log): "set for" would read as a booking. */
+    started: (workout: string, day: string, today: string) =>
+      `${workout} has been started, so it stays ${day < today ? onDaySaid(day, today) : `set for ${daySaid(day, today)}`}.`,
+    notDue: (workout: string, home: string, day: string, today: string) =>
+      `${workout} isn’t due ${onDaySaid(home, today)} any more, so it stays set for ${daySaid(day, today)}.`,
     changed: 'The week changed somewhere else. It now shows the latest; nothing was moved.',
     /** A Move back whose answer was lost, once a re-read shows it can't be offered: it may have landed. */
     unconfirmed: 'Couldn’t confirm the move back. The page now shows where it is.',
   },
   /** A day inside the move line's sentences: "today", "tomorrow", or the date. */
-  daySaid: (day: string, today: string) =>
-    day === today ? 'today' : day === addDays(today, 1) ? 'tomorrow' : formatDayShort(day),
+  daySaid,
   /** A row logged against a prescription the program has since changed (D7; v12's wording). */
   loggedAgainst: (text: string) => `Logged rows were against ${text}.`,
   superset: (letter: string) => `Superset ${letter}`,
@@ -222,6 +247,8 @@ export const DAY_COPY = {
   },
   announce: {
     logged: (name: string) => `${name} logged`,
+    /** L4: a ✓ whose empty reps took the set before's (chunk 3a § L1-2), only when nothing was typed there. */
+    loggedCopied: (name: string, n: number) => `${name} logged, ${DAY_COPY.copiedFrom(n)}`,
     changed: (name: string, from: string, to: string) => `${name} changed from ${from} to ${to}`,
     changedBack: (name: string, to: string) => `${name} changed back to ${to}`,
     cancelled: (name: string) => `${name}: change cancelled`,

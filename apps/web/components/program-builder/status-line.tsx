@@ -30,6 +30,12 @@ export type Status = {
   /** Said after the message, in the same live region, and not shown (P2b's pointer to the button). */
   spoken?: string;
   action?: StatusAction;
+  /**
+   * The report this line came from (`useStatusLine`'s count). A spoken line keys its two nodes by
+   * it, so each report's are new nodes, and read, even if React batches the clear with the line.
+   * Only `useStatusLine` builds a spoken status: one built by hand without it gets fixed keys.
+   */
+  report?: number;
 };
 
 /** How a screen reports: `report('')` clears; an action rides the line until the next report. */
@@ -57,7 +63,9 @@ export function useStatusLine() {
   const count = useRef(0);
   const report = useCallback<Report>((message, tone = 'status', action, spoken) => {
     const mine = ++count.current;
-    setStatus(action ? { message: '', tone, action } : { message: '', tone });
+    setStatus(
+      action ? { message: '', tone, action, report: mine } : { message: '', tone, report: mine },
+    );
     if (message)
       requestAnimationFrame(() => {
         // A later report (a clear included) wins: never bring back a line, or its button, after it.
@@ -65,6 +73,7 @@ export function useStatusLine() {
         setStatus({
           message,
           tone,
+          report: mine,
           ...(spoken ? { spoken } : {}),
           ...(action ? { action } : {}),
         });
@@ -78,12 +87,21 @@ export function useStatusLine() {
 const BANNER_CLASS = `rounded-lg px-3 py-2 text-sm font-medium ${NAME_WRAP_CLASS}`;
 
 /**
+ * Hides a spoken suffix's node (the region's second `span`, which carries its own leading space)
+ * from sight only: it stays in the accessibility tree, so a swipe reads it after the line.
+ */
+const POINTER_HIDDEN = '[&>span+span]:sr-only';
+
+/**
  * The line itself: a polite `Announcer` and a `role="alert"`, both always mounted and with no
  * height while empty (as `Announcer` asks). A refusal the person must act on is the alert.
  *
- * **A spoken suffix** (`status.spoken`): `Announcer` holds text only, so the live region then
- * carries the whole sentence `sr-only`, and an `aria-hidden` twin shows the visible part. One
- * region, one announcement; a sighted parent sees the line without the pointer.
+ * **A spoken suffix** (`status.spoken`): the live region takes `Announcer`'s `messages` form, the
+ * line and the pointer as two nodes, and stays the visible banner, its second node `sr-only`
+ * (`POINTER_HIDDEN`). One region, one announcement; a sighted parent sees the line without the
+ * pointer, and a finger on the line hears it (no `aria-hidden` twin, Tech-Debt "The bar's visible
+ * Move back line is aria-hidden"). The nodes are keyed by `status.report`, not fixed: the pointer's
+ * words repeat from move to move, and a node whose key is kept is not read again.
  */
 export function StatusLine({
   status,
@@ -100,17 +118,20 @@ export function StatusLine({
 }) {
   const shown = (tone: StatusTone) => (status.tone === tone ? status.message : '');
   const spoken = shown('status') && status.spoken ? status.spoken : '';
+  const banner = shown('status') ? `${BANNER_CLASS} bg-muted` : 'h-0';
   return (
     <div className={cn('flex flex-col', className)}>
       {spoken ? (
-        <p aria-hidden="true" className={`${BANNER_CLASS} bg-muted`}>
-          {shown('status')}
-        </p>
-      ) : null}
-      <Announcer
-        message={spoken ? `${shown('status')} ${spoken}` : shown('status')}
-        className={spoken ? 'sr-only' : shown('status') ? `${BANNER_CLASS} bg-muted` : 'h-0'}
-      />
+        <Announcer
+          messages={[
+            { key: 2 * (status.report ?? 0), text: shown('status') },
+            { key: 2 * (status.report ?? 0) + 1, text: spoken },
+          ]}
+          className={`${banner} ${POINTER_HIDDEN}`}
+        />
+      ) : (
+        <Announcer message={shown('status')} className={banner} />
+      )}
       <p
         id={alertId}
         role="alert"
@@ -140,8 +161,14 @@ export function StatusActionButton({ action }: { action: StatusAction }) {
     try {
       await action.run();
     } finally {
-      inFlight.current = false;
-      setPending(false);
+      // Both wait a frame: an answer that drops the button reports in a frame it queued before
+      // `run` resolved (Move back's focus-then-report), so the button leaves still pending instead
+      // of saying its label again for a frame. Until then a tap is ignored, as `aria-disabled`
+      // says; a kept button (a retry) is live again in the frame its alert is set.
+      requestAnimationFrame(() => {
+        inFlight.current = false;
+        setPending(false);
+      });
     }
   }
   return (

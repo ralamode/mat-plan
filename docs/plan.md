@@ -2053,6 +2053,8 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   [docs/plans/beta1-g1-p2-move-day-sheet.md](./plans/beta1-g1-p2-move-day-sheet.md).
   P2b's plan (lane P: Move back, and the rows' "Moved" lines):
   [docs/plans/beta1-g1-p2b-move-back.md](./plans/beta1-g1-p2b-move-back.md).
+  Chunk 2w's plan (the contract owner's G1a writers, in thirteen PRs):
+  [docs/plans/beta1-g1-chunk-2w-writers.md](./plans/beta1-g1-chunk-2w-writers.md).
 
 <a id="invite-1"></a>
 
@@ -2861,6 +2863,10 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   - **The waitlist at Clerk**, emptied by hand today: an entry is removed when its invitation goes
     out, every remaining entry every 30 days, and any entry at once on request
     ([runbooks.md](./runbooks.md) → "Clear the waitlist"; notice "How long we keep it").
+    ⚠️ **The waitlist closed in December 2026** (production's access mode is `Invite-only` again,
+    on purpose; issue #1084). No new entries arrive, so once the next 30-day clean-up has run there
+    may be nothing left for this half to clear. Whether the waitlist half is still built is the
+    maintainer's call, not settled here.
   - **Unused admissions** (`admissions`, migration `0034`, the database's first email column). The
     table has no writer yet, so this clean-up is the stated rule from chunk 2w, when the admit
     correction writes the table and its purge. An unused admission is deleted at a weekly clean-up
@@ -3676,11 +3682,11 @@ logged.`) and **duplicates** — have unit coverage (`bodyweight-section.test.ts
   ⚠️ **UI change of this size ⇒ UX panel BEFORE implementation** (AGENTS.md). **Split it**: the two P0
   bugs are fixable independently of the reframe, and there is wrong data on the board now.
 
-- **SCHED-2 — practice + privates as a logged shape, not free text.** _(Ray, 2026-09-24.)_ The athletes'
-  real week, which nothing in the app currently represents: a **private 3:00–4:30PM M–F**, **wrestling
-  practice 5:00–6:30PM**, and an **extra private Tue + Thu 7:00–8:00AM**.
+- **SCHED-2 — practice + privates as a logged shape, not free text.** _(maintainer, 2026-09-24.)_ An athlete's
+  regular week, which nothing in the app currently represents: private lessons on some weekdays, team
+  practice, and an occasional early-morning private.
 
-  **Ray's call for now: they do not need to be logged — put them in `notes`.** This row is the later
+  **The maintainer's call for now: they do not need to be logged — put them in `notes`.** This row is the later
   version: a shape and a slot so mat time is structured data rather than prose.
 
   Why it matters beyond tidiness: the [YDP spec](./samples/youth-daily-program/README.md) §8 says _"mat
@@ -3690,8 +3696,8 @@ logged.`) and **duplicates** — have unit coverage (`bodyweight-section.test.ts
   life activity (V1-7) recording `practice_minutes`, so the real gap is the **private** — a distinct kind,
   with a coach and a time window — and the link from either to the day's programming.
 
-  **Consequence worth recording now, because it affects shipped code:** logging happens **after 6:30PM**,
-  with a pre-7AM window on Tue/Thu. That is the window V1-6c's local-day boundary has to be right for, and
+  **Consequence worth recording now, because it affects shipped code:** logging happens in the **evening**,
+  with an occasional early-morning window. That is the window V1-6c's local-day boundary has to be right for, and
   it is the constraint any streak cutoff has to respect.
 
 - **IMP-1 — import the paper-era CSVs.** _(Ray, 2026-09-24.)_ Nothing reads the legacy

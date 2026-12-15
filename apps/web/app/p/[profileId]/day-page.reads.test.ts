@@ -66,6 +66,8 @@ const READS = {
   'plan: week slots': /^select "block_day_workouts"\."block_id"/,
   'plan: logged rows':
     /^select "entries"\."id", "entries"\."public_id", "entries"\."prescription_set"/,
+  // Beta 1 G1 chunk 2b: the slots an un-ticked set may be held in, on a writable day.
+  'plan: held slots': /^select "entries"\."id", "entries"\."deleted_at", "entries"\."hide_reason"/,
   'plan: prescriptions': /^select "prescriptions"\."id"/,
   'plan: movements': /^select "id", "public_id", "name", "tracking_type"/,
   'plan: previous': /^select distinct on/,
@@ -258,9 +260,10 @@ beforeEach(() => {
 });
 
 describe('the day page reads what it needs at the same time (PERF-3 PR 4)', () => {
-  it('today: the same 19 statements in 10 round trips (18 before), at most 4 in flight', async () => {
+  it('today: 20 statements in 10 round trips (19 in 18 before), at most 4 in flight', async () => {
     const rounds = await roundsOf();
-    // The same statements as before PR 4, by read; each one's SQL and values are unchanged.
+    // The same statements as before PR 4, by read, each one's SQL and values unchanged, plus chunk
+    // 2b's held slots (`heldEntriesOnDay`), which add a statement and no round trip.
     expect(
       rounds
         .flat()
@@ -276,7 +279,8 @@ describe('the day page reads what it needs at the same time (PERF-3 PR 4)', () =
           'plan: assignments',
           'plan: week slots',
           'plan: logged rows',
-          'sets', // the logged rows' values
+          'plan: held slots',
+          'sets', // the logged rows' values, and the held sets'
           'quantities',
           'plan: prescriptions',
           'plan: movements',
@@ -299,7 +303,8 @@ describe('the day page reads what it needs at the same time (PERF-3 PR 4)', () =
       // The plan's athlete, beside the athlete list and the day's records: none needs another.
       ['athletes', 'clears', 'entries', 'plan: athlete'],
       // The resolver's two anchors, and the entries' sets.
-      ['plan: assignments', 'plan: logged rows', 'sets'],
+      // The held slots start beside the logged rows; the stored values wait for both.
+      ['plan: assignments', 'plan: held slots', 'plan: logged rows', 'sets'],
       ['plan: week slots', 'quantities', 'sets'],
       ['last bodyweight', 'plan: prescriptions', 'quantities'],
       ['plan: movements'],

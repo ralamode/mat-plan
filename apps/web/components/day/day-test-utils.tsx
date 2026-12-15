@@ -53,7 +53,11 @@ export function makeMount<Seed>(createFake: FakeFactory<Seed>) {
    * `hold.gate` is set, and answered `hold.refuse` instead of by the fake while that is set (read
    * when the write is answered). PERF-3's tests: what the screen shows between a tap and its answer.
    */
-  function mountHeld(plan: DayPlan, onCommit?: () => void, options: { change?: boolean } = {}) {
+  function mountHeld(
+    plan: DayPlan,
+    onCommit?: () => void,
+    options: { change?: boolean; copiesReps?: boolean } = {},
+  ) {
     const hold: { gate: ReturnType<typeof held> | null; refuse: RowRefusal | null } = {
       gate: null,
       refuse: null,
@@ -74,6 +78,7 @@ export function makeMount<Seed>(createFake: FakeFactory<Seed>) {
       }),
       onCommit,
       change: options.change,
+      copiesReps: options.copiesReps,
     });
     return { control, hold };
   }
@@ -87,6 +92,8 @@ export function makeMount<Seed>(createFake: FakeFactory<Seed>) {
       wrap?: (actions: Actions) => Partial<DayActions>;
       /** Hand the screen `amendRow`, as the day page does since 12d: Change (13b-ii). */
       change?: boolean;
+      /** The page's `copiesReps` (L4, chunk 3a § L1-2): an empty reps field copies the set before. */
+      copiesReps?: boolean;
       /**
        * Called at every commit, after React has written the DOM and before the paint (a `Profiler`'s
        * `onRender`): a test reads the screen there to see a state no `act()` boundary shows.
@@ -117,7 +124,7 @@ export function makeMount<Seed>(createFake: FakeFactory<Seed>) {
           ? { logRow, untickRow, retickRow, amendRow }
           : { logRow, untickRow, retickRow };
       });
-      return <DayScreen plan={plan} actions={actions} />;
+      return <DayScreen plan={plan} actions={actions} copiesReps={options.copiesReps} />;
     }
     const onRender: ProfilerOnRenderCallback | undefined = options.onCommit
       ? () => options.onCommit?.()

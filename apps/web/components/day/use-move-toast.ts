@@ -83,12 +83,12 @@ function workoutName(plan: DayPlan, input: MoveWorkout): string {
  * Move back's answer to each refusal word (a new word is a compile break here, on purpose). The
  * line then has no Move back, and the page re-reads. `retry` keeps the button and is handled first.
  */
-const REFUSED: Record<MoveWorkoutRefusal, (m: Moved, home: string, on: string) => string> = {
+const REFUSED: Record<MoveWorkoutRefusal, (m: Moved, today: string) => string> = {
   retry: () => DAY_COPY.moveLine.failed,
-  started: (m, _home, on) => DAY_COPY.moveLine.started(m.workout, on),
-  not_scheduled: (m, home, on) =>
+  started: (m, today) => DAY_COPY.moveLine.started(m.workout, m.toDay, today),
+  not_scheduled: (m, today) =>
     m.fromDay === m.input.firstDueDay
-      ? DAY_COPY.moveLine.notDue(m.workout, home, on)
+      ? DAY_COPY.moveLine.notDue(m.workout, m.input.firstDueDay, m.toDay, today)
       : DAY_COPY.moveLine.changed,
   not_found: () => DAY_COPY.moveLine.changed,
   invalid: () => DAY_COPY.moveLine.changed,
@@ -183,7 +183,6 @@ export function useMoveToast({
     } catch {
       result = { ok: false, reason: 'retry' };
     }
-    const day = (d: string) => DAY_COPY.daySaid(d, today);
     if (!result.ok && result.reason === 'retry') {
       // Focus stays on the button, so the sentence is said: a described-by text is not re-read.
       setLine((was) =>
@@ -193,8 +192,8 @@ export function useMoveToast({
       return;
     }
     const said = result.ok
-      ? DAY_COPY.moveLine.back(moved.workout, day(result.toDay))
-      : REFUSED[result.reason](moved, day(moved.input.firstDueDay), day(moved.toDay));
+      ? DAY_COPY.moveLine.back(moved.workout, result.toDay, today)
+      : REFUSED[result.reason](moved, today);
     setLine((was) =>
       was && was.moved === moved
         ? { ...was, focus: was.focus + 1, said, pending: false, failed: false }
@@ -216,12 +215,12 @@ export function useMoveToast({
   // A dropped Move back whose offer a later re-read withdrew (it may have landed): no "try again".
   else if (line.failed) text = offer ? DAY_COPY.moveLine.failed : DAY_COPY.moveLine.unconfirmed;
   else if (moved.fromDay === moved.toDay)
-    text = [DAY_COPY.moveLine.already(moved.workout, day(moved.toDay))]
+    text = [DAY_COPY.moveLine.already(moved.workout, moved.toDay, today)]
       .concat(moved.input.reason ? [DAY_COPY.moveLine.reasonNotSaved] : [])
       .join(' ');
   else if (moved.toDay === moved.input.firstDueDay)
-    text = DAY_COPY.moveLine.back(moved.workout, day(moved.toDay));
-  else text = DAY_COPY.moveLine.moved(moved.workout, day(moved.fromDay), day(moved.toDay));
+    text = DAY_COPY.moveLine.back(moved.workout, moved.toDay, today);
+  else text = DAY_COPY.moveLine.moved(moved.workout, moved.fromDay, moved.toDay, today);
   return {
     context,
     line: {

@@ -483,15 +483,36 @@ function untickedRow(
       u.set === set,
   );
   if (!found) return {};
-  // In the unit it was logged in, which a later edit of the prescription leaves alone. An item
-  // whose unit is its prescription's (a weight, a count, a distance) must name it on the set, or a
-  // later unit edit would silently re-read the set's numbers in the new unit.
+  const values = heldValues(world, item, found);
+  return { unticked: { values, ...(found.origins ? { origins: found.origins } : {}) } };
+}
+
+/**
+ * An un-ticked set's numbers, in the unit it was logged in, which a later edit of the prescription
+ * leaves alone. An item whose unit is its prescription's (a weight, a count, a distance) must name
+ * it on the set, or a later unit edit would silently re-read the set's numbers in the new unit.
+ */
+function heldValues(world: ProtoWorld, item: ProtoItem, found: UntickedSet): RowValues {
   const fields = TRACKING_TYPE_FIELDS[world.catalog[item.iid].type];
   if (fields.slot !== null && fields.unit === null && !found.unit) {
-    throw new Error(`fixture world: un-ticked ${item.iid} set ${set} names no unit`);
+    throw new Error(`fixture world: un-ticked ${item.iid} set ${found.set} names no unit`);
   }
-  const values = rowValues(world, found.unit ? { ...item, unit: found.unit } : item, found.v);
-  return { unticked: { values, ...(found.origins ? { origins: found.origins } : {}) } };
+  return rowValues(world, found.unit ? { ...item, unit: found.unit } : item, found.v);
+}
+
+type UntickedSet = NonNullable<ProtoWorld['unticked']>[number];
+
+/**
+ * **What an un-ticked set held, as a ✓ would have sent it** (chunk 2b): the values the day's read
+ * hands back in its row's `unticked`, so `db:verify`'s world writer can log the set with them and
+ * un-tick it. Against the program as it stands now, as the read's row is.
+ */
+export function untickedValues(world: ProtoWorld, found: UntickedSet): RowValues {
+  const item = workoutOf(programOf(world, found.prog), found.wid).items.find(
+    (it) => it.iid === found.iid,
+  );
+  if (!item) throw new Error(`fixture world: un-ticked ${found.iid} is not in ${found.wid}`);
+  return heldValues(world, item, found);
 }
 
 /** `all`: a writable day. `logged`: a closed day, or a workout that left the week. `preview`: a future day. */

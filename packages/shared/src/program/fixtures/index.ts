@@ -54,7 +54,15 @@ export { LANE_BLOCKS, lanesHolding, type Lane, type LaneBlock, type LaneRange } 
 // For a data lane's proof that seeds a fixture's world (C17): the world's types and the helpers
 // that read it. `workoutDraft` gives a workout in the contract's own shape, ready for the writer;
 // `programView` gives a program's page, whose `week` is ready for `saveWeek` (C27).
-export { programOf, programView, type Stamp, type World, workoutDraft, workoutOf } from './build';
+export {
+  programOf,
+  programView,
+  type Stamp,
+  untickedValues,
+  type World,
+  workoutDraft,
+  workoutOf,
+} from './build';
 export type {
   ProtoEntry,
   ProtoItem,

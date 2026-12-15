@@ -1,7 +1,7 @@
 ---
 last_updated: 2026-07-30
-author: Ray Baker
-source: Bakers Wrestling Context — Block 2 "Kids S&C Foundation" (training-weeks/2026-07-06)
+author: the maintainer
+source: the maintainer's household training notes — Block 2 "Kids S&C Foundation"
 purpose: Seed workouts for mat-plan. Self-contained; no dependency on the source repo.
 athletes: two siblings — Athlete One and Athlete Two. Train together, share loads unless noted.
 assumption: Both kids GREEN (well-rested, good mood) and NO wrestling practice on these days → full sessions.

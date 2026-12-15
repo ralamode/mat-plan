@@ -1004,6 +1004,13 @@ const EXTRAS_FIXTURE = 'extras-today';
 /** An extra with two fields (sets and reps) in the preview's picker. */
 const EXTRA_WITH_FIELDS = 'Push-ups';
 const CLOSED_FIXTURE = 'closed-day-logged-only';
+/**
+ * L4 (chunk 3a § L1-2): a weight × reps item with four unlogged sets (6 reps at 20 lb), where set 2
+ * logs a number other than the prescription's, so sets 3–4 copy it. The preview passes `copiesReps`.
+ */
+const COPY_FIXTURE = 'today-two-programs';
+const COPY_ITEM = 'Push press';
+const COPY_REPS = '12';
 /** The widest value each field takes (`set-table.tsx` sizes the compact columns for them). */
 const WIDEST_LOAD = '1012.5';
 const WIDEST_REPS = '1000';
@@ -1098,7 +1105,7 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
   for (const size of SIZES) {
     test(`every day state fits at ${size.name}`, async ({ page }) => {
       const fixtures = size.all ? DAY_FIXTURES : WIDE_FIXTURES;
-      test.setTimeout((fixtures.length + 8) * STATE_BUDGET_MS + 30_000);
+      test.setTimeout((fixtures.length + 9) * STATE_BUDGET_MS + 30_000);
       await page.setViewportSize(size.viewport);
       if (size.doubleText) await setDoubleText(page);
 
@@ -1172,6 +1179,40 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
         await table.locator('button[aria-pressed="false"]').first().click();
         await expect(table.getByText(SAVE_FAILED)).toBeVisible();
         await measure('a ✓ that fails');
+      });
+
+      // L4: the copy line under a set table, then a copied set's "as set 2" under its logged reps
+      // (invariant 31: its own small line, which breaks only after "as").
+      await step('a set that copies the set before: its line, then "as set 2"', async () => {
+        await openDayPreview(page, COPY_FIXTURE, size.doubleText);
+        const table = page
+          .getByRole('main')
+          .locator('table', { has: page.locator('caption', { hasText: COPY_ITEM }) });
+        const reps = (set: number) =>
+          table.getByRole('textbox', {
+            name: DAY_COPY.fieldLabel(
+              DAY_COPY.setLabel(COPY_ITEM, set),
+              DAY_COPY.reps.toLowerCase(),
+            ),
+            exact: true,
+          });
+        const tickOf = (set: number) =>
+          table.getByRole('button', {
+            name: DAY_COPY.logLabel(DAY_COPY.setLabel(COPY_ITEM, set)),
+            exact: true,
+          });
+        await reps(2).fill(COPY_REPS);
+        await tickOf(2).click();
+        await expect(tickOf(2)).toHaveAttribute('aria-pressed', 'true');
+        await expect(
+          page.getByRole('main').getByText(DAY_COPY.copyLine(3, 4, 2, COPY_REPS), { exact: true }),
+        ).toBeVisible();
+        await expect(reps(3)).toHaveAttribute('placeholder', COPY_REPS);
+        await measure('a copy line under a set table');
+        await tickOf(3).click();
+        await expect(tickOf(3)).toHaveAttribute('aria-pressed', 'true');
+        await expect(table.getByText(/^as\s+set\s+2$/)).toBeVisible();
+        await measure('a copied set, "as set 2"');
       });
 
       await step('extras: Add an extra, both sheets, the widest numbers', async () => {

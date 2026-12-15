@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/day/held-row.ts b/packages/db/src/queries/day/held-row.ts
+index 5597c198..16eb2784 100644
+--- a/packages/db/src/queries/day/held-row.ts
++++ b/packages/db/src/queries/day/held-row.ts
+@@ -101,7 +101,7 @@ export async function heldEntriesOnDay(
+   const held = new Map<string, number>();
+   for (const [key, slot] of slots) {
+     const picked = slotRevivePick(slot);
+-    if (picked?.held) held.set(key, picked.entry.id);
++    if (picked) held.set(key, picked.entry.id);
+   }
+   return held;
+ }
