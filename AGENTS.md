@@ -375,7 +375,7 @@ movement picker.
   so the `review-pr` shipit bar, "CI green", holds the line for them. A required check must pass on
   the PR's latest commit, so merging `main` into a branch means a fresh `quality` run before merge): typecheck · lint · `prettier --check` · tests ·
   `next build` · bundle size (CI-only; the guard's header) · gitleaks (on `main`, its own per-commit workflow) · (DB) `snapshots:check` (every event) + `db:check` + drift check + `db:verify` · `audit:check` · `skills:check` ·
-  `guards:test` · `status:check` · **mutation proof** (`mutations`, sharded) · **upgrade apply** (`migrate-upgrade`: the base's migrations and fixture seed, then the PR's migrations and production's seed on top; skipped unless a migration, the seed or their install can change; not required) · **forward-only** + **Squawk** on new migrations · **action pins**
+  `guards:test` · `status:check` · **mutation proof** (`mutations`, sharded; the race patches run in `e2e`, below) · **race cases** (`db:concurrency`, two connections on `e2e`'s Postgres service, outside its skip; not required; locally `pnpm --filter web db:concurrency:local`) · **upgrade apply** (`migrate-upgrade`: the base's migrations and fixture seed, then the PR's migrations and production's seed on top; skipped unless a migration, the seed or their install can change; not required) · **forward-only** + **Squawk** on new migrations · **action pins**
   ([SECURITY.md](./.github/SECURITY.md) → Supply chain). CI re-runs everything regardless of hooks.
   **Skip labels are read from the PR event: after adding one, PUSH (an empty commit is fine) — a re-run
   replays the old event** ([lessons](./docs/lessons.md) → GitHub / PRs). The labels: `ci-skip-e2e`,

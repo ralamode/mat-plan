@@ -175,7 +175,7 @@ export const DB_ENV_MESSAGE = {
 
   nonLocalDatabase: (context: string) =>
     `${context}: refusing to target a non-local database. This tool only ever touches a ` +
-    `Postgres on this machine (an embedded cluster, or CI's service container).`,
+    `Postgres on this machine (an embedded cluster, or CI's service container). (${RUNBOOK})`,
 } as const;
 
 /**

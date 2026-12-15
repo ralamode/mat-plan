@@ -523,20 +523,50 @@ jobs:
           echo "::notice::e2e smoke skipped ($reason); job still reports success."
           echo "skip=true" >>"$GITHUB_OUTPUT"
 
+      # pnpm, Node and the install run on every event, outside the smoke's skip: the race cases below
+      # need them, and neither the skip nor `ci-skip-e2e` may skip those (Beta 1 G1 chunk 2w, 2w0).
       - name: Setup pnpm
-        if: steps.guard.outputs.skip != 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Setup Node
-        if: steps.guard.outputs.skip != 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
 
       - name: Install (frozen lockfile)
-        if: steps.guard.outputs.skip != 'true'
         run: pnpm install --frozen-lockfile
+
+      # ── Race cases on a real Postgres (docs/plans/beta1-g1-chunk-2w-writers.md § 2w0) ─────────────
+      # PGlite (db:verify) has one connection, so a proof that two transactions interleave safely runs
+      # here, on this job's Postgres service: the runner refuses a non-local URL, creates a database of
+      # its own (never the smoke's mat_plan_test), migrates and seeds it, runs every case and drops it.
+      # Outside the smoke's skip and `ci-skip-e2e`, on every event. ⚠️ `e2e` is not a required check,
+      # so until it is, "CI green" at the shipit is what gates these.
+      - name: Race cases (db:concurrency)
+        run: pnpm --filter @mat-plan/db db:concurrency
+
+      # The race patches (a `.runner` file saying `concurrency`) must turn the runner above red, as the
+      # PGlite shards' patches turn db:verify red. Scoped as the shards are (`run_mutations`). Its
+      # report joins the shards' in `mutations-total`, so a race patch that never ran fails there.
+      - name: Race mutations (db:mutations --runner concurrency)
+        if: steps.scopes.outputs.run_mutations != 'false'
+        env:
+          REPORT: ${{ runner.temp }}/mutations-ran/concurrency.json
+        run: |
+          mkdir -p "$(dirname "$REPORT")"
+          pnpm --filter @mat-plan/db db:mutations --runner concurrency --report "$REPORT"
+
+      # `always()`, so a smoke that fails later never hides that the race mutations ran. A failed
+      # mutation step writes no report, and `mutations-total` then names its patches "never run".
+      - name: Upload what the race mutations ran
+        if: always() && steps.scopes.outputs.run_mutations != 'false'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutations-ran-concurrency
+          path: ${{ runner.temp }}/mutations-ran/
+          retention-days: 1
+          overwrite: true # a re-run replaces its attempt's report
 
       - name: Cache Playwright browsers
         if: steps.guard.outputs.skip != 'true'
@@ -876,7 +906,7 @@ jobs:
           REPORT: ${{ runner.temp }}/mutations-ran/shard-${{ strategy.job-index }}.json
         run: |
           mkdir -p "$(dirname "$REPORT")"
-          pnpm --filter @mat-plan/db db:mutations --shard "$SHARD" --report "$REPORT"
+          pnpm --filter @mat-plan/db db:mutations --runner verify --shard "$SHARD" --report "$REPORT"
 
       - name: Upload what this shard ran
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -886,11 +916,14 @@ jobs:
           retention-days: 1
           overwrite: true # a re-run replaces its attempt's report
 
-  # Every shard passed, and together they ran every committed patch exactly once. Runs whenever the
-  # plan said to run, so a plan or shard that failed or was skipped turns this red, never silent.
+  # Every shard passed, and together with the e2e job's race mutations (2w0) they ran every committed
+  # patch exactly once, each on its own gate. Runs whenever the plan said to run, so a plan or shard
+  # that failed or was skipped turns this red, never silent. It waits for `e2e` only for the race
+  # mutations' report and reads nothing else of that job: a failed smoke does not turn this red, and
+  # a race mutation step that failed or never ran leaves no report, so its patches read "never run".
   mutations-total:
     name: mutations-total
-    needs: [mutations-plan, mutations]
+    needs: [mutations-plan, mutations, e2e]
     if: "!cancelled() && needs.mutations-plan.outputs.run_mutations != 'false'"
     runs-on: ubuntu-latest
     steps:
