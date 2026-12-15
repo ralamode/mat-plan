@@ -2901,7 +2901,7 @@ ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" ERASE_ATHLETE_PUBLIC_ID="
   and record it.** Steps 4 and 5 must print the same host.
 - **`production pin: yes`**, before any `--apply`, exactly as the household's step 3 says. `no` is
   followed by its reason (not production's direct string, or a setting to remove): stop. Under `no`
-  the script prints counts only, never the name, the tail or the programs.
+  the script prints counts, the kind and the requester, never the name, the tail, the programs or their digest.
 - No `migration check:` line. One means the checkout and the database disagree; it says which way.
 - **The household is the requester's.** Open the read session (below) and run its first statement:
   the requester's sign-in account must be a live `owner` of the household the script was given. `0`:
@@ -3070,8 +3070,8 @@ EXPECT_ERASED_ROWS=NNN EXPECT_ATHLETE_BLOCKS=DIGEST EXPECT_ATHLETE_ID_TAIL="$EXP
   pnpm --filter @mat-plan/db db:correct erase-athlete --apply
 ```
 
-`NNN` is the dry run's total, `DIGEST` its `programs digest:` value (`none` when it listed no
-program), and `WHO` is step 3's. Without the tail or the digest it refuses before it connects. The
+`NNN` is the dry run's total, `DIGEST` its `programs digest:` value (`none` when its programs block
+says `none`), and `WHO` is step 3's. Without the tail or the digest it refuses before it connects. The
 runner's `target:` must equal step 3's. Inside one
 transaction the script checks the connected database and production's pin, the migration ledger
 (again after the deletes), the requester, the seed id and the id tail, before anything is deleted.
@@ -3970,6 +3970,12 @@ every 30 days otherwise. It is stated in inventory §8 and the notice with migra
 
 The notice and inventory §8 have stated this rule since 2026-12-11 (with migration (d)).
 
+**The waitlist is closed** (access mode `Invite-only` again since December 2026): the sign-in screen
+no longer offers it. Steps 1–3 still apply to the entries made before it closed. ⏳ **Confirm once,
+before relying on them:** that the dashboard's Waitlist page is still reachable under `Invite-only`
+and lists those entries (count only, never an address), and that `accounts.mat-plan.dev/waitlist`
+no longer takes an address (load it, never submit). Record both, dated, here.
+
 ## Purge expired admissions (BETA1-G1 K13)
 
 🚧 _Owed by the admit correction's PR (chunk 2w), which writes the purge and fills this section in._
@@ -4116,12 +4122,17 @@ moves them, so treat a path that does not resolve as a renamed page, not a missi
       🔴 **CHANGED AGAIN 2026-11-05: production is now `Waitlist`** _(maintainer)_, verified on the
       instance. The sign-in card gains "Want early access? Join waitlist", which leaves the app for
       `accounts.mat-plan.dev/waitlist` — Clerk's hosted page, no link to the notice.
-      ⚠️ **This mode is load-bearing for published copy.** `docs/privacy/notice.md` and
-      `SIGN_IN_COPY.invitation`/`.waitlist` describe it, and nothing in the repo can read the mode at
-      runtime — so **changing it here means changing both in the same breath**, or the published
-      notice becomes false. ⏳ Owed until migration (d) states it in `data-inventory.md` §8: the
-      waitlist's retention. The rule is the maintainer's (2026-12-01), and the procedure is
-      [Clear the waitlist](#clear-the-waitlist-beta1-g1-o5). ✅ **It exists, it is called
+      🔴 **BACK TO `Invite-only` in December 2026** _(maintainer)_, on purpose. The weekly sign-in
+      drift check saw the "Join waitlist" link go between 2026-12-11 and 2026-12-12 (issue #1084).
+      The card offers no way to ask in; an uninvited sign-up is refused inside it. Entries made
+      while the waitlist was open stay at Clerk until [Clear the waitlist](#clear-the-waitlist-beta1-g1-o5)
+      removes them.
+      ⚠️ **This mode is load-bearing for published copy.** `docs/privacy/notice.md`,
+      `SIGN_IN_COPY.invitation` and the drift check's expected links (`e2e/signin.drift.ts`) describe
+      it, and nothing in the repo can read the mode at runtime — so **changing it here means changing
+      all three in the same breath**, or the published notice becomes false. The waitlist's retention
+      is stated in `data-inventory.md` §8 (since 2026-12-11); the rule is the maintainer's
+      (2026-12-01), and the procedure is [Clear the waitlist](#clear-the-waitlist-beta1-g1-o5). ✅ **It exists, it is called
       `Invite-only`** (API value `restricted`), on the **Access mode** page
       (`dashboard.clerk.com/~/user-authentication/access-mode`), one of three modes with `Open`
       (`public`) and `Waitlist` (`waitlist`). ✅ **It blocks**, per Clerk's

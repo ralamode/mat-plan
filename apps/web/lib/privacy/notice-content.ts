@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-12. This is a beta."
+            "text": "Last updated: 2026-12-14. This is a beta."
           }
         ]
       }
@@ -855,7 +855,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " — no page shows your data to anyone outside your household, there is no advertising,\nno analytics about you, and your data is never sold or shared for anyone else's purposes. Three\npages can be opened without signing in — the landing page, this notice, and the sign-in screen — and\nnone of the three reads your data. ⚠️ The sign-in screen also links OUT to Clerk's waitlist page,\nwhich is not ours and is covered above."
+              "text": " — no page shows your data to anyone outside your household, there is no advertising,\nno analytics about you, and your data is never sold or shared for anyone else's purposes. Three\npages can be opened without signing in — the landing page, this notice, and the sign-in screen — and\nnone of the three reads your data."
             }
           ]
         }
@@ -1297,13 +1297,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             "children": [
               {
                 "k": "text",
-                "text": "And, if you join the waitlist, your email address — with no account attached to it"
+                "text": "And, if you joined the waitlist before it closed, your email address — no account attached to it"
               }
             ]
           },
           {
             "k": "text",
-            "text": ", submitted on Clerk's own page. Never any training or weigh-in data."
+            "text": ", on Clerk's page. Never any training or weigh-in data."
           }
         ]
       },
@@ -1711,7 +1711,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "Held by Clerk. Removed when your invitation goes out, and otherwise at a clean-up we run by hand every 30 days. Ask to be removed sooner and you will be."
+            "text": "Held by Clerk. The sign-in screen no longer offers to join. One made before goes when your invitation does, or at a clean-up we run by hand every 30 days. Ask and it is removed sooner."
           }
         ]
       },
@@ -3357,6 +3357,19 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
+            "text": "2026-12-14:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " re-reviewed against closing the waitlist: the sign-in screen no longer offers to join it, and an entry made before it closed is removed under the same rule.\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
             "text": "Previously re-reviewed 2026-11-03"
           }
         ]
@@ -3410,6 +3423,93 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "k": "text",
         "text": "."
       }
+    ]
+  },
+  {
+    "k": "h2",
+    "children": [
+      {
+        "k": "text",
+        "text": "What changed on 14 December 2026"
+      }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "The waitlist is closed."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " The sign-in screen no longer offers "
+            },
+            {
+              "k": "em",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "\"Join waitlist\""
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": ". Getting an\naccount is by invitation only."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "If you joined the waitlist before it closed, Clerk may still hold your email address"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": ", under\nthe same rule as before: it is removed when your invitation goes out, and otherwise at a clean-up we\nrun by hand every 30 days. You can ask to be taken off it sooner: write to the address under\n\"Asking for anything\"."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "If you are not invited and try to sign in,"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " Google's consent screen still comes first. Once you\nagree on it, Clerk is given your email address, your name, your profile picture and your Google\naccount identifier, and only then is the sign-in refused. That was true before the waitlist opened.\nWe do not yet know whether Clerk keeps a record of a refused sign-in. If you want one deleted,\nwrite to the address under \"Asking for anything\", and we will tell you what we found either way."
+            }
+          ]
+        }
+      ]
     ]
   },
   {
@@ -4109,6 +4209,20 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "k": "p",
     "children": [
       {
+        "k": "em",
+        "children": [
+          {
+            "k": "text",
+            "text": "(The waitlist half of this section was superseded on 14 December 2026, when the waitlist closed — see\nthe section of that date. The text is left as published rather than rewritten.)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "k": "p",
+    "children": [
+      {
         "k": "strong",
         "children": [
           {
@@ -4311,7 +4425,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "(This section describes what was true on 1 November 2026. The access-code half of it was superseded\non 5 November 2026 — see the section above. The text is left as published rather than rewritten.)"
+            "text": "(This section describes what was true on 1 November 2026. The access-code half of it was superseded\non 5 November 2026, and what it says about the waitlist on 14 December 2026, when the waitlist closed —\nsee those sections above. The text is left as published rather than rewritten.)"
           }
         ]
       }

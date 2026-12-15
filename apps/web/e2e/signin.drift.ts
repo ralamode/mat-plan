@@ -29,22 +29,24 @@ const CARD_TIMEOUT_MS = 20_000;
 /**
  * The links in `<main>` on the lit card, counted from production. A change in either direction is
  * drift worth a look (Clerk added a link, or one vanished).
+ *
+ * ⚠️ **The count depends on Clerk's access mode, a dashboard setting.** Three under `Invite-only`
+ * (`restricted`): our mark, "Secured by Clerk" and "What this app stores". It was four while
+ * production ran `Waitlist` (2026-11-05 until December 2026), whose card added "Join waitlist" (an
+ * 18px vendor link that needed an exception below). A mode change moves this number, the exceptions
+ * and `SIGN_IN_COPY` together (its `invitation` docblock says why).
  */
-const EXPECTED_LINKS = 4;
+const EXPECTED_LINKS = 3;
 
 /**
  * Clerk's own links that miss the 44px bar, measured on production 2026-11-20 (the first live runs of
- * this check). Both are vendor DOM inside the card; neither is sized by `SIGN_IN_APPEARANCE`.
+ * this check). Vendor DOM inside the card, not sized by `SIGN_IN_APPEARANCE`.
  */
 const VENDOR_LINK_EXCEPTIONS: readonly LinkTargetException[] = [
   {
     name: 'Clerk logo',
     reason:
       '"Secured by Clerk", 14px tall; removing the mark is a paid-plan feature (docs/tech-debt.md)',
-  },
-  {
-    name: 'Join waitlist',
-    reason: "Clerk's waitlist footer link, 18px tall; sizing it needs an appearance key of its own",
   },
 ];
 

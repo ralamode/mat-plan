@@ -1425,8 +1425,10 @@ const eraseAthleteEntry: Correction = {
           requester: requester ?? '',
           removable: report.grain === 'athlete' ? report.removable : null,
         }),
-      applyHint: (report) =>
-        athleteApplyHint(report.total, report.grain === 'athlete' ? report.blocks : []),
+      applyHint: (report, at) =>
+        athleteApplyHint(report.total, report.grain === 'athlete' ? report.blocks : [], {
+          printIds: idsPrintable(at.url),
+        }),
       pointer: { dry: note(ATHLETE_RUNBOOK_BEFORE), apply: note(ATHLETE_RUNBOOK_AFTER) },
     });
   },
