@@ -1851,7 +1851,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "Point-in-time recovery: 6 hours. See below for the separate 7-day restore point."
+            "text": "Point-in-time recovery: 6 hours. A copy made before deleting data, or before changing the database's structure or the data in it, is kept at most 7 days (see below)."
           }
         ]
       },
@@ -2792,6 +2792,26 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
+                  "text": "A copy made before a change to the database."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " Before some changes to the database's\nstructure, or to the data already in it, we save a copy of the whole database, kept at most 7 days,\nand sometimes a second copy to try the change on first, deleted when that work is finished and\nnever kept more than 7 days. Anything deleted or removed while such a copy exists (a household,\none athlete, a program) is still in it until that copy is deleted."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
                   "text": "A short record of the deletion itself."
                 }
               ]
@@ -3311,6 +3331,32 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
+            "text": "2026-12-13:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " re-reviewed against the copies of the whole database made before a change to its structure or to the data in it: the one kept at most 7 days in case the change goes wrong, and the one made to try the change on first, deleted when that work is finished and never kept more than 7 days. These copies were already being made; the notice now lists them. Neither is a new kind of data, and only the provider that already holds the database holds them "
+      },
+      {
+        "k": "em",
+        "children": [
+          {
+            "k": "text",
+            "text": "(the maintainer approved it)"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": ".\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
             "text": "2026-12-14:"
           }
         ]
@@ -3460,6 +3506,40 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             {
               "k": "text",
               "text": " Google's consent screen still comes first. Once you\nagree on it, Clerk is given your email address, your name, your profile picture and your Google\naccount identifier, and only then is the sign-in refused. That was true before the waitlist opened.\nWe do not yet know whether Clerk keeps a record of a refused sign-in. If you want one deleted,\nwrite to the address under \"Asking for anything\", and we will tell you what we found either way."
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "k": "h2",
+    "children": [
+      {
+        "k": "text",
+        "text": "What changed on 13 December 2026"
+      }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Copies of the database made before a change to it are now listed."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " They are kept at most 7\ndays, and a copy made only to try the change on is deleted when that work is finished. These\ncopies were already being made; the notice now lists them."
             }
           ]
         }
