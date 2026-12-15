@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/erasure-gates.ts b/packages/db/scripts/corrections/erasure-gates.ts
+index b4b9d0c5..23902efc 100644
+--- a/packages/db/scripts/corrections/erasure-gates.ts
++++ b/packages/db/scripts/corrections/erasure-gates.ts
+@@ -472,8 +472,6 @@ export function erasureOneTargetOf(
+ ):
+   { ok: true; householdPublicId: string; targetPublicId: string } | { ok: false; refusal: string } {
+   const name = ERASURE_TARGET_ENV[grain];
+-  const beside = otherTargetIssue(env, [ERASURE_TARGET_ENV.household, name]);
+-  if (beside) return { ok: false, refusal: beside };
+   const household = targetIdOf(env, ERASURE_TARGET_ENV.household, 'a household id');
+   if (!household.ok) return household;
+   if ((env[name] ?? '').trim().split(/\s+/).length > 1) {

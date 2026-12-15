@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/erasure-gates.ts b/packages/db/scripts/corrections/erasure-gates.ts
+index b4b9d0c5..ed212b2e 100644
+--- a/packages/db/scripts/corrections/erasure-gates.ts
++++ b/packages/db/scripts/corrections/erasure-gates.ts
+@@ -1356,7 +1356,7 @@ export function workoutRemovalLines(
+     `${REMOVAL_DIGEST_PREFIX}${workoutRemovalDigest(householdPublicId, workoutPublicId, report)}`,
+   );
+   if (at.apply) return [...counts, digest];
+-  if (!at.printIds || at.blocked) return counts;
++  if (at.blocked) return counts;
+   return [
+     ...counts,
+     note(WORKOUT_REMOVAL_HEADING),

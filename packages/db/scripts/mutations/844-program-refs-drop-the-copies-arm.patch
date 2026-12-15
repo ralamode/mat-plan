@@ -1,5 +1,5 @@
 diff --git a/packages/db/src/erasure/preflight.ts b/packages/db/src/erasure/preflight.ts
-index 7bac513b..338250e4 100644
+index ca65c486..0774851d 100644
 --- a/packages/db/src/erasure/preflight.ts
 +++ b/packages/db/src/erasure/preflight.ts
 @@ -395,7 +395,7 @@ export async function programRefsRows(
@@ -9,5 +9,5 @@ index 7bac513b..338250e4 100644
 -    copies: await ids(exec, workoutCopiesAcross(about)),
 +    copies: [],
    };
-   if (!('blocks' in of)) return refs;
-   return {
+   const program: IdIn =
+     'blocks' in of ? of.blocks : (block) => sql`${block} = ${of.workout.blockId}`;

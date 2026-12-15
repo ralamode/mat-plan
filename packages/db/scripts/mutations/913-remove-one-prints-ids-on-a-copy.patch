@@ -1,0 +1,21 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index e1bf07e4..724c3f55 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -89,6 +89,7 @@ import {
+   HOUSEHOLD_RUNBOOK_AFTER,
+   HOUSEHOLD_RUNBOOK_BEFORE,
+   idsPrintable,
++  isPreviewTarget,
+   migrationIssue,
+   missingRestatementIssue,
+   NOT_FOUND,
+@@ -1608,7 +1609,7 @@ function removeOne(grain: 'workout' | 'item'): Correction {
+         accounts: async (_txDb, _scope, report, at) => {
+           const print = {
+             apply: at.apply,
+-            printIds: idsPrintable(at.url),
++            printIds: !isPreviewTarget(at.url),
+             blocked: anyCheckRefuses(report),
+           };
+           if (report.grain === 'workout') return workoutRemovalLines(household, id, report, print);
