@@ -71,10 +71,17 @@ export const ONBOARDING_COPY = {
     privacyHeading: 'Privacy notice',
     privacy: [
       /**
-       * "What we store" and "Technical bits" (the prototype said the app keeps the email; the
-       * notice says Clerk does, and this app keeps an opaque account id).
+       * "What we store", "Technical bits", the "Signing in with Google" bullets and "Who else it
+       * passes through" → Clerk (the prototype said the app keeps the email; the notice says Clerk
+       * does, with the name and profile picture Google gives it, and this app keeps an opaque
+       * account id). "Your … from your Google account" so no one reads the picture as a child's.
+       * No reasons for moving a workout: nothing stores one, and the notice does not list one.
+       * Owed back, with the notice's line, by the first writer of `workout_moves.reason` (chunk 1
+       * migration (c)). ⚠️ Before setup the app also holds the address the reader was invited at
+       * (notice → "If you were invited"); nothing writes it yet. Chunk 2w's admit correction
+       * re-reads this line.
        */
-      'The app keeps what you enter: names, Child or Adult, programs, what was logged, weigh-ins, and the reasons given for moving a workout. Clerk, which runs sign-in, keeps the email you sign in with.',
+      'The app keeps what your household enters: names, Child or Adult, programs, what was logged and weigh-ins. Clerk, which runs sign-in, keeps your email address, name and profile picture from your Google account.',
       /** "Children": "the thing to know before you hand over the phone"; "Who can see it". */
       'Anyone using a phone signed in to this household, children included, can see every athlete’s history, each other’s weigh-ins too.',
       /** "Who can see it" → "The maintainer" (never a person's name: the repo is public). */
@@ -92,15 +99,15 @@ export const ONBOARDING_COPY = {
   /**
    * O-6: household settings' Help section (the prototype's "Help → Feedback", O5). 🔴 **Never the
    * address itself**: it lives once, in `docs/privacy/notice.md` → "Asking for anything", and a second
-   * copy here would drift from it. The link's words name the section a reader scrolls to.
+   * copy here would drift from it. The link opens the notice at that section (`NOTICE_CONTACT_ID`);
+   * the sentence still names it, so a reader who lands there knows which heading they are under.
    */
   help: {
     heading: 'Help',
     feedbackBefore:
       'Questions, feedback, or a request about your data: write to the address in the ',
     feedbackLink: 'privacy notice',
-    /** The notice is long and its headings have no anchors yet: say where the section is. */
-    feedbackAfter: ', under “Asking for anything”, just after “Deleting your data”.',
+    feedbackAfter: ', under “Asking for anything”.',
   },
 } as const;
 

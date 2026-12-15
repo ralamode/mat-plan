@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Self-test for changed-scopes.mjs (DX-18 D7). Builds a throwaway repo with the real layout (the
 # script, the mutation runner and one patch that touches a file outside the packages), changes files
-# on top of a base commit, and reads the four flags. No network. Runs in guards:test.
+# on top of a base commit, and reads the five flags. No network. Runs in guards:test.
 set -uo pipefail
 source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh" || exit 1
 
@@ -49,7 +49,7 @@ BASE="$(g rev-parse HEAD)"
 scopes() {
   (cd "$R" && GITHUB_EVENT_NAME="$1" BASE_SHA="$2" node .github/scripts/changed-scopes.mjs 2>/dev/null)
 }
-# case <name> <expected: mutations build e2e import_pins> — commits the staged change, checks, then resets.
+# case <name> <expected: mutations build e2e import_pins upgrade> — commits the staged change, checks, then resets.
 case_() {
   local name="$1" want="$2" event="${3:-pull_request}"
   g add -A && g commit -qm "$name" --allow-empty
@@ -67,72 +67,75 @@ case_() {
 }
 
 printf 'more\n' >>"$R/docs/a.md"
-case_ "a docs-only change skips all four" "false false false false"
+case_ "a docs-only change skips all five" "false false false false false"
 
 printf 'more\n' >"$R/README.md"
-case_ "root markdown is inert" "false false false false"
+case_ "root markdown is inert" "false false false false false"
 
 printf 'x\n' >"$R/pnpm-lock.yaml"
-case_ "a lockfile-only change (#306) runs everything" "true true true true"
+case_ "a lockfile-only change (#306) runs everything" "true true true true true"
 
 printf 'export const x = 2;\n' >"$R/apps/web/lib/other.ts"
-case_ "an app file no patch touches: build, e2e and the import pins, no mutations" "false true true true"
+case_ "an app file no patch touches: build, e2e and the import pins, no mutations" "false true true true false"
 
 printf '// edit\n' >>"$R/apps/web/lib/scoped.ts"
-case_ "an app file a patch touches runs the mutations" "true true true true"
+case_ "an app file a patch touches runs the mutations" "true true true true false"
+
+mkdir -p "$R/packages/db/migrations" && printf 'SELECT 1;\n' >"$R/packages/db/migrations/0099_x.sql"
+case_ "a migration-only change runs the mutations and the upgrade apply, not the import pins" "true true true false true"
 
 mkdir -p "$R/packages/shared/src" && printf 'x\n' >"$R/packages/shared/src/x.ts"
-case_ "a packages/shared change runs the mutations" "true true true true"
+case_ "a packages/shared change runs the mutations" "true true true true true"
 
 mkdir -p "$R/.github/workflows" && printf 'name: x\n' >"$R/.github/workflows/x.yml"
-case_ "a workflow change runs everything" "true true true true"
+case_ "a workflow change runs everything" "true true true true true"
 
 mkdir -p "$R/.github/scripts" && printf '// x\n' >"$R/.github/scripts/x.mjs"
-case_ "a CI script change runs everything" "true true true true"
+case_ "a CI script change runs everything" "true true true true true"
 
 printf 'x\n' >"$R/.github/SECURITY.md"
-case_ "SECURITY.md is inert, the mutations included" "false false false false"
+case_ "SECURITY.md is inert, the mutations included" "false false false false false"
 
 printf 'png' >"$R/.github/shot.png"
-case_ "an image under .github/ is inert, the mutations included" "false false false false"
+case_ "an image under .github/ is inert, the mutations included" "false false false false false"
 
 mkdir -p "$R/.github/PULL_REQUEST_TEMPLATE" && printf 'x\n' >"$R/.github/PULL_REQUEST_TEMPLATE/a.md"
-case_ "a PR template is inert, the mutations included" "false false false false"
+case_ "a PR template is inert, the mutations included" "false false false false false"
 
 mkdir -p "$R/.github/mermaid-check" && printf '// x\n' >"$R/.github/mermaid-check/check-mermaid.mjs"
-case_ "DX-20's Mermaid parser is inert, the mutations included" "false false false false"
+case_ "DX-20's Mermaid parser is inert, the mutations included" "false false false false false"
 
 mkdir -p "$R/.github/mermaid-check" && printf '{}\n' >"$R/.github/mermaid-check/package.json"
-case_ "a package.json under .github/mermaid-check/ still runs the import pins (any-depth package.json)" "true false false true"
+case_ "a package.json under .github/mermaid-check/ still runs the import pins (any-depth package.json)" "true false false true true"
 
 mkdir -p "$R/.github/mermaid-check" && printf '{}\n' >"$R/.github/mermaid-check/tsconfig.json"
-case_ "a tsconfig under .github/mermaid-check/ still runs the mutations (any-depth tsconfig)" "true false false true"
+case_ "a tsconfig under .github/mermaid-check/ still runs the mutations (any-depth tsconfig)" "true false false true true"
 
 printf '// x\n' >"$R/.github/PULL_REQUEST_TEMPLATE.mjs"
-case_ "a code file named like a template is not inert" "true true true true"
+case_ "a code file named like a template is not inert" "true true true true true"
 
 printf 'x\n' >"$R/.github/PULL_REQUEST_TEMPLATE.md"
-case_ "the single-file PR template is inert" "false false false false"
+case_ "the single-file PR template is inert" "false false false false false"
 
 printf 'x\n' >"$R/.npmrc"
-case_ "the root .npmrc runs the mutations and the import pins" "true true true true"
+case_ "the root .npmrc runs the mutations and the import pins" "true true true true true"
 
 mkdir -p "$R/.github/mermaid-check" && printf 'x\n' >"$R/.github/mermaid-check/pnpm-lock.yaml"
-case_ "its own lockfile is not the root lockfile (a transitive Dependabot bump)" "false false false false"
+case_ "its own lockfile is not the root lockfile (a transitive Dependabot bump)" "false false false false false"
 
 printf 'png' >"$R/docs/shot.png"
-case_ "an image under docs/ is inert" "false false false false"
+case_ "an image under docs/ is inert" "false false false false false"
 
 printf 'png' >"$R/apps/web/logo.png"
-case_ "an image under apps/web/ is app content" "false true true true"
+case_ "an image under apps/web/ is app content" "false true true true false"
 
 g mv apps/web/lib/scoped.ts docs/scoped.md
-case_ "a move counts its source path (--no-renames)" "true true true true"
+case_ "a move counts its source path (--no-renames)" "true true true true false"
 
-case_ "an empty diff runs everything" "true true true true"
+case_ "an empty diff runs everything" "true true true true true"
 
 printf 'more\n' >>"$R/docs/a.md"
-case_ "a push runs everything" "true true true true" push
+case_ "a push runs everything" "true true true true true" push
 
 # ── run_import_pins (docs/plans/td-program-tables-import-graph.md D7): one case per scope entry ────
 # One case per scope entry, plus the paths it skips: `path|want`, each its own commit on BASE, and
@@ -172,19 +175,19 @@ got="$(cd "$R" && node --input-type=module -e "
 
 # Fail-safes that need no commit.
 got="$(scopes pull_request "" | tr '\n' ' ')"
-[ "$got" = "run_mutations=true run_build=true run_e2e=true run_import_pins=true " ] && ok "no base SHA runs everything" || no "no base SHA: got '$got'"
+[ "$got" = "run_mutations=true run_build=true run_e2e=true run_import_pins=true run_upgrade=true " ] && ok "no base SHA runs everything" || no "no base SHA: got '$got'"
 got="$(scopes pull_request "0000000000000000000000000000000000000000" | tr '\n' ' ')"
-[ "$got" = "run_mutations=true run_build=true run_e2e=true run_import_pins=true " ] && ok "an unreadable base runs everything" || no "unreadable base: got '$got'"
+[ "$got" = "run_mutations=true run_build=true run_e2e=true run_import_pins=true run_upgrade=true " ] && ok "an unreadable base runs everything" || no "unreadable base: got '$got'"
 
 out="$T/gh-output"
 : >"$out"
 (cd "$R" && GITHUB_OUTPUT="$out" GITHUB_EVENT_NAME=push node .github/scripts/changed-scopes.mjs >/dev/null 2>&1)
-[ "$(cat "$out")" = "$(printf 'run_mutations=true\nrun_build=true\nrun_e2e=true\nrun_import_pins=true')" ] && ok "writes the flags to GITHUB_OUTPUT" || no "GITHUB_OUTPUT: $(cat "$out")"
+[ "$(cat "$out")" = "$(printf 'run_mutations=true\nrun_build=true\nrun_e2e=true\nrun_import_pins=true\nrun_upgrade=true')" ] && ok "writes the flags to GITHUB_OUTPUT" || no "GITHUB_OUTPUT: $(cat "$out")"
 
 # scopes-step.sh, the step every heavy job runs: its fallbacks.
 cp "$HERE/scopes-step.sh" "$R/.github/scripts/"
 step() { : >"$T/out"; (cd "$R" && GITHUB_OUTPUT="$T/out" RUNNER_TEMP="$T" BASE_SHA="$1" GITHUB_EVENT_NAME=pull_request bash .github/scripts/scopes-step.sh >"$T/step.log" 2>&1); tr '\n' ' ' <"$T/out"; }
-ALL="run_mutations=true run_build=true run_e2e=true run_import_pins=true "
+ALL="run_mutations=true run_build=true run_e2e=true run_import_pins=true run_upgrade=true "
 [ "$(step "")" = "$ALL" ] && ok "scopes-step: no base runs everything" || no "scopes-step no base: $(cat "$T/out")"
 nobase="$(git -C "$R" rev-list --max-parents=0 HEAD)"
 g rm -q --cached .github/scripts/changed-scopes.mjs && g commit -qm "no script" && g checkout -q -- .github/scripts 2>/dev/null; cp "$HERE/changed-scopes.mjs" "$R/.github/scripts/"
@@ -196,7 +199,7 @@ broken="$(g rev-parse HEAD)"
 g reset -q --hard "$BASE"
 printf 'more\n' >>"$R/docs/a.md"; g add docs && g commit -qm docs
 cp "$HERE/scopes-step.sh" "$R/.github/scripts/" # untracked: the step is the PR's own file
-[ "$(step "$BASE")" = "run_mutations=false run_build=false run_e2e=false run_import_pins=false " ] && ok "scopes-step: the base's script decides a docs-only PR" || no "scopes-step docs: $(cat "$T/out") $(cat "$T/step.log")"
+[ "$(step "$BASE")" = "run_mutations=false run_build=false run_e2e=false run_import_pins=false run_upgrade=false " ] && ok "scopes-step: the base's script decides a docs-only PR" || no "scopes-step docs: $(cat "$T/out") $(cat "$T/step.log")"
 g reset -q --hard "$BASE"
 
 # ── (c) catalog data is not a mutation trigger (docs/plans/dx-18-mutation-savings.md C1–C5) ────────
@@ -237,9 +240,9 @@ mkdir -p "$SHIM"
 printf '#!/bin/sh\n[ "$1" = ls-files ] && { echo "shim: git failed" >&2; exit 128; }\nexec "%s" "$@"\n' "$(command -v git)" >"$SHIM/git"
 chmod +x "$SHIM/git"
 
-# id | pre-fn | pr-fn | PATH prefix | expected (C-1 compares all four flags, the rest run_mutations)
+# id | pre-fn | pr-fn | PATH prefix | expected (C-1 compares all five flags, the rest run_mutations)
 C_SPEC=(
-  "C-1|-|-||false true true true"
+  "C-1|-|-||false true true true true"
   "C-2|c_pre_c2|-||true"
   "C-3|c_pre_c3|-||true"
   "C-4|-|c_pr_c4||true"
@@ -351,7 +354,7 @@ printf 'export const batch01 = [2];\n' >"$R/$CAT/data/batch-01.ts"
 printf 'more\n' >>"$R/docs/a.md"
 g add -A -- packages docs && g commit -qm batch
 cp "$HERE/scopes-step.sh" "$R/.github/scripts/"
-[ "$(step "$BASE")" = "run_mutations=false run_build=true run_e2e=true run_import_pins=true " ] && ok "C-1 through scopes-step.sh: the base's copy skips the mutations for a batch file" || no "C-1 scopes-step: $(cat "$T/out") $(cat "$T/step.log")"
+[ "$(step "$BASE")" = "run_mutations=false run_build=true run_e2e=true run_import_pins=true run_upgrade=true " ] && ok "C-1 through scopes-step.sh: the base's copy skips the mutations for a batch file" || no "C-1 scopes-step: $(cat "$T/out") $(cat "$T/step.log")"
 g reset -q --hard "$BASE"
 
 # The (c) mutants (H5): each is one from/to literal on a copy of the script. `from` must occur exactly
@@ -423,7 +426,7 @@ fi
 # The polarity rule, on the real workflows: a step skips only on a literal false. Any comparison of
 # a scope (or an env var carrying one) with true, quoted or not, is refused.
 GUARD="$ROOT/apps/web/test/program-imports.test.ts"
-if grep -nE "(run_(mutations|build|e2e|import_pins)|RUN_(MUTATIONS|BUILD|E2E|IMPORT_PINS))[^#]*(==|=|!=)[[:space:]]*['\"]?true\b" "$ROOT"/.github/workflows/*.yml "$GUARD"; then
+if grep -nE "(run_(mutations|build|e2e|import_pins|upgrade)|RUN_(MUTATIONS|BUILD|E2E|IMPORT_PINS|UPGRADE))[^#]*(==|=|!=)[[:space:]]*['\"]?true\b" "$ROOT"/.github/workflows/*.yml "$GUARD"; then
   no "a workflow or the import-pins guard compares a scope with true (must compare with false)"
 else
   ok "no workflow, nor the import-pins guard, compares a scope with true"

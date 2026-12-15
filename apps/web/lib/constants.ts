@@ -279,26 +279,26 @@ export const SIGN_IN_COPY = {
    * indexed" — it is not; `/sign-in` sets `robots: noindex` permanently. It is **`/privacy`** that
    * became indexable at `1d`. Recorded so the next author reads neither the absence nor the indexing
    * claim as fact.
+   *
+   * ⚠️ **"An email address … has been invited", not "an address this household has invited"**
+   * (2026-12-14, UX lens): a first adult is invited by the maintainer at Clerk, before any household
+   * exists, and a stranger has no household to picture. Naming the Google account is what tells an
+   * invited parent with two accounts on the phone which one to pick in Google's chooser.
+   *
+   * 🔴 **COUPLED TO A DASHBOARD SETTING, which is the thing to know before editing.** This is the only
+   * precondition line because Clerk's access mode is `Invite-only` (`restricted`): the card offers no
+   * way to ask in, and an uninvited sign-up is refused inside the card ("New sign-ups are currently
+   * restricted.", `components/layout/clerk-root.tsx`). From 2026-11-05 until December 2026 production ran
+   * `Waitlist`, and this object carried a `waitlist` line disclosing that its "Join waitlist" link
+   * leaves this origin for Clerk's hosted page; it was deleted when the mode went back. In `Waitlist`
+   * that disclosure is owed again; in `Open` (`public`) this whole invitation framing is wrong.
+   * Nothing in this repo can read the mode at runtime (`clerkIsConfigured()` only knows whether keys
+   * exist), so **changing the mode means changing this copy, `docs/privacy/notice.md` and
+   * `e2e/signin.drift.ts`'s expected links in the same breath.** `runbooks.md` → the AUTH-1 Clerk
+   * console checklist ("Sign-up restricted to invited emails") records the mode and its console path.
    */
   invitation:
-    'Signing in needs an address this household has invited, and Google’s consent screen appears before that is checked.',
-  /**
-   * 🔴 **The waitlist disclosure, and it exists because the control it describes is NOT ours.**
-   * Clerk's access mode is `Waitlist`, so its card renders "Want early access? Join waitlist" — and
-   * that link **leaves this origin** for `accounts.mat-plan.dev/waitlist`, Clerk's hosted page. That
-   * page asks for an email address and **carries no link to the privacy notice**, so a stranger
-   * would otherwise disclose an address having been told nothing. This repo's own rule is to put the
-   * fact next to the control; the control is a vendor's, so the fact has to sit above it.
-   *
-   * ⚠️ **COUPLED TO A DASHBOARD SETTING, which is the thing to know before editing.** It is true only
-   * while the Clerk access mode is `Waitlist`. In `Invite-only` (`restricted`) there is no join link
-   * and this sentence describes a control that is not on screen; in `Open` (`public`) the whole
-   * invitation framing above is wrong too. Nothing in this repo can read that mode at runtime —
-   * `clerkIsConfigured()` only knows whether keys exist — so **changing the mode means changing this
-   * copy and `docs/privacy/notice.md` in the same breath.** `runbooks.md` carries the console path.
-   */
-  waitlist:
-    'Asking for early access opens a page run by Clerk and leaves this app. It stores your email address with them; nothing else is asked for and no account is created.',
+    'Signing in needs a Google account whose email address has been invited, and Google’s consent screen appears before that is checked.',
   /**
    * 🔴 **The CDN-failure state, and it exists because `1d` made this the only door.** `clerk-js` and
    * `ui.browser.js` come from Clerk's CDN, and `@clerk/shared`'s loader waits 15s before giving up
@@ -716,8 +716,9 @@ export const LIFE_COPY = {
 } as const;
 
 /**
- * The ring on an element focused by script, never by Tab (the program builder's headings and the
- * athlete switcher). With `tabIndex={-1}` at the use site. The day page's rows hand focus to a real
+ * The ring on an element focused by script, never by Tab (the program builder's headings, the
+ * athlete switcher, and a refusal or line a form arrived with, `td-unhydrated-refusal.md` D4). With
+ * `tabIndex={-1}` at the use site. The day page's rows hand focus to a real
  * control instead since V1-24 3b-life.
  */
 export const FOCUS_TARGET_CLASS = 'focus-visible:ring-ring outline-none focus-visible:ring-3';
@@ -1342,6 +1343,21 @@ export const ATHLETE_FORM_COPY = {
   save: 'Save name',
   /** Shown in a `role="status"` region after a successful rename, before the page navigates back. */
   saved: 'Name saved.',
+  /**
+   * The polite line at hydration when a refusal arrived before the page loaded and the parent's focus
+   * is already somewhere (`td-unhydrated-refusal.md` D5). It names no direction on purpose: the
+   * reason sits above the rename form's status line, and above the add form's name field.
+   */
+  notSavedCheckMessage: 'Not saved. Check the message on this form.',
+  /**
+   * A Restore tapped before the page loaded (D6). Nameless, because the envelope carries only the
+   * restored athlete's id; that is why it is not `SETTINGS_COPY.restoredResult(name)`.
+   */
+  restoredBeforeLoad: 'Restored. They’re back on your list.',
+  openRestored: 'Open the restored athlete',
+  /** The same Restore, refused; the link below it is `SETTINGS_COPY.heading`. */
+  restoreFailedBeforeLoad:
+    'Couldn’t restore that athlete. You can restore them from Household settings.',
   /** The day page's link to this screen, and the spec that locates it. One definition. */
   renameLink: (name: string) => `→ Rename ${name}`,
   /** The rename screen's way back to the athlete. */

@@ -193,6 +193,24 @@ cleared day's rows do not (D5). The screen half exists (`use-row.ts:705`). Scree
 1280 px of a held set beside a logged set ride with 2b. `e2e/day-page.spec.ts:134-148` reloads after
 an un-tick but never reads the field, and it is lane L's file, so L5's browser proof is L1-e's.
 
+_2026-12-13, as built:_ four differences from the table above, each named in the PR.
+
+- **Mutation 711 proves a different property.** An added set's hidden row cannot be listed without
+  rewriting R3: the read lists a set past N only while it is logged (`setsOf`), so no one-line patch
+  makes the read list it. The vector stays (`verifyUntickedRead` P78 5). The number went instead,
+  after round 1, to the day form's athlete conjunct: 711 makes `heldEntriesOnDay`'s slot day-only,
+  and vector 7 plants a sibling's newer hidden entry in the athlete's session (R5's plant) so the
+  read would hold it. 710–713 are the proofs.
+- **Two files outside the table.** `apps/web/app/p/[profileId]/day-page.reads.test.ts` counts the
+  held-slots read (20 statements, still 10 rounds, widest 4), and the fixtures gain one helper,
+  `untickedValues` (`fixtures/build.ts`), so the fixture's `unticked` and the world writer's ✓
+  compute an un-ticked set's numbers once.
+- **`noCopy` is compared, not removed.** No writer stores it until G1b, but the read hands back a
+  planted mark, and `origins-and-marked-weight` plants one, so the comparison removes only
+  `extras`, `movedAway` and `occurrences`.
+- **RG11 starts on `heavy-a-supersets`** (the second athlete, yesterday): the seed logs today's
+  Checks.
+
 ### 2c · The ✓ copies reps from the set before (L4), and the screen shows it
 
 | File                                                                                                                                               | Change                                                                                                                                                                                                                                                                                                     |

@@ -3,6 +3,7 @@ import {
   emptyWeek,
   MAX_DAY_SLOTS,
   PROGRAM_REFUSAL,
+  type ProgramActions,
   TRACKING_TYPE,
   WEEKDAYS,
 } from '@mat-plan/shared';
@@ -447,6 +448,9 @@ describe('the program actions (FAM-1 7a-i, 7a-ii)', () => {
 });
 
 describe('Put on and Take off (FAM-1 15)', () => {
+  /** A shorter list than all seven: every weekday but Sunday. */
+  const SIX_WEEKDAYS = WEEKDAYS.filter((day) => day !== 0);
+
   /**
    * What the mock cannot prove is proved where the writes are: a replay of a Put on is one effect
    * (an athlete already on it is skipped), a repeat Take off answers as the first, and a `from`
@@ -481,8 +485,7 @@ describe('Put on and Take off (FAM-1 15)', () => {
   it('Put on answers invalid for fewer than seven weekdays, before the DAL, until chunk 2w (P27)', async () => {
     // The schema takes one to seven; the deployed writer puts an athlete on all seven whatever it
     // is sent, so the action refuses a shorter list rather than accept days it would not give.
-    const sixDays = WEEKDAYS.filter((day) => day !== 0);
-    expect(await putOnAction({ ...putOnInput(), weekdays: sixDays })).toEqual({
+    expect(await putOnAction({ ...putOnInput(), weekdays: SIX_WEEKDAYS })).toEqual({
       ok: false,
       reason: PROGRAM_REFUSAL.invalid,
     });
@@ -497,6 +500,23 @@ describe('Put on and Take off (FAM-1 15)', () => {
       ok: true,
     });
     expect(putOnHouseholdProgram).toHaveBeenCalledTimes(1);
+  });
+
+  it('🔴 while PROGRAM_ACTIONS offers a choice of days, Put on does not refuse fewer than seven weekdays', async () => {
+    // Put on offers a choice of days when the page's actions carry `changeDays` (the screen's own
+    // `chooseDays={!!actions.changeDays}`, board answer programs-pages-1). Wired while `putOnAction`
+    // still refuses a shorter list, any Put on with fewer than seven days picked answers `invalid`.
+    // Red means `changeDays` was wired ahead of chunk 2w's dated Put on. The remedy is that writer,
+    // never the all-seven check's deletion alone: until the writer stores the days it is sent, a
+    // shorter list would be accepted for days the athlete does not get (`putOnAction`'s docblock).
+    // This test cannot tell the two apart (the DAL is mocked). A standing rule, not one of P27's
+    // pointers: 2w keeps it.
+    const refusesChosenDays = !(await putOnAction({ ...putOnInput(), weekdays: SIX_WEEKDAYS })).ok;
+    const offersChosenDays = !!(PROGRAM_ACTIONS as ProgramActions).changeDays;
+    expect({ offersChosenDays, refusesChosenDays }).not.toEqual({
+      offersChosenDays: true,
+      refusesChosenDays: true,
+    });
   });
 
   it('a success revalidates the builder, Home and the day page of every athlete it names', async () => {

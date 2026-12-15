@@ -642,6 +642,163 @@ jobs:
             apps/web/test-results
           retention-days: 7
 
+  # ── The upgrade apply (docs/plans/td-neon-branch-rehearsal.md, PR 1) ──────────────────────────
+  # Every other gate applies the migrations to an EMPTY database, so a migration that is valid SQL
+  # and fails only on rows that exist (a NOT NULL on a populated table, a UNIQUE or CHECK the data
+  # breaks, a backfill that meets an unexpected row) is first seen by production's migrate.yml. This
+  # job replays production's order on CI's throwaway Postgres: the BASE's migrations and the base's
+  # fixture seed (the rows earlier code wrote), then the HEAD's migrations and production's seed
+  # (no fixtures), then the journal count. What it cannot see: row counts, lock time, and shapes the
+  # fixtures never write; the plan's half 2 (a maintainer's timed rehearsal) covers the first two.
+  #
+  # Not a required check. Its work skips at step level, never a job-level `if:`, and the job still
+  # reports success, as `e2e` does, so it could be required later without stalling "pending". It
+  # skips on a push (no base) and on a PR whose `run_upgrade` is literally 'false'. CI runs the
+  # BASE's changed-scopes.mjs, so on the PR that adds the flag it is missing, and the job runs
+  # because the guard tests `!= 'false'`, not because the flag is set.
+  # No secret, no token: the database is the service below, which the app never reads.
+  migrate-upgrade:
+    name: migrate-upgrade
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: mat
+          POSTGRES_PASSWORD: mat
+          POSTGRES_DB: mat_plan_upgrade
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U mat -d mat_plan_upgrade"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Non-secret placeholders for the local service; nothing here reaches Neon.
+      DATABASE_URL: postgres://mat:mat@localhost:5432/mat_plan_upgrade
+      DATABASE_URL_UNPOOLED: postgres://mat:mat@localhost:5432/mat_plan_upgrade
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the base worktree and the scopes diff need the PR base
+          persist-credentials: false # PR code runs below; nothing here fetches or pushes
+
+      - name: Resolve PR base
+        id: base
+        run: |
+          sha="$(bash .github/scripts/resolve-pr-base.sh)"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Scopes (changed-scopes.mjs)
+        id: scopes
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+        run: bash .github/scripts/scopes-step.sh
+
+      - name: Resolve the upgrade skip
+        id: guard
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+          RUN_UPGRADE: ${{ steps.scopes.outputs.run_upgrade }}
+        run: |
+          if [ -z "$BASE_SHA" ]; then
+            reason='no PR base (a push): nothing to upgrade from'
+          elif [ "$RUN_UPGRADE" = false ]; then
+            reason='nothing that can change a migration or the seed (changed-scopes.mjs)'
+          else
+            echo "skip=false" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "::notice::migrate-upgrade skipped ($reason); job still reports success."
+          echo "skip=true" >>"$GITHUB_OUTPUT"
+
+      - name: Setup pnpm
+        if: steps.guard.outputs.skip != 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        if: steps.guard.outputs.skip != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install the head (frozen lockfile)
+        if: steps.guard.outputs.skip != 'true'
+        run: pnpm install --frozen-lockfile
+
+      # The base installs from its own lockfile; pnpm switches to the base's `packageManager`
+      # version by itself when it differs, so this is the install `main` built with.
+      - name: Check out and install the base
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
+          cd "$RUNNER_TEMP/base" && pnpm install --frozen-lockfile
+
+      - name: Base migrate + fixture seed (the rows earlier code wrote)
+        if: steps.guard.outputs.skip != 'true'
+        working-directory: ${{ runner.temp }}/base
+        run: |
+          pnpm --filter @mat-plan/db db:migrate
+          SEED_FIXTURES=1 pnpm --filter @mat-plan/db db:seed
+
+      # Which tables the fixtures leave empty: an empty table proves nothing a fresh migrate
+      # does not. Fixture rows are invented, so their counts are safe in a public log.
+      - name: Rows per table after the base seed
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }} # psql runs in the service: no client on the runner
+        run: |
+          docker exec -i "$PG_CONTAINER" psql -U mat -d mat_plan_upgrade -X -v ON_ERROR_STOP=1 -c "
+            SELECT table_name AS table, (xpath('/row/c/text()', query_to_xml(
+              format('SELECT count(*) AS c FROM public.%I', table_name), false, true, '')))[1]::text::int AS rows
+            FROM information_schema.tables
+            WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+            ORDER BY 2, 1"
+
+      - name: Head migrate + production's seed (no fixtures), over the base's rows
+        if: steps.guard.outputs.skip != 'true'
+        run: |
+          pnpm --filter @mat-plan/db db:migrate
+          pnpm --filter @mat-plan/db db:seed
+
+      # drizzle skips a file whose journal `when` is not newer than the last applied, silently
+      # (docs/lessons.md), so a green migrate alone does not prove every file applied.
+      - name: Every head journal entry is applied
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          applied="$(docker exec -i "$PG_CONTAINER" psql -U mat -d mat_plan_upgrade -X -tA -v ON_ERROR_STOP=1 \
+            -c 'SELECT count(*) FROM drizzle.__drizzle_migrations')"
+          expected="$(node -p "require('./packages/db/migrations/meta/_journal.json').entries.length")"
+          echo "applied $applied of $expected journal entries"
+          [ "$applied" = "$expected" ] || { echo "::error::migrate-upgrade: $applied migrations applied, the head journal has $expected"; exit 1; }
+
+      # A notice, not a gate: a new migration that reads, rewrites, validates or indexes existing rows
+      # owes the timed rehearsal or its read-only pre-check (the plan's "Owed when, by effect").
+      - name: Rehearsal reminder for data-shaped migrations
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+        run: |
+          git diff --name-only --diff-filter=A -z "$BASE_SHA" HEAD -- 'packages/db/migrations/*.sql' |
+            while IFS= read -r -d '' f; do
+              classes="$(grep -oiE '\b(UPDATE "|DELETE FROM|VALIDATE CONSTRAINT|ADD CONSTRAINT|REFERENCES|CHECK ?\(|UNIQUE|CREATE (UNIQUE )?INDEX|SET NOT NULL|ALTER COLUMN [^ ]+ (SET DATA )?TYPE|GENERATED ALWAYS AS \(|INSERT INTO "?movements)' "$f" |
+                tr '[:lower:]' '[:upper:]' | sort -u | paste -sd, - || true)"
+              [ -z "$classes" ] || echo "::notice file=$f::$f has $classes: a timed rehearsal on a child branch, or its read-only pre-check, may be owed (docs/plans/td-neon-branch-rehearsal.md, half 2)"
+            done
+
+      - name: Self-test (the job goes red on a migration that fails on existing rows)
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/upgrade-selftest.sh "$RUNNER_TEMP/base"
+
   # ── The mutation proof, sharded (DX-18 D6) ────────────────────────────────────────────────────
   # Each patch in packages/db/scripts/mutations/ is applied in turn and db:verify must go RED on its
   # named assertion (mutations.mjs). Its own jobs, not steps in `quality`: a matrix needs a job, and

@@ -375,7 +375,7 @@ movement picker.
   so the `review-pr` shipit bar, "CI green", holds the line for them. A required check must pass on
   the PR's latest commit, so merging `main` into a branch means a fresh `quality` run before merge): typecheck · lint · `prettier --check` · tests ·
   `next build` · bundle size (CI-only; the guard's header) · gitleaks (on `main`, its own per-commit workflow) · (DB) `snapshots:check` (every event) + `db:check` + drift check + `db:verify` · `audit:check` · `skills:check` ·
-  `guards:test` · `status:check` · **mutation proof** (`mutations`, sharded) · **forward-only** + **Squawk** on new migrations · **action pins**
+  `guards:test` · `status:check` · **mutation proof** (`mutations`, sharded) · **upgrade apply** (`migrate-upgrade`: the base's migrations and fixture seed, then the PR's migrations and production's seed on top; skipped unless a migration, the seed or their install can change; not required) · **forward-only** + **Squawk** on new migrations · **action pins**
   ([SECURITY.md](./.github/SECURITY.md) → Supply chain). CI re-runs everything regardless of hooks.
   **Skip labels are read from the PR event: after adding one, PUSH (an empty commit is fine) — a re-run
   replays the old event** ([lessons](./docs/lessons.md) → GitHub / PRs). The labels: `ci-skip-e2e`,
@@ -399,9 +399,10 @@ movement picker.
   demand, and on a PR only when its own files change); a red scheduled run opens one issue.
   **The PR Mermaid check (`pr-mermaid`) runs on every PR but is NOT required**: its own workflow,
   re-run on every description edit, with its own dependencies (DX-20).
-  ⚠️ **The Neon-branch apply — a prod-shaped migration rehearsal on PRs — is NOT wired**
-  ([tech-debt](./docs/tech-debt.md) → "last unwired CI gate"). Never cite an unwired gate as a safety
-  argument.
+  ⚠️ **A migration's rehearsal against production's real rows (its size and lock time) is NOT wired**:
+  `migrate-upgrade` proves a migration applies over the fixtures' rows, not over production's
+  ([plan](./docs/plans/td-neon-branch-rehearsal.md), half 2; [tech-debt](./docs/tech-debt.md) →
+  "last unwired CI gate"). Never cite an unwired gate as a safety argument.
 - **`e2e` (Playwright smoke):** what earns one is the Speed budget in
   [definition-of-done.md](./docs/definition-of-done.md). Runs on every PR, **not yet required**
   (soaks until PR 28). It

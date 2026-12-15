@@ -7,6 +7,7 @@
 > **Status: v4, reviewed (2026-12-12).** Plan only. v2 answered round 1's three P0s and eleven
 > P1s; v3 answered round 2's four P1s; round 3 left none, and v4 makes its one-line P2 fixes
 > (review-response log at the end). Implementation is a later claim, after this plan merges.
+> **PR 1 built (2026-12-13):** branch `chore/td-migrate-upgrade-ci`. PR 2 is not claimed.
 
 _Roadmap alignment (2026-12-12): checked against the private roadmap; nothing to add here. Gates
 nothing on Beta 1's chart. Its trigger has fired: chunk 1's migrations

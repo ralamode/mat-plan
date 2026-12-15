@@ -25,7 +25,8 @@ describe('prescribedText: owed by its consumers', () => {
 describe('Value origins and the day shape: owed by the writers and the resolver', () => {
   // The row writer stores an origin it recomputed: a proof since chunk 2a, `db:verify`'s
   // `verifyStoredOrigins` (`scripts/verify/day.ts`), with mutation 706 storing `typed` everywhere.
-  it.todo('2: an un-ticked set’s values and origins survive a reload');
+  // An un-ticked set's values and origins survive a reload: a proof since chunk 2b, `db:verify`'s
+  // `verifyUntickedRead` (mutations 710, 712, 713) and the case table's `untick-reload-retick`.
   it.todo(
     'G1b: a ✓ that keeps an un-ticked quantity unchanged keeps its `no_copy` mark: the revive re-inserts the set, and `insertEntrySetRows` writes no `no_copy` today (#1047 round 1)',
   );

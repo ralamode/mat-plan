@@ -741,6 +741,9 @@ describe("the athlete's output (R3-3, PF5, PV1, PV2)", () => {
     expect(text).not.toMatch(/[0-9a-f]{8}-/);
     expect(text).not.toContain(AA.slice(-ATHLETE_ID_TAIL_LENGTH));
     expect(text).toMatch(/programs only this athlete was on: 2 \(removable: 1 of 2\)/);
+    // #968's hole: no digest where the compare block does not print, so --apply cannot be restated.
+    expect(text).not.toContain('programs digest:');
+    expect(text).not.toContain(blocksDigest(blocks));
   });
 
   it('a dry run with no removable list drops only the marks: the compare block still prints', () => {
@@ -783,12 +786,22 @@ describe("the athlete's output (R3-3, PF5, PV1, PV2)", () => {
   });
 
   it("the dry run's summary names all three values --apply restates, the tail by name only", () => {
-    const hint = athleteApplyHint(42, blocks);
+    const hint = athleteApplyHint(42, blocks, { printIds: true });
     expect(hint).toContain(`${EXPECT_ERASED_ROWS}=42`);
     expect(hint).toContain(`${EXPECT_ATHLETE_BLOCKS}=${blocksDigest(blocks)}`);
     expect(hint).toContain(`${EXPECT_ATHLETE_ID_TAIL} (`);
     expect(hint).toContain('at a hidden prompt');
-    expect(athleteApplyHint(0, [])).toContain(`${EXPECT_ATHLETE_BLOCKS}=none`);
+    expect(athleteApplyHint(0, [], { printIds: true })).toContain(`${EXPECT_ATHLETE_BLOCKS}=none`);
+  });
+
+  it('counts only, the summary gives no value, only the three names and where to get them', () => {
+    const hint = athleteApplyHint(42, blocks, { printIds: false });
+    expect(hint).not.toContain('=');
+    expect(hint).not.toContain(blocksDigest(blocks));
+    for (const name of [EXPECT_ERASED_ROWS, EXPECT_ATHLETE_BLOCKS, EXPECT_ATHLETE_ID_TAIL]) {
+      expect(hint).toContain(name);
+    }
+    expect(hint).toMatch(/from a dry run against production/);
   });
 
   it('--apply refuses before connecting when the tail or the digest is not given (correctness 2)', () => {

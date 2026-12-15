@@ -980,8 +980,11 @@ export const REMOVABLE_MARK = '  removable: ';
  * lines in both modes (V4; security 4). The dry run adds, when `countsOnly` is false (`idsPrintable`
  * holds: not the preview, and production's pin passes), the name and the id tail under
  * `COMPARE_HEADING`, and the programs under `BLOCKS_HEADING` with their digest; otherwise counts only
- * (no name, no tail, no `public_id`). `--apply` prints the kind, the requester and the digest, never
- * the name or the tail.
+ * (no name, no tail, no `public_id`, and no digest, as `removalLines`; the row total still prints, as
+ * a count). ⚠️ Not a full bar: with no program only this athlete was on, the count says `0` and the
+ * digest is the constant `none`, so `--apply` can still be restated without the compare block
+ * (Tech-Debt row "erase-athlete's empty programs digest is a constant"). `--apply` prints the kind,
+ * the requester and the digest, never the name or the tail.
  *
  * Each program line carries `removable: yes|no` from the report's `removable` (R3b-3, `PRIV-3`
  * 3b-ii): whether, once this athlete is erased, `remove-programs` could remove it. On the same line
@@ -1028,7 +1031,6 @@ export function athleteLines(
         `programs only this athlete was on: ${blocks.length}${marked}; ids are printed ` +
           'against production only',
       ),
-      digest,
     ];
   }
   return [
@@ -1046,11 +1048,22 @@ export function athleteLines(
 }
 
 /**
- * The dry run's summary for `erase-athlete` (correctness 4): what step 4 restates, all three. The
- * total and the digest by value (neither identifies anyone); the tail by name only, typed at a
- * hidden prompt, since it prints in the compare block alone.
+ * The dry run's summary for `erase-athlete` (correctness 4): what step 4 restates, all three. Where
+ * the compare block prints, the total and the digest by value (neither identifies anyone) and the
+ * tail by name only, typed at a hidden prompt, since it prints in the compare block alone; elsewhere
+ * no value, and where to get them (as `removalApplyHint`).
  */
-export function athleteApplyHint(total: number, blocks: readonly string[]): string {
+export function athleteApplyHint(
+  total: number,
+  blocks: readonly string[],
+  { printIds }: { printIds: boolean },
+): string {
+  if (!printIds) {
+    return (
+      `${EXPECT_ERASED_ROWS}, ${EXPECT_ATHLETE_BLOCKS} and ${EXPECT_ATHLETE_ID_TAIL} from a dry run ` +
+      'against production, where the compare block and the digest print, and --apply (runbook step 4)'
+    );
+  }
   return (
     `${EXPECT_ERASED_ROWS}=${total}, ${EXPECT_ATHLETE_BLOCKS}=${blocksDigest(blocks)}, ` +
     `${EXPECT_ATHLETE_ID_TAIL} (the compare block's id ending, at a hidden prompt) and --apply ` +

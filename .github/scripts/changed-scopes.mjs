@@ -2,10 +2,11 @@
 /**
  * Which heavy CI steps a pull request needs (DX-18 D7; plan: docs/plans/dx-18-heavy-runs-to-ci.md).
  *
- * Prints four flags, `run_mutations`, `run_build`, `run_e2e` and `run_import_pins`, as `key=value`
- * lines, and appends them to `$GITHUB_OUTPUT` when that is set. `run_import_pins` is not a step: the
- * quality job's Test step passes it to vitest as `RUN_IMPORT_PINS`, and only
+ * Prints five flags, `run_mutations`, `run_build`, `run_e2e`, `run_import_pins` and `run_upgrade`, as
+ * `key=value` lines, and appends them to `$GITHUB_OUTPUT` when that is set. `run_import_pins` is not a
+ * step: the quality job's Test step passes it to vitest as `RUN_IMPORT_PINS`, and only
  * `apps/web/test/program-imports.test.ts` reads it (docs/plans/td-program-tables-import-graph.md D7).
+ * `run_upgrade` gates the `migrate-upgrade` job (docs/plans/td-neon-branch-rehearsal.md, PR 1).
  *
  * - **Polarity:** every flag says RUN, and a workflow skips a step only on a literal `'false'`
  *   (`if: steps.scopes.outputs.run_e2e != 'false'`). A missing, empty or mistyped output runs.
@@ -78,7 +79,13 @@ const MUTATION_TRIGGERS = [
   /^\.npmrc$/, // every shard runs `pnpm install`, which reads it
 ];
 
-const ALL_RUN = { run_mutations: true, run_build: true, run_e2e: true, run_import_pins: true };
+const ALL_RUN = {
+  run_mutations: true,
+  run_build: true,
+  run_e2e: true,
+  run_import_pins: true,
+  run_upgrade: true,
+};
 
 /**
  * What `apps/web/test/program-imports.test.ts` reads (D7): a change to none of these cannot change
@@ -234,6 +241,10 @@ export function scopesFor(files, patchPaths, catalogReaches = () => true) {
     touchesWorkflowsOrScripts ||
     files.some((f) => !isCatalogDataFile(f) && trigger(f)) ||
     (files.some(isCatalogDataFile) && catalogReaches());
+  // `run_upgrade` (the migrate-upgrade job) is the mutation trigger without its patch-paths arm: a
+  // change that can alter a migration, the seed or what installs them. Catalog data counts whether
+  // or not `catalogReaches`, because the seed writes it.
+  const upgrade = touchesWorkflowsOrScripts || files.some(trigger);
   const mutations =
     triggered ||
     (() => {
@@ -245,6 +256,7 @@ export function scopesFor(files, patchPaths, catalogReaches = () => true) {
     run_build: touchesWorkflowsOrScripts || !inert,
     run_e2e: touchesWorkflowsOrScripts || !inert,
     run_import_pins: runImportPins(files),
+    run_upgrade: upgrade,
   };
 }
 

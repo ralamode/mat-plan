@@ -74,6 +74,7 @@ import {
   renameAthlete,
   restoreAthlete,
 } from '@/lib/dal/profiles';
+import { sessionUserOrNull } from '@/lib/dal/session';
 import { checkMutationLimit } from '@/lib/rate-limit';
 import { describeActionMatrices } from '@/test/action-matrix';
 
@@ -275,6 +276,7 @@ describe('renameAthleteAction — the duplicate warning (PROF-1 a-1d-ren)', () =
       ok: false,
       error: null,
       duplicate: { match, folded: foldName('Ada') },
+      typed: { name: 'Ada', seenName: SEEN },
     });
     // A warning is not a write: nothing may be revalidated.
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -314,7 +316,13 @@ describe('renameAthleteAction — a stale form (the stale-rename fix)', () => {
       form({ profileId: PROFILE_ID, seenName: SEEN, name: 'Ada' }),
     );
     // `toEqual`: no `duplicate`, no `fieldErrors`, no page-level `error` ride with it.
-    expect(res).toEqual({ ok: false, error: null, stale: { current: 'Bea' } });
+    // `typed` is allowed beside it (td-unhydrated-refusal D1): the form re-seeds from the echo.
+    expect(res).toEqual({
+      ok: false,
+      error: null,
+      stale: { current: 'Bea' },
+      typed: { name: 'Ada', seenName: SEEN },
+    });
     expect(vi.mocked(revalidatePath).mock.calls.map(([p]) => p)).toEqual([
       athleteEditPath(PROFILE_ID),
     ]);
@@ -523,7 +531,11 @@ describe('addAthleteAction (PROF-1 a-1w)', () => {
   it('a FULL household gets the quota message, not the generic refusal', async () => {
     vi.mocked(createAthlete).mockResolvedValueOnce({ ok: false, reason: 'full' });
     const res = await addAthleteAction(initial, body());
-    expect(res).toEqual({ ok: false, error: HOUSEHOLD_FULL });
+    expect(res).toEqual({
+      ok: false,
+      error: HOUSEHOLD_FULL,
+      typed: { name: 'Added Athlete', kind: PROFILE_KIND.kid },
+    });
     expect(res.error).not.toBe(NO_ATHLETE_ADD);
     expect(redirect).not.toHaveBeenCalled();
   });
@@ -571,13 +583,13 @@ describe('addAthleteAction (PROF-1 a-1w)', () => {
     const state = await addAthleteAction(initial, body());
     // Not a `fieldError`: the name is not invalid, and `aria-invalid` on a correct value is a lie.
     // 🔴 `toEqual`, not `toMatchObject`, on purpose: this pins the envelope's WHOLE shape, so a
-    // field added to it has to be a deliberate act. It earned that when `typed`/`chosenKind` were
-    // added for an unhydrated render and then removed again; that render is reachable since the
-    // 2026-11-19 referrer fix, so docs/tech-debt.md owes them back (the narrowed add/rename entry).
+    // field added to it has to be a deliberate act. `typed` is that act (td-unhydrated-refusal D1):
+    // the echo a form that mounts FROM this answer, before hydration, seeds its fields from.
     expect(state).toEqual({
       ok: false,
       error: null,
       duplicate: { match, atCap: true, folded: foldName('Added Athlete') },
+      typed: { name: 'Added Athlete', kind: PROFILE_KIND.kid },
     });
     expect(redirect).not.toHaveBeenCalled();
   });
@@ -634,5 +646,260 @@ describe('addAthleteAction (PROF-1 a-1w)', () => {
     const message = res.fieldErrors?.kind?.[0] ?? '';
     expect(message).toBe('Choose Child or Adult.');
     for (const stored of PROFILE_KINDS) expect(message).not.toContain(stored);
+  });
+});
+
+/**
+ * `td-unhydrated-refusal.md` D1 and D2 — **the echo of what was typed, on named branches only.**
+ *
+ * Without JavaScript a refusal is the page re-rendered with this envelope as `useActionState`'s FIRST
+ * state, so the form can only keep the typing if the envelope carries it. Six branches carry it;
+ * every other refusal must stay byte-identical to the no-session answer (the matrices above pin the
+ * bytes), so the negatives below assert the key is ABSENT, not merely empty.
+ */
+describe('the typed echo (td-unhydrated-refusal D1)', () => {
+  const ADD_CLIENT_ID = '019826b4-0000-7000-8000-0000000000c2';
+  const addBody = (fields: Record<string, string>) => form({ clientId: ADD_CLIENT_ID, ...fields });
+  const renameBody = (fields: Record<string, string>) =>
+    form({ profileId: PROFILE_ID, seenName: SEEN, ...fields });
+  const match = { publicId: 'p-match', name: 'Ada', kind: PROFILE_KIND.kid, archived: false };
+  /** Over the field's cap, so the echo is SLICED to it (it refills a field with that `maxLength`). */
+  const overLong = 'b'.repeat(PROFILE_NAME_MAX + 7);
+
+  describe('addAthleteAction — the three branches that echo', () => {
+    it('a field error on the NAME echoes the raw name (spaces kept) and the valid kind', async () => {
+      const res = await addAthleteAction(
+        initial,
+        addBody({ name: '   ', kind: PROFILE_KIND.adult }),
+      );
+      expect(res.fieldErrors?.name?.length).toBeGreaterThan(0);
+      expect(res.typed).toEqual({ name: '   ', kind: PROFILE_KIND.adult });
+    });
+
+    it('a field error on the KIND echoes the raw name and leaves the invalid kind out', async () => {
+      const res = await addAthleteAction(initial, addBody({ name: '  Sam  ', kind: 'grown-up' }));
+      expect(res.fieldErrors?.kind?.length).toBeGreaterThan(0);
+      // `toEqual` on the whole echo: no `kind` key at all, not `kind: undefined` read as a value.
+      expect(res.typed).toEqual({ name: '  Sam  ' });
+      expect(res.typed).not.toHaveProperty('kind');
+    });
+
+    it('a MISSING kind (nothing chosen) echoes the name with no kind', async () => {
+      const res = await addAthleteAction(initial, addBody({ name: 'Sam ' }));
+      expect(res.fieldErrors?.kind?.length).toBeGreaterThan(0);
+      expect(res.typed).toEqual({ name: 'Sam ' });
+    });
+
+    it('an over-long name is echoed SLICED to PROFILE_NAME_MAX, never trimmed', async () => {
+      const res = await addAthleteAction(
+        initial,
+        addBody({ name: ` ${overLong}`, kind: PROFILE_KIND.kid }),
+      );
+      expect(res.fieldErrors?.name?.length).toBeGreaterThan(0);
+      expect(res.typed).toEqual({
+        name: ` ${overLong}`.slice(0, PROFILE_NAME_MAX),
+        kind: PROFILE_KIND.kid,
+      });
+      expect(res.typed?.name).toHaveLength(PROFILE_NAME_MAX);
+    });
+
+    it('a name that is not a string (a file) echoes as empty', async () => {
+      const f = addBody({ kind: PROFILE_KIND.kid });
+      f.set('name', new Blob(['Ada']));
+      const res = await addAthleteAction(initial, f);
+      expect(res.ok).toBe(false);
+      expect(res.typed).toEqual({ name: '', kind: PROFILE_KIND.kid });
+    });
+
+    it('a duplicate echoes the RAW name, not the parsed or folded one', async () => {
+      vi.mocked(createAthlete).mockResolvedValueOnce({
+        ok: false,
+        reason: 'duplicate',
+        match,
+        atCap: false,
+      } as Awaited<ReturnType<typeof createAthlete>>);
+      const res = await addAthleteAction(
+        initial,
+        addBody({ name: ' ada  ', kind: PROFILE_KIND.kid }),
+      );
+      expect(res).toEqual({
+        ok: false,
+        error: null,
+        duplicate: { match, atCap: false, folded: foldName('ada') },
+        typed: { name: ' ada  ', kind: PROFILE_KIND.kid },
+      });
+    });
+
+    it('`full` echoes the raw name and kind', async () => {
+      vi.mocked(createAthlete).mockResolvedValueOnce({ ok: false, reason: 'full' });
+      const res = await addAthleteAction(
+        initial,
+        addBody({ name: 'Sam ', kind: PROFILE_KIND.adult }),
+      );
+      expect(res).toEqual({
+        ok: false,
+        error: HOUSEHOLD_FULL,
+        typed: { name: 'Sam ', kind: PROFILE_KIND.adult },
+      });
+    });
+  });
+
+  describe('renameAthleteAction — the three branches that echo', () => {
+    it('a field error echoes the raw name and the submitted seenName', async () => {
+      const res = await renameAthleteAction(initial, renameBody({ name: '   ' }));
+      expect(res).toEqual({
+        ok: false,
+        error: null,
+        fieldErrors: { name: res.fieldErrors?.name },
+        typed: { name: '   ', seenName: SEEN },
+      });
+      expect(res.fieldErrors?.name?.length).toBeGreaterThan(0);
+    });
+
+    it('an over-long name is echoed SLICED to PROFILE_NAME_MAX', async () => {
+      const res = await renameAthleteAction(initial, renameBody({ name: overLong }));
+      expect(res.typed).toEqual({ name: overLong.slice(0, PROFILE_NAME_MAX), seenName: SEEN });
+    });
+
+    it('the sentinel’s EMPTY seenName is echoed as empty, never replaced by a stored name', async () => {
+      // Stale, then a blank Go (D3): the second answer's echo must carry `""`, which no stored name
+      // equals, so the form's next plain Save is refused as stale again rather than overwriting.
+      vi.mocked(renameAthlete).mockResolvedValueOnce({
+        ok: false,
+        reason: 'stale',
+        current: 'Bea',
+      });
+      const res = await renameAthleteAction(
+        initial,
+        form({ profileId: PROFILE_ID, seenName: '', name: ' Ada ' }),
+      );
+      expect(res).toEqual({
+        ok: false,
+        error: null,
+        stale: { current: 'Bea' },
+        typed: { name: ' Ada ', seenName: '' },
+      });
+    });
+
+    it('stale echoes the raw name and seenName', async () => {
+      vi.mocked(renameAthlete).mockResolvedValueOnce({
+        ok: false,
+        reason: 'stale',
+        current: 'Bea',
+      });
+      const res = await renameAthleteAction(initial, renameBody({ name: '  Ada  ' }));
+      expect(res.typed).toEqual({ name: '  Ada  ', seenName: SEEN });
+    });
+
+    it('a duplicate echoes the raw name and seenName, and never a kind', async () => {
+      vi.mocked(renameAthlete).mockResolvedValueOnce({ ok: false, reason: 'duplicate', match });
+      const f = renameBody({ name: ' ADA ' });
+      // A crafted `kind` on a rename body is ignored by the schema, and the echo ignores it too.
+      f.set('kind', PROFILE_KIND.kid);
+      const res = await renameAthleteAction(initial, f);
+      expect(res.typed).toEqual({ name: ' ADA ', seenName: SEEN });
+    });
+  });
+
+  /**
+   * 🔴 **Every refusal OUTSIDE D1's table carries no `typed` key.** These are the answers the matrices
+   * pin byte-identical to the no-session refusal; an echo on any one would let a caller tell them
+   * apart. `toEqual` with the exact envelope, so an added key of any name fails.
+   */
+  describe('no echo on any other refusal', () => {
+    it.each([
+      ['no session', () => vi.mocked(sessionUserOrNull).mockResolvedValueOnce(null)],
+      [
+        'rate-limited',
+        () =>
+          vi
+            .mocked(checkMutationLimit)
+            .mockResolvedValueOnce({ allowed: false, reason: 'limited' }),
+      ],
+    ])('enterMutation’s refusal (%s) carries none, on either action', async (_label, arrange) => {
+      arrange();
+      const add = await addAthleteAction(
+        initial,
+        addBody({ name: 'Sam ', kind: PROFILE_KIND.kid }),
+      );
+      arrange();
+      const rename = await renameAthleteAction(initial, renameBody({ name: 'Ada ' }));
+      expect(add).not.toHaveProperty('typed');
+      expect(rename).not.toHaveProperty('typed');
+      expect(Object.keys(add).sort()).toEqual(['error', 'ok']);
+      expect(Object.keys(rename).sort()).toEqual(['error', 'ok']);
+    });
+
+    it.each([
+      ['a malformed clientId', { name: 'Sam ', kind: PROFILE_KIND.kid, clientId: 'nope' }],
+      [
+        'an oversize acknowledgement',
+        {
+          name: 'Sam ',
+          kind: PROFILE_KIND.kid,
+          acknowledgedDuplicate: 'x'.repeat(PROFILE_ECHO_MAX + 1),
+        },
+      ],
+      // A hidden-field refusal wins even when a VISIBLE field is also wrong: still no echo.
+      ['a malformed clientId beside a blank name', { name: '  ', clientId: 'nope' }],
+    ])('add: %s is NO_ATHLETE_ADD with no echo', async (_label, fields) => {
+      expect(await addAthleteAction(initial, addBody(fields))).toEqual({
+        ok: false,
+        error: NO_ATHLETE_ADD,
+      });
+    });
+
+    it.each(['refused', 'no_scope'] as const)(
+      'add: the DAL’s %s is NO_ATHLETE_ADD with no echo',
+      async (reason) => {
+        vi.mocked(createAthlete).mockResolvedValueOnce({ ok: false, reason });
+        expect(
+          await addAthleteAction(initial, addBody({ name: 'Sam ', kind: PROFILE_KIND.kid })),
+        ).toEqual({ ok: false, error: NO_ATHLETE_ADD });
+      },
+    );
+
+    it.each([
+      ['a malformed profileId', { profileId: 'new', seenName: SEEN, name: 'Ada ' }],
+      ['a missing seenName', { profileId: PROFILE_ID, name: 'Ada ' }],
+      [
+        'an oversize seenName',
+        { profileId: PROFILE_ID, name: 'Ada ', seenName: 'x'.repeat(PROFILE_ECHO_MAX + 1) },
+      ],
+      [
+        'an oversize acknowledgement',
+        {
+          profileId: PROFILE_ID,
+          seenName: SEEN,
+          name: 'Ada ',
+          acknowledgedDuplicate: 'x'.repeat(PROFILE_ECHO_MAX + 1),
+        },
+      ],
+      [
+        'a malformed profileId beside a blank name',
+        { profileId: 'new', seenName: SEEN, name: ' ' },
+      ],
+    ])('rename: %s is NO_ATHLETE_SAVE with no echo', async (_label, fields) => {
+      expect(await renameAthleteAction(initial, form(fields))).toEqual({
+        ok: false,
+        error: NO_ATHLETE_SAVE,
+      });
+    });
+
+    it('rename: an unknown profile is NO_ATHLETE_SAVE with no echo', async () => {
+      vi.mocked(getProfileByPublicId).mockResolvedValueOnce(null);
+      expect(await renameAthleteAction(initial, renameBody({ name: 'Ada ' }))).toEqual({
+        ok: false,
+        error: NO_ATHLETE_SAVE,
+      });
+    });
+
+    it('rename: the DAL’s refused is NO_ATHLETE_SAVE with no echo', async () => {
+      vi.mocked(renameAthlete).mockResolvedValueOnce({ ok: false, reason: 'refused' });
+      expect(await renameAthleteAction(initial, renameBody({ name: 'Ada ' }))).toEqual({
+        ok: false,
+        error: NO_ATHLETE_SAVE,
+      });
+    });
   });
 });

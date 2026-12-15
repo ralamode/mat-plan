@@ -1,4 +1,9 @@
 import type { HideReason } from '@mat-plan/shared';
+import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm';
+
+import { schema } from '../../client';
+import type { Executor } from '../../writers/executor';
+import { programRowOf } from './program-rows';
 
 /**
  * **Which hidden entry of a program row's slot a ✓ brings back, and whether it is the row's held
@@ -43,3 +48,66 @@ export function slotRevivePick<T extends SlotEntry>(
  */
 export type SlotEntry = { id: number; hideReason: HideReason | null; deletedAt: HiddenAt };
 type HiddenAt = Date | null;
+
+/**
+ * **The day form (chunk 2 plan D5, D8): each program row slot of the athlete's day whose revive pick
+ * is held**, as the internal id of the held (hidden) entry, keyed by {@link heldSlotKey}. The day's
+ * `unticked` read (`day-plan.ts`) calls it on a writable day; the ✓ calls the point form above on
+ * the same slot, so the two cannot choose different entries (mutation 713 flips this form's pick).
+ *
+ * The slot is the ✓'s (`log-row.ts`, `revive()`): the athlete's program rows on the day, in the
+ * LIVE session of a workout (one per profile, day and workout, `SESSION_WORKOUT_DAY_UNIQUE_INDEX`),
+ * by prescription and set. A live entry in the slot means none. One statement, live and hidden
+ * entries together; it takes no lock, so a ✓ or an un-tick racing it is settled where the row is
+ * assembled (D8: a row with `logged` carries no `unticked`).
+ *
+ * The session is the athlete's own (`sessions.profile_id`), as the logged rows' read requires.
+ * Takes an internal profile id the caller has already resolved in scope.
+ */
+export async function heldEntriesOnDay(
+  exec: Executor,
+  profileId: number,
+  day: string,
+): Promise<Map<string, number>> {
+  const e = schema.entries;
+  const s = schema.sessions;
+  const rows = await exec
+    .select({
+      id: e.id,
+      deletedAt: e.deletedAt,
+      hideReason: e.hideReason,
+      workoutId: s.workoutId,
+      prescriptionId: e.prescriptionId,
+      set: e.prescriptionSet,
+    })
+    .from(e)
+    .innerJoin(s, eq(s.id, e.sessionId))
+    .where(
+      and(
+        programRowOf(profileId, day),
+        eq(s.profileId, profileId),
+        eq(s.activityDate, day),
+        isNull(s.deletedAt),
+        isNotNull(s.workoutId),
+        isNotNull(e.prescriptionId),
+      ),
+    )
+    .orderBy(asc(e.id));
+
+  const slots = new Map<string, SlotEntry[]>();
+  for (const row of rows) {
+    const key = heldSlotKey(row.workoutId!, row.prescriptionId!, row.set!);
+    slots.set(key, [...(slots.get(key) ?? []), row]);
+  }
+  const held = new Map<string, number>();
+  for (const [key, slot] of slots) {
+    const picked = slotRevivePick(slot);
+    if (picked?.held) held.set(key, picked.entry.id);
+  }
+  return held;
+}
+
+/** A program row slot of one day, as {@link heldEntriesOnDay} keys it: workout, prescription, set. */
+export function heldSlotKey(workoutId: number, prescriptionId: number, set: number): string {
+  return `${workoutId}:${prescriptionId}:${set}`;
+}
