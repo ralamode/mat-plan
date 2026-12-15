@@ -63,8 +63,9 @@ export async function ClerkRoot({ children }: { children: React.ReactNode }) {
       // rendered _"New sign-ups are currently restricted."_ inside our card, with the mark and both
       // disclosures still on screen — no Account Portal, no off-origin dead end. So this prop is belt
       // rather than braces on that path. ⚠️ **Keep it anyway:** the access mode is a dashboard setting
-      // (now `Waitlist`), the observation is bound to the mode it was taken under, and clerk-js ships
-      // from a CDN at a floating major — none of which this repo can pin.
+      // (`Waitlist` from 2026-11-05, `Invite-only` again since December 2026), the observation is
+      // bound to the mode it was taken under, and clerk-js ships from a CDN at a floating major —
+      // none of which this repo can pin.
       signUpUrl={SIGN_IN_PATH}
       signInFallbackRedirectUrl={APP_HOME_PATH}
       afterSignOutUrl={SIGN_IN_PATH}

@@ -1,6 +1,6 @@
 # Privacy notice — mat-plan
 
-**Last updated: 2026-12-12. This is a beta.**
+**Last updated: 2026-12-14. This is a beta.**
 
 mat-plan is a training log for young athletes. It records what a child did in a session — the
 movements, the sets and reps, the weight lifted, and their bodyweight when they weigh in. That is
@@ -155,8 +155,7 @@ still works.
 - **Nobody else** — no page shows your data to anyone outside your household, there is no advertising,
   no analytics about you, and your data is never sold or shared for anyone else's purposes. Three
   pages can be opened without signing in — the landing page, this notice, and the sign-in screen — and
-  none of the three reads your data. ⚠️ The sign-in screen also links OUT to Clerk's waitlist page,
-  which is not ours and is covered above.
+  none of the three reads your data.
 
 **Honest limitations during the beta:**
 
@@ -199,7 +198,7 @@ Running the app means other companies handle some of your data. Each one, and wh
 | **GitHub**     | Hosts the public source code, and its automation **holds the key to the live database** in order to apply updates.                                                                                                                                                                                                                                                                                                                                                                                                           |
 | **Sentry**     | Error reports when something breaks on the server. Deliberately built to carry none of your data — see below.                                                                                                                                                                                                                                                                                                                                                                                                                |
 | **Upstash**    | **The identifier of whoever is signed in**, briefly, to stop the app being hammered. A counter that expires in minutes. ✅ **It no longer receives your IP address at all** (new in this version): the IP was only ever used to stop someone guessing the shared access code, and there is no code to guess. No name, no email, and never any training or weigh-in data.                                                                                                                                                     |
-| **Clerk**      | Runs the sign-in screen, and **sign-in is switched on**. Clerk holds your email address, your name, your profile picture, your Google account identifier and your sign-in sessions, and sees your IP address and browser on the sign-in screen and on every page once you are signed in (new in this version: no longer on the home page or this one, below). ⚠️ **And, if you join the waitlist, your email address — with no account attached to it**, submitted on Clerk's own page. Never any training or weigh-in data. |
+| **Clerk**      | Runs the sign-in screen, and **sign-in is switched on**. Clerk holds your email address, your name, your profile picture, your Google account identifier and your sign-in sessions, and sees your IP address and browser on the sign-in screen and on every page once you are signed in (new in this version: no longer on the home page or this one, below). ⚠️ **And, if you joined the waitlist before it closed, your email address — no account attached to it**, on Clerk's page. Never any training or weigh-in data. |
 | **Google**     | Provides the sign-in, and **it is the only sign-in method offered — so everyone who signs in goes through Google**. Google is told that you signed in to this app, and gives Clerk your email address, your name, your profile picture and your account identifier. Nothing about your athletes is sent to Google by the app or by signing in; the Drive and Gmail rows below are Google services too, and hold what those rows say.                                                                                         |
 | **Drive**      | Google Drive keeps each invited household's **signed consent form**, in the maintainer's account. Nothing in the app reads or writes it. Deleted on the day the data it covers is deleted, or, for a household never set up, with the invited address.                                                                                                                                                                                                                                                                       |
 | **Gmail**      | The mailbox at the address under "Asking for anything": **what you write to it**, your consent-form email thread, and any full copy of your data we email you. Only the maintainer reads it.                                                                                                                                                                                                                                                                                                                                 |
@@ -247,7 +246,7 @@ Clerk's own usage reporting is switched off in this app's code rather than left 
 | **Something you "delete" in the app**                                         | ⚠️ **Hidden, not erased.** See below.                                                                                                                                                             |
 | The timezone cookie                                                           | One year. ⚠️ The access-code cookie listed here previously no longer exists; a browser still holding one is cleared on its next visit.                                                            |
 | **Your sign-in session** (a cookie, and the record at Clerk)                  | Held by Clerk, not by this app. Its exact length is Clerk's setting and this notice does not yet state it — ask and you will be told. Signing out ends it immediately.                            |
-| **A waitlist entry** (your email address, no account)                         | Held by Clerk. Removed when your invitation goes out, and otherwise at a clean-up we run by hand every 30 days. Ask to be removed sooner and you will be.                                         |
+| **A waitlist entry** (your email address, no account)                         | Held by Clerk. The sign-in screen no longer offers to join. One made before goes when your invitation does, or at a clean-up we run by hand every 30 days. Ask and it is removed sooner.          |
 | **The email address you were invited at**                                     | Until you set up your household, when it is removed. If you never do, at a weekly clean-up by hand once 30 days have passed since the invitation expired.                                         |
 | Your invitation at Clerk                                                      | Held by Clerk. Its length is Clerk's setting and this notice does not yet state it — ask and you will be told.                                                                                    |
 | **Your signed consent form** (in Google Drive)                                | Until the day the data it covers is deleted. If you never set up, it and its emails go when the invited address does. For one child, the old form goes and the form re-signed without them stays. |
@@ -501,6 +500,7 @@ the fresh start, covering every re-review above.
 **2026-12-10:** re-reviewed against the deletion record's new format and the restore it serves: every record of a deletion or removal is kept 7 days and 6 hours, the household's record says which sign-in signed the consent form, who may ask for a deleted household to be put back once that is built, and that today a deletion cannot be undone. Later the same day: everything about a person in the record kept when one athlete is erased is listed, the 3-day copy after removing one program, workout or movement is said not to be a way to undo it, and the contact address and this section now come before the change history _(the maintainer approved it)_.
 **2026-12-11:** re-reviewed against the database's new place for an invited adult's email address, held until they set up their household, and the stores outside the app an invitation brings: the invitation at Clerk, the signed consent form in Google Drive, the maintainer's mailbox, and how long a waitlist entry is kept; a consent form for a household never set up is deleted, with its emails, when the invited address is _(the maintainer approved it)_.
 **2026-12-11:** re-reviewed against keeping a program removal's record until a kept copy's "clear the name" answer has run, rather than deleting it 7 days and 6 hours after the removal; the choice to clear that name is listed, with the fact that we cannot do it yet. Nothing new is kept in that record. The household's deletion record now says whether the signer or another owner asked, and a household is put back only for a deletion the signer asked for _(the maintainer approved it)_.
+**2026-12-14:** re-reviewed against closing the waitlist: the sign-in screen no longer offers to join it, and an entry made before it closed is removed under the same rule.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
@@ -510,6 +510,20 @@ direction of understating what the app protects.
 **This notice must be reviewed again when** a new company starts receiving data, a retention period
 changes, a new kind of information starts being stored, sign-in goes live, or anything is made
 publicly visible. The engineering triggers are in [data-inventory.md](./data-inventory.md).
+
+## What changed on 14 December 2026
+
+- **The waitlist is closed.** The sign-in screen no longer offers _"Join waitlist"_. Getting an
+  account is by invitation only.
+- **If you joined the waitlist before it closed, Clerk may still hold your email address**, under
+  the same rule as before: it is removed when your invitation goes out, and otherwise at a clean-up we
+  run by hand every 30 days. You can ask to be taken off it sooner: write to the address under
+  "Asking for anything".
+- **If you are not invited and try to sign in,** Google's consent screen still comes first. Once you
+  agree on it, Clerk is given your email address, your name, your profile picture and your Google
+  account identifier, and only then is the sign-in refused. That was true before the waitlist opened.
+  We do not yet know whether Clerk keeps a record of a refused sign-in. If you want one deleted,
+  write to the address under "Asking for anything", and we will tell you what we found either way.
 
 ## What changed on 12 December 2026
 
@@ -650,6 +664,9 @@ household before deleting anything.
 
 ## What changed on 5 November 2026
 
+_(The waitlist half of this section was superseded on 14 December 2026, when the waitlist closed — see
+the section of that date. The text is left as published rather than rewritten.)_
+
 **The shared access code is retired.** Until now getting into the app took two things: this
 household's access code AND a sign-in. The code is gone, and **signing in with your own Google
 account is the only way in**. Nothing else opens the app. This supersedes the paragraph below, which
@@ -680,7 +697,8 @@ to be deleted, and we will tell you what was found either way.
 ## What changed on 1 November 2026
 
 _(This section describes what was true on 1 November 2026. The access-code half of it was superseded
-on 5 November 2026 — see the section above. The text is left as published rather than rewritten.)_
+on 5 November 2026, and what it says about the waitlist on 14 December 2026, when the waitlist closed —
+see those sections above. The text is left as published rather than rewritten.)_
 
 **Sign-in with Google is switched on.** You sign in with your Google account, and you **also** need
 this household's access code — both are required until the code is retired in a later release. Clerk
