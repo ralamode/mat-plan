@@ -1,0 +1,12 @@
+diff --git a/packages/db/scripts/corrections/erasure-gates.ts b/packages/db/scripts/corrections/erasure-gates.ts
+index ddf73836..4cd5942d 100644
+--- a/packages/db/scripts/corrections/erasure-gates.ts
++++ b/packages/db/scripts/corrections/erasure-gates.ts
+@@ -914,6 +914,7 @@ export function athleteLines(
+         `programs only this athlete was on: ${blocks.length}${marked}; ids are printed ` +
+           'against production only',
+       ),
++      digest,
+     ];
+   }
+   return [

@@ -2901,7 +2901,7 @@ ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" ERASE_ATHLETE_PUBLIC_ID="
   and record it.** Steps 4 and 5 must print the same host.
 - **`production pin: yes`**, before any `--apply`, exactly as the household's step 3 says. `no` is
   followed by its reason (not production's direct string, or a setting to remove): stop. Under `no`
-  the script prints counts only, never the name, the tail or the programs.
+  the script prints counts, the kind and the requester, never the name, the tail, the programs or their digest.
 - No `migration check:` line. One means the checkout and the database disagree; it says which way.
 - **The household is the requester's.** Open the read session (below) and run its first statement:
   the requester's sign-in account must be a live `owner` of the household the script was given. `0`:
@@ -3070,8 +3070,8 @@ EXPECT_ERASED_ROWS=NNN EXPECT_ATHLETE_BLOCKS=DIGEST EXPECT_ATHLETE_ID_TAIL="$EXP
   pnpm --filter @mat-plan/db db:correct erase-athlete --apply
 ```
 
-`NNN` is the dry run's total, `DIGEST` its `programs digest:` value (`none` when it listed no
-program), and `WHO` is step 3's. Without the tail or the digest it refuses before it connects. The
+`NNN` is the dry run's total, `DIGEST` its `programs digest:` value (`none` when its programs block
+says `none`), and `WHO` is step 3's. Without the tail or the digest it refuses before it connects. The
 runner's `target:` must equal step 3's. Inside one
 transaction the script checks the connected database and production's pin, the migration ledger
 (again after the deletes), the requester, the seed id and the id tail, before anything is deleted.
