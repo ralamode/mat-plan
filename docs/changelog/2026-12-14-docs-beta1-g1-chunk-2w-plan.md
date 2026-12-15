@@ -6,8 +6,12 @@
   them saves anything yet. This plan sets out how each one gets its real save, one at a time, and
   when each screen is switched on.
 - **What changed:**
-  - A new plan in eleven steps, in the order the release needs them: household setup and the
-    invitation command first, then training days and moves, extras, and the starter last.
+  - A new plan in thirteen steps, in the order the release needs them: a way to test two saves at
+    the same moment, household setup and the invitation command first, then training days and
+    moves, extras, and the starter last.
   - It proposes answers to the three questions the invitation command had to settle before it is
-    built, and lists five decisions for the maintainer.
+    built: among them, an invitation is deleted at Clerk, with its email copies, when the admission
+    it belongs to is removed or expires. It lists six decisions for the maintainer.
+  - Its review found 21 issues, one of them blocking (invitations were revoked, which leaves the
+    address at Clerk); each is answered in the plan's review log.
   - The backlog row links the plan.

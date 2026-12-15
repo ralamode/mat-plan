@@ -2053,7 +2053,7 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   [docs/plans/beta1-g1-p2-move-day-sheet.md](./plans/beta1-g1-p2-move-day-sheet.md).
   P2b's plan (lane P: Move back, and the rows' "Moved" lines):
   [docs/plans/beta1-g1-p2b-move-back.md](./plans/beta1-g1-p2b-move-back.md).
-  Chunk 2w's plan (the contract owner's G1a writers, in eleven PRs):
+  Chunk 2w's plan (the contract owner's G1a writers, in thirteen PRs):
   [docs/plans/beta1-g1-chunk-2w-writers.md](./plans/beta1-g1-chunk-2w-writers.md).
 
 <a id="invite-1"></a>
