@@ -142,15 +142,17 @@ export const shownWeight = (value: string) =>
  * ⚠️ The split holds only within one LA calendar day: a run that crosses LA midnight shifts "today"
  * mid-run, so a later spec's yesterday can be an earlier spec's today. Rerun; nothing guards this.
  *
- * **A far weight's note is confirmed, never waited out** (BETA1-G1 3a, R6; spec L13). A ✓ on a weight
- * more than `BODYWEIGHT_SOFT_CHANGE` from the athlete's last weigh-in stores nothing and asks first.
- * Whether it asks depends on which spec ran first: when `export-full-day` logs Athlete One's 84.5 lb
- * yesterday before `log-bodyweight` logs their 72.5 lb today (under `fullyParallel`, either can land
- * first), today's is 14% below it and the note asks. The reverse order meets none: the note measures
- * from an earlier day only. So after the ✓ this
- * waits for the receipt OR the note's "Save N lb", and taps Save when the note shows: it stores at
- * once, where a second ✓ would be ignored inside the note's grace. Before the note ships the Save
- * never appears and the step is the plain ✓.
+ * **A far weight's note fails the step, unless the caller opts in** (BETA1-G1 3a, R6; spec L13). A ✓
+ * on a weight more than `BODYWEIGHT_SOFT_CHANGE` from the athlete's last weigh-in stores nothing and
+ * asks first ("Save N lb"). After the ✓ this waits for the receipt OR that Save, then:
+ * - **By default the note must not show**: every caller's weight is within 8% of any earlier one, or
+ *   has none before it, so a note there is a bug (a far-weight check that fires on a normal weight)
+ *   and fails here, by name, rather than being answered and passing unnoticed.
+ * - **`farNote: 'confirm'`** taps Save when the note shows: it stores at once, where a second ✓ would
+ *   be ignored inside the note's grace. Only `log-bodyweight.spec.ts` passes it. Its Athlete One today
+ *   (72.5 lb) meets the note only when `export-full-day` has logged their 84.5 lb yesterday first
+ *   (today's is then 14% below it; under `fullyParallel` either can land first), and the reverse order meets none (the
+ *   note measures from an earlier day only). So the opt-in tolerates the note; it does not require it.
  *
  * Assumes the page is already authenticated and on a profile-scoped Today (`/p/[profileId]`).
  * `timeout` is only overridden for the cold warmup; the real coverage uses the default.
@@ -158,8 +160,9 @@ export const shownWeight = (value: string) =>
 export async function logBodyweight(
   page: Page,
   value: string,
-  opts?: { timeout?: number },
+  { timeout, farNote }: { timeout?: number; farNote?: 'confirm' } = {},
 ): Promise<void> {
+  const opts = { timeout };
   const section = bodyweightSection(page);
   // A retry, or a day an earlier spec logged, arrives with the weight folded to one line (12c-iii).
   await openIfCollapsed(section, BODYWEIGHT_COPY.heading);
@@ -174,7 +177,15 @@ export async function logBodyweight(
       exact: true,
     });
     await expect(saved.or(confirm)).toBeVisible(opts);
-    if (await confirm.isVisible()) await confirm.click();
+    if (farNote === 'confirm') {
+      if (await confirm.isVisible()) await confirm.click();
+    } else {
+      // The note never leaves on its own (nothing stores until a tap), so a Save here is still there.
+      await expect(
+        confirm,
+        `a far-weight note asked about ${shownWeight(value)}; pass { farNote: 'confirm' } only where one is expected`,
+      ).toHaveCount(0);
+    }
     await expect(saved).toBeVisible(opts);
     // The ✓ that held focus has unmounted; the section's live island hands focus to Change
     // (V1-24 3b-bw, plan W6) rather than letting it drop to `<body>`.

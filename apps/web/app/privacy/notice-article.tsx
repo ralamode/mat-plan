@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 
 import { NOTICE_BLOCKS } from '@/lib/privacy/notice-content';
-import type { Block, Inline, Row } from '@/lib/privacy/notice-model';
+import { inlineText, type Block, type Inline, type Row } from '@/lib/privacy/notice-model';
 
 /**
  * PRIV-2 — the notice, rendered from the generated block model as semantic HTML.
@@ -20,7 +20,8 @@ import type { Block, Inline, Row } from '@/lib/privacy/notice-model';
  */
 export const BLOCK_CLASS = {
   h1: 'text-2xl font-semibold tracking-tight',
-  h2: 'mt-10 text-lg font-semibold tracking-tight',
+  // `scroll-mt-4`: a link to a section (`#asking-for-anything`) leaves room above its heading.
+  h2: 'mt-10 scroll-mt-4 text-lg font-semibold tracking-tight',
   h3: 'mt-6 text-base font-semibold',
   p: 'mt-4 leading-relaxed',
   ul: 'mt-4 list-disc space-y-2 ps-6 leading-relaxed',
@@ -43,6 +44,30 @@ const DD_CLASS = 'mt-1 leading-relaxed';
  */
 const PROSE_LINK_CLASS =
   'focus-visible:ring-ring rounded-sm underline underline-offset-4 outline-none focus-visible:ring-3';
+
+/**
+ * The `id` of an h2: GitHub's rule for a markdown heading's anchor (github-slugger), so a link into
+ * the page and a link into `docs/privacy/notice.md` on GitHub use the same fragment. Lower-case, drop
+ * every character that is not a letter, mark, number, connector, hyphen or space, then each space
+ * becomes `-`. "Asking for anything" → `asking-for-anything`; "Children’s data" → `childrens-data`.
+ *
+ * ⚠️ A link elsewhere names one of these ids (`NOTICE_CONTACT_ID`), so renaming a `##` heading in
+ * the notice moves its anchor: `notice-article.test.tsx` fails if that id is gone or two h2s share one.
+ */
+export function noticeHeadingId(nodes: readonly Inline[]): string {
+  return inlineText(nodes)
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '')
+    .replace(/ /g, '-');
+}
+
+/**
+ * The id of "Asking for anything", the section with the address a parent writes to. Household
+ * settings' Help link opens the notice here (`${PRIVACY_PATH}#${NOTICE_CONTACT_ID}`); the beta tester
+ * guide links to the same fragment on GitHub.
+ */
+export const NOTICE_CONTACT_ID = 'asking-for-anything';
 
 function assertNever(x: never): never {
   throw new Error(`unrenderable node: ${JSON.stringify(x)}`);
@@ -91,7 +116,7 @@ function renderBlock(b: Block, key: number): ReactNode {
       );
     case 'h2':
       return (
-        <h2 key={key} className={BLOCK_CLASS.h2}>
+        <h2 key={key} id={noticeHeadingId(b.children)} className={BLOCK_CLASS.h2}>
           {renderInline(b.children)}
         </h2>
       );

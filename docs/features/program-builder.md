@@ -382,8 +382,10 @@ flowchart LR
       when the page passes `chooseDays`**, which `program-screen.tsx` sets from
       `!!actions.changeDays`. ⚠️ The live action takes only all seven weekdays until the PR that
       wires `changeDays` drops that check, in the same PR (board answer programs-pages-1; the
-      contract owner holds it). Until then the live dialog is unchanged and sends all seven; the
-      preview's fake carries `changeDays`, so `/design/program` shows the days. With days: one
+      contract owner holds it; `app/programs/actions.test.ts` fails if `PROGRAM_ACTIONS` carries
+      `changeDays` while that check stands; a page passing other actions is not covered). Until then
+      the live dialog is unchanged and sends all seven; the preview's fake carries `changeDays`,
+      so `/design/program` shows the days. With days: one
       `DaysFieldset` between Who and Starting, **starting with no day picked** (the accepted
       prototype), a day with no workout in this program inactive and read as such ("rest"), unless
       the program has no workout on any day. **One list for everyone ticked new** (`AssignDraft` takes

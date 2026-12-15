@@ -80,6 +80,14 @@ describe('SetupScreen', () => {
     expect(lines).not.toMatch(/only (your|the) household/);
   });
 
+  it('the Clerk line names what the notice says Google gives Clerk, and nothing the app does not store', () => {
+    const [stored] = COPY.privacy;
+    expect(stored).toContain(
+      'your email address, name and profile picture from your Google account',
+    );
+    expect(stored.toLowerCase()).not.toContain('moving a workout');
+  });
+
   it('prefills the name with the default, caps it at the schema limit, and describes it', () => {
     mount(answering(SETUP_RESULTS.created));
     const input = field();
