@@ -71,6 +71,17 @@ git -C "$tmp/r" add -A && commit
 expect "two links, with a space and a tab, are both named" 1 '"one link"'
 expect "  … the second" 1 '"two\tlink"'
 
+# git stores a path as bytes. Two that differ only by a byte that is not valid UTF-8 both decode to
+# "bad�", so a list read as text names one of them; read as bytes, each is named, distinctly.
+# The index alone holds them (update-index): APFS refuses such a name on disk.
+fresh
+blob="$(printf 'a.txt' | git -C "$tmp/r" hash-object -w --stdin)"
+must git -C "$tmp/r" update-index --add --cacheinfo "120000,$blob,$(printf 'bad\377')"
+must git -C "$tmp/r" update-index --add --cacheinfo "120000,$blob,$(printf 'bad\376')"
+must test "$(git -C "$tmp/r" ls-files --stage | wc -l | tr -d ' ')" -eq 3
+expect "two links differing only by an invalid UTF-8 byte are both named" 1 '"bad\xff"'
+expect "  … the second" 1 '"bad\xfe"'
+
 # A link removed from the working tree but still in the index is still tracked.
 fresh
 ln -s a.txt "$tmp/r/gone" && git -C "$tmp/r" add gone && commit && must rm "$tmp/r/gone"
