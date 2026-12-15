@@ -127,10 +127,12 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
    #858's review), and records read for a day that moved are read again. `getDayPlan` reads the athlete list
    beside the resolver (an athlete the resolver does not find still answers `null`; the list was
    read for nothing). Inside the resolver, [day-writers.md](./day-writers.md) invariant 30. Every
-   statement is the one it was: 19 in 10 round trips instead of 18 (`day-page.reads.test.ts`).
+   statement is the one it was, plus chunk 2b's held slots: 20 in 10 round trips instead of 19 in 18
+   (`day-page.reads.test.ts`).
    **Pool ceiling:** `DB_POOL_MAX` in `packages/db/src/client.ts`, **10** connections per
    instance (pinned there, no longer pg-pool's default). A render's peak is **4 statements in
-   flight**, in one round trip only (the resolver's athlete, the athlete list, entries, clears);
+   flight**, in two round trips on a writable day (the resolver's athlete, the athlete list,
+   entries, clears; then the assignments, the logged rows, the held slots and the entries' sets);
    every other round has 3 or fewer (before PR 4 the peak was 2). Each connection is held for one
    statement, not for the render, so what counts is the statements in flight across the instance at
    one moment, not renders × 4: renders overlapping on their widest round can reach 10 together,
@@ -392,7 +394,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     row's prop at render (never a stored delta, so the page catching up counts nothing twice); only
     items with a prescription count; a row the page does not list counts in `done` and `total`
     while it reports logged; a listed extra set (`set > prescribedSets`, the contract's field) leaves
-    `total` with its un-tick, as the page drops it. **"Done ✓" and Collapse wait for the last save**
+    `total` with its un-tick, as the page drops it. A row the read lists as `unticked` (held numbers,
+    no `logged`) is not done: it is out of `done` until its ✓, and stays in `total` (`unticked-reload.test.tsx`). **"Done ✓" and Collapse wait for the last save**
     (decided 1): `start` reports the ✓ or un-tick in flight in the tap's batch (`setRowPending` with
     its kind), so the heading never reads "Done ✓" for a commit while the save that made it done is
     going; `saving` (computed in `shownProgress`'s loop: a ✓ or un-tick of a prescribed item's row
@@ -506,6 +509,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       A Move back keeps one `clientId` across a dropped attempt, whose sentence is announced with
       focus left on the button; every other answer takes the button away and focuses the line.
       No timer; it goes when the day changes or the next move replaces it; no button on a read-only day.
+      `DAY_COPY.moveLine` takes ISO days and `today` and says them itself, as the program page's
+      lines do: "on" before a date only ("is back today"), "set for" a day a workout keeps.
     - **Not here:** the missed-workout link sits under the day nav, which is the page's.
 
 30. 🔴 **Extras: each control waits on its member, and focus is handed, never pulled** (Beta 1 L11,

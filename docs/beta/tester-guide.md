@@ -46,9 +46,10 @@ Anything older than yesterday is fixed by writing to the address below.
 
 ## Something looks wrong, or you have feedback
 
-**Write to the address in the privacy notice, under "Asking for anything".** That reaches the
-maintainer. Please do not reply to the automated invitation email: replies to it are not known to
-reach anyone. Please do not post about your family in the project's public issues.
+**Write to the address in the [privacy notice](../privacy/notice.md#asking-for-anything), under
+"Asking for anything".** That reaches the maintainer. Please do not reply to the automated
+invitation email: replies to it are not known to reach anyone. Please do not post about your family
+in the project's public issues.
 
 ## Leaving, or taking a child out
 

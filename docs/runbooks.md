@@ -440,7 +440,7 @@ insert into `sessions`, `supersets` or `entries`, so all logging; meanwhile roll
 previous deployment (its code works on either schema), then re-run as below. 0025: no request-path
 statement (the only insert into `prescriptions` is the fixtures seed, and nothing reads or writes
 `prescription_quantities`), so the app keeps serving; re-run as below. 0030 (V1-9b B2-0): as 0024,
-EVERY insert into `entries` and every hide and restore, so all logging; roll Vercel back, then re-run. 0031 (lane A's VALIDATE): no request-path statement (it only scans), so the app keeps serving; a `23514` names the constraint and table, never the row (the read in [its plan](./plans/tdebt-validate-name-and-nan-checks.md) finds it), and its correction must repair the value, since a soft delete of that row is refused too; then re-run as below. 0032 (CAT-3 A1): EVERY insert into `movements` (a new item, the seed) fails `42703`; reads are unaffected and nothing reads the new tables. Roll Vercel back (old code runs on either schema) and re-dispatch `migrate.yml` at once: merges are frozen (step 2), so do not wait for a later push to retry it. A failed insert's parameters carry `movements.name`, a household's free text, so keep them out of anything shared. 0033 (Beta 1 G1 chunk 1 (a)): as 0024, EVERY insert into `entries`, `entry_sets` and `entry_set_quantities`, so all logging. It merges behind the promotion gate, so its build is normally not serving yet; if it was promoted, roll Vercel back, then re-dispatch the workflow that failed. Run no `db:correct` or erasure while it is pending: their statements lock these tables in the opposite order.
+EVERY insert into `entries` and every hide and restore, so all logging; roll Vercel back, then re-run. 0031 (lane A's VALIDATE): no request-path statement (it only scans), so the app keeps serving; a `23514` names the constraint and table, never the row (the read in [its plan](./plans/tdebt-validate-name-and-nan-checks.md) finds it), and its correction must repair the value, since a soft delete of that row is refused too; then re-run as below. 0032 (CAT-3 A1): EVERY insert into `movements` (a new item, the seed) fails `42703`; reads are unaffected and nothing reads the new tables. Roll Vercel back (old code runs on either schema) and re-dispatch `migrate.yml` at once: merges are frozen (step 2), so do not wait for a later push to retry it. A failed insert's parameters carry `movements.name`, a household's free text, so keep them out of anything shared. 0033 (Beta 1 G1 chunk 1 (a)): as 0024, EVERY insert into `entries`, `entry_sets` and `entry_set_quantities`, so all logging. It merges behind the promotion gate, so its build is normally not serving yet; if it was promoted, roll Vercel back, then re-dispatch the workflow that failed. Run no `db:correct` or erasure while it is pending: their statements lock these tables in the opposite order. 0035 (Beta 1 G1 chunk 1 (b)): EVERY insert into `program_assignment_weekdays`, so Put on, fails `42703`; reads are unaffected. It merges behind the promotion gate, as 0033. A `55P03` or `57014` is retryable: re-dispatch. **Its row guard is not:** `SQLSTATE P0001` from 0035 is the guard (its only `DO` block; the log prints no message), not a `db:correct` case, and a re-dispatch fails the same way, so freeze the queue and take it to the board ([the chunk 1 plan](./plans/beta1-g1-chunk-1-migrations.md) → § The queue, the permanent case).
 ⚠️ **Once B2 has shipped, never roll Vercel back past B2-0's deploy:** older code un-hides without
 clearing `hide_reason`, which the CHECK refuses (`23514`) on any row Clear this day hid. ⚠️ Once the migration is
 observed applied, **promote the latest deployment again**: as Vercel documents it, a rollback stops
@@ -1551,15 +1551,42 @@ throttled. Until then this alert is the consumer.
 
 Before a destructive step (a backfill, a household deletion, the fresh start): in the Neon console,
 **production project → Branches → New branch**, from the default branch at **now**, with **no compute
-attached**. Readable by the project's members only. Record its name and the expiry its procedure sets in
-the ledger (7 days after the apply for a household or an athlete; 3 for a program, workout or item),
-**never in git**.
+attached**. Readable by the project's members only. Where it is recorded depends on what it precedes,
+and it is **never in git**:
+
+- **An erasure** (a household, an athlete, a program, a workout or an item, or the fresh start): its
+  name and the expiry its procedure sets go in that erasure's ledger entry (7 days after the apply for
+  a household or an athlete; 3 for a program, workout or item; the one-time fresh start's as its
+  procedure set).
+- **Anything that is not an erasure** (a migration, such as chunk 1's M1
+  ([plan](./plans/beta1-g1-chunk-1-migrations.md) → "Maintainer steps"), or a test branch cut for
+  one, such as M2's; a backfill or retype run as a correction; a seed change): two comments on the
+  PR that ships it, in these words (`test branch` for a test branch) and with
+  **dates only**, never a time, the branch's name, host or id, nor a console screenshot:
+  - when it is cut: `restore branch cut <date>; to be deleted by <date + 7 days>`;
+  - when it is deleted: `restore branch deleted <date>`.
+
+  This is the shape of a rehearsal branch's record ([plan](./plans/td-neon-branch-rehearsal.md) →
+  "Half 2" → "The branch"), without its time. It **never goes in the deletion ledger**: each entry
+  there names one deletion target, and its reader refuses an entry without one
+  (`packages/db/scripts/restore/ledger.ts`), so such a branch there would make the next household
+  restore refuse. Its expiry is **7 days after it was cut**, whether or not the change has applied by
+  then (the cap below), and it is deleted before the cut's time of day on the delete-by date (read
+  from the console). If the merge slips past that, delete it, post its second comment, and cut a
+  new one with its own pair. The deleted comment is owed even after the PR has merged, so before
+  cutting any new restore branch, check that no earlier cut comment is past its delete-by date
+  without its deleted comment. Set Neon's own branch expiry to the delete-by date if the console
+  offers it (⚠️ unverified; OPS-3 open unknown (c)). The cut's time is read from the Neon console while the branch exists, never posted: a restore
+  from it treats every ledger entry dated on or after the cut's date as after the cut, which is
+  stricter than § "Recover prod after a bad migration" ("after the cut"), because a date alone
+  cannot order a same-day entry.
 
 - **Never attach compute to it while the destructive step's sitting is open**: it holds the same
   database name and rows as production, so it passes every gate a correction has, except the erasure
   scripts' pinned host (CX2), which refuses it on `--apply` and on the account re-check. `erase-household`'s dry run, and every other correction, would still read or write it (the one-shot fresh-start erasure is production-only in both modes).
-- **Delete it on its expiry date**, and record the deleted date. The ledger entry is kept 7 days and
-  6 hours after the apply (§ "The deletion ledger").
+- **Delete it on its expiry date**, and record the deleted date where the branch was recorded: the
+  erasure's ledger entry, or the second PR comment.
+  A ledger entry is kept 7 days and 6 hours after the apply (§ "The deletion ledger").
 - **No branch of production outlives 7 days from the point in time its data was taken from**, not
   from its own creation. A branch cut from a past point (Neon's point-in-time window reaches 6 hours
   back) expires 7 days after that point; a **child of a held branch** (a restore's schema remedy,

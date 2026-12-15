@@ -28,10 +28,10 @@ export const CAPABILITIES = {
   moves: 'pending',
   /** Change days and the dated weekday rows (chunk 2w). */
   'dated-weekdays': 'pending',
-  /** The stored value origins on a ✓ (chunk 2). */
-  'stored-value-origins': 'pending',
-  /** The un-ticked set on the day's read (chunk 2). */
-  'unticked-read': 'pending',
+  /** The stored value origins on a ✓, and the day's read of them (chunk 2a writes, 2b reads). */
+  'stored-value-origins': 'implemented',
+  /** The un-ticked set on the day's read (chunk 2b). */
+  'unticked-read': 'implemented',
   /** `entries.amended` and the `applied: false` replay of an amended ✓ (chunk 2w, owed line P79). */
   'amended-replay': 'pending',
   /** A ✓ that fills empty reps from the set before, stored `copied` (chunk 2c, spec L4). */

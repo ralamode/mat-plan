@@ -9,8 +9,9 @@ import { type Case, itemNamed, rowOf } from '../case';
  * stored set and hide stamp read directly are asserted against values written here, so a writer
  * that stored the target, or a read that echoed something else, fails.
  *
- * **These literals are today's read.** Chunk 2's origin and un-ticked PRs change them in the same
- * PR as the resolver, which is what a golden value is for.
+ * **These literals are today's read.** Chunk 2b added the read's `origins` (step 4) and the
+ * un-ticked set's `unticked` (step 6) in the same PR as the resolver, which is what a golden value
+ * is for.
  */
 
 /** The program nobody is on in the seed: Adult One has no seed profile. Its controls use it too. */
@@ -20,6 +21,8 @@ const WORKOUT = 'Run and core';
 const ITEM = 'Side plank';
 /** 25 seconds where 30 is prescribed. */
 const SENT: RowValues = { quantities: [{ slot: 'primary', unit: 'sec', value: 25 }] };
+/** How the day reads its origin back: typed, the number the person sent (chunk 2b). */
+const ORIGINS = { quantities: [{ slot: 'primary', origin: 'typed' }] };
 /**
  * What the database holds for it, written out rather than derived from `SENT`: one live row, no
  * reps, the quantity sent, stored `typed` because it differs from the target (spec L3; chunk 2a).
@@ -97,7 +100,12 @@ export const tickReadUntick: Case = {
     expect(rowOf(logged, 1)).toStrictEqual({
       set: 1,
       previous: null,
-      logged: { entryPublicId, values: SENT, prescribedText: item.prescribedText },
+      logged: {
+        entryPublicId,
+        values: SENT,
+        prescribedText: item.prescribedText,
+        origins: ORIGINS,
+      },
     });
     expect([rowOf(logged, 2).logged, rowOf(logged, 3).logged]).toStrictEqual([null, null]);
 
@@ -113,10 +121,15 @@ export const tickReadUntick: Case = {
     expect(hiddenAtSchema.safeParse(hiddenAt).success).toBe(true);
     if (hiddenAt === undefined) throw new Error('the un-tick answered no hide token');
 
-    // 6. The day reads the row unlogged; the entry is hidden at that token, with no reason (only
-    //    clearing a day writes one), and its set row is kept, live.
+    // 6. The day reads the row unlogged, holding what it held (L5); the entry is hidden at that
+    //    token, with no reason (only clearing a day writes one), and its set row is kept, live.
     const after = itemNamed(await t.readDay(), ITEM).item;
-    expect(rowOf(after, 1)).toStrictEqual({ set: 1, previous: null, logged: null });
+    expect(rowOf(after, 1)).toStrictEqual({
+      set: 1,
+      previous: null,
+      logged: null,
+      unticked: { values: SENT, origins: ORIGINS },
+    });
     expect(await stored.hide(entryPublicId, hiddenAt)).toStrictEqual({
       atToken: true,
       reason: null,
