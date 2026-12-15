@@ -192,26 +192,34 @@ ignoreExisting: false, expiresInDays: ADMIT_DAYS })`) and **delete**
      nothing written. `--recover` writes the admission and sends nothing, and only for that exact
      verified-primary match; a secondary, unverified or second match refuses (A3, RG50(d)).
   3. **The invitations for that address:**
-     - exactly one with `status === 'pending'` and `revoked !== true` → "matching pending, confirmed
-       usable", whoever made it (a run that crashed between its two steps, or the maintainer approving
-       a Waitlist entry in the dashboard, spec `:448-449`): write the admission, send nothing
-       (RG50(a)). Its expiry is no later than the invitation's `createdAt` plus `ADMIT_DAYS`, so it
-       never outlives what the run created;
+     - exactly one with `status === 'pending'`, `revoked !== true` and `createdAt` plus `ADMIT_DAYS`
+       at least one day ahead → "matching pending, confirmed usable", whoever made it (a run that
+       crashed between its two steps, or the maintainer approving a Waitlist entry in the dashboard,
+       spec `:448-449`): write the admission, send nothing (RG50(a)). Its expiry is the invitation's
+       `createdAt` plus `ADMIT_DAYS`, so it never outlives an invitation the correction created. A
+       dashboard invitation's own expiry cannot be read (the SDK's `Invitation` has none), so that
+       one can outlive the admission until the purge or `--remove` deletes it;
+     - a pending one older than that → nothing written, reported as its own row; the operator runs
+       `--remove`, then a plain admit (a test and a mutation for it);
      - a `revoked` or `expired` one and no pending one → nothing written (RG50(c)), unless `--fresh`;
        the operator's other route is `--remove`, then a plain admit;
      - two pending, an unknown status or a missing field → fail closed.
-  4. **Act.** Without `--fresh`: create the invitation, then write the admission → "created". With
-     `--fresh` (step 1 found the expired row): delete that address's invitations, any status, create a
+  4. **Act.** `--fresh` refuses unless step 1 found an expired row, and refuses when step 3 found a
+     usable pending invitation (that row is step 3's: no second email). Without `--fresh`: create the
+     invitation, then write the admission → "created". With `--fresh`: delete that address's invitations, any status, create a
      new one, then replace the row (delete the expired one, insert the new one) in one transaction. A
      create error (a race between the read and the create included) fails closed; a re-run reads the
      result. One test per RG50 vector.
      Any throw, timeout or permission failure → fail closed (RG49): nothing written; the output names
      K13's row and the HTTP status and Clerk's error `code` only. Pending alone is never taken as usable
      (A5): only the conjunction above, and anything it cannot confirm fails closed.
-- **Two runs at once** (RG50(f)). Each run checks out **one dedicated client** (`pool.connect()`)
-  and holds it to the end: a pooled query could land the lock on a connection the pool then closes
+- **Two runs at once** (RG50(f)). Each run checks out **one dedicated client** (`db.$client.connect()`,
+  then `drizzle(client)` for its queries; `correction.run` receives drizzle over the pool) and holds it
+  to the end: a pooled query could land the lock on a connection the pool then closes
   while idle (`client.ts:75-80` sets no `idleTimeoutMillis`, so pg's default applies), which releases
-  it. On that client, `pg_try_advisory_lock` with a key added to `writers/locks.ts`; a run that finds
+  it. On that client, `pg_try_advisory_lock` with a key added to `writers/locks.ts`, whose header
+  (`:5-8`, "transaction-scoped locks only") gains the one session-scoped exception and why it is safe
+  (a script on a direct connection, never behind PgBouncer); a run that finds
   it held refuses. Every write runs on that client, after a `pg_locks` check that it still holds the
   lock; `finally` releases it. A 2w0 case proves a second run refuses. The partial unique key
   `uq_admissions_live_create_email` is the backstop: its `23505` aborts the transaction, so the run
@@ -220,6 +228,8 @@ ignoreExisting: false, expiresInDays: ADMIT_DAYS })`) and **delete**
   second (rule-7 departure: the invitation is outside the transaction, named in
   `corrections/README.md`); a crash between them leaves a pending invitation that the next admit
   reads as "matching pending" and completes, or that `--remove` deletes.
+  - **Every delete matches the address exactly** (trimmed, lower-cased), on the delete path itself:
+    `query: e` is a search and can return other addresses. A mutation drops the exact match.
   - `--remove` (one address, from `ADMIT_EMAIL`): deletes its unused admission and every invitation
     for it, any status. It is the undo of an admit and the runbook's "remove the unused admission"
     (`runbooks.md:2403`, `:3883`).
@@ -236,11 +246,16 @@ ignoreExisting: false, expiresInDays: ADMIT_DAYS })`) and **delete**
     `--purge --apply` prints after its deletes, from reads only; acting on one is `--remove` for that
     address, never a sweep.
   - PURGE-1's optional ask (remove the Waitlist entry at `--apply`) is declined for 2w: production's
-    Waitlist entries are read in the dashboard, and the runbook's step stays by hand.
+    Waitlist entries are read in the dashboard, and the runbook's step stays by hand. The `--remove`
+    and `--purge` runbook steps say to check the Waitlist for each address: whether deleting a
+    Waitlist approval's invitation removes its entry is unverified, an assumption 2w2 checks on the
+    development instance.
 - **The consent-form step needs the due addresses** (`runbooks.md:3979-3990`). The purge's dry run
   prints them only with `--show-due-addresses`, as one marked block on stdout. The flag refuses unless
   `process.stdout.isTTY` is true and `CI` is unset, so a redirect, a pipe, CI or a captured shell gets
-  nothing; it also refuses beside `--apply`. The runbook says to clear the terminal after step 1. Tests
+  nothing; it also refuses beside `--apply`. The check proves no redirect or pipe, not that the terminal itself is unrecorded: the runbook says
+  not to run it under a recorded session (`script`, a multiplexer's pipe, terminal logging) and to
+  clear the terminal after step 1. Tests
   pin both refusals and that no other mode or path prints an address; a mutation drops the TTY check.
 - **Nothing reaches the output raw** (`correct.ts:98-108` prints message, cause and stack). The
   correction's whole body, its own code included, runs inside one wrapper that rethrows through
@@ -284,16 +299,29 @@ barrier between statements, not a sleep). One proof of the harness itself: two `
 row, the second waits, shown by `pg_locks`.
 
 - **Local only.** `assertLocalDbUrl` moves from `apps/web/scripts/embedded-pg.ts:65` to
-  `packages/db/scripts/local-db.ts`, which `embedded-pg.ts` then imports (the dependency stays
-  `apps/web` → `packages/db`). The runner calls it before it connects, so a shell holding
+  `@mat-plan/shared`, beside `isLocalDbHost`, which `embedded-pg.ts:9` already imports from there
+  (`packages/db` exports only `.`, so a script there is not importable by `apps/web`). The runner calls it before it connects, so a shell holding
   production's URL gets a refusal, never a test row; a test passes a Neon-shaped URL.
 - **Where it runs.** Locally, `pnpm --filter web db:concurrency:local` boots `embedded-pg` and hands
   the runner its URL; in CI, a step in the e2e job against its Postgres service, **outside** the
-  `steps.guard.outputs.skip` condition and `ci-skip-e2e` (`ci.yml:503-527`), so neither skips it.
+  `steps.guard.outputs.skip` condition and `ci-skip-e2e` (`ci.yml:503-527`), so neither skips it. The
+  pnpm and Node setup steps are gated on that condition too (`:527` on), so 2w0 un-gates them (they
+  are cheap) rather than duplicating them.
   The e2e job is not a required check, so until it is, the shipit's "CI green" is this step's gate.
-- **Race mutations.** `db:mutations` lets a patch name `db:concurrency` as its runner, so a mutation
-  only an interleaving reaches (setup's re-check, the move cap, the admit lock) turns this runner
-  red rather than standing as a patch `db:verify` cannot catch.
+- **Race mutations.** A mutation only an interleaving reaches (setup's re-check, the move cap, the
+  admit lock) must turn this runner red, not stand as a patch `db:verify` cannot catch. Today
+  `mutations.mjs:285` runs `db:verify` only, the `mutations` shards have no Postgres
+  (`ci.yml:688-722`), and `--verify-reports` wants every committed patch exactly once (`:358-390`).
+  So 2w0 changes:
+  - `packages/db/scripts/mutations.mjs`: a per-patch `.runner` file (`verify`, the default, or
+    `concurrency`); `--runner verify|concurrency` selects which patches a run applies; the report
+    check counts both sets, so a race patch is neither skipped nor run twice;
+  - `mutations.test.sh` and the mutations README;
+  - `.github/workflows/ci.yml`: the shards pass `--runner verify`; the e2e job's concurrency step
+    runs `db:mutations --runner concurrency` against its Postgres service, and `mutations-total`
+    reads its report;
+  - `pnpm verify` runs `--runner verify` only; a race patch is proved locally by
+    `db:concurrency:local` with `--only <n>`.
 - Later PRs add their cases here: RG02's second half and the ✓ against a move home (2w6), P3's cap
   (2w6), setup's race (2w1), RG50(f) and the lock refusal (2w2). Lenses: correctness, security (a
   workflow change).
@@ -370,15 +398,15 @@ screen. Screenshots at three widths.
 
 ### 2w4 · Each athlete's weekdays are dated, and logging joins the lock domain (P1's read half)
 
-| File                                                                                                              | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/db/src/writers/program/assign.ts`                                                                       | Put on writes `effective_from` (the start day), still all seven (the check stays, `lane/contract-shapes/change-days-order`)                                                                                                                                                                                                                                                                                                                                                     |
-| `packages/db/src/queries/program-assignments.ts`, `queries/program/*`                                             | `assignmentDueOn` and the day's read take the rows effective on the day: `coalesce(w.effective_from, a.active_from) <= day AND (w.effective_to IS NULL OR w.effective_to >= day)` (c1 `:406-409`); `ProgramView.athletes[].days` gets its producer                                                                                                                                                                                                                              |
-| `packages/db/src/writers/day/log-row.ts`, `amend-row.ts`; docblocks `writers/hide.ts:599-603`, `erase.ts:141-145` | The ✓ refuses `not_scheduled` when the day is not among the athlete's weekdays effective that day, at the step K12 names. ✓, un-tick, re-tick (in `log-row.ts`, before un-tick's due check `:565-581`, not in the shared `hideEntries`) and Change take the profile `FOR SHARE` first, profile before entries (spec `:887-897`), each under `setLocalLockTimeout` as the clear is (`hide.ts:612`), so a ✓ cannot hang behind an erasure; the two docblocks name the new lockers |
-| `packages/db/scripts/verify/program.ts`, `day.ts`, `day-plan.ts`, `schema.ts`                                     | On seeded subsets: the read and the ✓ follow the dated rows; the NULL-start fallback and both inclusive bounds; a past day's list is unchanged after a later dated row (P1's last line); the lock's mode and order pinned from source; every fixture that inserts weekday rows, listed by grep in the PR (today `verify/schema.ts:2312`, `:2417`, `:2574`, `:2825`, `verify/day-plan.ts:413-414`), dated, one kept undated for the fallback                                     |
-| `apps/web/lib/dal/program/*`, `day-page.reads.test.ts`                                                            | The new field passed through; the resolver's round count re-pinned if it changes                                                                                                                                                                                                                                                                                                                                                                                                |
-| `docs/milestones/beta-1.md`                                                                                       | The Gantt's slice 3 split, if Needs a decision 2 is approved                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `docs/privacy/data-inventory.md`                                                                                  | The weekday rows are now dated (O4; `schema.ts` says it owes a privacy re-read). Not yet a child's own schedule: every row is all seven until 2w9                                                                                                                                                                                                                                                                                                                               |
+| File                                                                                                                      | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/db/src/writers/program/assign.ts`                                                                               | Put on writes `effective_from` (the start day), still all seven (the check stays, `lane/contract-shapes/change-days-order`)                                                                                                                                                                                                                                                                                                                                                     |
+| `packages/db/src/queries/program-assignments.ts`, `queries/program/*`                                                     | `assignmentDueOn` and the day's read take the rows effective on the day: `coalesce(w.effective_from, a.active_from) <= day AND (w.effective_to IS NULL OR w.effective_to >= day)` (c1 `:406-409`); `ProgramView.athletes[].days` gets its producer                                                                                                                                                                                                                              |
+| `packages/db/src/writers/day/log-row.ts`, `amend-row.ts`; docblocks `writers/hide.ts:599-603`, `erasure/erase.ts:141-145` | The ✓ refuses `not_scheduled` when the day is not among the athlete's weekdays effective that day, at the step K12 names. ✓, un-tick, re-tick (in `log-row.ts`, before un-tick's due check `:565-581`, not in the shared `hideEntries`) and Change take the profile `FOR SHARE` first, profile before entries (spec `:887-897`), each under `setLocalLockTimeout` as the clear is (`hide.ts:612`), so a ✓ cannot hang behind an erasure; the two docblocks name the new lockers |
+| `packages/db/scripts/verify/program.ts`, `day.ts`, `day-plan.ts`, `schema.ts`                                             | On seeded subsets: the read and the ✓ follow the dated rows; the NULL-start fallback and both inclusive bounds; a past day's list is unchanged after a later dated row (P1's last line); the lock's mode and order pinned from source; every fixture that inserts weekday rows, listed by grep in the PR (today `verify/schema.ts:2312`, `:2417`, `:2574`, `:2825`, `verify/day-plan.ts:413-414`), dated, one kept undated for the fallback                                     |
+| `apps/web/lib/dal/program/*`, `day-page.reads.test.ts`                                                                    | The new field passed through; the resolver's round count re-pinned if it changes                                                                                                                                                                                                                                                                                                                                                                                                |
+| `docs/milestones/beta-1.md`                                                                                               | The Gantt's slice 3 split, if Needs a decision 2 is approved                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `docs/privacy/data-inventory.md`                                                                                          | The weekday rows are now dated (O4; `schema.ts` says it owes a privacy re-read). Not yet a child's own schedule: every row is all seven until 2w9                                                                                                                                                                                                                                                                                                                               |
 
 Mutations: the read ignores `effective_to`; the read drops the `coalesce` fallback; the ✓ skips the
 weekday check; Put on writes no `effective_from`; a logging write skips the profile lock. c1's grep
@@ -561,7 +589,8 @@ its option A and imports 2w2's count module).
    Delta updates those lines and 2w10 is unblocked; if not, 2w10 waits.
 4. **The admit correction's three prerequisites (D7)**: the port, the devDependency and the
    key-target pairing; read-first outcomes; delete (not revoke) on purge and removal, only for the addresses a run names (no stamp: the correction sends Clerk the email and nothing else); and the purge's TTY-only
-   `--show-due-addresses` block, the one place an address is printed. The spec says the correction's plan is not approved without them.
+   `--show-due-addresses` block, the one place an address is printed; and `ADMIT_DAYS`, the
+   admission's lifetime, which K13 leaves unset (proposed: 14 days). The spec says the correction's plan is not approved without them.
 5. **2w9 after 2w8.** The milestone draws extras after the days writers; this plan puts Change days
    after extras because of D3's key. Approve the order, or hold extras until 2w9.
 6. **Thirteen PRs, over the spec's 7–11.** 2w0 (the real-Postgres runner) and 2w2b (the e2e seam,
@@ -637,4 +666,22 @@ admission leaves the invitations of a live create one (correctness); (j) waits f
 timeout and docblocks (db-safety); a Vercel rollback barred past the dated deploy (db-safety); the
 matrix file's path (security NIT). **Owed as a Tech-Debt (Beta 1) row, not fixed here:** `restore/plan.ts:36`, for chunk 1's M4.
 
-**Round 3**: the fix-only re-check of V–AB by the lenses that raised them.
+**Round 3** (2026-12-14, head `da0804c1`; fix-only, `effort: medium`): privacy (Fable) P0 0 · P1 0 ·
+P2 2, 2/2 resolved; security (Opus) P0 0 · P1 0 · P2 2, 5/5; db-safety (Fable) P0 0 · P1 1 · P2 2,
+7/8; correctness (Opus) P0 0 · P1 1 · P2 3, 7/7, with RG49 and RG50 (a)–(f) walked through the new
+steps. Both new P1s checked against the code; both hold.
+
+| #   | Finding (raised by)                                                                                                                    | Verdict | Fix                                                                     |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------- |
+| AC  | "A patch can name `db:concurrency`" does not work: `mutations.mjs:285` runs `db:verify` only; shards have no Postgres (db-safety)      | P1      | 2w0: a per-patch runner, `--runner`, both sets counted, CI and `verify` |
+| AD  | A dashboard invitation older than `ADMIT_DAYS` but still pending yields an already-expired admission reported as success (correctness) | P1      | D7 step 3: usable only with a day left; older is its own refusal        |
+
+**P2s, taken:** a recorded terminal named in the runbook (privacy); the Waitlist entry checked by hand
+and Clerk's behaviour named as an assumption (privacy); `assertLocalDbUrl` in `@mat-plan/shared`
+(security); the CI setup steps un-gated (security); the exact match on the delete path, with a
+mutation (security); the session-lock exception in `locks.ts`'s header and how the dedicated client
+is obtained (db-safety); `erasure/erase.ts`'s path (db-safety); a dashboard invitation can outlive its
+admission, said (correctness); `--fresh` refused with no expired row or beside a usable pending one
+(correctness); `ADMIT_DAYS` given a value, under Needs a decision 4 (correctness).
+
+**Round 4**: the fix-only re-check of AC (db-safety) and AD (correctness).
