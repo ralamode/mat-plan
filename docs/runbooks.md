@@ -3535,9 +3535,13 @@ name.** Read:
   `assignments` and `copies` count only another household's: the household's own athletes on the
   program are the `on the program:` line below, and its own copies are kept.
 - **A `pre-flight (…, foreign) …: --apply WILL refuse` line:** another household's row. Tell the
-  household nothing, start no clock, and record `held: maintainer`; the script runs once the
-  maintainer's correction has cleared that row. With both halves non-zero, only this line prints:
-  **the foreign one decides.**
+  household nothing, start no clock, and record `held: maintainer`. **That row is never cleared by
+  us:** the maintainer neither deletes nor moves another household's history, an assignment of any
+  state (open, closed or hidden) included. While it refers to the workout the removal stays held, and
+  the household is told as "A hold has a limit" (below) says; the script runs only once the row is
+  gone by that household's own doing, or the removal is done by hand, only with that household's say
+  _(maintainer, 2026-12-15)_. With both halves non-zero, only this line prints: **the foreign one
+  decides.**
 - **A `pre-flight (…, own) …: --apply WILL refuse` line, and no foreign one:** the workout goes back
   to the owner, told who and offered the alternative. Who: report (2), and for `targets` this case's
   STOP 1 `target` arm, run on its own, with `p.household_id = :H` and `t.profile_id, count(*)` selected, grouped by
@@ -3821,8 +3825,8 @@ follows an athlete erasure (no second branch is cut, and a replay re-applies it 
 has its own 3-day branch; a `refused: asked again`
 entry until the household answers (asked once more; with no answer 30 days after that question it
 counts as keep, and the entry is deleted), then as this section's program case; a `held: maintainer`
-one until step 5a (for a workout or an item, its script) has run for it, then as `committed`. **A hold has a limit:** when the maintainer's
-correction has not let it run within 7 days of the request's answer, the household is told only
+one until step 5a (for a workout or an item, its script) has run for it, then as `committed`. **A hold has a limit:** when it has not
+been able to run within 7 days of the request's answer, the household is told only
 that the program, workout or item could not be removed yet, and asked again (keep it, or wait); from then it is
 `refused: asked again`, with its 30 days. A `withdrawn` entry is deleted then. **An entry holding a
 `clear the name` answer that has not run** is kept until the name is cleared, that copy is
