@@ -557,8 +557,9 @@ jobs:
           mkdir -p "$(dirname "$REPORT")"
           pnpm --filter @mat-plan/db db:mutations --runner concurrency --report "$REPORT"
 
-      # `always()`, so a smoke that fails later never hides that the race mutations ran. A failed
-      # mutation step writes no report, and `mutations-total` then names its patches "never run".
+      # `always()`, so the upload runs even when the race step failed: that step then wrote no report,
+      # and `mutations-total` names its patches "never run". ⚠️ Not on a re-run: an earlier attempt's
+      # artifact survives one with no files (Tech-Debt (Beta 1): "A re-run of the e2e job can leave…").
       - name: Upload what the race mutations ran
         if: always() && steps.scopes.outputs.run_mutations != 'false'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -830,7 +831,7 @@ jobs:
         run: bash .github/scripts/upgrade-selftest.sh "$RUNNER_TEMP/base"
 
   # ── The mutation proof, sharded (DX-18 D6) ────────────────────────────────────────────────────
-  # Each patch in packages/db/scripts/mutations/ is applied in turn and db:verify must go RED on its
+  # Each patch in packages/db/scripts/mutations/ is applied in turn and its gate (db:verify; the race ones, db:concurrency in `e2e`) must go RED on its
   # named assertion (mutations.mjs). Its own jobs, not steps in `quality`: a matrix needs a job, and
   # keeping the shards out of `quality` keeps that gate minutes long. No check is required, so this
   # changes no merge rule. PGlite: no database, no secret.

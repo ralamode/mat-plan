@@ -243,7 +243,11 @@ function endOrphan(pgid) {
     .map((line) => line.trim().match(/^(\d+)\s+(.*)$/))
     .filter((m) => m && Number(m[1]) === pgid)
     .map((m) => m[2]);
-  if (members.some((c) => /db:verify|db:concurrency|pnpm|tsx|verify\.ts|runner\.ts/.test(c))) {
+  if (
+    members.some((c) =>
+      /db:verify|db:concurrency|pnpm|tsx|verify\.ts|concurrency\/runner\.ts/.test(c),
+    )
+  ) {
     endGroup(pgid);
   }
 }
