@@ -961,7 +961,22 @@ against its fixture until the answer lands.
 | e2e: `day-page.spec.ts`; the two `program-builder*` specs                                                                                                                                | Lane L; lane P (spec § Delta 3)                          | The contract owner's real-only cases go in spec files of their own                                                                                                                                                                                                                                                |
 | Shared UI: `components/ui/`, `components/movements/`, `components/undo-line.tsx`, `lib/constants.ts`, `lib/a11y/`                                                                        | Contract owner, integration                              | Also `lib/program-routes.ts`, `lib/arrival.ts` (client state, never a Server Component's import) and `lib/date.ts`, moved out of lane P (chunk 0 PR 13). New G1a strings go to the three lane modules (the plan's PR 9). A change to one of these files is asked for                                              |
 | Shared e2e and tooling helpers that import lane names: `e2e/steps.ts`, `e2e/contexts.ts`, `e2e/movement-picker.a11y.spec.ts`, `e2e/sheet-csp.spec.ts`, `scripts/screenshot-ephemeral.ts` | Contract owner                                           | A lane's new step lives in its own spec or a step module on its own list. A lane that renames an export one of these imports keeps the old name as an alias in its PR, so `quality` stays green; the contract owner's follow-up moves the importer and drops the alias (spec § Delta 7, decision 4)               |
+| A contract test that imports a lane name: `lib/dal/program/picker.test.ts` (lane P's `editor-draft`)                                                                                     | Contract owner                                           | The same alias rule as the row above. It is the contract owner's through `lib/dal/`, `program-writers.md`'s                                                                                                                                                                                                       |
 | This file's chart                                                                                                                                                                        | Contract owner                                           | The chart's own rule, above                                                                                                                                                                                                                                                                                       |
+
+**What each shared helper imports from a lane** (the reverse edges, read from `main` on 2026-12-14).
+A lane that renames one of these exports keeps the old name as an alias, as the two rows above say:
+
+- Lane L: `components/day/day-copy.ts`, imported by `e2e/steps.ts` and `scripts/screenshot-ephemeral.ts`;
+  `components/day/weigh-in-copy.ts`, imported by `e2e/steps.ts`.
+- Lane P: `components/program-builder/builder-text.ts`, imported by `e2e/steps.ts`,
+  `e2e/movement-picker.a11y.spec.ts`, `e2e/sheet-csp.spec.ts` and `scripts/screenshot-ephemeral.ts`;
+  `move-copy.ts`, imported by `scripts/screenshot-ephemeral.ts`; `editor-draft.ts`, imported by
+  `lib/dal/program/picker.test.ts`.
+- Lane O: `components/onboarding/onboarding-copy.ts`, imported by `scripts/screenshot-ephemeral.ts`.
+- `e2e/contexts.ts` imports no lane module (only `lib/constants.ts`).
+
+To check the list again, grep these files' imports for `components/(day|program-builder|onboarding)/`.
 
 #### Where a feature crosses lanes: the handoffs
 
