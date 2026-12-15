@@ -5,6 +5,7 @@ import {
   type DayRow,
   type DayWorkout,
   hasSetRows,
+  type HeldRow,
   ON_PROGRAM,
   type RowValues,
   showsOnlyLogged,
@@ -26,6 +27,7 @@ import {
   workoutIsLive,
 } from '../../writers/ownership';
 import { rowDayOpen } from './day-window';
+import { heldEntriesOnDay, heldSlotKey } from './held-row';
 import {
   liveQuantities,
   type PrescriptionQuantityRow,
@@ -34,7 +36,7 @@ import {
 import { previousKey, type PreviousKey, previousRows } from './previous';
 import { byFirstLogged, programItemKey, programRowOf } from './program-rows';
 import { type DayAssignment, dayAssignments, type WeekSlot, weekSlotsOn } from './scheduled';
-import { readRowValues } from './stored-row-values';
+import { readStoredRows } from './stored-row-values';
 
 /**
  * FAM-1 step 12a — **the day resolver**: an athlete and a day → the `DayPlan` the day page shows,
@@ -53,8 +55,8 @@ import { readRowValues } from './stored-row-values';
  * Returns `null` for a profile that is not live in the scope, uniform with a missing one (no oracle).
  *
  * 🔴 **`exec` must be a POOL in the app** (PERF-3 PR 4, invariant 30 in
- * [day-writers.md](../../../../../docs/features/day-writers.md)). The resolver sends up to two
- * queries at once on whatever it is given. On the app's `db` (a pg `Pool`) each takes its own
+ * [day-writers.md](../../../../../docs/features/day-writers.md)). The resolver sends up to three
+ * queries at once on whatever it is given (two on a day that is not writable). On the app's `db` (a pg `Pool`) each takes its own
  * connection. On a single node-postgres client or transaction they would be queued on one
  * connection by pg 8, which warns that calling `query` on a client already executing one is
  * deprecated, and pg 9 drops that queueing: the same trigger as `docs/tech-debt.md` → "The
@@ -166,24 +168,29 @@ export async function resolveDayPlan(
   // it was, with the same arguments: only when it starts moved (day-writers.md invariant 30). The
   // logged rows' promise is read by both of its readers inside the one awaited `Promise.all`, so a
   // failure on either side rejects this call and nothing is left to reject unobserved.
+  //
+  // Beta 1 G1 chunk 2b (plan D8): on a writable day the held slots are read beside the logged rows,
+  // and the held entries' numbers and origins ride the logged rows' one stored-values read, so the
+  // un-ticked sets add one statement and no round trip.
   const loggedRead = loggedRows(exec, scope, profile.id, day);
-  const [anchors, values] = await Promise.all([
+  const heldRead = writable
+    ? heldEntriesOnDay(exec, profile.id, day)
+    : Promise.resolve(new Map<string, number>());
+  const [anchors, { stored, held }] = await Promise.all([
     Promise.all([liveAnchor(exec, scope, profile.id, { day, today }), loggedRead]).then(
       async ([live, logged]) => ({ ...live, logged, ...(await itemsOf(live.slots, logged)) }),
     ),
-    loggedRead.then((logged) =>
-      readRowValues(
-        exec,
-        logged.map((r) => r.id),
-      ),
-    ),
+    Promise.all([loggedRead, heldRead]).then(async ([logged, held]) => ({
+      held,
+      stored: await readStoredRows(exec, [...logged.map((r) => r.id), ...held.values()]),
+    })),
   ]);
   const { assignments, current, onDay, slots, logged, prescriptions, movements } = anchors;
   const programOfBlock = new Map(onDay.map((p) => [p.blockId, p.programPublicId]));
 
   // E3: a live entry with no live set is a broken row.
   for (const row of logged) {
-    if (!values.has(row.id)) throw new Error(`program row entry ${row.id} has no live set`);
+    if (!stored.has(row.id)) throw new Error(`program row entry ${row.id} has no live set`);
   }
 
   // Group the logged rows by workout: its id, or, once it is purged, its session.
@@ -198,6 +205,7 @@ export async function resolveDayPlan(
 
   const drafts: WorkoutDraft[] = [
     ...slots.map((slot) => ({
+      workoutId: slot.workoutId,
       programPublicId: programOfBlock.get(slot.blockId)!,
       workoutPublicId: slot.workoutPublicId,
       label: slot.label,
@@ -231,6 +239,8 @@ export async function resolveDayPlan(
             first.workoutId !== null && first.workoutLive
               ? prescriptions.filter((p) => p.workoutId === first.workoutId)
               : [],
+          // Shows only logged rows, so it holds no un-ticked set.
+          workoutId: null,
           rows,
         };
       }),
@@ -250,7 +260,7 @@ export async function resolveDayPlan(
   const previous = await previousRows(exec, profile.id, day, keys);
 
   const workouts = drafts
-    .map((d) => dayWorkout(d, { movements, values, previous, writable }))
+    .map((d) => dayWorkout(d, { movements, stored, held, previous, writable }))
     // On a day that shows only logged rows, a workout with none is absent.
     .filter((w, i) => drafts[i].showing !== 'logged' || w.items.length > 0);
 
@@ -586,6 +596,8 @@ function supervisionOf(movement: Movement): Pick<DayItem, 'supervision'> {
 
 /** A workout the page lists, before its items are built. */
 type WorkoutDraft = {
+  /** The scheduled workout's internal id, which keys its held slots; `null` for one that left the week. */
+  workoutId: number | null;
   programPublicId: string | null;
   workoutPublicId: string | null;
   label: string | null;
@@ -666,19 +678,51 @@ function snapshotOf(row: LoggedRow): string {
   return row.snapshot;
 }
 
-function loggedOf(row: LoggedRow, values: ReadonlyMap<number, RowValues>): DayRow['logged'] {
+/** D7: the stored numbers, and their origins when any is stored (a pre-G1 row has none). */
+function loggedOf(row: LoggedRow, stored: ReadonlyMap<number, HeldRow>): DayRow['logged'] {
+  const { values, origins } = stored.get(row.id)!;
   return {
     entryPublicId: row.publicId,
-    values: values.get(row.id)!,
+    values,
     prescribedText: snapshotOf(row),
+    ...(origins ? { origins } : {}),
   };
+}
+
+/**
+ * D8: a row's `unticked`, set here, where the row is assembled, so a row a racing ✓ made live
+ * carries `logged` and never both. Only on a writable day's scheduled workout, only for a PRESCRIBED
+ * set (1..N, or a one-row type's one row), and only where D5's day form holds the slot. An added
+ * set's or a removed prescription's hidden row is on no list (P78): an added set beyond N shows
+ * only while it is logged (R3), and a removed prescription has no live item.
+ */
+function untickedOf(
+  draft: WorkoutDraft,
+  prescription: LivePrescription,
+  set: number,
+  prescribedSets: number | null,
+  ctx: {
+    stored: ReadonlyMap<number, HeldRow>;
+    held: ReadonlyMap<string, number>;
+    writable: boolean;
+  },
+): HeldRow | undefined {
+  if (!ctx.writable || draft.showing !== 'all' || draft.workoutId === null) return undefined;
+  if (set > (prescribedSets ?? 1)) return undefined;
+  const entryId = ctx.held.get(heldSlotKey(draft.workoutId, prescription.id, set));
+  if (entryId === undefined) return undefined;
+  const row = ctx.stored.get(entryId);
+  if (!row) throw new Error(`held program row entry ${entryId} has no live set`);
+  return row;
 }
 
 function dayWorkout(
   draft: WorkoutDraft,
   ctx: {
     movements: ReadonlyMap<number, Movement>;
-    values: ReadonlyMap<number, RowValues>;
+    stored: ReadonlyMap<number, HeldRow>;
+    /** The held slots' entries (`heldEntriesOnDay`); empty on a day that is not writable. */
+    held: ReadonlyMap<string, number>;
     previous: ReadonlyMap<string, RowValues>;
     writable: boolean;
   },
@@ -707,15 +751,20 @@ function dayWorkout(
       quantities: liveQuantities(prescription.id, prescription.quantities),
     });
     const hasSets = hasSetRows(movement.trackingType);
+    const prescribedSets = prescribedSetsOf(prescription, movement.trackingType);
     const all = setsOf(prescription, movement.trackingType, draft.rows).map((set) => {
       // R7: a one-row type has exactly one row, whatever its entries' set numbers.
       const entry = hasSets ? mine.find((r) => r.set === set) : firstOf(mine, true);
+      const logged = entry ? loggedOf(entry, ctx.stored) : null;
+      const unticked =
+        logged === null ? untickedOf(draft, prescription, set, prescribedSets, ctx) : undefined;
       return {
         set,
         previous: ctx.writable
           ? (ctx.previous.get(previousKey({ movementId: prescription.movementId, set })) ?? null)
           : null,
-        logged: entry ? loggedOf(entry, ctx.values) : null,
+        logged,
+        ...(unticked ? { unticked } : {}),
       };
     });
     progress.total += all.length;
@@ -777,7 +826,7 @@ function dayWorkout(
       superset: null,
       rows: [...rows]
         .sort(byFirstLogged(true))
-        .map((row) => ({ set: row.set!, previous: null, logged: loggedOf(row, ctx.values) })),
+        .map((row) => ({ set: row.set!, previous: null, logged: loggedOf(row, ctx.stored) })),
     });
   }
 

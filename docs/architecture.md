@@ -545,7 +545,8 @@ flowchart TB
   subgraph LOGGED["Logged branch — anchored on the athlete (E1)"]
     E["entries: programRowOf(profile, day) ∧ movement_id IS NOT NULL (E4) ∧ live (E3)"]
     J["⟕ scoped workout, ⟕ scoped prescription<br/>(each ⋈ its own block: athleteTemplateBlockIn)<br/>WHERE a set FK resolved in scope, and the session is the athlete's own,<br/>else the row is dropped"]
-    V["readRowValues: one live set per row, else throw"]
+    H["heldEntriesOnDay (un-ticked slots)<br/>writable days only"]
+    V["readStoredRows (values + origins): one live set per row, else throw"]
   end
   M["movements: movementIsAvailableTo(scope) (E2)"]
   PV["previousRows: same profile, movement, set; before the day;<br/>latest day, then created_at, then id (writable days only)"]
@@ -554,6 +555,7 @@ flowchart TB
   DAL --> P --> W
   W --> A --> S --> PR
   W --> E --> J --> V
+  W -->|"writable only"| H --> V
   J -->|"live workouts that left the week"| PR
   PR --> M
   J --> M

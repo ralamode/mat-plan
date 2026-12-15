@@ -127,10 +127,12 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
    #858's review), and records read for a day that moved are read again. `getDayPlan` reads the athlete list
    beside the resolver (an athlete the resolver does not find still answers `null`; the list was
    read for nothing). Inside the resolver, [day-writers.md](./day-writers.md) invariant 30. Every
-   statement is the one it was: 19 in 10 round trips instead of 18 (`day-page.reads.test.ts`).
+   statement is the one it was, plus chunk 2b's held slots: 20 in 10 round trips instead of 19 in 18
+   (`day-page.reads.test.ts`).
    **Pool ceiling:** `DB_POOL_MAX` in `packages/db/src/client.ts`, **10** connections per
    instance (pinned there, no longer pg-pool's default). A render's peak is **4 statements in
-   flight**, in one round trip only (the resolver's athlete, the athlete list, entries, clears);
+   flight**, in two round trips on a writable day (the resolver's athlete, the athlete list,
+   entries, clears; then the assignments, the logged rows, the held slots and the entries' sets);
    every other round has 3 or fewer (before PR 4 the peak was 2). Each connection is held for one
    statement, not for the render, so what counts is the statements in flight across the instance at
    one moment, not renders × 4: renders overlapping on their widest round can reach 10 together,

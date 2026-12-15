@@ -1,0 +1,14 @@
+diff --git a/packages/db/src/queries/day/held-row.ts b/packages/db/src/queries/day/held-row.ts
+index 6835835e..ac0e066c 100644
+--- a/packages/db/src/queries/day/held-row.ts
++++ b/packages/db/src/queries/day/held-row.ts
+@@ -84,7 +84,8 @@ export async function heldEntriesOnDay(
+     .innerJoin(s, eq(s.id, e.sessionId))
+     .where(
+       and(
+-        programRowOf(profileId, day),
++        eq(e.activityDate, day),
++        isNotNull(e.prescriptionSet),
+         eq(s.profileId, profileId),
+         eq(s.activityDate, day),
+         isNull(s.deletedAt),
