@@ -11,7 +11,7 @@
     moves, extras, and the starter last.
   - It proposes answers to the three questions the invitation command had to settle before it is
     built: among them, an invitation is deleted at Clerk, with its email copies, when the admission
-    it belongs to is removed or expires. It lists six decisions for the maintainer.
+    it belongs to is removed or expires. It records the maintainer's six decisions.
   - Its review found 21 issues, one of them blocking (invitations were revoked, which leaves the
     address at Clerk); each is answered in the plan's review log.
   - The backlog row links the plan.

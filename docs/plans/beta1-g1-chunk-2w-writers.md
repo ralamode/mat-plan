@@ -7,7 +7,7 @@
 > A5. Milestone: [beta-1.md](../milestones/beta-1.md), slices 2–5, the Gantt's `w2h`, `seam`, `w2d`,
 > `w2x`, `w2s` and `s2i` bars. Branch for this plan: `docs/beta1-g1-chunk-2w-plan`. Each PR below is
 > its own PR, `feat/beta1-g1-2w<n>-<slug>` (`test/` for 2w0; 2w adds no migration). Builder: the
-> contract owner. Mutation numbers: a new block (Needs a decision 1). Fixture ordinals below `19000`;
+> contract owner. Mutation numbers: `930`–`999` (Decided 1). Fixture ordinals below `19000`;
 > test athletes `a1`–`a14`.
 
 ## Where this sits
@@ -72,14 +72,14 @@ amended docblocks `schema.ts:462-466`, `day-shapes.ts:517-518`, `:609-611` (P79:
 three 🚧 steps owed to the admit correction (`runbooks.md:2403`, `:3769`, `:3883`, and § Purge
 expired admissions `:3972`: 2w2). The spec's K11 (`:1803`) and freeze table (`:753`) still call The
 Daily Five unconfirmed, while `docs/programs/daily-five-default.md:8` and the milestone chart record it
-confirmed on 2026-12-01 (Needs a decision 3).
+confirmed on 2026-12-01 (Decided 3: confirmed).
 
 ## Decisions
 
 **D1. Thirteen PRs, in the milestone's slice order, one builder's queue.** The spec sizes 2w at 7–11;
 round 1 of this plan's panel added two that each carry their own risk: a real-Postgres runner (2w0),
 since every concurrency proof needs two connections, and the e2e admission seam (2w2b), which widens
-the test-session bypass and is the milestone's own `seam` bar. Needs a decision 6. Four of the
+the test-session bypass and is the milestone's own `seam` bar. Approved (Decided 6). Four of the
 thirteen are small (2w0, 2w3 and 2w11 are harness or integration PRs, 2w7 is one writer step).
 
 | PR   | Slice | What it does                                                                | Waits for                                      | Goes live in it                            |
@@ -115,8 +115,8 @@ The new key arrives in (h)–(i), which waits for (g), which waits for (f). (f) 
 positive cutover (c1 `:609-628`): (e) seen applied, and with it (c) and its gates (c1 `:180-182`);
 the dated `putOn` (2w4) deployed to production; no NULL `effective_from` since that deploy; and the
 Skew Protection age passed (M4). So 2w9 cannot run before (h)–(i) is applied, and the queue fills that
-wait with 2w5–2w8. The milestone draws one `w2d` bar before `w2x`; Needs a decision 2 proposes the
-chart's change. Nothing targets the old key: `assign.ts` has no `ON CONFLICT`, and 2w4's PR proves it
+wait with 2w5–2w8. The milestone draws one `w2d` bar before `w2x`; Decided 2: 2w4's PR splits it in
+the chart. Nothing targets the old key: `assign.ts` has no `ON CONFLICT`, and 2w4's PR proves it
 with c1's grep (`:672-674`) over `packages/db/src` and `apps/web`, so (i) can drop the key.
 
 **D4. The real writers decide through the pure rules the fake already uses.** `moveWorkout` and
@@ -150,7 +150,7 @@ values, so it writes no origin. (j) and (k), the origin CHECK and its VALIDATE, 
 (h)–(i) applied (c1 `:185`).
 
 **D7. The admit correction's three prerequisites** (spec `:497-505`; the plan is not approved
-without them). Proposed answers, each under Needs a decision 4.
+without them). Approved as written, with `ADMIT_DAYS` 14 (Decided 4).
 
 - **Where the Clerk call lives:** behind a port, `packages/db/scripts/corrections/clerk-invitations.ts`,
   with four calls: find users by email (`users.getUserList({ emailAddress: [e] })`), list
@@ -290,7 +290,7 @@ Every PR also carries: its changelog fragment; `docs/status.md` where it moves t
 guide that owns each touched file (`pnpm guides:check`); its rows in
 `docs/privacy/data-inventory.md` and `docs/privacy/notice.md` where it starts storing, reading or
 sending something (O4; named per PR below); the owed lines it closes turned from `it.todo` into
-tests; and `db:mutations` patches from the block in Needs a decision 1, each turning `db:verify` red,
+tests; and `db:mutations` patches from the block `930`–`999` (Decided 1), each turning `db:verify` red,
 or, for a race only an interleaving reaches, 2w0's runner red.
 
 ### 2w0 · Concurrency proofs run on a real Postgres
@@ -413,7 +413,7 @@ screen. Screenshots at three widths.
 | `packages/db/src/writers/day/log-row.ts`, `amend-row.ts`; docblocks `writers/hide.ts:599-603`, `erasure/erase.ts:141-145` | The ✓ refuses `not_scheduled` when the day is not among the athlete's weekdays effective that day, at the step K12 names. ✓, un-tick, re-tick (in `log-row.ts`, before un-tick's due check `:565-581`, not in the shared `hideEntries`) and Change take the profile `FOR SHARE` first, profile before entries (spec `:887-897`), each under `setLocalLockTimeout` as the clear is (`hide.ts:612`), so a ✓ cannot hang behind an erasure; the two docblocks name the new lockers |
 | `packages/db/scripts/verify/program.ts`, `day.ts`, `day-plan.ts`, `schema.ts`                                             | On seeded subsets: the read and the ✓ follow the dated rows; the NULL-start fallback and both inclusive bounds; a past day's list is unchanged after a later dated row (P1's last line); the lock's mode and order pinned from source; every fixture that inserts weekday rows, listed by grep in the PR (today `verify/schema.ts:2312`, `:2417`, `:2574`, `:2825`, `verify/day-plan.ts:413-414`), dated, one kept undated for the fallback                                     |
 | `apps/web/lib/dal/program/*`, `day-page.reads.test.ts`                                                                    | The new field passed through; the resolver's round count re-pinned if it changes                                                                                                                                                                                                                                                                                                                                                                                                |
-| `docs/milestones/beta-1.md`                                                                                               | The Gantt's slice 3 split, if Needs a decision 2 is approved                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `docs/milestones/beta-1.md`                                                                                               | The Gantt's slice 3 split (Decided 2)                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `docs/privacy/data-inventory.md`                                                                                          | The weekday rows are now dated (O4; `schema.ts` says it owes a privacy re-read). Not yet a child's own schedule: every row is all seven until 2w9                                                                                                                                                                                                                                                                                                                               |
 
 Mutations: the read ignores `effective_to`; the read drops the `coalesce` fallback; the ✓ skips the
@@ -584,25 +584,26 @@ The migrations (chunk 1's); lane screens (3a, 4a, 5a); G1b's writers (L9, P5–P
 admission (`INVITE-1`); the scheduled purge job (PURGE-1, which leaves the purge to the operator under
 its option A and imports 2w2's count module).
 
-## Needs a decision
+## Decided (maintainer, 2026-12-15)
 
-1. **A mutation block for 2w.** The contract block `700`–`719` has two numbers left (`714`, `719`);
-   2w needs roughly sixty. Proposed: `900`–`969` for the contract owner, appended to `lanes.ts` in
-   2w0. The board assigns blocks.
-2. **The milestone chart's slice 3.** D3 splits `w2d` in two: "dated weekdays and moves" (2w4–2w6)
-   after `s2i` and (c), and "Change days" (2w9) after (h)–(i); extras (2w8) then start after 2w6, not
-   after all of `w2d`. Proposed: edit `beta-1.md`'s Gantt in 2w4's PR, once this plan is approved.
-3. **The Daily Five's status.** The spec (K11 `:1803`, `:753`, `:2032`) says unconfirmed; the
-   definition file and the milestone chart say confirmed on 2026-12-01. If confirmed, the spec's next
-   Delta updates those lines and 2w10 is unblocked; if not, 2w10 waits.
-4. **The admit correction's three prerequisites (D7)**: the port, the devDependency and the
-   key-target pairing; read-first outcomes; delete (not revoke) on purge and removal, only for the addresses a run names (no stamp: the correction sends Clerk the email and nothing else); and the purge's TTY-only
-   `--show-due-addresses` block, the one place an address is printed; and `ADMIT_DAYS`, the
-   admission's lifetime, which K13 leaves unset (proposed: 14 days). The spec says the correction's plan is not approved without them.
-5. **2w9 after 2w8.** The milestone draws extras after the days writers; this plan puts Change days
-   after extras because of D3's key. Approve the order, or hold extras until 2w9.
-6. **Thirteen PRs, over the spec's 7–11.** 2w0 (the real-Postgres runner) and 2w2b (the e2e seam,
-   the milestone's `seam` bar) are new. Approve, or fold 2w0 into 2w1 (a larger first PR).
+The six questions this plan raised, answered by the maintainer on the PR.
+
+1. **Mutation block: `930`–`999`** for the contract owner (not the proposed `900`–`969`: the board
+   gave `900`–`929` to erasure on 2026-12-12). 2w0 appends it to `lanes.ts` and moves
+   `mutations-readme.test.ts`'s "past every block" control past `999`.
+2. **The milestone chart's slice 3 split** (D3): yes. `w2d` becomes "dated weekdays and moves"
+   (2w4–2w6) after `s2i` and (c), and "Change days" (2w9) after (h)–(i); extras (2w8) start after
+   2w6. `beta-1.md`'s Gantt changes in 2w4's PR.
+3. **The Daily Five is confirmed** (as recorded 2026-12-01). The spec's next Delta updates K11
+   `:1803`, `:753` and `:2032`, and 2w10 is unblocked.
+4. **The admit correction's prerequisites (D7) are approved as written:** the port, the
+   devDependency and the key-target pairing; read-first outcomes; delete (not revoke) on purge and
+   removal, only for the addresses a run names (no stamp: the correction sends Clerk the email and
+   nothing else); the purge's TTY-only `--show-due-addresses` block, the one place an address is
+   printed; and **`ADMIT_DAYS` = 14**, the admission's lifetime, which K13 leaves unset.
+5. **2w9 after 2w8:** extras before Change days, because of D3's key. Approved.
+6. **Thirteen PRs, over the spec's 7–11:** approved, 2w0 (the real-Postgres runner) and 2w2b (the
+   e2e seam, the milestone's `seam` bar) included.
 
 ## Review-response log (adversarial panel)
 
@@ -623,7 +624,7 @@ P1 7 · P2 6. Merged into 21 distinct P0/P1 issues, each with a verdict before a
 | F   | `pending` alone is not usable (Codex)                                                                              | P1      | D7 step 3's conjunction, step 4's `expiresInDays`                                      |
 | G   | A remove / undo mode (privacy, db-safety)                                                                          | P1      | `--remove`; runbook 🚧 steps filled                                                    |
 | H   | Clerk key paired to the database target (security)                                                                 | P1      | D7 Inputs and the key                                                                  |
-| I   | The consent-form step needs the due addresses (privacy)                                                            | P1      | `--show-due-addresses`; Needs a decision 4                                             |
+| I   | The consent-form step needs the due addresses (privacy)                                                            | P1      | `--show-due-addresses`; Decided 4                                                      |
 | J   | PURGE-1's count module; join admissions; the waitlist ask (privacy)                                                | P1      | `queries/setup/purge.ts`; D7's purge bullets                                           |
 | K   | Setup's race; `23505`s answered (Codex, db-safety, security)                                                       | P1      | 2w1's re-check after an empty update; D9                                               |
 | L   | 5a's DAL list, the setup scope constructor, a `principal` matrix scope (security)                                  | P1      | 2w1's table, row by row                                                                |
@@ -690,7 +691,7 @@ and Clerk's behaviour named as an assumption (privacy); `assertLocalDbUrl` in `@
 mutation (security); the session-lock exception in `locks.ts`'s header and how the dedicated client
 is obtained (db-safety); `erasure/erase.ts`'s path (db-safety); a dashboard invitation can outlive its
 admission, said (correctness); `--fresh` refused with no expired row or beside a usable pending one
-(correctness); `ADMIT_DAYS` given a value, under Needs a decision 4 (correctness).
+(correctness); `ADMIT_DAYS` given a value, under Decided 4 (correctness).
 
 **Round 4** (2026-12-14, head `cee3ca07`; the desk raised the cap once, B-20261214-2140): db-safety
 (Fable) P0 0 · P1 0 · P2 4, AC resolved; correctness (Opus) P0 0 · P1 0 · P2 2, AD resolved. No P0 or
