@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   assertDatabaseEnvironment,
+  assertLocalDbUrl,
   assertMigrationTarget,
   CATALOG_LIBRARY_FIXTURE_NOTICE,
   catalogLibraryNameFor,
@@ -242,6 +243,23 @@ describe('assertDatabaseEnvironment — on Vercel', () => {
   });
 });
 
+describe('assertLocalDbUrl (the harnesses and the concurrency runner, 2w0)', () => {
+  it.each(LOCAL_SHAPES)('passes %s', (_label, url) => {
+    expect(() => assertLocalDbUrl(url, 'ctx')).not.toThrow();
+  });
+
+  it.each([
+    ['production', NEON_PROD],
+    ['the preview database', NEON_PREVIEW],
+    ['a local host with a host= override to Neon', `${EMBEDDED}?host=ep-x.aws.neon.tech`],
+    ['an unparseable string', 'not a url'],
+  ])('refuses %s, with the fixed message', (_label, url) => {
+    expect(() => assertLocalDbUrl(url, 'db:concurrency')).toThrow(
+      new Error(DB_ENV_MESSAGE.nonLocalDatabase('db:concurrency')),
+    );
+  });
+});
+
 describe('assertMigrationTarget', () => {
   it('passes when EXPECTED_DB_ENV is unset — local runs, CI and db:verify are untouched', () => {
     expect(() => assertMigrationTarget(undefined, NEON_PROD)).not.toThrow();
@@ -288,6 +306,7 @@ describe('the message contract', () => {
     DB_ENV_MESSAGE.remoteDatabaseWithoutEnvironment('ctx'),
     DB_ENV_MESSAGE.migrationTargetMismatch('production'),
     DB_ENV_MESSAGE.unknownMigrationTarget('nope'),
+    DB_ENV_MESSAGE.nonLocalDatabase('ctx'),
   ];
 
   // Pinned so that ADDING a message forces an edit here, which is where the no-leak rule is checked.
@@ -295,6 +314,7 @@ describe('the message contract', () => {
     expect(Object.keys(DB_ENV_MESSAGE).sort()).toEqual([
       'expectedPreviewDatabase',
       'migrationTargetMismatch',
+      'nonLocalDatabase',
       'remoteDatabaseWithoutEnvironment',
       'unexpectedPreviewDatabase',
       'unknownDatabase',

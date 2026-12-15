@@ -172,7 +172,24 @@ export const DB_ENV_MESSAGE = {
   unknownMigrationTarget: (expected: string) =>
     `EXPECTED_DB_ENV=${expected} is not a migration target. Use one of: ` +
     `${MIGRATION_TARGETS.join(', ')}. (${RUNBOOK})`,
+
+  nonLocalDatabase: (context: string) =>
+    `${context}: refusing to target a non-local database. This tool only ever touches a ` +
+    `Postgres on this machine (an embedded cluster, or CI's service container).`,
 } as const;
+
+/**
+ * **A harness's tripwire: refuse any database that is not on this machine.** The embedded-Postgres
+ * harnesses (`apps/web/scripts/embedded-pg.ts`) and the concurrency runner
+ * (`packages/db/scripts/concurrency/`) migrate, seed and write test rows, so a shell that still holds
+ * production's URL must get a refusal, never a test row. Here rather than in either package because
+ * both call it and `packages/db` exports nothing a script in `apps/web` can import (Beta 1 G1 chunk
+ * 2w, 2w0). Its message names no host: it can land in a public CI log.
+ */
+export function assertLocalDbUrl(url: string, context: string): void {
+  if (isLocalDbHost(url)) return;
+  throw new Error(DB_ENV_MESSAGE.nonLocalDatabase(context));
+}
 
 /**
  * The app-side guard. Called UNCONDITIONALLY from `apps/web/lib/env.ts` — deliberately outside the

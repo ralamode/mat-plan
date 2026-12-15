@@ -69,6 +69,7 @@ setup() {
   printf '%s' "$ORIGINAL_B" >"$T/b.expected"
   cat >"$T/bin/pnpm" <<'SHIM'
 #!/usr/bin/env bash
+echo "$*" >>"$MUT_T/gates"
 mode="$(cat "$MUT_T/mode")"
 case "$mode" in
   red-right) echo 'AssertionError [ERR_ASSERTION]: the scope holds' >&2; exit 1 ;;
@@ -240,7 +241,7 @@ check "--list-paths prints every path the patches touch" \
   '[ "$(cat "$T/out")" = "$(printf "packages/db/src/a.ts\npackages/db/src/b.ts")" ]'
 run --shard 2/2; check "--shard out of range: exit 1" '[ "$(code)" = 1 ] && out_has "--shard takes i/n"'
 mode red-right; run --only nomatch
-check "a selection with no patch: exit 1, vacuous" '[ "$(code)" = 1 ] && out_has "no patch matches"'
+check "a selection with no patch: exit 1, vacuous" '[ "$(code)" = 1 ] && out_has "no verify patch matches"'
 
 setup; mode red-right; mkdir -p "$T/reports"
 run --shard 0/2 --report "$T/reports/0.json"; c0="$(code)"
@@ -273,6 +274,35 @@ run --verify-reports "$T/missing"
 check "--verify-reports: a missing directory: exit 1" '[ "$(code)" = 1 ]'
 run --shard 1/0; check "--shard 1/0: exit 1" '[ "$(code)" = 1 ] && out_has "--shard takes i/n"'
 run --shard x/y; check "--shard x/y: exit 1" '[ "$(code)" = 1 ] && out_has "--shard takes i/n"'
+
+# ── Two runners: a patch's .runner file names its gate (Beta 1 G1 chunk 2w, 2w0) ─────────────────
+setup; echo concurrency >"$R/packages/db/scripts/mutations/02-drop-second.runner"
+run --list; check "the default run takes only the verify patches" '[ "$(cat "$T/out")" = "01-drop-scope.patch" ]'
+run --list --runner concurrency
+check "--runner concurrency takes only the patches whose .runner says so" '[ "$(cat "$T/out")" = "02-drop-second.patch" ]'
+run --runner both; check "--runner with an unknown value: exit 1" '[ "$(code)" = 1 ] && out_has "--runner takes verify or concurrency"'
+mode red-right; (unset DATABASE_URL DATABASE_URL_UNPOOLED; run --runner concurrency)
+check "--runner concurrency with no DATABASE_URL: exit 1, says how to boot one" \
+  '[ "$(code)" = 1 ] && out_has "needs DATABASE_URL" && [ ! -e "$T/gates" ]'
+rm -f "$T/gates"; mode red-right; mkdir -p "$T/rr"
+run --report "$T/rr/verify.json"; cv="$(code)"; gv="$(cat "$T/gates")"; rm -f "$T/gates"
+DATABASE_URL=postgres://u:p@localhost/x run --runner concurrency --report "$T/rr/race.json"; cc="$(code)"
+check "each runner spawns its own gate: db:verify, then db:concurrency" \
+  '[ "$cv" = 0 ] && [ "$cc" = 0 ] && [ "$gv" = "db:verify" ] && [ "$(cat "$T/gates")" = "db:concurrency" ]'
+check "…and both patched files are byte-identical afterwards" 'both_original'
+run --verify-reports "$T/rr"
+check "--verify-reports: the shard and the concurrency run, each patch once: exit 0" \
+  '[ "$(code)" = 0 ] && out_has "1 shards and the concurrency run ran all 2 patches (1 on the concurrency runner)"'
+rm "$T/rr/race.json"; run --verify-reports "$T/rr"
+check "--verify-reports: no concurrency report: exit 1, the race patch never ran" \
+  '[ "$(code)" = 1 ] && out_has "never run: 02-drop-second.patch"'
+printf '%s\n' '{"runner":"verify","index":0,"total":1,"patches":["01-drop-scope.patch","02-drop-second.patch"]}' >"$T/rr/verify.json"
+run --verify-reports "$T/rr"
+check "--verify-reports: a race patch in a verify report: exit 1, wrong gate" \
+  '[ "$(code)" = 1 ] && out_has "run by the wrong gate: 02-drop-second.patch (a concurrency patch, in a verify report)"'
+echo both >"$R/packages/db/scripts/mutations/02-drop-second.runner"; run --list
+check "a .runner file that names no runner: exit 1, names the patch" \
+  '[ "$(code)" = 1 ] && out_has "02-drop-second.patch: its .runner file says \"both\""'
 
 # A lock written by the runner before DX-18 PR 2 ({pid, startedAt}, no holders) by a LIVE process.
 setup; mode red-right
