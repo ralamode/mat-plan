@@ -354,7 +354,9 @@ flowchart TD
 23. **Put on parses a required `weekdays` (one to seven) and still writes all seven weekday
     rows** (Beta 1 chunk 0 plan P27); only all seven are accepted until chunk 2w (`putOnAction`'s
     docblock). Every draft in `verify/program.ts` goes through one file-scoped `draft()`, so each
-    refusal row still tests its own defect; two rows test `weekdays` itself.
+    refusal row still tests its own defect; two rows test `weekdays` itself. `actions.test.ts`
+    fails if `PROGRAM_ACTIONS` carries `changeDays` while the action still refuses a shorter list:
+    Put on's day chooser shows once `changeDays` is wired, so the two change in one PR.
 
 24. **The DAL resolves the household scope itself** (moved from [program-builder.md](./program-builder.md)
     invariant 6 at Beta 1 chunk 0 PR 11). Every function under `lib/dal/program/` that

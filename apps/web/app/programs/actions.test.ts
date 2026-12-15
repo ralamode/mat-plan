@@ -3,6 +3,7 @@ import {
   emptyWeek,
   MAX_DAY_SLOTS,
   PROGRAM_REFUSAL,
+  type ProgramActions,
   TRACKING_TYPE,
   WEEKDAYS,
 } from '@mat-plan/shared';
@@ -497,6 +498,21 @@ describe('Put on and Take off (FAM-1 15)', () => {
       ok: true,
     });
     expect(putOnHouseholdProgram).toHaveBeenCalledTimes(1);
+  });
+
+  it('🔴 the day chooser is never wired while Put on still refuses fewer than seven weekdays (P27)', async () => {
+    // Put on offers a choice of days when the page's actions carry `changeDays` (the screen's own
+    // `chooseDays={!!actions.changeDays}`, board answer programs-pages-1). Wired while the guard
+    // above still refuses a shorter list, every Put on with chosen days would answer `invalid`. So
+    // the PR that wires `changeDays` must delete that guard in the same change (2w's dated Put on);
+    // this test holds before and after that PR, and fails only on the wrong order.
+    const sixDays = WEEKDAYS.filter((day) => day !== 0);
+    const refusesChosenDays = !(await putOnAction({ ...putOnInput(), weekdays: sixDays })).ok;
+    const offersChosenDays = !!(PROGRAM_ACTIONS as ProgramActions).changeDays;
+    expect({ offersChosenDays, refusesChosenDays }).not.toEqual({
+      offersChosenDays: true,
+      refusesChosenDays: true,
+    });
   });
 
   it('a success revalidates the builder, Home and the day page of every athlete it names', async () => {
