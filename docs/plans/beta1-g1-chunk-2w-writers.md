@@ -146,88 +146,108 @@ seven Put on writes, so a dated case could not fail on the real runner. 2w4 prov
 **D6. Origins (L3) for the new value writers use the chunk 2 helpers.** The extras store each value
 through `insertEntrySetRows` with the `origins` argument it now requires (2a's D6), from `rowOrigins`
 (`value-origins.ts:110`); a sent value is `typed`. `copyStarter` stores prescriptions, not logged
-values, so it writes no origin. (j) and (k), the origin CHECK and its VALIDATE, wait for 2w8.
+values, so it writes no origin. (j) and (k), the origin CHECK and its VALIDATE, wait for 2w8 and for
+(h)–(i) applied (c1 `:185`).
 
 **D7. The admit correction's three prerequisites** (spec `:497-505`; the plan is not approved
 without them). Proposed answers, each under Needs a decision 4.
 
 - **Where the Clerk call lives:** behind a port, `packages/db/scripts/corrections/clerk-invitations.ts`,
-  with five calls: find users by email (`users.getUserList({ emailAddress: [e] })`), list
-  invitations (`invitations.getInvitationList({ query: e })`), create
-  (`invitations.createInvitation({ emailAddress: e, notify: true, ignoreExisting: false,
-expiresInDays, publicMetadata: { [ADMIT_STAMP_KEY]: ADMIT_STAMP } })`), revoke and **delete**
+  with four calls: find users by email (`users.getUserList({ emailAddress: [e] })`), list
+  invitations for an address, create (`invitations.createInvitation({ emailAddress: e, notify: true,
+ignoreExisting: false, expiresInDays: ADMIT_DAYS })`) and **delete**
   (`invitations.deleteInvitation(id)`: "permanently deletes … and the copies of the invitation email",
-  any status, `InvitationApi.d.ts:101-109`). Every list call pages to the end with `limit`/`offset`;
-  a listing that cannot finish fails closed. A match is exact, on the trimmed, lower-cased address
-  (the helper setup uses, 5a item 1). The real port uses `createClerkClient({ secretKey })` from
-  `@clerk/backend`, a `packages/db` **devDependency** (the corrections are scripts) at the exact
-  version `@clerk/nextjs` resolves (3.36.0); a test pins the two versions equal, and the import-pins
-  guard keeps `@clerk/backend` out of `packages/db/src`. Tests inject a fake port; RG49 and RG50 run
-  against it.
+  any status, `InvitationApi.d.ts:101-109`). **The listing is one call per status** (`pending`,
+  `accepted`, `expired`, `revoked`), each `query: e` and paged to the end with `limit`/`offset`, then
+  unioned: the default listing returns non-revoked invitations only (`InvitationApi.d.ts:72`), and the
+  fake port models that omission. A listing that cannot finish fails closed. A match is exact, on the
+  trimmed, lower-cased address (the helper setup uses, 5a item 1). The real port uses
+  `createClerkClient({ secretKey })` from `@clerk/backend`, a `packages/db` **devDependency** (the
+  corrections are scripts) at the exact version `@clerk/nextjs` resolves (3.36.0); a test pins the two
+  versions equal, and the import-pins guard keeps `@clerk/backend` out of `packages/db/src`. Tests
+  inject a fake port; RG49 and RG50 run against it.
+- **What it sends to Clerk: the email, and nothing else** (spec `:462`, `:1181`). No metadata rides
+  on the invitation, so nothing is copied to the person's Clerk account.
 - **Inputs and the key.** The address comes from `ADMIT_EMAIL` in the operator's environment (spec
   `:1805`; the runbook's "address taken from the environment"), the key from `CLERK_SECRET_KEY`;
-  neither is ever an argument or printed. **The key must match the target:** an `sk_live_` key runs
-  only against production's pinned host (`erasure-gates.ts`, `productionHostDigest` against
-  `PRODUCTION_DB_HOST_SHA256`), and an `sk_test_` key never does; anything else refuses before any
-  call. The runner gains named modes (`correct.ts:18-23` accepts only `--apply`): a correction
-  declares its flags and the runner refuses any other.
-- **Provenance.** Every invitation the correction creates carries one fixed, non-personal stamp in
-  `publicMetadata` (`ADMIT_STAMP_KEY`, `ADMIT_STAMP`, constants in the correction). Every delete,
-  revoke and stranded count reads stamped invitations only, so an invitation made in Clerk's
-  dashboard or by a Waitlist approval (spec `:443`) is never touched. The stamp is copied to the
-  user's public metadata on acceptance; it is a constant, so it says nothing about the person.
+  neither is ever an argument or printed. **The key must match the target**, compared directly: an
+  `sk_live_` key runs only when `productionHostDigest(host) === PRODUCTION_DB_HOST_SHA256`
+  (`erasure-gates.ts:77`, `:182`), and an `sk_test_` key never does. Not through the erasure gate,
+  which also accepts the rehearsal host (`erasure-gates.ts:174`); a test runs `sk_live_` against the
+  rehearsal host and expects the refusal. Anything else refuses before any call. The runner gains
+  named modes (`correct.ts:18-23` accepts only `--apply`): a correction declares its flags and the
+  runner refuses any other.
+- **Which invitations a run may touch: only those of the addresses it names.** `--remove` names the
+  one address in `ADMIT_EMAIL`; `--purge` names each address whose due admission it deletes in the
+  same run. Invitations for any other address are never read for action or touched, whoever made
+  them. Because the lock below keeps admit, remove and purge apart, no admit is half done while a
+  purge or removal reads.
 - **The SDK behind K13's five rows (A5): read first, then act.** The outcome is decided from reads,
-  not from error codes, in this order:
+  not from error codes, in this order. Steps 1 to 3 only decide; nothing is written, at Clerk or in
+  the database, until step 4.
   1. **A standing admission** (through D8's module): a live, unexpired create admission → returned
      unchanged (RG50(b)); a join admission → refused, never touched; an expired unused one → refused
-     unless `--fresh`, which replaces it in one transaction (RG50(e)). This runs before any Clerk call.
+     unless `--fresh` (RG50(e)). This runs before any Clerk call.
   2. **An account:** a user whose **verified primary** address matches exactly → "already exists",
      nothing written. `--recover` writes the admission and sends nothing, and only for that exact
      verified-primary match; a secondary, unverified or second match refuses (A3, RG50(d)).
-  3. **The invitations for that address:** one stamped invitation with `status === 'pending'` and
-     `revoked !== true` → "matching pending, confirmed usable": write the admission, send nothing
-     (RG50(a)). Any `revoked` or `expired` one, or a pending one the correction did not stamp, →
-     nothing written (RG50(c)); the operator removes it with `--remove` and re-runs. Two matches, an
-     unknown status or a missing field → fail closed.
-  4. **Otherwise create** with `expiresInDays` equal to the admission's own expiry, so Clerk's
-     invitation never outlives the admission, then write the admission → "created". A create error
-     (a race between the read and the create included) fails closed; a re-run reads the result.
+  3. **The invitations for that address:**
+     - exactly one with `status === 'pending'` and `revoked !== true` → "matching pending, confirmed
+       usable", whoever made it (a run that crashed between its two steps, or the maintainer approving
+       a Waitlist entry in the dashboard, spec `:448-449`): write the admission, send nothing
+       (RG50(a)). Its expiry is no later than the invitation's `createdAt` plus `ADMIT_DAYS`, so it
+       never outlives what the run created;
+     - a `revoked` or `expired` one and no pending one → nothing written (RG50(c)), unless `--fresh`;
+       the operator's other route is `--remove`, then a plain admit;
+     - two pending, an unknown status or a missing field → fail closed.
+  4. **Act.** Without `--fresh`: create the invitation, then write the admission → "created". With
+     `--fresh` (step 1 found the expired row): delete that address's invitations, any status, create a
+     new one, then replace the row (delete the expired one, insert the new one) in one transaction. A
+     create error (a race between the read and the create included) fails closed; a re-run reads the
+     result. One test per RG50 vector.
      Any throw, timeout or permission failure → fail closed (RG49): nothing written; the output names
      K13's row and the HTTP status and Clerk's error `code` only. Pending alone is never taken as usable
      (A5): only the conjunction above, and anything it cannot confirm fails closed.
-- **Two runs at once** (RG50(f)): each mode holds one session advisory lock (a fixed key) for its
-  whole run, Clerk calls included, so admit, remove and purge never interleave. The partial unique
-  key `uq_admissions_live_create_email` is the backstop: its `23505` is answered as row (b) after a
-  re-read, never thrown.
+- **Two runs at once** (RG50(f)). Each run checks out **one dedicated client** (`pool.connect()`)
+  and holds it to the end: a pooled query could land the lock on a connection the pool then closes
+  while idle (`client.ts:75-80` sets no `idleTimeoutMillis`, so pg's default applies), which releases
+  it. On that client, `pg_try_advisory_lock` with a key added to `writers/locks.ts`; a run that finds
+  it held refuses. Every write runs on that client, after a `pg_locks` check that it still holds the
+  lock; `finally` releases it. A 2w0 case proves a second run refuses. The partial unique key
+  `uq_admissions_live_create_email` is the backstop: its `23505` aborts the transaction, so the run
+  rolls back and re-reads in a fresh transaction, then answers row (b), never a throw.
 - **Retention, removal and the purge.** The invitation is created first and the admission written
   second (rule-7 departure: the invitation is outside the transaction, named in
-  `corrections/README.md`); a crash between them leaves a stamped pending invitation that the next
-  admit reads as "matching pending" and completes.
-  - `--remove` (one address, from `ADMIT_EMAIL`): deletes its unused admission and every stamped
-    invitation for it, any status. It is the undo of an admit and the runbook's "remove the unused
-    admission" (`runbooks.md:2403`, `:3883`).
+  `corrections/README.md`); a crash between them leaves a pending invitation that the next admit
+  reads as "matching pending" and completes, or that `--remove` deletes.
+  - `--remove` (one address, from `ADMIT_EMAIL`): deletes its unused admission and every invitation
+    for it, any status. It is the undo of an admit and the runbook's "remove the unused admission"
+    (`runbooks.md:2403`, `:3883`).
   - `--purge` (K13's weekly run, the operator's, as PURGE-1 option A leaves it) uses the purge
     predicate exported once from `packages/db/src/queries/setup/purge.ts`, with PURGE-1's
     `countDue` and `countOverdue` (no Clerk import, numbers only; `purge-1-scheduled-purge.md:384-398`).
-    For each due unused admission it **deletes** every stamped invitation for that address, then the
-    admission; a Clerk failure stops the run with the admission left, so the address is still there
-    to retry. An unused **join** admission is in the predicate: it expires the same way, and RG48
-    keeps it from being used (recorded for `INVITE-1`).
-  - **Stranded** stamped invitations (no unused admission for their address) are a **count** that
+    For each due unused admission it **deletes** every invitation for that address, any status, then
+    the admission; a Clerk failure stops the run with the admission left, so the address is still
+    there to retry. If the address still holds another unused admission (a due join admission beside
+    a live create one), it deletes the due row only and leaves the invitations. An unused **join**
+    admission is in the predicate: it expires the same way, and RG48 keeps it from being used
+    (recorded for `INVITE-1`).
+  - **Stranded** invitations (pending, for an address with no unused admission) are a **count** that
     `--purge --apply` prints after its deletes, from reads only; acting on one is `--remove` for that
-    address, never a sweep, because an admit between its two steps looks the same.
+    address, never a sweep.
   - PURGE-1's optional ask (remove the Waitlist entry at `--apply`) is declined for 2w: production's
     Waitlist entries are read in the dashboard, and the runbook's step stays by hand.
 - **The consent-form step needs the due addresses** (`runbooks.md:3979-3990`). The purge's dry run
-  prints them only with `--show-due-addresses`, as one marked block on stdout, never stderr, a log or
-  a file; the runbook says to clear the terminal after step 1. A test pins that no other mode or path
-  prints an address.
-- **Nothing reaches the output raw** (`correct.ts:98-108` prints message, cause and stack). Every
-  port call and every database statement in the correction runs inside one wrapper that rethrows
-  through `redact.ts` (`redactedFailure`, `CorrectionRefusal`), whose output carries counts,
-  positions, a SQLSTATE and a constraint name only. A test runs each failure path with a canary
-  address and a Clerk-shaped id in the error's message and cause, and asserts neither stream contains
-  either; a mutation drops the wrapper.
+  prints them only with `--show-due-addresses`, as one marked block on stdout. The flag refuses unless
+  `process.stdout.isTTY` is true and `CI` is unset, so a redirect, a pipe, CI or a captured shell gets
+  nothing; it also refuses beside `--apply`. The runbook says to clear the terminal after step 1. Tests
+  pin both refusals and that no other mode or path prints an address; a mutation drops the TTY check.
+- **Nothing reaches the output raw** (`correct.ts:98-108` prints message, cause and stack). The
+  correction's whole body, its own code included, runs inside one wrapper that rethrows through
+  `redact.ts` (`redactedFailure`, `CorrectionRefusal`), whose output carries counts, positions, a
+  SQLSTATE and a constraint name only. A test runs each failure path with a canary address and a
+  Clerk-shaped id in the error's message and cause, and asserts neither stream contains either; a
+  mutation drops the wrapper.
 - **A dry run calls nothing at Clerk, in every mode** (spec `:461`, `:1181`): the dry-run path is
   built without a port, and a test passes a port that throws on any call.
 
@@ -244,7 +264,8 @@ conjunct. `itemPublicId` (extras, `writes.ts:42`) → `movementIsAvailableTo(sco
 assignment for that athlete; a move's and a Change's ids → the athlete's assignment in the scope.
 A global unique key a scoped replay can still meet (`uq_admissions_used_client_id`, (c)'s change id,
 (e)'s starter key) maps its `23505`, by constraint name, to the replay's answer or `not_found`, never a
-throw.
+throw. A `23505` aborts the transaction, so the mapping rolls back and re-reads in a fresh
+transaction, or wraps the insert in a savepoint; the PR names which.
 
 ## The PRs
 
@@ -252,39 +273,51 @@ Every PR also carries: its changelog fragment; `docs/status.md` where it moves t
 guide that owns each touched file (`pnpm guides:check`); its rows in
 `docs/privacy/data-inventory.md` and `docs/privacy/notice.md` where it starts storing, reading or
 sending something (O4; named per PR below); the owed lines it closes turned from `it.todo` into
-tests; and `db:mutations` patches from the block in Needs a decision 1, each turning `db:verify` red.
+tests; and `db:mutations` patches from the block in Needs a decision 1, each turning `db:verify` red,
+or, for a race only an interleaving reaches, 2w0's runner red.
 
 ### 2w0 · Concurrency proofs run on a real Postgres
 
-`packages/db/scripts/concurrency/` (new): a runner that migrates and seeds a throwaway Postgres
-(`apps/web/scripts/embedded-pg.ts` locally, the e2e job's Postgres service in CI), opens two
-connections, and runs cases that interleave two transactions at a named point (a barrier between
-statements, not a sleep). One proof of the harness itself: two `FOR UPDATE`s on one row, the second
-waits, shown by `pg_locks`. `pnpm --filter @mat-plan/db db:concurrency`; a CI step in the e2e job,
-before Playwright. Later PRs add their cases here: RG02's second half and the ✓ against a move home
-(2w6), P3's cap (2w6), setup's race (2w1), RG50(f) (2w2). Lenses: correctness, security (a workflow
-change).
+`packages/db/scripts/concurrency/` (new): a runner that migrates and seeds the Postgres named by its
+URL, opens two connections, and runs cases that interleave two transactions at a named point (a
+barrier between statements, not a sleep). One proof of the harness itself: two `FOR UPDATE`s on one
+row, the second waits, shown by `pg_locks`.
+
+- **Local only.** `assertLocalDbUrl` moves from `apps/web/scripts/embedded-pg.ts:65` to
+  `packages/db/scripts/local-db.ts`, which `embedded-pg.ts` then imports (the dependency stays
+  `apps/web` → `packages/db`). The runner calls it before it connects, so a shell holding
+  production's URL gets a refusal, never a test row; a test passes a Neon-shaped URL.
+- **Where it runs.** Locally, `pnpm --filter web db:concurrency:local` boots `embedded-pg` and hands
+  the runner its URL; in CI, a step in the e2e job against its Postgres service, **outside** the
+  `steps.guard.outputs.skip` condition and `ci-skip-e2e` (`ci.yml:503-527`), so neither skips it.
+  The e2e job is not a required check, so until it is, the shipit's "CI green" is this step's gate.
+- **Race mutations.** `db:mutations` lets a patch name `db:concurrency` as its runner, so a mutation
+  only an interleaving reaches (setup's re-check, the move cap, the admit lock) turns this runner
+  red rather than standing as a patch `db:verify` cannot catch.
+- Later PRs add their cases here: RG02's second half and the ✓ against a move home (2w6), P3's cap
+  (2w6), setup's race (2w1), RG50(f) and the lock refusal (2w2). Lenses: correctness, security (a
+  workflow change).
 
 ### 2w1 · Setting up a household writes it (O1, K13's setup table)
 
 Cites 5a's list (`beta1-g1-5a-onboarding-and-ops.md:84-138`) as its own; each item is a row below.
 
-| File                                                                         | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/db/src/queries/setup/admission.ts` (new)                           | D8's predicate, point form, read through `quiet-db-errors` at the DAL                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `packages/db/src/writers/setup/setup-household.ts` (new), `writers/index.ts` | 5a item 2's order. The replay by `used_client_id` among the caller's memberships, then any membership, **with no Clerk call**; then one transaction: re-check membership, the conditional `UPDATE … RETURNING`, the household, the owner membership, the admission completed. **If the update returns no row, the replay and membership checks run again** before answering `not_linked`, so the loser of a race answers the winner's result or `existed: true` (spec `:1140-1145`). `23505` on `uq_household_members_clerk_user` or `uq_admissions_used_client_id` is mapped to K13's rows, never thrown |
-| `packages/db/src/writers/setup/scope.ts` (new)                               | `setupScope(id)`: one named constructor private to `writers/setup/`, through `makeHouseholdScope`, called only with the id the same transaction's `RETURNING` gave; `scope.test.ts` pins the caller list                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `apps/web/lib/dal/setup/setup.ts` (new)                                      | `getCurrentUser()`, then the Clerk read outside any transaction, projected inside one function to `{ verifiedPrimaryEmail }` (5a items 1, 6); `Sentry.setUser` never called; Clerk failing answers `retry` with a fixed tag (item 5); the resolver `cache()`d (item 4). DTO only                                                                                                                                                                                                                                                                                                                          |
-| `apps/web/lib/sentry-scrub.ts`, its test                                     | Two masks: a Clerk user id and an email-shaped string (5a item 6)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `apps/web/app/setup-actions.ts`, `.registry.ts`, `.test.ts` (new)            | FAM-1's pattern: Sentry wrap, zod, rate limit, `publicSetupRefusal`, `revalidatePath`. A test fails if any file under `apps/web/app` other than its own imports it before 2w3                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `apps/web/test/mutating-actions.ts`, `action-matrix.ts`                      | A third scope, `principal` (the caller's login, no household yet), with its rows: another email's admission, an unverified primary with a verified secondary, a join admission, another household's `clientId` → `not_found`, a member → `existed: true` with zero writes                                                                                                                                                                                                                                                                                                                                 |
-| `packages/db/scripts/concurrency/setup.ts` (new)                             | 2w0's runner: the race (`:58`), the double submit (`:64`), both orders                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `packages/db/scripts/verify/setup.ts` (new), its runner hook                 | Another household's `clientId` (`:49`); after setup the admission has `household_id` set and `email` NULL                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `apps/web/test/case-table/register.ts`, `cases/rg10.ts`, `cases/rg48.ts`     | Flip `setup`; the two cases' steps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `apps/web/app/design/program/fakes.ts`                                       | Only if the seed-shape table (D4) finds a fake answer the real writer does not give                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `packages/shared/src/program/owed.test.ts`                                   | Setup's ten lines (`:46-73`) and 5a item 7's tests become tests or point at them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `docs/features/program-writers.md`                                           | `owns:` gains `writers/setup/`, `queries/setup/`, `verify/setup.ts`, `concurrency/setup.ts`, `app/setup-actions*`, `lib/dal/setup/` (invariant 1)                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `docs/privacy/data-inventory.md`, `notice.md`, `docs/tech-debt.md`           | Inventory `:686` and trigger 3 (`:632`): the household name and the used admission; §7's Clerk row and `notice.md:92-94`: the app now reads the verified primary address; the resolver's per-user cost as a tech-debt row (5a item 4)                                                                                                                                                                                                                                                                                                                                                                     |
+| File                                                                               | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/db/src/queries/setup/admission.ts` (new)                                 | D8's predicate, point form, read through `quiet-db-errors` at the DAL                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `packages/db/src/writers/setup/setup-household.ts` (new), `writers/index.ts`       | 5a item 2's order. The replay by `used_client_id` among the caller's memberships, then any membership, **with no Clerk call**; then one transaction: re-check membership, the conditional `UPDATE … RETURNING`, the household, the owner membership, the admission completed. **If the update returns no row, the replay and membership checks run again** before answering `not_linked`, so the loser of a race answers the winner's result or `existed: true` (spec `:1140-1145`). `23505` on `uq_household_members_clerk_user` or `uq_admissions_used_client_id` is mapped to K13's rows, never thrown |
+| `packages/db/src/writers/setup/scope.ts` (new)                                     | `setupScope(id)`: one named constructor private to `writers/setup/`, through `makeHouseholdScope`, called only with the id the same transaction's `RETURNING` gave; `scope.test.ts` pins the caller list                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `apps/web/lib/dal/setup/setup.ts` (new)                                            | `getCurrentUser()`, then the Clerk read outside any transaction, projected inside one function to `{ verifiedPrimaryEmail }` (5a items 1, 6); `Sentry.setUser` never called; Clerk failing answers `retry` with a fixed tag (item 5); the resolver `cache()`d (item 4). DTO only                                                                                                                                                                                                                                                                                                                          |
+| `apps/web/lib/sentry-scrub.ts`, its test                                           | Two masks: a Clerk user id and an email-shaped string (5a item 6)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `apps/web/app/setup-actions.ts`, `.registry.ts`, `.test.ts` (new)                  | FAM-1's pattern: Sentry wrap, zod, rate limit, `publicSetupRefusal`, `revalidatePath`. A test fails if any file under `apps/web/app` other than its own imports it before 2w3                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `apps/web/app/p/[profileId]/mutating-actions.ts`, `apps/web/test/action-matrix.ts` | A third scope, `principal` (the caller's login, no household yet), with its rows: another email's admission, an unverified primary with a verified secondary, a join admission, another household's `clientId` → `not_found`, a member → `existed: true` with zero writes                                                                                                                                                                                                                                                                                                                                 |
+| `packages/db/scripts/concurrency/setup.ts` (new)                                   | 2w0's runner: the race (`:58`), the double submit (`:64`), both orders                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `packages/db/scripts/verify/setup.ts` (new), its runner hook                       | Another household's `clientId` (`:49`); after setup the admission has `household_id` set and `email` NULL                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `apps/web/test/case-table/register.ts`, `cases/rg10.ts`, `cases/rg48.ts`           | Flip `setup`; the two cases' steps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `apps/web/app/design/program/fakes.ts`                                             | Only if the seed-shape table (D4) finds a fake answer the real writer does not give                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `packages/shared/src/program/owed.test.ts`                                         | Setup's ten lines (`:46-73`) and 5a item 7's tests become tests or point at them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `docs/features/program-writers.md`                                                 | `owns:` gains `writers/setup/`, `queries/setup/`, `verify/setup.ts`, `concurrency/setup.ts`, `app/setup-actions*`, `lib/dal/setup/` (invariant 1)                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `docs/privacy/data-inventory.md`, `notice.md`, `docs/tech-debt.md`                 | Inventory `:686` and trigger 3 (`:632`): the household name and the used admission; §7's Clerk row and `notice.md:92-94`: the app now reads the verified primary address; the resolver's per-user cost as a tech-debt row (5a item 4)                                                                                                                                                                                                                                                                                                                                                                     |
 
 Mutations: the replay check dropped; the re-check after an empty update dropped; the predicate's
 expiry dropped; a join admission accepted; the admission left unused after the household is made;
@@ -300,7 +333,7 @@ the scope constructor called with an id not from `RETURNING`; a scrubber mask re
 | `packages/db/src/queries/setup/purge.ts` (new)                  | The purge predicate, `countDue`, `countOverdue` (PURGE-1's ask 1), no Clerk import                                                                                                                           |
 | `packages/db/package.json`, `pnpm-lock.yaml`                    | `@clerk/backend` 3.36.0 as a devDependency; a version-equality test with `@clerk/nextjs`'s resolution; the import pin                                                                                        |
 | `packages/db/scripts/corrections/admit.test.ts` (new)           | One test per K13 row and RG49/RG50 vector, the repeat admit, the crash-between case, the dry run's throwing port, remove, purge, the key-target refusal, a canary per failure path                           |
-| `packages/db/scripts/concurrency/admit.ts` (new)                | RG50(f) on 2w0's runner                                                                                                                                                                                      |
+| `packages/db/scripts/concurrency/admit.ts` (new)                | RG50(f) and the lock refusal on 2w0's runner                                                                                                                                                                 |
 | `packages/db/scripts/verify/admissions.ts`                      | The purge predicate on PGlite: due, not yet due, used, join (K13's purge proof)                                                                                                                              |
 | `schema.ts` (admissions docblock)                               | The purge is this correction's `--purge`, run weekly by the operator                                                                                                                                         |
 | `docs/runbooks.md`, `corrections/README.md`                     | "Admit a family", "Remove an unused admission" and the weekly purge, each with prerequisites stated (the #1022 lesson); the three 🚧 steps filled (`:2403`, `:3769`, `:3883`, `:3972`); the rule-7 departure |
@@ -308,8 +341,11 @@ the scope constructor called with an id not from `RETURNING`; a scrubber mask re
 | `.github/SECURITY.md`                                           | The correction's use of the Clerk secret, operator-only, paired to its target                                                                                                                                |
 
 Mutations: the admission written before the invitation; a revoked invitation treated as usable; the
-dry run calling the port; the stamp filter dropped from the purge; revoke in place of delete; the
-redaction wrapper removed; the key-target check skipped; `--recover` accepting a secondary address.
+dry run calling the port; the purge deleting invitations of an address it does not name; revoke in
+place of delete; the `revoked` listing dropped; the redaction wrapper removed; the key-target check
+skipped, or `sk_live_` accepted on the rehearsal host; `--recover` accepting a secondary address;
+`--show-due-addresses` without its TTY check; the lock taken through a pooled query (on 2w0's
+runner); `--fresh` writing the row before Clerk answers.
 
 ### 2w2b · The e2e admission seam (lane O's O-7; the milestone's `seam`)
 
@@ -319,7 +355,8 @@ set and still behind `sessionBypassAllowed()`; its verified email a committed re
 constant (`…@example.invalid`), returned only from `lib/dal/session.ts`'s projection in place of the
 Clerk read; `bypass-is-contained.test.ts` extended to pin both as named effects; never a header,
 cookie or query parameter that selects the principal or the email; the admission seeded through the
-correction's test seam, test-only, with a reset behind `assertLocalDbUrl`. `SECURITY.md` (`:177-188`)
+correction's test seam, test-only, with the seed and the reset both behind `assertLocalDbUrl`; the
+real admit refuses the committed `example.invalid` address. `SECURITY.md` (`:177-188`)
 gains the second principal. Lenses: security, correctness, privacy.
 
 ### 2w3 · Signing in with an invite creates a household (slice 2 closes)
@@ -333,15 +370,15 @@ screen. Screenshots at three widths.
 
 ### 2w4 · Each athlete's weekdays are dated, and logging joins the lock domain (P1's read half)
 
-| File                                                                  | Change                                                                                                                                                                                                                                                                                                                                                                        |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/db/src/writers/program/assign.ts`                           | Put on writes `effective_from` (the start day), still all seven (the check stays, `lane/contract-shapes/change-days-order`)                                                                                                                                                                                                                                                   |
-| `packages/db/src/queries/program-assignments.ts`, `queries/program/*` | `assignmentDueOn` and the day's read take the rows effective on the day: `coalesce(w.effective_from, a.active_from) <= day AND (w.effective_to IS NULL OR w.effective_to >= day)` (c1 `:406-409`); `ProgramView.athletes[].days` gets its producer                                                                                                                            |
-| `packages/db/src/writers/day/log-row.ts`, `hide.ts`, `amend-row.ts`   | The ✓ refuses `not_scheduled` when the day is not among the athlete's weekdays effective that day, at the step K12 names. ✓, un-tick, re-tick and Change take the profile `FOR SHARE` first, profile before entries (spec `:887-897`)                                                                                                                                         |
-| `packages/db/scripts/verify/program.ts`, `day.ts`, `day-plan.ts`      | On seeded subsets: the read and the ✓ follow the dated rows; the NULL-start fallback and both inclusive bounds; a past day's list is unchanged after a later dated row (P1's last line); the lock's mode and order pinned from source; the fixtures that insert undated rows (`verify/schema.ts:2312`, `verify/day-plan.ts:413-414`) dated, one kept undated for the fallback |
-| `apps/web/lib/dal/program/*`, `day-page.reads.test.ts`                | The new field passed through; the resolver's round count re-pinned if it changes                                                                                                                                                                                                                                                                                              |
-| `docs/milestones/beta-1.md`                                           | The Gantt's slice 3 split, if Needs a decision 2 is approved                                                                                                                                                                                                                                                                                                                  |
-| `docs/privacy/data-inventory.md`                                      | The weekday rows are now dated (O4; `schema.ts` says it owes a privacy re-read). Not yet a child's own schedule: every row is all seven until 2w9                                                                                                                                                                                                                             |
+| File                                                                                                              | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/db/src/writers/program/assign.ts`                                                                       | Put on writes `effective_from` (the start day), still all seven (the check stays, `lane/contract-shapes/change-days-order`)                                                                                                                                                                                                                                                                                                                                                     |
+| `packages/db/src/queries/program-assignments.ts`, `queries/program/*`                                             | `assignmentDueOn` and the day's read take the rows effective on the day: `coalesce(w.effective_from, a.active_from) <= day AND (w.effective_to IS NULL OR w.effective_to >= day)` (c1 `:406-409`); `ProgramView.athletes[].days` gets its producer                                                                                                                                                                                                                              |
+| `packages/db/src/writers/day/log-row.ts`, `amend-row.ts`; docblocks `writers/hide.ts:599-603`, `erase.ts:141-145` | The ✓ refuses `not_scheduled` when the day is not among the athlete's weekdays effective that day, at the step K12 names. ✓, un-tick, re-tick (in `log-row.ts`, before un-tick's due check `:565-581`, not in the shared `hideEntries`) and Change take the profile `FOR SHARE` first, profile before entries (spec `:887-897`), each under `setLocalLockTimeout` as the clear is (`hide.ts:612`), so a ✓ cannot hang behind an erasure; the two docblocks name the new lockers |
+| `packages/db/scripts/verify/program.ts`, `day.ts`, `day-plan.ts`, `schema.ts`                                     | On seeded subsets: the read and the ✓ follow the dated rows; the NULL-start fallback and both inclusive bounds; a past day's list is unchanged after a later dated row (P1's last line); the lock's mode and order pinned from source; every fixture that inserts weekday rows, listed by grep in the PR (today `verify/schema.ts:2312`, `:2417`, `:2574`, `:2825`, `verify/day-plan.ts:413-414`), dated, one kept undated for the fallback                                     |
+| `apps/web/lib/dal/program/*`, `day-page.reads.test.ts`                                                            | The new field passed through; the resolver's round count re-pinned if it changes                                                                                                                                                                                                                                                                                                                                                                                                |
+| `docs/milestones/beta-1.md`                                                                                       | The Gantt's slice 3 split, if Needs a decision 2 is approved                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `docs/privacy/data-inventory.md`                                                                                  | The weekday rows are now dated (O4; `schema.ts` says it owes a privacy re-read). Not yet a child's own schedule: every row is all seven until 2w9                                                                                                                                                                                                                                                                                                                               |
 
 Mutations: the read ignores `effective_to`; the read drops the `coalesce` fallback; the ✓ skips the
 weekday check; Put on writes no `effective_from`; a logging write skips the profile lock. c1's grep
@@ -349,11 +386,11 @@ weekday check; Put on writes no `effective_from`; a logging write skips the prof
 
 **Rollback, by phase** (c1 `:394-401`):
 
-| Phase                                   | What is allowed                                                                                 |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| 2w4 merged, not yet deployed            | Revert the PR                                                                                   |
-| The dated `putOn` deployed, (f) not yet | Fix forward only, keeping the dated periods it wrote; a revert would re-open NULL writes for M4 |
-| (f) applied                             | Fix forward only: a reverted `putOn` would be refused with `23514`                              |
+| Phase                                   | What is allowed                                                                                                                              |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2w4 merged, not yet deployed            | Revert the PR                                                                                                                                |
+| The dated `putOn` deployed, (f) not yet | Fix forward only, keeping the dated periods it wrote; a revert, or a Vercel rollback past the dated deploy, would re-open NULL writes for M4 |
+| (f) applied                             | Fix forward only: a reverted `putOn` would be refused with `23514`                                                                           |
 
 ### 2w5 · The reads fill a move's fields (P4's read half)
 
@@ -373,12 +410,15 @@ returns `movedBy`.
 | `apps/web/app/programs/actions.ts`, `.registry.ts`, `.contract.ts`, `.test.ts`                     | The action, `PROGRAM_ACTIONS.moveWorkout`, its boundary tests                                                                                                                                            |
 | `apps/web/app/p/[profileId]/row-actions.ts`, its page, `day-screen.tsx`'s props                    | `dayActions.moveWorkout` wired and the day card's move control passed (D2)                                                                                                                               |
 | `packages/db/scripts/concurrency/moves.ts` (new)                                                   | 2w0's runner: the cap under two requests (`:160`), the ✓ racing a move home in both orders (`:161`), RG02's second half (`:156`)                                                                         |
-| `packages/db/scripts/verify/program.ts`                                                            | The 48-hour purge; a move home leaves no `moved_by`; D9's foreign-id lines                                                                                                                               |
+| `packages/db/src/writers/program/purge-schedule.ts` (new), `assign.ts`, `take-off.ts`              | The shared purge (below), called by Move day, Put on and Take off                                                                                                                                        |
+| `packages/db/scripts/verify/program.ts`                                                            | The 48-hour purge per caller; a move home leaves no `moved_by`; D9's foreign-id lines                                                                                                                    |
 | `register.ts`, `cases/rg02.ts` … `rg47.ts`                                                         | Flip `moves`; ten cases (D5)                                                                                                                                                                             |
 | `docs/privacy/data-inventory.md`, `notice.md`                                                      | The first writer of a move's reason and `moved_by`; `notice.md:187` made true (spec `:2007`); §6, whether the export carries moves                                                                       |
 
-**The purge** (spec `:973-975`): the move writer, inside its transaction and after its own write,
-hard-deletes that athlete's cleared moves older than 48 hours. Gate B for moves: (c) applied, parity,
+**The purge** (spec `:973-975`): one shared step, `writers/program/purge-schedule.ts` (new), which
+hard-deletes the athlete's cleared moves **and** soft-deleted weekday rows older than 48 hours. Every
+schedule write calls it inside its transaction, under `lockAthletes`, after its own write: Move day,
+Put on and Take off from this PR, Change days from 2w9. Each caller has a `db:verify` line. Gate B for moves: (c) applied, parity,
 its replay case. Mutations: the purge skipped; a move home leaves `moved_by`; the ✓ keeps the block
 slot check. Screenshots of the three sheets live.
 
@@ -395,20 +435,20 @@ RG37. Inventory: the first writer of `entries.amended` (`data-inventory.md:626-6
 with D6's origins), remove (the hide path) and restore; `DayPlan.extras`' producer in `day-plan.ts`;
 the DAL and `row-actions.ts`; `dayActions` wired and the extras picker's props passed (D2), so lane
 L's extras (#1023) go live. D9's check on `itemPublicId`. The per-type table (owed `:176-178`); the
-export includes an extra (L11), proved by a test on the export path. Inventory: extras (O4). After it
-merges, (j) can open.
+export includes an extra (L11), proved by a test on the export path. Inventory: extras (O4). (j) opens
+once it has merged and (h)–(i) is applied (c1 `:185`).
 
 ### 2w9 · Each athlete trains on their own days (P1, Change days)
 
-| File                                                                       | Change                                                                                                                                                                                                                     |
-| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/db/src/writers/program/change-days.ts` (new)                     | Close and open dated rows with change-id stamps; P24's one `already_on_day` refuses the whole change; the replay bounds (`lane/contract-shapes/change-days-replay-bounds`); the 48-hour purge of soft-deleted weekday rows |
-| `packages/db/src/writers/program/assign.ts`                                | Put on writes exactly the chosen weekdays                                                                                                                                                                                  |
-| `apps/web/app/programs/actions.ts`, `.contract.ts`, `.test.ts`             | Delete the all-seven check and its test; `PROGRAM_ACTIONS.changeDays` wired, which shows Put on's day chooser; #1093's test now passes with both; D9's checks                                                              |
-| Every P27 pointer                                                          | `owed.test.ts:80-82`, program-writers invariants 23 and 26, program-contract invariant 39, program-builder's Put on note, and the pointers #981 and earlier PRs added (found by grep, listed in the PR)                    |
-| `packages/db/scripts/verify/program.ts`                                    | A Put on with chosen days writes exactly those weekday rows; a past day's list is unchanged after Change days; the purge                                                                                                   |
-| `register.ts`, `cases/rg01.ts`, `rg09.ts`, `rg19.ts`, `rg22.ts`, `rg46.ts` | Flip `dated-weekdays`                                                                                                                                                                                                      |
-| `docs/privacy/data-inventory.md`                                           | The weekday rows become a child's own schedule (`:701`)                                                                                                                                                                    |
+| File                                                                       | Change                                                                                                                                                                                                       |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/db/src/writers/program/change-days.ts` (new)                     | Close and open dated rows with change-id stamps; P24's one `already_on_day` refuses the whole change; the replay bounds (`lane/contract-shapes/change-days-replay-bounds`); calls 2w6's shared 48-hour purge |
+| `packages/db/src/writers/program/assign.ts`                                | Put on writes exactly the chosen weekdays                                                                                                                                                                    |
+| `apps/web/app/programs/actions.ts`, `.contract.ts`, `.test.ts`             | Delete the all-seven check and its test; `PROGRAM_ACTIONS.changeDays` wired, which shows Put on's day chooser; #1093's test now passes with both; D9's checks                                                |
+| Every P27 pointer                                                          | `owed.test.ts:80-82`, program-writers invariants 23 and 26, program-contract invariant 39, program-builder's Put on note, and the pointers #981 and earlier PRs added (found by grep, listed in the PR)      |
+| `packages/db/scripts/verify/program.ts`                                    | A Put on with chosen days writes exactly those weekday rows; a past day's list is unchanged after Change days; the purge                                                                                     |
+| `register.ts`, `cases/rg01.ts`, `rg09.ts`, `rg19.ts`, `rg22.ts`, `rg46.ts` | Flip `dated-weekdays`                                                                                                                                                                                        |
+| `docs/privacy/data-inventory.md`                                           | The weekday rows become a child's own schedule (`:701`)                                                                                                                                                      |
 
 Gate B for Change days: (h)–(i) applied (spec `:1444`). Mutations: the purge skipped. Folds in the
 Tech-Debt (Beta 1) rows "owed.test.ts's P27 line lists only some of the all-seven check's pointers"
@@ -493,8 +533,8 @@ flows; `pnpm verify` is CI's.
 - **Change days live before its key** would refuse, with a unique violation, any change that adds a
   weekday back (a closed and an open row for one weekday): D3 ties 2w9 to (h)–(i) applied, as Gate B.
 - **The admit correction reaches Clerk wrongly.** Reads first and fails closed on anything it cannot
-  read; acts only on stamped invitations; the key must match the target; the dry run writes nothing
-  at Clerk; the operator runs it, never a Claude session.
+  read; deletes only the invitations of the addresses a run names, under one lock; the key must match
+  the target; a dry run calls nothing at Clerk; the operator runs it, never a Claude session.
 - **Rollback:** revert the PR for every PR but 2w4 (its phase table) and 2w9. A writer PR's revert
   un-wires its action (the controls hide). 2w9 writes chosen-days rows: after (i) the old key cannot
   return, so 2w9 is fix-forward once a weekday has two periods (c1 `:399-400`). The admit
@@ -520,9 +560,8 @@ its option A and imports 2w2's count module).
    definition file and the milestone chart say confirmed on 2026-12-01. If confirmed, the spec's next
    Delta updates those lines and 2w10 is unblocked; if not, 2w10 waits.
 4. **The admit correction's three prerequisites (D7)**: the port, the devDependency and the
-   key-target pairing; read-first outcomes; delete (not revoke) on purge and removal, on stamped
-   invitations only; and the purge's `--show-due-addresses` block, the one place an address is
-   printed. The spec says the correction's plan is not approved without them.
+   key-target pairing; read-first outcomes; delete (not revoke) on purge and removal, only for the addresses a run names (no stamp: the correction sends Clerk the email and nothing else); and the purge's TTY-only
+   `--show-due-addresses` block, the one place an address is printed. The spec says the correction's plan is not approved without them.
 5. **2w9 after 2w8.** The milestone draws extras after the days writers; this plan puts Change days
    after extras because of D3's key. Approve the order, or hold extras until 2w9.
 6. **Thirteen PRs, over the spec's 7–11.** 2w0 (the real-Postgres runner) and 2w2b (the e2e seam,
@@ -537,29 +576,29 @@ Codex P0 0 · P1 9 · P2 3; privacy P0 1 · P1 6 · P2 3; security P0 0 · P1 7 
 P1 7 · P2 6. Merged into 21 distinct P0/P1 issues, each with a verdict before any fix (PR comments
 `issuecomment-7720604440`, `-7721013583`). All 21 hold.
 
-| #   | Finding (raised by)                                                                                    | Verdict | Where the plan answers it                                |
-| --- | ------------------------------------------------------------------------------------------------------ | ------- | -------------------------------------------------------- |
-| A   | Purge must delete Clerk invitations, any status, not revoke (privacy P0-1, Codex)                      | P0      | D7 port, `--remove`, `--purge`; 2w2 inventory and notice |
-| B   | Act only on stamped invitations; stranded is a report; page every listing (Codex, security, db-safety) | P1      | D7 Provenance, Retention; port paging                    |
-| C   | Every failure path redacted; canary tests (Codex, privacy, security)                                   | P1      | D7 "Nothing reaches the output raw"; Acceptance          |
-| D   | Revoked/expired writes nothing (RG50(c)); the fresh-admission flag (RG50(e)) (Codex)                   | P1      | D7 steps 1 and 3; `--fresh`                              |
-| E   | `--recover` only on an exact verified-primary match (Codex, privacy)                                   | P1      | D7 step 2                                                |
-| F   | `pending` alone is not usable (Codex)                                                                  | P1      | D7 step 3's conjunction, step 4's `expiresInDays`        |
-| G   | A remove / undo mode (privacy, db-safety)                                                              | P1      | `--remove`; runbook 🚧 steps filled                      |
-| H   | Clerk key paired to the database target (security)                                                     | P1      | D7 Inputs and the key                                    |
-| I   | The consent-form step needs the due addresses (privacy)                                                | P1      | `--show-due-addresses`; Needs a decision 4               |
-| J   | PURGE-1's count module; join admissions; the waitlist ask (privacy)                                    | P1      | `queries/setup/purge.ts`; D7's purge bullets             |
-| K   | Setup's race; `23505`s answered (Codex, db-safety, security)                                           | P1      | 2w1's re-check after an empty update; D9                 |
-| L   | 5a's DAL list, the setup scope constructor, a `principal` matrix scope (security)                      | P1      | 2w1's table, row by row                                  |
-| M   | The e2e seam as its own PR (security)                                                                  | P1      | 2w2b                                                     |
-| N   | A two-connection real-Postgres runner (Codex, db-safety)                                               | P1      | 2w0                                                      |
-| O   | The ✓ move-aware before moves go live (Codex)                                                          | P1      | 2w6's `log-row.ts` row                                   |
-| P   | Logging writes take the profile `FOR SHARE` (db-safety)                                                | P1      | 2w4's `log-row.ts`, `hide.ts`, `amend-row.ts` row        |
-| Q   | 2w4's NULL-start fallback, undated fixtures, (f)'s release evidence (Codex, db-safety)                 | P1      | 2w4's query and verify rows; D3                          |
-| R   | "Revert the PR" is false for 2w4 after deploy (db-safety)                                              | P1      | 2w4's phase table; Risks                                 |
-| S   | An ownership predicate per client-sent id (security)                                                   | P1      | D9                                                       |
-| T   | Inventory and notice rows per PR; 2w9 makes it a child's own schedule (privacy)                        | P1      | Each PR's inventory row; 2w4 vs 2w9                      |
-| U   | The 48-hour hard-delete (privacy, db-safety)                                                           | P1      | 2w6's purge, 2w9's purge, their mutations                |
+| #   | Finding (raised by)                                                                                                | Verdict | Where the plan answers it                                                              |
+| --- | ------------------------------------------------------------------------------------------------------------------ | ------- | -------------------------------------------------------------------------------------- |
+| A   | Purge must delete Clerk invitations, any status, not revoke (privacy P0-1, Codex)                                  | P0      | D7 port, `--remove`, `--purge`; 2w2 inventory and notice                               |
+| B   | Act only on invitations the correction owns; stranded is a report; page every listing (Codex, security, db-safety) | P1      | Round 1: a stamp. Round 2: the addresses a run names, under one lock (D7); port paging |
+| C   | Every failure path redacted; canary tests (Codex, privacy, security)                                               | P1      | D7 "Nothing reaches the output raw"; Acceptance                                        |
+| D   | Revoked/expired writes nothing (RG50(c)); the fresh-admission flag (RG50(e)) (Codex)                               | P1      | D7 steps 1 and 3; `--fresh`                                                            |
+| E   | `--recover` only on an exact verified-primary match (Codex, privacy)                                               | P1      | D7 step 2                                                                              |
+| F   | `pending` alone is not usable (Codex)                                                                              | P1      | D7 step 3's conjunction, step 4's `expiresInDays`                                      |
+| G   | A remove / undo mode (privacy, db-safety)                                                                          | P1      | `--remove`; runbook 🚧 steps filled                                                    |
+| H   | Clerk key paired to the database target (security)                                                                 | P1      | D7 Inputs and the key                                                                  |
+| I   | The consent-form step needs the due addresses (privacy)                                                            | P1      | `--show-due-addresses`; Needs a decision 4                                             |
+| J   | PURGE-1's count module; join admissions; the waitlist ask (privacy)                                                | P1      | `queries/setup/purge.ts`; D7's purge bullets                                           |
+| K   | Setup's race; `23505`s answered (Codex, db-safety, security)                                                       | P1      | 2w1's re-check after an empty update; D9                                               |
+| L   | 5a's DAL list, the setup scope constructor, a `principal` matrix scope (security)                                  | P1      | 2w1's table, row by row                                                                |
+| M   | The e2e seam as its own PR (security)                                                                              | P1      | 2w2b                                                                                   |
+| N   | A two-connection real-Postgres runner (Codex, db-safety)                                                           | P1      | 2w0                                                                                    |
+| O   | The ✓ move-aware before moves go live (Codex)                                                                      | P1      | 2w6's `log-row.ts` row                                                                 |
+| P   | Logging writes take the profile `FOR SHARE` (db-safety)                                                            | P1      | 2w4's `log-row.ts`, `hide.ts`, `amend-row.ts` row                                      |
+| Q   | 2w4's NULL-start fallback, undated fixtures, (f)'s release evidence (Codex, db-safety)                             | P1      | 2w4's query and verify rows; D3                                                        |
+| R   | "Revert the PR" is false for 2w4 after deploy (db-safety)                                                          | P1      | 2w4's phase table; Risks                                                               |
+| S   | An ownership predicate per client-sent id (security)                                                               | P1      | D9                                                                                     |
+| T   | Inventory and notice rows per PR; 2w9 makes it a child's own schedule (privacy)                                    | P1      | Each PR's inventory row; 2w4 vs 2w9                                                    |
+| U   | The 48-hour hard-delete (privacy, db-safety)                                                                       | P1      | 2w6's purge, 2w9's purge, their mutations                                              |
 
 **P2s, taken:** paged lookups and the exact user match (Codex, privacy); the day card's control and
 picker props (Codex, D2); the world writer's extraction (Codex, 2w10); the stranded definition
@@ -570,4 +609,32 @@ P2-3, 2w1); (f)'s full wait (db-safety 8, D3); D3's conflict-target wording and 
 `copyStarter`'s two `clientId`s (db-safety, 2w10); the overstated old-key risk (db-safety, Risks).
 **Outside the diff:** `restore/plan.ts:36`, recorded under Risks for chunk 1's M4.
 
-**Round 2** (fix-only re-checks, `effort: medium`): pending.
+**Round 2** (2026-12-14, head `84ee956a`; fix-only re-checks, `effort: medium`): privacy (Fable) P0 0 ·
+P1 2 · P2 2, 8/10 resolved; security (Opus) P0 0 · P1 1 · P2 4, 10/10; db-safety (Fable) P0 0 · P1 2 ·
+P2 4, 12/14; correctness (Opus, re-checking Codex's) P0 0 · P1 2 · P2 5, 8/12. Each new P1 checked
+against the code before the fix; all seven hold.
+
+| #   | Finding (raised by)                                                                                        | Verdict | Fix                                                                                                    |
+| --- | ---------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------ |
+| V   | The default listing omits revoked invitations (`InvitationApi.d.ts:72`) (privacy, correctness)             | P1      | D7: one listing per status, unioned; the fake models the omission                                      |
+| W   | `--show-due-addresses` "never a file" has no mechanism (privacy)                                           | P1      | D7: TTY and no `CI`, refused beside `--apply`; tests, a mutation                                       |
+| X   | 2w0's runner writes to any URL it is given (security)                                                      | P1      | 2w0: `assertLocalDbUrl` moved to `packages/db`, called first                                           |
+| Y   | The advisory lock on a pooled query can be released by the pool (db-safety; security at P2)                | P1      | D7: one dedicated client, `pg_try_advisory_lock`, a `pg_locks` check                                   |
+| Z   | Race mutations cannot turn `db:verify` red (db-safety)                                                     | P1      | 2w0: a patch can name `db:concurrency` as its runner                                                   |
+| AA  | `--fresh` can never succeed: its invitation has expired too, so step 3 refuses (correctness)               | P1      | D7 steps 1–4: decide first; `--fresh` deletes, creates, then replaces                                  |
+| AB  | An unstamped pending invitation (a Waitlist approval) blocks the admit and nothing clears it (correctness) | P1      | The stamp is dropped: any one usable pending invitation is matched; deletes keyed on the named address |
+
+Dropping the stamp also answers two P2s (the spec's "the email, and nothing else", `:462`, `:1181`;
+the inventory's wording) and keeps B's protection by scope: a run touches only the invitations of the
+addresses it names, under one lock. **P2s, taken:** the shared 48-hour purge called by every schedule
+write (privacy, db-safety); the direct host-digest pairing and an `sk_live_`-on-rehearsal test
+(security); 2w2b's seed behind the guard and the reserved address refused (security); 2w0 outside
+the e2e skip and the e2e job named as not required (security, db-safety); a `23505` rolls back
+before its re-read (correctness, db-safety); the whole correction body redacted (correctness); the
+admission's expiry bound by the invitation's `createdAt` (correctness); a purge of a due join
+admission leaves the invitations of a live create one (correctness); (j) waits for (h)–(i) too
+(db-safety); the fixtures listed by grep (db-safety, correctness); 2w4's lock placement, lock
+timeout and docblocks (db-safety); a Vercel rollback barred past the dated deploy (db-safety); the
+matrix file's path (security NIT). **Owed as a Tech-Debt (Beta 1) row, not fixed here:** `restore/plan.ts:36`, for chunk 1's M4.
+
+**Round 3**: the fix-only re-check of V–AB by the lenses that raised them.
