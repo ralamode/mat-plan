@@ -1,0 +1,11 @@
+diff --git a/packages/db/migrations/0035_beta1_g1_1b_weekday_dates.sql b/packages/db/migrations/0035_beta1_g1_1b_weekday_dates.sql
+index cc0e0d5d..4736a717 100644
+--- a/packages/db/migrations/0035_beta1_g1_1b_weekday_dates.sql
++++ b/packages/db/migrations/0035_beta1_g1_1b_weekday_dates.sql
+@@ -54,5 +54,5 @@ END $$;--> statement-breakpoint
+ -- backfill:weekday-effective-from:begin
+ UPDATE program_assignment_weekdays w SET effective_from = a.active_from
+   FROM program_assignments a
+-  WHERE a.id = w.assignment_id AND w.effective_from IS NULL;
++  WHERE a.id = w.assignment_id AND w.effective_from IS NULL AND w.deleted_at IS NULL;
+ -- backfill:weekday-effective-from:end

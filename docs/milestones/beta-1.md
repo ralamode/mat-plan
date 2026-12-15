@@ -682,7 +682,7 @@ gantt
   O5's runbook entries are on main                     :milestone, o5m, after o5r, 0d
   Chunk 1 - migration (a), seen applied                :done,   ma, after ga o4m, 1d
   Chunk 1 - migration (d), admissions                  :done,   md, after ma, 1d
-  Chunk 1 - migration (b)                              :        mb, after md, 1d
+  Chunk 1 - migration (b)                              :active, mb, after md, 1d
   Chunk 1 - migration (c)                              :        mc, after mb o5m priv3, 1d
   Chunk 1 - migration (e)                              :        me, after mc c03, 1d
   Chunk 2 - the thin slice (slice 1)                   :active, ts, after ma, 2d
@@ -961,7 +961,27 @@ against its fixture until the answer lands.
 | e2e: `day-page.spec.ts`; the two `program-builder*` specs                                                                                                                                | Lane L; lane P (spec § Delta 3)                          | The contract owner's real-only cases go in spec files of their own                                                                                                                                                                                                                                                |
 | Shared UI: `components/ui/`, `components/movements/`, `components/undo-line.tsx`, `lib/constants.ts`, `lib/a11y/`                                                                        | Contract owner, integration                              | Also `lib/program-routes.ts`, `lib/arrival.ts` (client state, never a Server Component's import) and `lib/date.ts`, moved out of lane P (chunk 0 PR 13). New G1a strings go to the three lane modules (the plan's PR 9). A change to one of these files is asked for                                              |
 | Shared e2e and tooling helpers that import lane names: `e2e/steps.ts`, `e2e/contexts.ts`, `e2e/movement-picker.a11y.spec.ts`, `e2e/sheet-csp.spec.ts`, `scripts/screenshot-ephemeral.ts` | Contract owner                                           | A lane's new step lives in its own spec or a step module on its own list. A lane that renames an export one of these imports keeps the old name as an alias in its PR, so `quality` stays green; the contract owner's follow-up moves the importer and drops the alias (spec § Delta 7, decision 4)               |
+| A contract test that imports a lane name: `lib/dal/program/picker.test.ts` (lane P's `editor-draft`)                                                                                     | Contract owner                                           | The row above's alias rule, in the same shape. It is the contract owner's through `lib/dal/` (`program-writers.md`)                                                                                                                                                                                               |
+| Layout files that import lane names: `components/layout/nav-rail-memory.tsx`, `components/layout/app-shell.test.tsx`                                                                     | Tech Debt                                                | On no lane's list, so Tech Debt's by the lanes table's last row. The alias rule in the same shape: Tech Debt's follow-up moves the importer                                                                                                                                                                       |
 | This file's chart                                                                                                                                                                        | Contract owner                                           | The chart's own rule, above                                                                                                                                                                                                                                                                                       |
+
+**What each shared helper imports from a lane** (the reverse edges, read from `main` on 2026-12-14).
+A lane that renames one of these exports keeps the old name as an alias, in the shape the rows above give:
+
+- Lane L: `components/day/day-copy.ts`, imported by `e2e/steps.ts` and `scripts/screenshot-ephemeral.ts`;
+  `components/day/weigh-in-copy.ts`, imported by `e2e/steps.ts`; `components/day/athlete-switcher.tsx`,
+  imported by `components/layout/nav-rail-memory.tsx`.
+- Lane P: `components/program-builder/builder-text.ts`, imported by `e2e/steps.ts`,
+  `e2e/movement-picker.a11y.spec.ts`, `e2e/sheet-csp.spec.ts` and `scripts/screenshot-ephemeral.ts`;
+  `move-copy.ts`, imported by `scripts/screenshot-ephemeral.ts`; `editor-draft.ts`, imported by
+  `lib/dal/program/picker.test.ts`; `app/programs/loading.tsx`, imported by
+  `components/layout/app-shell.test.tsx`, which also imports `builder-text.ts`.
+- Lane O: `components/onboarding/onboarding-copy.ts`, imported by `scripts/screenshot-ephemeral.ts`.
+- `e2e/contexts.ts` imports no lane module (only `lib/constants.ts`).
+
+To check the list again, grep these files' imports for `components/(day|program-builder|onboarding)/`
+and `app/programs/`. (`app/p/[profileId]/loading.tsx`, which `app-shell.test.tsx` also imports, is on no
+lane's list.)
 
 #### Where a feature crosses lanes: the handoffs
 
