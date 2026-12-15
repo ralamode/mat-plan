@@ -3337,7 +3337,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " re-reviewed against removing one workout or one movement you typed by a checked script rather than by hand: its record now lists your household's internal identifier, each kept copy with your answer, whether the removal was carried out and on which database, and how many adult athletes were told and when, and it is kept while the removal waits on you (at most 30 days after we ask again) or on us (until we have fixed that; after a week we ask again). Still no one's name "
+        "text": " re-reviewed against removing one workout or one movement you typed by a checked script rather than by hand: its record lists your household's internal identifier, each kept copy with your answer, whether the removal was carried out and on which database, and how many adult athletes were told and when, and it is kept while the removal waits on you (at most 30 days after we ask again) or on us (until we have fixed that; after a week we ask again). Still no one's name "
       },
       {
         "k": "em",
