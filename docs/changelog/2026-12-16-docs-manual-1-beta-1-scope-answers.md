@@ -7,7 +7,8 @@
     renaming the household with its name shown (2 PRs), and the second adult's in-app join, moved
     earlier from gate 2. The day-7 erase stays an operator's guarded run until the Pilot.
   - `PURGE-1` leaves the invite's path: its waitlist half is not built, and its scheduler follows
-    the invite. Consent is being re-decided (process/audience-13-plus).
+    the invite. Consent is superseded by process/audience-13-plus, and that direction's docs PR
+    records it.
   - A by-hand stopgap now retires with the feature that replaces it, and Beta 1's exit criteria
     check that it did.
   - Recorded in the G1 spec (§ Delta 9), the Beta 1 milestone and its chart, the `MANUAL-1`,

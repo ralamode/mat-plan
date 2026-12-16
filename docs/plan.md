@@ -2811,9 +2811,9 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md))_: after the first invite, Beta 1
     builds an operator Admit screen (3 PRs), deletion asked in the app (`DEL-1`, 7 PRs), the
     household rename with the name shown (2 PRs) and the second adult's in-app join, moved earlier
-    from gate 2. Consent is being re-decided (process/audience-13-plus). Each stopgap retires with
-    its replacement (the inventory names the pairs). The other rows are still the discussion after
-    Beta 1's exit.
+    from gate 2. Consent is superseded by process/audience-13-plus, and that direction's docs PR
+    records it. Each stopgap retires with its replacement (the inventory names the pairs). The other
+    rows are still the discussion after Beta 1's exit.
 
 <a id="del-1"></a>
 
@@ -2835,7 +2835,7 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
       and export keeps working.
     - **Open item 1: only the adult who asked can cancel in the app.** Anyone else writes to the
       operator, who settles it.
-    - **Open item 4:** the operator confirms on the verified channel the day the request
+    - **Open item 4:** the operator answers the day the request
       arrives, with the date and how to cancel.
     - **The 7 PRs:** the plan; one migration (who asked, and when, on households and profiles); the
       request and cancel writers and actions; the household screen; the athlete screen; the

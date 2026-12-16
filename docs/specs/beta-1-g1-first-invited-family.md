@@ -91,8 +91,8 @@ age logic (item 5). Checked against the private roadmap: nothing to add here._
 2. **Deleting a household or an athlete is asked for in the app** (`DEL-1`), after the invite and
    before the widening, in seven PRs: the request, a 7-day pending state and Cancel. During the
    pause the household works normally, with a banner, and export keeps working. Only the adult who
-   asked can cancel in the app; anyone else writes to the operator, who settles it and
-   confirms on the verified channel (`MANUAL-1` A7) the same day. **The day-7 erase stays the
+   asked can cancel in the app; anyone else writes to the operator, who settles it the same day; how
+   a request is verified is left to process/audience-13-plus's docs PR. **The day-7 erase stays the
    operator's guarded `PRIV-3` run** in Beta 1; automating it is the Pilot's.
 3. **The household can be renamed in Household settings** after the invite, and the name is shown
    there, in two PRs.
@@ -104,7 +104,7 @@ age logic (item 5). Checked against the private roadmap: nothing to add here._
    their address and why. Joiners stay owners (D17), and removing a member stays a correction, one
    still to be written (`MANUAL-1` A4). Until the join ships, a co-parent is bound by
    `household-claim` (D17).
-5. **Consent is being re-decided** (process/audience-13-plus).
+5. **Consent is superseded** by process/audience-13-plus, and that direction's docs PR records it.
 6. **`PURGE-1` leaves the invite's path.** Its PR 2, the waitlist half, is dropped; the entries from
    before the waitlist closed are cleared once by hand. PR 1, the scheduler, is built after the
    invite. Unused admissions follow option A: a reminder, and a person deletes.

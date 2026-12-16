@@ -9,8 +9,8 @@
 > scaling. Backlog row: [plan.md → BETA → MANUAL-1](../plan.md#manual-1).
 > ⚠️ _Changed 2026-12-16:_ the maintainer decided nine rows early, for Beta 1 (A1, A3 to A5, B1, B2,
 > D1, D2, E1; [G1 spec § Delta 9](./beta-1-g1-first-invited-family.md)). Their Proposal cells say
-> "Decided". Consent is being re-decided
-> (process/audience-13-plus). The other rows are still the discussion after Beta 1's exit.
+> "Decided". Consent is superseded by process/audience-13-plus, and that direction's docs PR
+> records it. The other rows are still the discussion after Beta 1's exit.
 >
 > _Roadmap alignment (2026-12-12): checked against the private roadmap; nothing to add here. The
 > joining rows below belong to gate 2's in-app invites and `INVITE-1`; deletion belongs to `DEL-1`;
@@ -110,8 +110,9 @@ stopgap whose replacement shipped is gone. No tech-debt row is filed for these.
    as Keep. ⚠️ _Changed 2026-12-16:_ A3, D2 and E1 are decided (their Proposal cells).
 3. **The order,** against the Pilot: which of these must be a flow before a club's 50–70 athletes,
    and which can stay by hand for a handful of families.
-4. **The legal read for C1:** whether an in-app consent record can stand in for the signed form.
-   ⚠️ _Changed 2026-12-16:_ consent is being re-decided (process/audience-13-plus).
+4. **The legal read for C1:** whether an in-app consent record can stand in for the signed form. ⚠️
+   _Changed 2026-12-16:_ consent is superseded by process/audience-13-plus, and that direction's
+   docs PR records it.
 
 ## What this inventory is not
 
