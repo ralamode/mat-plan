@@ -4,7 +4,13 @@ import { join } from 'node:path';
 import { lanesHolding } from '@mat-plan/shared/program/fixtures';
 import { describe, expect, it } from 'vitest';
 
-import { allPatches, PATCH_DIR as DIR, patchNumber } from './mutation-patches.mjs';
+import {
+  allPatches,
+  PATCH_DIR as DIR,
+  patchNumber,
+  runnerFiles,
+  runnerOf,
+} from './mutation-patches.mjs';
 
 /**
  * The mutation gate's README is the one place that says what each patch breaks and which assertion
@@ -38,6 +44,25 @@ describe('mutations/README.md lists every patch, and only real ones', () => {
 
   it('no patch has two rows', () => {
     expect(listed.filter((p, i) => listed.indexOf(p) !== i)).toEqual([]);
+  });
+});
+
+/**
+ * **A patch's `.runner` file names the gate it reddens** (Beta 1 G1 chunk 2w, 2w0): `db:verify` by
+ * default, `db:concurrency` for a race. A stray `.runner` (its patch renamed or retired) would be read
+ * by nothing, and a bad word throws in `runnerOf`, so both are pinned here as well as in the gate.
+ */
+describe("every patch's runner is one the gate knows", () => {
+  it('every .runner file belongs to a patch', () => {
+    const orphans = runnerFiles().filter(
+      (f) => !patches.includes(f.replace(/\.runner$/, '.patch')),
+    );
+    expect(orphans).toEqual([]);
+  });
+
+  it('every patch has a runner, and at least one runs on db:concurrency', () => {
+    const races = patches.filter((p) => runnerOf(p) === 'concurrency');
+    expect(races.length).toBeGreaterThan(0);
   });
 });
 
@@ -109,8 +134,8 @@ describe("every patch number is unique and inside one lane's block (P67 (a))", (
     it('the legacy list alone passes', () => expect(numberFaults(legacy)).toEqual([]));
     it('a patch at 745 (lane P) passes', () =>
       expect(numberFaults([...legacy, '745-x.patch'])).toEqual([]));
-    it('a patch at 930, past every block, fails', () =>
-      expect(numberFaults([...legacy, '930-x.patch'])).toEqual(["930: in 0 lanes' blocks"]));
+    it('a patch at 1000, past every block, fails', () =>
+      expect(numberFaults([...legacy, '1000-x.patch'])).toEqual(["1000: in 0 lanes' blocks"]));
     it('a new patch at 620, in a legacy gap, fails', () =>
       expect(numberFaults([...legacy, '620-x.patch'])).toHaveLength(1));
     it('two patches at 742 fail', () =>

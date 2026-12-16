@@ -333,6 +333,9 @@ row, the second waits, shown by `pg_locks`.
 - Later PRs add their cases here: RG02's second half and the ✓ against a move home (2w6), P3's cap
   (2w6), setup's race (2w1), RG50(f) and the lock refusal (2w2). Lenses: correctness, security (a
   workflow change).
+- _As built (2026-12-15):_ the runner's own `--only <text>` selects race cases by name, so a race
+  patch runs locally with `db:concurrency:local --mutations --only <n>`; `assertLocalDbUrl`'s
+  message no longer names the host, under `db-environment.ts`'s no-URL-in-a-message rule.
 
 ### 2w1 · Setting up a household writes it (O1, K13's setup table)
 

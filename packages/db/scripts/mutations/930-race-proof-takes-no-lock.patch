@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/concurrency/harness-proof.ts b/packages/db/scripts/concurrency/harness-proof.ts
+index 33462f8b..304b6ae4 100644
+--- a/packages/db/scripts/concurrency/harness-proof.ts
++++ b/packages/db/scripts/concurrency/harness-proof.ts
+@@ -9,7 +9,7 @@ import { inFlight, type RaceCase, waitUntilBlocked } from './harness';
+  * `FOR UPDATE`, and this case must then go red: if it stayed green, the barrier would be proving
+  * nothing, and every race case built on it would be vacuous.
+  */
+-const LOCK_THE_SEED_HOUSEHOLD = 'SELECT id FROM households WHERE public_id = $1 FOR UPDATE';
++const LOCK_THE_SEED_HOUSEHOLD = 'SELECT id FROM households WHERE public_id = $1';
+ 
+ /**
+  * **The harness proves itself** (2w0): two `FOR UPDATE`s on one row. The second waits for the first,

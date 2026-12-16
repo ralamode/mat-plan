@@ -1087,7 +1087,10 @@ file; this is where to find it.
   `fixtures.test.ts` holds every fixture id in the read maps, the named results and the items to one
   block (`parseFixtureId`; an id minted in a lane's own test or seed file is a review);
   `packages/db/scripts/mutations-readme.test.ts` holds every patch number to one block from 640, and
-  the older numbers to their runs.
+  the older numbers to their runs. The contract's block gained `930`–`999` for chunk 2w's writers
+  (2w0, 2026-12-15); a race patch there names its gate in a `.runner` file (`db:concurrency`, the
+  two-connection runner in `packages/db/scripts/concurrency/`), and the same test holds every
+  `.runner` file to a patch.
 - **The pending-screen marker:** a screen built against a pending fixture starts with
   `// pending-screen: <the field it waits on>` above its imports, and may then be imported only from
   the preview route or another marked file. The preview route is a sink: nothing outside

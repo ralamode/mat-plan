@@ -6,7 +6,12 @@ import { join } from 'node:path';
 import { SEED_FIXTURES_ENV } from '@mat-plan/db';
 import EmbeddedPostgres from 'embedded-postgres';
 
-import { E2E_SESSION_BYPASS_USER, isLocalDbHost, SEED_HOUSEHOLD_PUBLIC_ID } from '@mat-plan/shared';
+import {
+  assertLocalDbUrl,
+  E2E_SESSION_BYPASS_USER,
+  isLocalDbHost,
+  SEED_HOUSEHOLD_PUBLIC_ID,
+} from '@mat-plan/shared';
 
 /**
  * Shared `embedded-postgres` plumbing — the genuinely reusable core extracted from
@@ -49,26 +54,14 @@ export const EMBEDDED_DB_USER = 'postgres';
  */
 export const isLocalDbUrl = isLocalDbHost;
 
-function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return '<unparseable>';
-  }
-}
-
 /**
- * The hard invariant behind both flows: refuse to migrate/seed/connect against a
- * NON-local database. The embedded target is always local, so this can never fire in
- * normal operation — it's a tripwire against a wiring mistake pointing tooling at Neon.
+ * The hard invariant behind every flow here: refuse to migrate/seed/connect against a NON-local
+ * database. The embedded target is always local, so this can never fire in normal operation; it is a
+ * tripwire against a wiring mistake pointing tooling at Neon. Defined once in `@mat-plan/shared`
+ * (Beta 1 G1 chunk 2w, 2w0), where the concurrency runner in `packages/db` calls it too, and
+ * re-exported here so this module's callers keep their import.
  */
-export function assertLocalDbUrl(url: string, context: string): void {
-  if (isLocalDbUrl(url)) return;
-  throw new Error(
-    `${context}: refusing to target a non-local database (${hostOf(url)}). ` +
-      `This flow only ever touches an embedded local Postgres.`,
-  );
-}
+export { assertLocalDbUrl };
 
 /** Ask the OS for a free ephemeral TCP port (for the screenshot flow's random ports). */
 export function freePort(): Promise<number> {

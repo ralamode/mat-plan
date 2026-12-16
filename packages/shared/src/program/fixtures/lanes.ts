@@ -28,9 +28,16 @@ export type LaneBlock = { readonly mutations: readonly LaneRange[] } & {
 };
 
 export const LANE_BLOCKS = {
-  /** The contract's own fixtures and proofs. a1001–a1022: the 25-athlete household's generated athletes. */
+  /**
+   * The contract's own fixtures and proofs. a1001–a1022: the 25-athlete household's generated
+   * athletes. 930–999: the chunk 2w writers' patches (the 2w plan's Decided 1, 2026-12-15).
+   */
   contract: {
-    mutations: [[700, 719]],
+    mutations: [
+      [700, 719],
+      // 930–999: board, 2026-12-15
+      [930, 999],
+    ],
     ordinals: [[1, 18999]],
     athletes: [
       [1, 14],

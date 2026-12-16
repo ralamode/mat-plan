@@ -36,6 +36,14 @@
  * n-th patch from i, 0-based) · `--report <file>` (write what ran, as JSON) · `--list` (print the
  * selection, run nothing) · `--list-paths` (every path any patch touches, for `changed-scopes.mjs`) ·
  * `--verify-reports <dir>` (CI: the shards' reports ran every patch exactly once). DX-18 D6.
+ *
+ * **Two runners** (Beta 1 G1 chunk 2w, 2w0): a patch's `.runner` file names the gate it must turn
+ * red, `db:verify` (PGlite, the default) or `db:concurrency` (two connections on a real Postgres, for
+ * a mutation only an interleaving reaches; `scripts/concurrency/`). `--runner verify|concurrency`
+ * (default `verify`) selects which patches a run applies, so `pnpm verify` and the PGlite shards never
+ * meet a race patch, and CI's e2e job runs the race patches against its Postgres service. The
+ * concurrency gate needs `DATABASE_URL` (a local Postgres): locally,
+ * `pnpm --filter web db:concurrency:local --mutations --only <n>` boots one and runs this with it.
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -56,7 +64,15 @@ import { fileURLToPath } from 'node:url';
 
 import { takeSlot } from '../../../.github/scripts/heavy-slot.mjs';
 import { acquire, holder, release } from '../../../.github/scripts/pid-lock.mjs';
-import { allPatches, PATCH_DIR as DIR, patchNumber } from './mutation-patches.mjs';
+import {
+  allPatches,
+  DEFAULT_RUNNER,
+  PATCH_DIR as DIR,
+  patchNumber,
+  RUNNER_SCRIPT,
+  RUNNERS,
+  runnerOf,
+} from './mutation-patches.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PKG = resolve(HERE, '..');
@@ -227,7 +243,13 @@ function endOrphan(pgid) {
     .map((line) => line.trim().match(/^(\d+)\s+(.*)$/))
     .filter((m) => m && Number(m[1]) === pgid)
     .map((m) => m[2]);
-  if (members.some((c) => /db:verify|pnpm|tsx|verify\.ts/.test(c))) endGroup(pgid);
+  if (
+    members.some((c) =>
+      /db:verify|db:concurrency|pnpm|tsx|verify\.ts|concurrency\/runner\.ts/.test(c),
+    )
+  ) {
+    endGroup(pgid);
+  }
 }
 
 // ── Recovery: an interrupted run's journal ──────────────────────────────────────────────────────
@@ -280,9 +302,9 @@ process.on('exit', () => {
 });
 
 // ── The gate ────────────────────────────────────────────────────────────────────────────────────
-function runGate(onSpawn) {
+function runGate(script, onSpawn) {
   return new Promise((resolvePromise, reject) => {
-    const child = spawn('pnpm', ['db:verify'], {
+    const child = spawn('pnpm', [script], {
       cwd: PKG,
       detached: true, // its own process group, so the whole tree can be ended together
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -355,20 +377,28 @@ function flag(name) {
 }
 
 /**
- * `--verify-reports <dir>`: the shards' `--report` files, read together. Exit 0 only when they name
- * one shard count, every shard of it once, and every committed patch exactly once across them.
+ * `--verify-reports <dir>`: every run's `--report` file, read together. Exit 0 only when the `verify`
+ * reports (the PGlite shards) name one shard count and every shard of it once, and every committed
+ * patch ran exactly once across all the reports, in a report of its own runner. A `concurrency`
+ * report (CI's e2e job, 2w0) is its own kind: one run, no shard index. A report written before 2w0
+ * has no `runner` and is a `verify` one.
  */
 function verifyReports(dir) {
   const files = readdirSync(dir, { recursive: true })
     .map(String)
     .filter((f) => f.endsWith('.json'));
-  const reports = files.map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')));
+  const reports = files
+    .map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')))
+    .map((r) => ({ ...r, runner: r.runner ?? DEFAULT_RUNNER }));
+  const shardReports = reports.filter((r) => r.runner === DEFAULT_RUNNER);
   const problems = [];
-  const totals = new Set(reports.map((r) => r.total));
-  if (reports.length === 0) problems.push('no shard reports were found');
+  const strange = reports.filter((r) => !RUNNERS.includes(r.runner)).map((r) => r.runner);
+  if (strange.length) problems.push(`a report names no runner this gate knows: ${strange}`);
+  const totals = new Set(shardReports.map((r) => r.total));
+  if (shardReports.length === 0) problems.push('no shard reports were found');
   if (totals.size > 1) problems.push(`the reports disagree on the shard count: ${[...totals]}`);
-  const total = reports[0]?.total;
-  const shards = reports.map((r) => r.index).sort((x, y) => x - y);
+  const total = shardReports[0]?.total;
+  const shards = shardReports.map((r) => r.index).sort((x, y) => x - y);
   const wantShards = Array.from({ length: total ?? 0 }, (_, i) => i);
   if (JSON.stringify(shards) !== JSON.stringify(wantShards)) {
     problems.push(`shards reported: [${shards}], expected [${wantShards}]`);
@@ -378,16 +408,27 @@ function verifyReports(dir) {
   const twice = ran.filter((p, i) => ran.indexOf(p) !== i);
   const missing = all.filter((p) => !ran.includes(p));
   const unknown = ran.filter((p) => !all.includes(p));
+  const wrongRunner = reports.flatMap((r) =>
+    r.patches
+      .filter((p) => all.includes(p) && runnerOf(p) !== r.runner)
+      .map((p) => `${p} (a ${runnerOf(p)} patch, in a ${r.runner} report)`),
+  );
   if (twice.length) problems.push(`run more than once: ${[...new Set(twice)].join(', ')}`);
   if (missing.length) problems.push(`never run: ${missing.join(', ')}`);
   if (unknown.length) problems.push(`not a committed patch: ${unknown.join(', ')}`);
+  if (wrongRunner.length) problems.push(`run by the wrong gate: ${wrongRunner.join(', ')}`);
   if (problems.length) {
     console.error(
       `✗ mutation gate: the shards did not run every patch exactly once:\n    ${problems.join('\n    ')}`,
     );
     process.exit(1);
   }
-  console.log(`✓ mutation gate: ${total} shards ran all ${all.length} patches, each exactly once`);
+  const races = all.filter((p) => runnerOf(p) !== DEFAULT_RUNNER).length;
+  const who = races > 0 ? `${total} shards and the concurrency run` : `${total} shards`;
+  const raceNote = races > 0 ? ` (${races} on the concurrency runner)` : '';
+  console.log(
+    `✓ mutation gate: ${who} ran all ${all.length} patches${raceNote}, each exactly once`,
+  );
 }
 
 async function main() {
@@ -404,7 +445,13 @@ async function main() {
   const shardFlag = flag('--shard');
   const shard = shardFlag === undefined ? null : parseShard(shardFlag);
   const reportPath = flag('--report');
-  let selected = allPatches();
+  const runner = flag('--runner') ?? DEFAULT_RUNNER;
+  if (!RUNNERS.includes(runner)) {
+    console.error(`✗ mutation gate: --runner takes ${RUNNERS.join(' or ')}, got ${runner}`);
+    process.exit(1);
+  }
+  const gate = RUNNER_SCRIPT[runner];
+  let selected = allPatches().filter((p) => runnerOf(p) === runner);
   if (only !== undefined) selected = selectOnly(selected, only);
   if (shard) selected = selectShard(selected, shard.index, shard.total);
   if (process.argv.includes('--list')) {
@@ -413,6 +460,19 @@ async function main() {
   }
 
   const recoverOnly = process.argv.includes('--recover');
+  // The concurrency gate needs a Postgres to create its databases on; without one every patch would
+  // read as "red on the wrong assertion" rather than as the setup error it is.
+  if (
+    !recoverOnly &&
+    runner === 'concurrency' &&
+    !(process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL)
+  ) {
+    console.error(
+      '✗ mutation gate: --runner concurrency needs DATABASE_URL (a local Postgres). Locally, run\n' +
+        '  `pnpm --filter web db:concurrency:local --mutations --only <n>`, which boots one.',
+    );
+    process.exit(1);
+  }
   if (!recoverOnly) slot = takeSlot('db:mutations');
   acquireLock();
   if (!recover()) process.exit(1);
@@ -422,8 +482,8 @@ async function main() {
   if (patches.length === 0) {
     console.error(
       only !== undefined || shard
-        ? `mutation gate: no patch matches${only !== undefined ? ` --only ${only}` : ''}${shard ? ` --shard ${shardFlag}` : ''} — the gate would pass vacuously`
-        : 'mutation gate: no patches found — the gate would pass vacuously',
+        ? `mutation gate: no ${runner} patch matches${only !== undefined ? ` --only ${only}` : ''}${shard ? ` --shard ${shardFlag}` : ''} — the gate would pass vacuously`
+        : `mutation gate: no ${runner} patches found — the gate would pass vacuously`,
     );
     process.exit(1);
   }
@@ -515,7 +575,7 @@ async function main() {
 
     let run;
     try {
-      run = await runGate((pid) => {
+      run = await runGate(gate, (pid) => {
         journal.pgid = pid;
         writeJournal(journal);
       });
@@ -533,7 +593,7 @@ async function main() {
 
     if (run.status === 0) {
       console.error(
-        `✗ ${patch}: db:verify STAYED GREEN under this mutation — the proofs it should break are vacuous`,
+        `✗ ${patch}: ${gate} STAYED GREEN under this mutation — the proofs it should break are vacuous`,
       );
       failed += 1;
       continue;
@@ -577,7 +637,8 @@ async function main() {
     // What this shard ran, for the CI job that checks the shards together (`--verify-reports`).
     writeFileSync(
       reportPath,
-      JSON.stringify({ index: shard?.index ?? 0, total: shard?.total ?? 1, patches }) + '\n',
+      JSON.stringify({ runner, index: shard?.index ?? 0, total: shard?.total ?? 1, patches }) +
+        '\n',
     );
   }
   console.log(`\n✓ mutation gate: ${patches.length} mutations, all RED`);
