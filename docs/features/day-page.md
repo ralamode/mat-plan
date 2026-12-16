@@ -221,7 +221,10 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     maintainer read one as "tap to save", 2026-12-16). Not keyed on `dirty` alone: the draft stays
     until a save's answer, and a save on its way is optimistic, as a first ✓ is, so the ✓ fills at
     the tap or the blur (dashed while sent) and stays filled; a refused save empties it again, a ✕
-    or Escape fills it. A failed save keeps the typed number, says "Couldn't save. Still
+    or Escape fills it. A refusal that drops the draft (Reload's "Not saved. Reload the page.")
+    fills it too: the field then shows the stored number, which the ✓ is honest about. Only the ✓
+    changes: the card's tint and edge and the workout's count keep counting the row, which is
+    still stored at its old number (invariant 26). A failed save keeps the typed number, says "Couldn't save. Still
     30 lb." with Try again and the ✕, and counts as not saved (a failed Undo does not count: nothing typed
     is lost). A saved Change shows its numbers until the page's data shows them too (the `amended`
     override in `use-row.ts`), and another phone's Change retires the line and its Undo. **A drafted
